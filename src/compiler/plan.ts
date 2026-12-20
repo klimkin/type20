@@ -1,0 +1,158 @@
+import { isDeepStrictEqual } from "node:util";
+import type { Check, Definition, Effect, Guard, Modifier, Row, Selector } from "../dsl";
+
+// One state byte and a target/modifier pair per slot. Pool indices use printable ASCII.
+const stateBudget = 30;
+export const indexBase = 48;
+
+function requireValid(condition: boolean, message: string) {
+  if (!condition) throw new Error(message);
+}
+
+function id(value: string) {
+  requireValid(/^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value), `Invalid Hero Lab ID: ${value}`);
+}
+
+function literal(value: string) {
+  requireValid(/^[ -~]+$/.test(value) && !/["\\]|\]\]>/.test(value), `Unsafe script literal: ${value}`);
+}
+
+function register<T extends { key: string }>(table: Map<string, T>, item: T) {
+  const previous = table.get(item.key);
+  if (!previous) table.set(item.key, item);
+  else requireValid(isDeepStrictEqual(previous, item), `Conflicting key: ${item.key}`);
+}
+
+function validate({ id: parent, source, batch, layout, endWhen }: Definition) {
+  const { count, pool, mode } = batch;
+  const prefixes = layout ?? { childPrefix: parent, tagPrefix: parent, labelPrefix: "#" };
+  id(parent);
+  literal(source.name);
+  literal(prefixes.labelPrefix);
+  if (source.help) literal(source.help);
+  if (source.reference) {
+    id(source.reference.school);
+    requireValid(
+      Number.isSafeInteger(source.reference.level) && source.reference.level >= 0,
+      "Invalid reference level",
+    );
+  }
+  requireValid(Number.isInteger(count) && count >= 1 && count <= pool.length, "Invalid row count");
+  requireValid(count * 3 <= stateBudget, "Serialized rows exceed backend budget");
+  requireValid(pool.length + indexBase <= 127, "Pool exceeds printable index range");
+  requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
+  requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition");
+  const slots = Array.from({ length: count }, (_, i) => i + 1);
+  for (const i of slots) {
+    id(prefixes.tagPrefix + i);
+    id(prefixes.childPrefix + i);
+    requireValid(prefixes.childPrefix + i !== parent, "Child ID duplicates parent");
+  }
+  return { layout: prefixes, slots };
+}
+
+function guardsOf({ branches }: Selector) {
+  return branches.map(({ tags, input = "DRAW" }) => ({ tags: [...tags].sort(), input }));
+}
+
+function selection(pool: readonly Row[]) {
+  const selectors = pool.flatMap(({ effect }) => ("branches" in effect ? [effect] : []));
+  const [first, ...rest] = selectors;
+  if (!first) return { guards: [{ tags: [], input: "DRAW" }], prompt: "Check Duration" };
+  const guards = guardsOf(first);
+  literal(first.prompt);
+  requireValid(guards.length > 0, "Empty selector");
+  for (const other of rest) {
+    requireValid(
+      isDeepStrictEqual(guards, guardsOf(other)) && first.prompt === other.prompt,
+      "Inconsistent selector guards",
+    );
+  }
+  return { guards, prompt: first.prompt };
+}
+
+function validateGuard({ tags, input = "DRAW" }: Guard, count: number) {
+  for (const tag of tags) {
+    const parts = tag.split(".");
+    requireValid(parts.length === 2, "Invalid tag");
+    parts.forEach(id);
+  }
+  literal(input);
+  requireValid(
+    input === input.toUpperCase() && input.length !== 3 * count,
+    "Input collides with state or is not uppercase",
+  );
+}
+
+function calculation({ lifetime, ...mod }: Effect): Modifier {
+  const { key, label, field, operation, delta } = mod;
+  requireValid(/^[A-Z0-9-]$/.test(key), "Invalid modifier key");
+  id(field);
+  literal(label);
+  requireValid(operation === "maximum" || operation === "add", "Invalid operation");
+  requireValid(
+    Number.isSafeInteger(delta) && delta !== 0 && (operation === "add" || delta > 0),
+    "Invalid delta",
+  );
+  requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime");
+  return mod;
+}
+
+export function lower(definition: Definition) {
+  const { layout, slots } = validate(definition);
+  const {
+    id: parent,
+    source,
+    endWhen,
+    batch: { pool, count, mode },
+  } = definition;
+  const { guards, prompt } = selection(pool);
+  const checks = new Map<string, Check>();
+  const mods = new Map<string, Modifier>();
+  const pairs = new Set<string>();
+  for (const { target } of pool) {
+    requireValid(/^[A-Z]$/.test(target.key), "Invalid target key");
+    literal(target.label);
+    requireValid(
+      target.picks.length > 0 && new Set(target.picks).size === target.picks.length,
+      "Expected distinct picks",
+    );
+    target.picks.forEach(id);
+    register(checks, target);
+  }
+
+  const cases = guards.map((guard, i) => {
+    validateGuard(guard, count);
+    requireValid(
+      !guards.slice(0, i).some((g) => isDeepStrictEqual(g, guard)),
+      "Duplicate selector guard",
+    );
+    let keys = "",
+      flags = "";
+    for (const { target, effect } of pool) {
+      const selected = "branches" in effect ? effect.branches[i]!.effect : effect;
+      register(mods, calculation(selected));
+      const pair = target.key + selected.key;
+      pairs.add(pair);
+      keys += pair;
+      flags += selected.lifetime === "persistent" ? "P" : "N";
+    }
+    return { ...guard, keys, flags };
+  });
+  return {
+    id: parent,
+    source,
+    layout,
+    slots,
+    endWhen,
+    n: count,
+    mode,
+    poolSize: pool.length,
+    checks: [...checks.values()],
+    mods: [...mods.values()],
+    pairs,
+    cases,
+    prompt,
+  };
+}
+export type Plan = ReturnType<typeof lower>;

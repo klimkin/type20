@@ -1,0 +1,53 @@
+export type Check = Readonly<{ key: string; label: string; picks: readonly string[] }>;
+export type Modifier = Readonly<{
+  key: string;
+  label: string;
+  field: string;
+  operation: "maximum" | "add";
+  delta: number;
+}>;
+export type Effect = Modifier & { readonly lifetime: "consumable" | "persistent" };
+
+export function modifier(base: Modifier) {
+  return {
+    consumable: (): Effect => ({ ...base, lifetime: "consumable" }),
+    persistent: (): Effect => ({ ...base, lifetime: "persistent" }),
+  };
+}
+
+// Guards are symbolic. The character supplies the tags and optional input at runtime.
+export type Guard = Readonly<{ tags: readonly string[]; input?: string }>;
+type Branch = Guard & { readonly effect: Effect };
+export type Selector = Readonly<{ branches: readonly Branch[]; prompt: string }>;
+export function select(branches: readonly Branch[], prompt = "Check selection"): Selector {
+  return { branches, prompt };
+}
+
+export type Row = Readonly<{ target: Check; effect: Effect | Selector }>;
+type Batch = Readonly<{ mode: "sample" | "fixed"; pool: readonly Row[]; count: number }>;
+
+export function drawOnce<T>(items: readonly T[], count: number) {
+  return {
+    map: (fn: (item: T) => Row): Batch => ({ mode: "sample", pool: items.map(fn), count }),
+  };
+}
+
+export type Source = Readonly<{
+  name: string;
+  reference?: Readonly<{ level: number; school: string }>;
+  help?: string;
+}>;
+type Layout = Readonly<{ childPrefix: string; tagPrefix: string; labelPrefix: string }>;
+type SpellAdjustment = Readonly<{
+  id: string;
+  source: Source;
+  layout?: Layout;
+  onAdd: Batch | readonly Row[];
+  endWhen: "allConsumed" | "manual";
+}>;
+
+export function spellAdjustment({ onAdd, ...spec }: SpellAdjustment) {
+  const batch: Batch = "pool" in onAdd ? onAdd : { mode: "fixed", pool: onAdd, count: onAdd.length };
+  return { ...spec, batch };
+}
+export type Definition = ReturnType<typeof spellAdjustment>;
