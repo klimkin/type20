@@ -3,7 +3,7 @@ import { test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { compile } from "../src/compiler";
 import { lower } from "../src/compiler/plan";
-import { drawOnce, modifier, select, spellAdjustment } from "../src/dsl";
+import { drawOnce, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
 import training from "../examples/training";
 import harrowing from "../rules/harrowing";
 
@@ -35,6 +35,16 @@ test("compiler and DSL have no game data or rule dependencies", () => {
     compile(training),
     /harrow|alignment|crown|bonluck|random\(|SpInfo|BonMorale,hero.child\[Attack\]/i,
   );
+});
+
+test("a display-only toggle validates its identity and never targets the hero", () => {
+  const toggle = (name: string, id = "pTest") => compile(toggleAdjustment({ id, name }));
+  const xml = toggle("A & B");
+  assert.match(xml, /name="A &amp; B"/);
+  assert.match(xml, /field\[livename\]\.text = "A & B - ON"/);
+  assert.doesNotMatch(xml, /hero\.|#applybonus|<bootstrap|<editthing|<eval phase="(?!Render")/);
+  assert.throws(() => toggle("Bad ID", "1"), /Invalid Hero Lab ID/);
+  assert.throws(() => toggle('Bad "name"'), /Unsafe script literal/);
 });
 
 test("same calculation supports both lifetimes without a second modifier", () => {

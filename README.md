@@ -43,9 +43,35 @@ The package exports point to TypeScript source. You can compile a single rule di
 bun src/cli.ts examples/training.ts dist/training.user
 ```
 
+## Install into Hero Lab Classic
+
+### Check the installation without changing stats
+
+Run this from the project root to install only [Type20 Check](examples/check.ts) into `C:\ProgramData\Hero Lab\data\pathfinder`. It leaves Harrowing and other installed files alone.
+
+```sh
+bun run install --rule examples/check.ts
+```
+
+1. Reload Pathfinder data and open a temporary character.
+2. Under **Adjust → Spell Adjustments**, add **Type20 Check**.
+3. Check and uncheck the row. Its name should change from **Type20 Check - OFF** to **Type20 Check - ON** and back. The only script updates the row's display name.
+
+Remove the adjustment or close the temporary character without saving. To remove the example from the list, delete `Type20-Check-DSL.user` from the data directory and reload Pathfinder.
+
+### Install all rules
+
+To check, build and install every rule in `rules/`, including Harrowing, run the following command.
+
+```sh
+bun run install
+```
+
+To use a different existing Pathfinder data directory, pass its path as an argument, for example `bun run install "D:\Hero Lab\data\pathfinder"`. The command updates matching files from this build and leaves other files alone. Plain `bun install` only installs project dependencies.
+
 ## Try Harrowing
 
-Copy `output/Harrowing-DSL.user` into a test copy of the Pathfinder data directory. Remove any earlier Harrowing adjustment with the same IDs, including `Harrowing-Rows.user`, before reloading. In **Adjust → Spell Adjustments**, add **Harrowing**. The original spell stays unchanged.
+After installing, remove any earlier Harrowing adjustment with the same IDs, including `Harrowing-Rows.user`. Reload Pathfinder data and add **Harrowing** under **Adjust → Spell Adjustments**. The original spell stays unchanged.
 
 The rule draws nine cards without replacement. For true neutral, replace `DRAW` in the parent Duration field with `LG`, `LE`, `CG` or `CE`. After initialization, that field stores the row states. Leave it unchanged.
 

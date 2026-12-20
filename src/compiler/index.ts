@@ -1,10 +1,36 @@
-import type { Definition } from "../dsl";
-import { lower } from "./plan";
+import type { Definition, ToggleDefinition } from "../dsl";
+import { lower, validateIdentity } from "./plan";
 import { scripts } from "./scripts";
 
 const xml = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+function compileToggle(definition: ToggleDefinition) {
+  validateIdentity(definition);
+  const { id, source } = definition;
+  const name = xml(source.name);
+  return `<?xml version="1.0" encoding="ISO-8859-1"?>
+<document signature="Hero Lab Data">
+  <thing id="${id}" name="${name}" compset="InPlay" uniqueness="useronce" description="Toggle the checkbox to change only this label. No character stats change.">
+    <fieldval field="pSource" value="${name}"/>
+    <fieldval field="pIsOn" value="0"/>
+    <tag group="Helper" tag="AdjSpell"/>
+    <tag group="OthAdjCat" tag="Spell"/>
+    <tag group="Helper" tag="NoIncr"/>
+    <eval phase="Render" priority="150000" index="1"><![CDATA[
+if (field[pIsOn].value <> 0) then
+  field[livename].text = "${source.name} - ON"
+else
+  field[livename].text = "${source.name} - OFF"
+endif
+]]></eval>
+  </thing>
+</document>
+`;
+}
+
 export function compile(definition: Definition): string {
+  if (definition.kind === "toggle") return compileToggle(definition);
   const d = lower(definition);
   const { n, layout, slots: rows } = d;
   const { init, reference, show, overview, transition, apply, label } = scripts(d);

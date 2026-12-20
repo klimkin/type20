@@ -1,6 +1,6 @@
 import { modifier, type Check } from "../dsl";
 
-export { drawOnce, spellAdjustment } from "../dsl";
+export { drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";
 
 const d20Checks = {

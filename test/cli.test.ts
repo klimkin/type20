@@ -14,7 +14,8 @@ test("the CLI builds Harrowing byte for byte from TypeScript", async () => {
   expect(Bun.SHA256.hash(bytes, "hex")).toBe(originalSha256);
 });
 
-test("Harrowing and the standalone training rule pass the Hero Lab simulation", async () => {
+test("Harrowing, training and the display-only check pass the Hero Lab simulation", async () => {
   await $`bun src/cli.ts examples/training.ts dist/training.user`;
+  await $`bun src/cli.ts examples/check.ts dist/check.user`;
   await $`python3 test/probe.py`;
 });

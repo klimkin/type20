@@ -48,6 +48,13 @@ type SpellAdjustment = Readonly<{
 
 export function spellAdjustment({ onAdd, ...spec }: SpellAdjustment) {
   const batch: Batch = "pool" in onAdd ? onAdd : { mode: "fixed", pool: onAdd, count: onAdd.length };
-  return { ...spec, batch };
+  return { ...spec, kind: "rows" as const, batch };
 }
-export type Definition = ReturnType<typeof spellAdjustment>;
+export type RowDefinition = ReturnType<typeof spellAdjustment>;
+
+export function toggleAdjustment({ id, name }: { id: string; name: string }) {
+  return { kind: "toggle" as const, id, source: { name } };
+}
+
+export type ToggleDefinition = ReturnType<typeof toggleAdjustment>;
+export type Definition = RowDefinition | ToggleDefinition;

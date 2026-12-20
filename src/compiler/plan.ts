@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { Check, Definition, Effect, Guard, Modifier, Row, Selector } from "../dsl";
+import type { Check, Definition, Effect, Guard, Modifier, Row, RowDefinition, Selector } from "../dsl";
 
 // One state byte and a target/modifier pair per slot. Pool indices use printable ASCII.
 const stateBudget = 30;
@@ -23,11 +23,14 @@ function register<T extends { key: string }>(table: Map<string, T>, item: T) {
   else requireValid(isDeepStrictEqual(previous, item), `Conflicting key: ${item.key}`);
 }
 
-function validate({ id: parent, source, batch, layout, endWhen }: Definition) {
+export function validateIdentity(definition: Definition) {
+  id(definition.id);
+  literal(definition.source.name);
+}
+
+function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition) {
   const { count, pool, mode } = batch;
   const prefixes = layout ?? { childPrefix: parent, tagPrefix: parent, labelPrefix: "#" };
-  id(parent);
-  literal(source.name);
   literal(prefixes.labelPrefix);
   if (source.help) literal(source.help);
   if (source.reference) {
@@ -98,7 +101,8 @@ function calculation({ lifetime, ...mod }: Effect): Modifier {
   return mod;
 }
 
-export function lower(definition: Definition) {
+export function lower(definition: RowDefinition) {
+  validateIdentity(definition);
   const { layout, slots } = validate(definition);
   const {
     id: parent,

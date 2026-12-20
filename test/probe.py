@@ -298,6 +298,22 @@ fs[0]["pAdjust"] = 1
 assert run(fs, loading=True) == ongoing
 assert all("USED" in f["livename"] for f in fs[2:])
 print("Restored prior state and independent manual example passed.")
+
+check = ET.parse("dist/check.user").getroot()
+assert len(check) == 1 and check[0].get("name") == "Type20 Check"
+assert check[0].find("tag[@tag='AdjSpell']") is not None
+assert check[0].find("bootstrap") is None
+scripts = check[0].findall("eval")
+assert len(scripts) == 1 and scripts[0].get("phase") == "Render"
+initial, run = harness(check)
+fs = initial()
+assert fs[0]["pIsOn"] == 0
+for enabled, label in [(0, "OFF"), (1, "ON"), (0, "OFF")]:
+    fs[0]["pIsOn"] = enabled
+    before = fs[0].copy()
+    assert run(fs, existing=3) == ([0] * 6, [3] * 6)
+    assert fs[0] == dict(before, shown=True, livename="Type20 Check - " + label)
+print("Type20 Check toggled OFF, ON, OFF without modifying simulated stats.")
 print(
     "Only simulated fields and tags. Classic UI, compilation, persistence and SpInfo lookup are unverified."
 )
