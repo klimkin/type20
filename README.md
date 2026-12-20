@@ -2,7 +2,7 @@
 
 Type20 is a TypeScript DSL for tabletop rules. It compiles Pathfinder 1e adjustments into Hero Lab Classic `.user` files.
 
-[Русская документация](README.ru.md) · [Harrowing](rules/harrowing.ts) · [Fixed rows](examples/training.ts)
+[Harrowing](rules/harrowing.ts) · [Fixed rows](examples/training.ts)
 
 ## Write an adjustment
 
@@ -21,11 +21,13 @@ export default spellAdjustment({
 });
 ```
 
-Check a consumable row to activate it. Uncheck it to spend it. The parent counter switches between live rows and history. A persistent row stays enabled while its parent is active.
+Check a **READY** row to activate it for one roll. Uncheck it after the roll to mark it **USED**. Only one consumable can be **ACTIVE** at a time. Unchecking the parent pauses all effects without spending the active row. Set the parent counter to 0 for live rows or 1 to include history.
+
+Persistent rows stay enabled while the parent is active. Use `endWhen: "allConsumed"` to end all effects when the last consumable is spent. Use `"manual"` if persistent effects should continue or the rule has no consumables.
 
 ## Build from source
 
-Use Node.js 24 or later and npm. Tests also require Python 3. Run only trusted rules, since building loads the compiled rule modules.
+Use Node.js 24 or later and npm. Tests also require Python 3. Use trusted inputs only. The build loads compiled rule modules and the test harness runs generated scripts translated into Python.
 
 ```sh
 npm ci --ignore-scripts
@@ -33,11 +35,17 @@ npm run build
 npm test
 ```
 
-The build type-checks the project, lints the rules and writes one file per rule to `output/`. The package name resolves locally through Node's package exports. No registry installation is required.
+The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/<name>-DSL.user`. Removing a rule leaves its previous output file in place.
+
+The package name resolves locally through Node's package exports. To compile the training example separately after the build, run
+
+```sh
+node dist/src/cli.js dist/examples/training.js dist/training.user
+```
 
 ## Try Harrowing
 
-Copy `output/Harrowing-DSL.user` into a test copy of the Pathfinder data directory. Remove any earlier Harrowing adjustment with the same IDs before reloading. In **Adjust → Spell Adjustments**, add **Harrowing**.
+Copy `output/Harrowing-DSL.user` into a test copy of the Pathfinder data directory. Remove any earlier Harrowing adjustment with the same IDs, including `Harrowing-Rows.user`, before reloading. In **Adjust → Spell Adjustments**, add **Harrowing**. The original spell stays unchanged.
 
 The rule draws nine cards without replacement. For true neutral, replace `DRAW` in the parent Duration field with `LG`, `LE`, `CG` or `CE`. After initialization, that field stores the row states. Leave it unchanged.
 
@@ -51,4 +59,16 @@ A Crown card affects attacks, all three saves, skills and initiative. Apply it m
 | `type20/pf1` | Pathfinder checks, alignments and modifier types |
 | `type20/herolab` | Compile a definition into Hero Lab Classic XML |
 
-The current backend supports up to ten rows and 79 candidates per pool. The test suite checks the generated XML and executes a subset of its scripts against simulated character fields. Compilation, row visibility and portfolio persistence in the desktop application remain unverified.
+## Rule authoring constraints
+
+- `drawOnce` prepares the candidate pool at build time. Hero Lab draws without replacement when the adjustment initializes. A pool supports up to 79 candidates.
+- `byAlignment` gives true neutral no opposite by default. One entry in `neutralOpposition` sets a fixed opposite. Multiple entries prompt the user to choose one in Duration.
+- All selectors in a rule must share the same ordered conditions and prompt. Exactly one condition must match at initialization.
+- The 30-character `pDuration` field budget allows ten rows. It stores all row flags followed by each row's target and modifier keys. Keep these keys and the Hero Lab IDs stable after release so saved characters remain compatible.
+- Script literals must use printable ASCII and cannot contain double quotes, backslashes or `]]>`.
+
+## Verification
+
+The Node tests check compiler validation, alignment choices and byte-for-byte compatibility with the original Harrowing output. [The Python harness](test/probe.py) checks the XML and simulates 648 combinations of alignment, opposition and first card, plus reloading, history and the training example.
+
+Hero Lab Classic still needs in-app verification of compilation, row visibility, Pathfinder fields, the optional `SpInfo` link and whether **ACTIVE** and **USED** states survive reopening a portfolio.
