@@ -4,13 +4,14 @@
   "description": "Type20 compiles tabletop rules written in TypeScript into Hero Lab Classic adjustments for Pathfinder 1e.",
   "scripts": {
     "check": "tsc && eslint \"rules/**/*.ts\" \"examples/**/*.ts\"",
-    "build": "npm run check && node dist/src/cli.js build",
-    "test": "npm run build && tsc -p tsconfig.test.json && node --test dist/test/*.test.js && node dist/src/cli.js dist/examples/training.js dist/training.user && python3 test/probe.py"
+    "build": "bun run check && bun src/cli.ts build",
+    "test": "bun run check && tsc -p tsconfig.test.json && bun test"
   },
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
+  "packageManager": "bun@1.4.4",
   "devDependencies": {
-    "@types/node": "22.20.8",
+    "@types/bun": "1.4.4",
     "eslint": "10.17.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0"
@@ -21,17 +22,17 @@
     "url": "git+https://github.com/klimkin/type20.git"
   },
   "exports": {
-    "./core": "./dist/src/dsl.js",
-    "./pf1": "./dist/src/pf1/index.js",
-    "./herolab": "./dist/src/compiler/index.js"
+    "./core": "./src/dsl.ts",
+    "./pf1": "./src/pf1/index.ts",
+    "./herolab": "./src/compiler/index.ts"
   },
   "bin": {
-    "type20": "dist/src/cli.js"
+    "type20": "src/cli.ts"
   },
   "files": [
-    "dist/src"
+    "src"
   ],
   "engines": {
-    "node": ">=24"
+    "bun": ">=1.4.4"
   }
 }

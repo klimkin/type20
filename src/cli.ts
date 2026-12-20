@@ -1,28 +1,26 @@
-#!/usr/bin/env node
-import { globSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+#!/usr/bin/env bun
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { compile } from "./compiler";
 import type { Definition } from "./dsl";
 
 const outputs = new Set<string>();
 
-function build(input: string, output?: string) {
-  const rule: Definition = require(resolve(input)).default;
+async function build(input: string, output?: string) {
+  const { default: rule }: { default: Definition } = await import(pathToFileURL(resolve(input)).href);
   const xml = compile(rule);
   const name = rule.source.name.replace(/[^A-Za-z0-9_-]+/g, "-");
   const file = output ?? join("output", `${name}-DSL.user`);
   if (outputs.has(file.toLowerCase())) throw new Error(`Duplicate output: ${file}`);
   outputs.add(file.toLowerCase());
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, xml, "ascii");
+  await Bun.write(file, xml);
 }
 
-const [input, output] = process.argv.slice(2);
+const [input, output] = Bun.argv.slice(2);
 if (input && input !== "build") {
-  build(input, output);
+  await build(input, output);
 } else {
-  // Scan sources so a removed rule's stale JavaScript cannot run.
-  for (const source of globSync("rules/*.ts", { exclude: ["**/*.d.ts"] })) {
-    build(join("dist", source.replace(/\.ts$/, ".js")));
+  for (const source of new Bun.Glob("rules/*.ts").scanSync()) {
+    if (!source.endsWith(".d.ts")) await build(source);
   }
 }

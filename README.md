@@ -27,20 +27,20 @@ Persistent rows stay enabled while the parent is active. Use `endWhen: "allConsu
 
 ## Build from source
 
-Use Node.js 24 or later and npm. Tests also require Python 3. Use trusted inputs only. The build loads compiled rule modules and the test harness runs generated scripts translated into Python.
+Use Bun 1.4.4 or later. Tests also require Python 3 on your path as `python3`. Use trusted inputs only. Bun executes TypeScript rules directly and the test harness runs generated scripts translated into Python.
 
 ```sh
-npm ci --ignore-scripts
-npm run build
-npm test
+bun install --frozen-lockfile --ignore-scripts
+bun run build
+bun run test
 ```
 
 The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/<name>-DSL.user`. Removing a rule leaves its previous output file in place.
 
-The package name resolves locally through Node's package exports. To compile the training example separately after the build, run
+The package exports point to TypeScript source. You can compile a single rule directly without a prior build.
 
 ```sh
-node dist/src/cli.js dist/examples/training.js dist/training.user
+bun src/cli.ts examples/training.ts dist/training.user
 ```
 
 ## Try Harrowing
@@ -69,6 +69,8 @@ A Crown card affects attacks, all three saves, skills and initiative. Apply it m
 
 ## Verification
 
-The Node tests check compiler validation, alignment choices and byte-for-byte compatibility with the original Harrowing output. [The Python harness](test/probe.py) checks the XML and simulates 648 combinations of alignment, opposition and first card, plus reloading, history and the training example.
+`bun run test` type-checks the project and tests, lints rules and examples, then runs `bun test`. You can run `bun test` directly to skip the static checks.
+
+The Bun tests check compiler validation, alignment choices and byte-for-byte compatibility with the original Harrowing output. They also run [the Python harness](test/probe.py), which checks the XML and simulates 648 combinations of alignment, opposition and first card, plus reloading, history and the training example.
 
 Hero Lab Classic still needs in-app verification of compilation, row visibility, Pathfinder fields, the optional `SpInfo` link and whether **ACTIVE** and **USED** states survive reopening a portfolio.

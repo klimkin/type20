@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "bun:test";
 import { alignments, byAlignment, morale, penalty } from "../src/pf1";
 
 const outcomes = {
