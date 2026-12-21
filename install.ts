@@ -1,7 +1,8 @@
 import { $ } from "bun";
 import { statSync } from "node:fs";
+import { rename } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { build } from "./src/cli";
+import { buildArtifacts } from "./src/cli";
 
 const args = Bun.argv.slice(2);
 const single = args[0] === "--rule";
@@ -15,11 +16,31 @@ if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) {
 }
 
 await $`bun run check`;
-const files = await build(rule);
-for (const file of files) {
-  const path = join(directory, basename(file));
+const files = await buildArtifacts(rule);
+// Check both halves of a pair before changing either. Hero Lab loads every
+// .user and .aug in the directory and rejects duplicate IDs.
+const installs = await Promise.all(files.map(async ({ path: file, previousName, content: xml }) => {
+  const name = basename(file);
+  const path = join(directory, name);
+  if (name.toLowerCase() === previousName.toLowerCase()) return { path, xml };
   const target = Bun.file(path);
-  const xml = await Bun.file(file).text();
+  const oldPath = join(directory, previousName);
+  const legacy = Bun.file(oldPath);
+  if (await legacy.exists()) {
+    if (await target.exists() || (await legacy.text()) !== xml) {
+      throw new Error(`Review and move the older file outside the data directory before installing: ${oldPath}`);
+    }
+    return { path, xml, oldPath };
+  }
+  return { path, xml };
+}));
+for (const { path, xml, oldPath } of installs) {
+  if (oldPath) {
+    await rename(oldPath, path);
+    console.log(`Renamed: ${oldPath} -> ${path}`);
+    continue;
+  }
+  const target = Bun.file(path);
   if ((await target.exists()) && (await target.text()) === xml) {
     console.log(`Already up to date: ${path}`);
     continue;

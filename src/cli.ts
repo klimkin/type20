@@ -1,14 +1,19 @@
 #!/usr/bin/env bun
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { companion, compile, type Input } from "./compiler";
 
-export async function build(input = "build", output?: string) {
+function prefixed(path: string) {
+  const name = basename(path).replace(/^(?:Type20-)+/i, "");
+  return join(dirname(path), `Type20-${name}`);
+}
+
+export async function buildArtifacts(input = "build", output?: string) {
   const sources =
     input === "build"
       ? [...new Bun.Glob("rules/*.ts").scanSync()].filter((file) => !file.endsWith(".d.ts"))
       : [input];
-  const outputs = new Map<string, string>();
+  const outputs = new Map<string, { path: string; previousName: string; content: string }>();
   for (const source of sources) {
     const rule: Input = (await import(pathToFileURL(resolve(source)).href)).default;
     const xml = compile(rule);
@@ -19,15 +24,20 @@ export async function build(input = "build", output?: string) {
     const structure = companion(rule);
     const files = [{ path: file, content: xml }];
     if (structure) files.push({ path: file.replace(/(\.user)?$/i, ".aug"), content: compile(structure) });
-    for (const { path, content } of files) {
+    for (const { path: requested, content } of files) {
+      const path = prefixed(requested);
       if (outputs.has(path.toLowerCase())) throw new Error(`Duplicate output: ${path}`);
-      outputs.set(path.toLowerCase(), path);
+      outputs.set(path.toLowerCase(), { path, previousName: basename(requested), content });
       await Bun.write(path, content);
     }
     const prefix = xml.match(/debug "(T20 [a-f0-9]{8} \w+) /)?.[1];
     if (prefix) console.log(`Hero Lab Debug Output prefix: ${prefix}`);
   }
   return [...outputs.values()];
+}
+
+export async function build(input?: string, output?: string) {
+  return (await buildArtifacts(input, output)).map(file => file.path);
 }
 
 if (import.meta.main) await build(Bun.argv[2], Bun.argv[3]);

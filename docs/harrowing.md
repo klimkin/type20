@@ -1,6 +1,8 @@
 # Harrowing
 
-Run `bun run install` to build and install both `Harrowing-DSL.user` and `Harrowing-DSL.aug`. Keep the files together. The numbered trials have been retired. If upgrading another installation, remove the old `Harrowing-Designs-DSL.user` and `Harrowing-Designs-DSL.aug` together after removing those previews from saved portfolios.
+Run `bun run install` to build and install both `Type20-Harrowing-DSL.user` and `Type20-Harrowing-DSL.aug`. Keep the files together. The installer renames matching copies of `Harrowing-DSL.user` and `Harrowing-DSL.aug` so Hero Lab loads each definition once. If an older file differs, review it and move it outside the data directory before upgrading.
+
+The numbered trials have been retired. If upgrading another installation, remove the old `Harrowing-Designs-DSL.user` and `Harrowing-Designs-DSL.aug` together after removing those previews from saved portfolios.
 
 ## Start a reading
 

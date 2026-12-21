@@ -30,10 +30,10 @@ test("data preserves repeated fields, script text and timing dependencies throug
   expect(xml).toContain('Élan &amp; &quot;Luck&quot;&#10;&lt;2&gt;');
   expect(xml).toContain("]]]]><![CDATA[>");
   expect(xml.indexOf("ShowSpec")).toBeLessThan(xml.indexOf("SpecUp"));
-  await Bun.write("dist/fixture.user", xml);
-  await Bun.write("dist/reading.user", compile(rally));
-  await Bun.write("dist/reading.aug", compile(structure));
-  await $`python3 tools/verify_herolab.py dist/fixture.user dist/reading.user dist/reading.aug`;
+  await Bun.write("dist/Type20-fixture.user", xml);
+  await Bun.write("dist/Type20-reading.user", compile(rally));
+  await Bun.write("dist/Type20-reading.aug", compile(structure));
+  await $`python3 tools/verify_herolab.py dist/Type20-fixture.user dist/Type20-reading.user dist/Type20-reading.aug`;
 }, 30000);
 
 test("a fixed pool rule generates one ability for duplicate bonuses and a linked editor", () => {

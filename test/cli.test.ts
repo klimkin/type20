@@ -1,7 +1,9 @@
 import { $ } from "bun";
 import { beforeAll, expect, test } from "bun:test";
+import { join } from "node:path";
 import { compile, companion } from "type20/herolab";
 import { checks, luck, penalty, spellAdjustment } from "type20/pf1";
+import { build } from "../src/cli";
 import training from "../examples/training";
 import harrowing from "../rules/harrowing";
 
@@ -16,16 +18,23 @@ const legacy = {
   layout: { childPrefix: "pTsHslot", tagPrefix: "TsHrow", labelPrefix: "H" },
 };
 beforeAll(async () => {
-  await Bun.write("dist/legacy.user", compile(legacy));
+  await Bun.write("dist/Type20-legacy.user", compile(legacy));
   await $`bun src/cli.ts build`;
 });
 
 test("the CLI builds both pooled documents and the original row layout remains byte compatible", async () => {
   const originalSha256 = "d84109826d49d4099e69b222e1010c1e1ee1a8b3625460f0751091736b1e8184";
-  const bytes = await Bun.file("output/Harrowing-DSL.user").bytes();
+  const bytes = await Bun.file("output/Type20-Harrowing-DSL.user").bytes();
   expect(new TextDecoder().decode(bytes)).toBe(compile(harrowing));
-  expect(await Bun.file("output/Harrowing-DSL.aug").text()).toBe(compile(companion(harrowing)!));
+  expect(await Bun.file("output/Type20-Harrowing-DSL.aug").text()).toBe(compile(companion(harrowing)!));
   expect(Bun.SHA256.hash(compile(legacy), "hex")).toBe(originalSha256);
+});
+
+test("the CLI prefixes only the filename and keeps the pair together", async () => {
+  const pair = ["user", "aug"].map(ext => join("dist", `Type20-custom.${ext}`));
+  expect(await build("rules/harrowing.ts", "dist/custom.user")).toEqual(pair);
+  expect(await build("rules/harrowing.ts", "dist/Type20-custom.user")).toEqual(pair);
+  expect(await build("examples/training.ts", "dist/training.user")).toEqual([join("dist", "Type20-training.user")]);
 });
 
 test("the probe, row fixtures and pooled adjustment pass the Hero Lab simulation", async () => {
@@ -41,10 +50,10 @@ test("the probe, row fixtures and pooled adjustment pass the Hero Lab simulation
     endWhen: "allConsumed",
   });
   const drill = { ...training, layout: { kind: "pools", prefix: "Drill" } } as const;
-  await Bun.write("dist/drill.user", compile(drill));
-  await Bun.write("dist/drill.aug", compile(companion(drill)!));
-  await Bun.write("dist/rows.user", compile([training, { ...gift, placement: "conferred" }]));
-  await $`bun src/cli.ts examples/probe.ts`;
+  await Bun.write("dist/Type20-drill.user", compile(drill));
+  await Bun.write("dist/Type20-drill.aug", compile(companion(drill)!));
+  await Bun.write("dist/Type20-rows.user", compile([training, { ...gift, placement: "conferred" }]));
+  expect(await build("examples/probe.ts")).toEqual([join("output", "Type20-Check-DSL.user")]);
   await $`python3 test/probe.py`;
   console.log("Verified output/Type20-Check-DSL.user");
 });

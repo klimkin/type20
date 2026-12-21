@@ -35,7 +35,7 @@ def verify(paths):
             (work / f"source{i}.ts").write_text(module(path), encoding="utf-8")
         subprocess.run(["bun", "run", "tsc", "-p", work], check=True)
         for i, path in enumerate(paths):
-            output = work / f"rebuilt{i}{path.suffix}"
+            output = work / f"Type20-rebuilt{i}{path.suffix}"
             subprocess.run(["bun", "src/cli.ts", work / f"source{i}.ts", output], check=True)
             original = ET.parse(path).getroot()
             compare(original, ET.parse(output).getroot(), path.name)

@@ -296,7 +296,7 @@ if sys.argv[1:] == ["--probe-only"]:
     sys.exit(0)
 
 
-doc = ET.parse(Path("dist/legacy.user")).getroot()
+doc = ET.parse(Path("dist/Type20-legacy.user")).getroot()
 assert doc.tag == "document" and doc.get("signature") == "Hero Lab Data"
 master, *children = doc
 assert master.get("name") == "Harrowing" and master.get("uniqueness") == "useronce"
@@ -402,7 +402,7 @@ run(fs)
 assert fs[0]["pDuration"].startswith("XXP")
 
 # Follow the bootstraps in the combined file. Each scenario has its own root and state.
-bundle = ET.parse("dist/rows.user").getroot()
+bundle = ET.parse("dist/Type20-rows.user").getroot()
 assert bundle.tag == "document" and bundle.get("signature") == "Hero Lab Data"
 things = {item.attrib["id"]: item for item in bundle}
 assert len(things) == len(bundle) == 9
@@ -560,10 +560,11 @@ def pool_harness(path):
     return fresh, run, cells, actions
 
 
-fresh, run, cells, actions = pool_harness("output/Harrowing-DSL.user")
+harrowing_path = "output/Type20-Harrowing-DSL.user"
+fresh, run, cells, actions = pool_harness(harrowing_path)
 assert len(cells) == 18 and len(actions) == 12
 def press_button(f, label):
-    trigger = ET.parse("output/Harrowing-DSL.user").find(f".//action[@buttontext='{label}']/trigger")
+    trigger = ET.parse(harrowing_path).find(f".//action[@buttontext='{label}']/trigger")
     translate(trigger.text, "Trigger")(f["TsHEdit"], set(), {}, {}, None, 0, f, 0, (), [])
 
 zero = [0] * 6
@@ -709,7 +710,7 @@ assert run(f)[1][1] == 2
 print("Pooled draws, migration, activation, pause, editing, stacking, reroll and persistent effects passed.")
 
 # A fixed, manually ended adjustment reverses the lifetimes and uses morale.
-fresh, run, cells, actions = pool_harness("dist/drill.user")
+fresh, run, cells, actions = pool_harness("dist/Type20-drill.user")
 f = fresh()
 assert run(f) == (zero, [0, 0, 0, 0, 0, 3])
 assert len(actions) == 1

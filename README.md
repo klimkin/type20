@@ -35,12 +35,12 @@ bun run build
 bun run test
 ```
 
-The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/<name>-DSL.user` or `output/<name>-DSL.aug`. A pooled rule generates both files together, including when you specify a custom .user path. Removing a rule leaves its previous output in place.
+The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/Type20-<name>-DSL.user` or `output/Type20-<name>-DSL.aug`. Pooled rules generate both files together. The CLI adds `Type20-` once to the filename, including for custom output paths. Removing a rule leaves its previous output in place.
 
 The package exports point to TypeScript source. You can compile a single rule directly without a prior build.
 
 ```sh
-bun src/cli.ts examples/training.ts dist/training.user
+bun src/cli.ts examples/training.ts dist/Type20-training.user
 ```
 
 ## Install into Hero Lab Classic
