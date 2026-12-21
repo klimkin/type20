@@ -1,0 +1,99 @@
+// Tuples retain Hero Lab's sibling order, repeated fields and script timing directives.
+type Empty = Record<string, never>;
+type Value = string | number;
+type Field = { field: string; value: Value };
+type Tag = { group: string; tag: string; name?: string; abbrev?: string };
+type Timing = { phase: string; priority?: Value; index?: Value };
+type Rule = { message: string; summary?: string };
+type Named = { id: string; name: string; compset: string };
+type Menu = { field: string; maxvisible?: Value };
+type Position = readonly ["position", Empty, string];
+type Bootstrap = readonly ["bootstrap", { thing: string }, ...(
+  | readonly ["containerreq", Timing, string]
+  | readonly ["autotag", Tag]
+  | readonly ["assignval", Field]
+)[]];
+type Dependency = readonly ["before" | "after", { name: string }];
+
+export type ThingPart =
+  | readonly ["fieldval", Field]
+  | readonly ["arrayval", Field & { index: Value }]
+  | readonly ["usesource", { source: string; parent?: string; name?: string }]
+  | readonly ["tag", Tag]
+  | Bootstrap
+  | readonly ["eval", Timing, string, ...Dependency[]]
+  | readonly ["evalrule", Timing & Rule, string, ...Dependency[]]
+  | readonly ["exprreq", Rule, string]
+  | readonly ["prereq", Rule, readonly ["validate", Empty, string]]
+  | readonly ["child", { entity: string }, ...Bootstrap[]];
+
+export type Thing = readonly ["thing", Named & {
+  description?: string; summary?: string; replaces?: string; uniqueness?: string; xactspecial?: Value;
+}, ...ThingPart[]];
+
+type Control =
+  | readonly ["edit", { field: string; maxlength?: Value; placeholdertext?: string }]
+  | readonly ["label", { text?: string; istitle?: string }, (readonly ["labeltext", Empty, string])?]
+  | readonly ["menu_literal", Menu, ...(readonly ["choice", { display: string; value: Value }])[]]
+  | readonly ["menu_things", Menu & { component: string; defthing?: string; usepicks?: string },
+      (readonly ["candidate", Empty, string])?]
+  | readonly ["incrementer", { field: string }];
+export type Portal = readonly ["portal", { id: string; style: string; showinvalid?: string }, Control];
+type Ref = readonly ["portalref", { portal: string }]
+  | readonly ["templateref", { template: string; dynamic?: string; thing?: string; reference?: string; taborder?: Value }];
+
+export type DataEntry =
+  | readonly ["fileinfo", Empty, readonly ["info_author", Empty, string]]
+  | readonly ["procedure", { id: string; context?: string; scripttype?: string }, string]
+  | Thing
+  | Portal
+  | readonly ["template", Named, ...Portal[], Position]
+  | readonly ["layout", { id: string }, ...Ref[], Position]
+  | readonly ["panel", { id: string; name: string; entity: string },
+      ...(readonly ["layoutref", { layout: string }])[], Position];
+
+export type Entity = readonly ["entity", { id: string; form: string; thingbuytemplate?: string }, ...Bootstrap[]];
+export function dataFile(name: string, entries: readonly DataEntry[] | ((revision: string) => readonly DataEntry[])) {
+  return { kind: "data", source: { name }, entries } as const;
+}
+export function structureFile(name: string, entries: readonly Entity[]) {
+  return { kind: "structure", source: { name }, entries } as const;
+}
+
+export const escapeXml = (s: string) =>
+  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
+    .replaceAll("\r", "&#13;").replaceAll("\n", "&#10;").replaceAll("\t", "&#9;");
+
+type Element = readonly [string, Record<string, Value>, ...(Element | string | undefined)[]];
+function render([tag, attrs, ...parts]: Element, indent: string): string {
+  if (!/^[a-z_]+$/.test(tag)) throw new Error(`Invalid element: ${tag}`);
+  let start = indent + "<" + tag;
+  for (const [key, value] of Object.entries(attrs)) {
+    if (!/^[a-z]+$/.test(key)) throw new Error(`Invalid attribute: ${key}`);
+    start += ` ${key}="${escapeXml(String(value))}"`;
+  }
+  if (!parts.length) return start + "/>";
+  const content = parts.map((part, index) => {
+    if (typeof part === "string") return "<![CDATA[" + part.replaceAll("]]>", "]]]]><![CDATA[>") + "]]>";
+    if (!part) throw new Error(`Missing child of ${tag}`);
+    if (typeof parts[index - 1] === "string") return render(part, "");
+    return "\n" + render(part, indent + "  ");
+  });
+  const end = typeof parts.at(-1) === "string" ? "" : "\n" + indent;
+  return start + ">" + content.join("") + end + "</" + tag + ">";
+}
+
+export function reserve(ids: Set<string>, tag: string, id: string) {
+  const key = tag + ":" + id.toLowerCase();
+  if (ids.has(key)) throw new Error(`Duplicate ${tag}: ${id}`);
+  ids.add(key);
+}
+
+export function renderEntries(entries: readonly (DataEntry | Entity)[], ids: Set<string>) {
+  if (!entries.length) throw new Error("Empty Hero Lab document");
+  return entries.map(entry => {
+    const [tag, attrs] = entry;
+    if ("id" in attrs) reserve(ids, tag, attrs.id);
+    return render(entry, "  ");
+  }).join("\n");
+}

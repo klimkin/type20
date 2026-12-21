@@ -2,38 +2,41 @@ import type { Definition, ToggleDefinition } from "../dsl";
 import { lower, validateIdentity, type Plan } from "./plan";
 import { scripts } from "./scripts";
 
-const xml = (s: string) =>
-  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+import { type Thing, type ThingPart, dataFile, structureFile, escapeXml as xml, renderEntries, reserve } from "./document";
+export { dataFile, structureFile, type DataEntry, type Entity, type Portal, type Thing, type ThingPart } from "./document";
+
+type Data = Definition | ReturnType<typeof dataFile>;
+export type Input = Data | readonly Data[] | ReturnType<typeof structureFile>;
 
 const ev = (phase: string, priority: number, index: number, body: string) =>
   `    <eval phase="${phase}" priority="${priority}" index="${index}"><![CDATA[\n${body.trim()}\n]]></eval>`;
 
-function documentXml(body: string) {
-  return `<?xml version="1.0" encoding="ISO-8859-1"?>
-<document signature="Hero Lab Data">
+function documentXml(body: string, signature = "Data", encoding = "UTF-8") {
+  return `<?xml version="1.0" encoding="${encoding}"?>
+<document signature="Hero Lab ${signature}">
 ${body}
 </document>
 `;
 }
 
-function toggleXml(definition: ToggleDefinition, revision?: string) {
+export function toggleScripts(definition: ToggleDefinition, revision?: string): ThingPart[] {
+  validateIdentity(definition);
   const { id, source } = definition;
-  const name = xml(source.name);
   const label = `if (field[pIsOn].value <> 0) then
   field[livename].text = "${source.name} - ON"
 else
   field[livename].text = "${source.name} - OFF"
 endif`;
-  const tasks = [];
+  const tasks: ThingPart[] = [];
   if (revision !== undefined) {
     const trace = `debug "T20 ${revision} ${id} " & state.timing & " load=" & state.isload & " on=" & field[pIsOn].value`;
     // Assemble one snapshot per evaluation. Only publish the completed record to Source.
     const sample = `& ":" & state.isload & field[pIsOn].value`;
-    tasks.push(ev("First", 50, 1, `${trace}
-field[abText].text = "T20:${revision}" ${sample}`));
-    tasks.push(ev("PreLevel", 9900, 2, `${trace}
-field[abText].text = field[abText].text ${sample}`));
-    tasks.push(ev("Render", 150000, 3, `${label}
+    tasks.push(["eval", { phase: "First", priority: 50, index: 1 }, `${trace}
+field[abText].text = "T20:${revision}" ${sample}`]);
+    tasks.push(["eval", { phase: "PreLevel", priority: 9900, index: 2 }, `${trace}
+field[abText].text = field[abText].text ${sample}`]);
+    tasks.push(["eval", { phase: "Render", priority: 150000, index: 3 }, `${label}
 ${trace} & " label=" & field[livename].text
 field[abText].text = field[abText].text ${sample}
 field[abText].text = field[abText].text & ":" & right(field[livename].text,length(field[livename].text)-${source.name.length + 3})
@@ -42,49 +45,59 @@ if (compare(field[pSource].text,"${source.name}") <> 0) then
 endif
 doneif (compare(field[pSource].text,field[abText].text) = 0)
 trustme
-field[pSource].text = field[abText].text`));
+field[pSource].text = field[abText].text`]);
   } else {
-    tasks.push(ev("Render", 150000, 1, label));
+    tasks.push(["eval", { phase: "Render", priority: 150000, index: 1 }, label]);
   }
-  return `  <thing id="${id}" name="${name}" compset="InPlay" uniqueness="useronce" description="Toggle the checkbox to change only this label. No character stats change.">
-    <fieldval field="pSource" value="${name}"/>
-    <fieldval field="pIsOn" value="0"/>
-    <tag group="Helper" tag="AdjSpell"/>
-    <tag group="OthAdjCat" tag="Spell"/>
-    <tag group="Helper" tag="NoIncr"/>
-${tasks.join("\n")}
-  </thing>`;
+  return tasks;
 }
 
-export function compile(input: Definition | readonly Definition[]): string {
+function toggleThing(definition: ToggleDefinition, revision: string): Thing {
+  const { id, source: { name } } = definition;
+  return ["thing", { id, name, compset: "InPlay", uniqueness: "useronce",
+    description: "Toggle the checkbox to change only this label. No character stats change." },
+    ["fieldval", { field: "pSource", value: name }],
+    ["fieldval", { field: "pIsOn", value: 0 }],
+    ["tag", { group: "Helper", tag: "NoIncr" }],
+    ["tag", { group: "Helper", tag: "AdjSpell" }],
+    ["tag", { group: "OthAdjCat", tag: "Spell" }],
+    ...toggleScripts(definition, definition.trace ? revision : undefined),
+  ];
+}
+
+export function compile(input: Input): string {
+  if ("kind" in input && input.kind === "structure") {
+    return documentXml(renderEntries(input.entries, new Set()), "Structure");
+  }
   const definitions = "kind" in input ? [input] : input;
   if (!definitions.length) throw new Error("Empty Hero Lab bundle");
-  const things = new Set<string>();
-  const tags = new Set<string>();
-  function reserve(ids: Set<string>, id: string) {
-    const key = id.toLowerCase();
-    if (ids.has(key)) throw new Error(`Duplicate ${ids === things ? "thing" : "Custom tag"}: ${id}`);
-    ids.add(key);
-  }
+  const reserved = new Set<string>();
   const parts = definitions.map(definition => {
-    reserve(things, definition.id);
+    if (definition.kind === "data") return definition.entries;
     if (definition.kind === "toggle") {
-      validateIdentity(definition);
-      return (revision: string) => toggleXml(definition, definition.trace ? revision : undefined);
+      return (revision: string) => [toggleThing(definition, revision)];
     }
     const plan = lower(definition);
+    reserve(reserved, "thing", plan.id);
     for (const i of plan.slots) {
-      reserve(things, plan.layout.childPrefix + i);
-      reserve(tags, plan.layout.tagPrefix + i);
+      reserve(reserved, "thing", plan.layout.childPrefix + i);
+      reserve(reserved, "Custom tag", plan.layout.tagPrefix + i);
     }
-    const body = rowsXml(plan);
-    return () => body;
+    return rowsXml(plan);
   });
-  // A change to any sibling must invalidate the diagnostic toggle's build marker.
-  const render = (revision: string) => documentXml(parts.map(part => part(revision)).join("\n"));
-  const xml = render("");
-  if (!definitions.some(d => d.kind === "toggle" && d.trace)) return xml;
-  return render(Bun.SHA256.hash(xml, "hex").slice(0, 8));
+  const encoding = definitions.some(d => d.kind === "data") ? "UTF-8" : "ISO-8859-1";
+  const render = (revision: string) => {
+    const ids = new Set(reserved);
+    const body = parts.map(part => {
+      const result = typeof part === "function" ? part(revision) : part;
+      return typeof result === "string" ? result : renderEntries(result, ids);
+    });
+    return documentXml(body.join("\n"), "Data", encoding);
+  };
+  const first = render("");
+  const stamped = definitions.some(d => d.kind === "toggle" && d.trace ||
+    d.kind === "data" && typeof d.entries === "function");
+  return stamped ? render(Bun.SHA256.hash(first, "hex").slice(0, 8)) : first;
 }
 
 function rowsXml(d: Plan) {

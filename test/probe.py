@@ -3,6 +3,7 @@ No Classic binary, UI, macro library or portfolio serialization is involved."""
 
 import json
 import re
+import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -11,6 +12,12 @@ alignments = "LG NG CG LN N CN LE NE CE".split()
 
 
 def expression(expr):
+    expr = re.sub(r"gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(text|value)", r"f['\1']['\2']", expr)
+    expr = expr.replace("field[pChosen].ischosen", "length(f['pChosen'])")
+    expr = expr.replace("field[pChosen].chosen.idstring", "f['pChosen']")
+    expr = expr.replace("field[pModeTable].arraytext", "f['pModeTable']")
+    expr = expr.replace("field[usrChosen1].ischosen", "length(f['usrChosen1'])")
+    expr = expr.replace("field[usrChosen1].chosen.idstring", "f['usrChosen1']")
     parts = expr.split(" & ")
     if len(parts) > 1:
         return "+".join("str(" + expression(x) + ")" for x in parts)
@@ -124,30 +131,12 @@ def fixed(ids):
     return gen
 
 
-doc = ET.parse(Path("output/Harrowing-DSL.user")).getroot()
-assert doc.tag == "document" and doc.get("signature") == "Hero Lab Data"
-master, *children = doc
-assert master.get("name") == "Harrowing" and master.get("uniqueness") == "useronce"
-assert len(children) == 9 and len({x.get("id") for x in doc}) == 10
-assert all(x.get("compset") == "InPlay" for x in doc)
-assert doc.findall("editthing") == []
-assert len(master.findall("bootstrap")) == 9
-for i, (item, b) in enumerate(zip(children, master.findall("bootstrap")), 1):
-    assert item.get("id") == b.get("thing") and b.find("autotag").get("tag") == "AdjSpell"
-    g = b.find("containerreq")
-    assert (
-        g.get("phase") == "First"
-        and int(g.get("priority")) == 99
-        and g.text == "hero#Custom.TsHrow" + str(i)
-    )
-
-
 def harness(doc, *, publishes_source=False):
     def timing(script):
         phase = script.get("phase")
         return ("Pre-levels" if phase == "PreLevel" else phase) + "/" + script.get("priority")
 
-    visibility = [b.find("containerreq").text.split(".")[-1] for b in doc[0].findall("bootstrap")]
+    visibility = [g.text.split(".")[-1] for g in doc[0].findall("bootstrap/containerreq")]
     jobs = sorted(
         [
             (
@@ -165,14 +154,17 @@ def harness(doc, *, publishes_source=False):
         fs = [
             {
                 v.get("field"): (
-                    int(v.get("value")) if v.get("field") == "pIsOn" else v.get("value")
+                    int(v.get("value")) if v.get("field") in ("pIsOn", "pAdjust", "pUsePicks") else v.get("value")
                 )
                 for v in t.findall("fieldval")
             }
             for t in doc
         ]
         assert all(f["pSource"] == doc[0].get("name") for f in fs)
-        fs[0].update(pDuration=duration, pAdjust=0)
+        fs[0].update(pDuration=duration)
+        fs[0].setdefault("pAdjust", 0)
+        if publishes_source:
+            fs[0].update(pChosen="", pModeTable=["", ""], pMode=0)
         return fs
 
     def run(fs, a="LG", rng=None, loading=False, existing=0, catalog=(("Harrowing", "mockID"),), debug=None):
@@ -199,6 +191,173 @@ def harness(doc, *, publishes_source=False):
         return list(pen.values()), list(luck.values())
 
     return initial, run
+
+
+bundle = ET.parse("output/Type20-Check-DSL.user").getroot()
+assert bundle.tag == "document" and bundle.get("signature") == "Hero Lab Data"
+probe = bundle.findall("thing[@compset='InPlay']")
+assert len(bundle) == 4 and len(probe) == 1
+assert probe[0].get("id") == "pT20Check"
+order = ["fieldval", "tag", "bootstrap", "eval"]
+for item in bundle:
+    elements = [node.tag for node in item]
+    assert elements == sorted(elements, key=order.index)
+ability = bundle.find("thing[@compset='Ability']")
+assert ability.get("id") == probe[0].find("bootstrap").get("thing")
+assert probe[0].findtext("bootstrap/containerreq") == "fieldval:pIsOn"
+assert ability.find("tag[@tag='Activation']") is not None
+assert ability.find("tag[@group='ChooseSrc1']").get("tag") == "Thing"
+options = bundle.findall("thing[@compset='SelectHelp']")
+assert [o.get("name") for o in options] == ["Card 1", "Card 2"]
+a, b = [o.get("id") for o in options]
+assert {x.get("thing") for x in probe[0].findall("bootstrap")} == {ability.get("id"), a, b}
+assert probe[0].find("fieldval[@field='pCandExpr']").get("value") == f"thingid.{a} | thingid.{b}"
+assert probe[0].get("name") == "Type20 Check"
+initial, run = harness(probe, publishes_source=True)
+fs = initial()
+prefix = re.search(r'T20 [0-9a-f]{8} pT20Check ', probe[0].find("eval[@phase='First']").text)[0]
+for loading, enabled in [(0, 0), (1, 0), (0, 1), (0, 0), (1, 1)]:
+    fs[0]["pIsOn"] = enabled
+    before = fs[0].copy()
+    debug = []
+    assert run(fs, loading=loading, existing=3, debug=debug) == ([0] * 6, [3] * 6)
+    label = "Type20 Check - " + ("ON" if enabled else "OFF")
+    snapshot = "T20:" + prefix.split()[1] + f":{loading}{enabled}" * 3 + ":" + label.split()[-1]
+    assert fs[0] == dict(before, shown=True, livename=label, abText=snapshot, pSource=snapshot)
+    state = f" load={loading} on={enabled}"
+    assert debug == [
+        prefix + "First/50" + state,
+        prefix + "Pre-levels/9900" + state,
+        prefix + "Render/150000" + state + " label=" + label,
+    ]
+fs[0]["pSource"] = "Personal note"
+run(fs)
+assert fs[0]["pSource"] == "Personal note"
+print("Simulated probe timing, load flags, checkbox labels and Source snapshots passed.")
+
+cards = initial("")
+editor = cards[0]
+editor["pChosen"] = a
+run(cards)
+assert editor["pModeTable"] == ["Hammer", "Key"]
+assert (editor["pMode"], editor["pAdjust"]) == (0, 1)
+editor.update(pMode=1, pAdjust=1)
+run(cards)
+editor["pChosen"] = b
+run(cards)
+assert (editor["pMode"], editor["pAdjust"]) == (1, 2)
+editor.update(pMode=0, pAdjust=2)
+run(cards)
+for slot, expected in [(a, (1, 1)), (b, (0, 2)), (a, (1, 1))]:
+    editor["pChosen"] = slot
+    run(cards)
+    assert (editor["pMode"], editor["pAdjust"]) == expected
+    run(cards, loading=True)
+    assert (editor["pMode"], editor["pAdjust"]) == expected
+print("Card switch restored both suit and bonus in the simulation.")
+
+script = ability.find("eval")
+evaluate = translate(script.text, "Pre-levels/10000")
+for first, second in [(a, b), (b, a)]:
+    owner = dict(editor, pIsOn=1)
+
+    def choose(selection, active, loading=0):
+        fields = {"usrChosen1": selection, "abilActive": active}
+        evaluate(fields, set(), {}, {}, None, loading, owner, 1, (), [])
+        return fields
+
+    assert choose("", 1)["abilActive"] == 0
+    effect = "Reflex +1" if first == a else "Attack +2"
+    assert choose(first, 0)["livename"] == "Type20 ON - 0 used - READY " + effect
+    activated = choose(first, 1)
+    assert activated["abilActive"] == 1
+    assert activated["livename"] == "Type20 ON - 0 used - ACTIVE " + effect
+    assert choose(first, 0, loading=1)["abilActive"] == 1
+    assert choose(second, 0)["usrCandid1"] == "thingid." + second
+    assert choose(first, 1)["abilActive"] == 0
+    assert choose(first, 0)["livename"] == "Type20 ON - 1 used - USED " + effect
+    assert choose(second, 1)["abilActive"] == 1
+    assert choose(second, 0)["livename"] == "Type20 ON - 2 USED"
+    assert owner["pDuration"].endswith("XX") and choose(second, 1)["abilActive"] == 0
+    reset = initial(owner["pDuration"])
+    run(reset)
+    assert reset[0]["pDuration"] == editor["pDuration"]
+    owner.update(pIsOn=1, pDuration="Personal note")
+    choose(first, 1)
+    assert owner["pDuration"] == "Personal note"
+
+print("Two mock choices passed in both orders, including reload, filtering, reuse and reset.")
+if sys.argv[1:] == ["--probe-only"]:
+    sys.exit(0)
+
+
+def reading(example):
+    root = ET.parse(f"dist/{example}.user").getroot()
+    parent, *children = root.findall("thing")
+    fields = {"pIsOn": 1}
+    for child in children:
+        fields[child.get("id")] = {
+            x.get("field"): int(x.get("value")) if x.get("field") == "pAdjust" else x.get("value")
+            for x in child.findall("fieldval")
+        }
+    evaluate = translate(parent.findtext("eval"), "Render/150000")
+
+    def summary():
+        evaluate(fields, set(), {}, {}, None, 0, None, 0, (), [])
+        return fields["livename"]
+
+    return fields, summary
+
+
+grid, summary = reading("grid")
+assert summary() == "ON / 0 used"
+assert grid["t20pick3"]["abText"] == "ONGOING Fortitude -1"
+grid["t20pick1"]["pAdjust"] = 1
+assert summary() == "ON Attack +2 / 0 used"
+grid["t20pick2"]["pAdjust"] = 1
+assert summary() == "Choose one / 0 used"
+grid["t20pick1"]["pAdjust"] = 2
+assert summary() == "ON Reflex +1 / 1 used"
+grid["pIsOn"] = 0
+assert summary() == "OFF / 1 used"
+assert grid["t20pick1"]["abText"] == "USED Attack +2"
+assert grid["t20pick2"]["abText"] == "OFF Reflex +1"
+assert grid["t20pick3"]["abText"] == "OFF Fortitude -1"
+grid["pIsOn"] = 1
+assert summary() == "ON Reflex +1 / 1 used"
+grid["t20pick2"]["pDuration"] = "C2"
+assert summary() == "ON Any d20 +2 / 1 used"
+totals, summary = reading("totals")
+assert summary() == "ON 7 ready 2 penalties"
+totals["t20pick1"]["pAdjust"] = 2
+assert summary() == "ON 10/9 cards"
+totals["t20pick12"]["pAdjust"] = 0
+assert summary() == "ON 8 ready 1 penalty"
+paper, summary = reading("paper")
+paper["pDuration"] = "T1 01 12 RR"
+assert summary() == "Enter 9 cards" and paper["pDuration"] == "T1 01 12 RR"
+paper["pDuration"] = "H2 K1 S- B1 T2 Z1 H1 K2 B-"
+assert summary() == "Check card 6"
+paper["pDuration"] = "H2 K1 S- B1 T2 C- H1 K2 B-"
+assert summary() == "Reading 6 ready, 3 penalties"
+
+
+doc = ET.parse(Path("output/Harrowing-DSL.user")).getroot()
+assert doc.tag == "document" and doc.get("signature") == "Hero Lab Data"
+master, *children = doc
+assert master.get("name") == "Harrowing" and master.get("uniqueness") == "useronce"
+assert len(children) == 9 and len({x.get("id") for x in doc}) == 10
+assert all(x.get("compset") == "InPlay" for x in doc)
+assert doc.findall("editthing") == []
+assert len(master.findall("bootstrap")) == 9
+for i, (item, b) in enumerate(zip(children, master.findall("bootstrap")), 1):
+    assert item.get("id") == b.get("thing") and b.find("autotag").get("tag") == "AdjSpell"
+    g = b.find("containerreq")
+    assert (
+        g.get("phase") == "First"
+        and int(g.get("priority")) == 99
+        and g.text == "hero#Custom.TsHrow" + str(i)
+    )
 
 
 assert len(doc.findall("thing/eval")) == 31
@@ -289,10 +448,10 @@ run(fs)
 assert fs[0]["pDuration"].startswith("XXP")
 
 # Follow the bootstraps in the combined file. Each scenario has its own root and state.
-bundle = ET.parse("output/Type20-Check-DSL.user").getroot()
+bundle = ET.parse("dist/rows.user").getroot()
 assert bundle.tag == "document" and bundle.get("signature") == "Hero Lab Data"
 things = {item.attrib["id"]: item for item in bundle}
-assert len(things) == len(bundle) == 20
+assert len(things) == len(bundle) == 9
 assert set(things).isdisjoint(t.get("id") for t in doc)
 claimed = set()
 visibility = set()
@@ -317,10 +476,8 @@ def scenario(parent_id, count, helper="AdjSpell"):
     return parts
 
 
-probe = scenario("pT20Check", 0)
-training = scenario("pT20Fix", 3)
+training = scenario("pDrill", 3)
 new_gift, gift = harness(scenario("pT20Gift", 4, "AdjConfer"))
-new_draw, draw = harness(scenario("pT20Draw", 9))
 assert claimed == set(bundle)
 
 initial, run = harness(training)
@@ -343,29 +500,6 @@ assert run(fs, loading=True) == ongoing
 assert all("USED" in f["livename"] for f in fs[2:])
 print("Restored prior state and independent manual example passed.")
 
-assert probe[0].get("name") == "Type20 Check"
-initial, run = harness(probe, publishes_source=True)
-fs = initial()
-prefix = re.search(r'T20 [0-9a-f]{8} pT20Check ', probe[0].find("eval").text)[0]
-for loading, enabled in [(0, 0), (1, 0), (0, 1), (0, 0), (1, 1)]:
-    fs[0]["pIsOn"] = enabled
-    before = fs[0].copy()
-    debug = []
-    assert run(fs, loading=loading, existing=3, debug=debug) == ([0] * 6, [3] * 6)
-    label = "Type20 Check - " + ("ON" if enabled else "OFF")
-    snapshot = "T20:" + prefix.split()[1] + f":{loading}{enabled}" * 3 + ":" + label.split()[-1]
-    assert fs[0] == dict(before, shown=True, livename=label, abText=snapshot, pSource=snapshot)
-    state = f" load={loading} on={enabled}"
-    assert debug == [
-        prefix + "First/50" + state,
-        prefix + "Pre-levels/9900" + state,
-        prefix + "Render/150000" + state + " label=" + label,
-    ]
-fs[0]["pSource"] = "Personal note"
-run(fs)
-assert fs[0]["pSource"] == "Personal note"
-print("Simulated probe timing, load flags, checkbox labels and Source snapshots passed.")
-
 fs = new_gift()
 stacked = [-2, 0, 0, 0, 0, 0]
 assert gift(fs) == (stacked, [0] * 6)
@@ -387,15 +521,4 @@ gift(fs, loading=True)
 assert all(row["shown"] for row in fs[1:])
 assert "Ended" in fs[0]["livename"]
 
-fs = new_draw()
-draw(fs, "N")
-assert fs[0]["pDuration"] == "DRAW"
-fs[0]["pDuration"] = "CE"
-effects = draw(fs, "N", fixed(range(9)))
-state = fs[0]["pDuration"]
-assert state[9:] == "A1A1A1A1A2A1A1A1A-" and fs[0]["info"] == "SpInfo.mockID"
-assert draw(fs, "N", loading=True) == effects and fs[0]["pDuration"] == state
-print("Probe passed Check, Fixed, Conferred and Draw simulations.")
-print(
-    "Only simulated fields and tags. Classic UI, compilation, persistence and SpInfo lookup are unverified."
-)
+print("Fixed and conferred row simulations passed.")

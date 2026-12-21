@@ -1,8 +1,8 @@
 # Type20
 
-Type20 is a TypeScript DSL for tabletop rules. It compiles Pathfinder 1e adjustments into Hero Lab Classic `.user` files.
+Type20 compiles TypeScript rules and Hero Lab Classic documents into `.user` data files and `.aug` structure files.
 
-[Harrowing](rules/harrowing.ts) · [Fixed rows](examples/training.ts)
+[Harrowing](rules/harrowing.ts) · [Five Harrowing editor designs and live results](docs/harrowing.md) · [Fixed rows](examples/training.ts)
 
 ## Write an adjustment
 
@@ -35,7 +35,7 @@ bun run build
 bun run test
 ```
 
-The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/<name>-DSL.user`. Removing a rule leaves its previous output file in place.
+The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/<name>-DSL.user` or `output/<name>-DSL.aug`. Removing a rule leaves its previous output file in place.
 
 The package exports point to TypeScript source. You can compile a single rule directly without a prior build.
 
@@ -47,21 +47,17 @@ bun src/cli.ts examples/training.ts dist/training.user
 
 ### Run the probe
 
-[One probe](examples/probe.ts) builds four independent adjustments into `output/Type20-Check-DSL.user`. Run `bun run probe` to generate and simulate the file locally. To install just this file in Pathfinder, run `bun run install --rule examples/probe.ts`. It replaces the previous Type20 Check and keeps its saved ID. Installing the file does not add adjustments to a hero.
+Run `bun run probe` to build and simulate [Type20 Check](examples/probe.ts) alone. Install it with `bun run install --rule examples/probe.ts`. This replaces `Type20-Check-DSL.user` and preserves the adjustment ID. Remove any old Type20 Fixed, Conferred or Draw test adjustments from saved test portfolios before updating.
 
-Use a disposable portfolio. Add one case at a time on **Adjust**. Only Type20 Check leaves stats untouched.
-
-| Adjustment | Where to add it | What to verify |
-| --- | --- | --- |
-| Type20 Check | Spell Adjustments | The label follows the checkbox. All three phases agree on the load flag and checkbox state. |
-| Type20 Fixed | Spell Adjustments | +3 morale to initiative persists. Each of two −2 attack rows can be spent once. Pausing the parent suspends effects. |
-| Type20 Conferred | Conferred Ability Adjustments | Two −1 attack penalties stack. Spend the +2 luck and +1 attack luck separately. Penalties end after both are spent. Set the counter to 1 for history. |
-| Type20 Draw | Spell Adjustments | Nine cards use the Harrowing rule with separate IDs. Check the neutral prompt, spell link and retained draw after saving and reopening the test portfolio. |
+1. Add **Type20 Check** under **Adjust → Spell Adjustments** on a disposable hero. The probe has two mock cards and never applies modifiers.
+2. Select **Card 1** in the large menu, pick **Key** in the small suit menu and set the counter to **+1**. Set **Card 2** to **Hammer +2**. Switch back and forth to check that each card retains both values. Leave the Source and Duration fields alone. They contain the trace and the probe's saved state.
+3. Enable the adjustment. Under **In-Play → Activated Abilities**, select a card and check its label. Check **Activate** and uncheck it to spend that card. Reopen the menu to see the remaining card. The closed menu can still display the previous selection.
+4. Spend the other card and look for **2 USED**. Uncheck Type20 Check on Adjust to reset both uses while keeping the card settings.
 
 ### Verify a live reload
 
 1. Enable **Develop → Enable Data File Debugging**. Save the test portfolio with Type20 Check off and **Adjust** visible. Ctrl+R can discard unsaved changes.
-2. Press **Ctrl+R**. In **Develop → Floating Info Windows → Show Debug Output**, find the build marker printed by Bun. Changing any case changes the marker.
+2. Press **Ctrl+R**. In **Develop → Floating Info Windows → Show Debug Output**, find the build marker printed by Bun. Changing the generated probe changes the marker.
 3. Check Type20 Check, then uncheck it. The expected snapshots are `10:10:10:OFF`, `01:01:01:ON`, then `00:00:00:OFF`. Each pair holds the load flag and checkbox state for First, Pre-levels and Render in order.
 
 Codex can verify the sequence directly with one Hero Lab window open. In the computer-use Node REPL, initialize the [reader](tools/herolab-log.mjs) once per run. Call `verify()` after reload and after each click. Wait for each reading before advancing. The last call must return `PASS`.
@@ -90,7 +86,7 @@ To use a different existing Pathfinder data directory, pass its path as an argum
 
 After installing, remove any earlier Harrowing adjustment with the same IDs, including `Harrowing-Rows.user`. Reload Pathfinder data and add **Harrowing** under **Adjust → Spell Adjustments**. The original spell stays unchanged.
 
-Harrowing stays under Spell Adjustments because [Lone Wolf describes conferred abilities as non-spell effects](https://forums.wolflair.com/threads/spell-and-conferred-ability-adjustments-id-appreciate-help-from-the-community.11561/). The probe tests an alternative placement for a recipient. It uses [`Helper.AdjConfer` on the parent](https://forums.wolflair.com/threads/druid-wildshape-templates.10750/page-2), [an automatic tag on each bootstrapped row](https://hlkitwiki.wolflair.com/index.php?title=Bootstrap_Element_%28Data%29) and the same tag for hiding spent rows. This changes the table on the current hero. It does not send effects to another hero.
+Harrowing stays under Spell Adjustments because [Lone Wolf describes conferred abilities as non-spell effects](https://forums.wolflair.com/threads/spell-and-conferred-ability-adjustments-id-appreciate-help-from-the-community.11561/). The conferred row test in the automated suite checks an alternative placement for a recipient. It uses [`Helper.AdjConfer` on the parent](https://forums.wolflair.com/threads/druid-wildshape-templates.10750/page-2), [an automatic tag on each bootstrapped row](https://hlkitwiki.wolflair.com/index.php?title=Bootstrap_Element_%28Data%29) and the same tag for hiding spent rows. This changes the table on the current hero. It does not send effects to another hero.
 
 The rule draws nine cards without replacement. For true neutral, replace `DRAW` in the parent Duration field with `LG`, `LE`, `CG` or `CE`. After initialization, that field stores the row states. Leave it unchanged.
 
@@ -102,7 +98,30 @@ A Crown card affects attacks, all three saves, skills and initiative. Apply it m
 | --- | --- |
 | `type20/core` | Symbolic selectors, modifiers, lifetimes and row definitions |
 | `type20/pf1` | Pathfinder checks, alignments and modifier types |
-| `type20/herolab` | Compile a definition into Hero Lab Classic XML |
+| `type20/herolab` | Compile rules, author native data and structure documents, or combine rules with data |
+
+## Author Hero Lab documents
+
+Use `spellAdjustment` for row-based rules. For Hero Lab features such as procedures, items and custom editors, use [typed document entries](src/compiler/document.ts). A tuple contains a tag, its attributes and its children or script in source order. For example, this module defines a display-only spell adjustment.
+
+```ts
+import { dataFile } from "type20/herolab";
+
+export default dataFile("Reminder", [
+  ["thing", { id: "pT20Note", name: "Reminder", compset: "InPlay" },
+    ["fieldval", { field: "pSource", value: "Notes" }],
+    ["tag", { group: "Helper", tag: "AdjSpell" }],
+    ["tag", { group: "Helper", tag: "NoIncr" }],
+    ["tag", { group: "OthAdjCat", tag: "Spell" }],
+  ],
+]);
+```
+
+Export an array of data files and rules for a single combined `.user`. The compiler checks duplicate top-level IDs per element kind. A `dataFile` callback can receive the bundle revision for debug messages, as in [the probe](examples/probe.ts). Use a separate [structureFile](examples/form-structure.ts) for entities. The [reading form](examples/reading.ts) connects a parent adjustment to a panel and reuses a template for each child.
+
+### Rebuild local reference files
+
+Run this PowerShell command from the repository root. The verifier converts each file to typed TypeScript in a temporary directory under `dist`, type-checks it, compiles it with the CLI and compares the parsed XML. It checks attributes, scripts, repeated elements and child order. Formatting whitespace, comments, encoding declarations and CDATA boundaries may differ. The originals stay in place.
 
 ## Rule authoring constraints
 
@@ -110,7 +129,7 @@ A Crown card affects attacks, all three saves, skills and initiative. Apply it m
 - `byAlignment` gives true neutral no opposite by default. One entry in `neutralOpposition` sets a fixed opposite. Multiple entries prompt the user to choose one in Duration.
 - All selectors in a rule must share the same ordered conditions and prompt. Exactly one condition must match at initialization.
 - The 30-character `pDuration` field budget allows ten rows. It stores all row flags followed by each row's target and modifier keys. Keep these keys and the Hero Lab IDs stable after release so saved characters remain compatible.
-- Script literals must use printable ASCII and cannot contain double quotes, backslashes or `]]>`.
+- Row rule script literals must use printable ASCII and cannot contain double quotes, backslashes or `]]>`. Native documents use UTF-8 and preserve script text in CDATA.
 
 ## Verification
 

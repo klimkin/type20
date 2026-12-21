@@ -5,7 +5,7 @@
   "scripts": {
     "check": "tsc && eslint \"rules/**/*.ts\" \"examples/**/*.ts\"",
     "build": "bun run check && bun src/cli.ts build",
-    "probe": "bun test ./test/cli.test.ts",
+    "probe": "bun src/cli.ts examples/probe.ts && python3 test/probe.py --probe-only",
     "test": "bun run check && tsc -p tsconfig.test.json && bun test"
   },
   "license": "ISC",

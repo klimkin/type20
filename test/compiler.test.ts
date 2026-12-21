@@ -5,7 +5,7 @@ import { compile } from "../src/compiler";
 import { lower } from "../src/compiler/plan";
 import { drawOnce, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
 import training from "../examples/training";
-import cases from "../examples/probe";
+import probe from "../examples/probe";
 import harrowing from "../rules/harrowing";
 
 const base = { id: "pTrial", source: { name: "Trial & test" }, endWhen: "manual" } as const;
@@ -13,8 +13,7 @@ const target = { key: "T", label: "Trial", picks: ["Example"] };
 const change = modifier({ key: "G", label: "+7", delta: 7, field: "TestBonus", operation: "add" });
 const once = { target, effect: change.consumable() };
 const always = { target, effect: change.persistent() };
-const [probe] = cases;
-const check = { ...probe, trace: false };
+const check = toggleAdjustment({ id: "pT20Check", name: probe.source.name });
 
 test("a bundle shares one build marker and guards generated IDs and visibility tags", () => {
   assert.throws(() => compile([]), /Empty/);
@@ -23,6 +22,7 @@ test("a bundle shares one build marker and guards generated IDs and visibility t
     compile([probe, { ...training, source: { name } }]).match(/debug "T20 (\w+) /)?.[1];
   assert.notEqual(revision("A"), revision("B"));
   assert.throws(() => compile([probe, check]), /Duplicate thing/);
+  assert.throws(() => compile([probe, { ...check, id: "pT20CheckA" }]), /Duplicate thing/);
   assert.throws(() => compile([training, { ...check, id: "pDrill1" }]), /Duplicate thing/);
   const layout = { childPrefix: "pOther", tagPrefix: "pDrill", labelPrefix: "#" };
   assert.throws(() => compile([training, { ...training, id: "pOther", layout }]), /Duplicate Custom tag/);
@@ -66,11 +66,14 @@ test("a display-only toggle validates its identity and never targets the hero", 
 
 test("the probe traces only the selected check and identifies the generated build", () => {
   const xml = compile(probe);
-  const traces = compile(cases).match(/debug "T20 [a-f0-9]{8} pT20Check /g);
+  const traces = xml.match(/debug "T20 [a-f0-9]{8} pT20Check /g);
   assert.equal(traces?.length, 3);
   assert.equal(new Set(traces).size, 1);
   assert.equal(compile(probe), xml);
-  assert.doesNotMatch(xml, /hero\.|#applybonus|<bootstrap|<editthing|notify /);
+  assert.equal(xml.match(/<bootstrap /g)?.length, 3);
+  assert.equal(xml.match(/compset="InPlay"/g)?.length, 1);
+  assert.equal(xml.match(/compset="SelectHelp"/g)?.length, 2);
+  assert.doesNotMatch(xml, /hero\.|#applybonus|random\(|Harrowing|<editthing|notify /);
   for (const rule of [check, training, harrowing]) assert.doesNotMatch(compile(rule), /\bdebug "/);
 });
 

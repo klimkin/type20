@@ -1,8 +1,7 @@
 #!/usr/bin/env bun
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { compile } from "./compiler";
-import type { Definition } from "./dsl";
+import { compile, type Input } from "./compiler";
 
 export async function build(input = "build", output?: string) {
   const sources =
@@ -11,11 +10,12 @@ export async function build(input = "build", output?: string) {
       : [input];
   const outputs = new Map<string, string>();
   for (const source of sources) {
-    const rule: Definition | Definition[] = (await import(pathToFileURL(resolve(source)).href)).default;
+    const rule: Input = (await import(pathToFileURL(resolve(source)).href)).default;
     const xml = compile(rule);
     const primary = Array.isArray(rule) ? rule[0]! : rule;
     const name = primary.source.name.replace(/[^A-Za-z0-9_-]+/g, "-");
-    const file = input !== "build" && output ? output : join("output", `${name}-DSL.user`);
+    const suffix = primary.kind === "structure" ? "aug" : "user";
+    const file = input !== "build" && output ? output : join("output", `${name}-DSL.${suffix}`);
     if (outputs.has(file.toLowerCase())) throw new Error(`Duplicate output: ${file}`);
     outputs.set(file.toLowerCase(), file);
     await Bun.write(file, xml);
