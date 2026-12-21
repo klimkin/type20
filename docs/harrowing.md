@@ -5,8 +5,8 @@ Run `bun run install` to build and install both `Harrowing-DSL.user` and `Harrow
 ## Start a reading
 
 1. Choose the recipient’s alignment on **Background**, then add **Harrowing** under **Adjust → Spell Adjustments**. Hero Lab draws nine distinct cards from a 54-card deck. For True Neutral, open the wrench and select **LG**, **LE**, **CG** or **CE** as the opposite to start the draw.
-2. Use the single **Adjust** row to check the spell and switch it on or off. The row shows uses left, the active bonus during a roll, or the number of penalties still applied after the last use. **Duration** is available for your own notes.
-3. Open the **wrench** to see the full reading. **One-use bonuses** lists the grants and their use history. **Reflex +1 x2** gives two separate rolls at +1. **Reflex +2** gives one roll at +2. **Permanent effects** shows the penalties currently in the reading.
+2. Use the checkbox on **Adjust** to switch the spell on or off. **Harrowing (6/8)** means six of eight one-use bonuses remain. When those run out, the title shows any remaining penalties. **Duration** is free for your notes.
+3. Open the **wrench** to see the reading. Each bonus shows remaining uses divided by the original count. **Reflex +1** with **2 / 2** gives two separate rolls at +1. **Reflex +2** with **1 / 1** gives one roll at +2. Each permanent effect shows its combined modifier once.
 
 ## Enter a paper reading
 
@@ -29,7 +29,9 @@ On **In-Play → Activated Abilities**, check **Activate** for one pool before t
 
 **Example** With two Fortitude +1 uses, a +2 Fortitude save becomes +3 while active. Unchecking returns it to +2 and leaves one use.
 
-Only one bonus can be active at a time. **READY** means the use is available. **ACTIVE** means it applies to the roll. **SPENT** means all uses of that bonus are gone. Matching alignment gives +2 luck, the opposite gives a permanent −1, and other cards give +1 luck. Only the highest applicable luck bonus applies. Penalties stack, including any overlapping Crown penalty.
+Only one bonus can apply at a time. The In-Play checkbox marks the current roll. In the wrench, a dot and a green highlight mark that same bonus. Exhausted bonuses stay visible in gray with zero remaining. Unchecking the spell dims the whole reading.
+
+Matching alignment gives +2 luck, the opposite gives a permanent −1, and other cards give +1 luck. Only the highest applicable luck bonus applies. Penalties stack, including any overlapping Crown penalty.
 
 ## Pause, end or replace the reading
 

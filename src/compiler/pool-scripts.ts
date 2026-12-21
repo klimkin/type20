@@ -4,6 +4,29 @@ import type { PoolPlan } from "./pool-plan";
 
 type Pool = PoolPlan["pools"][number];
 
+function matchesTags(tags: readonly string[]) {
+  return tags.length ? tags.map(t => "hero.tagis[" + t + "]").join(" + ") + " = " + tags.length : "1 = 1";
+}
+
+// Changing an activation can clear earlier display fields. Refresh the
+// chooser and ability captions in Render, after the use history is settled.
+function choiceDisplay(plan: PoolPlan) {
+  if (plan.poolView !== "effects") return "";
+  const mode = plan.controller + ".field[abValue].value";
+  return `${mode} = 0
+${plan.cases.map(({tags, input}) => `if (${matchesTags(tags)}) then
+  ${input === "DRAW" ? `${mode} = 1` : `if (${mode} <> 3) then
+    ${mode} = 2
+    if (compare(${plan.selection},"${input}") = 0) then
+      ${mode} = 3
+    endif
+  endif`}
+endif`).join("\n")}${plan.reroll ? "" : `
+if (length(${plan.history}) <> 0) then
+  ${mode} = 0
+endif`}`;
+}
+
 // Migrate only recognized saved readings. A user's duration note must never
 // be mistaken for an instruction to draw or be overwritten by a reroll.
 function initializePools(plan: PoolPlan) {
@@ -20,18 +43,15 @@ function initializePools(plan: PoolPlan) {
     ${plan.selection} = "${input}"
     ${request} = ""
   endif`).join("\n");
-  const filters = [...new Set(plan.cases.filter(c => c.input !== "DRAW").map(c =>
-    c.tags.length ? c.tags.map(t => "hero.tagis[" + t + "]").join(" + ") + " = " + c.tags.length : "1 = 1"))];
+  const filters = [...new Set(plan.cases.filter(c => c.input !== "DRAW").map(c => matchesTags(c.tags)))];
   const prompt = ui && choices.length ? `
 ${filters.map(filter => `if (${filter}) then
-  pickmode = 2
 ${select}
   buf = ${plan.selection}
 endif`).join("\n")}` : "";
   return `${declarations}
 var old as string
 var legacyok as number
-var pickmode as number
 var reroll as number
 var manual as number
 trustme
@@ -52,16 +72,7 @@ if (length(${history}) = 0) then
   endif
 endif
 buf = "DRAW"${prompt}${!ui ? "\nif (length(field[pDuration].text) <> 0) then\n  buf = uppercase(field[pDuration].text)\nendif" : ""}
-${resolve}${ui ? `
-if (matches = 1) then
-  pickmode += 1
-endif${reroll ? "" : `
-if (length(${history}) <> 0) then
-  pickmode = 0
-elseif (matches = 1) then
-  pickmode = 0
-endif`}
-${controller}.field[abValue].value = pickmode` : ""}${reroll ? `
+${resolve}${reroll ? `
 if (compare(${request},"Reroll") = 0) then
   reroll = 1
   ${request} = ""
@@ -230,14 +241,21 @@ if (compare(saved,root.${history}) <> 0) then
   root.${history} = saved
 endif
 field[abilActive].value = 0
-field[livename].text = "${name} ${label} / " & remain & " left"
 if (compare(flag,"A") = 0) then
   field[abilActive].value = 1
-  field[livename].text = "${name} ${label} ACTIVE / " & remain & " left"
 elseif (remain = 0) then
   perform delete[User.Activation]
   perform delete[Helper.ShowSpec]
 endif`],
+      ["eval", { phase: "Render", priority: 150001, index: 2 }, `var granted as number
+var spent as number
+var remain as number
+doneif (length(root.field[abText].text) <> ${slots})
+granted = asc(mid(root.field[abText].text,${slot},1)) - 48
+spent = asc(mid(root.${history},${size + slot},1)) - 48
+remain = granted - spent
+doneif (remain <= 0)
+field[livename].text = "${name} - ${label} (" & remain & "/" & granted & ")"`],
     ];
   }
 
@@ -266,114 +284,124 @@ ${expires ? "doneif (remain <= 0)" : ""}
 ${expires ? permanent : ""}
 ${consumables.map(p => write(p, `compare(mid(flags,${p.slot},1),"A") = 0`)).join("\n")}`;
 
+  const display = poolDisplay(plan);
+  return { init, groupDraw, prepare, ability, apply, display };
+}
+
+function poolDisplay(plan: PoolPlan) {
+  const { n, size, controller, history, pools, consumables, ongoing, source: { name } } = plan;
   const withEditor = plan.poolView === "effects";
-  const onlyPenalties = ongoing.every(p => p.mod.delta < 0);
-  const exhausted = expires ? `field[livename].text = "${name} ENDED / 0 left"` : `if (nperm > 0) then
-    if (field[pIsOn].value = 0) then
-      field[livename].text = "${name} OFF / " & nperm & " paused"
-    elseif (nperm = 1) then
-      field[livename].text = "${name} ON / 1 ${onlyPenalties ? "penalty" : "ongoing"}"
-    else
-      field[livename].text = "${name} ON / " & nperm & " ${onlyPenalties ? "penalties" : "ongoing"}"
-    endif
-  endif`;
+  const expires = plan.endWhen === "allConsumed";
+  const penalties = ongoing.every(p => p.mod.delta < 0);
   const hint = controller + ".field[livename].text";
   const summary = controller + ".field[abText].text";
+  const muted = "{text 746c61}";
+  const highlight = "{text 005a50}{b}";
   const pending = withEditor ? `
-  field[livename].text = "${name} / Set up"
-  ${summary} = "Waiting for a reading"
+  ${summary} = ""
   ${hint} = "${plan.hints?.missing ?? plan.prompt}"
   if (${controller}.field[abValue].value = 2) then
-    ${hint} = "Choose below to draw, or use Edit effects for a paper reading."
-  endif` : `
-  field[livename].text = "${name} - ${plan.prompt}"`;
-  const display = `${read}
-var mode as string
-var ready as string
-var total as number
-var nleft as number
-var live as string
-var warn as string
-var nperm as number
-var nused as number
-mode = "OFF"
-ready = "OFF"
-if (length(field[abText].text) = ${slots}) then
-  mode = "ON"
-  ready = "READY"
-endif
-if (length(${history}) <> ${2 * size}) then${pending}
-  done
-endif
-${pools.map(p => "total += " + p.count).join("\n")}
-if (total <> ${n}) then
-  warn = "Edit " & total & "/${n}"
-endif
-${consumables.map(({slot, count, status, label}) => `spent = asc(mid(uses,${slot},1)) - 48
+    ${hint} = "Choose an option above or enter the effects manually."
+  endif` : "";
+  const exhausted = !expires && ongoing.length ? `
+if (nleft = 0) then
+  if (nperm = 1) then
+    field[livename].text = "${name} (1 ${penalties ? "penalty" : "effect"})"
+  elseif (nperm > 1) then
+    field[livename].text = "${name} (" & nperm & " ${penalties ? "penalties" : "effects"})"
+  endif
+endif` : "";
+
+  function oneUse({ slot, count, caption, status, label }: Pool) {
+    return `spent = asc(mid(uses,${slot},1)) - 48
 remain = ${count} - spent
 nleft += remain
-nused += spent
-${status} = ready & " " & remain & " left / " & spent & " used"
+granted += ${count}
+style = ""
+mark = ""
 if (remain < 0) then
-  warn = "Check used counts"
-  ${status} = "Need at least " & spent
+  warn = "${label} needs at least " & spent & "."
 elseif (remain = 0) then
-  ${status} = "SPENT / " & spent & " used"
-  if (spent = 0) then
-    ${status} = "-"
-  endif
+  style = "${muted}"
+elseif (field[pIsOn].value = 0) then
+  style = "${muted}"
 elseif (compare(mid(flags,${slot},1),"A") = 0) then
-  live = "${label}"
-  ${status} = "ACTIVE " & remain & " left / " & spent & " used"
-elseif (compare(mid(flags,${slot},1),"P") = 0) then
-  ${status} = "PAUSED " & remain & " left / " & spent & " used"
-endif`).join("\n")}
-${ongoing.map(({count, status, mod}) => `${status} = "-"
+  style = "${highlight}"
+  mark = "  " & chr(149)
+endif
+${caption} = style & "${label}"
+${status} = style & remain & " / " & ${count} & mark
+if (remain < 0) then
+  ${status} = "Min " & spent
+elseif (${count} = 0) then
+  ${status} = ""
+endif`;
+  }
+
+  function persistent({ count, caption, status, target, mod }: Pool) {
+    const value = mod.operation === "maximum" ? Math.abs(mod.delta) : count + " * " + Math.abs(mod.delta);
+    return `${caption} = "${target}"
+${status} = ""
 if (${count} > 0) then
   nperm += ${count}
-  ${status} = "OFF"
-  if (${expires ? `length(field[abText].text) = ${slots}` : "field[pIsOn].value <> 0"}) then
-    remain = ${mod.operation === "maximum" ? Math.abs(mod.delta) : count + " * " + Math.abs(mod.delta)}
-    ${status} = "ONGOING ${mod.delta < 0 ? "-" : "+"}" & remain
-  endif${expires ? `
-  if (nleft = 0) then
-    ${status} = "ENDED"
-  endif` : ""}
-endif`).join("\n")}
-field[livename].text = "${name} " & mode & " / " & nleft & " left"
-if (length(live) <> 0) then
-  field[livename].text = "${name} ON " & live
-endif
-if (nleft = 0) then
-  ${exhausted}
-endif
-if (length(warn) <> 0) then
-  field[livename].text = "${name} / " & warn
-endif${withEditor ? `
-${summary} = mode & "    " & nleft & " left    " & nused & " used    " & nperm & " ${expires ? "ongoing" : "permanent"}"
-${hint} = "Activate on In-Play before a roll. Uncheck to spend one use."
-if (${controller}.field[pAdjust].value <> 0) then
-  ${summary} = total & " / ${n} assigned    " & nperm & " ${expires ? "ongoing" : "permanent"}"
-  ${hint} = "Set the original counts. Spent uses stay recorded."
-elseif (nleft = 0) then
-  ${hint} = "${expires ? "All uses spent. Effects have ended." : "All uses spent. Switch off on Adjust to pause permanent effects."}"
-  if (nperm = 0) then
-    ${hint} = "All uses spent. No effects remain."
+  remain = ${value}
+  ${status} = "${mod.delta < 0 ? "-" : "+"}" & remain
+  if (muted <> 0) then
+    ${caption} = "${muted}${target}"
+    ${status} = "${muted}" & ${status}
   endif
+endif`;
+  }
+
+  return `var flags as string
+var uses as string
+var spent as number
+var remain as number
+var granted as number
+var total as number
+var nleft as number
+var nperm as number
+var style as string
+var mark as string
+var muted as number
+var warn as string
+${choiceDisplay(plan)}
+if (length(${history}) <> ${2 * size}) then
+  field[livename].text = "${name} - ${withEditor ? "Set up" : plan.prompt}"${pending}
+  done
 endif
+flags = left(${history},${size})
+uses = right(${history},${size})
+${consumables.map(oneUse).join("\n")}
 if (field[pIsOn].value = 0) then
-  ${hint} = "Paused. Enable the adjustment to resume this reading."
+  muted = 1
+endif${expires ? `
+if (nleft <= 0) then
+  muted = 1
+elseif (length(field[abText].text) = 0) then
+  muted = 1
+endif` : ""}
+${ongoing.map(persistent).join("\n")}
+total = granted + nperm
+field[livename].text = "${name} (" & nleft & "/" & granted & ")"${exhausted}
+if (total <> ${n}) then
+  if (length(warn) = 0) then
+    if (total > ${n}) then
+      remain = total - ${n}
+      warn = "Remove " & remain & " to reach ${n}."
+    else
+      remain = ${n} - total
+      warn = "Add " & remain & " to reach ${n}."
+    endif
+  endif
 endif
 if (length(warn) <> 0) then
-  ${summary} = total & " / ${n} assigned    " & nperm & " ${expires ? "ongoing" : "permanent"}"
-  ${hint} = "Restore any counts below the number of uses already spent."
-  if (total > ${n}) then
-    remain = total - ${n}
-    ${hint} = "Remove " & remain & " to reach ${n}. Spending is paused."
-  elseif (total < ${n}) then
-    remain = ${n} - total
-    ${hint} = "Add " & remain & " to reach ${n}. Spending is paused."
-  endif
+  field[livename].text = "${name} - Edit " & total & "/${n}"
+endif${withEditor ? `
+${hint} = warn
+${summary} = ""
+if (${controller}.field[pAdjust].value <> 0) then
+  ${summary} = total & " / ${n} assigned"
+${pools.map(p => `  ${p.caption} = "${p.label}"`).join("\n")}
 endif` : ""}`;
-  return { init, groupDraw, prepare, ability, apply, display };
 }

@@ -20,7 +20,8 @@ export function poolPlan(plan: Plan) {
       const amount = (mod.delta > 0 ? "+" : "") + mod.delta;
       return {
         id, row, column, consumable, picks, mod, key: pair, slot: consumable ? slots++ : -1,
-        label: label + " " + amount,
+        target: label, label: label + " " + amount,
+        caption: "gizmo.child[" + id + "].field[livename].text",
         count: "gizmo.child[" + id + "].field[pAdjust].value",
         status: "gizmo.child[" + id + "].field[abText].text",
       };

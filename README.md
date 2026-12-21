@@ -84,7 +84,7 @@ To use a different existing Pathfinder data directory, pass its path as an argum
 
 ## Try Harrowing
 
-Install both files with `bun run install`, reload Pathfinder and choose the hero's alignment. Add **Harrowing** under **Adjust → Spell Adjustments**. Check the draw or enter a paper reading in the wrench. On **In-Play → Activated Abilities**, check one bonus before a roll and uncheck it afterward to spend a use. See the [full instructions](docs/harrowing.md). The original spell stays unchanged.
+Install both files with `bun run install`, reload Pathfinder and choose the hero's alignment. Add **Harrowing** under **Adjust → Spell Adjustments**. Check the draw or enter a paper reading in the wrench. Adjust shows remaining uses across the reading, and each In-Play row shows its own remaining and total uses. On **In-Play → Activated Abilities**, check one bonus before a roll and uncheck it afterward to spend a use. See the [full instructions](docs/harrowing.md). The original spell stays unchanged.
 
 Harrowing stays under Spell Adjustments because [Lone Wolf describes conferred abilities as non-spell effects](https://forums.wolflair.com/threads/spell-and-conferred-ability-adjustments-id-appreciate-help-from-the-community.11561/). The conferred row test in the automated suite checks an alternative placement for a recipient. It uses [`Helper.AdjConfer` on the parent](https://forums.wolflair.com/threads/druid-wildshape-templates.10750/page-2), [an automatic tag on each bootstrapped row](https://hlkitwiki.wolflair.com/index.php?title=Bootstrap_Element_%28Data%29) and the same tag for hiding spent rows. This changes the table on the current hero. It does not send effects to another hero.
 

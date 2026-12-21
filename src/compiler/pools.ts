@@ -9,14 +9,22 @@ export function poolStructure(plan: Plan) {
   return structureFile(plan.source.name, [["entity", { id: entity, form: panel }]]);
 }
 
-// A compact section has no holes. Editing exposes all of its counters in the
-// same order. The next section moves up when fewer rows are needed.
+// Size for both the reading and the counter grid. Classic keeps the dialog
+// frame when toggling Edit effects, so the footer needs a stable position.
+function poolFrame({ poolView, checks, consumables, ongoing, choices, n }: PoolPlan) {
+  if (poolView !== "effects") return { width: 610, height: 42 + checks.length * 62 };
+  const groups = ongoing.length ? [consumables, ongoing] : [consumables];
+  const editRows = groups.reduce((sum, group) => sum + Math.ceil(group.length / 2), 0);
+  const lines = Math.max(n + groups.length - 1, editRows);
+  return { width: 464, height: 42 + (choices.length ? 58 : 0) + (lines + groups.length) * 32 + 62 };
+}
+
 function poolPositions(model: PoolPlan) {
   const { pools, switchId, prefix, consumables, ongoing } = model;
-  const size = (id: string) => `template[${id}].width = 190
-template[${id}].height = 54`;
+  const { width, height } = poolFrame(model);
   if (model.poolView !== "effects") {
-    return pools.map(({ id, row, column }) => `${size(id)}
+    return pools.map(({ id, row, column }) => `template[${id}].width = 190
+template[${id}].height = 54
 template[${id}].left = ${12 + column * 200}
 template[${id}].top = ${38 + row * 62}`).join("\n");
   }
@@ -24,12 +32,13 @@ template[${id}].top = ${38 + row * 62}`).join("\n");
   function section(key: string, items: PoolPlan["pools"]) {
     if (!items.length) return "";
     const header = `portal[${prefix}${key}]`;
-    return `${header}.width = 610
+    return `${header}.width = ${width}
 ${header}.top = ypos
-ypos += 34
+ypos += 32
 xpos = 12
 startrow = ypos
-${items.map(({ id }) => `${size(id)}
+${items.map(({ id }) => `template[${id}].width = stepwidth - 6
+template[${id}].height = 30
 template[${id}].visible = 1
 if (editmode = 0) then
   if (template[${id}].field[pAdjust].value = 0) then
@@ -39,36 +48,47 @@ endif
 if (template[${id}].visible <> 0) then
   template[${id}].left = xpos
   template[${id}].top = ypos
-  xpos += 200
-  if (xpos > 412) then
+  xpos += stepwidth
+  if (xpos >= 452) then
     xpos = 12
-    ypos += 58
+    ypos += 32
   endif
 endif`).join("\n")}
 if (xpos > 12) then
-  ypos += 58
+  ypos += 32
 endif
 portal[${prefix}${key}0].visible = 0
 if (ypos = startrow) then
   portal[${prefix}${key}0].visible = 1
   portal[${prefix}${key}0].left = 16
   portal[${prefix}${key}0].top = ypos
-  ypos += 34
+  ypos += 32
 endif`;
   }
   return `var editmode as number
+var stepwidth as number
 var xpos as number
 var ypos as number
 var startrow as number
-template[${switchId}].width = 592
-template[${switchId}].height = 62
-template[${switchId}].left = 12
-template[${switchId}].top = 33
+var total as number
+template[${switchId}].width = ${width}
+template[${switchId}].height = ${height}
+template[${switchId}].left = 0
+template[${switchId}].top = 0
 editmode = template[${switchId}].field[pAdjust].value
-ypos = 100${model.choices.length ? `
+${pools.map(({ id }) => `total += template[${id}].field[pAdjust].value`).join("\n")}
+stepwidth = 440
+if (editmode <> 0) then
+  stepwidth = 220
+elseif (total > ${model.n}) then
+  stepwidth = 220
+endif
+ypos = 42${model.choices.length ? `
 if (template[${switchId}].field[abValue].value >= 2) then
-  template[${switchId}].height = 92
-  ypos += 30
+  ypos += 58
+else
+  height = ${height - 58}
+  template[${switchId}].height = height
 endif` : ""}
 ${section("Use", consumables)}
 ${section("Perm", ongoing)}`;
@@ -85,8 +105,8 @@ function controls(model: PoolPlan): DataEntry[] {
         confirm: `Replace all ${n} results and reset spent uses? This cannot be undone.` },
         ["trigger", {}, 'field[pSource].text = "Reroll"']]]);
     positions.push(`portal[reroll].width = 50
-portal[reroll].left = 530
-portal[reroll].top = 5
+portal[reroll].left = 397
+portal[reroll].top = 9
 portal[reroll].visible = 0
 if (field[abValue].value = 1) then
   portal[reroll].visible = 1
@@ -97,7 +117,7 @@ endif`);
   if (choices.length) {
     const align = (id: string, left: number, width: number) => positions.push(`portal[${id}].width = ${width}
 portal[${id}].left = ${left}
-portal[${id}].top = 65
+portal[${id}].top = ${id === "selection" ? 38 : 66}
 portal[${id}].visible = 0
 if (field[abValue].value >= 2) then
   portal[${id}].visible = 1
@@ -109,8 +129,8 @@ if (field[abValue].value = 3) then
   @text = @text & "   " & ${model.selection.replace("gizmo.", "container.")}
 endif`]]]);
     const step = 56;
-    const start = 585 - step * choices.length;
-    align("selection", 5, start - 10);
+    const start = (464 - step * choices.length) / 2;
+    align("selection", 12, 440);
     choices.forEach((input, i) => {
       const id = "pick" + i;
       extra.push(["portal", { id, style: "actSmall" },
@@ -121,17 +141,20 @@ endif`]]]);
   }
   return [
     ["template", { id: switchId, name: name + " controls", compset: "InPlay" },
+      ["portal", { id: "heading", style: "lblNormal" }, ["label", { text: `{size 44}{b}${name}` }]],
       ["portal", { id: "edit", style: "chkNormal" }, ["checkbox", { field: "pAdjust", message: "Edit effects" }]],
       ["portal", { id: "summary", style: "lblNormal" }, ["label", {}, ["labeltext", {}, "@text = field[abText].text"]]],
       ["portal", { id: "hint", style: "lblNormal" }, ["label", {}, ["labeltext", {}, "@text = field[livename].text"]]],
       ...extra,
-      ["position", {}, `portal[edit].left = 5
-portal[edit].top = 4
+      ["position", {}, `portal[heading].left = 16
+portal[heading].top = 6
+portal[edit].left = 16
+portal[edit].top = height - 59
 portal[edit].width = 130
-portal[summary].left = 165
-portal[summary].top = 6
-portal[hint].left = 5
-portal[hint].top = 35
+portal[summary].left = 300
+portal[summary].top = height - 57
+portal[hint].left = 16
+portal[hint].top = height - 29
 ${positions.join("\n")}`]],
   ];
 }
@@ -154,18 +177,11 @@ export function poolEntries(plan: Plan): DataEntry[] {
   }
   const sections: DataEntry[] = headings.flatMap(([id, label]): DataEntry[] => [
     ["portal", { id: model.prefix + id, style: "lblTitle" }, ["label", { text: label, istitle: "yes" }]],
-    ["portal", { id: model.prefix + id + "0", style: "lblNormal" }, ["label", { text: "None. Choose Edit effects to add one." }]],
+    ["portal", { id: model.prefix + id + "0", style: "lblNormal" }, ["label", { text: "{text 746c61}None" }]],
   ]);
-  const height = effects
-    ? 110 + (model.choices.length ? 30 : 0) + [consumables, model.ongoing].reduce((h, group) => h + (group.length ? 34 + Math.ceil(group.length / 3) * 58 : 0), 0)
-    : 42 + plan.checks.length * 62;
-  const counterVisibility = effects ? `\nportal[counter].visible = container.child[${switchId}].field[pAdjust].value` : "";
-  const caption = '@text = field[name].text' + (effects ? `
-if (container.child[${switchId}].field[pAdjust].value = 0) then
-  if (field[pAdjust].value > 1) then
-    @text = @text & " x" & field[pAdjust].value
-  endif
-endif` : "");
+  const { width, height } = poolFrame(model);
+  const editing = `container.child[${switchId}].field[pAdjust].value`;
+  const caption = effects ? "@text = field[livename].text" : "@text = field[name].text";
   const reference = spellReference(plan);
   const { init, groupDraw, prepare, ability, apply, display } = poolScripts(model);
   const help = [
@@ -199,8 +215,8 @@ endif` : "");
       ["fieldval", { field: "pMaximum", value: n }],
       ["fieldval", { field: "pAdjust", value: 0 }],
     ]),
-    ["portal", { id: title, style: "lblTitle" },
-      ["label", { text: effects ? `${name} reading` : `Granted (${n} total)     /     Spend on In-Play     /     Ongoing effects apply automatically`, istitle: "yes" }]],
+    ...(effects ? [] : [["portal", { id: title, style: "lblTitle" },
+      ["label", { text: `Granted (${n} total)     /     Spend on In-Play     /     Ongoing effects apply automatically`, istitle: "yes" }]] as const]),
     ...sections,
     ...controls(model),
     ["template", { id: template, name: name + " pool", compset: "InPlay" },
@@ -210,18 +226,22 @@ endif` : "");
       ["position", {}, `portal[caption].left = 5
 portal[caption].top = 3
 portal[counter].width = 58
-portal[counter].left = 129
-portal[counter].top = 0${counterVisibility}
+portal[counter].left = width - 60
+portal[counter].top = 0
 portal[status].left = 5
-portal[status].top = 25`],
+portal[status].top = 25${effects ? `
+portal[counter].visible = ${editing}
+portal[status].visible = 1 - ${editing}
+portal[status].width = 66
+portal[status].left = width - 70
+portal[status].top = 3` : ""}`],
     ],
     ["layout", { id: layoutId },
-      ["portalref", { portal: title }],
+      ...(effects ? [] : [["portalref", { portal: title }] as const]),
       ...sections.map(([, { id }]) => ["portalref", { portal: id }] as const),
       ...switchPick.map(() => ["templateref", { template: switchId, reference: switchId, thing: switchId, taborder: 1 }] as const),
       ...pools.map(({ id }, i) => ["templateref", { template, reference: id, thing: id, taborder: i + 1 + switchPick.length }] as const),
-      ["position", {}, `portal[${title}].width = 610
-width = 610
+      ["position", {}, `${effects ? "" : `portal[${title}].width = 610\n`}width = ${width}
 height = ${height}
 ${poolPositions(model)}`],
     ],
