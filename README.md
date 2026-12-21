@@ -45,19 +45,36 @@ bun src/cli.ts examples/training.ts dist/training.user
 
 ## Install into Hero Lab Classic
 
-### Check the installation without changing stats
+### Run the probe
 
-Run this from the project root to install only [Type20 Check](examples/check.ts) into `C:\ProgramData\Hero Lab\data\pathfinder`. It leaves Harrowing and other installed files alone.
+[One probe](examples/probe.ts) builds four independent adjustments into `output/Type20-Check-DSL.user`. Run `bun run probe` to generate and simulate the file locally. To install just this file in Pathfinder, run `bun run install --rule examples/probe.ts`. It replaces the previous Type20 Check and keeps its saved ID. Installing the file does not add adjustments to a hero.
 
-```sh
-bun run install --rule examples/check.ts
+Use a disposable portfolio. Add one case at a time on **Adjust**. Only Type20 Check leaves stats untouched.
+
+| Adjustment | Where to add it | What to verify |
+| --- | --- | --- |
+| Type20 Check | Spell Adjustments | The label follows the checkbox. All three phases agree on the load flag and checkbox state. |
+| Type20 Fixed | Spell Adjustments | +3 morale to initiative persists. Each of two −2 attack rows can be spent once. Pausing the parent suspends effects. |
+| Type20 Conferred | Conferred Ability Adjustments | Two −1 attack penalties stack. Spend the +2 luck and +1 attack luck separately. Penalties end after both are spent. Set the counter to 1 for history. |
+| Type20 Draw | Spell Adjustments | Nine cards use the Harrowing rule with separate IDs. Check the neutral prompt, spell link and retained draw after saving and reopening the test portfolio. |
+
+### Verify a live reload
+
+1. Enable **Develop → Enable Data File Debugging**. Save the test portfolio with Type20 Check off and **Adjust** visible. Ctrl+R can discard unsaved changes.
+2. Press **Ctrl+R**. In **Develop → Floating Info Windows → Show Debug Output**, find the build marker printed by Bun. Changing any case changes the marker.
+3. Check Type20 Check, then uncheck it. The expected snapshots are `10:10:10:OFF`, `01:01:01:ON`, then `00:00:00:OFF`. Each pair holds the load flag and checkbox state for First, Pre-levels and Render in order.
+
+Codex can verify the sequence directly with one Hero Lab window open. In the computer-use Node REPL, initialize the [reader](tools/herolab-log.mjs) once per run. Call `verify()` after reload and after each click. Wait for each reading before advancing. The last call must return `PASS`.
+
+```js
+const { startProbeTest } = await import("./tools/herolab-log.mjs");
+const verify = await startProbeTest(sky);
+nodeRepl.write(await verify());
 ```
 
-1. Reload Pathfinder data and open a temporary character.
-2. Under **Adjust → Spell Adjustments**, add **Type20 Check**.
-3. Check and uncheck the row. Its name should change from **Type20 Check - OFF** to **Type20 Check - ON** and back. The only script updates the row's display name.
+The reader checks the current build's **Source** text and appends changed snapshots to `output/herolab.log`. It never reads old log entries to pass a test. A hidden row or rapid toggles can cause missed readings. A custom Source value prevents reporting unless it starts with `T20:`. Source can be saved with a portfolio.
 
-Remove the adjustment or close the temporary character without saving. To remove the example from the list, delete `Type20-Check-DSL.user` from the data directory and reload Pathfinder.
+See the [developer forum's debug example](https://forums.wolflair.com/threads/generating-random-attributes-and-making-them-stick.67718/), [Quick Reload guide](https://hlkitwiki.wolflair.com/index.php?title=Data_File_Development_Process) and [state reference](https://hlkitwiki.wolflair.com/index.php?title=State_Context).
 
 ### Install all rules
 
@@ -72,6 +89,8 @@ To use a different existing Pathfinder data directory, pass its path as an argum
 ## Try Harrowing
 
 After installing, remove any earlier Harrowing adjustment with the same IDs, including `Harrowing-Rows.user`. Reload Pathfinder data and add **Harrowing** under **Adjust → Spell Adjustments**. The original spell stays unchanged.
+
+Harrowing stays under Spell Adjustments because [Lone Wolf describes conferred abilities as non-spell effects](https://forums.wolflair.com/threads/spell-and-conferred-ability-adjustments-id-appreciate-help-from-the-community.11561/). The probe tests an alternative placement for a recipient. It uses [`Helper.AdjConfer` on the parent](https://forums.wolflair.com/threads/druid-wildshape-templates.10750/page-2), [an automatic tag on each bootstrapped row](https://hlkitwiki.wolflair.com/index.php?title=Bootstrap_Element_%28Data%29) and the same tag for hiding spent rows. This changes the table on the current hero. It does not send effects to another hero.
 
 The rule draws nine cards without replacement. For true neutral, replace `DRAW` in the parent Duration field with `LG`, `LE`, `CG` or `CE`. After initialization, that field stores the row states. Leave it unchanged.
 

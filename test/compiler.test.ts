@@ -5,6 +5,7 @@ import { compile } from "../src/compiler";
 import { lower } from "../src/compiler/plan";
 import { drawOnce, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
 import training from "../examples/training";
+import cases from "../examples/probe";
 import harrowing from "../rules/harrowing";
 
 const base = { id: "pTrial", source: { name: "Trial & test" }, endWhen: "manual" } as const;
@@ -12,6 +13,22 @@ const target = { key: "T", label: "Trial", picks: ["Example"] };
 const change = modifier({ key: "G", label: "+7", delta: 7, field: "TestBonus", operation: "add" });
 const once = { target, effect: change.consumable() };
 const always = { target, effect: change.persistent() };
+const [probe] = cases;
+const check = { ...probe, trace: false };
+
+test("a bundle shares one build marker and guards generated IDs and visibility tags", () => {
+  assert.throws(() => compile([]), /Empty/);
+  assert.equal(compile([probe]), compile(probe));
+  const revision = (name: string) =>
+    compile([probe, { ...training, source: { name } }]).match(/debug "T20 (\w+) /)?.[1];
+  assert.notEqual(revision("A"), revision("B"));
+  assert.throws(() => compile([probe, check]), /Duplicate thing/);
+  assert.throws(() => compile([training, { ...check, id: "pDrill1" }]), /Duplicate thing/);
+  const layout = { childPrefix: "pOther", tagPrefix: "pDrill", labelPrefix: "#" };
+  assert.throws(() => compile([training, { ...training, id: "pOther", layout }]), /Duplicate Custom tag/);
+  const reference = { name: 'bad"name', level: 3, school: "Divination" };
+  assert.throws(() => compile({ ...training, source: { name: "Test", reference } }), /Unsafe/);
+});
 
 test("shared code, including PF1, has no Harrowing data or rule imports", () => {
   const ruleDetails = /harrow|pTsH9Rows|TsHslot|TsHrow|\bcrown\b|\/rules[/"']/i;
@@ -45,6 +62,16 @@ test("a display-only toggle validates its identity and never targets the hero", 
   assert.doesNotMatch(xml, /hero\.|#applybonus|<bootstrap|<editthing|<eval phase="(?!Render")/);
   assert.throws(() => toggle("Bad ID", "1"), /Invalid Hero Lab ID/);
   assert.throws(() => toggle('Bad "name"'), /Unsafe script literal/);
+});
+
+test("the probe traces only the selected check and identifies the generated build", () => {
+  const xml = compile(probe);
+  const traces = compile(cases).match(/debug "T20 [a-f0-9]{8} pT20Check /g);
+  assert.equal(traces?.length, 3);
+  assert.equal(new Set(traces).size, 1);
+  assert.equal(compile(probe), xml);
+  assert.doesNotMatch(xml, /hero\.|#applybonus|<bootstrap|<editthing|notify /);
+  for (const rule of [check, training, harrowing]) assert.doesNotMatch(compile(rule), /\bdebug "/);
 });
 
 test("same calculation supports both lifetimes without a second modifier", () => {

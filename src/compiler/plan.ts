@@ -34,6 +34,7 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
   literal(prefixes.labelPrefix);
   if (source.help) literal(source.help);
   if (source.reference) {
+    if (source.reference.name !== undefined) literal(source.reference.name);
     id(source.reference.school);
     requireValid(
       Number.isSafeInteger(source.reference.level) && source.reference.level >= 0,
@@ -145,6 +146,7 @@ export function lower(definition: RowDefinition) {
   });
   return {
     id: parent,
+    helper: definition.placement === "conferred" ? "AdjConfer" : "AdjSpell",
     source,
     layout,
     slots,

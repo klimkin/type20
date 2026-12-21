@@ -109,7 +109,7 @@ var found as number
 var sref as string
 found = 0
 foreach thing in BaseSpell where "sLevel.${d.source.reference.level} & sSchool.${d.source.reference.school}"
-  if (compare(eachthing.field[name].text,"${d.source.name}") = 0) then
+  if (compare(eachthing.field[name].text,"${d.source.reference.name ?? d.source.name}") = 0) then
     found += 1
     sref = eachthing.idstring
   endif
@@ -259,7 +259,7 @@ trustme
 if (gone <> 0) then
   field[pIsOn].value = 0
   if (root.field[pAdjust].value = 0) then
-    perform delete[Helper.AdjSpell]
+    perform delete[Helper.${d.helper}]
   endif
   done
 endif

@@ -23,6 +23,7 @@ def expression(expr):
         expr.replace("eachthing.field[name].text", "current[0]")
         .replace("eachthing.idstring", "current[1]")
         .replace("state.isload", "loading")
+        .replace("state.timing", "timing")
         .replace("<>", "!=")
     )
 
@@ -31,8 +32,8 @@ def condition(expr):
     return expression(expr).replace(" = ", " == ")
 
 
-def translate(code):
-    lines = ["def evaluate(f,tags,pen,luck,random,loading,parent,isroot,catalog):"]
+def translate(code, timing):
+    lines = ["def evaluate(f,tags,pen,luck,random,loading,parent,isroot,catalog,debug):"]
     depth = 1
     for raw in code.splitlines():
         t = raw.strip()
@@ -45,6 +46,8 @@ def translate(code):
             _, var, _, kind = t.split()
             assert len(var) <= 10
             st = var + ("=0" if kind == "number" else "=''")
+        elif t.startswith("debug "):
+            st = "debug.append(" + expression(t[6:]) + ")"
         elif t.startswith("doneif "):
             st = "if " + condition(t[7:]) + ": return"
         elif t == "done":
@@ -69,7 +72,7 @@ def translate(code):
             st = "else:"
         elif t.startswith("perform hero.assign[Custom."):
             st = "tags.add(" + repr(t.split(".")[-1].strip("]")) + ")"
-        elif t == "perform delete[Helper.AdjSpell]":
+        elif t in ("perform delete[Helper.AdjSpell]", "perform delete[Helper.AdjConfer]"):
             st = "f['shown']=False"
         elif t.startswith("#applybonus"):
             k = re.fullmatch(r"#applybonus\[(?:BonLuck|BonMorale),hero.child\[(\w+)\],bonus\]", t)[
@@ -89,6 +92,7 @@ def translate(code):
     assert depth == 1
     ns = dict(
         __builtins__={},
+        timing=timing,
         str=str,
         int=int,
         range=range,
@@ -138,7 +142,11 @@ for i, (item, b) in enumerate(zip(children, master.findall("bootstrap")), 1):
     )
 
 
-def harness(doc):
+def harness(doc, *, publishes_source=False):
+    def timing(script):
+        phase = script.get("phase")
+        return ("Pre-levels" if phase == "PreLevel" else phase) + "/" + script.get("priority")
+
     visibility = [b.find("containerreq").text.split(".")[-1] for b in doc[0].findall("bootstrap")]
     jobs = sorted(
         [
@@ -146,7 +154,7 @@ def harness(doc):
                 ("First", "PreLevel", "Render").index(e.get("phase")),
                 int(e.get("priority")),
                 i,
-                translate(e.text),
+                translate(e.text, timing(e)),
             )
             for i, item in enumerate(doc)
             for e in item.findall("eval")
@@ -167,7 +175,9 @@ def harness(doc):
         fs[0].update(pDuration=duration, pAdjust=0)
         return fs
 
-    def run(fs, a="LG", rng=None, loading=False, existing=0, catalog=(("Harrowing", "mockID"),)):
+    def run(fs, a="LG", rng=None, loading=False, existing=0, catalog=(("Harrowing", "mockID"),), debug=None):
+        if debug is None:
+            debug = []
         i = alignments.index(a)
         tags = {"Lawful NeutralLC Chaotic".split()[i % 3], "Good NeutralGE Evil".split()[i // 3]}
 
@@ -183,8 +193,9 @@ def harness(doc):
             if idx and visibility[idx - 1] not in tags:
                 fs[idx]["shown"] = False
                 continue
-            e(fs[idx], tags, pen, luck, rng or unexpected, loading, fs[0], int(idx != 0), catalog)
-        assert all(f["pSource"] == doc[0].get("name") for f in fs)
+            e(fs[idx], tags, pen, luck, rng or unexpected, int(loading), fs[0], int(idx != 0), catalog, debug)
+        if not publishes_source:
+            assert all(f["pSource"] == doc[0].get("name") for f in fs)
         return list(pen.values()), list(luck.values())
 
     return initial, run
@@ -277,8 +288,41 @@ fs[2]["pIsOn"] = 0
 run(fs)
 assert fs[0]["pDuration"].startswith("XXP")
 
-training = ET.parse("dist/training.user").getroot()
-assert len(training) == 4
+# Follow the bootstraps in the combined file. Each scenario has its own root and state.
+bundle = ET.parse("output/Type20-Check-DSL.user").getroot()
+assert bundle.tag == "document" and bundle.get("signature") == "Hero Lab Data"
+things = {item.attrib["id"]: item for item in bundle}
+assert len(things) == len(bundle) == 20
+assert set(things).isdisjoint(t.get("id") for t in doc)
+claimed = set()
+visibility = set()
+
+
+def scenario(parent_id, count, helper="AdjSpell"):
+    parent = things[parent_id]
+    assert parent.find(f"tag[@group='Helper'][@tag='{helper}']") is not None
+    parts = [parent]
+    for boot in parent.findall("bootstrap"):
+        assert boot.find(f"autotag[@group='Helper'][@tag='{helper}']") is not None
+        tag = boot.find("containerreq").text
+        assert tag not in visibility
+        visibility.add(tag)
+        child = things[boot.attrib["thing"]]
+        assert any(f"delete[Helper.{helper}]" in e.text for e in child.findall("eval"))
+        parts.append(child)
+    assert len(parts) == count + 1
+    for part in parts:
+        assert part not in claimed
+        claimed.add(part)
+    return parts
+
+
+probe = scenario("pT20Check", 0)
+training = scenario("pT20Fix", 3)
+new_gift, gift = harness(scenario("pT20Gift", 4, "AdjConfer"))
+new_draw, draw = harness(scenario("pT20Draw", 9))
+assert claimed == set(bundle)
+
 initial, run = harness(training)
 fs = initial()
 ongoing = ([0] * 6, [0, 0, 0, 0, 0, 3])
@@ -299,21 +343,59 @@ assert run(fs, loading=True) == ongoing
 assert all("USED" in f["livename"] for f in fs[2:])
 print("Restored prior state and independent manual example passed.")
 
-check = ET.parse("dist/check.user").getroot()
-assert len(check) == 1 and check[0].get("name") == "Type20 Check"
-assert check[0].find("tag[@tag='AdjSpell']") is not None
-assert check[0].find("bootstrap") is None
-scripts = check[0].findall("eval")
-assert len(scripts) == 1 and scripts[0].get("phase") == "Render"
-initial, run = harness(check)
+assert probe[0].get("name") == "Type20 Check"
+initial, run = harness(probe, publishes_source=True)
 fs = initial()
-assert fs[0]["pIsOn"] == 0
-for enabled, label in [(0, "OFF"), (1, "ON"), (0, "OFF")]:
+prefix = re.search(r'T20 [0-9a-f]{8} pT20Check ', probe[0].find("eval").text)[0]
+for loading, enabled in [(0, 0), (1, 0), (0, 1), (0, 0), (1, 1)]:
     fs[0]["pIsOn"] = enabled
     before = fs[0].copy()
-    assert run(fs, existing=3) == ([0] * 6, [3] * 6)
-    assert fs[0] == dict(before, shown=True, livename="Type20 Check - " + label)
-print("Type20 Check toggled OFF, ON, OFF without modifying simulated stats.")
+    debug = []
+    assert run(fs, loading=loading, existing=3, debug=debug) == ([0] * 6, [3] * 6)
+    label = "Type20 Check - " + ("ON" if enabled else "OFF")
+    snapshot = "T20:" + prefix.split()[1] + f":{loading}{enabled}" * 3 + ":" + label.split()[-1]
+    assert fs[0] == dict(before, shown=True, livename=label, abText=snapshot, pSource=snapshot)
+    state = f" load={loading} on={enabled}"
+    assert debug == [
+        prefix + "First/50" + state,
+        prefix + "Pre-levels/9900" + state,
+        prefix + "Render/150000" + state + " label=" + label,
+    ]
+fs[0]["pSource"] = "Personal note"
+run(fs)
+assert fs[0]["pSource"] == "Personal note"
+print("Simulated probe timing, load flags, checkbox labels and Source snapshots passed.")
+
+fs = new_gift()
+stacked = [-2, 0, 0, 0, 0, 0]
+assert gift(fs) == (stacked, [0] * 6)
+fs[3]["pIsOn"] = 1
+assert gift(fs) == (stacked, [2] * 6)
+assert gift(fs, existing=3) == (stacked, [3] * 6)
+fs[4]["pIsOn"] = 1
+gift(fs)
+assert fs[4]["pIsOn"] == 0
+fs[3]["pIsOn"] = 0
+assert gift(fs) == (stacked, [0] * 6) and not fs[3]["shown"]
+fs[4]["pIsOn"] = 1
+assert gift(fs) == (stacked, [1, 0, 0, 0, 0, 0])
+fs[4]["pIsOn"] = 0
+assert gift(fs) == ([0] * 6, [0] * 6)
+assert not any(row["shown"] for row in fs[1:])
+fs[0]["pAdjust"] = 1
+gift(fs, loading=True)
+assert all(row["shown"] for row in fs[1:])
+assert "Ended" in fs[0]["livename"]
+
+fs = new_draw()
+draw(fs, "N")
+assert fs[0]["pDuration"] == "DRAW"
+fs[0]["pDuration"] = "CE"
+effects = draw(fs, "N", fixed(range(9)))
+state = fs[0]["pDuration"]
+assert state[9:] == "A1A1A1A1A2A1A1A1A-" and fs[0]["info"] == "SpInfo.mockID"
+assert draw(fs, "N", loading=True) == effects and fs[0]["pDuration"] == state
+print("Probe passed Check, Fixed, Conferred and Draw simulations.")
 print(
     "Only simulated fields and tags. Classic UI, compilation, persistence and SpInfo lookup are unverified."
 )

@@ -34,7 +34,7 @@ export function drawOnce<T>(items: readonly T[], count: number) {
 
 export type Source = Readonly<{
   name: string;
-  reference?: Readonly<{ level: number; school: string }>;
+  reference?: Readonly<{ name?: string; level: number; school: string }>;
   help?: string;
 }>;
 type Layout = Readonly<{ childPrefix: string; tagPrefix: string; labelPrefix: string }>;
@@ -50,11 +50,11 @@ export function spellAdjustment({ onAdd, ...spec }: SpellAdjustment) {
   const batch: Batch = "pool" in onAdd ? onAdd : { mode: "fixed", pool: onAdd, count: onAdd.length };
   return { ...spec, kind: "rows" as const, batch };
 }
-export type RowDefinition = ReturnType<typeof spellAdjustment>;
+export type RowDefinition = ReturnType<typeof spellAdjustment> & { readonly placement?: "spell" | "conferred" };
 
 export function toggleAdjustment({ id, name }: { id: string; name: string }) {
   return { kind: "toggle" as const, id, source: { name } };
 }
 
-export type ToggleDefinition = ReturnType<typeof toggleAdjustment>;
+export type ToggleDefinition = ReturnType<typeof toggleAdjustment> & { readonly trace?: boolean };
 export type Definition = RowDefinition | ToggleDefinition;
