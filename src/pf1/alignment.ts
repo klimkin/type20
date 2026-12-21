@@ -33,7 +33,7 @@ type AlignmentCase = {
   guard: Guard;
 };
 
-// Hero Lab reads the two axes from the character and any required choice from Duration.
+// Row adjustments use Duration. A pooled editor presents the choices in its form.
 function alignmentCases(neutral: readonly NonNeutral[]) {
   const cases = alignments.flatMap<AlignmentCase>((self) => {
     const tags = axes[self].map((axis) => `Alignment.${axis}`);
@@ -63,5 +63,6 @@ export function byAlignment(outcomes: Outcomes) {
         return { ...guard, effect: outcomes.otherwise };
       }),
       prompt,
+      { missing: "Choose an alignment on Background or enter effects manually.", choice: "Opposite alignment" },
     );
 }

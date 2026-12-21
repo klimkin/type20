@@ -22,12 +22,13 @@ const effectFor = byAlignment({
 
 export default spellAdjustment({
   id: "pTsH9Rows",
-  layout: { childPrefix: "pTsHslot", tagPrefix: "TsHrow", labelPrefix: "H" },
+  layout: { kind: "pools", prefix: "TsH", view: "effects", reroll: true },
   source: {
     name: "Harrowing",
     reference: { level: 3, school: "Divination" },
     help: [
-      "For true neutral, replace DRAW in Duration with LG, LE, CG or CE.",
+      "Choose alignment on Background. For true neutral, choose an opposite in the wrench.",
+      "Penalties stack until you switch Harrowing off. Spending the last bonus leaves them in place.",
       "Crown affects attacks, the three saves, skills and initiative on the sheet.",
       "Apply other d20 checks manually. Remove after fulfillment or one day per caster level.",
     ].join(" "),
@@ -36,5 +37,5 @@ export default spellAdjustment({
     target,
     effect: effectFor(alignment),
   })),
-  endWhen: "allConsumed",
+  endWhen: "manual",
 });

@@ -120,11 +120,10 @@ test("invalid definitions fail before writing XML", () => {
   assert.throws(() => build([{ ...once, target: { ...target, label: 'bad"label' } }]), /literal/);
 });
 
-test("preserve existing master, slot IDs and state encoding", () => {
+test("preserve master ID and draw encoding when adding the pooled layout", () => {
   const plan = lower(harrowing);
   assert.equal(plan.id, "pTsH9Rows");
-  assert.equal(plan.layout.childPrefix, "pTsHslot");
-  assert.equal(plan.layout.tagPrefix, "TsHrow");
+  assert.equal(plan.prefix, "TsH");
   assert.equal(plan.n, 9);
   assert.equal(plan.poolSize, 54);
   assert.equal(plan.cases.length, 12);

@@ -1,10 +1,20 @@
 import { $ } from "bun";
 import { expect, test } from "bun:test";
-import { compile, dataFile, structureFile } from "type20/herolab";
-import form from "../examples/form";
-import grid from "../examples/grid";
-import structure from "../examples/form-structure";
+import { select } from "type20/core";
+import { companion, compile, dataFile, structureFile } from "type20/herolab";
+import { checks, drawOnce, morale, penalty, spellAdjustment } from "type20/pf1";
 import training from "../examples/training";
+
+const rally = spellAdjustment({
+  id: "pRally", source: { name: "Rally" }, layout: { kind: "pools", prefix: "Rly", view: "effects" },
+  onAdd: [
+    { target: checks.initiative, effect: morale(3).consumable() },
+    { target: checks.initiative, effect: morale(3).consumable() },
+    { target: checks.will, effect: penalty(2).persistent() },
+  ],
+  endWhen: "manual",
+});
+const structure = companion(rally)!;
 
 test("data preserves repeated fields, script text and timing dependencies through import", async () => {
   const input = dataFile("Fixture", [
@@ -21,21 +31,60 @@ test("data preserves repeated fields, script text and timing dependencies throug
   expect(xml).toContain("]]]]><![CDATA[>");
   expect(xml.indexOf("ShowSpec")).toBeLessThan(xml.indexOf("SpecUp"));
   await Bun.write("dist/fixture.user", xml);
-  await Bun.write("dist/reading.user", compile(grid));
+  await Bun.write("dist/reading.user", compile(rally));
   await Bun.write("dist/reading.aug", compile(structure));
   await $`python3 tools/verify_herolab.py dist/fixture.user dist/reading.user dist/reading.aug`;
 }, 30000);
 
-test("custom form variants link the parent, entity and panel across documents", () => {
+test("a fixed pool rule generates one ability for duplicate bonuses and a linked editor", () => {
   const aug = compile(structure);
-  expect(aug).toContain('signature="Hero Lab Structure"');
-  expect(aug).toContain('<entity id="gT20Read" form="pT20Read"/>');
-  for (const variant of [form, grid]) {
-    const user = compile(variant);
-    expect(user).toContain('signature="Hero Lab Data"');
-    expect(user).toContain('<child entity="gT20Read"');
-    expect(user).toContain('<panel id="pT20Read" name="Type20 reading" entity="gT20Read">');
-  }
+  const user = compile(rally);
+  expect(aug).toContain('<entity id="RlyEnt" form="RlyForm"/>');
+  expect(user).toContain('<child entity="RlyEnt"');
+  expect(user).toContain('<checkbox field="pAdjust" message="Edit effects"/>');
+  expect(user).toContain('template[RlyC00].field[pAdjust].value = 0');
+  expect(user).toContain('template[RlyC10].visible = 0');
+  const grid = compile({ ...rally, layout: { kind: "pools", prefix: "Rly" } });
+  expect(grid).not.toContain("<checkbox");
+  expect(user).toContain('<panel id="RlyForm" name="Rally reading" entity="RlyEnt">');
+  expect(user.match(/compset="Ability"/g)).toHaveLength(1);
+  expect(user).toContain("#applybonus[BonMorale,hero.child[Initiative],bonus]");
+  expect(user).toContain("hero.child[svWill].field[Penalty].value -= gizmo.child[RlyC10].field[pAdjust].value * 2");
+  expect(user).not.toContain("BonLuck");
+  expect(companion(training)).toBeUndefined();
+  const drill = compile({ ...training, layout: rally.layout! });
+  expect(drill).toContain("hero.child[Attack].field[Penalty].value -= 2");
+  expect(drill).toContain("#applybonus[BonMorale,hero.child[Initiative],bonus]");
+});
+
+test("sampled pools can opt into a confirmed reroll independently of expiry", () => {
+  const layout = { kind: "pools", prefix: "Gift", view: "effects", reroll: true } as const;
+  const target = checks.initiative;
+  const user = compile(spellAdjustment({
+    id: "pGift", source: { name: "Gift" }, layout, endWhen: "allConsumed",
+    onAdd: drawOnce([1, 2, 3], 2).map(n => ({ target, effect: morale(n).consumable() })),
+  }));
+  expect(user).toContain('buttontext="Reroll" confirm="Replace all 2 results');
+  expect(user).toContain("gizmo.child[GiftEdit].field[pDuration].text");
+  expect(user).not.toContain("Opposite alignment");
+  expect(user).toContain("Effects end with the last use.");
+  expect(compile(rally)).not.toContain("Reroll");
+  expect(() => compile({ ...rally, layout })).toThrow("Reroll needs");
+});
+
+test("a choice of tactics generates named controls independent of alignment", () => {
+  const tactics = spellAdjustment({
+    id: "pTactics", source: { name: "Tactics" }, layout: rally.layout!, endWhen: "manual",
+    onAdd: [{ target: checks.attack, effect: select([
+      { tags: [], input: "BOLD", effect: morale(2).consumable() },
+      { tags: [], input: "SAFE", effect: morale(1).consumable() },
+    ], "Pick a tactic", { missing: "Select a tactic", choice: "Tactic" }) }],
+  });
+  const user = compile(tactics);
+  expect(user).toContain('buttontext="BOLD"');
+  expect(user).toContain('buttontext="SAFE"');
+  expect(user).toContain('@text = "Tactic"');
+  expect(user).not.toContain('buttontext="Reroll"');
 });
 
 test("document IDs are case insensitive within a kind and shared with generated rules", () => {
@@ -43,5 +92,25 @@ test("document IDs are case insensitive within a kind and shared with generated 
   expect(() => compile([extra, training])).toThrow("Duplicate thing");
   expect(() => compile([training, extra])).toThrow("Duplicate thing");
   expect(() => compile(structureFile("Empty", []))).toThrow("Empty Hero Lab document");
-  expect(compile([training, form])).toContain('<menu_literal field="pMode"');
+});
+
+test("mixed layout bundles share one ordered set of sections and linked entities", () => {
+  const pooledDrill = { ...training, id: "pPoolDrill", layout: { kind: "pools", prefix: "Drill" } } as const;
+  const bundle = compile([rally, pooledDrill, training]);
+  expect(bundle.lastIndexOf("<thing ")).toBeLessThan(bundle.indexOf("<portal "));
+  expect(bundle.lastIndexOf("<layout ")).toBeLessThan(bundle.indexOf("<panel "));
+  expect(companion([rally, pooledDrill, training])!.entries).toHaveLength(2);
+  expect(() => compile([rally, { ...pooledDrill, layout: rally.layout! }])).toThrow("Duplicate");
+});
+
+test("pool definitions reject ambiguous lifetimes and unsupported sizes", () => {
+  const base = { id: "pDemo", source: { name: "Demo" }, layout: rally.layout!, endWhen: "manual" } as const;
+  const effect = morale(1);
+  const row = { target: checks.attack, effect: effect.consumable() };
+  expect(() => compile(spellAdjustment({ ...base, onAdd: [row, { ...row, effect: effect.persistent() }] })))
+    .toThrow("one lifetime");
+  expect(() => compile(spellAdjustment({ ...base, onAdd: Array(10).fill(row) }))).toThrow("single digit");
+  expect(() => compile(spellAdjustment({ ...base, onAdd: [1, 2, 3, 4].map(n => ({
+    target: checks.will, effect: morale(n).consumable(),
+  })) }))).toThrow("three modifiers");
 });

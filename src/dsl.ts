@@ -18,9 +18,10 @@ export function modifier(base: Modifier) {
 // Guards are symbolic. The character supplies the tags and optional input at runtime.
 export type Guard = Readonly<{ tags: readonly string[]; input?: string }>;
 type Branch = Guard & { readonly effect: Effect };
-export type Selector = Readonly<{ branches: readonly Branch[]; prompt: string }>;
-export function select(branches: readonly Branch[], prompt = "Check selection"): Selector {
-  return { branches, prompt };
+type SelectionHints = Readonly<{ missing: string; choice: string }>;
+export type Selector = Readonly<{ branches: readonly Branch[]; prompt: string; hints?: SelectionHints }>;
+export function select(branches: readonly Branch[], prompt = "Check selection", hints?: SelectionHints): Selector {
+  return hints ? { branches, prompt, hints } : { branches, prompt };
 }
 
 export type Row = Readonly<{ target: Check; effect: Effect | Selector }>;
@@ -37,7 +38,9 @@ export type Source = Readonly<{
   reference?: Readonly<{ name?: string; level: number; school: string }>;
   help?: string;
 }>;
-type Layout = Readonly<{ childPrefix: string; tagPrefix: string; labelPrefix: string }>;
+type Layout =
+  | Readonly<{ kind?: "rows"; childPrefix: string; tagPrefix: string; labelPrefix: string }>
+  | Readonly<{ kind: "pools"; prefix: string; view?: "effects" | "grants"; reroll?: boolean }>;
 type SpellAdjustment = Readonly<{
   id: string;
   source: Source;

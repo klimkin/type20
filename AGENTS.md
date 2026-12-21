@@ -1,0 +1,9 @@
+# Type20
+
+## Rule authoring
+
+Keep game rules declarative in the Type20 DSL. Never bypass the DSL to implement a missing feature, even for a quick live test.
+
+When a rule needs a capability the DSL lacks, review the existing DSL, compiler, and tests first. Refactor or extend the DSL to express the capability, implement the Hero Lab details in the compiler, and test both the new behavior and compatibility with existing rules. Keep spell-specific data in the rule and keep XML, script generation, timing, and storage details out of it.
+
+Design new primitives for reuse beyond the motivating rule. Demonstrate each with an independent example or test. Treat discoveries from live Hero Lab trials as input to the DSL design.

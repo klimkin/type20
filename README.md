@@ -2,7 +2,7 @@
 
 Type20 compiles TypeScript rules and Hero Lab Classic documents into `.user` data files and `.aug` structure files.
 
-[Harrowing](rules/harrowing.ts) · [Five Harrowing editor designs and live results](docs/harrowing.md) · [Fixed rows](examples/training.ts)
+[Harrowing rule](rules/harrowing.ts) · [Using the pool tracker](docs/harrowing.md) · [Fixed rows](examples/training.ts)
 
 ## Write an adjustment
 
@@ -35,7 +35,7 @@ bun run build
 bun run test
 ```
 
-The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/<name>-DSL.user` or `output/<name>-DSL.aug`. Removing a rule leaves its previous output file in place.
+The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/<name>-DSL.user` or `output/<name>-DSL.aug`. A pooled rule generates both files together, including when you specify a custom .user path. Removing a rule leaves its previous output in place.
 
 The package exports point to TypeScript source. You can compile a single rule directly without a prior build.
 
@@ -84,13 +84,13 @@ To use a different existing Pathfinder data directory, pass its path as an argum
 
 ## Try Harrowing
 
-After installing, remove any earlier Harrowing adjustment with the same IDs, including `Harrowing-Rows.user`. Reload Pathfinder data and add **Harrowing** under **Adjust → Spell Adjustments**. The original spell stays unchanged.
+Install both files with `bun run install`, reload Pathfinder and choose the hero's alignment. Add **Harrowing** under **Adjust → Spell Adjustments**. Check the draw or enter a paper reading in the wrench. On **In-Play → Activated Abilities**, check one bonus before a roll and uncheck it afterward to spend a use. See the [full instructions](docs/harrowing.md). The original spell stays unchanged.
 
 Harrowing stays under Spell Adjustments because [Lone Wolf describes conferred abilities as non-spell effects](https://forums.wolflair.com/threads/spell-and-conferred-ability-adjustments-id-appreciate-help-from-the-community.11561/). The conferred row test in the automated suite checks an alternative placement for a recipient. It uses [`Helper.AdjConfer` on the parent](https://forums.wolflair.com/threads/druid-wildshape-templates.10750/page-2), [an automatic tag on each bootstrapped row](https://hlkitwiki.wolflair.com/index.php?title=Bootstrap_Element_%28Data%29) and the same tag for hiding spent rows. This changes the table on the current hero. It does not send effects to another hero.
 
-The rule draws nine cards without replacement. For true neutral, replace `DRAW` in the parent Duration field with `LG`, `LE`, `CG` or `CE`. After initialization, that field stores the row states. Leave it unchanged.
+Hero Lab draws nine distinct cards once. For True Neutral, choose the opposite alignment in the wrench. **Edit effects** reveals separate counters for one-use bonuses and permanent penalties. Confirm **Reroll** to replace the reading and reset spending. Duration is free for notes.
 
-A Crown card affects attacks, all three saves, skills and initiative. Apply it manually for other d20 checks. Spend a positive card after one roll. Penalties stack and expire when all consumables are spent. Remove the parent manually when the spell ends early or its duration expires.
+A Crown card affects attacks, all three saves, skills and initiative. Apply it manually for other d20 checks. Spend a positive card after one roll. Penalties stack and remain after the last use. Uncheck Harrowing to pause them or remove it when the spell ends.
 
 ## Project layout
 
@@ -100,9 +100,19 @@ A Crown card affects attacks, all three saves, skills and initiative. Apply it m
 | `type20/pf1` | Pathfinder checks, alignments and modifier types |
 | `type20/herolab` | Compile rules, author native data and structure documents, or combine rules with data |
 
+## Reuse the pooled layout
+
+Set `layout: { kind: "pools", prefix: "Rly" }` on a `spellAdjustment`. The compiler groups matching target and modifier keys, creates a counter for each grant and exposes available consumables on In-Play. Persistent effects follow the parent automatically. The modifier controls how repeated grants combine. Additive effects stack and maximum effects compete. Use `endWhen` to choose expiry independently.
+
+Add `view: "effects"` to that layout to show only granted pools in the wrench, including spent ones. **Edit effects** switches to separate grids for consumable and persistent effects. For sampled rules, add `reroll: true` with this view to offer a confirmed redraw. The editor stores spend history privately and supports up to six choice buttons with labels of up to six characters each. The default pooled view is `"grants"`, which shows every counter.
+
+The same layout works for `drawOnce` and fixed arrays, including the [training drill](examples/training.ts) with two consumable penalties and a persistent morale bonus. Omitting the layout keeps the row editor. Choose a stable, unique ID prefix of one to five characters. The current pool editor supports up to nine grants, nine targets, three modifier choices per target and fifteen consumable pools within the 30-character state budget. Each target and modifier pair must have a single lifetime.
+
+The CLI writes the linked structure alongside the data. When using the compiler directly, call `compile(rule)` for the data and compile the result of `companion(rule)` when defined.
+
 ## Author Hero Lab documents
 
-Use `spellAdjustment` for row-based rules. For Hero Lab features such as procedures, items and custom editors, use [typed document entries](src/compiler/document.ts). A tuple contains a tag, its attributes and its children or script in source order. For example, this module defines a display-only spell adjustment.
+Use the DSL for game rules. Extend it when a rule needs new behavior. The compiler and importer use [typed document entries](src/compiler/document.ts) for Hero Lab structures such as procedures, items and custom editors. A tuple contains a tag, its attributes and its children or script in source order. For example, this module defines a display-only spell adjustment.
 
 ```ts
 import { dataFile } from "type20/herolab";
@@ -117,7 +127,7 @@ export default dataFile("Reminder", [
 ]);
 ```
 
-Export an array of data files and rules for a single combined `.user`. The compiler checks duplicate top-level IDs per element kind. A `dataFile` callback can receive the bundle revision for debug messages, as in [the probe](examples/probe.ts). Use a separate [structureFile](examples/form-structure.ts) for entities. The [reading form](examples/reading.ts) connects a parent adjustment to a panel and reuses a template for each child.
+Export an array of data files and rules for a single combined `.user`. The compiler checks duplicate top-level IDs per element kind. A `dataFile` callback can receive the bundle revision for debug messages, as in [the probe](examples/probe.ts). Use `structureFile` for entities. The [pool compiler](src/compiler/pools.ts) connects a parent adjustment to a panel and reuses a template for each child.
 
 ### Rebuild local reference files
 
@@ -126,15 +136,13 @@ Run this PowerShell command from the repository root. The verifier converts each
 ## Rule authoring constraints
 
 - `drawOnce` prepares the candidate pool at build time. Hero Lab draws without replacement when the adjustment initializes. A pool supports up to 79 candidates.
-- `byAlignment` gives true neutral no opposite by default. One entry in `neutralOpposition` sets a fixed opposite. Multiple entries prompt the user to choose one in Duration.
+- `byAlignment` gives true neutral no opposite by default. One entry in `neutralOpposition` sets a fixed opposite. Multiple entries give the effects view a choice of buttons. The row and default grants layouts use Duration for that input.
 - All selectors in a rule must share the same ordered conditions and prompt. Exactly one condition must match at initialization.
-- The 30-character `pDuration` field budget allows ten rows. It stores all row flags followed by each row's target and modifier keys. Keep these keys and the Hero Lab IDs stable after release so saved characters remain compatible.
+- For the row layout, the 30-character `pDuration` field budget allows ten rows. It stores all row flags followed by each row's target and modifier keys. Keep these keys and the Hero Lab IDs stable after release so saved characters remain compatible.
 - Row rule script literals must use printable ASCII and cannot contain double quotes, backslashes or `]]>`. Native documents use UTF-8 and preserve script text in CDATA.
 
 ## Verification
 
 `bun run test` type-checks the project and tests, lints rules and examples, then runs `bun test`. You can run `bun test` directly to skip the static checks.
 
-The Bun tests check compiler validation, alignment choices and byte-for-byte compatibility with the original Harrowing output. They also run [the Python harness](test/probe.py), which checks the XML and simulates 648 combinations of alignment, opposition and first card, plus reloading, history and the training example.
-
-Hero Lab Classic still needs in-app verification of compilation, row visibility, Pathfinder fields, the optional `SpInfo` link and whether **ACTIVE** and **USED** states survive reopening a portfolio.
+The Bun tests cover compiler validation, linked structures, combined documents and byte compatibility of the original row layout. The [Python harness](test/probe.py) simulates both layouts across 648 combinations of alignment, opposition and first card. It also checks pool spending, expiry, pause, legacy state conversion and an independent fixed rule. A manual Hero Lab save and reload on a separate Test portfolio preserved all seven spent uses and both permanent penalties. The automated suite runs without Hero Lab.

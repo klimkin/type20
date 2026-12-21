@@ -1,8 +1,9 @@
 import type { Definition, ToggleDefinition } from "../dsl";
 import { lower, validateIdentity, type Plan } from "./plan";
 import { scripts } from "./scripts";
+import { poolEntries, poolStructure } from "./pools";
 
-import { type Thing, type ThingPart, dataFile, structureFile, escapeXml as xml, renderEntries, reserve } from "./document";
+import { type DataEntry, type Thing, type ThingPart, dataFile, structureFile, escapeXml as xml, renderEntries, reserve } from "./document";
 export { dataFile, structureFile, type DataEntry, type Entity, type Portal, type Thing, type ThingPart } from "./document";
 
 type Data = Definition | ReturnType<typeof dataFile>;
@@ -65,6 +66,13 @@ function toggleThing(definition: ToggleDefinition, revision: string): Thing {
   ];
 }
 
+export function companion(input: Input) {
+  const definitions = "kind" in input ? [input] : input;
+  const entities = definitions.flatMap(d => d.kind === "rows" && d.layout?.kind === "pools"
+    ? poolStructure(lower(d)).entries : []);
+  if (entities.length) return structureFile(definitions[0]!.source.name, entities);
+}
+
 export function compile(input: Input): string {
   if ("kind" in input && input.kind === "structure") {
     return documentXml(renderEntries(input.entries, new Set()), "Structure");
@@ -78,6 +86,7 @@ export function compile(input: Input): string {
       return (revision: string) => [toggleThing(definition, revision)];
     }
     const plan = lower(definition);
+    if (plan.prefix !== undefined) return poolEntries(plan);
     reserve(reserved, "thing", plan.id);
     for (const i of plan.slots) {
       reserve(reserved, "thing", plan.layout.childPrefix + i);
@@ -85,13 +94,24 @@ export function compile(input: Input): string {
     }
     return rowsXml(plan);
   });
-  const encoding = definitions.some(d => d.kind === "data") ? "UTF-8" : "ISO-8859-1";
+  const encoding = definitions.some(d => d.kind === "data" || d.kind === "rows" && d.layout?.kind === "pools")
+    ? "UTF-8" : "ISO-8859-1";
   const render = (revision: string) => {
     const ids = new Set(reserved);
-    const body = parts.map(part => {
+    // Hero Lab requires one ordered set of sections even across multiple modules.
+    const sections = ["fileinfo", "procedure", "thing", "portal", "template", "layout", "panel"];
+    const entries: (DataEntry | string)[] = [];
+    for (const part of parts) {
       const result = typeof part === "function" ? part(revision) : part;
-      return typeof result === "string" ? result : renderEntries(result, ids);
-    });
+      if (typeof result === "string") entries.push(result);
+      else {
+        if (!result.length) throw new Error("Empty Hero Lab document");
+        entries.push(...result);
+      }
+    }
+    const section = (e: DataEntry | string) => sections.indexOf(typeof e === "string" ? "thing" : e[0]);
+    if (parts.length > 1) entries.sort((a, b) => section(a) - section(b));
+    const body = entries.map(e => typeof e === "string" ? e : renderEntries([e], ids));
     return documentXml(body.join("\n"), "Data", encoding);
   };
   const first = render("");

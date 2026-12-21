@@ -30,7 +30,9 @@ export function validateIdentity(definition: Definition) {
 
 function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition) {
   const { count, pool, mode } = batch;
-  const prefixes = layout ?? { childPrefix: parent, tagPrefix: parent, labelPrefix: "#" };
+  const prefix = layout?.kind === "pools" ? layout.prefix : undefined;
+  const prefixes = layout && layout.kind !== "pools" ? layout :
+    { childPrefix: prefix ?? parent, tagPrefix: prefix ?? parent, labelPrefix: "#" };
   literal(prefixes.labelPrefix);
   if (source.help) literal(source.help);
   if (source.reference) {
@@ -47,12 +49,16 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
   requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
   requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition");
   const slots = Array.from({ length: count }, (_, i) => i + 1);
+  if (prefix !== undefined) {
+    id(prefix);
+    return { layout: prefixes, slots, prefix };
+  }
   for (const i of slots) {
     id(prefixes.tagPrefix + i);
     id(prefixes.childPrefix + i);
     requireValid(prefixes.childPrefix + i !== parent, "Child ID duplicates parent");
   }
-  return { layout: prefixes, slots };
+  return { layout: prefixes, slots, prefix };
 }
 
 function guardsOf({ branches }: Selector) {
@@ -62,17 +68,21 @@ function guardsOf({ branches }: Selector) {
 function selection(pool: readonly Row[]) {
   const selectors = pool.flatMap(({ effect }) => ("branches" in effect ? [effect] : []));
   const [first, ...rest] = selectors;
-  if (!first) return { guards: [{ tags: [], input: "DRAW" }], prompt: "Check Duration" };
+  if (!first) return { guards: [{ tags: [], input: "DRAW" }], prompt: "Check Duration", hints: undefined };
   const guards = guardsOf(first);
   literal(first.prompt);
+  if (first.hints) {
+    literal(first.hints.missing);
+    literal(first.hints.choice);
+  }
   requireValid(guards.length > 0, "Empty selector");
   for (const other of rest) {
     requireValid(
-      isDeepStrictEqual(guards, guardsOf(other)) && first.prompt === other.prompt,
+      isDeepStrictEqual(guards, guardsOf(other)) && first.prompt === other.prompt && isDeepStrictEqual(first.hints, other.hints),
       "Inconsistent selector guards",
     );
   }
-  return { guards, prompt: first.prompt };
+  return { guards, prompt: first.prompt, hints: first.hints };
 }
 
 function validateGuard({ tags, input = "DRAW" }: Guard, count: number) {
@@ -104,17 +114,18 @@ function calculation({ lifetime, ...mod }: Effect): Modifier {
 
 export function lower(definition: RowDefinition) {
   validateIdentity(definition);
-  const { layout, slots } = validate(definition);
+  const { layout, slots, prefix } = validate(definition);
   const {
     id: parent,
     source,
     endWhen,
     batch: { pool, count, mode },
   } = definition;
-  const { guards, prompt } = selection(pool);
+  const { guards, prompt, hints } = selection(pool);
   const checks = new Map<string, Check>();
   const mods = new Map<string, Modifier>();
   const pairs = new Set<string>();
+  const lifetimes = new Map<string, Effect["lifetime"]>();
   for (const { target } of pool) {
     requireValid(/^[A-Z]$/.test(target.key), "Invalid target key");
     literal(target.label);
@@ -138,6 +149,11 @@ export function lower(definition: RowDefinition) {
       const selected = "branches" in effect ? effect.branches[i]!.effect : effect;
       register(mods, calculation(selected));
       const pair = target.key + selected.key;
+      if (prefix !== undefined) {
+        requireValid(!lifetimes.has(pair) || lifetimes.get(pair) === selected.lifetime,
+          "A pool needs one lifetime per target and modifier");
+        lifetimes.set(pair, selected.lifetime);
+      }
       pairs.add(pair);
       keys += pair;
       flags += selected.lifetime === "persistent" ? "P" : "N";
@@ -149,6 +165,9 @@ export function lower(definition: RowDefinition) {
     helper: definition.placement === "conferred" ? "AdjConfer" : "AdjSpell",
     source,
     layout,
+    prefix,
+    poolView: definition.layout?.kind === "pools" ? definition.layout.view ?? "grants" : undefined,
+    reroll: definition.layout?.kind === "pools" && !!definition.layout.reroll,
     slots,
     endWhen,
     n: count,
@@ -157,7 +176,9 @@ export function lower(definition: RowDefinition) {
     checks: [...checks.values()],
     mods: [...mods.values()],
     pairs,
+    lifetimes,
     cases,
+    hints,
     prompt,
   };
 }

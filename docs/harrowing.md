@@ -1,63 +1,42 @@
-# Harrowing from a paper reading
+# Harrowing
 
-**Recommendation** — use one **Spell Adjustment** with a wrench that opens the nine-card grid. Use one **In-Play → Activated Abilities** entry to spend a bonus. Both views should read the same card states. This combines designs 4 and 1 below. The two parts ran separately on a test character. Their integration is still a proposal.
+Run `bun run install` to build and install both `Harrowing-DSL.user` and `Harrowing-DSL.aug`. Keep the files together. The numbered trials have been retired. If upgrading another installation, remove the old `Harrowing-Designs-DSL.user` and `Harrowing-Designs-DSL.aug` together after removing those previews from saved portfolios.
 
-The prototypes all use **Type20 Check** and preview results without modifying character stats. The [existing Harrowing rule](../rules/harrowing.ts) still draws cards and uses multiple rows.
+## Start a reading
 
-## What the player should see
+1. Choose the recipient’s alignment on **Background**, then add **Harrowing** under **Adjust → Spell Adjustments**. Hero Lab draws nine distinct cards from a 54-card deck. For True Neutral, open the wrench and select **LG**, **LE**, **CG** or **CE** as the opposite to start the draw.
+2. Use the single **Adjust** row to check the spell and switch it on or off. The row shows uses left, the active bonus during a roll, or the number of penalties still applied after the last use. **Duration** is available for your own notes.
+3. Open the **wrench** to see the full reading. **One-use bonuses** lists the grants and their use history. **Reflex +1 x2** gives two separate rolls at +1. **Reflex +2** gives one roll at +2. **Permanent effects** shows the penalties currently in the reading.
 
-1. Add Harrowing once. Choose manual entry for an existing reading. Enter all nine results in paper order, including duplicates. Reopen the same editor with the wrench to make corrections.
-2. On Adjust, show the master checkbox and a short summary such as `ON Reflex +1 / 1 used`. In the editor, show the target and signed amount on every card. Keep ongoing penalties visible alongside the selected bonus.
-3. On In-Play, choose a ready card, activate it for the roll, then uncheck it to mark it used. Include the card number in the label so two identical results remain distinguishable. A selection alone never applies a bonus.
-4. Turning the parent off should suspend every modifier and retain the reading and use history. Resuming should restore the previous state. A new reading should require a separate, deliberate reset.
+## Enter a paper reading
 
-The **applied** column describes the intended production behavior for four example cards. The live prototypes only display the labels.
+Open the wrench and check **Edit effects**. The top section has twelve bonus counters. The bottom section has six permanent penalty counters. Each counter counts cards. For example, set **Reflex −1** to **2** for a total penalty of −2.
 
-| Parent | Card label | Applied while ON | When switched OFF |
-| --- | --- | --- | --- |
-| ON | #1 USED Attack +2 | None, already spent | USED Attack +2 |
-| ON | #2 ACTIVE Reflex +1 | +1 luck to Reflex for this roll | OFF Reflex +1 |
-| ON | #3 ONGOING Fortitude -1 | −1 to Fortitude | OFF Fortitude -1 |
-| ON | #4 READY Skills +1 | None until activated | OFF Skills +1 |
+Replace the generated counts with your paper results, including zeros. You can also enter counts without choosing an alignment. Aim for **9 / 9 assigned** across both sections. A message tells you how many to add or remove. Spending pauses during an invalid edit, and enabled penalties continue to apply. Each bonus count must cover all uses already spent. Uncheck **Edit effects** to return to the compact reading.
 
-## Five live prototypes
+| Suit | Sheet checks |
+| --- | --- |
+| Hammer | Attacks |
+| Key | Reflex |
+| Shield | Fortitude |
+| Book | Skills |
+| Star | Will |
+| Crown | All five above and initiative. Handle other d20 checks manually. |
 
-| Design | What worked on Test | Trade-off |
-| --- | --- | --- |
-| **1. [Inline editor and In-Play picker](../examples/probe.ts)** | Swapping slots restored Key +2 and Hammer +1 independently. On a fresh run, Card 1 changed from READY Attack +1 to ACTIVE, then USED. Only Card 2 remained available, showing READY Reflex +2 and one use. The parent displayed OFF when disabled. | Compact and needs only a `.user`. Editing nine slots one at a time would be slow. This two-card demo resets uses on OFF for repeatable testing. |
-| **2. [Single-line paper entry](../examples/paper.ts)** | Pasting nine codes into Duration showed seven ready and two penalties. A bad sixth code, `Z1`, reported `Check card 6`. Correcting it to `C-` showed six ready and three penalties. | Fast for a prepared reading. The field clips the text and provides no per-card history. |
-| **3. [Named dropdowns](../examples/form.ts)** | A form opened on add and reopened from the wrench. Each of two slots displayed readable choices such as Hammer +1 and Key +2. | No code legend needed. I could verify the menus rendered, but could not confirm changed choices persisted through the modal dialog. |
-| **4. [Nine-card grid](../examples/grid.ts)** | Nine independent cells appeared behind one adjustment. Card 1 changed from READY Attack +2 to ACTIVE to USED. Card 2 became ACTIVE Reflex +1. The parent went from `ON Reflex +1 / 1 used` to `OFF / 1 used` and back. The grid retained the spent card and showed ongoing Fortitude and Skills penalties while enabled. | Best view of the complete reading. Counters 0, 1 and 2 represent state and can look like bonus amounts. Replace them with named states for production. I verified counter edits live and code changes in simulation only. |
-| **5. [Counts by suit](../examples/totals.ts)** | Six rows of +1, +2 and −1 counts detected a tenth card as `10/9 cards`. Removing a Book penalty restored a valid reading with eight ready and one penalty. | Useful for a tally sheet. Counts preserve two +1 uses separately from a +2, but lose card order and individual history. |
+## Spend a use
 
-For designs 2 and 4, the example reading is `H2 K1 S- B1 T2 C1 H1 K2 B-`. The letters stand for Hammer (attack), Key (Reflex), Shield (Fortitude), Book (skills), Star (Will) and Crown (any d20). The second character means +1, +2 or an ongoing −1. These are resolved results from paper. A manual entry should never trigger a new draw.
+On **In-Play → Activated Abilities**, check **Activate** for one pool before the roll. The bonus applies immediately. Uncheck after the roll to spend **one** use. The count falls and the bonus comes off the sheet. Empty pools disappear from In-Play. The wrench still shows their history.
 
-## Hero Lab constraints
+**Example** With two Fortitude +1 uses, a +2 Fortitude save becomes +3 while active. Unchecking returns it to +2 and leaves one use.
 
-- Keep the spell on the recipient under Spell Adjustments. The [Pathfinder forum discussion](https://forums.wolflair.com/threads/spell-and-conferred-ability-adjustments-id-appreciate-help-from-the-community.11561/) distinguishes spells from conferred abilities. The local [Mutagen tutorial](file:///C:/ProgramData/Hero%20Lab/data/pathfinder/authoring/pathfinderedittut7.htm#specials_2) illustrates separating preparation from later use.
-- After spending a card, the closed picker still showed its name. The open list correctly excluded it. The [developer discussion of clearing a chosen value](https://forums.wolflair.com/threads/clear-usrchosen1-chosen.62090/) explains the constraint. Derive the label and eligibility from stored state. Treat the menu as a request.
-- A dedicated form can keep child records off the visible adjustment list. The [layout reference](https://hlkitwiki.wolflair.com/index.php?title=Layout_Element_%28Data%29) describes repeated template references and the [edit control reference](https://hlkitwiki.wolflair.com/index.php?title=Edit_Element_%28Data%29) describes field binding. The [shared form builder](../examples/reading.ts) gives each cell its own child pick and reference.
+Only one bonus can be active at a time. **READY** means the use is available. **ACTIVE** means it applies to the roll. **SPENT** means all uses of that bonus are gone. Matching alignment gives +2 luck, the opposite gives a permanent −1, and other cards give +1 luck. Only the highest applicable luck bonus applies. Penalties stack, including any overlapping Crown penalty.
 
-## Reproduce the experiments
+## Pause, end or replace the reading
 
-Build one variant at a time. All five share `pT20Check` and the same output name. The three wrench forms (3–5) also need the same companion structure. For example, build the grid pair with these commands.
+- **Pause** by unchecking Harrowing on Adjust. This suspends every effect. Rechecking restores the reading, including any active roll, without spending or refilling a use.
+- **Spending the last bonus leaves permanent penalties in place.** For example, Reflex −1 and Crown −1 still give −2 to Reflex. Switch Harrowing off to stop them. Remove the adjustment when the spell ends.
+- **Reroll** in the wrench starts another reading. Confirm to replace all nine results, including manual edits, and reset active and spent uses. Cancelling preserves everything. The spell switch and Duration note stay as they were. If the button is missing, set an alignment on Background and choose an opposite for True Neutral. Once a reading exists, changing the selection only affects the next draw.
 
-```sh
-bun src/cli.ts examples/form-structure.ts
-bun src/cli.ts examples/grid.ts
-```
+## Upgrading
 
-On a disposable test portfolio, remove the previous Type20 Check before switching variants. Keep its saved state out of the next variant. Install the pair with `bun run install --rule examples/form-structure.ts` and `bun run install --rule examples/grid.ts` before reloading. Add Type20 Check under Adjust → Spell Adjustments. To return to the standalone demo, remove the test adjustment, install only `examples/probe.ts`, remove only the companion `Type20-Check-DSL.aug` from the test data directory and reload. Ctrl+R can discard unsaved portfolio changes.
-
-The [standalone probe instructions](../README.md#run-the-probe) cover debug tracing. Only that variant publishes the three-phase trace. The latest live run ended at `T20:d5f34246:00:00:00:OFF`.
-
-## Verification boundary
-
-`bun run test` covers simulated edits, invalid input, multiple active cards, spending, pause and restoration, plus the existing Harrowing output. The grid flags multiple active cards with `Choose one`. Production should block a second activation. Before shipping, verify the combined editor and picker, save and reopen a disposable portfolio, and check actual sheet deltas, stacking and expiry. No portfolio was saved during these experiments.
-
-The [document verifier](../tools/verify_herolab.py) rebuilt all three local references through typed modules in a temporary directory. The comparison included the document roots.
-
-| Reference | Elements matched | Coverage |
-| --- | ---: | --- |
-
-This establishes XML equivalence for the installed examples. Loading rebuilt copies beside the originals would duplicate IDs, so the live tests used separate Type20 IDs.
+[The rule](../rules/harrowing.ts) keeps the earlier adjustment ID. Older pooled versions displayed letters such as `RRRR` in Duration. Each `R` marked a possible bonus pool as ready. The editor now keeps this history privately. A recognized old reading moves automatically when opened. Back up older portfolios before upgrading, especially those using the original nine-row layout, whose conversion has only been tested in simulation.

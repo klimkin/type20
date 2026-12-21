@@ -32,6 +32,9 @@ export type Thing = readonly ["thing", Named & {
 }, ...ThingPart[]];
 
 type Control =
+  | readonly ["action", { action: "trigger"; buttontext: string; confirm?: string },
+    readonly ["trigger", Empty, string]]
+  | readonly ["checkbox", { field: string; message: string }]
   | readonly ["edit", { field: string; maxlength?: Value; placeholdertext?: string }]
   | readonly ["label", { text?: string; istitle?: string }, (readonly ["labeltext", Empty, string])?]
   | readonly ["menu_literal", Menu, ...(readonly ["choice", { display: string; value: Value }])[]]

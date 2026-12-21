@@ -12,6 +12,10 @@ alignments = "LG NG CG LN N CN LE NE CE".split()
 
 
 def expression(expr):
+    expr = re.sub(r"template\[(\w+)\]\.field\[(\w+)\]\.value", r"f['\1']['\2']", expr)
+    expr = re.sub(r"template\[(\w+)\]\.(visible|left|top|width|height)", r"f['\1']['\2']", expr)
+    expr = re.sub(r"portal\[(\w+)\]\.(visible|left|top|width)", r"ui_\1_\2", expr)
+    expr = re.sub(r"root\.gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(text|value)", r"parent['\1']['\2']", expr)
     expr = re.sub(r"gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(text|value)", r"f['\1']['\2']", expr)
     expr = expr.replace("field[pChosen].ischosen", "length(f['pChosen'])")
     expr = expr.replace("field[pChosen].chosen.idstring", "f['pChosen']")
@@ -79,7 +83,8 @@ def translate(code, timing):
             st = "else:"
         elif t.startswith("perform hero.assign[Custom."):
             st = "tags.add(" + repr(t.split(".")[-1].strip("]")) + ")"
-        elif t in ("perform delete[Helper.AdjSpell]", "perform delete[Helper.AdjConfer]"):
+        elif t in ("perform delete[Helper.AdjSpell]", "perform delete[Helper.AdjConfer]",
+                    "perform delete[User.Activation]", "perform delete[Helper.ShowSpec]"):
             st = "f['shown']=False"
         elif t.startswith("#applybonus"):
             k = re.fullmatch(r"#applybonus\[(?:BonLuck|BonMorale),hero.child\[(\w+)\],bonus\]", t)[
@@ -291,58 +296,7 @@ if sys.argv[1:] == ["--probe-only"]:
     sys.exit(0)
 
 
-def reading(example):
-    root = ET.parse(f"dist/{example}.user").getroot()
-    parent, *children = root.findall("thing")
-    fields = {"pIsOn": 1}
-    for child in children:
-        fields[child.get("id")] = {
-            x.get("field"): int(x.get("value")) if x.get("field") == "pAdjust" else x.get("value")
-            for x in child.findall("fieldval")
-        }
-    evaluate = translate(parent.findtext("eval"), "Render/150000")
-
-    def summary():
-        evaluate(fields, set(), {}, {}, None, 0, None, 0, (), [])
-        return fields["livename"]
-
-    return fields, summary
-
-
-grid, summary = reading("grid")
-assert summary() == "ON / 0 used"
-assert grid["t20pick3"]["abText"] == "ONGOING Fortitude -1"
-grid["t20pick1"]["pAdjust"] = 1
-assert summary() == "ON Attack +2 / 0 used"
-grid["t20pick2"]["pAdjust"] = 1
-assert summary() == "Choose one / 0 used"
-grid["t20pick1"]["pAdjust"] = 2
-assert summary() == "ON Reflex +1 / 1 used"
-grid["pIsOn"] = 0
-assert summary() == "OFF / 1 used"
-assert grid["t20pick1"]["abText"] == "USED Attack +2"
-assert grid["t20pick2"]["abText"] == "OFF Reflex +1"
-assert grid["t20pick3"]["abText"] == "OFF Fortitude -1"
-grid["pIsOn"] = 1
-assert summary() == "ON Reflex +1 / 1 used"
-grid["t20pick2"]["pDuration"] = "C2"
-assert summary() == "ON Any d20 +2 / 1 used"
-totals, summary = reading("totals")
-assert summary() == "ON 7 ready 2 penalties"
-totals["t20pick1"]["pAdjust"] = 2
-assert summary() == "ON 10/9 cards"
-totals["t20pick12"]["pAdjust"] = 0
-assert summary() == "ON 8 ready 1 penalty"
-paper, summary = reading("paper")
-paper["pDuration"] = "T1 01 12 RR"
-assert summary() == "Enter 9 cards" and paper["pDuration"] == "T1 01 12 RR"
-paper["pDuration"] = "H2 K1 S- B1 T2 Z1 H1 K2 B-"
-assert summary() == "Check card 6"
-paper["pDuration"] = "H2 K1 S- B1 T2 C- H1 K2 B-"
-assert summary() == "Reading 6 ready, 3 penalties"
-
-
-doc = ET.parse(Path("output/Harrowing-DSL.user")).getroot()
+doc = ET.parse(Path("dist/legacy.user")).getroot()
 assert doc.tag == "document" and doc.get("signature") == "Hero Lab Data"
 master, *children = doc
 assert master.get("name") == "Harrowing" and master.get("uniqueness") == "useronce"
@@ -522,3 +476,215 @@ assert all(row["shown"] for row in fs[1:])
 assert "Ended" in fs[0]["livename"]
 
 print("Fixed and conferred row simulations passed.")
+
+def pool_harness(path):
+    doc = ET.parse(path).getroot()
+    entities = ET.parse(Path(path).with_suffix(".aug")).getroot()
+    things = {item.get("id"): item for item in doc.findall("thing")}
+    master = next(t for t in things.values() if t.find("child") is not None)
+    entity = entities.find(f"entity[@id='{master.find('child').get('entity')}']")
+    panel = doc.find(f"panel[@id='{entity.get('form')}']")
+    assert panel.get("entity") == entity.get("id")
+    layout = doc.find(f"layout[@id='{panel.find('layoutref').get('layout')}']")
+    picks = [b.get("thing") for b in master.find("child")]
+    refs = layout.findall("templateref")
+    assert picks == [r.get("thing") for r in refs]
+    cells = [r.get("thing") for r in refs if doc.find(
+        f"template[@id='{r.get('template')}']/portal/incrementer") is not None]
+    switches = list(set(picks) - set(cells))
+    position = translate(layout.find("position").text, "Position")
+    actions = [b.get("thing") for b in master.findall("bootstrap")]
+    assert all(b.find("containerreq").text == "fieldval:pIsOn" for b in master.findall("bootstrap"))
+    jobs = sorted(
+        (e.get("phase"), int(e.get("priority")), key, translate(e.text, e.get("phase")))
+        for key in [master.get("id"), *actions] for e in things[key].findall("eval")
+    )
+
+    def fresh(duration=""):
+        root = dict(pDuration=duration, pIsOn=1, pAdjust=0)
+        root.update({key: dict(pMode=0, pSource="", pDuration="", pAdjust=int(things[key].find(
+            "fieldval[@field='pAdjust']").get("value"))) for key in picks})
+        root.update({key: dict(abilActive=0) for key in actions})
+        return root
+
+    def run(root, a="LG", rng=None, loading=False, existing=0):
+        i = alignments.index(a) if a else 0
+        tags = {"Lawful NeutralLC Chaotic".split()[i % 3], "Good NeutralGE Evil".split()[i // 3]} if a else set()
+        pen = dict.fromkeys(rolls, 0)
+        luck = dict.fromkeys(rolls, existing)
+        for action in actions:
+            root[action]["shown"] = bool(root["pIsOn"])
+            if not root["pIsOn"]:
+                root[action]["abilActive"] = 0
+        for _, _, key, evaluate in jobs:
+            if key in actions and not root["pIsOn"]:
+                continue
+            evaluate(root.get(key, root), tags, pen, luck, rng, int(loading), root, 0,
+                     [("Harrowing", "mockID")], [])
+        if switches:
+            switch, = switches
+            position(root, set(), {}, {}, None, 0, {}, 0, (), [])
+            visible = [key for key in cells if root[key]["visible"]]
+            expected = cells if root[switch]["pAdjust"] else [k for k in cells if root[k]["pAdjust"]]
+            assert visible == expected
+            # Each lifetime starts its own compact grid below a separate heading.
+            y = 130 if root[switch]['abValue'] >= 2 else 100
+            for consumable in (True, False):
+                group = [k for k in visible if ((k + "U") in actions) == consumable]
+                y += 34
+                assert [(root[k]["left"], root[k]["top"]) for k in group] == [
+                    (12 + i % 3 * 200, y + i // 3 * 58) for i in range(len(group))]
+                y += ((len(group) + 2) // 3 * 58) if group else 34
+        return list(pen.values()), list(luck.values())
+
+    return fresh, run, cells, actions
+
+
+fresh, run, cells, actions = pool_harness("output/Harrowing-DSL.user")
+assert len(cells) == 18 and len(actions) == 12
+def press_button(f, label):
+    trigger = ET.parse("output/Harrowing-DSL.user").find(f".//action[@buttontext='{label}']/trigger")
+    translate(trigger.text, "Trigger")(f["TsHEdit"], set(), {}, {}, None, 0, f, 0, (), [])
+
+zero = [0] * 6
+for i, a in enumerate(alignments):
+    for opp in [0, 2, 6, 8] if a == "N" else [8 - i]:
+        for first in range(54):
+            cards = [(first + 5 * j) % 54 for j in range(9)]
+            f = fresh("3 days")
+            if a == "N":
+                press_button(f, alignments[opp])
+            result = run(f, a, fixed(cards))
+            expected = [0] * 18
+            for k in cards:
+                expected[k // 9 * 3 + (2 if k % 9 == opp else int(k % 9 == i))] += 1
+            assert [f[key]["pAdjust"] for key in cells] == expected
+            assert [f[key]["shown"] for key in actions] == [
+                bool(value) for j, value in enumerate(expected) if j % 3 != 2
+            ]
+            assert result == ([-sum(k % 9 == opp and k // 9 in (j, 5) for k in cards)
+                               for j in range(6)], zero)
+            assert f["info"] == "SpInfo.mockID" and f["pDuration"] == "3 days"
+            assert run(json.loads(json.dumps(f)), a, loading=True) == result
+            assert run(f, a) == result
+
+f = fresh()
+assert run(f, "N") == (zero, zero)
+assert f["TsHEdit"]["pAdjust"] == 0 and "Choose below" in f["TsHEdit"]["livename"]
+assert f["pDuration"] == "" and f["TsHEdit"]["abValue"] == 2
+press_button(f, "LG")
+run(f, "N", fixed(range(9)))
+assert [f[c]["pAdjust"] for c in cells[:3]] == [7, 1, 1]
+
+# Two Attack +1 uses, Reflex +2, Crown +2, five ongoing penalties.
+f = fresh()
+pen = [-2, -2, -2, -2, -1, -1]
+assert run(f, rng=fixed([1, 2, 8, 9, 17, 26, 45, 53, 35])) == (pen, zero)
+attack, reflex, crown = actions[0], actions[3], actions[-1]
+assert f[cells[0]]["abText"] == "READY 2 left / 0 used"
+assert f[cells[2]]["abText"] == "ONGOING -1"
+original = f["TsHEdit"]["pDuration"]
+f["TsHEdit"]["pAdjust"] = 1
+assert run(f) == (pen, zero)
+f["TsHEdit"]["pAdjust"] = 0
+assert run(f) == (pen, zero)
+assert f["TsHEdit"]["pDuration"] == original
+f[attack]["abilActive"] = 1
+assert run(f) == (pen, [1, 0, 0, 0, 0, 0])
+f[reflex]["abilActive"] = 1
+assert run(f) == (pen, [1, 0, 0, 0, 0, 0])
+assert f[reflex]["abilActive"] == 0
+f["pIsOn"] = 0
+assert run(f) == (zero, zero)
+assert f[cells[0]]["abText"].startswith("PAUSED")
+assert f[cells[2]]["abText"] == "OFF"
+f["pIsOn"] = 1
+assert run(f) == (pen, [1, 0, 0, 0, 0, 0])
+f[attack]["abilActive"] = 0
+assert run(f, loading=True) == (pen, [1, 0, 0, 0, 0, 0])
+assert f[attack]["abilActive"]
+f[attack]["abilActive"] = 0
+assert run(f) == (pen, zero)
+assert f[cells[0]]["abText"] == "READY 1 left / 1 used"
+assert run(f) == (pen, zero)
+for key, expected in [(attack, [1, 0, 0, 0, 0, 0]), (reflex, [0, 2, 0, 0, 0, 0]), (crown, [2] * 6)]:
+    f[key]["abilActive"] = 1
+    assert run(f) == (pen, expected)
+    assert run(f, existing=3) == (pen, [3] * 6)
+    f[key]["abilActive"] = 0
+    assert run(f) == (pen, zero)
+    assert not f[key]["shown"]
+    f[key]["abilActive"] = 1
+    run(f)
+    assert not f[key]["abilActive"]
+assert "ON / 5 penalties" in f["livename"] and f[cells[2]]["abText"] == "ONGOING -1"
+f["pIsOn"] = 0
+assert run(f) == (zero, zero)
+assert "OFF / 5 paused" in f["livename"]
+f["pIsOn"] = 1
+assert run(f, loading=True) == (pen, zero)
+assert "ON / 5 penalties" in f["livename"]
+assert not any(f[key]["shown"] for key in actions)
+assert f["pDuration"] == ""
+
+# Execute the actual trigger. Reroll replaces grants and history, never duration or enabled state.
+f.update(pDuration="8 days", pIsOn=0)
+press_button(f, "Reroll")
+assert run(f, rng=fixed(range(9))) == (zero, zero)
+assert f["pIsOn"] == 0 and f["pDuration"] == "8 days" and "8 left" in f["livename"]
+f["pIsOn"] = 1
+assert run(f) == ([-1, 0, 0, 0, 0, 0], zero)
+f[attack]["abilActive"] = 1
+assert run(f)[1][0] == 1
+press_button(f, "Reroll")
+assert run(f, rng=fixed([1,2,3,4,5,6,7,10,11])) == (zero, zero)
+assert not f[attack]["abilActive"] and "9 left" in f["livename"]
+assert run(f) == (zero, zero)
+assert f["pDuration"] == "8 days"
+old_state = f["TsHEdit"]["pDuration"]
+f["pDuration"], f["TsHEdit"]["pDuration"] = old_state, ""
+assert run(f, loading=True) == (zero, zero)
+assert not f["pDuration"] and f["TsHEdit"]["pDuration"] == old_state
+
+# A paper reading can be entered even without an alignment.
+f = fresh()
+assert run(f, None) == (zero, zero)
+f[cells[2]]["pAdjust"] = 1
+assert run(f, None) == ([-1,0,0,0,0,0], zero)
+assert "Add 8" in f["TsHEdit"]["livename"]
+assert run(f, "N") == ([-1,0,0,0,0,0], zero)
+assert "Add 8" in f["TsHEdit"]["livename"]
+f[cells[0]]["pAdjust"] = 8
+assert run(f, None) == ([-1,0,0,0,0,0], zero)
+assert f[attack]["shown"] and "8 left" in f["livename"]
+for _ in range(8):
+    f[attack]["abilActive"] = 1
+    run(f, None)
+    f[attack]["abilActive"] = 0
+    assert run(f, None) == ([-1,0,0,0,0,0], zero)
+assert "ON / 1 penalty" in f["livename"]
+
+# Legacy saved flags and edits that invalidate or remove the active pool.
+f = fresh("XAPRPPRPP" + "A1A1A-R2R-F-C2C-S-")
+assert run(f, loading=True) == (pen, [1, 0, 0, 0, 0, 0])
+assert f[cells[0]]["abText"] == "ACTIVE 1 left / 1 used"
+f[cells[0]]["pAdjust"] = 1
+assert run(f) == (pen, zero)
+f[cells[2]]["pAdjust"] += 1
+assert run(f) == ([-3, *pen[1:]], zero)
+f[reflex]["abilActive"] = 1
+assert run(f)[1][1] == 2
+print("Pooled draws, migration, activation, pause, editing, stacking, reroll and persistent effects passed.")
+
+# A fixed, manually ended adjustment reverses the lifetimes and uses morale.
+fresh, run, cells, actions = pool_harness("dist/drill.user")
+f = fresh()
+assert run(f) == (zero, [0, 0, 0, 0, 0, 3])
+assert len(actions) == 1
+for _ in range(2):
+    f[actions[0]]["abilActive"] = 1
+    assert run(f) == ([-2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 3])
+    f[actions[0]]["abilActive"] = 0
+    assert run(f) == (zero, [0, 0, 0, 0, 0, 3])
+assert not f[actions[0]]["shown"] and "ENDED" not in f["livename"]
+print("Fixed pools with consumable penalties and persistent morale passed.")

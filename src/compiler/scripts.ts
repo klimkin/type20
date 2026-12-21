@@ -1,3 +1,4 @@
+import type { Modifier } from "../dsl";
 import { indexBase, type Plan } from "./plan";
 
 const indent = (s: string) => s.replaceAll("\n", "\n  ");
@@ -33,7 +34,7 @@ for idx = 1 to ${n}
 next`;
 }
 
-function initialize({ mode, cases, poolSize, n }: Plan) {
+export function drawScripts({ mode, cases, poolSize, n }: Plan) {
   const random = mode === "sample";
   const variables = `var poolstr as string
 var rpos as number
@@ -41,22 +42,38 @@ var idx as number
 var nitem as number
 var flags as string
 var outtext as string`;
-  return `var buf as string
+  const declarations = `var buf as string
 var opts as string
 var modes as string
 var matches as number
-${random ? variables : ""}
+${random ? variables : ""}`;
+  const resolve = `matches = 0
+${cases.map(emitCase).join("\n")}`;
+  return { declarations, resolve, draw: random ? sample(poolSize, n) : "", result: random ? "flags & outtext" : "modes & opts" };
+}
+
+function initialize(plan: Plan) {
+  const { declarations, resolve, draw, result } = drawScripts(plan);
+  return `${declarations}
 buf = uppercase(field[pDuration].text)
-doneif (length(buf) = ${n * 3})
+doneif (length(buf) = ${plan.n * 3})
 doneif (state.isload <> 0)
-matches = 0
-${cases.map(emitCase).join("\n")}
+${resolve}
 doneif (matches <> 1)
-${random ? sample(poolSize, n) : ""}
+${draw}
 trustme
-field[pDuration].text = ${random ? "flags & outtext" : "modes & opts"}
+field[pDuration].text = ${result}
 field[pIsOn].value = 1
 field[pAdjust].value = 0`;
+}
+
+// Maximum modifiers compete once. Additive modifiers stack for every grant.
+export function modifierWrites(m: Modifier, picks: readonly string[], count?: string) {
+  return picks.map(p => {
+    if (m.operation === "maximum") return `#applybonus[${m.field},hero.child[${p}],bonus]`;
+    const magnitude = (count ? count + " * " : "") + Math.abs(m.delta);
+    return `hero.child[${p}].field[${m.field}].value ${m.delta < 0 ? "-=" : "+="} ${magnitude}`;
+  });
 }
 
 function dispatch({ checks, mods, pairs }: Plan) {
@@ -65,11 +82,7 @@ function dispatch({ checks, mods, pairs }: Plan) {
       const apply = checks
         .flatMap((check, k) => {
           if (!pairs.has(check.key + m.key)) return [];
-          const writes = check.picks.map((p) =>
-            m.operation === "maximum"
-              ? `#applybonus[${m.field},hero.child[${p}],bonus]`
-              : `hero.child[${p}].field[${m.field}].value ${m.delta < 0 ? "-=" : "+="} ${Math.abs(m.delta)}`,
-          );
+          const writes = modifierWrites(m, check.picks);
           return `if (which = ${k}) then\n  ${writes.join("\n  ")}\nendif`;
         })
         .join("\n");
@@ -81,27 +94,7 @@ endif`;
     .join("\n");
 }
 
-export function scripts(d: Plan) {
-  const { n, layout, checks, mods, slots: rows } = d;
-  const writes = dispatch(d);
-  const codes = checks.map((c) => c.key).join("");
-  const init = initialize(d);
-  const aliveScript =
-    d.endWhen === "manual"
-      ? "alive = 1"
-      : `alive = pos(flags,"R") + 1
-alive += pos(flags,"A") + 1
-alive += pos(flags,"N") + 1`;
-  const nameLookup =
-    checks.map((x, i) => `${i ? "elseif" : "if"} (which = ${i}) then\n  nm = "${x.label}"`).join("\n") +
-    "\nendif";
-  const modifierLookup =
-    mods
-      .map(
-        (x, i) =>
-          `${i ? "elseif" : "if"} (compare(amount,"${x.key}") = 0) then\n  valstr = "${x.label}"`,
-      )
-      .join("\n") + "\nendif";
+export function spellReference(d: Plan) {
   // Resolve the installed spell only if it is unambiguous. No game-specific ID is assumed.
   const reference = d.source.reference
     ? `
@@ -118,6 +111,31 @@ if (found = 1) then
   perform assignstr["SpInfo." & sref]
 endif`
     : "";
+  return reference;
+}
+
+export function scripts(d: Plan) {
+  const { n, layout, checks, mods, slots: rows } = d;
+  const writes = dispatch(d);
+  const codes = checks.map((c) => c.key).join("");
+  const init = initialize(d);
+  const reference = spellReference(d);
+  const aliveScript =
+    d.endWhen === "manual"
+      ? "alive = 1"
+      : `alive = pos(flags,"R") + 1
+alive += pos(flags,"A") + 1
+alive += pos(flags,"N") + 1`;
+  const nameLookup =
+    checks.map((x, i) => `${i ? "elseif" : "if"} (which = ${i}) then\n  nm = "${x.label}"`).join("\n") +
+    "\nendif";
+  const modifierLookup =
+    mods
+      .map(
+        (x, i) =>
+          `${i ? "elseif" : "if"} (compare(amount,"${x.key}") = 0) then\n  valstr = "${x.label}"`,
+      )
+      .join("\n") + "\nendif";
   const show = `
 var flags as string
 var showall as number
