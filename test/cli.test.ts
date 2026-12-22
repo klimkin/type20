@@ -6,6 +6,7 @@ import { checks, luck, penalty, spellAdjustment } from "type20/pf1";
 import { build } from "../src/cli";
 import training from "../examples/training";
 import harrowing from "../rules/harrowing";
+import transfer from "../examples/transfer-harrowing";
 import beasts from "../rules/beast-shape";
 
 const legacy = {
@@ -29,6 +30,17 @@ test("the CLI builds both pooled documents and the original row layout remains b
   expect(new TextDecoder().decode(bytes)).toBe(compile(harrowing));
   expect(await Bun.file("output/Type20-Harrowing-DSL.aug").text()).toBe(compile(companion(harrowing)!));
   expect(Bun.SHA256.hash(compile(legacy), "hex")).toBe(originalSha256);
+});
+
+test("Harrowing has one picker entry, one parameterized ability and no storage picks", () => {
+  const xml = compile(harrowing);
+  expect(xml.match(/<thing [^>]*compset="InPlay"/g)).toHaveLength(1);
+  expect(xml.match(/<thing [^>]*compset="Ability"/g)).toHaveLength(1);
+  expect(xml.match(/<bootstrap thing="TsHUse"/g)).toHaveLength(12);
+  expect(xml.match(/<assignval field="abValue2"/g)).toHaveLength(12);
+  expect(xml).not.toMatch(/TsHEdit|TsHC\d\d|gizmo\.child/);
+  expect(xml).toContain('<child entity="TsHEnt"/>');
+  expect(compile(transfer).match(/<thing [^>]*compset="InPlay"/g)).toHaveLength(20);
 });
 
 test("the default build replaces the old Beast Shape sample in place", async () => {
@@ -55,6 +67,7 @@ test("the probe, row fixtures and pooled adjustment pass the Hero Lab simulation
     endWhen: "allConsumed",
   });
   const drill = { ...training, layout: { kind: "pools", prefix: "Drill" } } as const;
+  await Bun.write("dist/Type20-transfer.user", compile(transfer));
   await Bun.write("dist/Type20-drill.user", compile(drill));
   await Bun.write("dist/Type20-drill.aug", compile(companion(drill)!));
   await Bun.write("dist/Type20-rows.user", compile([training, { ...gift, placement: "conferred" }]));

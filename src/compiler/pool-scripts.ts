@@ -59,12 +59,17 @@ endif` : "") : `if (length(field[pDuration].text) <> 0) then
   buf = uppercase(field[pDuration].text)
 endif`}
 ${resolve}
-doneif (matches <> 1)
+${plan.poolView === "effects" ? `if (matches <> 1) then
+  if (length(${storage}) = 0) then
+    field[pAdjust].value = 1
+  endif
+  done
+endif
+field[pAdjust].value = 0` : "doneif (matches <> 1)"}
 ${draw}
 ${grants} = ${result}${reroll ? `
 if (${request} = 1) then
   ${request} = 2
-  field[pAdjust].value = 0
 endif` : ""}`;
 }
 
@@ -295,7 +300,7 @@ ${choiceDisplay(plan)}
 field[livename].text = "${name} - Set up"
 ${hint} = "${plan.hints?.missing ?? plan.prompt}"
 if (${mode} = 2) then
-  ${hint} = "Choose an option above or enter the effects manually."
+  ${hint} = "Choose an option below or enter the effects manually."
 endif
 doneif (length(${storage}) = 0)
 ${hint} = "Check saved data before editing."

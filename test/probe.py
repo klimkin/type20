@@ -675,6 +675,22 @@ def press_button(f, label):
     translate(trigger.text, "Trigger")(f, set(), {}, {}, None, 0, f, 0, (), [])
 
 zero = [0] * 6
+
+# Load the old picks once, then run only the production scripts on the result.
+bridge = ET.parse("dist/Type20-transfer.user").find(".//eval[@priority='9899']")
+migrate = translate(bridge.text, "PreLevel")
+f = fresh("5 days")
+f["TsHEdit"] = dict(pDuration="R"*12 + "000000001000")
+for i, amount in enumerate("200100210110100000"):
+    f[f"TsHC{i//3}{i%3}"] = dict(pAdjust=int(amount), pSource="LG")
+migrate(f, set(), {}, {}, None, 1, {}, 0, (), [])
+assert f["abUserVal"] == 1 and f["pDuration"] == "5 days"
+f = {k: v for k, v in f.items() if not k.startswith("TsH")}
+assert run(f, loading=True) == (zero, zero)
+assert f["livename"] == "Harrowing (8/9)"
+assert f["row12"]["caption"].endswith("0 / 1")
+migrate(f, set(), {}, {}, None, 1, {}, 0, (), [])
+
 for i, a in enumerate(alignments):
     for opp in [0, 2, 6, 8] if a == "N" else [8 - i]:
         for first in range(54):
@@ -698,7 +714,7 @@ for i, a in enumerate(alignments):
 
 f = fresh()
 assert run(f, "N") == (zero, zero)
-assert f["pAdjust"] == 0 and "Choose an option above" in f["abText2"]
+assert f["pAdjust"] == 1 and "Choose an option below" in f["abText2"]
 assert f["pDuration"] == "" and f["abValue"] == 2
 press_button(f, "LG")
 run(f, "N", fixed(range(9)))
@@ -789,8 +805,9 @@ assert run(f) == (zero, zero) and f["Notes"] == "Session notes"
 # A paper reading can be entered even without an alignment.
 f = fresh()
 assert run(f, None) == (zero, zero)
-assert not f["ui"]["uses_visible"] and not f["ui"]["lasting_visible"]
-f["pAdjust"] = 1
+assert f["ui"]["uses_visible"] and f["ui"]["lasting_visible"]
+assert not f["ui"]["edit_visible"] and not f["ui"]["reroll_visible"]
+assert not any(f[a]["shown"] for a in actions)
 press_button(f, "inc2")
 assert run(f, None) == ([-1,0,0,0,0,0], zero)
 assert "Add 8" in f["abText2"]

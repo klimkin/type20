@@ -1,6 +1,8 @@
 # Harrowing
 
-Run `bun run install` to build and install both `Type20-Harrowing-DSL.user` and `Type20-Harrowing-DSL.aug`. Keep the files together. The installer renames matching copies of `Harrowing-DSL.user` and `Harrowing-DSL.aug` so Hero Lab loads each definition once. If an older file differs, review it and move it outside the data directory before upgrading.
+**Already have a reading saved in an older version?** Follow [Upgrading](#upgrading) first to preserve the draw and spent uses.
+
+Run `bun run install --rule rules/harrowing.ts` to build and install both `Type20-Harrowing-DSL.user` and `Type20-Harrowing-DSL.aug`. Keep the files together. The installer renames matching copies of `Harrowing-DSL.user` and `Harrowing-DSL.aug` so Hero Lab loads each definition once. If an older file differs, review it and move it outside the data directory before upgrading.
 
 The numbered trials have been retired. If upgrading another installation, remove the old `Harrowing-Designs-DSL.user` and `Harrowing-Designs-DSL.aug` together after removing those previews from saved portfolios.
 
@@ -12,7 +14,7 @@ The numbered trials have been retired. If upgrading another installation, remove
 
 ## Enter a paper reading
 
-Open the wrench and check **Edit effects**. The top section has twelve bonus counters. The bottom section has six permanent penalty counters. Each counter counts cards. For example, set **Reflex −1** to **2** for a total penalty of −2.
+If alignment is missing, the wrench opens directly on the paper counters. For an existing draw, open the wrench and check **Edit effects**. The top section has twelve bonus counters. The bottom section has six permanent penalty counters. Each counter counts cards. For example, set **Reflex −1** to **2** for a total penalty of −2.
 
 Replace the generated counts with your paper results, including zeros. You can also enter counts without choosing an alignment. Aim for **9 / 9 assigned** across both sections. A message tells you how many to add or remove. Spending pauses during an invalid edit, and enabled penalties continue to apply. Each bonus count must cover all uses already spent. Uncheck **Edit effects** to return to the compact reading.
 
@@ -43,4 +45,13 @@ Matching alignment gives +2 luck, the opposite gives a permanent −1, and other
 
 ## Upgrading
 
-[The rule](../rules/harrowing.ts) keeps the earlier adjustment ID. Older pooled versions displayed letters such as `RRRR` in Duration. Each `R` marked a possible bonus pool as ready. The editor now keeps this history privately. A recognized old reading moves automatically when opened. Back up older portfolios before upgrading, especially those using the original nine-row layout, whose conversion has only been tested in simulation.
+The new version stores the reading on the adjustment itself. It reserves the adjustment’s **Notes** field. Use **Duration** for your own text. The adjustment ID stays the same, but a regular installation cannot read the retired child records on its own.
+
+For a saved pooled reading, keep the original portfolio intact. If you already opened it with the regular build, close without saving and start from the original.
+
+1. Install the temporary transfer build with `bun run install --rule examples/transfer-harrowing.ts`. It replaces the same file pair and temporarily restores the old counter definitions.
+2. Reload Pathfinder and open each original portfolio. Compare the wrench counts and spent uses. Save a **new copy** of each portfolio. If the reading differs, keep the original and stop.
+3. Install the regular build with `bun run install --rule rules/harrowing.ts`. Reload Pathfinder and open the copies. Classic may report orphaned picks named `TsHEdit` and `TsHC00` through `TsHC52` on this first load. Check the counts again before saving. Investigate any unrelated warnings separately.
+4. Save and reopen each copy. On Test the warning cleared after saving and the spent uses remained correct.
+
+The earlier nine-row encoding in Duration has a separate automatic conversion tested in simulation only. Back up these portfolios too.

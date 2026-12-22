@@ -89,7 +89,7 @@ endif
 ypos = 70`);
   place(["portal", { id: "heading", style: "lblNormal" }, ["label", { text: "{size 44}{b}" + name }]], 14, 6, 196);
   if (effects) place(["portal", { id: "edit", style: "chkNormal" },
-    ["checkbox", { field: "pAdjust", message: "Edit effects" }]], 221, 10, 137);
+    ["checkbox", { field: "pAdjust", message: "Edit effects" }]], 221, 10, 137, "valid");
   place(label("hint", '@text = field[abText2].text'), 14, 39, 510);
   place(label("summary", `var total as number
 if (length(${storage}) = ${state.empty.length}) then

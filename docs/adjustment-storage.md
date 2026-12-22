@@ -63,3 +63,23 @@ and pMode for a reroll request. Notes belongs to the rule. Duration and
 Source remain user-editable. Changing the pool order requires a migration.
 Use `transferLegacyPools(rule)` only in an intermediate build that needs
 the former child pick IDs to copy saved values.
+
+## 6. Harrowing in Classic
+
+The regular build has one InPlay thing, one Ability thing and twelve
+conditional bootstraps. The 18 editor counters are controls. The full
+Miscellaneous section had no counters or Edit effects entry after reload.
+Other Adjustments decreased from 406 to 387 on the test installation.
+Existing individual spell adjustments for the six suits are independent.
+
+The Test portfolio transferred with eight of nine uses and Will +1 spent.
+Fortitude +1 raised the save from +4 to +5. Selecting +2 at the same time
+did not change the save. Unchecking +1 restored +4 and left one of two
+uses. Saving and reloading showed seven of nine uses without further
+orphan warnings. See [the upgrade steps](harrowing.md#upgrading).
+
+A fresh hero with no alignment showed the 18 counters and no Reroll
+button. Manual Reflex −1 changed the save from zero to −1 and disabling
+the adjustment restored zero. On a separate empty reading True Neutral
+waited for an opposite. LG gave seven uses and two penalties in that
+trial. Confirming Reroll produced a new reading of nine uses.
