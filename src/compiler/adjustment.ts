@@ -4,6 +4,7 @@ import type {
 } from "../adjustment";
 import { reserve, type Bootstrap, type Thing, type ThingPart } from "./document";
 import { validateIdentity } from "./plan";
+import { ownerEntity } from "./owner-form";
 import { isDeepStrictEqual } from "node:util";
 
 const timing: Record<Step, [string, number]> = {
@@ -659,10 +660,11 @@ function storageTrial(rule: Adjustment): Thing {
 
 export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, shared: Map<string, Thing>): Thing[] {
   validateIdentity(rule);
+  if (rule.editor && (rule.gizmo || rule.polyForm || rule.storageTrial)) throw Error("Conflicting adjustment editors");
   if (rule.storageTrial) return [storageTrial(rule)];
   if (rule.polyForm && (rule.gizmo || rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
   const gizmo = rule.polyForm?.gizmo ?? rule.gizmo;
-  if (!rule.effects.length && !rule.grants.length && !rule.profiles && !gizmo) throw Error("Empty adjustment");
+  if (!rule.effects.length && !rule.grants.length && !rule.profiles && !gizmo && !rule.editor) throw Error("Empty adjustment");
   const specials = new Map<string, NonNullable<Feature["special"]>>();
   const features = [...rule.grants, ...(rule.profiles ?? []).flatMap(p => p.grants ?? [])];
   for (const feature of features) {
@@ -675,6 +677,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
   }
   const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, gizmo);
   const attached = attachedActor(ctx, reserved);
+  if (rule.editor) attached.push(["child", { entity: ownerEntity(rule.editor.prefix)[1].id }]);
   if (gizmo) {
     attached.push(["child", { entity: identifier(gizmo.entity) },
       ...gizmo.contents.map(ref => ["bootstrap", { thing: identifier(ref.id) }] as const)]);

@@ -2,6 +2,7 @@ import type { Definition, ToggleDefinition } from "../dsl";
 import { lower, validateIdentity, type Plan } from "./plan";
 import { scripts } from "./scripts";
 import { adjustmentEntries } from "./adjustment";
+import { counterEditor, ownerEntity } from "./owner-form";
 
 import { poolEntries, poolStructure } from "./pools";
 
@@ -71,7 +72,7 @@ function toggleThing(definition: ToggleDefinition, revision: string): Thing {
 export function companion(input: Input) {
   const definitions = "kind" in input ? [input] : input;
   const entities = definitions.flatMap(d => d.kind === "rows" && d.layout?.kind === "pools"
-    ? poolStructure(lower(d)).entries : []);
+    ? poolStructure(lower(d)).entries : d.kind === "adjustment" && d.editor ? [ownerEntity(d.editor.prefix)] : []);
   if (entities.length) return structureFile(definitions[0]!.source.name, entities);
 }
 
@@ -90,7 +91,7 @@ export function compile(input: Input): string {
         reserve(reserved, "Custom tag", definition.id);
         for (const profile of definition.profiles) reserve(reserved, "Custom tag", profile.id);
       }
-      return adjustmentEntries(definition, reserved, shared);
+      return [...adjustmentEntries(definition, reserved, shared), ...counterEditor(definition)];
     }
     if (definition.kind === "toggle") {
       return (revision: string) => [toggleThing(definition, revision)];

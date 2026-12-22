@@ -85,6 +85,9 @@ export function choose<K extends string>(from: Collection<K>): Choice<K> {
 export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(min, 0)) } = {}): Counter {
   return { kind: "counter", min, max, initial };
 }
+export function counterForm(prefix: string, label: string, input: Counter) {
+  return { prefix, label, input } as const;
+}
 
 export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
   | "beforeForm" | "reach" | "actorSummary"
@@ -224,6 +227,7 @@ export type PolyForm = Readonly<{
 }>;
 
 type Spec = Readonly<{
+  editor?: ReturnType<typeof counterForm>;
   storageTrial?: Readonly<Record<string, number | string>>;
   id: string;
   name: string;

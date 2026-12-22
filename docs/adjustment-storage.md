@@ -25,3 +25,6 @@ The title reports string lengths followed by numeric values.
 These are observed values, not upper bounds. Reserve storage only on a
 pick owned by the rule. Keep Source and Duration available to the user.
 Do not overwrite unrelated Notes. Keep calculated labels in transient fields.
+
+## 2. Parent-bound controls
+
