@@ -1,5 +1,8 @@
 import { minus, type Action, type Amount, type PickRef, type Stat } from "../adjustment";
 
+export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
+export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
+export const knowledge = { type: "skill", group: "Helper", tag: "SkCatKnow" } as const;
 export const hero = {
   weapons: { type: "weapon", component: "BaseWep", menu: "YourWep" },
   armor: { type: "armor", component: "BaseArmor", menu: "YourArmor" },

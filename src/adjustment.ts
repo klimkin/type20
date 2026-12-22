@@ -1,9 +1,14 @@
 // References describe runtime objects. Input identity binds an expression to its control.
 export type Collection<K extends string = string> = Readonly<{
-  type: K; component: string; menu: string;
+  type: K; component: string; menu: string; filters?: readonly Filter<K>[];
 }>;
 export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
-export type PickRef<K extends string = string> = Choice<K> | Readonly<{ kind: "fixed"; type: K; id: string }>;
+export type Filter<K extends string = string> = Readonly<{ type: K; group: string; tag: string; exclude?: boolean }>;
+type Member<K extends string = string> = Readonly<{ kind: "member"; from: Collection<K> }>;
+export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonly<{ kind: "fixed"; type: K; id: string }>;
+export function where<K extends string>(from: Collection<K>, ...filters: Filter<NoInfer<K>>[]): Collection<K> {
+  return { ...from, filters: [...(from.filters ?? []), ...filters] };
+}
 export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
 export type Control = Choice | Counter;
 
@@ -29,7 +34,32 @@ type NumericAction = Readonly<{ kind: "add" | "set" | "multiply" | "floorAt" | "
 type PropertyAction = Readonly<{
   kind: "mark" | "unmark"; target: PickRef; group: string; tag: string | Amount; step: Step;
 }>;
+export type Predicate =
+  | Readonly<{ kind: "compare"; op: "equal" | "above" | "below"; left: Amount; right: Amount }>
+  | Readonly<{ kind: "matches"; target: PickRef; filter: Filter }>
+  | Readonly<{ kind: "exists"; id: string }>
+  | Readonly<{ kind: "all" | "any"; terms: readonly Predicate[] }>;
+const comparison = (op: "equal" | "above" | "below") => (left: Amount, right: Amount): Predicate =>
+  ({ kind: "compare", op, left, right });
+export const above = comparison("above");
+export const below = comparison("below");
+export const equal = comparison("equal");
+export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoInfer<K>>): Predicate {
+  return { kind: "matches", target, filter };
+}
+export const all = (...terms: Predicate[]): Predicate => ({ kind: "all", terms });
+export const any = (...terms: Predicate[]): Predicate => ({ kind: "any", terms });
+export function when(test: Predicate, ...effects: Action[]): Action {
+  return { kind: "when", test, effects };
+}
+export function forEach<K extends string>(from: Collection<K>, apply: (item: Member<K>) => readonly Action[]): Action {
+  const item: Member<K> = { kind: "member", from };
+  return { kind: "each", item, effects: apply(item) };
+}
+
 export type Action = NumericAction | PropertyAction
+  | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>
+  | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>
   | Readonly<{ kind: "bonus"; target: PickRef; field: string; step: Step; amount: Amount }>;
 
 export function set(stat: Stat, amount: Amount): Action { return { kind: "set", stat, amount }; }

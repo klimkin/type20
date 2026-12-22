@@ -1,6 +1,7 @@
 // Independent Type20 examples inspired by ShadowChemosh's Pathfinder adjustments.
 import {
   abilityDC, add, adjustment, choose, counter, criticalRange, damageType, hero, weaponBonus,
+  above, forEach, knowledge, skillBonus, when, where,
 } from "type20/pf1";
 
 const weapon = choose(hero.weapons);
@@ -33,4 +34,12 @@ export const slashing = adjustment({
   effects: damageType(weapon, "slashing", "replace"),
 });
 
-export default [weaponAdjustment, classDC, critical, slashing];
+export const study = adjustment({
+  id: "pT20Study", name: "Knowledge Skill Bonus", category: "SkillProf",
+  inputs: [amount],
+  effects: [when(above(amount, 0),
+    forEach(where(hero.skills, knowledge), skill => [add(skillBonus(skill), amount)]),
+  )],
+});
+
+export default [weaponAdjustment, classDC, critical, slashing, study];

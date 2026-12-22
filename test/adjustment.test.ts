@@ -4,6 +4,8 @@ import { add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonu
 import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, multiply, set } from "type20/pf1";
 import examples, { critical, slashing, weaponAdjustment } from "../examples/adjustments";
 import training from "../examples/training";
+import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
+import { study } from "../examples/adjustments";
 
 test("selected equipment and class DCs use independent guarded schedules", () => {
   const xml = compile([...examples, training]);
@@ -14,6 +16,30 @@ test("selected equipment and class DCs use independent guarded schedules", () =>
   expect(xml).toContain('phase="Final" priority="20000"');
   expect(xml).toContain("field[pChosen].chosen.field[abDC].value += field[pAdjust].value");
   expect(() => compile([...examples, weaponAdjustment])).toThrow("Duplicate thing");
+});
+
+test("collection filters constrain both menus and iteration, and cannot escape scope", () => {
+  expect(compile(study)).toContain('if (field[pAdjust].value > 0) then\n  foreach pick in hero from BaseSkill where "Helper.SkCatKnow"\n    eachpick.field[Bonus].value += field[pAdjust].value\n  nexteach\nendif');
+  const shield = choose(where(hero.armor, shields));
+  const rule = adjustment({
+    id: "pWall", name: "Shield Wall", inputs: [shield],
+    effects: [when(all(matches(shield, shields), any(equal(1, 1), below(1, 2))),
+      ...ignoreArmorSpeed(shield), enhancement(shield, 2))],
+  });
+  const xml = compile(rule);
+  expect(xml).toContain('field="pCandExpr" value="component.BaseArmor &amp; EquipType.Shield"');
+  expect(xml.match(/\.tagis\[EquipType.Shield\]/g)).toHaveLength(2);
+  expect(xml.match(/endif/g)).toHaveLength(2);
+  expect(xml).toContain("((1 = 1) | (1 < 2))");
+  const leaked: Action[] = [];
+  const loop = forEach(hero.weapons, weapon => {
+    leaked.push(add(weaponBonus(weapon), 1));
+    return leaked;
+  });
+  expect(() => compile({ ...rule, effects: [loop, ...leaked] })).toThrow("outside");
+  expect(() => compile({ ...rule, effects: [forEach(hero.skills, () => [loop])] })).toThrow("Nested");
+  // @ts-expect-error Armor filters cannot target a weapon menu.
+  where(hero.armor, melee);
 });
 
 test("weapon property replacement clears conflicts, additions preserve existing types", () => {
