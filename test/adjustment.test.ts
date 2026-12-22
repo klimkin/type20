@@ -5,7 +5,8 @@ import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, multiply, se
 import examples, { critical, slashing, weaponAdjustment } from "../examples/adjustments";
 import training from "../examples/training";
 import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
-import { study } from "../examples/adjustments";
+import { study, volley, elemental } from "../examples/adjustments";
+import { floorDivide, join, signed, situational, text, title } from "type20/pf1";
 
 test("selected equipment and class DCs use independent guarded schedules", () => {
   const xml = compile([...examples, training]);
@@ -16,6 +17,36 @@ test("selected equipment and class DCs use independent guarded schedules", () =>
   expect(xml).toContain('phase="Final" priority="20000"');
   expect(xml).toContain("field[pChosen].chosen.field[abDC].value += field[pAdjust].value");
   expect(() => compile([...examples, weaponAdjustment])).toThrow("Duplicate thing");
+});
+
+test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", async () => {
+  const path = "dist/Type20-adjustments.user";
+  await Bun.write(path, compile(examples));
+  await Bun.$`python3 test/probe.py --adjustments ${path}`;
+});
+
+test("text inputs and calculated labels stay distinct from sheet mechanics", () => {
+  expect(compile(elemental)).toContain("#extradamage[field[pChosen].chosen,field[pSource].text,field[name].text]");
+  expect(compile(elemental)).toContain('field[livename].text = field[pChosen].chosen.field[name].text & " " & field[pSource].text');
+  const skill = choose(hero.skills);
+  const note = text('Against "giants" & allies');
+  const n = counter();
+  const label = join(note, " ", signed(floorDivide(n, 2)));
+  const rule = adjustment({ id: "pScout", name: "Scout", inputs: [skill, n, note],
+    effects: [situational(skill, label)] });
+  expect(compile(rule)).toContain("Against &quot;giants&quot; &amp; allies");
+  expect(compile(rule)).toContain('#situational[field[pChosen].chosen,field[pSource].text & " " & signed(round(field[pAdjust].value / 2,0,-1)),field[name].text]');
+  expect(() => compile({ ...rule, effects: [title('bad"literal')] })).toThrow("Unsafe");
+  expect(() => compile({ ...rule, inputs: [text(), note, text()] })).toThrow("two text");
+  expect(() => compile({ ...rule, effects: [title(signed(floorDivide(n, 0)))] })).toThrow("positive");
+});
+
+test("Rapid Shot previews the extra attack and descending remaining attacks only with the feat", () => {
+  const xml = compile(volley);
+  expect(xml).toContain("if (hero.childlives[fRapidShot] <> 0) then");
+  expect(xml).toContain("while (ix1 < field[pChosen].chosen.field[wNumAttTbl].arrayvalue[0])");
+  expect(xml).toContain("seq1 &= signed((field[pChosen].chosen.field[wRanAtk].value - 2) + ix1 * (-5))");
+  expect(xml).toContain('field[livename].text &= " [RS " & signed((field[pChosen].chosen.field[wRanAtk].value - 2)) & "/" & seq1');
 });
 
 test("collection filters constrain both menus and iteration, and cannot escape scope", () => {

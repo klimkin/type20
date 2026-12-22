@@ -12,6 +12,8 @@ alignments = "LG NG CG LN N CN LE NE CE".split()
 
 
 def expression(expr):
+    expr = re.sub(r"field\[pChosen\]\.chosen\.field\[(\w+)\]\.(text|value|arrayvalue)", r"f['pChosen']['\1']", expr)
+    expr = re.sub(r"hero\.childlives\[(\w+)\]", r"int('\1' in tags)", expr)
     expr = re.sub(r"template\[(\w+)\]\.field\[(\w+)\]\.value", r"f['\1']['\2']", expr)
     expr = re.sub(r"template\[(\w+)\]\.(visible|left|top|width|height)", r"f['\1']['\2']", expr)
     expr = re.sub(r"portal\[(\w+)\]\.(visible|left|top|width)", r"ui_\1_\2", expr)
@@ -50,7 +52,7 @@ def translate(code, timing):
         t = raw.strip()
         if not t or t.startswith("~") or t == "trustme":
             continue
-        if t in ("next", "endif", "nexteach"):
+        if t in ("next", "endif", "nexteach", "loop"):
             depth -= 1
             continue
         if t.startswith("var "):
@@ -69,6 +71,11 @@ def translate(code, timing):
         elif t.startswith("perform assignstr"):
             assert t == 'perform assignstr["SpInfo." & sref]'
             st = "f['info']='SpInfo.'+sref"
+        elif t.startswith("while "):
+            st = "while " + condition(t[6:]) + ":"
+        elif " &= " in t:
+            left, right = t.split(" &= ", 1)
+            st = expression(left) + " += " + expression(right)
         elif t.startswith("for "):
             m = re.fullmatch(r"for (\w+) = (\d+) to (\d+)", t)
             st = "for %s in range(%s,1+%s):" % m.groups()
@@ -106,6 +113,7 @@ def translate(code, timing):
         __builtins__={},
         timing=timing,
         str=str,
+        signed=lambda n: f"{n:+d}",
         int=int,
         range=range,
         max=max,
@@ -121,6 +129,30 @@ def translate(code, timing):
     )
     exec("\n".join(lines), ns)
     return ns["evaluate"]
+
+
+if sys.argv[1:2] == ["--adjustments"]:
+    rules = ET.parse(sys.argv[2]).getroot()
+
+    def apply(rule, fields, tags=(), parent=None):
+        thing = rules.find(f"thing[@id='{rule}']")
+        for script in thing.findall("eval"):
+            run = translate(script.text, script.get("phase"))
+            run(fields, tags, {}, {}, None, False, parent, True, [], [])
+
+    bow = dict(Bonus=3, wRanAtk=12, wNumAttTbl=[3], livename="Bow")
+    fields = dict(pIsOn=0, pChosen=bow, pAdjust=-2)
+    apply("pT20WBon", fields)
+    assert bow["Bonus"] == 3
+    fields["pIsOn"] = 1
+    apply("pT20WBon", fields)
+    assert bow["Bonus"] == 1
+    apply("pT20WBon", dict(fields, pChosen={}))
+    apply("pT20Volley", fields)
+    assert bow["livename"] == "Bow"
+    apply("pT20Volley", fields, {"fRapidShot"})
+    assert bow["livename"] == "Bow [RS +10/+10/+5/+0H]"
+    sys.exit(0)
 
 
 def fixed(ids):

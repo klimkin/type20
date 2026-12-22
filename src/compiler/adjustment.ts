@@ -1,4 +1,6 @@
-import type { Action, Adjustment, Amount, Collection, Control, Filter, PickRef, Predicate, Stat, Step } from "../adjustment";
+import type {
+  Action, Adjustment, Amount, Collection, Control, Filter, Label, PickRef, Predicate, Stat, Step,
+} from "../adjustment";
 import type { Thing, ThingPart } from "./document";
 import { validateIdentity } from "./plan";
 
@@ -10,6 +12,9 @@ const timing: Record<Step, [string, number]> = {
   critical: ["Final", 50000],
   replaceType: ["PreLevel", 25000],
   extendType: ["PreLevel", 25050],
+  presentation: ["Render", 99999999],
+  damageNote: ["Final", 20500],
+  situational: ["Final", 25000],
 };
 
 function identifier(value: string) {
@@ -36,13 +41,20 @@ class Context {
   readonly bindings = new Map<Control, string>();
   scripts = new Map<Step, string[]>();
   member: PickRef | undefined;
+  private sequences = 0;
 
   constructor(inputs: readonly Control[], id: string) {
     let menus = 0;
+    let texts = 0;
     let hasCounter = false;
     for (const input of inputs) {
       if (this.bindings.has(input)) throw Error("Duplicate input");
-      if (input.kind === "choice") {
+      if (input.kind === "text") {
+        const field = ["pSource", "pDuration"][texts++];
+        if (!field) throw Error("Only two text inputs fit on an adjustment");
+        this.fields.push(["fieldval", { field, value: input.initial }]);
+        this.bindings.set(input, `field[${field}].text`);
+      } else if (input.kind === "choice") {
         if (++menus > 2) throw Error("Only two selections fit on an adjustment");
         const group = menus === 1 ? "Adjustment" : "Adjust2nd";
         const field = menus === 1 ? "field[pChosen]" : "field[pChosen2]";
@@ -94,6 +106,11 @@ class Context {
     switch (expr.kind) {
       case "counter": return this.binding(expr);
       case "stat": return this.stat(expr);
+      case "indexed":
+        return `${this.pick(expr.stat.target)}.field[${identifier(expr.stat.field)}].arrayvalue[${this.number(expr.index)}]`;
+      case "quotient":
+        if (expr.divisor <= 0) throw Error("Expected positive divisor");
+        return `round(${this.number(expr.value)} / ${integer(expr.divisor)},0,-1)`;
       case "minimum":
       case "maximum": return `${expr.kind}(${this.number(expr.left)},${this.number(expr.right)})`;
       default: {
@@ -107,6 +124,34 @@ class Context {
     const lines = this.scripts.get(step) ?? [];
     lines.push(line);
     this.scripts.set(step, lines);
+  }
+
+  label(value: Label, step: Step): string {
+    if (typeof value === "string") {
+      if (/["\r\n\x00-\x1f]/.test(value)) throw Error("Unsafe label literal");
+      return `"${value}"`;
+    }
+    switch (value.kind) {
+      case "text": return this.binding(value);
+      case "signed": return `signed(${this.number(value.value)})`;
+      case "name": return this.pick(value.target) + ".field[name].text";
+      case "join":
+        if (!value.parts.length) throw Error("Empty label");
+        return value.parts.map(p => this.label(p, step)).join(" & ");
+      case "sequence": {
+        const id = ++this.sequences;
+        const index = "ix" + id;
+        const result = "seq" + id;
+        this.emit(step, [
+          `var ${index} as number`, `var ${result} as string`, `${index} = 0`, `${result} = ""`,
+          `while (${index} < ${this.number(value.count)})`,
+          `  if (${index} > 0) then`, `    ${result} &= "/"`, "  endif",
+          `  ${result} &= signed(${this.number(value.first)} + ${index} * (${integer(value.increment)}))`,
+          `  ${index} += 1`, "loop",
+        ].join("\n"));
+        return result;
+      }
+    }
   }
 
   condition(test: Predicate): string {
@@ -139,6 +184,17 @@ class Context {
 
   action(effect: Action): void {
     switch (effect.kind) {
+      case "title":
+        return this.emit("presentation", "field[livename].text = " + this.label(effect.label, "presentation"));
+      case "annotate":
+        return this.emit("presentation", this.pick(effect.target) + ".field[livename].text &= " +
+          this.label(effect.label, "presentation"));
+      case "situational":
+      case "damageNote": {
+        const macro = effect.kind === "situational" ? "situational" : "extradamage";
+        const label = this.label(effect.label, effect.kind);
+        return this.emit(effect.kind, `#${macro}[${this.pick(effect.target)},${label},field[name].text]`);
+      }
       case "when":
         return this.block(`if (${this.condition(effect.test)}) then`, effect.effects, "endif");
       case "each": {

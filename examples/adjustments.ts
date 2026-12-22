@@ -2,6 +2,7 @@
 import {
   abilityDC, add, adjustment, choose, counter, criticalRange, damageType, hero, weaponBonus,
   above, forEach, knowledge, skillBonus, when, where,
+  extraDamage, join, nameOf, rapidShot, text, title,
 } from "type20/pf1";
 
 const weapon = choose(hero.weapons);
@@ -42,4 +43,17 @@ export const study = adjustment({
   )],
 });
 
-export default [weaponAdjustment, classDC, critical, slashing, study];
+const damage = text("+1d6 Fire");
+export const elemental = adjustment({
+  id: "pT20Elem", name: "Weapon Elemental Damage", category: "Equipment",
+  inputs: [weapon, damage],
+  effects: [extraDamage(weapon, damage), title(join(nameOf(weapon), " ", damage))],
+});
+
+export const volley = adjustment({
+  id: "pT20Volley", name: "Rapid Shot Preview", category: "FeatTrait",
+  inputs: [weapon],
+  effects: [rapidShot(weapon)],
+});
+
+export default [weaponAdjustment, classDC, critical, slashing, study, elemental, volley];

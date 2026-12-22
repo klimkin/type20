@@ -10,7 +10,9 @@ export function where<K extends string>(from: Collection<K>, ...filters: Filter<
   return { ...from, filters: [...(from.filters ?? []), ...filters] };
 }
 export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
-export type Control = Choice | Counter;
+export type TextInput = Readonly<{ kind: "text"; initial: string }>;
+export function text(initial = ""): TextInput { return { kind: "text", initial }; }
+export type Control = Choice | Counter | TextInput;
 
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
   return { kind: "choice", from };
@@ -19,10 +21,14 @@ export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(
   return { kind: "counter", min, max, initial };
 }
 
-export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType";
+export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
+  | "presentation" | "damageNote" | "situational";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
-export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>;
+export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
+  | Readonly<{ kind: "indexed"; stat: Stat; index: Amount }>
+  | Readonly<{ kind: "quotient"; value: Amount; divisor: number }>;
+export function floorDivide(value: Amount, divisor: number): Amount { return { kind: "quotient", value, divisor }; }
 const binary = (kind: Binary) => (left: Amount, right: Amount): Amount => ({ kind, left, right });
 export const plus = binary("plus");
 export const minus = binary("minus");
@@ -57,7 +63,21 @@ export function forEach<K extends string>(from: Collection<K>, apply: (item: Mem
   return { kind: "each", item, effects: apply(item) };
 }
 
+export type Label = string | TextInput | Readonly<{ kind: "signed"; value: Amount }>
+  | Readonly<{ kind: "name"; target: PickRef }>
+  | Readonly<{ kind: "join"; parts: readonly Label[] }>
+  | Readonly<{ kind: "sequence"; first: Amount; count: Amount; increment: number }>;
+export const signed = (value: Amount): Label => ({ kind: "signed", value });
+export const nameOf = (target: PickRef): Label => ({ kind: "name", target });
+export const join = (...parts: Label[]): Label => ({ kind: "join", parts });
+export const sequence = (first: Amount, count: Amount, increment: number): Label =>
+  ({ kind: "sequence", first, count, increment });
+export const title = (label: Label): Action => ({ kind: "title", label });
+export const annotate = (target: PickRef, label: Label): Action => ({ kind: "annotate", target, label });
+
 export type Action = NumericAction | PropertyAction
+  | Readonly<{ kind: "title"; label: Label }>
+  | Readonly<{ kind: "annotate" | "damageNote" | "situational"; target: PickRef; label: Label }>
   | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>
   | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>
   | Readonly<{ kind: "bonus"; target: PickRef; field: string; step: Step; amount: Amount }>;

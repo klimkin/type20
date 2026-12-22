@@ -1,4 +1,7 @@
-import { minus, type Action, type Amount, type PickRef, type Stat } from "../adjustment";
+import {
+  annotate, join, minus, sequence, signed, when,
+  type Action, type Amount, type Label, type PickRef, type Stat,
+} from "../adjustment";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
 export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
@@ -45,4 +48,20 @@ export function ignoreArmorSpeed(target: Armor): Action[] {
 
 export function enhancement(target: Armor | Weapon, amount: Amount): Action {
   return { kind: "bonus", target, field: "BonEnhance", amount, step: "enhancement" };
+}
+
+export function extraDamage(target: Weapon, label: Label): Action {
+  return { kind: "damageNote", target, label };
+}
+
+export function situational(target: PickRef, label: Label): Action {
+  return { kind: "situational", target, label };
+}
+
+export function rapidShot(target: Weapon): Action {
+  const attack: Stat = { kind: "stat", target, field: "wRanAtk", step: "presentation" };
+  const count: Amount = { kind: "indexed", stat: { ...attack, field: "wNumAttTbl" }, index: 0 };
+  const first = minus(attack, 2);
+  return when({ kind: "exists", id: "fRapidShot" },
+    annotate(target, join(" [RS ", signed(first), "/", sequence(first, count, -5), "H]")));
 }
