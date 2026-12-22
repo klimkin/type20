@@ -2,7 +2,7 @@
 
 Type20 compiles TypeScript rules and Hero Lab Classic documents into `.user` data files and `.aug` structure files.
 
-[Harrowing rule](rules/harrowing.ts) · [Using the pool tracker](docs/harrowing.md) · [Fixed rows](examples/training.ts)
+[How the DSL works](docs/dsl.md) · [Harrowing rule](rules/harrowing.ts) · [Using the pool tracker](docs/harrowing.md) · [Fixed rows](examples/training.ts)
 
 ## Write an adjustment
 
