@@ -512,7 +512,7 @@ fs[2]["pIsOn"] = 0
 run(fs)
 assert fs[0]["pDuration"].startswith("XXP")
 
-# Follow the bootstraps in the combined file. Each scenario has its own root and state.
+# Each adjustment in the bundle has its own root.
 bundle = ET.parse("dist/Type20-rows.user").getroot()
 assert bundle.tag == "document" and bundle.get("signature") == "Hero Lab Data"
 things = {item.attrib["id"]: item for item in bundle}
@@ -781,7 +781,7 @@ assert f["livename"] == "Harrowing (5 penalties)"
 assert not any(f[key]["shown"] for key in actions)
 assert f["pDuration"] == ""
 
-# Execute the actual trigger. Reroll replaces grants and history, never duration or enabled state.
+# Reroll preserves the duration and the adjustment checkbox.
 f.update(pDuration="8 days", pIsOn=0)
 press_button(f, "Reroll")
 assert run(f, rng=fixed(range(9))) == (zero, zero)
@@ -795,7 +795,7 @@ assert run(f, rng=fixed([1,2,3,4,5,6,7,10,11])) == (zero, zero)
 assert not f[attack]["abilActive"] and f["livename"] == "Harrowing (9/9)"
 assert run(f) == (zero, zero)
 assert f["pDuration"] == "8 days"
-# A foreign note is never consumed or replaced, even by editing or rerolling.
+# A player may already have text in Notes.
 f = fresh()
 f["Notes"] = "Session notes"
 press_button(f, "inc0")

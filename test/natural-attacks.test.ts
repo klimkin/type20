@@ -15,7 +15,6 @@ test("natural attacks can be filtered, counted and used as weapons", () => {
       ]),
     ],
   }));
-  // Both phases must keep their weapon binding and species-independent filter.
   expect(xml.match(/foreach pick in hero from BaseNatWep where "thingid.wTalon"/g)).toHaveLength(2);
   expect(xml).toContain('eachpick.field[name].text & " " & eachpick.tagnames[wMain.?,"/"]');
   expect(xml).toContain("if (maximum(1,eachpick.tagmax[Value.?]) > 1) then");

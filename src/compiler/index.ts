@@ -34,7 +34,7 @@ endif`;
   const tasks: ThingPart[] = [];
   if (revision !== undefined) {
     const trace = `debug "T20 ${revision} ${id} " & state.timing & " load=" & state.isload & " on=" & field[pIsOn].value`;
-    // Assemble one snapshot per evaluation. Only publish the completed record to Source.
+    // The external reader can sample Source between phases, so publish at Render.
     const sample = `& ":" & state.isload & field[pIsOn].value`;
     tasks.push(["eval", { phase: "First", priority: 50, index: 1 }, `${trace}
 field[abText].text = "T20:${revision}" ${sample}`]);

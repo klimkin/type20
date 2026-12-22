@@ -2,8 +2,7 @@ import type { Bootstrap, Thing, ThingPart } from "./document";
 import type { PoolPlan } from "./pool-plan";
 import { storage } from "./saved-state";
 
-// Opt-in intermediate build only. Recreate the old pick IDs long enough for
-// Classic to restore their saved fields, then copy once into the owner.
+// Classic needs the old pick IDs to restore their saved fields.
 export function transfer(plan: PoolPlan) {
   const things: Thing[] = [], children: Bootstrap[] = [], scripts: ThingPart[] = [];
   if (plan.transferLegacy) {

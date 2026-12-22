@@ -1,4 +1,4 @@
-// Independent Type20 examples inspired by ShadowChemosh's Pathfinder adjustments.
+// Inspired by ShadowChemosh's Pathfinder adjustments.
 import {
   adjustAbilityDC, add, adjustment, choose, counter, criticalRange, damageType, hero, weaponBonus,
   above, forEach, knowledge, skillBonus, when, where,

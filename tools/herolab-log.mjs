@@ -4,7 +4,6 @@ const output = new URL("../output/", import.meta.url);
 const log = new URL("herolab.log", output);
 const probe = new URL("Type20-Check-DSL.user", output);
 
-// Only accept a complete probe record from a Windows edit control.
 export function parseProbe(tree, revision) {
   const pattern = /^\s*\d+ text field \(edit\)[^\r\n]*? Value: (T20:([a-f0-9]{8}):([01]{2}):([01]{2}):([01]{2}):(OFF|ON)) ID: \d+\s*$/gm;
   const matches = [...tree.matchAll(pattern)];
@@ -38,7 +37,6 @@ export async function createReader(sky, { source = probe, destination = log } = 
   };
 }
 
-// Use a fresh reader so earlier log entries cannot satisfy a live test.
 export async function startProbeTest(sky, options) {
   const sample = await createReader(sky, options);
   const steps = [

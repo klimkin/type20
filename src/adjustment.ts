@@ -1,4 +1,3 @@
-// References describe runtime objects. Input identity binds an expression to its control.
 export type Minion = Readonly<{
   id: string;
   race?: string | Readonly<{ input: DefinitionChoice; directSpeeds: readonly string[] }>;
@@ -33,6 +32,7 @@ export function chooseDefinition(source: string | Component, filter: DefinitionF
   return { kind: "definitionChoice", component, recordType: type, ...filter };
 }
 export const definitionCount = (query: DefinitionChoice): Label => ({ kind: "definitionCount", query });
+// Expressions must reference the same control object passed to inputs.
 export type Control = Choice | DefinitionChoice | Counter | TextInput;
 
 // Definitions are read-only. Looking one up never adds a pick to the hero.
@@ -143,8 +143,7 @@ export const any = (...terms: Predicate[]): Predicate => ({ kind: "any", terms }
 export function when(test: Predicate, ...effects: Action[]): Action {
   return { kind: "when", test, effects };
 }
-// A view describes a loop member at build time. Only the underlying pick
-// and the actions that use it reach the compiler.
+// The projection runs once at build time. Hero Lab iterates over the underlying picks.
 type View<K extends string, T> = Readonly<{ from: Collection<K>; project: (item: Member<K>) => T }>;
 export function view<K extends string, T>(from: Collection<K>, project: (item: Member<K>) => T): View<K, T> {
   return { from, project };

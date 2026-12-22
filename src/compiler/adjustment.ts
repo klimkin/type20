@@ -135,8 +135,7 @@ class Context {
     if (!hasCounter) this.tags.push(["tag", { group: "Helper", tag: "NoIncr" }]);
   }
 
-  // Child abilities share the parent's controls. Only their activation and optional
-  // In-Play counter belong to the child itself.
+  // Each instance owns its activation state and can still read the parent's controls.
   ability(grant: Extract<Grant, { kind: "activation" | "ability" }>): Thing {
     if (!grant.effects.length) throw Error("Empty " + grant.kind);
     const child = new Context([], grant.id, this, this.minion);
@@ -310,8 +309,7 @@ class Context {
       case "all":
       case "any": {
         if (!test.terms.length) throw Error("Empty predicate");
-        // Classic accepts one relational comparison per if. Count satisfied
-        // terms independently so an OR never applies the same effect twice.
+        // Classic accepts one comparison per if. Branch once on the number of matches.
         const hits = "hits" + ++this.conditions;
         setup.push(`var ${hits} as number`, `${hits} = 0`);
         for (const term of test.terms) {
@@ -323,7 +321,7 @@ class Context {
     }
   }
 
-  // A logical block may affect several phases. Keep its scope around each phase's statements.
+  // Each phase needs its own copy of the enclosing loop or condition.
   block(open: string, effects: readonly Action[], close: string) {
     if (!effects.length) throw Error("Empty effect block");
     const outer = this.scripts;
@@ -336,7 +334,7 @@ class Context {
     }
   }
 
-  // Keep each top-level action together, including its temporary variables.
+  // Batching must keep temporary variables in the same script as their uses.
   actions(effects: readonly Action[]) {
     const outer = this.scripts;
     for (const effect of effects) {
@@ -481,9 +479,6 @@ function bootstrap(id: string, condition = "", properties: Feature["properties"]
     ["containerreq", { phase: "First", priority: 500 }, requirement], ...tags];
 }
 
-// Factor profile scripts by step and position. Two identical actions at different
-// positions must still run twice. Match emitted statements so input identity,
-// nested guards, and the ordering of each profile survive the factoring.
 function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[], reserved: Set<string>) {
   if (!rule.profiles) return;
   if (!rule.profiles.length) throw Error("Empty profile catalog");
@@ -503,7 +498,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
 
   const tags = new Map<string, ThingPart[]>();
   const groups = new Map<string, string>();
-  // Every bootstrap checks one tag, even for a grant shared by hundreds of forms.
+  // A shared tag avoids listing every eligible form in the bootstrap condition.
   function selector(ids: string[]) {
     if (ids.length === 1) return "Custom." + ids[0];
     const signature = ids.join(",");
@@ -529,6 +524,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
     ctx.scripts = new Map();
     for (const action of profile.effects ?? []) ctx.action(action);
     for (const [step, lines] of ctx.scripts) {
+      // Match by position as well as text so repeated actions within a profile still run twice.
       const slots = scripts.get(step) ?? [];
       lines.forEach((line, i) => {
         const slot = slots[i] ??= new Map<string, string[]>();
@@ -643,8 +639,7 @@ function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] 
   });
 }
 
-// Write only while enabled. A disabled pick can then report what survived
-// reevaluation or a real portfolio round trip without recreating the markers.
+// Rewriting markers on load would hide fields that Classic failed to save.
 function storageTrial(rule: Adjustment): Thing {
   const entries = Object.entries(rule.storageTrial!);
   if (!entries.length || rule.effects.length || rule.grants.length || rule.inputs || rule.gizmo || rule.polyForm || rule.minion || rule.profiles)
@@ -700,7 +695,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
   }
   const grants: ThingPart[] = [];
   const children: Thing[] = [];
-  // Compare compiled records too. A reused activation can bind different parent controls.
+  // Parent bindings can change the generated script for the same activation ID.
   function define(thing: Thing) {
     const id = thing[1].id;
     const previous = shared.get(id.toLowerCase());

@@ -33,7 +33,6 @@ type AlignmentCase = {
   guard: Guard;
 };
 
-// Row adjustments use Duration. A pooled editor presents the choices in its form.
 function alignmentCases(neutral: readonly NonNeutral[]) {
   const cases = alignments.flatMap<AlignmentCase>((self) => {
     const tags = axes[self].map((axis) => `Alignment.${axis}`);

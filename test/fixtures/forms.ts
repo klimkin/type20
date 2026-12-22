@@ -1,4 +1,3 @@
-// Synthetic profiles test custom form compilation independently of native polymorphs.
 import { adjustment, creatureForm, meldArmor, type CreatureForm } from "type20/pf1";
 
 const shapes: CreatureForm[] = [

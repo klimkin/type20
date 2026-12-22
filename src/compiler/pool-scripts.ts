@@ -173,8 +173,7 @@ if (compare(flags,mid(${storage},${offset},${size})) <> 0) then
 endif`;
 }
 
-// Only unchecking the active instance spends a use. The parent flags
-// survive disappearance of all instances while the adjustment is off.
+// Disabling the parent removes the instances, so the parent tracks paused uses.
 function ability({ abilityId, size, pools, source: { name } }: PoolPlan): Thing {
   const offset = 2 + pools.length;
   return ["thing", { id: abilityId, name: name + " bonus", compset: "Ability",

@@ -95,7 +95,6 @@ endif`;
 }
 
 export function spellReference(d: Plan) {
-  // Resolve the installed spell only if it is unambiguous. No game-specific ID is assumed.
   const reference = d.source.reference
     ? `
 var found as number
@@ -204,8 +203,7 @@ endif`
     : ""
 }
 field[abText].text = hist`;
-  // The original result is immutable. Each flag belongs to a numbered slot.
-  // The off edge only consumes a row that an earlier pass had marked active.
+  // A cleared checkbox spends a use only if the previous evaluation marked the row active.
   const transition = (i: number) => `
 doneif (isroot = 0)
 var flags as string
@@ -245,7 +243,7 @@ if (compare(cur,"A") = 0) then
 else
   field[pIsOn].value = 0
 endif`;
-  // Run all transitions before applying any modifiers, so the final expenditure ends all effects immediately.
+  // Read after all transitions so expiry checks see uses spent in this evaluation.
   const read = (i: number) => `
 doneif (isroot = 0)
 var flags as string

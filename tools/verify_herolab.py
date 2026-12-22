@@ -11,7 +11,7 @@ from import_herolab import module
 
 
 def compare(original, rebuilt, location):
-    # Check independently of the importer, ignoring only XML formatting whitespace.
+    # Ignore indentation but preserve whitespace inside script text.
     def content(text):
         return text if text and text.strip() else ""
 

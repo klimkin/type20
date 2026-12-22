@@ -1,7 +1,6 @@
 import type { Portal } from "./document";
 
-// Classic persisted 64 characters on the parent. Reserve the first two
-// for the format and allocate fixed slices so one edit cannot shift another.
+// The storage probe confirmed that Classic saves 64 characters in Notes.
 export const storage = "field[Notes].text";
 export function savedState(count: number, flags = "", version = "C1") {
   if (!Number.isInteger(count) || count < 1 || 2 + count + flags.length > 64 ||
