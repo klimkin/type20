@@ -8,7 +8,7 @@ type Rule = { message: string; summary?: string };
 type Named = { id: string; name: string; compset: string };
 type Menu = { field: string; maxvisible?: Value };
 type Position = readonly ["position", Empty, string];
-type Bootstrap = readonly ["bootstrap", { thing: string }, ...(
+export type Bootstrap = readonly ["bootstrap", { thing: string }, ...(
   | readonly ["containerreq", Timing, string]
   | readonly ["autotag", Tag]
   | readonly ["assignval", Field]
@@ -25,6 +25,7 @@ export type ThingPart =
   | readonly ["evalrule", Timing & Rule, string, ...Dependency[]]
   | readonly ["exprreq", Rule, string]
   | readonly ["prereq", Rule, readonly ["validate", Empty, string]]
+  | readonly ["minion", { id: string }, ...(readonly ["tag", Tag] | Bootstrap)[]]
   | readonly ["child", { entity: string }, ...Bootstrap[]];
 
 export type Thing = readonly ["thing", Named & {

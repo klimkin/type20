@@ -1,7 +1,8 @@
 import type {
-  Action, Adjustment, Amount, Collection, Control, Feature, Filter, Grant, Label, PickRef, Predicate, Stat, Step, ThingRef,
+  Action, Adjustment, Amount, Collection, Control, DefinitionChoice, Feature, Filter, Grant, Label,
+  Minion, PickRef, Predicate, Stat, Step, ThingRef,
 } from "../adjustment";
-import { reserve, type Thing, type ThingPart } from "./document";
+import { reserve, type Bootstrap, type Thing, type ThingPart } from "./document";
 import { validateIdentity } from "./plan";
 import { isDeepStrictEqual } from "node:util";
 
@@ -21,6 +22,7 @@ const timing: Record<Step, [string, number]> = {
   replaceType: ["PreLevel", 25000],
   extendType: ["PreLevel", 25050],
   presentation: ["Render", 99999999],
+  actorSummary: ["Final", 999999],
   damageNote: ["Final", 20500],
   situational: ["Final", 25000],
 };
@@ -42,10 +44,23 @@ function query(from: Collection) {
   return (from.filters ?? []).map(filter => (filter.exclude ? "!" : "") + tagName(filter)).join(" & ");
 }
 
+function definitionQuery(input: DefinitionChoice) {
+  const clauses = ["component." + identifier(input.component)];
+  for (const [key, tags] of Object.entries(input.groups ?? {})) {
+    if (!tags.length) throw Error("Empty definition filter");
+    const terms = tags.map(tag => identifier(key) + "." + identifier(tag));
+    clauses.push(terms.length === 1 ? terms[0]! : "(" + terms.join(" | ") + ")");
+  }
+  for (const { group, tag } of input.exclude ?? []) clauses.push("!" + identifier(group) + "." + identifier(tag));
+  return clauses.join(" & ");
+}
+
 class Context {
   readonly fields: ThingPart[] = [];
   readonly tags: ThingPart[] = [];
   readonly guards: string[];
+  readonly menuSetup: string[] = [];
+  readonly actorSetup: { priority: number; body: string }[] = [];
   readonly bindings = new Map<Control, string>();
   scripts = new Map<Step, string[]>();
   member: PickRef | undefined;
@@ -55,12 +70,13 @@ class Context {
   private numbers = 0;
   private conditions = 0;
 
-  constructor(inputs: readonly Control[], id: string, parent?: Context) {
+  constructor(inputs: readonly Control[], id: string, parent?: Context, readonly minion?: Minion,
+    readonly polyForm?: Adjustment["polyForm"]) {
     if (parent) {
       this.guards = ["doneif (field[abilActive].value = 0)", "doneif (root.field[pIsOn].value = 0)"];
       for (const [input, field] of parent.bindings) {
         this.bindings.set(input, "root." + field);
-        if (input.kind === "choice") this.guards.push(selectionGuard("root." + field));
+        if (input.kind === "choice" || input.kind === "definitionChoice") this.guards.push(selectionGuard("root." + field));
       }
       return;
     }
@@ -75,18 +91,24 @@ class Context {
         if (!field) throw Error("Only two text inputs fit on an adjustment");
         this.fields.push(["fieldval", { field, value: input.initial }]);
         this.bindings.set(input, `field[${field}].text`);
-      } else if (input.kind === "choice") {
+      } else if (input.kind === "choice" || input.kind === "definitionChoice") {
+        if (input.kind === "choice" && (input.from.minion || input.from.polyForm)) throw Error("Pick menus require the current hero");
         if (++menus > 2) throw Error("Only two selections fit on an adjustment");
         const group = menus === 1 ? "Adjustment" : "Adjust2nd";
         const field = menus === 1 ? "field[pChosen]" : "field[pChosen2]";
-        const filter = query(input.from);
-        if (filter) {
-          const suffix = menus === 1 ? "" : "2";
-          const value = "component." + identifier(input.from.component) + " & " + filter;
+        const suffix = menus === 1 ? "" : "2";
+        if (input.kind === "definitionChoice") {
+          // Static fields alone gave an empty menu. Initialize even while off or unselected.
+          this.menuSetup.push(`field[pUsePicks${suffix}].value = 0`,
+            `field[pCandExpr${suffix}].text = "${definitionQuery(input)}"`);
+          this.tags.push(["tag", { group, tag: id, name: input.component }]);
+        } else if (input.from.filters?.length) {
+          const value = "component." + identifier(input.from.component) + " & " + query(input.from);
           this.fields.push(["fieldval", { field: "pCandExpr" + suffix, value }],
             ["fieldval", { field: "pUsePicks" + suffix, value: 1 }]);
           this.tags.push(["tag", { group, tag: id, name: input.from.type }]);
         } else {
+          if (!input.from.menu) throw Error("Collection has no selection menu");
           this.tags.push(["tag", { group, tag: identifier(input.from.menu) }]);
         }
         this.guards.push(selectionGuard(field + ".chosen"));
@@ -108,7 +130,7 @@ class Context {
   // In-Play counter belong to the child itself.
   ability(grant: Extract<Grant, { kind: "activation" }>): Thing {
     if (!grant.effects.length) throw Error("Empty activation");
-    const child = new Context([], grant.id, this);
+    const child = new Context([], grant.id, this, this.minion);
     child.fields.push(["fieldval", { field: "actName", value: grant.name }]);
     child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }],
       ["tag", { group: "Helper", tag: "SpecUp" }], ["tag", { group: "User", tag: "Activation" }]);
@@ -122,9 +144,15 @@ class Context {
       child.tags.push(["tag", { group: "Helper", tag: "UserAdjust" }]);
       child.bindings.set(n, "field[actUser].value");
     }
-    for (const effect of grant.effects) child.action(effect);
+    child.actions(grant.effects);
     return ["thing", { id: grant.id, name: grant.name, compset: "Ability" },
       ...child.fields, ...child.tags, ...child.evaluations()];
+  }
+
+  actor(minion?: Minion) {
+    if (!minion) return "hero";
+    if (minion !== this.minion) throw Error("Undeclared minion");
+    return `hero.minion[${identifier(minion.id)}]`;
   }
 
   binding(input: Control) {
@@ -144,6 +172,7 @@ class Context {
   reference(ref: ThingRef | PickRef): string {
     switch (ref.kind) {
       case "definition": return `state.thing[${identifier(ref.id)}]`;
+      case "definitionChoice": return this.binding(ref);
       case "bootstrap":
         if (ref !== this.bootstrap) throw Error("Bootstrap outside its loop");
         return "eachthing";
@@ -214,6 +243,16 @@ class Context {
       case "numberText": return `"" & ${this.numericArgument(value.value, step)}`;
       case "name": return this.reference(value.target) + ".field[name].text";
       case "id": return this.reference(value.target) + ".idstring";
+      case "definitionCount": {
+        if (this.bootstrap) throw Error("Cannot count definitions inside a bootstrap loop");
+        const count = "total" + ++this.numbers;
+        this.emit(step, [
+          `var ${count} as number`, `${count} = 0`,
+          `foreach thing in ${identifier(value.query.component)} where "${definitionQuery(value.query)}"`,
+          `  ${count} += 1`, "nexteach",
+        ].join("\n"));
+        return `"" & ${count}`;
+      }
       case "tagIds":
       case "tagNames": return `${this.reference(value.target)}.${value.kind.toLowerCase()}[${identifier(value.group)}.?,"/"]`;
       case "join":
@@ -246,7 +285,8 @@ class Context {
       }
       case "matches": return `${this.pick(test.target)}.tagis[${tagName(test.filter)}] ${test.filter.exclude ? "=" : "<>"} 0`;
       case "hasBootstrap": return `${this.reference(test.target)}.isbootstrap[${identifier(test.id)}] <> 0`;
-      case "exists": return `hero.childlives[${identifier(test.id)}] <> 0`;
+      case "definitionIs": return `compare(${this.reference(test.target)}.idstring,"${identifier(test.id)}") = 0`;
+      case "exists": return `${this.actor(test.minion)}.childlives[${identifier(test.id)}] <> 0`;
       case "all":
       case "any": {
         if (!test.terms.length) throw Error("Empty predicate");
@@ -276,18 +316,38 @@ class Context {
     }
   }
 
+  // Keep each top-level action together, including its temporary variables.
+  actions(effects: readonly Action[]) {
+    const outer = this.scripts;
+    for (const effect of effects) {
+      this.scripts = new Map();
+      this.action(effect);
+      const inner = this.scripts;
+      this.scripts = outer;
+      for (const [step, lines] of inner) this.emit(step, lines.join("\n"));
+    }
+  }
+
   action(effect: Action): void {
     switch (effect.kind) {
-      case "appendDescription":
-        return this.emit("checks", 'field[DescAppend].text &= "{br}" & ' + this.label(effect.label, "checks"));
+      case "appendDescription": {
+        // An attached actor's movement values are still zero during PreLevel.
+        const step = this.minion ? "actorSummary" : "checks";
+        return this.emit(step, 'field[DescAppend].text &= "{br}" & ' + this.label(effect.label, step));
+      }
       case "eachBootstrap": {
         if (this.bootstrap) throw Error("Nested bootstrap loops are unsupported");
         const target = effect.target;
         this.bootstrap = effect.item;
         // Classic rejects "foreach bootstrap in state.thing[id]". Resolve
         // the definition by component and ID, then traverse its direct links.
-        const lookup = `foreach thing in ${identifier(target.component)} where "thingid.${identifier(target.id)}"`;
-        this.block(lookup + "\n  foreach bootstrap in eachthing", effect.effects, "  nexteach\nnexteach");
+        const suffix = effect.component === undefined ? "" : ` where "component.${identifier(effect.component)}"`;
+        if (target.kind === "definitionChoice") {
+          this.block("foreach bootstrap in " + this.reference(target) + suffix, effect.effects, "nexteach");
+        } else {
+          const lookup = `foreach thing in ${identifier(target.component)} where "thingid.${identifier(target.id)}"`;
+          this.block(lookup + "\n  foreach bootstrap in eachthing" + suffix, effect.effects, "  nexteach\nnexteach");
+        }
         this.bootstrap = undefined;
         return;
       }
@@ -313,7 +373,9 @@ class Context {
         const filter = query(from);
         const suffix = filter ? ` where "${filter}"` : "";
         this.member = effect.item;
-        this.block(`foreach pick in hero from ${identifier(from.component)}${suffix}`, effect.effects, "nexteach");
+        if (from.polyForm && (from.minion || from.polyForm !== this.polyForm)) throw Error("Undeclared PolyForm");
+        const container = from.polyForm ? "gizmo" : this.actor(from.minion);
+        this.block(`foreach pick in ${container} from ${identifier(from.component)}${suffix}`, effect.effects, "nexteach");
         this.member = undefined;
         return;
       }
@@ -353,10 +415,34 @@ class Context {
   }
 
   evaluations(): ThingPart[] {
-    return [...this.scripts].map(([step, lines], i) => {
+    const scripts: ThingPart[] = [];
+    for (const [step, blocks] of this.scripts) {
       const [phase, priority] = timing[step];
-      return ["eval", { phase, priority, index: i + 1 }, [...this.guards, ...lines].join("\n")];
-    });
+      // Classic rejected a large lookup near 64 conditions. Leave room for guards.
+      let offset = 0, conditions = 0;
+      let batch: string[] = [];
+      const flush = () => {
+        scripts.push(["eval", { phase, priority: priority + offset++, index: scripts.length + 1 },
+          [...this.guards, ...batch].join("\n")]);
+        conditions = 0;
+        batch = [];
+      };
+      for (const block of blocks) {
+        const cost = block.match(/^ *if \(/gm)?.length ?? 0;
+        if (cost > 60) throw Error("Too many conditions in a single action");
+        if (conditions + cost > 60) flush();
+        batch.push(block);
+        conditions += cost;
+      }
+      if (batch.length) flush();
+    }
+    if (this.menuSetup.length) {
+      scripts.push(["eval", { phase: "PreLevel", priority: 11000, index: scripts.length + 1 }, this.menuSetup.join("\n")]);
+    }
+    for (const { priority, body } of this.actorSetup) {
+      scripts.push(["eval", { phase: "First", priority, index: scripts.length + 1 }, body]);
+    }
+    return scripts;
   }
 }
 
@@ -380,7 +466,7 @@ function bootstrap(id: string, condition = "", properties: Feature["properties"]
 function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[], reserved: Set<string>) {
   if (!rule.profiles) return;
   if (!rule.profiles.length) throw Error("Empty profile catalog");
-  if (rule.inputs?.some(input => input.kind === "choice")) throw Error("Profiles own the selection menu");
+  if (rule.inputs?.some(input => input.kind === "choice" || input.kind === "definitionChoice")) throw Error("Profiles own the selection menu");
   ctx.fields.push(["fieldval", { field: "pUsePicks", value: 0 }],
     ["fieldval", { field: "pCandExpr", value: "component.SelectHelp & Custom." + rule.id }]);
   ctx.tags.push(["tag", { group: "Adjustment", tag: rule.id, name: "Form" }]);
@@ -458,9 +544,80 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
   }
 }
 
+function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
+  if (!ctx.minion) return [];
+  const { id, race } = ctx.minion;
+  reserve(reserved, "minion", identifier(id));
+  if (race === undefined) return [["minion", { id }]];
+  const races: Bootstrap[] = [];
+  if (typeof race === "string") {
+    races.push(["bootstrap", { thing: identifier(race) }]);
+  } else {
+    const { input, directSpeeds } = race;
+    const ids = input.groups?.thingid;
+    if (input.component !== "BaseRace" || !ids?.length) throw Error("Expected race choices");
+    if (new Set(ids.map(value => value.toLowerCase())).size !== ids.length) throw Error("Duplicate race choice");
+    const chosen = ctx.binding(input);
+    const actor = ctx.actor(ctx.minion);
+    // The minion exists even while the adjustment is off. Bind its race before
+    // the conditional bootstraps run, independently of the readout's guards.
+    for (let start = 0; start < ids.length; start += 60) {
+      const lines = [selectionGuard(chosen)];
+      for (const raceId of ids.slice(start, start + 60)) {
+        const tag = "tR" + Bun.SHA256.hash(id + ":" + identifier(raceId), "hex").slice(0, 8);
+        reserve(reserved, "Custom tag", tag);
+        ctx.tags.push(["tag", { group: "Custom", tag, name: tag }]);
+        lines.push(`if (compare(${chosen}.idstring,"${raceId}") = 0) then`,
+          `  perform ${actor}.assign[Custom.${tag}]`, "endif");
+        races.push(["bootstrap", { thing: raceId },
+          ["containerreq", { phase: "First", priority: 2 }, "hero#Custom." + tag]]);
+      }
+      ctx.actorSetup.push({ priority: 1, body: lines.join("\n") });
+    }
+    // Inactive race bootstraps still populate the actor's shared movement picks.
+    if (directSpeeds.length) {
+      const clear = [selectionGuard(chosen)];
+      for (const speed of directSpeeds) {
+        clear.push(`if (${chosen}.isbootstrap[${identifier(speed)}] = 0) then`,
+          `  perform ${actor}.childfound[${speed}].delete[Value.?]`, "endif");
+      }
+      ctx.actorSetup.push({ priority: 3, body: clear.join("\n") });
+    }
+  }
+  return [["minion", { id }, ["tag", { group: "Hero", tag: "FixedRace" }], ...races]];
+}
+
+function nativeForm(rule: Adjustment, ctx: Context, scripts: ThingPart[]): ThingPart[] {
+  const form = rule.polyForm;
+  if (!form) return [];
+  if (form.procedures.length !== 3) throw Error("PolyForm requires three procedures");
+  if (form.source.toLowerCase() === rule.id.toLowerCase()) throw Error("PolyForm cannot inherit itself");
+  ctx.fields.push(["fieldval", { field: "pDuration", value: form.duration }]);
+  ctx.tags.push(["tag", { group: "Helper", tag: "AdjPolymor" }]);
+  const first = (priority: number, body: string) =>
+    scripts.push(["eval", { phase: "First", priority, index: scripts.length + 1 }, body]);
+  // The wrench also needs the native procedures while the effect is disabled.
+  // Classic allows tagids on an uninstantiated thing, but rejects pulltags.
+  first(100, `var allowed as string
+var cut as number
+allowed = state.thing[${identifier(form.source)}].tagids[PolyAllow.?,","] & ","
+cut = pos(allowed,",")
+while (cut > 0)
+  perform assignstr[left(allowed,cut)]
+  allowed = right(allowed,length(allowed)-cut-1)
+  cut = pos(allowed,",")
+loop`);
+  const [abilities, modifiers, eligibility] = form.procedures;
+  first(200, "call " + identifier(abilities));
+  first(250, "call " + identifier(modifiers));
+  first(10000, "call " + identifier(eligibility));
+  return [["child", { entity: "PolyForm" }]];
+}
+
 export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thing[] {
   validateIdentity(rule);
-  if (!rule.effects.length && !rule.grants.length && !rule.profiles) throw Error("Empty adjustment");
+  if (rule.polyForm && (rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
+  if (!rule.effects.length && !rule.grants.length && !rule.profiles && !rule.polyForm) throw Error("Empty adjustment");
   const specials = new Map<string, NonNullable<Feature["special"]>>();
   const features = [...rule.grants, ...(rule.profiles ?? []).flatMap(p => p.grants ?? [])];
   for (const feature of features) {
@@ -471,7 +628,8 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
     }
     specials.set(feature.id, feature.special);
   }
-  const ctx = new Context(rule.inputs ?? [], rule.id);
+  const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, rule.polyForm);
+  const attached = attachedActor(ctx, reserved);
   const grants: ThingPart[] = [];
   const children: Thing[] = [];
   if (rule.exclusive && !rule.profiles) throw Error("Exclusive adjustments require profiles");
@@ -489,7 +647,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
       ["tag", { group: "Helper", tag: "ShowSpec" }], ["tag", { group: "SpecType", tag: "Attack" }],
       ["tag", { group: "Universal", tag: "Universal" }], ...scripts]);
   }
-  for (const effect of rule.effects) ctx.action(effect);
+  ctx.actions(rule.effects);
   if (rule.placement === "spell" || rule.placement === "conferred") {
     ctx.tags.push(["tag", { group: "Helper", tag: rule.placement === "spell" ? "AdjSpell" : "AdjConfer" }]);
   }
@@ -505,8 +663,10 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
         ["tag", { group: "Usage", tag: "Day" }], ["tag", { group: "User", tag: "Tracker" }]]);
     }
   }
+  const scripts = ctx.evaluations();
+  attached.push(...nativeForm(rule, ctx, scripts));
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,
-    ...(rule.profiles ? { uniqueness: "useronce" } : {}),
-  }, ...ctx.fields, ...ctx.tags, ...grants, ...ctx.evaluations()], ...children];
+    ...(rule.profiles || rule.minion ? { uniqueness: "useronce" } : {}),
+  }, ...ctx.fields, ...ctx.tags, ...grants, ...scripts, ...attached], ...children];
 }

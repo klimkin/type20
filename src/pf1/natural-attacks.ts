@@ -1,6 +1,6 @@
 import {
   join, maximum, nameOf, numberText, tagMax, tagNames, view, where,
-  type Feature, type PickRef,
+  type Collection, type Feature, type Minion, type PickRef, type PolyForm,
 } from "../adjustment";
 import type { NaturalAttack } from "./creature";
 
@@ -42,9 +42,23 @@ function readAttack(weapon: PickRef<"weapon">) {
   } as const;
 }
 
-export const naturalAttacks = {
-  ...view(weapons, readAttack),
-  ofKind(kind: NaturalAttack["kind"]) {
-    return view(where(weapons, { type: "weapon", group: "thingid", tag: attacks[kind] }), readAttack);
-  },
-};
+export function naturalAttacksFor(minion?: Minion) {
+  return attackView(minion ? { ...weapons, minion } : weapons);
+}
+
+export function formAttacks(polyForm: PolyForm) {
+  // The gizmo can also contain disabled attacks such as a tier I leopard's rake.
+  return attackView(where({ ...weapons, polyForm },
+    { type: "weapon", group: "Helper", tag: "AllwFormAb" }));
+}
+
+function attackView(source: Collection<"weapon">) {
+  return {
+    ...view(source, readAttack),
+    ofKind(kind: NaturalAttack["kind"]) {
+      return view(where(source, { type: "weapon", group: "thingid", tag: attacks[kind] }), readAttack);
+    },
+  };
+}
+
+export const naturalAttacks = naturalAttacksFor();

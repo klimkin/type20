@@ -2,7 +2,7 @@ import { modifier, type Check } from "../dsl";
 export * from "../adjustment";
 export * from "./adjustments";
 export * from "./forms";
-export { raceDefinition } from "./race";
+export { chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";
 export type * from "./creature";
 export * from "./transformation";
 

@@ -61,6 +61,21 @@ For example, `effects: [...ignoreArmorSpeed(shield), enhancement(shield, amount)
 The compiler chooses timings for each property and keeps the surrounding conditions
 in every affected evaluation. Effects at the same step retain their declaration order.
 
+## Installed definitions
+
+Use [`chooseRace`](native-race.md#browse-installed-races) for a read-only menu
+of Pathfinder race definitions. It works without putting the creature on the
+hero. Use `chooseDefinition` for other components. Both occupy a selection
+slot on the adjustment and can share the other slot with a pick menu.
+
+Use [`raceActor`](native-race.md#read-an-evaluated-creature) when a second
+character in the portfolio is acceptable and you need its actual weapon
+counts, base dice, racial abilities or movement speeds.
+
+Use [native PolyForm](poly-form.md) for a polymorph with its own wrench and
+a race evaluated inside the adjustment. Use the form's natural attacks to
+exclude abilities that Pathfinder disables for this tier.
+
 ## Natural attacks
 
 Use `hero.naturalAttacks` to read the current character's natural weapons.

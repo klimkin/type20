@@ -1,14 +1,14 @@
 import {
   add, equal, floorDivide, forEach, join, minus, set, signed, special, times, when, where,
-  type Action, type Feature, type Profile, type Stat,
+  type Action, type Feature, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
-import { grantNaturalAttack } from "./natural-attacks";
+import { formAttacks, grantNaturalAttack } from "./natural-attacks";
+import { movement } from "./race";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
 
-const movement = { climb: "xClimb", fly: "xFly", swim: "xSwim", burrow: "xBurrow" };
 const ranges = { darkvision: "raDarkVis", blindsense: "rBlindsen", tremorsense: "xTremorsen", jet: "raJet" };
 const native = { grab: "raGrab", trip: "raTrip", pounce: "raPounce", ferocity: "raFerocity", web: "raWeb" };
 const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", sonic: "Soni" };
@@ -99,6 +99,23 @@ export function normalizeSize(): Action[] {
   return adjustments.map(([size, str, dex, con]) =>
     when(equal({ kind: "heroField", id: "tSize" }, size),
       stat("aSTR", str), stat("aDEX", dex), ...con ? [stat("aCON", con)] : []));
+}
+
+export function polyForm(settings: PolyForm) {
+  return {
+    polyForm: settings,
+    races: { type: "race", component: "BaseRace", polyForm: settings },
+    naturalAttacks: formAttacks(settings),
+  } as const;
+}
+
+export function beastShape(rank: 1 | 2 | 3 | 4) {
+  if (![1, 2, 3, 4].includes(rank)) throw Error("Invalid Beast Shape rank");
+  return polyForm({
+    source: `pBeasShap${rank}`,
+    procedures: [`Pha1BeaSh${rank}`, `Pha2BeaSh${rank}`, `Pha3BeaSh${rank}`],
+    duration: "1 min./level",
+  });
 }
 
 export const polymorphGroup = "t20Poly";

@@ -1,5 +1,7 @@
 # Beast Shape
 
+This page describes the catalog rule. The separate [native PolyForm probe](poly-form.md) uses the installed Pathfinder race picker and spell procedures.
+
 ## Use it in Hero Lab Classic
 
 Run `bun run install --rule rules/beast-shape.ts` from the project root to install

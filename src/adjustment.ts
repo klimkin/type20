@@ -1,6 +1,10 @@
 // References describe runtime objects. Input identity binds an expression to its control.
+export type Minion = Readonly<{
+  id: string;
+  race?: string | Readonly<{ input: DefinitionChoice; directSpeeds: readonly string[] }>;
+}>;
 export type Collection<K extends string = string> = Readonly<{
-  type: K; component: string; menu: string; filters?: readonly Filter<K>[];
+  type: K; component: string; menu?: string; filters?: readonly Filter<K>[]; minion?: Minion; polyForm?: PolyForm;
 }>;
 export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
 export type Filter<K extends string = string> = Readonly<{ type: K; group: string; tag: string; exclude?: boolean }>;
@@ -12,20 +16,30 @@ export function where<K extends string>(from: Collection<K>, ...filters: Filter<
 export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
 export type TextInput = Readonly<{ kind: "text"; initial: string }>;
 export function text(initial = ""): TextInput { return { kind: "text", initial }; }
-export type Control = Choice | Counter | TextInput;
+type DefinitionFilter = Readonly<{
+  groups?: Readonly<Record<string, readonly string[]>>;
+  exclude?: readonly Readonly<{ group: string; tag: string }>[];
+}>;
+export type DefinitionChoice = Readonly<{ kind: "definitionChoice"; component: string }> & DefinitionFilter;
+export function chooseDefinition(component: string, filter: DefinitionFilter = {}): DefinitionChoice {
+  return { kind: "definitionChoice", component, ...filter };
+}
+export const definitionCount = (query: DefinitionChoice): Label => ({ kind: "definitionCount", query });
+export type Control = Choice | DefinitionChoice | Counter | TextInput;
 
 // Definitions are read-only. Looking one up never adds a pick to the hero.
 type Bootstrap = Readonly<{ kind: "bootstrap" }>;
-type DefinitionRef = Readonly<{ kind: "definition"; id: string; component: string }>;
+export type DefinitionRef = DefinitionChoice | Readonly<{ kind: "definition"; id: string; component: string }>;
 export type ThingRef = Bootstrap | DefinitionRef;
 export const definition = (id: string, component: string): DefinitionRef => ({ kind: "definition", id, component });
 export const definitionValue = (target: ThingRef, field: string): Amount => ({ kind: "definitionValue", target, field });
 export const hasBootstrap = (target: ThingRef, id: string): Predicate => ({ kind: "hasBootstrap", target, id });
-export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[]): Action => {
+export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], component?: string): Action => {
   const item: Bootstrap = { kind: "bootstrap" };
-  return { kind: "eachBootstrap", target, item, effects: apply(item) };
+  return { kind: "eachBootstrap", target, item, effects: apply(item), ...(component === undefined ? {} : { component }) };
 };
 export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
+export const definitionIs = (target: ThingRef, id: string): Predicate => ({ kind: "definitionIs", target, id });
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
 export const tagNames = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagNames", target, group });
 export const tagMax = (target: PickRef | ThingRef, group: string): Amount => ({ kind: "tagMax", target, group });
@@ -39,7 +53,7 @@ export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(
 }
 
 export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
-  | "beforeForm" | "reach"
+  | "beforeForm" | "reach" | "actorSummary"
   | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
@@ -62,10 +76,10 @@ type PropertyAction = Readonly<{
   kind: "mark" | "unmark"; target: PickRef; group: string; tag: string | Amount; step: Step;
 }>;
 export type Predicate =
-  | Readonly<{ kind: "hasBootstrap"; target: ThingRef; id: string }>
+  | Readonly<{ kind: "hasBootstrap" | "definitionIs"; target: ThingRef; id: string }>
   | Readonly<{ kind: "compare"; op: "equal" | "above" | "below"; left: Amount; right: Amount }>
   | Readonly<{ kind: "matches"; target: PickRef; filter: Filter }>
-  | Readonly<{ kind: "exists"; id: string }>
+  | Readonly<{ kind: "exists"; id: string; minion?: Minion }>
   | Readonly<{ kind: "all" | "any"; terms: readonly Predicate[] }>;
 const comparison = (op: "equal" | "above" | "below") => (left: Amount, right: Amount): Predicate =>
   ({ kind: "compare", op, left, right });
@@ -97,6 +111,7 @@ export function forEach<K extends string, T>(source: Collection<K> | View<K, T>,
 
 export type Label = string | TextInput | Readonly<{ kind: "signed" | "numberText"; value: Amount }>
   | Readonly<{ kind: "id"; target: ThingRef }>
+  | Readonly<{ kind: "definitionCount"; query: DefinitionChoice }>
   | Readonly<{ kind: "tagIds" | "tagNames"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "name"; target: PickRef | ThingRef }>
   | Readonly<{ kind: "join"; parts: readonly Label[] }>
@@ -112,7 +127,7 @@ export const annotate = (target: PickRef, label: Label): Action => ({ kind: "ann
 
 export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "appendDescription"; label: Label }>
-  | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; effects: readonly Action[] }>
+  | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; component?: string; effects: readonly Action[] }>
   | Readonly<{ kind: "title"; label: Label }>
   | Readonly<{ kind: "skillBonus"; id: string; amount: Amount }>
   | Readonly<{ kind: "heroValue" | "abilityValue"; id: string; amount: Amount; step: Step }>
@@ -158,12 +173,21 @@ export type Profile = Readonly<{
   grants?: readonly Feature[];
 }>;
 
+// A native polymorph delegates eligibility, ability limits and bonuses to Pathfinder.
+export type PolyForm = Readonly<{
+  source: string;
+  procedures: readonly [string, string, string];
+  duration: string;
+}>;
+
 type Spec = Readonly<{
   id: string;
   name: string;
   help?: string;
   placement?: "other" | "spell" | "conferred";
   category?: string;
+  minion?: Minion;
+  polyForm?: PolyForm;
   inputs?: readonly Control[];
   effects?: readonly Action[];
   grants?: readonly Grant[];
