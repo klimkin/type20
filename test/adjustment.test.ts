@@ -15,7 +15,11 @@ test("selected equipment and class DCs use independent guarded schedules", () =>
   expect(xml).toContain('phase="First" priority="20000"');
   expect(xml).toContain("doneif (field[pIsOn].value = 0)\ndoneif (field[pChosen].ischosen = 0)\nfield[pChosen].chosen.field[Bonus].value += field[pAdjust].value");
   expect(xml).toContain('group="Adjustment" tag="ClassAbil"');
-  expect(xml).toContain('phase="Final" priority="20000"');
+  expect(xml).toContain("if (field[pChosen].chosen.tagis[thingid.cClrChan] <> 0) then");
+  expect(xml).toContain("if (hero.childlives[xChannel] <> 0) then");
+  expect(xml).toContain("hero.child[xChannel].field[abDC].value += field[pAdjust].value");
+  expect(xml).toContain("if (field[pChosen].chosen.tagis[thingid.cClrChan] = 0) then");
+  expect(xml).toContain('phase="PostAttr" priority="20000"');
   expect(xml).toContain("field[pChosen].chosen.field[abDC].value += field[pAdjust].value");
   expect(() => compile([...examples, weaponAdjustment])).toThrow("Duplicate thing");
 });
@@ -73,8 +77,10 @@ test("Rapid Shot previews the extra attack and descending remaining attacks only
   const xml = compile(volley);
   expect(xml).toContain("if (hero.childlives[fRapidShot] <> 0) then");
   expect(xml).toContain("while (ix1 < field[pChosen].chosen.field[wNumAttTbl].arrayvalue[0])");
-  expect(xml).toContain("seq1 &= signed((field[pChosen].chosen.field[wRanAtk].value - 2) + ix1 * (-5))");
-  expect(xml).toContain('field[livename].text &= " [RS " & signed((field[pChosen].chosen.field[wRanAtk].value - 2)) & "/" & seq1');
+  expect(xml).toContain("term1 = (field[pChosen].chosen.field[wRanAtk].value - 2)");
+  expect(xml).toContain("seq1 &= signed(term1)\n    term1 += -5");
+  expect(xml).toContain("num1 = (field[pChosen].chosen.field[wRanAtk].value - 2)");
+  expect(xml).toContain('field[livename].text &= " [RS " & signed(num1) & "/" & seq1');
 });
 
 test("collection filters constrain both menus and iteration, and cannot escape scope", () => {
@@ -88,8 +94,9 @@ test("collection filters constrain both menus and iteration, and cannot escape s
   const xml = compile(rule);
   expect(xml).toContain('field="pCandExpr" value="component.BaseArmor &amp; EquipType.Shield"');
   expect(xml.match(/\.tagis\[EquipType.Shield\]/g)).toHaveLength(2);
-  expect(xml.match(/endif/g)).toHaveLength(2);
-  expect(xml).toContain("((1 = 1) | (1 < 2))");
+  expect(xml.match(/if \(hits1 = 2\) then/g)).toHaveLength(2);
+  expect(xml).toContain("if (hits2 > 0) then");
+  expect(xml).not.toContain(") | (");
   const leaked: Action[] = [];
   const loop = forEach(hero.weapons, weapon => {
     leaked.push(add(weaponBonus(weapon), 1));
@@ -104,8 +111,8 @@ test("collection filters constrain both menus and iteration, and cannot escape s
 test("weapon property replacement clears conflicts, additions preserve existing types", () => {
   expect(compile(critical)).toContain([
     "delete[wCritMin.?]", "delete[Helper.Keen]", "delete[Broadcast.ImpCrit]",
-    'assignstr["wCritMin." & (20 - field[pAdjust].value)]',
   ].map(op => "perform field[pChosen].chosen." + op).join("\n"));
+  expect(compile(critical)).toContain('num1 = (20 - field[pAdjust].value)\ntagkey1 = "wCritMin." & num1\nperform field[pChosen].chosen.assignstr[tagkey1]');
   expect(compile(slashing)).toContain("delete[wType.?]\nperform field[pChosen].chosen.assign[wType.S]");
   const blade = choose(hero.weapons);
   const xml = compile({ ...slashing, inputs: [blade], effects: damageType(blade, "piercing", "add") });

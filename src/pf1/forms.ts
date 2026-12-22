@@ -39,9 +39,13 @@ export function creatureForm(form: CreatureForm): Profile {
   const grants: Feature[] = (form.senses ?? []).map(sense => senses[sense]);
   for (const attack of form.attacks ?? []) {
     const count = attack.count ?? 1;
-    if (!Number.isInteger(count) || count < 1) throw Error("Invalid natural attack count");
-    grants.push({ kind: "grant", id: attacks[attack.kind],
-      properties: { Value: String(count), wMain: dice[attack.damage] } });
+    if (!Number.isSafeInteger(count) || count < 1) throw Error("Invalid natural attack count");
+    // On a two-handed race Classic caps each claw pick at two attacks.
+    const group = attack.kind === "claws" ? 2 : count;
+    for (let remaining = count; remaining > 0; remaining -= group) {
+      grants.push({ kind: "grant", id: attacks[attack.kind],
+        properties: { Value: String(Math.min(group, remaining)), wMain: dice[attack.damage] } });
+    }
   }
   return { id: form.id, name: form.name, effects, grants };
 }
@@ -58,7 +62,7 @@ export function meldArmor(): Action[] {
       { kind: "mark", target, group: "Helper", tag: "NoArmor", step: "gear" },
       ...ignoreArmorSpeed(target),
       set(property("arMaxDex"), 999), set(property("arArcFail"), 0),
-      set(property("arArmorChk"), 0), set(property("gWeight"), 0),
+      set(property("arArmorChk"), 0), set({ ...property("gWeight"), step: "weight" }, 0),
     ];
   }));
 }

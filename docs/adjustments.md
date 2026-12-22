@@ -48,6 +48,7 @@ The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
 | --- | --- |
 | Calculate a value | `maximum(1, floorDivide(amount, 2))` |
 | Adjust one stat | `add(weaponBonus(weapon), amount)` |
+| Adjust an ability DC, including cleric Channel Energy | `adjustAbilityDC(ability, amount)` |
 | Bound a stat | `capAt(skillBonus(skill), 5)` |
 | Replace an existing property | `damageType(weapon, "slashing", "replace")` |
 | Keep the existing types | `damageType(weapon, "piercing", "add")` |
@@ -100,8 +101,10 @@ tracker is manual. Checking the ability does not spend a use automatically.
 
 Each profile has a stable ID, a name, and effects or grants. The compiler produces
 a menu of definitions, selects the form before conditional grants are evaluated,
-and combines identical grants shared by several profiles. Use stable IDs across
-releases to preserve choices when reordering the catalog.
+and combines identical grants shared by several profiles. Repeating a grant
+within one profile preserves its count. Each profile adjustment can be added
+once per hero because its active choice is recorded on the hero. Use stable
+IDs across releases to preserve choices when reordering the catalog.
 
 ```ts
 adjustment({
@@ -133,7 +136,11 @@ during and after activation.
 | Example | Check in Hero Lab |
 | --- | --- |
 | Weapon Bonus | With two weapons, select one, change its counter, switch weapons and disable it. |
+| Weapon Critical Range | Set a longbow to +3 and check for 17–20/×3. |
 | Weapon Damage Type, Slashing | Check the weapon's type before activation and after disabling. |
+| Weapon Elemental Damage | Enter +1d6 Fire and check the selected weapon's damage line. |
+| Class Ability DC | Select cleric Channel Positive Energy and compare its In-Play DC before and after a +3 adjustment. |
+| Low-Light Vision | Toggle it on a human and check the senses line with all forms disabled. |
 | Knowledge Skill Bonus | Compare a Knowledge skill with a non-Knowledge skill. |
 | Rapid Shot Preview | Check the attack sequence on a ranged weapon with the feat. |
 | Favored Enemy | Enter an enemy in Source. Activate on In-Play and confirm changing the counter changes the bonuses. |

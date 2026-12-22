@@ -5,13 +5,14 @@ import type { Thing, ThingPart } from "./document";
 import { validateIdentity } from "./plan";
 
 const timing: Record<Step, [string, number]> = {
-  selectForm: ["First", 450],
+  selectForm: ["First", 50],
   form: ["First", 1000],
+  weight: ["PreLevel", 1000],
   gear: ["PreLevel", 11000],
   equipment: ["First", 20000],
   checks: ["PreLevel", 10000],
   damage: ["PreAttr", 10000],
-  difficulty: ["Final", 20000],
+  difficulty: ["PostAttr", 20000],
   enhancement: ["First", 10000],
   critical: ["Final", 50000],
   replaceType: ["PreLevel", 25000],
@@ -46,6 +47,9 @@ class Context {
   scripts = new Map<Step, string[]>();
   member: PickRef | undefined;
   private sequences = 0;
+  private tagChanges = 0;
+  private numbers = 0;
+  private conditions = 0;
 
   constructor(inputs: readonly Control[], id: string, parent?: Context) {
     if (parent) {
@@ -162,6 +166,17 @@ class Context {
     this.scripts.set(step, lines);
   }
 
+  // Classic rejects parenthesized arithmetic inside string concatenations
+  // and signed(). Evaluate the number separately before switching to text.
+  numericArgument(value: Amount, step: Step) {
+    const expression = this.number(value);
+    if (!expression.startsWith("(")) return expression;
+    const name = "num" + ++this.numbers;
+    this.emit(step, `var ${name} as number`);
+    this.emit(step, `${name} = ${expression}`);
+    return name;
+  }
+
   label(value: Label, step: Step): string {
     if (typeof value === "string") {
       if (/["\r\n\x00-\x1f]/.test(value)) throw Error("Unsafe label literal");
@@ -169,7 +184,7 @@ class Context {
     }
     switch (value.kind) {
       case "text": return this.binding(value);
-      case "signed": return `signed(${this.number(value.value)})`;
+      case "signed": return `signed(${this.numericArgument(value.value, step)})`;
       case "name": return this.pick(value.target) + ".field[name].text";
       case "join":
         if (!value.parts.length) throw Error("Empty label");
@@ -178,11 +193,14 @@ class Context {
         const id = ++this.sequences;
         const index = "ix" + id;
         const result = "seq" + id;
+        const current = "term" + id;
         this.emit(step, [
           `var ${index} as number`, `var ${result} as string`, `${index} = 0`, `${result} = ""`,
+          `var ${current} as number`, `${current} = ${this.number(value.first)}`,
           `while (${index} < ${this.number(value.count)})`,
           `  if (${index} > 0) then`, `    ${result} &= "/"`, "  endif",
-          `  ${result} &= signed(${this.number(value.first)} + ${index} * (${integer(value.increment)}))`,
+          `  ${result} &= signed(${current})`,
+          `  ${current} += ${integer(value.increment)}`,
           `  ${index} += 1`, "loop",
         ].join("\n"));
         return result;
@@ -190,7 +208,7 @@ class Context {
     }
   }
 
-  condition(test: Predicate): string {
+  condition(test: Predicate, setup: string[]): string {
     switch (test.kind) {
       case "compare": {
         const op = { equal: "=", above: ">", below: "<" }[test.op];
@@ -199,9 +217,18 @@ class Context {
       case "matches": return `${this.pick(test.target)}.tagis[${tagName(test.filter)}] ${test.filter.exclude ? "=" : "<>"} 0`;
       case "exists": return `hero.childlives[${identifier(test.id)}] <> 0`;
       case "all":
-      case "any":
+      case "any": {
         if (!test.terms.length) throw Error("Empty predicate");
-        return test.terms.map(term => "(" + this.condition(term) + ")").join(test.kind === "all" ? " & " : " | ");
+        // Classic accepts one relational comparison per if. Count satisfied
+        // terms independently so an OR never applies the same effect twice.
+        const hits = "hits" + ++this.conditions;
+        setup.push(`var ${hits} as number`, `${hits} = 0`);
+        for (const term of test.terms) {
+          const condition = this.condition(term, setup);
+          setup.push(`if (${condition}) then`, `  ${hits} += 1`, "endif");
+        }
+        return hits + (test.kind === "all" ? " = " + test.terms.length : " > 0");
+      }
     }
   }
 
@@ -231,8 +258,11 @@ class Context {
         const label = this.label(effect.label, effect.kind);
         return this.emit(effect.kind, `#${macro}[${this.pick(effect.target)},${label},field[name].text]`);
       }
-      case "when":
-        return this.block(`if (${this.condition(effect.test)}) then`, effect.effects, "endif");
+      case "when": {
+        const setup: string[] = [];
+        const condition = this.condition(effect.test, setup);
+        return this.block([...setup, `if (${condition}) then`].join("\n"), effect.effects, "endif");
+      }
       case "each": {
         if (this.member) throw Error("Nested collection loops are unsupported");
         const from = effect.item.from;
@@ -252,7 +282,10 @@ class Context {
           const tag = effect.tag === "?" && op === "delete" ? "?" : identifier(effect.tag);
           return this.emit(effect.step, `perform ${pick}.${op}[${group}.${tag}]`);
         }
-        return this.emit(effect.step, `perform ${pick}.${op}str["${group}." & ${this.number(effect.tag)}]`);
+        const key = "tagkey" + ++this.tagChanges;
+        this.emit(effect.step, `var ${key} as string`);
+        this.emit(effect.step, `${key} = "${group}." & ${this.numericArgument(effect.tag, effect.step)}`);
+        return this.emit(effect.step, `perform ${pick}.${op}str[${key}]`);
       }
       case "heroValue":
         return this.emit(effect.step, `herofield[${identifier(effect.id)}].value = ${this.number(effect.amount)}`);
@@ -288,7 +321,7 @@ function selectionGuard(path: string) {
 }
 
 function bootstrap(id: string, condition = "", properties: Feature["properties"] = {}): ThingPart {
-  const requirement = "fieldval:pIsOn <> 0" + (condition ? " & (" + condition + ")" : "");
+  const requirement = condition || "fieldval:pIsOn <> 0";
   const tags = Object.entries(properties).map(([group, tag]) => {
     if (!/^[a-zA-Z0-9_]{1,10}$/.test(tag)) throw Error("Invalid granted property");
     return ["autotag", { group: identifier(group), tag }] as const;
@@ -297,8 +330,8 @@ function bootstrap(id: string, condition = "", properties: Feature["properties"]
     ["containerreq", { phase: "First", priority: 500 }, requirement], ...tags];
 }
 
-// Select a catalog definition by a stable ID. Local tags make the same choice
-// available to bootstrap requirements before ordinary evaluations begin.
+// Effects read the local selection. Bootstrap requirements need the active
+// profile's tag on the hero before First/500.
 function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[]) {
   if (!rule.profiles) return;
   if (!rule.profiles.length) throw Error("Empty profile catalog");
@@ -317,11 +350,19 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
       ["tag", { group: "Custom", tag: rule.id, name: rule.source.name }],
       ["tag", { group: "Custom", tag: id, name: profile.name }]]);
     const key = "Custom." + id;
+    if (profile.grants?.length) {
+      ctx.emit("selectForm", `if (tagis[${key}] <> 0) then\n  perform hero.assign[${key}]\nendif`);
+    }
     if (profile.effects?.length) ctx.block(`if (tagis[${key}] <> 0) then`, profile.effects, "endif");
+    // Share equivalent grants across forms, retaining repeated grants within a form.
+    const counts = new Map<string, number>();
     for (const feature of profile.grants ?? []) {
-      const signature = JSON.stringify([feature.id, Object.entries(feature.properties ?? {}).sort()]);
+      const keyParts = JSON.stringify([feature.id, Object.entries(feature.properties ?? {}).sort()]);
+      const occurrence = (counts.get(keyParts) ?? 0) + 1;
+      counts.set(keyParts, occurrence);
+      const signature = keyParts + occurrence;
       const entry = shared.get(signature) ?? { feature, alternatives: new Set<string>() };
-      entry.alternatives.add(key);
+      entry.alternatives.add("hero#" + key);
       shared.set(signature, entry);
     }
   }
@@ -355,5 +396,6 @@ export function adjustmentEntries(rule: Adjustment): Thing[] {
   }
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,
+    ...(rule.profiles ? { uniqueness: "useronce" } : {}),
   }, ...ctx.fields, ...ctx.tags, ...grants, ...ctx.evaluations()], ...children];
 }

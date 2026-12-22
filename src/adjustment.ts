@@ -22,7 +22,7 @@ export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(
 }
 
 export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
-  | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear";
+  | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>

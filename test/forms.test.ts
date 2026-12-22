@@ -15,7 +15,8 @@ test("non-spell profiles share selection, conditions and linked grants", () => {
   const xml = compile(styles);
   expect(xml).toContain('component.SelectHelp &amp; Custom.pStyles');
   expect(xml).toContain("if (tagis[Custom.stQuick] <> 0) then\n  hero.child[Initiative].field[Bonus].value += 2");
-  expect(xml).toContain("fieldval:pIsOn <> 0 & (Custom.stSharp)");
+  expect(xml).toContain("hero#Custom.stSharp");
+  expect(xml).toContain("perform hero.assign[Custom.stSharp]");
   expect(xml).not.toContain("AdjSpell");
   expect(() => compile({ ...styles, inputs: [choose(hero.skills)] })).toThrow("selection menu");
   expect(() => compile({ ...styles, profiles: [] })).toThrow("Empty profile");
@@ -28,9 +29,11 @@ test("four spell tiers grant shared senses once and specialize attack dice by fo
     const xml = compile(beast);
     expect(xml.match(/compset="SelectHelp"/g)).toHaveLength(index + 2);
     expect(xml.match(/bootstrap thing="raLowLight"/g)).toHaveLength(1);
-    expect(xml).toContain('phase="First" priority="450"');
+    expect(xml).toContain('phase="First" priority="50"');
     expect(xml).toContain('phase="First" priority="500"');
     expect(xml).toContain('phase="First" priority="1000"');
+    expect(xml).toContain('uniqueness="useronce"');
+    expect(xml).toMatch(/phase="PreLevel" priority="1000"[^]*?gWeight\]\.value = 0/);
     expect(xml).toContain('group="wMain" tag="1d6_5"');
     expect(xml).toContain("!thingid.mNatural & !Ability.iWild");
   }

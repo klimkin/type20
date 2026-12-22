@@ -1,6 +1,6 @@
 // Independent Type20 examples inspired by ShadowChemosh's Pathfinder adjustments.
 import {
-  abilityDC, add, adjustment, choose, counter, criticalRange, damageType, hero, weaponBonus,
+  adjustAbilityDC, add, adjustment, choose, counter, criticalRange, damageType, hero, weaponBonus,
   above, forEach, knowledge, skillBonus, when, where,
   annotate, attackCount, extraDamage, feats, join, minus, nameOf, rangedAttack, sequence, text, title,
   activation, attackBonus, boostSkills, categories, damageBonus, senses, signed,
@@ -19,7 +19,7 @@ export const weaponAdjustment = adjustment({
 export const classDC = adjustment({
   id: "pT20ClsDC", name: "Class Ability DC", category: categories.classes,
   inputs: [ability, amount],
-  effects: [add(abilityDC(ability), amount)],
+  effects: adjustAbilityDC(ability, amount),
 });
 
 const range = counter({ min: 1, max: 10 });

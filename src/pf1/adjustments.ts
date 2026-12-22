@@ -1,5 +1,5 @@
 import {
-  grant, minus,
+  add, all, grant, matches, minus, when,
   type Action, type Amount, type Label, type PickRef, type Stat,
 } from "../adjustment";
 
@@ -40,6 +40,16 @@ export const weaponBonus = (target: PickRef<"weapon">): Stat =>
   ({ kind: "stat", target, field: "Bonus", step: "equipment" });
 export const abilityDC = (target: PickRef<"ability">): Stat =>
   ({ kind: "stat", target, field: "abDC", step: "difficulty" });
+
+// The cleric menu pick displays the shared channel resource's DC.
+export function adjustAbilityDC(target: PickRef<"ability">, amount: Amount): Action[] {
+  const channel = { type: "ability", group: "thingid", tag: "cClrChan" } as const;
+  const shared = fixed("ability", "xChannel", "abDC", "checks");
+  return [
+    when(all(matches(target, channel), { kind: "exists", id: "xChannel" }), add(shared, amount)),
+    when(matches(target, { ...channel, exclude: true }), add(abilityDC(target), amount)),
+  ];
+}
 export const skillBonus = (target: PickRef<"skill">): Stat =>
   ({ kind: "stat", target, field: "Bonus", step: "checks" });
 
