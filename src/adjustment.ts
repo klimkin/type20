@@ -22,10 +22,12 @@ export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(
 }
 
 export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
+  | "beforeForm"
   | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
+  | Readonly<{ kind: "heroField"; id: string }>
   | Readonly<{ kind: "indexed"; stat: Stat; index: Amount }>
   | Readonly<{ kind: "quotient"; value: Amount; divisor: number }>;
 export function floorDivide(value: Amount, divisor: number): Amount { return { kind: "quotient", value, divisor }; }
@@ -101,6 +103,7 @@ type Ability = Readonly<{
 type Resource = Readonly<{ id: string; name: string; daily: number }>;
 export type Feature = Readonly<{
   kind: "grant"; id: string; properties?: Readonly<Record<string, string>>;
+  special?: Readonly<{ name: string; description: string }>;
 }>;
 export type Grant =
   | Feature
@@ -108,6 +111,9 @@ export type Grant =
   | (Resource & { readonly kind: "resource" });
 
 export function grant(id: string): Feature { return { kind: "grant", id }; }
+export function special(id: string, name: string, description: string): Feature {
+  return { kind: "grant", id, special: { name, description } };
+}
 export function activation(spec: Ability): Grant { return { ...spec, kind: "activation" }; }
 export function resource(spec: Resource): Grant { return { ...spec, kind: "resource" }; }
 

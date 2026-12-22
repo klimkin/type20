@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
 import beasts from "../examples/beast-shape";
+import { normalizeSize, special } from "type20/pf1";
 
 const styles = adjustment({
   id: "pStyles", name: "Training styles",
@@ -9,6 +10,25 @@ const styles = adjustment({
     { id: "stQuick", name: "Quick", effects: [add(initiativeBonus, 2)] },
     { id: "stSharp", name: "Sharp", effects: [add(attackBonus, 1)], grants: [senses.scent] },
   ],
+});
+
+test("a shape can grant independent movement, senses, defenses and named specials", () => {
+  const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.");
+  const form = creatureForm({
+    id: "tEcho", name: "Echo", size: "tiny", speed: 5, movement: { fly: 30 }, maneuver: "poor",
+    attacks: [{ kind: "sting", damage: "1d2" }], grants: [echo], ranges: { blindsense: 20 },
+    resistance: { fire: 10 }, vulnerable: ["cold"],
+  });
+  const xml = compile({ ...styles, profiles: [form, { ...form, id: "tEcho2" }], effects: normalizeSize() });
+  expect(xml).toContain("herofield[tSize].value = -4");
+  expect(xml).toContain("hero.child[aCON].field[Penalty].value += -8");
+  expect(xml).toContain("Maneuver.Poor");
+  for (const id of ["xEchoTest", "wSting", "rBlindsen", "xDamRsFire", "xVulCold"]) {
+    expect(xml).toContain(`bootstrap thing="${id}"`);
+  }
+  expect(xml.match(/thing id="xEchoTest"/g)).toHaveLength(1);
+  expect(() => compile({ ...styles, grants: [echo, special("xEchoTest", "Other", "Other")] }))
+    .toThrow("Conflicting special");
 });
 
 test("non-spell profiles share selection, conditions and linked grants", () => {

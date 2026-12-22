@@ -1,17 +1,35 @@
-import { add, forEach, set, where, type Action, type Feature, type Profile, type Stat } from "../adjustment";
+import { add, equal, forEach, set, when, where, type Action, type Feature, type Profile, type Stat } from "../adjustment";
 import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
+import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
-const dice = { "1d3": "1d3_3", "1d4": "1d4_4", "1d6": "1d6_5", "1d8": "1d8_6", "2d4": "2d4_6", "2d6": "2d6_104" };
-const attacks = { bite: "wBite", claws: "wClaw", gore: "wGore", slam: "wSlam" };
-const movement = { climb: "xClimb", fly: "xFly", swim: "xSwim" };
+const dice: Record<NaturalAttack["damage"], string> = {
+  "1": "1_1", "1d2": "1d2_2", "1d3": "1d3_3", "1d4": "1d4_4", "1d6": "1d6_5", "1d8": "1d8_6",
+  "1d10": "1d10_304", "1d12": "1d12_404", "2d4": "2d4_6", "2d6": "2d6_104", "2d8": "2d8_204",
+  "2d10": "2d10_504", "3d6": "3d6_8", "3d8": "3d8_306", "4d6": "4d6_106", "4d8": "4d8_206", "6d6": "6d6_107",
+};
+const attacks: Record<NaturalAttack["kind"], string> = {
+  bite: "wBite", claws: "wClaw", gore: "wGore", slam: "wSlam", "tail slap": "wTailSlap", hooves: "wHooves",
+  talons: "wTalon", wings: "wWing", tentacles: "wTentacle", sting: "wSting", kick: "wKick", pincers: "wPincer",
+  constrict: "wConstrict", rake: "wRake", trample: "wTrample", rend: "wRend", spikes: "wManSpike",
+};
+const movement = { climb: "xClimb", fly: "xFly", swim: "xSwim", burrow: "xBurrow" };
+const ranges = { darkvision: "raDarkVis", blindsense: "rBlindsen", tremorsense: "xTremorsen", jet: "raJet" };
+const native = { grab: "raGrab", trip: "raTrip", pounce: "raPounce", ferocity: "raFerocity", web: "raWeb" };
+const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", sonic: "Soni" };
 
 export type CreatureForm = Readonly<{
-  id: string; name: string; size: keyof typeof sizes;
+  id: string; name: string; help?: string; size: Size;
   speed: number;
   movement?: Partial<Record<keyof typeof movement, number>>;
+  maneuver?: Maneuver;
+  ranges?: Partial<Record<keyof typeof ranges, number>>;
   senses?: readonly (keyof typeof senses)[];
-  attacks?: readonly { kind: keyof typeof attacks; damage: keyof typeof dice; count?: number }[];
+  attacks?: readonly NaturalAttack[];
+  powers?: readonly (keyof typeof native)[];
+  resistance?: Partial<Record<Energy, number>>;
+  vulnerable?: readonly Energy[];
+  grants?: readonly Feature[];
   strength?: number; dexterity?: number; constitution?: number; naturalArmor?: number;
 }>;
 
@@ -36,7 +54,25 @@ export function creatureForm(form: CreatureForm): Profile {
     if (amount < 0) throw Error("Negative movement speed");
     effects.push({ kind: "abilityValue", id: movement[mode], amount, step: "form" });
   }
-  const grants: Feature[] = (form.senses ?? []).map(sense => senses[sense]);
+  if (form.maneuver) {
+    const target = { kind: "fixed", type: "movement", id: "xFly" } as const;
+    const tag = form.maneuver[0]!.toUpperCase() + form.maneuver.slice(1);
+    effects.push({ kind: "unmark", target, group: "Maneuver", tag: "?", step: "gear" },
+      { kind: "mark", target, group: "Maneuver", tag, step: "gear" });
+  }
+  const grants: Feature[] = [...form.grants ?? [], ...(form.senses ?? []).map(sense => senses[sense])];
+  for (const power of form.powers ?? []) grants.push({ kind: "grant", id: native[power] });
+  for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) {
+    const value = form.ranges?.[key];
+    if (value) grants.push({ kind: "grant", id: ranges[key], properties: { Value: String(value) } });
+  }
+  for (const key of Object.keys(energy) as Energy[]) {
+    const value = form.resistance?.[key];
+    if (value) grants.push({ kind: "grant", id: "xDamRs" + energy[key], properties: { Value: String(value) } });
+    if (form.vulnerable?.includes(key)) {
+      grants.push({ kind: "grant", id: "xVul" + (key === "sonic" ? "Sonic" : energy[key]) });
+    }
+  }
   for (const attack of form.attacks ?? []) {
     const count = attack.count ?? 1;
     if (!Number.isSafeInteger(count) || count < 1) throw Error("Invalid natural attack count");
@@ -47,7 +83,28 @@ export function creatureForm(form: CreatureForm): Profile {
         properties: { Value: String(Math.min(group, remaining)), wMain: dice[attack.damage] } });
     }
   }
-  return { id: form.id, name: form.name, effects, grants };
+  return { id: form.id, name: form.name, ...(form.help ? { help: form.help } : {}), effects, grants };
+}
+
+// Core Rulebook p. 212. Bring outlying starting sizes to Small or Medium
+// before applying the new body's modifiers. Read the old size only once per row.
+export function normalizeSize(): Action[] {
+  const adjustments = [
+    [-4, 6, -6, 0], [-3, 6, -4, 0], [-2, 4, -2, 0],
+    [1, -4, 2, -2], [2, -8, 4, -4], [3, -12, 4, -6], [4, -16, 4, -8],
+  ] as const;
+  const stat = (id: string, change: number) =>
+    add({ ...physical(id, change < 0 ? "Penalty" : "Bonus"), step: "beforeForm" }, change);
+  return adjustments.map(([size, str, dex, con]) =>
+    when(equal({ kind: "heroField", id: "tSize" }, size),
+      stat("aSTR", str), stat("aDEX", dex), ...con ? [stat("aCON", con)] : []));
+}
+
+export function polymorph(): Action[] {
+  return [
+    ...normalizeSize(), ...meldArmor(),
+    { kind: "skillBonus", id: "skDisguise", amount: 10 },
+  ];
 }
 
 // Wild armor keeps its benefits, as does the hero's natural armor.

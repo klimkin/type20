@@ -6,6 +6,7 @@ import { validateIdentity } from "./plan";
 
 const timing: Record<Step, [string, number]> = {
   selectForm: ["First", 50],
+  beforeForm: ["First", 900],
   form: ["First", 1000],
   weight: ["PreLevel", 1000],
   gear: ["PreLevel", 11000],
@@ -146,6 +147,7 @@ class Context {
     switch (expr.kind) {
       case "counter": return this.binding(expr);
       case "stat": return this.stat(expr);
+      case "heroField": return `herofield[${identifier(expr.id)}].value`;
       case "indexed":
         return `${this.pick(expr.stat.target)}.field[${identifier(expr.stat.field)}].arrayvalue[${this.number(expr.index)}]`;
       case "quotient":
@@ -417,11 +419,25 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
 export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thing[] {
   validateIdentity(rule);
   if (!rule.effects.length && !rule.grants.length && !rule.profiles) throw Error("Empty adjustment");
+  const specials = new Map<string, NonNullable<Feature["special"]>>();
+  const features = [...rule.grants, ...(rule.profiles ?? []).flatMap(p => p.grants ?? [])];
+  for (const feature of features) {
+    if (feature.kind !== "grant" || !feature.special) continue;
+    const previous = specials.get(feature.id);
+    if (previous && (previous.name !== feature.special.name || previous.description !== feature.special.description)) {
+      throw Error("Conflicting special: " + feature.id);
+    }
+    specials.set(feature.id, feature.special);
+  }
   const ctx = new Context(rule.inputs ?? [], rule.id);
   const grants: ThingPart[] = [];
   const children: Thing[] = [];
   if (rule.exclusive && !rule.profiles) throw Error("Exclusive adjustments require profiles");
   catalog(rule, ctx, grants, children, reserved);
+  for (const [id, detail] of specials) {
+    children.push(["thing", { id, compset: "Ability", ...detail },
+      ["tag", { group: "Helper", tag: "ShowSpec" }], ["tag", { group: "Helper", tag: "SpecUp" }]]);
+  }
   for (const effect of rule.effects) ctx.action(effect);
   if (rule.placement === "spell" || rule.placement === "conferred") {
     ctx.tags.push(["tag", { group: "Helper", tag: rule.placement === "spell" ? "AdjSpell" : "AdjConfer" }]);
