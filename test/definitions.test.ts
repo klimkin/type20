@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  adjustment, appendDescription, definition, definitionValue, forEachBootstrap,
-  hasBootstrap, idOf, join, nameOf, signed, tagIds, title, when, type Label,
+  adjustment, appendDescription, definition, definitionValue, forEach, forEachBootstrap,
+  hasBootstrap, hero, idOf, join, nameOf, signed, tagIds, tagMax, title, when, type Label,
 } from "type20/pf1";
 import probe from "../examples/native-race";
 
@@ -20,6 +20,11 @@ test("profile selectors read native races without granting the race or its power
   expect(xml).not.toContain("foreach bootstrap in state.thing");
   expect(xml).toContain("foreach bootstrap in eachthing");
   expect(xml).toContain('eachthing.tagids[wMain.?,"/"]');
+  expect(xml.match(/foreach pick in hero from BaseWep where "thingid.wClaw"/g)).toHaveLength(1);
+  expect(xml).toContain('eachpick.tagids[wMain.?,"/"]');
+  expect(xml).toContain('eachpick.tagids[Value.?,"/"]');
+  expect(xml).toContain("eachpick.tagmax[Value.?]");
+  expect(xml).not.toMatch(/2d4|1d3|Value\.2/);
 });
 
 test("a non-race definition can supply a title, condition and child descriptions", () => {
@@ -38,13 +43,35 @@ test("a non-race definition can supply a title, condition and child descriptions
   expect(xml).toContain('field[DescAppend].text &= "{br}" & eachthing.field[name].text');
 });
 
+test("tag reads keep the definition and the hero's own picks separate", () => {
+  const armor = definition("mNatural", "BaseArmor");
+  const xml = compile(adjustment({
+    id: "pReadArmor", name: "Armor tags",
+    effects: [
+      appendDescription(signed(tagMax(armor, "Value"))),
+      forEach(hero.armor, item => [
+        appendDescription(join(tagIds(item, "EquipType"), signed(tagMax(item, "Value")))),
+      ]),
+    ],
+  }));
+  expect(xml).toContain("state.thing[mNatural].tagmax[Value.?]");
+  expect(xml).toContain('eachpick.tagids[EquipType.?,"/"]');
+  expect(xml).toContain("eachpick.tagmax[Value.?]");
+});
+
 test("native lookups reject invalid identifiers and escaped loop variables", () => {
   const render = (label: Label) => compile(adjustment({ id: "pRead", name: "Read", effects: [appendDescription(label)] }));
   const weapon = definition("wBite", "BaseWep");
   expect(() => render(idOf(definition("bad]", "BaseWep")))).toThrow("Invalid identifier");
   expect(() => render(signed(definitionValue(weapon, "a.b")))).toThrow("Invalid identifier");
   expect(() => render(tagIds(weapon, "Value.?"))).toThrow("Invalid identifier");
+  expect(() => render(signed(tagMax(weapon, "Value.?")))).toThrow("Invalid identifier");
   let leaked: Label = "";
+  forEach(hero.armor, item => {
+    leaked = signed(tagMax(item, "Value"));
+    return [appendDescription(leaked)];
+  });
+  expect(() => render(leaked)).toThrow("outside its loop");
   forEachBootstrap(weapon, item => {
     leaked = idOf(item);
     return [appendDescription(leaked)];

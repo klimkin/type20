@@ -1,6 +1,6 @@
 import {
-  adjustment, appendDescription, definition, definitionValue, forEachBootstrap,
-  hasBootstrap, idOf, join, nameOf, signed, tagIds, title, when, type Profile,
+  adjustment, appendDescription, definition, definitionValue, forEach, forEachBootstrap,
+  hasBootstrap, hero, idOf, join, nameOf, signed, tagIds, tagMax, title, when, where, type Profile,
 } from "type20/pf1";
 
 // Only identifiers and menu labels come from the stock portfolios. Classic
@@ -12,7 +12,7 @@ function inspect(key: string, id: string, name: string): Profile {
     effects: [
       title(join("Race ", idOf(race))),
       when(hasBootstrap(race, "raPounce"), title(join("Pounce ", idOf(race)))),
-      appendDescription(join(nameOf(race), " (", idOf(race), ")")),
+      appendDescription(join("Selected race - ", nameOf(race), " (", idOf(race), ")")),
       appendDescription(join(tagIds(race, "RaceSize"), " ", tagIds(race, "HasType"))),
       appendDescription(join("Speed ", signed(definitionValue(race, "rSpeed")), "  Reach ", signed(definitionValue(race, "rReach")),
         "  Space ", signed(definitionValue(race, "rSpace")))),
@@ -27,7 +27,13 @@ function inspect(key: string, id: string, name: string): Profile {
 
 export default adjustment({
   id: "pT20Native", name: "Native Race Probe", placement: "spell",
-  help: "Choose a form and enable the probe. The values below are raw definition fields and direct links. No stats change.",
+  help: "Choose a race and enable the probe. Hero claw rows come from weapons on the current character. Selecting a race grants nothing.",
+  effects: [
+    forEach(where(hero.weapons, { type: "weapon", group: "thingid", tag: "wClaw" }), claw => [
+      appendDescription(join("Hero claw - ", tagIds(claw, "wMain"), "  ", tagIds(claw, "Value"),
+        "  numeric value ", signed(tagMax(claw, "Value")))),
+    ]),
+  ],
   profiles: [
     inspect("Tiger", "rmDiTiger", "Dire Tiger"),
     inspect("Drake", "rDragonne", "Dragonne"),

@@ -26,7 +26,8 @@ export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap)
   return { kind: "eachBootstrap", target, item, effects: apply(item) };
 };
 export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
-export const tagIds = (target: ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
+export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
+export const tagMax = (target: PickRef | ThingRef, group: string): Amount => ({ kind: "tagMax", target, group });
 export const appendDescription = (label: Label): Action => ({ kind: "appendDescription", label });
 
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
@@ -42,6 +43,7 @@ export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "crit
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
+  | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>
   | Readonly<{ kind: "heroField"; id: string }>
   | Readonly<{ kind: "indexed"; stat: Stat; index: Amount }>
@@ -84,7 +86,7 @@ export function forEach<K extends string>(from: Collection<K>, apply: (item: Mem
 
 export type Label = string | TextInput | Readonly<{ kind: "signed"; value: Amount }>
   | Readonly<{ kind: "id"; target: ThingRef }>
-  | Readonly<{ kind: "tagIds"; target: ThingRef; group: string }>
+  | Readonly<{ kind: "tagIds"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "name"; target: PickRef | ThingRef }>
   | Readonly<{ kind: "join"; parts: readonly Label[] }>
   | Readonly<{ kind: "sequence"; first: Amount; count: Amount; increment: number }>;

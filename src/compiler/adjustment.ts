@@ -160,6 +160,7 @@ class Context {
     switch (expr.kind) {
       case "counter": return this.binding(expr);
       case "stat": return this.stat(expr);
+      case "tagMax": return `${this.reference(expr.target)}.tagmax[${identifier(expr.group)}.?]`;
       case "definitionValue": return `${this.reference(expr.target)}.field[${identifier(expr.field)}].value`;
       case "heroField": return `herofield[${identifier(expr.id)}].value`;
       case "indexed":

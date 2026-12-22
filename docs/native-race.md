@@ -37,6 +37,34 @@ creature type. Eagle's stock entry includes low-light vision and its direct
 `raLowLight` check was false. The disabled probe's saved text statblock matched
 the baseline byte for byte.
 
+## Claw damage and count
+
+In **Editor → Race → Race → New (Copy) → Natural Attacks → Edit**, open
+**Tags** on the Claw row. Both races attach tags to the same `wClaw` weapon.
+
+| Editor race | Tags on the Claw bootstrap | Live weapon on the stock creature |
+| --- | --- | --- |
+| Tiger, Dire (`rmDiTiger`) | `Helper.NatPrimary`, `Value.2`, `wMain.2d4` | 2 claws, 2d4 each |
+| Cat, Leopard (`rmLeopard`) | `Value.2`, `wMain.1d3` | 2 claws, 1d3 each |
+
+On a human, both definitions linked to `wClaw`. The linked thing returned
+empty `wMain` and `Value` groups and a numeric maximum of zero. Filtering the
+bootstrap loop by `thingid.wClaw` found the claw. Adding the expected damage
+or count tag to that filter found nothing. Zero here means the lookup did
+not supply a count. It cannot tell us how many attacks the form grants.
+
+To repeat the comparison, add the same probe to disposable copies of the
+two stock creatures. The **Hero claw** row reads each actual `wClaw` pick
+on the active character. `tagIds(claw, "wMain")` returns a tag such as
+`wMain.2d4`. `tagMax(claw, "Value")` returns the number 2 for both creatures.
+The dice are base dice before damage bonuses. On the Leopard, selecting
+Dire Tiger changed **Selected race** to `rmDiTiger` while **Hero claw**
+still showed `wMain.1d3`. A human with no claw has no **Hero claw** row.
+
+This makes the probe useful for checking the attack catalog against stock
+creatures. Reading the caster's weapons cannot supply a prospective form's
+attacks for Beast Shape.
+
 ## How to use this in a rule
 
 ```ts
