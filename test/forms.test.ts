@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
-import beasts from "../examples/beast-shape";
+import beasts from "./fixtures/forms";
 import { normalizeSize, special } from "type20/pf1";
 
 const styles = adjustment({

@@ -10,10 +10,10 @@ The default build and install commands only process the rules directory.
 
 ```sh
 bun src/cli.ts examples/adjustments.ts output/Type20-Adjustments.user
-bun src/cli.ts examples/beast-shape.ts output/Type20-Beast-Shape.user
+bun src/cli.ts rules/beast-shape.ts
 ```
 
-[Adjustments](../examples/adjustments.ts) and [Beast Shape](../examples/beast-shape.ts)
+[Adjustments](../examples/adjustments.ts) and [Beast Shape](../rules/beast-shape.ts)
 use independent IDs and illustrate mechanics from
 [ShadowChemosh's Community Pack](https://github.com/shadowchemosh/HL-Pack-Pathfinder/tree/3fa54ed44906e08fd0559cedc85a0ef0e6ccf26e).
 They do not require a Community Pack installation. They cover selected mechanics and
@@ -118,10 +118,8 @@ adjustment({
 
 The PF1 `creatureForm` helper expands physical changes, movement, senses and
 natural weapons into a profile. `meldArmor()` suppresses ordinary armor and shield
-benefits while preserving natural and Wild armor. The four Beast Shape examples
-use five creatures to illustrate tier eligibility. Unlisted creature powers,
-full polymorph stacking, gear resizing and effects on preexisting natural attacks
-are outside these examples.
+benefits while preserving natural and Wild armor. See [Beast Shape](beast-shape.md)
+for eligibility and the production catalog.
 
 ## Verify a change
 

@@ -7,8 +7,7 @@ Type20 compiles TypeScript rules and Hero Lab Classic documents into `.user` dat
 ## Write an adjustment
 
 For equipment, skill bonuses, conferred abilities and transformations, see
-[Authoring adjustments](docs/adjustments.md). The [adjustment examples](examples/adjustments.ts)
-and [Beast Shape catalog](examples/beast-shape.ts) build separately from the installed rules.
+[Authoring adjustments](docs/adjustments.md). [Beast Shape I–IV](docs/beast-shape.md) and Harrowing build by default. The [adjustment examples](examples/adjustments.ts) build separately.
 
 Save a rule in `rules/` with one default export. This example gives a persistent morale bonus to initiative and two independently spendable attack penalties.
 
@@ -39,7 +38,7 @@ bun run build
 bun run test
 ```
 
-The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. It derives the filename from `source.name` and writes `output/Type20-<name>-DSL.user` or `output/Type20-<name>-DSL.aug`. Pooled rules generate both files together. The CLI adds `Type20-` once to the filename, including for custom output paths. Removing a rule leaves its previous output in place.
+The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. The default filename is `output/Type20-<name>-DSL.user` or `output/Type20-<name>-DSL.aug`, derived from `source.name`. A module may export `outputName` for a stable filename across releases. Pooled rules generate both files together. The CLI adds `Type20-` once to the filename, including for custom output paths. Removing a rule leaves its previous output in place.
 
 The package exports point to TypeScript source. You can compile a single rule directly without a prior build.
 

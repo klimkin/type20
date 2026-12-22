@@ -3,6 +3,7 @@ export * from "../adjustment";
 export * from "./adjustments";
 export * from "./forms";
 export type * from "./creature";
+export * from "./transformation";
 
 export { drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";

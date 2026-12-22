@@ -15,12 +15,14 @@ export async function buildArtifacts(input = "build", output?: string) {
       : [input];
   const outputs = new Map<string, { path: string; previousName: string; content: string }>();
   for (const source of sources) {
-    const rule: Input = (await import(pathToFileURL(resolve(source)).href)).default;
+    const { default: rule, outputName }: { default: Input; outputName?: string } =
+      await import(pathToFileURL(resolve(source)).href);
+    if (outputName !== undefined && !/^[A-Za-z0-9_-]+$/.test(outputName)) throw Error("Invalid output name");
     const xml = compile(rule);
     const primary = Array.isArray(rule) ? rule[0]! : rule;
     const name = primary.source.name.replace(/[^A-Za-z0-9_-]+/g, "-");
     const suffix = primary.kind === "structure" ? "aug" : "user";
-    const file = input !== "build" && output ? output : join("output", `${name}-DSL.${suffix}`);
+    const file = input !== "build" && output ? output : join("output", `${outputName ?? name + "-DSL"}.${suffix}`);
     const structure = companion(rule);
     const files = [{ path: file, content: xml }];
     if (structure) files.push({ path: file.replace(/(\.user)?$/i, ".aug"), content: compile(structure) });
