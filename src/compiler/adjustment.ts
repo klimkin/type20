@@ -631,8 +631,35 @@ function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] 
   });
 }
 
+// Write only while enabled. A disabled pick can then report what survived
+// reevaluation or a real portfolio round trip without recreating the markers.
+function storageTrial(rule: Adjustment): Thing {
+  const entries = Object.entries(rule.storageTrial!);
+  if (!entries.length || rule.effects.length || rule.grants.length || rule.inputs || rule.gizmo || rule.polyForm || rule.minion || rule.profiles)
+    throw Error("Expected an isolated storage trial");
+  const write = ["doneif (state.isload <> 0)", "doneif (field[pIsOn].value = 0)", "trustme"];
+  const read = ['field[livename].text = "Stored"'];
+  for (const [field, value] of entries) {
+    const ref = `field[${identifier(field)}]`;
+    if (typeof value === "string") {
+      if (!/^[a-zA-Z0-9]+$/.test(value)) throw Error("Expected an alphanumeric marker");
+      write.push(`${ref}.text = "${value}"`);
+      read.push(`field[livename].text &= " " & length(${ref}.text)`);
+    } else {
+      write.push(`${ref}.value = ${integer(value)}`);
+      read.push(`field[livename].text &= " " & ${ref}.value`);
+    }
+  }
+  return ["thing", { id: rule.id, name: rule.source.name, compset: "InPlay", description: entries.map(([k]) => k).join(" ") },
+    ["fieldval", { field: "pIsOn", value: 0 }],
+    ["tag", { group: "Helper", tag: "NoIncr" }],
+    ["eval", { phase: "PreLevel", priority: 9900, index: 1 }, write.join("\n")],
+    ["eval", { phase: "Render", priority: 150000, index: 2 }, read.join("\n")]];
+}
+
 export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, shared: Map<string, Thing>): Thing[] {
   validateIdentity(rule);
+  if (rule.storageTrial) return [storageTrial(rule)];
   if (rule.polyForm && (rule.gizmo || rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
   const gizmo = rule.polyForm?.gizmo ?? rule.gizmo;
   if (!rule.effects.length && !rule.grants.length && !rule.profiles && !gizmo) throw Error("Empty adjustment");

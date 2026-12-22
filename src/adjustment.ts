@@ -224,6 +224,7 @@ export type PolyForm = Readonly<{
 }>;
 
 type Spec = Readonly<{
+  storageTrial?: Readonly<Record<string, number | string>>;
   id: string;
   name: string;
   help?: string;
