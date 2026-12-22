@@ -1,6 +1,6 @@
 import { $ } from "bun";
 import { expect, test } from "bun:test";
-import { select } from "type20/core";
+import { select, transferLegacyPools } from "type20/core";
 import { companion, compile, dataFile, structureFile } from "type20/herolab";
 import { checks, drawOnce, morale, penalty, spellAdjustment } from "type20/pf1";
 import training from "../examples/training";
@@ -42,19 +42,30 @@ test("a fixed pool rule generates one ability for duplicate bonuses and a linked
   expect(aug).toContain('<entity id="RlyEnt" form="RlyForm"/>');
   expect(user).toContain('<child entity="RlyEnt"');
   expect(user).toContain('<checkbox field="pAdjust" message="Edit effects"/>');
-  expect(user).toContain('template[RlyC00].field[pAdjust].value = 0');
-  expect(user).toContain('template[RlyC10].visible = 0');
+  expect(user).toContain('<templateref template="RlyBody" dynamic="yes"/>');
+  expect(user).toContain('portal[row1].visible = showrow');
+  expect(user).not.toContain("gizmo.child");
+  expect(user.match(/<thing /g)).toHaveLength(2);
   const grid = compile({ ...rally, layout: { kind: "pools", prefix: "Rly" } });
   expect(grid).not.toContain("<checkbox");
   expect(user).toContain('<panel id="RlyForm" name="Rally reading" entity="RlyEnt">');
   expect(user.match(/compset="Ability"/g)).toHaveLength(1);
   expect(user).toContain("#applybonus[BonMorale,hero.child[Initiative],bonus]");
-  expect(user).toContain("hero.child[svWill].field[Penalty].value -= gizmo.child[RlyC10].field[pAdjust].value * 2");
+  expect(user).toContain("hero.child[svWill].field[Penalty].value -= amount * 2");
   expect(user).not.toContain("BonLuck");
   expect(companion(training)).toBeUndefined();
   const drill = compile({ ...training, layout: rally.layout! });
   expect(drill).toContain("hero.child[Attack].field[Penalty].value -= 2");
   expect(drill).toContain("#applybonus[BonMorale,hero.child[Initiative],bonus]");
+});
+
+test("only a transfer build reads the old counter and controller picks", () => {
+  const legacy = compile(transferLegacyPools(rally));
+  expect(legacy).toContain("gizmo.child[RlyEdit].field[pDuration].text");
+  expect(legacy).toContain("gizmo.child[RlyC10].field[pAdjust].value");
+  expect(legacy).toContain("doneif (length(field[Notes].text) <> 0)");
+  expect(compile(rally)).not.toContain("RlyEdit");
+  expect(() => transferLegacyPools(training)).toThrow("pooled");
 });
 
 test("sampled pools can opt into a confirmed reroll independently of expiry", () => {
@@ -65,7 +76,9 @@ test("sampled pools can opt into a confirmed reroll independently of expiry", ()
     onAdd: drawOnce([1, 2, 3], 2).map(n => ({ target, effect: morale(n).consumable() })),
   }));
   expect(user).toContain('buttontext="Reroll" confirm="Replace all 2 results');
-  expect(user).toContain("gizmo.child[GiftEdit].field[pDuration].text");
+  expect(user).toContain("field[Notes].text");
+  expect(user.match(/<bootstrap thing="GiftUse"/g)).toHaveLength(3);
+  expect(user.match(/<thing [^>]*compset="Ability"/g)).toHaveLength(1);
   expect(user).not.toContain("Opposite alignment");
   expect(user).toContain("Effects end with the last use.");
   expect(compile(rally)).not.toContain("Reroll");

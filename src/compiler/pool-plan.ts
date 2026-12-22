@@ -1,3 +1,4 @@
+import { savedState } from "./saved-state";
 import type { Plan } from "./plan";
 
 export function poolPlan(plan: Plan) {
@@ -21,30 +22,20 @@ export function poolPlan(plan: Plan) {
       return {
         id, row, column, consumable, picks, mod, key: pair, slot: consumable ? slots++ : -1,
         target: label, label: label + " " + amount,
-        caption: "gizmo.child[" + id + "].field[livename].text",
-        count: "gizmo.child[" + id + "].field[pAdjust].value",
-        status: "gizmo.child[" + id + "].field[abText].text",
       };
     });
   });
   if (!slots || slots > 15 || checks.length > 9) throw Error("Pool editor supports 1-15 consumable pools and up to 9 checks");
-  // Keep the saved state length distinct from the initial draw's three bytes per card.
-  let size = slots;
-  while (size * 2 === n * 3 || plan.cases.some(c => c.input.length === size * 2)) size++;
-  if (size > 15) throw Error("Pool state exceeds the 30-character limit");
-  const switchId = prefix + "Edit";
-  const controller = "gizmo.child[" + switchId + "]";
+  const state = savedState(pools.length, "R".repeat(slots) + "0".repeat(slots), "P1");
+  const entries = pools.map((pool, index) => ({ ...pool, index, count: "(" + state.digit(index) + ")" }));
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   if (plan.poolView === "effects" && (choices.length > 6 || choices.some(c => c.length > 6))) {
     throw Error("The effects view supports up to six choice buttons of six characters each");
   }
   return {
-    ...plan, prefix, size, pools, consumables: pools.filter(p => p.consumable),
-    ongoing: pools.filter(p => !p.consumable),
-    entity: prefix + "Ent", panel: prefix + "Form", layoutId: prefix + "View",
-    title: prefix + "Title", template: prefix + "Cell", switchId, controller, choices,
-    selection: "gizmo.child[" + pools[0]!.id + "].field[pSource].text",
-    history: (plan.poolView === "effects" ? controller : "gizmo.child[" + pools[0]!.id + "]") + ".field[pDuration].text",
+    ...plan, prefix, choices, state, size: slots, pools: entries,
+    consumables: entries.filter(p => p.consumable), ongoing: entries.filter(p => !p.consumable),
+    entity: prefix + "Ent", panel: prefix + "Form", abilityId: prefix + "Use",
   };
 }
 

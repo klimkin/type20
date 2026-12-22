@@ -47,3 +47,19 @@ and the ordered labels define the save format. Preserve their order when
 updating a published rule. The compiler reserves at most 64 characters,
 guards the version, length and digits, and binds each button to one offset.
 Only a blank Notes field can be initialized.
+
+## 5. Pooled effects
+
+A pooled rule owns one dynamic form and one non-unique ability definition.
+The P1 record holds the ordered grant digits, a flag per consumable
+and a spent digit per consumable. Only the compiler knows these offsets.
+The parent publishes validated grants to the instances each evaluation.
+Each instance gets a stable slot and label through bootstrap assignments.
+When the adjustment is disabled the bootstraps stop, and when an instance
+has no uses the script removes its activation tags. These are separate gates.
+
+The parent uses pAdjust for the editor, abUserVal for the next selection
+and pMode for a reroll request. Notes belongs to the rule. Duration and
+Source remain user-editable. Changing the pool order requires a migration.
+Use `transferLegacyPools(rule)` only in an intermediate build that needs
+the former child pick IDs to copy saved values.

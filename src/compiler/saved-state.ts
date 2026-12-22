@@ -8,8 +8,11 @@ export function savedState(count: number, flags = "", version = "C1") {
       !/^[A-Z][0-9]$/.test(version) || !/^[A-Z0-9]*$/.test(flags)) throw Error("Invalid saved state layout");
   const empty = version + "0".repeat(count) + flags;
   const check = (source = storage) => `doneif (length(${source}) <> ${empty.length})
-doneif (compare(left(${source},2),"${version}") <> 0)${Array.from({ length: count }, (_, i) =>
-    `\ndoneif (pos("0123456789",mid(${source},${i+2},1)) = -1)`).join("")}`;
+doneif (compare(left(${source},2),"${version}") <> 0)
+var digitidx as number
+for digitidx = 2 to ${count+1}
+  doneif (pos("0123456789",mid(${source},digitidx,1)) = -1)
+next`;
   const init = `if (length(${storage}) = 0) then
   ${storage} = "${empty}"
 endif`;
