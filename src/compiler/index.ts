@@ -71,8 +71,11 @@ function toggleThing(definition: ToggleDefinition, revision: string): Thing {
 
 export function companion(input: Input) {
   const definitions = "kind" in input ? [input] : input;
-  const entities = definitions.flatMap(d => d.kind === "rows" && d.layout?.kind === "pools"
-    ? poolStructure(lower(d)).entries : d.kind === "adjustment" && d.editor ? [ownerEntity(d.editor.prefix)] : []);
+  const entities = definitions.flatMap(d => {
+    if (d.kind === "data") return d.entities;
+    if (d.kind === "rows" && d.layout?.kind === "pools") return poolStructure(lower(d)).entries;
+    return d.kind === "adjustment" && d.editor ? [ownerEntity(d.editor.prefix)] : [];
+  });
   if (entities.length) return structureFile(definitions[0]!.source.name, entities);
 }
 

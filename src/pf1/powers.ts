@@ -1,0 +1,109 @@
+import { type NativeRecord } from "../adjustment";
+import { tag, type CatalogRecord, type Identity } from "../compiler/records";
+import { type Requirement, requirement } from "../compiler/ancestry";
+import {
+  defenses, type Defenses, featSituations, type Familiar, improvedFamiliar, clearUnusedTag, stanceScripts,
+} from "../compiler/powers";
+import { casterWeapon, checkModifiers } from "../compiler/checks";
+import { societyExcluded } from "./creatures";
+import { components } from "./components";
+
+export function feat(spec: Identity & {
+  requirements: readonly Requirement[];
+  situations?: readonly { skill: NativeRecord<"skill">; note: string }[];
+}): CatalogRecord {
+  return {
+    identity: spec, component: "Feat",
+    scripts: [...(spec.situations?.length ? [featSituations(spec.situations)] : []), ...spec.requirements.map(requirement)],
+  };
+}
+
+export function inheritedTemplate(spec: Identity & {
+  page: number; summoning: string; challenge: { fromHD: number; increase: number };
+  grants: NonNullable<CatalogRecord["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
+}): CatalogRecord {
+  return {
+    identity: spec, component: "Template", uniqueness: "useronce",
+    fields: { tmInfSumm: spec.summoning, srcPageNum: spec.page },
+    tables: { tmCRArray: { [spec.challenge.fromHD]: spec.challenge.increase } },
+    tags: [
+      ...(spec.societyLegal === false ? [societyExcluded] : []),
+      tag("Hero","HasSumTem","Character Has Summon Template"), tag("TemplHelp","Inherited","Inherited"),
+      tag("ClVaryName","Prepend","Prepend"),
+    ],
+    grants: spec.grants, scripts: [defenses(spec.defenses), ...(spec.familiar ? improvedFamiliar(spec.familiar) : [])],
+  };
+}
+
+export function stance(spec: Identity & {
+  classId: string; className: string; category: string; categoryName: string; requiresState: string;
+  exclusiveGroup: string; conflict: string; durationAbility: string; activation: string;
+  dodge: { base: number; everyLevels: number }; display: readonly [string,string];
+}): CatalogRecord {
+  return {
+    identity: spec, component: "CustomSpec", uniqueness: "unique", fields: { actName: spec.activation },
+    tags: [
+      ...["LvNameApp","SbNameApp"].flatMap(group => [
+        tag(group,"AppValue",'Append "field[abValue].value"'), tag(group,"SignAppVal","Sign appended value"),
+      ]),
+      tag("LvNamePar","IncDurati","Include Duration text"), tag("SpecSource",spec.classId,spec.className),
+      tag("abAction","Move","Move","mv"), tag("abCategory",spec.category,spec.categoryName),
+      tag("abDuration","Round","Round","rd"), tag("abRange","Personal","Personal","pers"),
+      tag("User","Activation"), tag("AbilType","Extra","Extraordinary Ability","Ex"),
+    ],
+    scripts: stanceScripts({
+      bonus: { ...spec.dodge, target: "ArmorClass", field: "tACDodge" }, roundsFrom: spec.durationAbility,
+      requiresState: spec.requiresState, exclusiveGroup: spec.exclusiveGroup,
+      conflict: spec.conflict, summary: spec.display,
+    }),
+  };
+}
+
+export function equipmentOccupancy(spec: Identity & {
+  slot: string; occupiedBy: readonly ("secondary" | "double")[];
+}): CatalogRecord {
+  const fields = { secondary: "wIs2nd", double: "wIsDouble" };
+  return {
+    identity: spec, component: "Mechanics",
+    scripts: [clearUnusedTag("Hero", spec.slot, components.weapons.component, components.naturalWeapons.component,
+      spec.occupiedBy.map(f => fields[f]))],
+  };
+}
+
+const rolls = { attacks: "Attack", saves: "svAll", skills: "AllSkills", initiative: "Initiative" };
+export function conferredChecks(spec: Identity & {
+  duration: string; amount: number; stacking: string; checks: readonly (keyof typeof rolls)[];
+  abilityNote?: string; concentration?: boolean; spellResistance?: boolean;
+}): CatalogRecord {
+  if (!Number.isSafeInteger(spec.amount) || !spec.amount) throw Error("Expected a signed check modifier");
+  return {
+    identity: spec, component: "InPlay",
+    fields: { pDuration: spec.duration, pMinimum: spec.amount, pMaximum: spec.amount },
+    tags: [tag("OthAdjCat","Class"), tag("Helper","AdjConfer")],
+    scripts: checkModifiers({ ...spec, targets: spec.checks.map(c => rolls[c]) }),
+  };
+}
+
+export function thrownAttack(spec: Identity & {
+  damage: string; damageType: "B" | "P" | "S"; critical: { minimum: number; multiplier: number };
+}) {
+  return {
+    identity: spec, component: "Weapon",
+    fields: { wFixRanDam: spec.damage, wIterGap: 0 },
+    tags: [
+      ...["GearNoSize","FixSizeDmg","NoOutGear","NoSelect","BucklerOK","Proficient","Helper"].map(t => tag("Helper",t)),
+      tag("wFtrGroup","Thrown"), tag("wType",spec.damageType), tag("wMaxStrBon",0), tag("wMaxStrPen",0),
+      tag("wCritMin",spec.critical.minimum), tag("wCritMult",spec.critical.multiplier), tag("wCategory","RangeThrow"),
+    ],
+  } as const satisfies CatalogRecord;
+}
+
+export function casterLevelManeuvers(spec: Identity & {
+  attack: ReturnType<typeof thrownAttack>; maneuvers: readonly string[]; prefix: string;
+}): CatalogRecord {
+  return {
+    identity: spec, component: "InPlay", fields: { pUsePicks: 1, pUsePicks2: 1 },
+    tags: [tag("Helper","AdjSpell"), tag("OthAdjCat","Spell"), tag("Adjust2nd","YourWep"), tag("Adjustment","Attribute")],
+    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers, spec.prefix),
+  };
+}

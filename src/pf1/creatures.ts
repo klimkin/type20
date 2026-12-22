@@ -1,0 +1,110 @@
+import { link, tag, type CatalogRecord, type Identity, type Link } from "../compiler/records";
+import {
+  companionAdvancement, racialImprovements, requirement, scaleByHitDice,
+  type HitDiceScaling, type Requirement,
+} from "../compiler/ancestry";
+import type { Alignment } from "./alignment";
+import { axes } from "./alignment";
+import type { Energy, Maneuver, NaturalAttack } from "./creature";
+import { attacks } from "./natural-attacks";
+import { energy } from "./forms";
+
+type Attack = NaturalAttack["kind"];
+type Gift = ReturnType<typeof link>;
+export const innate = {
+  ability: (ref: Link, amount?: number) => link(ref, [], { abValue: amount }),
+  rated: (ref: Link, value: number) => link(ref, [tag("Value",value)]),
+  summon: (ref: Link, level: number, daily: number, options: string) =>
+    link(ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
+  flight: (feet: number, maneuver: Maneuver) =>
+    link("xFly", [tag("Value", feet), tag("Maneuver", maneuver[0]!.toUpperCase() + maneuver.slice(1))]),
+  atWill: (spell: string, subtype: string, sense = false) => link(spell, [
+    tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
+  ]),
+  attack: (a: NaturalAttack & { role?: "primary" | "secondary"; twoHanded?: boolean }) =>
+    link(attacks[a.kind], [
+      ...(a.count !== undefined ? [tag("Value",a.count)] : []), tag("wMain",a.damage),
+      ...(a.role ? [tag("Helper", a.role === "primary" ? "NatPrimary" : "NatOverSec")] : []),
+      ...(a.twoHanded ? [tag("Helper","NatTwoHand")] : []),
+    ]),
+  onHit: (ref: Link, target: Attack) => link(ref, [tag("Target",attacks[target])]),
+  energyDamage: (target: Attack, type: Energy, dice: NaturalAttack["damage"]) =>
+    link("raEnerDam", [tag("Target",attacks[target]), tag("BloodEner",energy[type]), tag("wMain",dice)]),
+  poison: (ref: Link, target: Attack, value: number, duration: number) =>
+    link(ref, [tag("Target",attacks[target])], { abValue: value, abDuration: duration }),
+  regeneration: (bypass: string, amount?: number) =>
+    link("xRegen", amount === undefined ? [] : [tag("Value",amount)], { abText: bypass }),
+  skill: (ref: Link, amount: number, condition: string) => link(ref, [], { abText: condition, abValue: amount }),
+  advancement: (ref: Link, level: number) => ({ ...link(ref), condition: companionAdvancement(level) }),
+  alternateForm: (ref: Link, effect: string, spell: string, shape: string) =>
+    link(ref, [tag("PolyEffect",effect), tag("SpInfo",spell)], { abText2: shape }),
+};
+
+export const societyExcluded = tag("Helper","NoPathSoc","Not Allowed for Pathfinder Society Characters");
+export function creatureSubtype(spec: Identity & {
+  requiresType: string; classSkills: readonly string[]; grants: readonly Gift[];
+  societyLegal?: boolean; perHitDie?: HitDiceScaling;
+}): CatalogRecord {
+  return {
+    identity: spec, component: "Subtype", uniqueness: "unique",
+    tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",spec.requiresType),
+      tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
+    grants: spec.grants, scripts: spec.perHitDie ? scaleByHitDice(spec.perHitDie) : [],
+  };
+}
+
+type RaceSize = "medium" | { id: string; name?: string };
+function sizeTag(size: RaceSize, label = false) {
+  return size === "medium" ? tag("RaceSize", "Medium0", label ? "Medium" : undefined)
+    : tag("RaceSize", size.id, size.name);
+}
+type Score = "STR" | "DEX" | "CON" | "INT" | "WIS" | "CHA";
+type StatBlock = Partial<Record<Score,number>>;
+type Creature = Identity & { alignment: Alignment; size: RaceSize; type: string; grants: readonly Gift[] };
+export type Monster = Creature & {
+  role: string; pickName: string; environment: string; organization: string; treasure: string;
+  hitDice: number; hp: number; challenge: number; modifiers: StatBlock;
+  feats?: number; casterLevel?: number; bonusLanguages?: number;
+  improve?: Record<string,number>; ranksPerHitDie?: readonly string[];
+};
+
+export function monster(spec: Monster): CatalogRecord {
+  return {
+    identity: spec, component: "Race",
+    fields: {
+      pickname: spec.pickName, rHitDice: spec.hitDice, rHPStart: spec.hp, rFeat: spec.feats,
+      rEnviron: spec.environment, rOrgan: spec.organization, rTreasure: spec.treasure,
+      rSpCastLev: spec.casterLevel, rCR: spec.challenge, rLangBonus: spec.bonusLanguages,
+      ...Object.fromEntries(Object.entries(spec.modifiers).map(([key,value]) => ["r"+key,value])),
+    },
+    tags: [sizeTag(spec.size), tag("HasType",spec.type), tag("RaceRole",spec.role),
+      tag("RaceType","NPC"), ...axes[spec.alignment].map(a => tag("Alignment",a))],
+    grants: spec.grants, scripts: racialImprovements(spec.improve ?? {}, spec.ranksPerHitDie ?? []),
+  };
+}
+
+type Progression = StatBlock & { naturalArmor?: number; speed?: number; sizeChange?: number };
+export function animalCompanion(spec: Creature & {
+  hands: number; quadruped?: boolean; classes: readonly string[]; requirements?: readonly Requirement[];
+  byLevel: Readonly<Record<number, Progression>>;
+}): CatalogRecord {
+  const tables: Record<string,Record<number,number>> = {};
+  const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
+  for (const [level, changes] of Object.entries(spec.byLevel)) {
+    if (!Number.isInteger(+level) || +level < 1) throw Error("Invalid companion level");
+    for (const [key,value] of Object.entries(changes)) {
+      (tables["an"+(properties[key] ?? key)] ??= {})[+level-1] = value;
+    }
+  }
+  return {
+    identity: spec, component: "AnimalComp", fields: { rNumHands: spec.hands }, tables,
+    tags: [
+      ...axes[spec.alignment].map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),
+      tag("HasType",spec.type,spec.type === "tpMagBeast" ? "Magical Beast" : undefined),
+      sizeTag(spec.size, true),
+      ...(spec.quadruped ? [tag("Helper","Quadruped","Quadruped"), tag("SlotSet","selMISQuad","Quadruped")] : []),
+      ...spec.classes.map(id => tag("CompList",id)),
+    ],
+    grants: spec.grants, scripts: spec.requirements?.map(requirement) ?? [],
+  };
+}

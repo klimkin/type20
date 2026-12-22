@@ -1,6 +1,6 @@
 import { select, type Effect, type Guard } from "../dsl";
 
-const axes = {
+export const axes = {
   LG: ["Lawful", "Good"],
   NG: ["NeutralLC", "Good"],
   CG: ["Chaotic", "Good"],

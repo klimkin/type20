@@ -138,9 +138,9 @@ export default dataFile("Reminder", [
 ]);
 ```
 
-Export an array of data files and rules for a single combined `.user`. The compiler checks duplicate top-level IDs per element kind. A `dataFile` callback can receive the bundle revision for debug messages, as in [the probe](examples/probe.ts). Use `structureFile` for entities. The [pool compiler](src/compiler/pools.ts) connects a parent adjustment to a panel and reuses a template for each child.
+Export an array of data files and rules for a single combined `.user`. The compiler checks duplicate top-level IDs per element kind. A `dataFile` callback can receive the bundle revision for debug messages, as in [the probe](examples/probe.ts). Use `structureFile` for standalone entities or pass them as the third argument to `dataFile` for an automatic companion. The [pool compiler](src/compiler/pools.ts) binds the wrench template to the parent adjustment.
 
-### Rebuild local reference files
+### Check the XML importer
 
 Run this PowerShell command from the repository root. The verifier converts each file to typed TypeScript in a temporary directory under `dist`, type-checks it, compiles it with the CLI and compares the parsed XML. It checks attributes, scripts, repeated elements and child order. Formatting whitespace, comments, encoding declarations and CDATA boundaries may differ. The originals stay in place.
 

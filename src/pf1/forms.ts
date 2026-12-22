@@ -12,7 +12,7 @@ const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 
 
 const ranges = { darkvision: "raDarkVis", blindsense: "rBlindsen", tremorsense: "xTremorsen", jet: "raJet" };
 const native = { grab: records.grab.id, trip: "raTrip", pounce: records.pounce.id, ferocity: "raFerocity", web: "raWeb" };
-const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", sonic: "Soni" };
+export const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", sonic: "Soni" };
 
 export type CreatureForm = Readonly<{
   id: string; name: string; help?: string; size: Size;

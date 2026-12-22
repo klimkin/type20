@@ -15,9 +15,12 @@ export async function buildArtifacts(input = "build", output?: string) {
       : [input];
   const outputs = new Map<string, { path: string; previousName: string; content: string }>();
   for (const source of sources) {
-    const { default: rule, outputName }: { default: Input; outputName?: string } =
+    const { default: rule, outputName, originalName }: { default: Input; outputName?: string; originalName?: string } =
       await import(pathToFileURL(resolve(source)).href);
     if (outputName !== undefined && !/^[A-Za-z0-9_-]+$/.test(outputName)) throw Error("Invalid output name");
+    if (originalName !== undefined && !/^[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*$/.test(originalName)) {
+      throw Error("Invalid original name");
+    }
     const xml = compile(rule);
     const primary = Array.isArray(rule) ? rule[0]! : rule;
     const name = primary.source.name.replace(/[^A-Za-z0-9_-]+/g, "-");
@@ -29,7 +32,8 @@ export async function buildArtifacts(input = "build", output?: string) {
     for (const { path: requested, content } of files) {
       const path = prefixed(requested);
       if (outputs.has(path.toLowerCase())) throw new Error(`Duplicate output: ${path}`);
-      outputs.set(path.toLowerCase(), { path, previousName: basename(requested), content });
+      const previousName = originalName ? originalName + (path.endsWith(".aug") ? ".aug" : ".user") : basename(requested);
+      outputs.set(path.toLowerCase(), { path, previousName, content });
       await Bun.write(path, content);
     }
     const prefix = xml.match(/debug "(T20 [a-f0-9]{8} \w+) /)?.[1];

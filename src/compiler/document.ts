@@ -57,8 +57,9 @@ export type DataEntry =
       ...(readonly ["layoutref", { layout: string }])[], Position];
 
 export type Entity = readonly ["entity", { id: string; form: string; thingbuytemplate?: string }, ...Bootstrap[]];
-export function dataFile(name: string, entries: readonly DataEntry[] | ((revision: string) => readonly DataEntry[])) {
-  return { kind: "data", source: { name }, entries } as const;
+export function dataFile(name: string, entries: readonly DataEntry[] | ((revision: string) => readonly DataEntry[]),
+  entities: readonly Entity[] = []) {
+  return { kind: "data", source: { name }, entries, entities } as const;
 }
 export function structureFile(name: string, entries: readonly Entity[]) {
   return { kind: "structure", source: { name }, entries } as const;

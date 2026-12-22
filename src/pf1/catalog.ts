@@ -1,0 +1,64 @@
+import { catalog as compileCatalog, type CatalogRecord, type Identity, tag } from "../compiler/records";
+import { equippedEffects, type EquippedEffect } from "../compiler/equipment";
+import type { Alignment } from "./alignment";
+
+export type { Publication } from "../compiler/records";
+export type { EquippedEffect } from "../compiler/equipment";
+
+export function catalog({ name, author, records }: {
+  name: string; author?: string; records: readonly CatalogRecord[];
+}) {
+  return compileCatalog({ name, ...(author && { author }), records });
+}
+
+export const bodySlots = {
+  waist: "EqpWaist", body: "EqpBody", torso: "EqpTorso", eyes: "EqpEyes", feet: "EqpFoot",
+  hands: "EqpHand", head: "EqpHead", headband: "EqpHBand", neck: "EqpNeck", ring: "EqpRing",
+  shoulders: "EqpBack", wrists: "EqpWrist",
+} as const;
+export type BodySlot = keyof typeof bodySlots;
+
+const schools = {
+  transmutation: tag("iSchool", "Transmutat", "Transmutation", "Trans"),
+  necromancy: tag("iSchool", "Necromancy", "Necromancy", "Necro"),
+  enchantment: tag("iSchool", "Enchant", "Enchantment", "Ench"),
+} as const;
+
+export function wondrousItem(spec: Identity & {
+  cost: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
+  slot: BodySlot; equipped: readonly EquippedEffect[];
+}): CatalogRecord {
+  const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
+  return {
+    identity: spec, component: "Wondrous",
+    fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel },
+    tags: [
+      tag("Hero", bodySlots[spec.slot], names[spec.slot]), tag("gType", "Wonder", "Wondrous Item", "Wonder"),
+      tag("Helper", "EquipMag", "EquipMag"),
+      ...(spec.school ? [schools[spec.school]] : []),
+    ],
+    scripts: equippedEffects(spec.equipped),
+  };
+}
+
+const dispositions = { LE: "LawEvil", CE: "ChaotEvil" } satisfies Partial<Record<Alignment, string>>;
+
+export function deity(spec: Identity & {
+  portfolio: string; nation: string; symbol: string; worshippers?: string; sacredAnimal?: string;
+  alignment: keyof typeof dispositions | { id: string };
+  domains: readonly string[]; favoredWeapons: readonly string[]; category?: string;
+}): CatalogRecord {
+  return {
+    identity: spec, component: "Deity", uniqueness: "unique",
+    fields: { deiPortfol: spec.portfolio, deiNation: spec.nation, deiSymbol: spec.symbol,
+      deiWorship: spec.worshippers, deiSacAnim: spec.sacredAnimal },
+    tags: [...spec.domains.map(d => tag("AllowDom",d)), ...spec.favoredWeapons.map(w => tag("WepProf",w)),
+      tag("AlignTemp", typeof spec.alignment === "string" ? dispositions[spec.alignment] : spec.alignment.id),
+      ...(spec.category ? [tag("DeityCat",spec.category)] : [])],
+  };
+}
+
+export function animalTrick(spec: Identity & { dc: number; requiresFeat: string }): CatalogRecord {
+  return { identity: spec, component: "AnimTrick", uniqueness: "useronce",
+    fields: { triDC: spec.dc }, tags: [tag("ReqFeat", spec.requiresFeat)] };
+}

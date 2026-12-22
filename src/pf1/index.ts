@@ -5,6 +5,10 @@ export * from "./forms";
 export { chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";
 export type * from "./creature";
 export * from "./components";
+export * from "./catalog";
+export * from "./creatures";
+export * from "./powers";
+export * from "./items";
 
 export { drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";
