@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonus, times, weaponBonus } from "type20/pf1";
-import examples, { weaponAdjustment } from "../examples/adjustments";
+import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, multiply, set } from "type20/pf1";
+import examples, { critical, slashing, weaponAdjustment } from "../examples/adjustments";
 import training from "../examples/training";
 
 test("selected equipment and class DCs use independent guarded schedules", () => {
@@ -13,6 +14,35 @@ test("selected equipment and class DCs use independent guarded schedules", () =>
   expect(xml).toContain('phase="Final" priority="20000"');
   expect(xml).toContain("field[pChosen].chosen.field[abDC].value += field[pAdjust].value");
   expect(() => compile([...examples, weaponAdjustment])).toThrow("Duplicate thing");
+});
+
+test("weapon property replacement clears conflicts, additions preserve existing types", () => {
+  expect(compile(critical)).toContain([
+    "delete[wCritMin.?]", "delete[Helper.Keen]", "delete[Broadcast.ImpCrit]",
+    'assignstr["wCritMin." & (20 - field[pAdjust].value)]',
+  ].map(op => "perform field[pChosen].chosen." + op).join("\n"));
+  expect(compile(slashing)).toContain("delete[wType.?]\nperform field[pChosen].chosen.assign[wType.S]");
+  const blade = choose(hero.weapons);
+  const xml = compile({ ...slashing, inputs: [blade], effects: damageType(blade, "piercing", "add") });
+  expect(xml).not.toContain("delete");
+  expect(xml).toContain("assign[wType.P]");
+  expect(xml).toContain('tag="NoIncr"');
+});
+
+test("armor effects and numeric operations preserve ordering within their evaluation", () => {
+  const armor = choose(hero.armor);
+  const skill = choose(hero.skills);
+  const stat = skillBonus(skill);
+  const xml = compile(adjustment({
+    id: "pFitted", name: "Fitted", inputs: [armor, skill],
+    effects: [...ignoreArmorSpeed(armor), enhancement(armor, 2),
+      set(stat, 3), multiply(stat, 2), floorAt(stat, 4), capAt(stat, 5)],
+  }));
+  expect(xml).toContain("delete[ArmorCateg.SlowsEx]");
+  expect(xml).toContain("#applybonus[BonEnhance,field[pChosen].chosen,2]");
+  const value = "field[pChosen2].chosen.field[Bonus].value";
+  expect(xml).toContain([3, `${value} * 2`, `maximum(${value},4)`, `minimum(${value},5)`]
+    .map(rhs => value + " = " + rhs).join("\n"));
 });
 
 test("input identity distinguishes two menus and composes runtime arithmetic", () => {

@@ -6,6 +6,10 @@ const timing: Record<Step, [string, number]> = {
   equipment: ["First", 20000],
   checks: ["PreLevel", 10000],
   difficulty: ["Final", 20000],
+  enhancement: ["First", 10000],
+  critical: ["Final", 50000],
+  replaceType: ["PreLevel", 25000],
+  extendType: ["PreLevel", 25050],
 };
 
 function identifier(value: string) {
@@ -84,7 +88,31 @@ class Context {
   }
 
   action(effect: Action): void {
-    this.emit(effect.stat.step, this.stat(effect.stat) + " += " + this.number(effect.amount));
+    switch (effect.kind) {
+      case "mark":
+      case "unmark": {
+        const pick = this.pick(effect.target);
+        const group = identifier(effect.group);
+        const op = effect.kind === "mark" ? "assign" : "delete";
+        if (typeof effect.tag === "string") {
+          const tag = effect.tag === "?" && op === "delete" ? "?" : identifier(effect.tag);
+          return this.emit(effect.step, `perform ${pick}.${op}[${group}.${tag}]`);
+        }
+        return this.emit(effect.step, `perform ${pick}.${op}str["${group}." & ${this.number(effect.tag)}]`);
+      }
+      case "bonus":
+        return this.emit(effect.step,
+          `#applybonus[${identifier(effect.field)},${this.pick(effect.target)},${this.number(effect.amount)}]`);
+      default: {
+        const lhs = this.stat(effect.stat);
+        const rhs = this.number(effect.amount);
+        const operation = {
+          add: "+= " + rhs, set: "= " + rhs, multiply: `= ${lhs} * ${rhs}`,
+          floorAt: `= maximum(${lhs},${rhs})`, capAt: `= minimum(${lhs},${rhs})`,
+        }[effect.kind];
+        this.emit(effect.stat.step, lhs + " " + operation);
+      }
+    }
   }
 
   evaluations(): ThingPart[] {

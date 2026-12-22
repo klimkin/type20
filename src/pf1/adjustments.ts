@@ -1,4 +1,4 @@
-import type { PickRef, Stat } from "../adjustment";
+import { minus, type Action, type Amount, type PickRef, type Stat } from "../adjustment";
 
 export const hero = {
   weapons: { type: "weapon", component: "BaseWep", menu: "YourWep" },
@@ -13,3 +13,33 @@ export const abilityDC = (target: PickRef<"ability">): Stat =>
   ({ kind: "stat", target, field: "abDC", step: "difficulty" });
 export const skillBonus = (target: PickRef<"skill">): Stat =>
   ({ kind: "stat", target, field: "Bonus", step: "checks" });
+
+type Weapon = PickRef<"weapon">;
+type Armor = PickRef<"armor">;
+type DamageType = "bludgeoning" | "piercing" | "slashing";
+
+export function damageType(target: Weapon, type: DamageType, mode: "add" | "replace"): Action[] {
+  const tag = { bludgeoning: "B", piercing: "P", slashing: "S" }[type];
+  const group = "wType";
+  const effects: Action[] = [];
+  if (mode === "replace") effects.push({ kind: "unmark", target, group, tag: "?", step: "replaceType" });
+  effects.push({ kind: "mark", target, group, tag, step: mode === "replace" ? "replaceType" : "extendType" });
+  return effects;
+}
+
+export function criticalRange(target: Weapon, increase: Amount): Action[] {
+  return [
+    { kind: "unmark", target, group: "wCritMin", tag: "?", step: "critical" },
+    { kind: "unmark", target, group: "Helper", tag: "Keen", step: "critical" },
+    { kind: "unmark", target, group: "Broadcast", tag: "ImpCrit", step: "critical" },
+    { kind: "mark", target, group: "wCritMin", tag: minus(20, increase), step: "critical" },
+  ];
+}
+
+export function ignoreArmorSpeed(target: Armor): Action[] {
+  return ["Slows", "SlowsEx"].map(tag => ({ kind: "unmark", target, group: "ArmorCateg", tag, step: "checks" }));
+}
+
+export function enhancement(target: Armor | Weapon, amount: Amount): Action {
+  return { kind: "bonus", target, field: "BonEnhance", amount, step: "enhancement" };
+}

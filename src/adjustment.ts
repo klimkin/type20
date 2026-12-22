@@ -14,7 +14,7 @@ export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(
   return { kind: "counter", min, max, initial };
 }
 
-export type Step = "equipment" | "checks" | "difficulty";
+export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>;
@@ -25,7 +25,17 @@ export const times = binary("times");
 export const minimum = binary("minimum");
 export const maximum = binary("maximum");
 
-export type Action = Readonly<{ kind: "add"; stat: Stat; amount: Amount }>;
+type NumericAction = Readonly<{ kind: "add" | "set" | "multiply" | "floorAt" | "capAt"; stat: Stat; amount: Amount }>;
+type PropertyAction = Readonly<{
+  kind: "mark" | "unmark"; target: PickRef; group: string; tag: string | Amount; step: Step;
+}>;
+export type Action = NumericAction | PropertyAction
+  | Readonly<{ kind: "bonus"; target: PickRef; field: string; step: Step; amount: Amount }>;
+
+export function set(stat: Stat, amount: Amount): Action { return { kind: "set", stat, amount }; }
+export function multiply(stat: Stat, amount: Amount): Action { return { kind: "multiply", stat, amount }; }
+export function floorAt(stat: Stat, amount: Amount): Action { return { kind: "floorAt", stat, amount }; }
+export function capAt(stat: Stat, amount: Amount): Action { return { kind: "capAt", stat, amount }; }
 export function add(stat: Stat, amount: Amount): Action {
   return { kind: "add", stat, amount };
 }
