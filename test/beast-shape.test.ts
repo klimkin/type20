@@ -74,6 +74,15 @@ test("the new body supplies reach, hides melded attacks and exposes powers on Sp
   expect(form(3, "Voonith").help).toContain("10 ft. with bite");
 });
 
+test("trample computes damage from Strength without showing the native racial save DC", () => {
+  const xml = compile(rules[2]!);
+  expect(xml).not.toContain('bootstrap thing="wTrample"');
+  expect(xml).toContain("num1 = (hero.child[aSTR].field[aModBonus].value * 3)");
+  expect(xml).toContain("num2 = round(num1 / 2,0,-1)");
+  expect(xml).toContain('signed(num2) & ", spell DC)"');
+  expect(grants(3, "Triceratops")).toContain("t20B3175T");
+});
+
 test("energy protection, vulnerabilities and spell DC notes are tier-specific", () => {
   expect(grants(3, "Electric Eel")).not.toContain("xDamRsElec");
   expect(form(4, "Electric Eel").help).toContain("resist electricity 20");

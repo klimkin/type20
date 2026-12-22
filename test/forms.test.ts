@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
 import beasts from "./fixtures/forms";
-import { normalizeSize, special } from "type20/pf1";
+import { join, normalizeSize, signed, special } from "type20/pf1";
 
 const styles = adjustment({
   id: "pStyles", name: "Training styles",
@@ -13,7 +13,7 @@ const styles = adjustment({
 });
 
 test("a shape can grant independent movement, senses, defenses and named specials", () => {
-  const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.");
+  const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.", join("Echo ", signed(initiativeBonus)));
   const form = creatureForm({
     id: "tEcho", name: "Echo", size: "tiny", speed: 5, movement: { fly: 30 }, maneuver: "poor",
     attacks: [{ kind: "sting", damage: "1d2" }], grants: [echo], ranges: { blindsense: 20 },
@@ -27,6 +27,7 @@ test("a shape can grant independent movement, senses, defenses and named special
     expect(xml).toContain(`bootstrap thing="${id}"`);
   }
   expect(xml.match(/thing id="xEchoTest"/g)).toHaveLength(1);
+  expect(xml).toContain('field[livename].text = "Echo " & signed(hero.child[Initiative].field[Bonus].value)');
   expect(() => compile({ ...styles, grants: [echo, special("xEchoTest", "Other", "Other")] }))
     .toThrow("Conflicting special");
 });

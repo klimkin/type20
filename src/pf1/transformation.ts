@@ -1,6 +1,6 @@
 import { special, type Feature, type Profile } from "../adjustment";
 import type { Creature, Maneuver, NaturalAttack, Power, Size } from "./creature";
-import { creatureForm, polymorphGroup, type CreatureForm } from "./forms";
+import { creatureForm, type CreatureForm } from "./forms";
 
 type Changes = Pick<CreatureForm, "strength" | "dexterity" | "constitution" | "naturalArmor">;
 type Special = Extract<Power, "poison" | "breath weapon" | "roar">;
@@ -75,7 +75,7 @@ export function transformationProfiles(prefix: string, catalog: readonly Creatur
     ];
     result.push(creatureForm({
       id, name, help: details.join(", "), size, speed, reach: creature.reach, ...changes, movement, ...(maneuver ? { maneuver } : {}),
-      ranges, senses, attacks, powers, grants, resistance, vulnerable, attackTag: polymorphGroup,
+      ranges, senses, attacks, powers, grants, resistance, vulnerable, polymorph: true,
     }));
   }
   return result.sort((a, b) => a.name.localeCompare(b.name, "en"));

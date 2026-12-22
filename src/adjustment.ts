@@ -103,7 +103,7 @@ type Ability = Readonly<{
 type Resource = Readonly<{ id: string; name: string; daily: number }>;
 export type Feature = Readonly<{
   kind: "grant"; id: string; properties?: Readonly<Record<string, string>>;
-  special?: Readonly<{ name: string; description: string }>;
+  special?: Readonly<{ name: string; description: string; label?: Label }>;
 }>;
 export type Grant =
   | Feature
@@ -111,8 +111,8 @@ export type Grant =
   | (Resource & { readonly kind: "resource" });
 
 export function grant(id: string): Feature { return { kind: "grant", id }; }
-export function special(id: string, name: string, description: string): Feature {
-  return { kind: "grant", id, special: { name, description } };
+export function special(id: string, name: string, description: string, label?: Label): Feature {
+  return { kind: "grant", id, special: { name, description, ...(label !== undefined ? { label } : {}) } };
 }
 export function activation(spec: Ability): Grant { return { ...spec, kind: "activation" }; }
 export function resource(spec: Resource): Grant { return { ...spec, kind: "resource" }; }

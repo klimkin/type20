@@ -3,6 +3,7 @@ import type {
 } from "../adjustment";
 import { reserve, type Thing, type ThingPart } from "./document";
 import { validateIdentity } from "./plan";
+import { isDeepStrictEqual } from "node:util";
 
 const timing: Record<Step, [string, number]> = {
   selectForm: ["First", 50],
@@ -172,8 +173,17 @@ class Context {
   // Classic rejects parenthesized arithmetic inside string concatenations
   // and signed(). Evaluate the number separately before switching to text.
   numericArgument(value: Amount, step: Step) {
-    const expression = this.number(value);
-    if (!expression.startsWith("(")) return expression;
+    let expression = this.number(value);
+    if (typeof value !== "number") {
+      if (value.kind === "quotient") {
+        const numerator = this.numericArgument(value.value, step);
+        expression = `round(${numerator} / ${integer(value.divisor)},0,-1)`;
+      } else if (value.kind === "maximum" || value.kind === "minimum") {
+        const left = this.numericArgument(value.left, step);
+        const right = this.numericArgument(value.right, step);
+        expression = `${value.kind}(${left},${right})`;
+      } else if (!expression.startsWith("(")) return expression;
+    } else return expression;
     const name = "num" + ++this.numbers;
     this.emit(step, `var ${name} as number`);
     this.emit(step, `${name} = ${expression}`);
@@ -425,7 +435,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
   for (const feature of features) {
     if (feature.kind !== "grant" || !feature.special) continue;
     const previous = specials.get(feature.id);
-    if (previous && (previous.name !== feature.special.name || previous.description !== feature.special.description)) {
+    if (previous && !isDeepStrictEqual(previous, feature.special)) {
       throw Error("Conflicting special: " + feature.id);
     }
     specials.set(feature.id, feature.special);
@@ -435,10 +445,18 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
   const children: Thing[] = [];
   if (rule.exclusive && !rule.profiles) throw Error("Exclusive adjustments require profiles");
   catalog(rule, ctx, grants, children, reserved);
-  for (const [id, detail] of specials) {
-    children.push(["thing", { id, compset: "RaceSpec", ...detail },
+  for (const [id, { name, description, label }] of specials) {
+    const scripts: ThingPart[] = [];
+    if (label !== undefined) {
+      // A passive special is already gated by its bootstrap requirement.
+      const passive = new Context([], id);
+      passive.guards.length = 0;
+      passive.action({ kind: "title", label });
+      scripts.push(...passive.evaluations());
+    }
+    children.push(["thing", { id, compset: "RaceSpec", name, description },
       ["tag", { group: "Helper", tag: "ShowSpec" }], ["tag", { group: "SpecType", tag: "Attack" }],
-      ["tag", { group: "Universal", tag: "Universal" }]]);
+      ["tag", { group: "Universal", tag: "Universal" }], ...scripts]);
   }
   for (const effect of rule.effects) ctx.action(effect);
   if (rule.placement === "spell" || rule.placement === "conferred") {

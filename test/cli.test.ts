@@ -6,6 +6,7 @@ import { checks, luck, penalty, spellAdjustment } from "type20/pf1";
 import { build } from "../src/cli";
 import training from "../examples/training";
 import harrowing from "../rules/harrowing";
+import beasts from "../rules/beast-shape";
 
 const legacy = {
   ...harrowing,
@@ -28,6 +29,10 @@ test("the CLI builds both pooled documents and the original row layout remains b
   expect(new TextDecoder().decode(bytes)).toBe(compile(harrowing));
   expect(await Bun.file("output/Type20-Harrowing-DSL.aug").text()).toBe(compile(companion(harrowing)!));
   expect(Bun.SHA256.hash(compile(legacy), "hex")).toBe(originalSha256);
+});
+
+test("the default build replaces the old Beast Shape sample in place", async () => {
+  expect(await Bun.file("output/Type20-Beast-Shape.user").text()).toBe(compile(beasts));
 });
 
 test("the CLI prefixes only the filename and keeps the pair together", async () => {

@@ -67,7 +67,8 @@ test("text inputs and calculated labels stay distinct from sheet mechanics", () 
   const rule = adjustment({ id: "pScout", name: "Scout", inputs: [skill, n, note],
     effects: [situational(skill, label)] });
   expect(compile(rule)).toContain("Against &quot;giants&quot; &amp; allies");
-  expect(compile(rule)).toContain('#situational[field[pChosen].chosen,field[pSource].text & " " & signed(round(field[pAdjust].value / 2,0,-1)),field[name].text]');
+  expect(compile(rule)).toContain("num1 = round(field[pAdjust].value / 2,0,-1)");
+  expect(compile(rule)).toContain('#situational[field[pChosen].chosen,field[pSource].text & " " & signed(num1),field[name].text]');
   expect(() => compile({ ...rule, effects: [title('bad"literal')] })).toThrow("Unsafe");
   expect(() => compile({ ...rule, inputs: [text(), note, text()] })).toThrow("two text");
   expect(() => compile({ ...rule, effects: [title(signed(floorDivide(n, 0)))] })).toThrow("positive");

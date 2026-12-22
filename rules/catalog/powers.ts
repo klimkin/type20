@@ -1,8 +1,9 @@
 import type { PowerNotes } from "type20/pf1";
 
 // Saving throws use the caster's polymorph DC. Do not import the monster's DC.
-const venom = (effect: string, rounds = 6, saves = 1) => ({
-  poison: `Fortitude each round for ${rounds} rounds. ${effect}. Cure with ${saves} successful save(s).`,
+const savesText = { 1: "One save cures.", 2: "Two consecutive saves cure.", anyTwo: "Two saves cure." };
+const venom = (effect: string, rounds = 6, saves: keyof typeof savesText = 1) => ({
+  poison: `Fortitude each round for ${rounds} rounds. ${effect}. ${savesText[saves]}`,
 });
 const breathe = (effect: string) => ({ "breath weapon": effect + " Recharge in 1d4 rounds." });
 
@@ -11,10 +12,10 @@ export const powers: PowerNotes = {
   Aranea: venom("1d3 Str"),
   Compsognathus: venom("1d2 Str", 4),
   Cytillipede: venom("1d3 Dex, dazed and memory lapse"),
-  "Death Worm": { ...venom("1d2 Con", 6, 2), ...breathe("30 ft. line, 8d6 acid. Reflex halves.") },
+  "Death Worm": { ...venom("1d2 Con", 6, "anyTwo"), ...breathe("30 ft. line, 8d6 acid. Reflex halves.") },
   Dimorphodon: venom("1d2 Str", 4),
   "Emperor Cobra": venom("1d3 Con", 6, 2),
-  "Giant Octopus": venom("1d3 Str", 6, 2),
+  "Giant Octopus": venom("1d3 Str", 6, "anyTwo"),
   "Giant Toad": venom("1d2 Wis on skin contact", 4),
   "Juvenile Seps": venom("1d4 acid and 1d2 Con", 10, 2),
   Megalania: venom("1d4 Dex", 6, 2),

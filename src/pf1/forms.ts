@@ -1,4 +1,7 @@
-import { add, equal, forEach, minus, set, when, where, type Action, type Feature, type Profile, type Stat } from "../adjustment";
+import {
+  add, equal, floorDivide, forEach, join, minus, set, signed, special, times, when, where,
+  type Action, type Feature, type Profile, type Stat,
+} from "../adjustment";
 import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
 
@@ -20,7 +23,7 @@ const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", 
 
 export type CreatureForm = Readonly<{
   id: string; name: string; help?: string; size: Size;
-  speed: number; reach?: number; attackTag?: string;
+  speed: number; reach?: number; polymorph?: boolean;
   movement?: Partial<Record<keyof typeof movement, number>>;
   maneuver?: Maneuver;
   ranges?: Partial<Record<keyof typeof ranges, number>>;
@@ -35,6 +38,14 @@ export type CreatureForm = Readonly<{
 
 function physical(id: string, field: string): Stat {
   return { kind: "stat", target: { kind: "fixed", type: "physical", id }, field, step: "form" };
+}
+
+// Native trample derives DC from racial HD. In a polymorph the caster uses
+// the spell DC, but damage still changes whenever their Strength changes.
+export function spellTrample(id: string, damage: NaturalAttack["damage"]): Feature {
+  const str = physical("aSTR", "aModBonus");
+  return special(id, "Trample", "Move over smaller creatures. Reflex against the spell DC halves damage.",
+    join("Trample (", damage, signed(floorDivide(times(str, 3), 2)), ", spell DC)"));
 }
 
 export function creatureForm(form: CreatureForm): Profile {
@@ -75,6 +86,10 @@ export function creatureForm(form: CreatureForm): Profile {
     }
   }
   for (const attack of form.attacks ?? []) {
+    if (attack.kind === "trample" && form.polymorph) {
+      grants.push(spellTrample(form.id + "T", attack.damage));
+      continue;
+    }
     const count = attack.count ?? 1;
     if (!Number.isSafeInteger(count) || count < 1) throw Error("Invalid natural attack count");
     // On a two-handed race Classic caps each claw pick at two attacks.
@@ -82,7 +97,7 @@ export function creatureForm(form: CreatureForm): Profile {
     for (let remaining = count; remaining > 0; remaining -= group) {
       grants.push({ kind: "grant", id: attacks[attack.kind],
         properties: { Value: String(Math.min(group, remaining)), wMain: dice[attack.damage],
-          ...(form.attackTag ? { Custom: form.attackTag } : {}) } });
+          ...(form.polymorph ? { Custom: polymorphGroup } : {}) } });
     }
   }
   return { id: form.id, name: form.name, ...(form.help ? { help: form.help } : {}), effects, grants };
