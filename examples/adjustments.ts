@@ -3,6 +3,7 @@ import {
   abilityDC, add, adjustment, choose, counter, criticalRange, damageType, hero, weaponBonus,
   above, forEach, knowledge, skillBonus, when, where,
   extraDamage, join, nameOf, rapidShot, text, title,
+  activation, favoredEnemy, senses, signed,
 } from "type20/pf1";
 
 const weapon = choose(hero.weapons);
@@ -56,4 +57,21 @@ export const volley = adjustment({
   effects: [rapidShot(weapon)],
 });
 
-export default [weaponAdjustment, classDC, critical, slashing, study, elemental, volley];
+const enemy = text("Enemy");
+const bonus = counter({ min: 2, max: 8 });
+export const ranger = adjustment({
+  id: "pT20Enemy", name: "Favored Enemy", placement: "conferred",
+  help: "Enter the enemy in Source. Activate only against that enemy and set the bonus on In-Play.",
+  inputs: [enemy],
+  grants: [activation({
+    id: "aT20Enemy", name: "Favored Enemy", amount: bonus,
+    effects: [...favoredEnemy(bonus), title(join("Against ", enemy, " ", signed(bonus)))],
+  })],
+});
+
+export const nightSight = adjustment({
+  id: "pT20Night", name: "Low-Light Vision", category: "Race",
+  grants: [senses.lowLight],
+});
+
+export default [weaponAdjustment, classDC, critical, slashing, study, elemental, volley, ranger, nightSight];

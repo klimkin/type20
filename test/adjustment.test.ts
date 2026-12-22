@@ -5,7 +5,8 @@ import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, multiply, se
 import examples, { critical, slashing, weaponAdjustment } from "../examples/adjustments";
 import training from "../examples/training";
 import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
-import { study, volley, elemental } from "../examples/adjustments";
+import { study, volley, elemental, ranger, nightSight } from "../examples/adjustments";
+import { activation, initiativeBonus, resource } from "type20/pf1";
 import { floorDivide, join, signed, situational, text, title } from "type20/pf1";
 
 test("selected equipment and class DCs use independent guarded schedules", () => {
@@ -17,6 +18,33 @@ test("selected equipment and class DCs use independent guarded schedules", () =>
   expect(xml).toContain('phase="Final" priority="20000"');
   expect(xml).toContain("field[pChosen].chosen.field[abDC].value += field[pAdjust].value");
   expect(() => compile([...examples, weaponAdjustment])).toThrow("Duplicate thing");
+});
+
+test("conditional grants share the parent toggle and bind activation inputs locally", () => {
+  expect(compile(nightSight)).toContain('<bootstrap thing="raLowLight">');
+  expect(compile(nightSight)).toContain("fieldval:pIsOn <> 0");
+  const xml = compile(ranger);
+  expect(xml).toContain('field="actUserMin" value="2"');
+  expect(xml).toContain('field="actUserMax" value="8"');
+  expect(xml).toContain("root.field[pSource].text");
+  expect(xml).toContain("hero.child[Attack].field[Bonus].value += field[actUser].value");
+  expect(xml).toContain('phase="PreAttr"');
+  expect(() => compile([ranger, { ...ranger, id: "pOther" }])).toThrow("Duplicate thing");
+});
+
+test("another ability can use an Adjust counter alongside a native daily resource", () => {
+  const amount = counter({ min: 1, max: 3 });
+  const focus = (daily: number) => adjustment({
+    id: "pFocus", name: "Focus", inputs: [amount], grants: [
+      activation({ id: "aFocus", name: "Focus", effects: [add(initiativeBonus, amount)] }),
+      resource({ id: "tFocus", name: "Focus uses", daily }),
+    ],
+  });
+  expect(compile(focus(3))).toContain("hero.child[Initiative].field[Bonus].value += root.field[pAdjust].value");
+  expect(compile(focus(3))).toContain('field="trkMax" value="3"');
+  expect(compile(focus(3))).toContain('group="Usage" tag="Day"');
+  expect(() => compile(focus(0))).toThrow("positive daily");
+  expect(() => compile(adjustment({ id: "pVoid", name: "Empty" }))).toThrow("Empty adjustment");
 });
 
 test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", async () => {

@@ -1,5 +1,5 @@
 import type {
-  Action, Adjustment, Amount, Collection, Control, Filter, Label, PickRef, Predicate, Stat, Step,
+  Action, Adjustment, Amount, Collection, Control, Filter, Grant, Label, PickRef, Predicate, Stat, Step,
 } from "../adjustment";
 import type { Thing, ThingPart } from "./document";
 import { validateIdentity } from "./plan";
@@ -7,6 +7,7 @@ import { validateIdentity } from "./plan";
 const timing: Record<Step, [string, number]> = {
   equipment: ["First", 20000],
   checks: ["PreLevel", 10000],
+  damage: ["PreAttr", 10000],
   difficulty: ["Final", 20000],
   enhancement: ["First", 10000],
   critical: ["Final", 50000],
@@ -37,13 +38,22 @@ function query(from: Collection) {
 class Context {
   readonly fields: ThingPart[] = [];
   readonly tags: ThingPart[] = [];
-  readonly guards: string[] = ["doneif (field[pIsOn].value = 0)"];
+  readonly guards: string[];
   readonly bindings = new Map<Control, string>();
   scripts = new Map<Step, string[]>();
   member: PickRef | undefined;
   private sequences = 0;
 
-  constructor(inputs: readonly Control[], id: string) {
+  constructor(inputs: readonly Control[], id: string, parent?: Context) {
+    if (parent) {
+      this.guards = ["doneif (field[abilActive].value = 0)", "doneif (root.field[pIsOn].value = 0)"];
+      for (const [input, field] of parent.bindings) {
+        this.bindings.set(input, "root." + field);
+        if (input.kind === "choice") this.guards.push(selectionGuard("root." + field));
+      }
+      return;
+    }
+    this.guards = ["doneif (field[pIsOn].value = 0)"];
     let menus = 0;
     let texts = 0;
     let hasCounter = false;
@@ -68,7 +78,7 @@ class Context {
         } else {
           this.tags.push(["tag", { group, tag: identifier(input.from.menu) }]);
         }
-        this.guards.push(`doneif (${field}.ischosen = 0)`);
+        this.guards.push(selectionGuard(field + ".chosen"));
         this.bindings.set(input, field + ".chosen");
       } else {
         if (hasCounter) throw Error("Only one adjustment counter is available");
@@ -81,6 +91,29 @@ class Context {
       }
     }
     if (!hasCounter) this.tags.push(["tag", { group: "Helper", tag: "NoIncr" }]);
+  }
+
+  // Child abilities share the parent's controls. Only their activation and optional
+  // In-Play counter belong to the child itself.
+  ability(grant: Extract<Grant, { kind: "activation" }>): Thing {
+    if (!grant.effects.length) throw Error("Empty activation");
+    const child = new Context([], grant.id, this);
+    child.fields.push(["fieldval", { field: "actName", value: grant.name }]);
+    child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }],
+      ["tag", { group: "Helper", tag: "SpecUp" }], ["tag", { group: "User", tag: "Activation" }]);
+    if (grant.amount) {
+      const n = grant.amount;
+      if (child.bindings.has(n)) throw Error("Counter already owned by parent");
+      if (n.initial < n.min || n.initial > n.max) throw Error("Invalid activation range");
+      child.fields.push(["fieldval", { field: "actUserMin", value: integer(n.min) }],
+        ["fieldval", { field: "actUserMax", value: integer(n.max) }],
+        ["fieldval", { field: "actUser", value: integer(n.initial) }]);
+      child.tags.push(["tag", { group: "Helper", tag: "UserAdjust" }]);
+      child.bindings.set(n, "field[actUser].value");
+    }
+    for (const effect of grant.effects) child.action(effect);
+    return ["thing", { id: grant.id, name: grant.name, compset: "Ability" },
+      ...child.fields, ...child.tags, ...child.evaluations()];
   }
 
   binding(input: Control) {
@@ -218,6 +251,8 @@ class Context {
         }
         return this.emit(effect.step, `perform ${pick}.${op}str["${group}." & ${this.number(effect.tag)}]`);
       }
+      case "skillBonus":
+        return this.emit("checks", `#skillbonus[${identifier(effect.id)}] += ${this.number(effect.amount)}`);
       case "bonus":
         return this.emit(effect.step,
           `#applybonus[${identifier(effect.field)},${this.pick(effect.target)},${this.number(effect.amount)}]`);
@@ -241,9 +276,13 @@ class Context {
   }
 }
 
+function selectionGuard(path: string) {
+  return `doneif (${path.replace(/\.chosen$/, ".ischosen")} = 0)`;
+}
+
 export function adjustmentEntries(rule: Adjustment): Thing[] {
   validateIdentity(rule);
-  if (!rule.effects.length) throw Error("Empty adjustment");
+  if (!rule.effects.length && !rule.grants.length) throw Error("Empty adjustment");
   const ctx = new Context(rule.inputs ?? [], rule.id);
   for (const effect of rule.effects) ctx.action(effect);
   if (rule.placement === "spell" || rule.placement === "conferred") {
@@ -251,7 +290,20 @@ export function adjustmentEntries(rule: Adjustment): Thing[] {
   }
   const category = rule.category ?? (rule.placement === "spell" ? "Spell" : undefined);
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
+  const grants: ThingPart[] = [];
+  const children: Thing[] = [];
+  for (const grant of rule.grants) {
+    grants.push(["bootstrap", { thing: identifier(grant.id) },
+      ["containerreq", { phase: "First", priority: 500 }, "fieldval:pIsOn <> 0"]]);
+    if (grant.kind === "activation") children.push(ctx.ability(grant));
+    if (grant.kind === "resource") {
+      if (grant.daily <= 0) throw Error("Expected positive daily uses");
+      children.push(["thing", { id: grant.id, name: grant.name, compset: "Tracker" },
+        ["fieldval", { field: "trkMax", value: integer(grant.daily) }],
+        ["tag", { group: "Usage", tag: "Day" }], ["tag", { group: "User", tag: "Tracker" }]]);
+    }
+  }
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,
-  }, ...ctx.fields, ...ctx.tags, ...ctx.evaluations()]];
+  }, ...ctx.fields, ...ctx.tags, ...grants, ...ctx.evaluations()], ...children];
 }

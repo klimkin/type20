@@ -19,6 +19,8 @@ def expression(expr):
     expr = re.sub(r"portal\[(\w+)\]\.(visible|left|top|width)", r"ui_\1_\2", expr)
     expr = re.sub(r"root\.gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(text|value)", r"parent['\1']['\2']", expr)
     expr = re.sub(r"gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(text|value)", r"f['\1']['\2']", expr)
+    expr = re.sub(r"hero\.child\[(\w+)\]\.field\[(Bonus|tDamBonus)\]\.value", r"f['sheet']['\1']", expr)
+    expr = re.sub(r"#skillbonus\[(\w+)\]", r"f['sheet']['\1']", expr)
     expr = expr.replace("field[pChosen].ischosen", "length(f['pChosen'])")
     expr = expr.replace("field[pChosen].chosen.idstring", "f['pChosen']")
     expr = expr.replace("field[pModeTable].arraytext", "f['pModeTable']")
@@ -152,6 +154,13 @@ if sys.argv[1:2] == ["--adjustments"]:
     assert bow["livename"] == "Bow"
     apply("pT20Volley", fields, {"fRapidShot"})
     assert bow["livename"] == "Bow [RS +10/+10/+5/+0H]"
+    for enabled, active in [(0, 1), (1, 0), (1, 1)]:
+        stats = dict.fromkeys(["Attack", "Damage", "skBluff", "AllKnow", "skPercep", "skSenseMot", "skSurvival"], 0)
+        child = dict(abilActive=active, actUser=4, sheet=stats)
+        apply("aT20Enemy", child, parent=dict(pIsOn=enabled, pSource="Giants"))
+        assert set(stats.values()) == {4 if enabled and active else 0}
+        if active and enabled:
+            assert child["livename"] == "Against Giants +4"
     sys.exit(0)
 
 

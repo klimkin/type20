@@ -1,11 +1,29 @@
 import {
-  annotate, join, minus, sequence, signed, when,
+  add, annotate, grant, join, minus, sequence, signed, when,
   type Action, type Amount, type Label, type PickRef, type Stat,
 } from "../adjustment";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
 export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
 export const knowledge = { type: "skill", group: "Helper", tag: "SkCatKnow" } as const;
+export const senses = {
+  lowLight: grant("raLowLight"),
+  scent: grant("xScent"),
+};
+
+function fixed(type: string, id: string, field: string, step: Stat["step"]): Stat {
+  return { kind: "stat", target: { kind: "fixed", type, id }, field, step };
+}
+export const attackBonus = fixed("attack", "Attack", "Bonus", "checks");
+export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
+export const initiativeBonus = fixed("initiative", "Initiative", "Bonus", "checks");
+
+export function favoredEnemy(amount: Amount): Action[] {
+  const skills = ["skBluff", "AllKnow", "skPercep", "skSenseMot", "skSurvival"];
+  return [add(attackBonus, amount), add(damageBonus, amount),
+    ...skills.map((id): Action => ({ kind: "skillBonus", id, amount }))];
+}
+
 export const hero = {
   weapons: { type: "weapon", component: "BaseWep", menu: "YourWep" },
   armor: { type: "armor", component: "BaseArmor", menu: "YourArmor" },

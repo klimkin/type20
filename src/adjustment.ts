@@ -22,7 +22,7 @@ export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(
 }
 
 export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
-  | "presentation" | "damageNote" | "situational";
+  | "presentation" | "damageNote" | "situational" | "damage";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
@@ -77,6 +77,7 @@ export const annotate = (target: PickRef, label: Label): Action => ({ kind: "ann
 
 export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "title"; label: Label }>
+  | Readonly<{ kind: "skillBonus"; id: string; amount: Amount }>
   | Readonly<{ kind: "annotate" | "damageNote" | "situational"; target: PickRef; label: Label }>
   | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>
   | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>
@@ -90,6 +91,22 @@ export function add(stat: Stat, amount: Amount): Action {
   return { kind: "add", stat, amount };
 }
 
+type Ability = Readonly<{
+  id: string;
+  name: string;
+  amount?: Counter;
+  effects: readonly Action[];
+}>;
+type Resource = Readonly<{ id: string; name: string; daily: number }>;
+export type Grant =
+  | Readonly<{ kind: "grant"; id: string }>
+  | (Ability & { readonly kind: "activation" })
+  | (Resource & { readonly kind: "resource" });
+
+export function grant(id: string): Grant { return { kind: "grant", id }; }
+export function activation(spec: Ability): Grant { return { ...spec, kind: "activation" }; }
+export function resource(spec: Resource): Grant { return { ...spec, kind: "resource" }; }
+
 type Spec = Readonly<{
   id: string;
   name: string;
@@ -97,9 +114,10 @@ type Spec = Readonly<{
   placement?: "other" | "spell" | "conferred";
   category?: string;
   inputs?: readonly Control[];
-  effects: readonly Action[];
+  effects?: readonly Action[];
+  grants?: readonly Grant[];
 }>;
-export function adjustment({ name, ...spec }: Spec) {
-  return { ...spec, kind: "adjustment" as const, source: { name } };
+export function adjustment({ name, effects = [], grants = [], ...spec }: Spec) {
+  return { ...spec, effects, grants, kind: "adjustment" as const, source: { name } };
 }
 export type Adjustment = ReturnType<typeof adjustment>;
