@@ -3,13 +3,14 @@ import {
   type Action, type Amount, type Label, type PickRef, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
+import { components, records } from "./components";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
 export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
 export const knowledge = { type: "skill", group: "Helper", tag: "SkCatKnow" } as const;
 export const senses = {
-  lowLight: grant("raLowLight"),
-  scent: grant("xScent"),
+  lowLight: grant(records.lowLight),
+  scent: grant(records.scent),
 };
 
 function fixed(type: string, id: string, field: string, step: Stat["step"]): Stat {
@@ -20,7 +21,7 @@ export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
 export const initiativeBonus = fixed("initiative", "Initiative", "Bonus", "checks");
 
 const skills = {
-  bluff: "skBluff", knowledge: "AllKnow", perception: "skPercep", senseMotive: "skSenseMot", survival: "skSurvival",
+  bluff: "skBluff", knowledge: "AllKnow", perception: records.perception.id, senseMotive: "skSenseMot", survival: records.survival.id,
 };
 export function boostSkills(amount: Amount, ...targets: (keyof typeof skills)[]): Action[] {
   return targets.map(key => ({ kind: "skillBonus", id: skills[key], amount }));
@@ -32,10 +33,10 @@ export const categories = {
 
 export const hero = {
   naturalAttacks,
-  weapons: { type: "weapon", component: "BaseWep", menu: "YourWep" },
-  armor: { type: "armor", component: "BaseArmor", menu: "YourArmor" },
-  skills: { type: "skill", component: "BaseSkill", menu: "Skill" },
-  classAbilities: { type: "ability", component: "Ability", menu: "ClassAbil" },
+  weapons: { ...components.weapons, menu: "YourWep" },
+  armor: { ...components.armor, menu: "YourArmor" },
+  skills: { ...components.skills, menu: "Skill" },
+  classAbilities: { ...components.abilities, menu: "ClassAbil" },
 } as const;
 
 export const weaponBonus = (target: PickRef<"weapon">): Stat =>

@@ -1,96 +1,56 @@
-# Beast Shape
+# Beast Shape I–IV
 
-This page describes the catalog rule. The separate [native PolyForm probe](poly-form.md) uses the installed Pathfinder race picker and spell procedures.
+[The rule](../rules/beast-shape.ts) adds four spell adjustments to Hero Lab
+Classic for Pathfinder 1e. Each uses Pathfinder's own [PolyForm editor](poly-form.md)
+and native Beast Shape procedures. Your loaded game data and enabled sources
+determine the menu. Type20 reads no stock files, portfolios or generated reports.
 
-## Use it in Hero Lab Classic
+## Install and use
 
-Run `bun run install --rule rules/beast-shape.ts` from the project root to install
-just this rule. The default `bun run build` also generates
-`output/Type20-Beast-Shape.user`. All four adjustments share that file. It replaces
-the earlier sample and keeps its saved choices. No companion `.aug` is required.
+1. Save the current portfolio. Run `bun run install --rule rules/beast-shape.ts`
+   from the project root. All four ranks share `Type20-Beast-Shape.user`.
+   The native editor needs no Type20 companion file.
+2. Reload Pathfinder with **Ctrl+R**. Disable other polymorph effects.
+3. In **Adjust → Spell Adjustments**, search for **Type20 Beast Shape** and choose
+   I, II, III or IV. The Type20 prefix distinguishes these entries from Pathfinder's
+   built-in adjustments and the optional PolyForm probes.
+4. Choose **New Form** in the wrench. Review retained abilities, equipment and
+   the special ability DC. Greyed abilities are unavailable at that rank.
+5. Enable the adjustment. **?** shows the selected form and the permitted natural
+   attacks with their base dice. Use the Armory for modified damage. Check the
+   combat conditions before using a special attack such as rake.
+6. Uncheck the adjustment to revert. The wrench keeps the choice for later.
 
-1. Save the portfolio before reloading Pathfinder with **Ctrl+R**.
-2. Under **Adjust → Spell Adjustments**, add **Beast Shape I**, **II**, **III** or **IV**.
-   Each tier can be added once. Use the menu on the adjustment to choose the form.
-3. Turn off other polymorphs, then check the adjustment. The four Type20 adjustments
-   share an exclusion group. If several are checked, only one applies. Other packages
-   may handle their own polymorphs separately.
-4. Inspect attacks on **Weapons** and read granted powers on **Special**. Switch the
-   menu to change forms. Uncheck the adjustment when the spell ends.
+## Moving an existing portfolio to native forms
 
-| Spell | Animals | Magical beasts | Menu choices |
-| --- | --- | --- | ---: |
-| I | Small to Medium | None | 50 |
-| II | Tiny to Large | None | 128 |
-| III | Diminutive to Huge | Small to Medium | 199 |
-| IV | Diminutive to Huge | Tiny to Large | 263 |
+**Before installing**, note the old choices, switch the adjustments off and
+save a backup. The filename and adjustment IDs `pT20Beast1` through
+`pT20Beast4` are unchanged. The former `t20B…` menu selections cannot
+populate the native editor. On first load Classic can report both new child
+objects and missing menu selections. The existing adjustment rows remain.
 
-The menus are cumulative. Spell level also controls what a form grants. For example,
-Leopard gains pounce at II and rake at III. Eagle flies 30 feet at I and 80 feet at III.
-See the [spell text](https://legacy.aonprd.com/coreRuleBook/spells/beastShape.html)
-and the [tier definitions](../rules/beast-shape.ts).
+Reselect each form in its wrench, review the resulting stats and save as a
+new portfolio. Reload that copy to check the choices. If a form is missing,
+check enabled sources and the native rank's eligibility. The old catalog
+and its special power notes have been removed.
 
-## What to track at the table
+## Live verification
 
-The adjustment applies physical modifiers, size, base movement, reach, natural armor,
-Disguise, natural attacks and eligible senses, defenses and powers. It hides ordinary
-weapon attacks and suppresses ordinary armor and shield benefits. Wild armor retains
-its benefits. Equipment remains in inventory.
+On a disposable human in Classic 8.9h with Pathfinder 14.19, all four
+production rows survived conversion. Each rank was enabled separately.
 
-- Track duration (1 minute per caster level), recharge times and uses. Use the
-  caster's spell DC for granted powers. Resolve conditions such as hitting with both
-  claws for rend at the table. See the [power notes](../rules/catalog/powers.ts).
-- Check unusual attack reach, spell components, item activation and abilities tied
-  to the original body. Classic can retain racial senses and movement or apply class
-  modifiers. On a barbarian, Fast Movement added 10 feet even to Shark and Giant
-  Squid. These forms have zero base land speed. Ignore the extra land speed.
-- Classic can still print an armored speed alongside the normal speed for Bat and
-  Toad even when the chain shirt's AC bonus is suppressed.
+| Rank | Form | Observed result |
+| --- | --- | --- |
+| I | Cat, Leopard | +2 Strength, +2 natural armor, one bite and two claws. Grab and pounce greyed out. |
+| II | Cat, Leopard | Grab and pounce enabled. The bite showed grab and the Armory had no rake. |
+| III | Cat, Leopard | The info panel showed bite ×1 (1d6), claws ×2 (1d3) and rake ×2 (1d3). The Armory included the rakes. |
+| IV | Ankheg | Large, Strength 16, Dexterity 8, Constitution 12, 22 HP and a 2d6 bite with grab. Burrowing available, Spit Acid unavailable. |
 
-## Verify a change
+After saving a copy and reloading with IV active, all four native selections
+remained. Disabling IV restored Medium size, 10 in each physical score,
+20 HP and AC 14. A second reload with all ranks off preserved the selections.
+These checks sample two creatures. They do not certify every source or ability.
 
-Run `bun run test`. The [Beast Shape tests](../test/beast-shape.test.ts) cover the
-tier menus and compare the generated grants, counts and dice with each of the 640
-tier and form combinations. This checks the compiler against the catalog. Check
-source data separately using the references below.
-
-For a live regression check, use a disposable human with physical scores of 10,
-a chain shirt, a longbow and a longsword. Record the original AC and attacks.
-
-1. Compare Leopard and Eagle across the tiers above. Check that prior powers disappear.
-2. Switch Dire Tiger to Flying Fox at II. Expect Tiny size, 60-foot flight with
-   average maneuverability and no tiger attacks or pounce.
-3. At III choose Triceratops. Check 15-foot reach and trample for 1d8+4 with
-   the spell DC. At IV choose Winter Wolf and check cold resistance 20,
-   vulnerability to fire and the breath weapon.
-4. Disable the spell. Check the original AC, size, equipment and attacks.
-
-The live run used Hero Lab Classic 8.9h with Pathfinder 14.19. It covered 32 saved
-cases plus the Flying Fox switch, sampling all six books and all four spell tiers.
-
-## Catalog scope
-
-[The catalog](../rules/catalog/bestiary.ts) contains **263** individual animal and magical beast statblocks.
-The counts by Bestiary are 84, 43, 49, 29, 43 and 15. To audit them, intersect the
-[monster index](https://aonprd.com/Monsters.aspx?Letter=All) with the monster links for
-[Bestiary](https://aonprd.com/SourceDisplay.aspx?FixedSource=Pathfinder%20RPG%20Bestiary),
-[2](https://aonprd.com/SourceDisplay.aspx?FixedSource=Bestiary%202),
-[3](https://aonprd.com/SourceDisplay.aspx?FixedSource=Bestiary%203),
-[4](https://aonprd.com/SourceDisplay.aspx?FixedSource=Bestiary%204),
-[5](https://aonprd.com/SourceDisplay.aspx?FixedSource=Bestiary%205) and
-[6](https://aonprd.com/SourceDisplay.aspx?FixedSource=Bestiary%206).
-For each entry, look up `sourceName` or `name` in the monster index. For example,
-[Dire Tiger](https://aonprd.com/MonsterDisplay.aspx?ItemName=Dire%20Tiger%20%28Smilodon%29)
-uses the full name including its prehistoric alias. The [PF1 statblock dataset](https://github.com/johannes-z/pathfinder1-statblocks/tree/a2ed8d04846d61c03e53ea5a90a11c14e258167a/assets)
-provided a second reference for the first four books.
-
-Apply the [spell's type and size limits](https://legacy.aonprd.com/coreRuleBook/spells/beastShape.html)
-to each base statblock. Follow the [polymorph rules](https://aonprd.com/Rules.aspx?ID=222)
-for templates, advanced forms and unique individuals such as Bokrug. This catalog
-interprets one creature as an individual, excluding swarms. It includes published
-juvenile statblocks such as Juvenile Seps. Descriptive variants without their own
-statblock and alternate names are not separate choices.
-
-Each key identifies a saved selection. Keep it when correcting an entry or changing
-its display name. Base damage omits the monster's ability modifiers. Conditional
-attacks such as rake and rend carry their own dice and require a qualifying spell.
+Run `bun run test` to check the four IDs, procedure calls, permission sources,
+scoped queries and absence of generated creature records. Only the live
+game can evaluate the installed procedures.

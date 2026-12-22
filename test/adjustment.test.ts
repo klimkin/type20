@@ -33,7 +33,10 @@ test("conditional grants share the parent toggle and bind activation inputs loca
   expect(xml).toContain("root.field[pSource].text");
   expect(xml).toContain("hero.child[Attack].field[Bonus].value += field[actUser].value");
   expect(xml).toContain('phase="PreAttr"');
-  expect(() => compile([ranger, { ...ranger, id: "pOther" }])).toThrow("Duplicate thing");
+  const shared = compile([ranger, { ...ranger, id: "pOther" }]);
+  expect(shared.match(/<thing id="aT20Enemy"/g)).toHaveLength(1);
+  expect(shared.match(/<bootstrap thing="aT20Enemy"/g)).toHaveLength(2);
+  expect(() => compile([ranger, ranger])).toThrow("Duplicate thing");
 });
 
 test("another ability can use an Adjust counter alongside a native daily resource", () => {

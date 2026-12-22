@@ -3,8 +3,12 @@ export type Minion = Readonly<{
   id: string;
   race?: string | Readonly<{ input: DefinitionChoice; directSpeeds: readonly string[] }>;
 }>;
-export type Collection<K extends string = string> = Readonly<{
-  type: K; component: string; menu?: string; filters?: readonly Filter<K>[]; minion?: Minion; polyForm?: PolyForm;
+export type Component<K extends string = string> = Readonly<{ type: K; component: string }>;
+export function component<K extends string>(type: K, id: string): Component<K> {
+  return { type, component: id };
+}
+export type Collection<K extends string = string> = Component<K> & Readonly<{
+  menu?: string; filters?: readonly Filter<K>[]; minion?: Minion; gizmo?: Gizmo;
 }>;
 export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
 export type Filter<K extends string = string> = Readonly<{ type: K; group: string; tag: string; exclude?: boolean }>;
@@ -20,26 +24,56 @@ type DefinitionFilter = Readonly<{
   groups?: Readonly<Record<string, readonly string[]>>;
   exclude?: readonly Readonly<{ group: string; tag: string }>[];
 }>;
-export type DefinitionChoice = Readonly<{ kind: "definitionChoice"; component: string }> & DefinitionFilter;
-export function chooseDefinition(component: string, filter: DefinitionFilter = {}): DefinitionChoice {
-  return { kind: "definitionChoice", component, ...filter };
+export type DefinitionChoice<K extends string = string> =
+  Readonly<{ kind: "definitionChoice"; component: string; recordType: K }> & DefinitionFilter;
+export function chooseDefinition<K extends string>(source: Component<K>, filter?: DefinitionFilter): DefinitionChoice<K>;
+export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
+export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {
+  const { component, type } = typeof source === "string" ? { component: source, type: source } : source;
+  return { kind: "definitionChoice", component, recordType: type, ...filter };
 }
 export const definitionCount = (query: DefinitionChoice): Label => ({ kind: "definitionCount", query });
 export type Control = Choice | DefinitionChoice | Counter | TextInput;
 
 // Definitions are read-only. Looking one up never adds a pick to the hero.
 type Bootstrap = Readonly<{ kind: "bootstrap" }>;
-export type DefinitionRef = DefinitionChoice | Readonly<{ kind: "definition"; id: string; component: string }>;
+export type DefinitionRef<K extends string = string> = DefinitionChoice<K> | NativeRecord<K>;
 export type ThingRef = Bootstrap | DefinitionRef;
-export const definition = (id: string, component: string): DefinitionRef => ({ kind: "definition", id, component });
+export type NativeRecord<K extends string = string> =
+  Readonly<{ kind: "definition"; id: string; recordType: K; component: string }>;
+export const definition = (id: string, componentId: string) => record(component(componentId, componentId), id);
+export function record<K extends string>(source: Component<K>, id: string): NativeRecord<K> {
+  return { kind: "definition", recordType: source.type, component: source.component, id };
+}
+export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {
+  return { kind: "fixed", type: ref.recordType, id: ref.id };
+}
+export const hasRecord = (ref: NativeRecord): Predicate => ({ kind: "exists", id: ref.id });
+
+export type Gizmo = Readonly<{ entity: string; contents: readonly NativeRecord[] }>;
+export function gizmo(entity: string, ...contents: NativeRecord[]): Gizmo {
+  return { entity, contents };
+}
+export function inGizmo<K extends string>(owner: Gizmo, source: Component<K>): Collection<K> {
+  return { type: source.type, component: source.component, gizmo: owner };
+}
+export type Procedure = Readonly<{ kind: "procedure"; id: string }>;
+export const procedure = (id: string): Procedure => ({ kind: "procedure", id });
+export const call = (procedure: Procedure, step: Step): Action => ({ kind: "call", procedure, step });
 export const definitionValue = (target: ThingRef, field: string): Amount => ({ kind: "definitionValue", target, field });
-export const hasBootstrap = (target: ThingRef, id: string): Predicate => ({ kind: "hasBootstrap", target, id });
-export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], component?: string): Action => {
+export const hasBootstrap = (target: ThingRef, ref: string | NativeRecord): Predicate =>
+  ({ kind: "hasBootstrap", target, id: typeof ref === "string" ? ref : ref.id });
+export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], source?: string | Component): Action => {
   const item: Bootstrap = { kind: "bootstrap" };
+  const component = typeof source === "string" ? source : source?.component;
   return { kind: "eachBootstrap", target, item, effects: apply(item), ...(component === undefined ? {} : { component }) };
 };
 export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
-export const definitionIs = (target: ThingRef, id: string): Predicate => ({ kind: "definitionIs", target, id });
+export function definitionIs<K extends string>(target: DefinitionRef<K>, ref: NativeRecord<NoInfer<K>>): Predicate;
+export function definitionIs(target: ThingRef, id: string): Predicate;
+export function definitionIs(target: ThingRef, ref: string | NativeRecord): Predicate {
+  return { kind: "definitionIs", target, id: typeof ref === "string" ? ref : ref.id };
+}
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
 export const tagNames = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagNames", target, group });
 export const tagMax = (target: PickRef | ThingRef, group: string): Amount => ({ kind: "tagMax", target, group });
@@ -126,6 +160,7 @@ export const title = (label: Label): Action => ({ kind: "title", label });
 export const annotate = (target: PickRef, label: Label): Action => ({ kind: "annotate", target, label });
 
 export type Action = NumericAction | PropertyAction
+  | Readonly<{ kind: "call"; procedure: Procedure; step: Step }>
   | Readonly<{ kind: "appendDescription"; label: Label }>
   | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; component?: string; effects: readonly Action[] }>
   | Readonly<{ kind: "title"; label: Label }>
@@ -144,28 +179,35 @@ export function add(stat: Stat, amount: Amount): Action {
   return { kind: "add", stat, amount };
 }
 
-type Ability = Readonly<{
+export type Prerequisite = Readonly<{ message: string; test: Predicate }>;
+export const prerequisite = (message: string, test: Predicate): Prerequisite => ({ message, test });
+type Reusable = Readonly<{
   id: string;
   name: string;
-  amount?: Counter;
-  effects: readonly Action[];
+  help?: string;
+  prerequisites?: readonly Prerequisite[];
 }>;
-type Resource = Readonly<{ id: string; name: string; daily: number }>;
+export type Ability = Reusable & Readonly<{ effects: readonly Action[] }>;
+export type Resource = Reusable & Readonly<{ daily: number }>;
 export type Feature = Readonly<{
   kind: "grant"; id: string; properties?: Readonly<Record<string, string>>;
   special?: Readonly<{ name: string; description: string; label?: Label }>;
 }>;
 export type Grant =
   | Feature
-  | (Ability & { readonly kind: "activation" })
+  | (Ability & { readonly kind: "ability" })
+  | (Ability & { readonly kind: "activation"; readonly amount?: Counter })
   | (Resource & { readonly kind: "resource" });
 
-export function grant(id: string): Feature { return { kind: "grant", id }; }
+export function grant(target: string | NativeRecord): Feature {
+  return { kind: "grant", id: typeof target === "string" ? target : target.id };
+}
 export function special(id: string, name: string, description: string, label?: Label): Feature {
   return { kind: "grant", id, special: { name, description, ...(label !== undefined ? { label } : {}) } };
 }
-export function activation(spec: Ability): Grant { return { ...spec, kind: "activation" }; }
-export function resource(spec: Resource): Grant { return { ...spec, kind: "resource" }; }
+export function ability(spec: Ability) { return { ...spec, kind: "ability" } as const; }
+export function activation(spec: Ability & { amount?: Counter }) { return { ...spec, kind: "activation" } as const; }
+export function resource(spec: Resource) { return { ...spec, kind: "resource" } as const; }
 
 export type Profile = Readonly<{
   id: string; name: string; help?: string;
@@ -175,8 +217,9 @@ export type Profile = Readonly<{
 
 // A native polymorph delegates eligibility, ability limits and bonuses to Pathfinder.
 export type PolyForm = Readonly<{
-  source: string;
-  procedures: readonly [string, string, string];
+  source: NativeRecord<"adjustment">;
+  gizmo: Gizmo;
+  procedures: Readonly<{ abilities: Procedure; modifiers: Procedure; eligibility: Procedure }>;
   duration: string;
 }>;
 
@@ -188,6 +231,8 @@ type Spec = Readonly<{
   category?: string;
   minion?: Minion;
   polyForm?: PolyForm;
+  gizmo?: Gizmo;
+  prerequisites?: readonly Prerequisite[];
   inputs?: readonly Control[];
   effects?: readonly Action[];
   grants?: readonly Grant[];

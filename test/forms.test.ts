@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
-import beasts from "./fixtures/forms";
+import shapes from "./fixtures/forms";
 import { join, normalizeSize, signed, special } from "type20/pf1";
 
 const styles = adjustment({
@@ -61,21 +61,19 @@ test("large profile groups use bounded conditions and retain action order and re
   expect(xml.match(/group="Custom" tag="tG\w+"/g)).toHaveLength(300);
 });
 
-test("four spell tiers grant shared senses once and specialize attack dice by form", async () => {
-  for (const [index, beast] of beasts.entries()) {
-    const xml = compile(beast);
-    expect(xml.match(/compset="SelectHelp"/g)).toHaveLength(index + 2);
-    expect(xml.match(/bootstrap thing="raLowLight"/g)).toHaveLength(1);
-    expect(xml).toContain('phase="First" priority="50"');
-    expect(xml).toContain('phase="First" priority="500"');
-    expect(xml).toContain('phase="First" priority="1000"');
-    expect(xml).toContain('uniqueness="useronce"');
-    expect(xml).toMatch(/phase="PreLevel" priority="1000"[^]*?gWeight\]\.value = 0/);
-    expect(xml).toContain('group="wMain" tag="1d6_5"');
-    expect(xml).toContain("!thingid.mNatural & !Ability.iWild");
-  }
+test("custom profiles share senses and specialize attack dice by form", async () => {
+  const xml = compile(shapes);
+  expect(xml.match(/compset="SelectHelp"/g)).toHaveLength(3);
+  expect(xml.match(/bootstrap thing="raLowLight"/g)).toHaveLength(1);
+  expect(xml).toContain('phase="First" priority="50"');
+  expect(xml).toContain('phase="First" priority="500"');
+  expect(xml).toContain('phase="First" priority="1000"');
+  expect(xml).toContain('uniqueness="useronce"');
+  expect(xml).toMatch(/phase="PreLevel" priority="1000"[^]*?gWeight\]\.value = 0/);
+  expect(xml).toContain('group="wMain" tag="1d6_5"');
+  expect(xml).toContain("!thingid.mNatural & !Ability.iWild");
   const path = "dist/Type20-forms.user";
-  await Bun.write(path, compile([...beasts, styles]));
+  await Bun.write(path, compile([shapes, styles]));
   await Bun.$`python3 test/probe.py --forms ${path}`;
   await Bun.$`python3 tools/verify_herolab.py ${path}`;
 }, 30000);

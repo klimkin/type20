@@ -1,8 +1,9 @@
 import {
-  join, maximum, nameOf, numberText, tagMax, tagNames, view, where,
+  inGizmo, join, maximum, nameOf, numberText, tagMax, tagNames, view, where,
   type Collection, type Feature, type Minion, type PickRef, type PolyForm,
 } from "../adjustment";
 import type { NaturalAttack } from "./creature";
+import { components } from "./components";
 
 const dice: Record<NaturalAttack["damage"], string> = {
   "1": "1_1", "1d2": "1d2_2", "1d3": "1d3_3", "1d4": "1d4_4", "1d6": "1d6_5", "1d8": "1d8_6",
@@ -29,7 +30,7 @@ export function grantNaturalAttack(attack: NaturalAttack, customGroup?: string):
   return grants;
 }
 
-const weapons = { type: "weapon", component: "BaseNatWep", menu: "YourWep" } as const;
+const weapons = { ...components.naturalWeapons, menu: "YourWep" };
 
 function readAttack(weapon: PickRef<"weapon">) {
   const name = nameOf(weapon);
@@ -48,7 +49,7 @@ export function naturalAttacksFor(minion?: Minion) {
 
 export function formAttacks(polyForm: PolyForm) {
   // The gizmo can also contain disabled attacks such as a tier I leopard's rake.
-  return attackView(where({ ...weapons, polyForm },
+  return attackView(where(inGizmo(polyForm.gizmo, components.naturalWeapons),
     { type: "weapon", group: "Helper", tag: "AllwFormAb" }));
 }
 

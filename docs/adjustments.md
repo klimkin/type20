@@ -123,6 +123,26 @@ The callback describes one loop body at build time. Hero Lab iterates over
 the matching skills at evaluation time. A member cannot escape its loop.
 Nested collection loops are currently unsupported.
 
+## Reference installed records
+
+Use [Pathfinder components and records](../src/pf1/components.ts) for known
+IDs. Declare additional installed records with `record(components.skills, "skBluff")`.
+For another component, `component("skill", "BaseSkill")` pairs its Type20
+pick type with a Hero Lab query ID. Check new IDs in the [Editor](editor-inventory.md).
+TypeScript checks declared kinds. The installed game determines whether IDs
+exist and whether a given record belongs to the declared component.
+
+```ts
+const skill = chooseDefinition(components.skills);
+const selected = definitionIs(skill, records.perception);
+const bonus = skillBonus(pickOf(records.perception));
+```
+
+Declare the menu in `inputs`. Use `nameOf(records.perception)` to inspect the
+definition, `hasRecord(records.perception)` to check for a live pick, and
+`pickOf` to address that pick. Guard optional picks with `when`. A typed
+record can also be granted directly, for example `grant(records.scent)`.
+
 ## Grant an ability or a resource
 
 ```ts
@@ -145,6 +165,21 @@ In-Play checkbox and optional counter. Its effects can also reference inputs
 declared on the parent. Declare a counter in just one place. The native daily
 tracker is manual. Checking the ability does not spend a use automatically.
 
+Use `ability({ id, name, effects })` for a passive effect. Declare a reusable
+`prerequisite(message, predicate)` in the `prerequisites` array of an
+adjustment, ability, activation or resource. These are Hero Lab validation
+messages. Use `when` to condition effects. Validation can use hero predicates
+including `all` and `any`, independently of adjustment controls.
+
+[Scout and Watch](../examples/shared-abilities.ts) share a prerequisite,
+activation and daily tracker. Within one compiled file, matching child
+definitions are emitted once. Conflicting definitions or different compiled
+parent bindings for the same ID are errors. Each enabled parent gets its
+own picks. In Classic, activating Focus added +2 initiative and spending
+one use changed just one tracker to 1/3. Scout also added +1 Perception.
+If separate files need the same record, define it in one and reference its
+ID in the others. An activation using parent fields requires a compatible parent.
+
 ## Change forms
 
 Each profile has a stable ID, a name, and effects or grants. The compiler produces
@@ -166,8 +201,8 @@ adjustment({
 
 The PF1 `creatureForm` helper expands physical changes, movement, senses and
 natural weapons into a profile. `meldArmor()` suppresses ordinary armor and shield
-benefits while preserving natural and Wild armor. See [Beast Shape](beast-shape.md)
-for eligibility and the production catalog. The [native race probe](native-race.md)
+benefits while preserving natural and Wild armor. [Beast Shape](beast-shape.md)
+uses the native wrench and Pathfinder's eligibility rules. The [native race probe](native-race.md)
 shows which fields and linked abilities can be read from installed definitions.
 
 ## Verify a change
@@ -191,5 +226,5 @@ during and after activation.
 | Knowledge Skill Bonus | Compare a Knowledge skill with a non-Knowledge skill. |
 | Rapid Shot Preview | Check the attack sequence on a ranged weapon with the feat. |
 | Favored Enemy | Enter an enemy in Source. Activate on In-Play and confirm changing the counter changes the bonuses. |
-| Beast Shape I | Switch Baboon to Leopard. Check claws, scent, climb speed and armor. Disable and confirm restoration. |
-| Beast Shape II–IV | Check the addition of Dire tiger, Voonith and Dragonne in successive menus. |
+| Type20 Beast Shape I | Choose Cat, Leopard. Check bite and claws, then disable and confirm restoration. |
+| Type20 Beast Shape II–IV | Compare Leopard's grab at II and rake at III. Check Ankheg at IV. |

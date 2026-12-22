@@ -4,7 +4,7 @@ export * from "./adjustments";
 export * from "./forms";
 export { chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";
 export type * from "./creature";
-export * from "./transformation";
+export * from "./components";
 
 export { drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";

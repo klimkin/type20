@@ -1,0 +1,86 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import {
+  ability, activation, add, adjustment, appendDescription, call, chooseDefinition, component, components,
+  counter, definitionIs, equal, forEach, gizmo, grant, hasRecord, initiativeBonus, inGizmo, nameOf, pickOf, prerequisite,
+  procedure, record, resource, skillBonus, weaponBonus, when,
+} from "type20/pf1";
+import examples from "../examples/shared-abilities";
+
+test("typed records distinguish a definition, a pick, a component and a procedure", () => {
+  const skill = record(components.skills, "skPercep");
+  const menu = chooseDefinition(components.skills);
+  const xml = compile(adjustment({
+    id: "pTyped", name: "Typed", inputs: [menu],
+    effects: [
+      appendDescription(nameOf(skill)),
+      when(definitionIs(menu, skill), appendDescription("Chosen skill")),
+      when(hasRecord(skill), add(skillBonus(pickOf(skill)), 1)),
+    ],
+    grants: [grant(record(components.abilities, "xScent"))],
+  }));
+  expect(xml).toContain("component.BaseSkill");
+  expect(xml).toContain('compare(field[pChosen].chosen.idstring,"skPercep")');
+  expect(xml).toContain("state.thing[skPercep].field[name].text");
+  expect(xml).toContain("if (hero.childlives[skPercep] <> 0) then");
+  expect(xml).toContain("hero.child[skPercep].field[Bonus].value += 1");
+  expect(xml).toContain('<bootstrap thing="xScent">');
+  // @ts-expect-error Skill picks cannot receive weapon bonuses.
+  weaponBonus(pickOf(skill));
+  // @ts-expect-error A skill menu cannot resolve to an armor record.
+  definitionIs(menu, record(components.armor, "mNatural"));
+  // @ts-expect-error A record is not a query component.
+  chooseDefinition(skill);
+  // @ts-expect-error Native definitions cannot run as procedures.
+  call(skill, "checks");
+  // @ts-expect-error A procedure is not a reference to a thing.
+  grant(procedure("TestProc"));
+});
+
+test("an independent gizmo can bootstrap native records and scope a typed collection", () => {
+  const slots = component("slot", "Slot");
+  const bag = gizmo("Slots", record(slots, "slotOne"));
+  const rule = adjustment({ id: "pBag", name: "Bag", gizmo: bag, effects: [
+    call(procedure("Refresh"), "checks"),
+    forEach(inGizmo(bag, slots), item => [appendDescription(nameOf(item))]),
+  ] });
+  const xml = compile(rule);
+  expect(xml).toContain('<child entity="Slots">');
+  expect(xml).toContain('<bootstrap thing="slotOne"/>');
+  expect(xml).toContain("doneif (field[pIsOn].value = 0)\ncall Refresh\nforeach pick in gizmo from Slot");
+  expect(() => compile({ ...rule, gizmo: gizmo("Slots") })).toThrow("Undeclared gizmo");
+  expect(() => compile({ ...rule, gizmo: gizmo("]") })).toThrow("Invalid identifier");
+  expect(() => compile({ ...rule, effects: [call(procedure("bad call"), "checks")] })).toThrow("Invalid identifier");
+});
+
+test("shared abilities, trackers and validation are emitted in the proper scopes", () => {
+  const xml = compile(examples);
+  for (const id of ["aT20Focus", "tT20Focus"]) {
+    expect(xml.split(`<thing id="${id}"`)).toHaveLength(2);
+    expect(xml.split(`<bootstrap thing="${id}"`)).toHaveLength(3);
+  }
+  expect(xml.match(/<prereq message=/g)).toHaveLength(2);
+  expect(xml.match(/validif \(hits1 > 0\)/g)).toHaveLength(2);
+  expect(xml).toContain("hero.childlives[skSurvival]");
+  expect(xml).toContain("doneif (root.field[pIsOn].value = 0)\nhero.child[skPercep]");
+  expect(xml).toContain("doneif (field[abilActive].value = 0)");
+  expect(xml).toContain('field="trkMax" value="3"');
+  const gate = prerequisite("Requires scent", hasRecord(record(components.abilities, "xScent")));
+  const common = { name: "Test", prerequisites: [gate] };
+  const shared = ability({ ...common, id: "aCheck", effects: [add(initiativeBonus, 2)] });
+  const pool = resource({ ...common, id: "tCheck", daily: 1 });
+  const one = adjustment({ id: "pFirst", name: "First", grants: [shared, pool] });
+  const both = compile([one, { ...one, id: "pSecond" }]);
+  expect(both.match(/validif \(hero.childlives\[xScent\] <> 0\)/g)).toHaveLength(2);
+  expect(() => compile([one, { ...one, id: "pSecond", grants: [{ ...pool, daily: 2 }] }]))
+    .toThrow("Conflicting definition");
+  expect(() => compile({ ...one, prerequisites: [prerequisite("Invalid", equal(counter(), 1))] }))
+    .toThrow("Undeclared adjustment input");
+});
+
+test("reusing a child cannot silently change its parent bindings", () => {
+  const shared = activation({ id: "aTest", name: "Test", effects: [add(initiativeBonus, 1)] });
+  const rule = adjustment({ id: "pOne", name: "One", grants: [shared] });
+  expect(() => compile([rule, { ...rule, id: "pTwo", inputs: [chooseDefinition(components.armor)] }]))
+    .toThrow("Conflicting definition");
+});

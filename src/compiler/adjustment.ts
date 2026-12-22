@@ -1,6 +1,6 @@
 import type {
   Action, Adjustment, Amount, Collection, Control, DefinitionChoice, Feature, Filter, Grant, Label,
-  Minion, PickRef, Predicate, Stat, Step, ThingRef,
+  Gizmo, Minion, PickRef, Predicate, Prerequisite, Procedure, Stat, Step, ThingRef,
 } from "../adjustment";
 import { reserve, type Bootstrap, type Thing, type ThingPart } from "./document";
 import { validateIdentity } from "./plan";
@@ -34,6 +34,10 @@ function identifier(value: string) {
 function integer(value: number) {
   if (!Number.isSafeInteger(value)) throw Error("Expected integer");
   return String(value);
+}
+
+function invoke(procedure: Procedure) {
+  return "call " + identifier(procedure.id);
 }
 
 function tagName(filter: Filter) {
@@ -71,9 +75,9 @@ class Context {
   private conditions = 0;
 
   constructor(inputs: readonly Control[], id: string, parent?: Context, readonly minion?: Minion,
-    readonly polyForm?: Adjustment["polyForm"]) {
+    readonly gizmo?: Gizmo) {
     if (parent) {
-      this.guards = ["doneif (field[abilActive].value = 0)", "doneif (root.field[pIsOn].value = 0)"];
+      this.guards = ["doneif (root.field[pIsOn].value = 0)"];
       for (const [input, field] of parent.bindings) {
         this.bindings.set(input, "root." + field);
         if (input.kind === "choice" || input.kind === "definitionChoice") this.guards.push(selectionGuard("root." + field));
@@ -92,7 +96,7 @@ class Context {
         this.fields.push(["fieldval", { field, value: input.initial }]);
         this.bindings.set(input, `field[${field}].text`);
       } else if (input.kind === "choice" || input.kind === "definitionChoice") {
-        if (input.kind === "choice" && (input.from.minion || input.from.polyForm)) throw Error("Pick menus require the current hero");
+        if (input.kind === "choice" && (input.from.minion || input.from.gizmo)) throw Error("Pick menus require the current hero");
         if (++menus > 2) throw Error("Only two selections fit on an adjustment");
         const group = menus === 1 ? "Adjustment" : "Adjust2nd";
         const field = menus === 1 ? "field[pChosen]" : "field[pChosen2]";
@@ -128,13 +132,16 @@ class Context {
 
   // Child abilities share the parent's controls. Only their activation and optional
   // In-Play counter belong to the child itself.
-  ability(grant: Extract<Grant, { kind: "activation" }>): Thing {
-    if (!grant.effects.length) throw Error("Empty activation");
+  ability(grant: Extract<Grant, { kind: "activation" | "ability" }>): Thing {
+    if (!grant.effects.length) throw Error("Empty " + grant.kind);
     const child = new Context([], grant.id, this, this.minion);
-    child.fields.push(["fieldval", { field: "actName", value: grant.name }]);
-    child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }],
-      ["tag", { group: "Helper", tag: "SpecUp" }], ["tag", { group: "User", tag: "Activation" }]);
-    if (grant.amount) {
+    child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }]);
+    if (grant.kind === "activation") {
+      child.guards.unshift("doneif (field[abilActive].value = 0)");
+      child.fields.push(["fieldval", { field: "actName", value: grant.name }]);
+      child.tags.push(["tag", { group: "Helper", tag: "SpecUp" }], ["tag", { group: "User", tag: "Activation" }]);
+    }
+    if (grant.kind === "activation" && grant.amount) {
       const n = grant.amount;
       if (child.bindings.has(n)) throw Error("Counter already owned by parent");
       if (n.initial < n.min || n.initial > n.max) throw Error("Invalid activation range");
@@ -145,8 +152,9 @@ class Context {
       child.bindings.set(n, "field[actUser].value");
     }
     child.actions(grant.effects);
-    return ["thing", { id: grant.id, name: grant.name, compset: "Ability" },
-      ...child.fields, ...child.tags, ...child.evaluations()];
+    return ["thing", { id: grant.id, name: grant.name, compset: "Ability",
+      ...(grant.help ? { description: grant.help } : {}) },
+      ...child.fields, ...child.tags, ...child.evaluations(), ...requirements(grant.prerequisites)];
   }
 
   actor(minion?: Minion) {
@@ -330,6 +338,7 @@ class Context {
 
   action(effect: Action): void {
     switch (effect.kind) {
+      case "call": return this.emit(effect.step, invoke(effect.procedure));
       case "appendDescription": {
         // An attached actor's movement values are still zero during PreLevel.
         const step = this.minion ? "actorSummary" : "checks";
@@ -373,8 +382,8 @@ class Context {
         const filter = query(from);
         const suffix = filter ? ` where "${filter}"` : "";
         this.member = effect.item;
-        if (from.polyForm && (from.minion || from.polyForm !== this.polyForm)) throw Error("Undeclared PolyForm");
-        const container = from.polyForm ? "gizmo" : this.actor(from.minion);
+        if (from.gizmo && (from.minion || from.gizmo !== this.gizmo)) throw Error("Undeclared gizmo");
+        const container = from.gizmo ? "gizmo" : this.actor(from.minion);
         this.block(`foreach pick in ${container} from ${identifier(from.component)}${suffix}`, effect.effects, "nexteach");
         this.member = undefined;
         return;
@@ -587,11 +596,10 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
   return [["minion", { id }, ["tag", { group: "Hero", tag: "FixedRace" }], ...races]];
 }
 
-function nativeForm(rule: Adjustment, ctx: Context, scripts: ThingPart[]): ThingPart[] {
+function nativeForm(rule: Adjustment, ctx: Context, scripts: ThingPart[]) {
   const form = rule.polyForm;
-  if (!form) return [];
-  if (form.procedures.length !== 3) throw Error("PolyForm requires three procedures");
-  if (form.source.toLowerCase() === rule.id.toLowerCase()) throw Error("PolyForm cannot inherit itself");
+  if (!form) return;
+  if (form.source.id.toLowerCase() === rule.id.toLowerCase()) throw Error("PolyForm cannot inherit itself");
   ctx.fields.push(["fieldval", { field: "pDuration", value: form.duration }]);
   ctx.tags.push(["tag", { group: "Helper", tag: "AdjPolymor" }]);
   const first = (priority: number, body: string) =>
@@ -600,24 +608,34 @@ function nativeForm(rule: Adjustment, ctx: Context, scripts: ThingPart[]): Thing
   // Classic allows tagids on an uninstantiated thing, but rejects pulltags.
   first(100, `var allowed as string
 var cut as number
-allowed = state.thing[${identifier(form.source)}].tagids[PolyAllow.?,","] & ","
+allowed = ${ctx.reference(form.source)}.tagids[PolyAllow.?,","] & ","
 cut = pos(allowed,",")
 while (cut > 0)
   perform assignstr[left(allowed,cut)]
   allowed = right(allowed,length(allowed)-cut-1)
   cut = pos(allowed,",")
 loop`);
-  const [abilities, modifiers, eligibility] = form.procedures;
-  first(200, "call " + identifier(abilities));
-  first(250, "call " + identifier(modifiers));
-  first(10000, "call " + identifier(eligibility));
-  return [["child", { entity: "PolyForm" }]];
+  const { abilities, modifiers, eligibility } = form.procedures;
+  first(200, invoke(abilities));
+  first(250, invoke(modifiers));
+  first(10000, invoke(eligibility));
 }
 
-export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thing[] {
+function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] {
+  return prerequisites.map(({ message, test }) => {
+    if (!message.trim()) throw Error("Empty prerequisite message");
+    // Validation runs outside the adjustment's eval scripts and has no input bindings.
+    const setup: string[] = [];
+    const condition = new Context([], "").condition(test, setup);
+    return ["prereq", { message }, ["validate", {}, [...setup, `validif (${condition})`].join("\n")]];
+  });
+}
+
+export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, shared: Map<string, Thing>): Thing[] {
   validateIdentity(rule);
-  if (rule.polyForm && (rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
-  if (!rule.effects.length && !rule.grants.length && !rule.profiles && !rule.polyForm) throw Error("Empty adjustment");
+  if (rule.polyForm && (rule.gizmo || rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
+  const gizmo = rule.polyForm?.gizmo ?? rule.gizmo;
+  if (!rule.effects.length && !rule.grants.length && !rule.profiles && !gizmo) throw Error("Empty adjustment");
   const specials = new Map<string, NonNullable<Feature["special"]>>();
   const features = [...rule.grants, ...(rule.profiles ?? []).flatMap(p => p.grants ?? [])];
   for (const feature of features) {
@@ -628,10 +646,25 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
     }
     specials.set(feature.id, feature.special);
   }
-  const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, rule.polyForm);
+  const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, gizmo);
   const attached = attachedActor(ctx, reserved);
+  if (gizmo) {
+    attached.push(["child", { entity: identifier(gizmo.entity) },
+      ...gizmo.contents.map(ref => ["bootstrap", { thing: identifier(ref.id) }] as const)]);
+  }
   const grants: ThingPart[] = [];
   const children: Thing[] = [];
+  // Compare compiled records too. A reused activation can bind different parent controls.
+  function define(thing: Thing) {
+    const id = thing[1].id;
+    const previous = shared.get(id.toLowerCase());
+    if (previous) {
+      if (!isDeepStrictEqual(previous, thing)) throw Error("Conflicting definition: " + id);
+      return;
+    }
+    shared.set(id.toLowerCase(), thing);
+    children.push(thing);
+  }
   if (rule.exclusive && !rule.profiles) throw Error("Exclusive adjustments require profiles");
   catalog(rule, ctx, grants, children, reserved);
   for (const [id, { name, description, label }] of specials) {
@@ -643,7 +676,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
       passive.action({ kind: "title", label });
       scripts.push(...passive.evaluations());
     }
-    children.push(["thing", { id, compset: "RaceSpec", name, description },
+    define(["thing", { id, compset: "RaceSpec", name, description },
       ["tag", { group: "Helper", tag: "ShowSpec" }], ["tag", { group: "SpecType", tag: "Attack" }],
       ["tag", { group: "Universal", tag: "Universal" }], ...scripts]);
   }
@@ -655,18 +688,20 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
   for (const grant of rule.grants) {
     grants.push(bootstrap(grant.id, "", grant.kind === "grant" ? grant.properties : undefined));
-    if (grant.kind === "activation") children.push(ctx.ability(grant));
+    if (grant.kind === "activation" || grant.kind === "ability") define(ctx.ability(grant));
     if (grant.kind === "resource") {
       if (grant.daily <= 0) throw Error("Expected positive daily uses");
-      children.push(["thing", { id: grant.id, name: grant.name, compset: "Tracker" },
+      define(["thing", { id: grant.id, name: grant.name, compset: "Tracker",
+        ...(grant.help ? { description: grant.help } : {}) },
         ["fieldval", { field: "trkMax", value: integer(grant.daily) }],
-        ["tag", { group: "Usage", tag: "Day" }], ["tag", { group: "User", tag: "Tracker" }]]);
+        ["tag", { group: "Usage", tag: "Day" }], ["tag", { group: "User", tag: "Tracker" }],
+        ...requirements(grant.prerequisites)]);
     }
   }
   const scripts = ctx.evaluations();
-  attached.push(...nativeForm(rule, ctx, scripts));
+  nativeForm(rule, ctx, scripts);
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,
     ...(rule.profiles || rule.minion ? { uniqueness: "useronce" } : {}),
-  }, ...ctx.fields, ...ctx.tags, ...grants, ...scripts, ...attached], ...children];
+  }, ...ctx.fields, ...ctx.tags, ...grants, ...scripts, ...requirements(rule.prerequisites), ...attached], ...children];
 }

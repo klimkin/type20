@@ -183,20 +183,20 @@ if sys.argv[1:2] == ["--forms"]:
                 grants[grant.get("thing")].append({a.get("group"): a.get("tag") for a in grant.findall("autotag")})
         return sheet, grants, armor
 
-    for selected, enabled in [(None, 1), ("t20B1Leo", 0)]:
-        sheet, grants, armor = transform("pT20Beast1", selected, enabled)
+    for selected, enabled in [(None, 1), ("tClimb", 0)]:
+        sheet, grants, armor = transform("pCustom", selected, enabled)
         assert not sheet and not grants and armor[0]["gWeight"] == 25
-    sheet, grants, armor = transform("pT20Beast1", "t20B1Leo")
+    sheet, grants, armor = transform("pCustom", "tClimb")
     assert sheet == dict(tSize=0, Speed=30, aSTR=2, mNatural=2, xClimb=20)
     assert grants["wClaw"] == [dict(Value="2", wMain="1d3_3")]
     assert grants["wBite"][0]["wMain"] == "1d6_5" and "xScent" in grants
     assert [a["gWeight"] for a in armor] == [0, 25, 25, 0]
     assert armor[0]["tags"] == {"EquipType.Armor", "Helper.NoArmor"}
-    sheet, grants, _ = transform("pT20Beast1", "t20B1Bab")
+    sheet, grants, _ = transform("pCustom", "tAgile")
     assert sheet["aDEX"] == 2 and grants["wBite"][0]["wMain"] == "1d4_4" and "xScent" not in grants
-    assert transform("pT20Beast2", "t20B2Tig")[0]["aDEX"] == -2
-    assert transform("pT20Beast3", "t20B3Voo")[1]["wClaw"] == [dict(Value="2", wMain="1d3_3")] * 2
-    assert transform("pT20Beast4", "t20B4Dra")[0]["xFly"] == 30
+    sheet, grants, _ = transform("pCustom", "tGlide")
+    assert sheet["aDEX"] == -2 and sheet["xFly"] == 30
+    assert grants["wClaw"] == [dict(Value="2", wMain="1d3_3")] * 2
     assert transform("pStyles", "stQuick")[0] == {"Initiative": 2}
     assert transform("pStyles", "stSharp")[0] == {"Attack": 1}
     sys.exit(0)

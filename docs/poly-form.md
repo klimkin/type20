@@ -31,7 +31,8 @@ minion or separate input controls.
 
 1. Run `bun run install --rule examples/poly-form.ts`. Save work and use
    **Ctrl+R** to reload Pathfinder. This installs **Type20-PolyForm-Probe.user**
-   separately from [the catalog rule](beast-shape.md).
+   separately from [the production rule](beast-shape.md). Both use the same
+   native adapter. The probe has separate IDs for side-by-side comparisons.
 2. On a disposable human, disable other polymorph effects. Add **Adjust →
    Spell Adjustments → Type20 PolyForm - Beast Shape 1**. Choose **Cat,
    Leopard** under **New Form**. Inspect the spell effects, greyed abilities,
@@ -58,6 +59,29 @@ Availability depends on the local data and sources. A form attack such as
 rake still requires its combat conditions.
 
 ## How the binding works
+
+The source is a typed adjustment record. The three named procedure references
+keep their roles explicit. The compiler handles their scheduling and attaches
+the native gizmo. For example, the tier I binding can be expressed as follows.
+
+```ts
+const form = polyForm({
+  source: record(components.adjustments, "pBeasShap1"),
+  duration: "1 min./level",
+  procedures: {
+    abilities: procedure("Pha1BeaSh1"),
+    modifiers: procedure("Pha2BeaSh1"),
+    eligibility: procedure("Pha3BeaSh1"),
+  },
+});
+```
+
+For other existing entities, `gizmo(entityId, ...records)` creates a child
+with optional native bootstraps. Pass it as the adjustment's `gizmo` and
+use `inGizmo(owner, components.weapons)` to query its picks. Queries must
+use the same owner object. A generic `call(procedure(id), "checks")`
+is a normal guarded effect. Use the PolyForm binding for the native
+transformation lifecycle, including setup while switched off.
 
 The [Pathfinder adapter](../src/pf1/forms.ts) pairs a native spell adjustment
 ID with three existing procedures. For a different spell family, inspect

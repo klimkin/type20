@@ -82,6 +82,7 @@ export function compile(input: Input): string {
   const definitions = "kind" in input ? [input] : input;
   if (!definitions.length) throw new Error("Empty Hero Lab bundle");
   const reserved = new Set<string>();
+  const shared = new Map<string, Thing>();
   const parts = definitions.map(definition => {
     if (definition.kind === "data") return definition.entries;
     if (definition.kind === "adjustment") {
@@ -89,7 +90,7 @@ export function compile(input: Input): string {
         reserve(reserved, "Custom tag", definition.id);
         for (const profile of definition.profiles) reserve(reserved, "Custom tag", profile.id);
       }
-      return adjustmentEntries(definition, reserved);
+      return adjustmentEntries(definition, reserved, shared);
     }
     if (definition.kind === "toggle") {
       return (revision: string) => [toggleThing(definition, revision)];

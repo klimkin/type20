@@ -1,16 +1,17 @@
 import {
-  add, equal, floorDivide, forEach, join, minus, set, signed, special, times, when, where,
+  add, equal, floorDivide, forEach, gizmo, inGizmo, join, minus, procedure, record, set, signed, special, times, when, where,
   type Action, type Feature, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
 import { formAttacks, grantNaturalAttack } from "./natural-attacks";
 import { movement } from "./race";
+import { components, records } from "./components";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
 
 const ranges = { darkvision: "raDarkVis", blindsense: "rBlindsen", tremorsense: "xTremorsen", jet: "raJet" };
-const native = { grab: "raGrab", trip: "raTrip", pounce: "raPounce", ferocity: "raFerocity", web: "raWeb" };
+const native = { grab: records.grab.id, trip: "raTrip", pounce: records.pounce.id, ferocity: "raFerocity", web: "raWeb" };
 const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", sonic: "Soni" };
 
 export type CreatureForm = Readonly<{
@@ -101,19 +102,24 @@ export function normalizeSize(): Action[] {
       stat("aSTR", str), stat("aDEX", dex), ...con ? [stat("aCON", con)] : []));
 }
 
-export function polyForm(settings: PolyForm) {
+export function polyForm(settings: Omit<PolyForm, "gizmo">) {
+  const form: PolyForm = { ...settings, gizmo: gizmo("PolyForm") };
   return {
-    polyForm: settings,
-    races: { type: "race", component: "BaseRace", polyForm: settings },
-    naturalAttacks: formAttacks(settings),
+    polyForm: form,
+    races: inGizmo(form.gizmo, components.races),
+    naturalAttacks: formAttacks(form),
   } as const;
 }
 
 export function beastShape(rank: 1 | 2 | 3 | 4) {
   if (![1, 2, 3, 4].includes(rank)) throw Error("Invalid Beast Shape rank");
   return polyForm({
-    source: `pBeasShap${rank}`,
-    procedures: [`Pha1BeaSh${rank}`, `Pha2BeaSh${rank}`, `Pha3BeaSh${rank}`],
+    source: record(components.adjustments, `pBeasShap${rank}`),
+    procedures: {
+      abilities: procedure(`Pha1BeaSh${rank}`),
+      modifiers: procedure(`Pha2BeaSh${rank}`),
+      eligibility: procedure(`Pha3BeaSh${rank}`),
+    },
     duration: "1 min./level",
   });
 }

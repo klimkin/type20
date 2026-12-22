@@ -4,12 +4,16 @@ Type20 compiles TypeScript rules and Hero Lab Classic documents into `.user` dat
 
 [How the DSL works](docs/dsl.md) · [Harrowing rule](rules/harrowing.ts) · [Using the pool tracker](docs/harrowing.md) · [Fixed rows](examples/training.ts)
 
-[Pathfinder Editor inventory](docs/editor-inventory.md) · [Native PolyForm probe](docs/poly-form.md)
+[Pathfinder Editor inventory](docs/editor-inventory.md) · [Native PolyForm](docs/poly-form.md) · [Shared abilities and resources](examples/shared-abilities.ts)
 
 ## Write an adjustment
 
 For equipment, skill bonuses, conferred abilities and transformations, see
 [Authoring adjustments](docs/adjustments.md). [Beast Shape I–IV](docs/beast-shape.md) and Harrowing build by default. The [adjustment examples](examples/adjustments.ts) build separately.
+
+Upgrading from the Beast Shape profile menus? [Record your old choices before
+installing](docs/beast-shape.md#moving-an-existing-portfolio-to-native-forms).
+Reselect them in the native wrench and save a copy.
 
 Save a rule in `rules/` with one default export. This example gives a persistent morale bonus to initiative and two independently spendable attack penalties.
 

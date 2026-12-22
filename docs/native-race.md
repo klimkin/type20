@@ -104,7 +104,7 @@ conditional attack such as rake still needs a separate eligibility check.
 
 The [Native Race Probe](../examples/native-race.ts) reads an installed race while
 the test character stays human. Its menu stores a display name, a stable selection
-key and a native race ID. It has no dependency on the Type20 Bestiary catalog.
+key and a native race ID.
 
 ## Run the probe
 
@@ -246,5 +246,5 @@ with empty dice and counts. The [bootstrap's autotags](https://hlkitwiki.wolflai
 are applied when Hero Lab adds the weapon to a character. We found no
 definition-only accessor for these per-race values. Use the browser to
 discover links. [Native PolyForm](poly-form.md) can evaluate the chosen race
-inside an adjustment without a dashboard actor. The production Beast Shape
-rule still uses its existing profiles.
+inside an adjustment without a dashboard actor. The production
+[Beast Shape rule](beast-shape.md) uses this approach at all four ranks.
