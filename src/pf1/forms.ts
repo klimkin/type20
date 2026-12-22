@@ -1,4 +1,4 @@
-import { add, equal, forEach, set, when, where, type Action, type Feature, type Profile, type Stat } from "../adjustment";
+import { add, equal, forEach, minus, set, when, where, type Action, type Feature, type Profile, type Stat } from "../adjustment";
 import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
 
@@ -20,7 +20,7 @@ const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", 
 
 export type CreatureForm = Readonly<{
   id: string; name: string; help?: string; size: Size;
-  speed: number;
+  speed: number; reach?: number; attackTag?: string;
   movement?: Partial<Record<keyof typeof movement, number>>;
   maneuver?: Maneuver;
   ranges?: Partial<Record<keyof typeof ranges, number>>;
@@ -43,6 +43,7 @@ export function creatureForm(form: CreatureForm): Profile {
     { kind: "heroValue", id: "tSize", amount: sizes[form.size], step: "form" },
     set(physical("Speed", "tSpeed"), form.speed),
   ];
+  if (form.reach !== undefined) effects.push({ kind: "heroValue", id: "tReach", amount: form.reach, step: "reach" });
   for (const [id, change] of [
     ["aSTR", form.strength], ["aDEX", form.dexterity], ["aCON", form.constitution], ["mNatural", form.naturalArmor],
   ] as const) {
@@ -80,7 +81,8 @@ export function creatureForm(form: CreatureForm): Profile {
     const group = attack.kind === "claws" ? 2 : count;
     for (let remaining = count; remaining > 0; remaining -= group) {
       grants.push({ kind: "grant", id: attacks[attack.kind],
-        properties: { Value: String(Math.min(group, remaining)), wMain: dice[attack.damage] } });
+        properties: { Value: String(Math.min(group, remaining)), wMain: dice[attack.damage],
+          ...(form.attackTag ? { Custom: form.attackTag } : {}) } });
     }
   }
   return { id: form.id, name: form.name, ...(form.help ? { help: form.help } : {}), effects, grants };
@@ -100,9 +102,23 @@ export function normalizeSize(): Action[] {
       stat("aSTR", str), stat("aDEX", dex), ...con ? [stat("aCON", con)] : []));
 }
 
+export const polymorphGroup = "t20Poly";
+
 export function polymorph(): Action[] {
   return [
     ...normalizeSize(), ...meldArmor(),
+    forEach(where(hero.weapons,
+      { type: "weapon", group: "Custom", tag: polymorphGroup, exclude: true },
+      { type: "weapon", group: "thingid", tag: "wUnarmed", exclude: true },
+      { type: "weapon", group: "Helper", tag: "NatAttSpec", exclude: true }),
+    target => [
+      { kind: "mark", target, group: "Hide", tag: "Weapon", step: "gear" },
+      { kind: "mark", target, group: "Hide", tag: "Statblock", step: "gear" },
+    ]),
+    // Suppressed armor should not trigger a wrong-size warning as the body changes.
+    forEach(where(hero.armor, { type: "armor", group: "thingid", tag: "mNatural", exclude: true }),
+      target => [add({ kind: "stat", target, field: "gSizeMod", step: "equipment" },
+        minus({ kind: "heroField", id: "tSize" }, { kind: "stat", target, field: "gSize", step: "equipment" }))]),
     { kind: "skillBonus", id: "skDisguise", amount: 10 },
   ];
 }

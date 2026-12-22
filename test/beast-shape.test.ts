@@ -46,6 +46,34 @@ test("movement and senses use the lesser of the native and permitted capability"
   expect(form(3, "Voonith").help).toContain("swim 50 ft.");
 });
 
+test("the emitted selectors resolve every form's grants, dice and multiplicities", () => {
+  for (const rule of rules) {
+    const xml = compile(rule);
+    const choices = new Map([...xml.matchAll(/<thing id="(\w+)" [^>]*compset="SelectHelp"[^>]*>([\s\S]*?)<\/thing>/g)]
+      .map(([, id, body]) => [id, new Set([...body!.matchAll(/group="Custom" tag="(\w+)"/g)].map(m => m[1]))]));
+    const links = [...xml.matchAll(/<bootstrap thing="(\w+)">([\s\S]*?)<\/bootstrap>/g)].map(([, id, body]) => ({
+      id, tag: body!.match(/hero#Custom\.(\w+)/)![1],
+      properties: Object.fromEntries([...body!.matchAll(/<autotag group="(\w+)" tag="(\w+)"/g)].map(m => [m[1], m[2]])),
+    }));
+    for (const profile of rule.profiles!) {
+      const tags = choices.get(profile.id)!;
+      const actual = links.filter(link => tags.has(link.tag)).map(({ id, properties }) => JSON.stringify([id, properties]));
+      const wanted = profile.grants!.map(g => JSON.stringify([g.id, g.properties ?? {}]));
+      expect(actual.sort()).toEqual(wanted.sort());
+    }
+  }
+});
+
+test("the new body supplies reach, hides melded attacks and exposes powers on Special", () => {
+  const xml = compile(rules);
+  expect(xml).toContain('phase="Render" priority="1000"');
+  expect(xml).toContain('id="t20B4DraR" compset="RaceSpec"');
+  expect(xml).toContain("!Custom.t20Poly");
+  expect(xml).toContain("assign[Hide.Weapon]");
+  expect(form(2, "Dire Tiger").effects).toContainEqual({ kind: "heroValue", id: "tReach", amount: 5, step: "reach" });
+  expect(form(3, "Voonith").help).toContain("10 ft. with bite");
+});
+
 test("energy protection, vulnerabilities and spell DC notes are tier-specific", () => {
   expect(grants(3, "Electric Eel")).not.toContain("xDamRsElec");
   expect(form(4, "Electric Eel").help).toContain("resist electricity 20");

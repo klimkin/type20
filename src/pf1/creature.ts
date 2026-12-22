@@ -15,7 +15,7 @@ export type Creature = Readonly<{
   name: string; key: string; book: number; sourceName?: string;
   kind: "animal" | "magical beast";
   size: Size;
-  speed: number;
+  speed: number; reach: number; reachNote?: string;
   climb?: number; fly?: number; maneuver?: Maneuver; swim?: number; burrow?: number; jet?: number;
   lowLight?: boolean; scent?: boolean; darkvision?: number;
   blindsense?: number; blindsight?: number; tremorsense?: number;

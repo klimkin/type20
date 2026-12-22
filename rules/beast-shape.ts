@@ -1,4 +1,4 @@
-import { adjustment, polymorph, transformationProfiles, type Transformation } from "type20/pf1";
+import { adjustment, polymorph, polymorphGroup, transformationProfiles, type Transformation } from "type20/pf1";
 import { bestiary } from "./catalog/bestiary";
 import { powers } from "./catalog/powers";
 
@@ -55,7 +55,7 @@ export const tiers = [
 
 const ranks = ["I", "II", "III", "IV"];
 export default tiers.map((tier, i) => adjustment({
-  id: `pT20Beast${i + 1}`, name: `Beast Shape ${ranks[i]}`, placement: "spell", exclusive: "t20Poly",
+  id: `pT20Beast${i + 1}`, name: `Beast Shape ${ranks[i]}`, placement: "spell", exclusive: polymorphGroup,
   help: "Choose one form. Disable other polymorphs first. Duration 1 minute per caster level. Use the spell DC for granted powers. Check form-dependent abilities and item use with your GM.",
   effects: polymorph(),
   profiles: transformationProfiles(`t20B${i + 1}`, bestiary, tier, powers),

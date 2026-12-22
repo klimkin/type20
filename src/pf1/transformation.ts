@@ -1,6 +1,6 @@
 import { special, type Feature, type Profile } from "../adjustment";
 import type { Creature, Maneuver, NaturalAttack, Power, Size } from "./creature";
-import { creatureForm, type CreatureForm } from "./forms";
+import { creatureForm, polymorphGroup, type CreatureForm } from "./forms";
 
 type Changes = Pick<CreatureForm, "strength" | "dexterity" | "constitution" | "naturalArmor">;
 type Special = Extract<Power, "poison" | "breath weapon" | "roar">;
@@ -60,6 +60,7 @@ export function transformationProfiles(prefix: string, catalog: readonly Creatur
     }
     const vulnerable = policy.resistance ? creature.vulnerable ?? [] : [];
     const notesForAttacks = creature.otherAttacks?.filter(a => !a.includes("tongue") || allowed.has("grab")) ?? [];
+    if (creature.reachNote) notesForAttacks.push("Reach " + creature.reachNote);
     if (notesForAttacks.length) {
       grants.push(special(id + "A", name + " attacks", notesForAttacks.join(", ") + ". Resolve separately."));
     }
@@ -73,8 +74,8 @@ export function transformationProfiles(prefix: string, catalog: readonly Creatur
       ...vulnerable.map(e => "vulnerable to " + e),
     ];
     result.push(creatureForm({
-      id, name, help: details.join(", "), size, speed, ...changes, movement, ...(maneuver ? { maneuver } : {}),
-      ranges, senses, attacks, powers, grants, resistance, vulnerable,
+      id, name, help: details.join(", "), size, speed, reach: creature.reach, ...changes, movement, ...(maneuver ? { maneuver } : {}),
+      ranges, senses, attacks, powers, grants, resistance, vulnerable, attackTag: polymorphGroup,
     }));
   }
   return result.sort((a, b) => a.name.localeCompare(b.name, "en"));

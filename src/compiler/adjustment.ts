@@ -7,6 +7,7 @@ import { validateIdentity } from "./plan";
 const timing: Record<Step, [string, number]> = {
   selectForm: ["First", 50],
   beforeForm: ["First", 900],
+  reach: ["Render", 1000],
   form: ["First", 1000],
   weight: ["PreLevel", 1000],
   gear: ["PreLevel", 11000],
@@ -435,8 +436,9 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thin
   if (rule.exclusive && !rule.profiles) throw Error("Exclusive adjustments require profiles");
   catalog(rule, ctx, grants, children, reserved);
   for (const [id, detail] of specials) {
-    children.push(["thing", { id, compset: "Ability", ...detail },
-      ["tag", { group: "Helper", tag: "ShowSpec" }], ["tag", { group: "Helper", tag: "SpecUp" }]]);
+    children.push(["thing", { id, compset: "RaceSpec", ...detail },
+      ["tag", { group: "Helper", tag: "ShowSpec" }], ["tag", { group: "SpecType", tag: "Attack" }],
+      ["tag", { group: "Universal", tag: "Universal" }]]);
   }
   for (const effect of rule.effects) ctx.action(effect);
   if (rule.placement === "spell" || rule.placement === "conferred") {
