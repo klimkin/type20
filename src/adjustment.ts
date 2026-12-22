@@ -22,7 +22,7 @@ export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(
 }
 
 export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
-  | "presentation" | "damageNote" | "situational" | "damage";
+  | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
@@ -78,6 +78,7 @@ export const annotate = (target: PickRef, label: Label): Action => ({ kind: "ann
 export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "title"; label: Label }>
   | Readonly<{ kind: "skillBonus"; id: string; amount: Amount }>
+  | Readonly<{ kind: "heroValue" | "abilityValue"; id: string; amount: Amount; step: Step }>
   | Readonly<{ kind: "annotate" | "damageNote" | "situational"; target: PickRef; label: Label }>
   | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>
   | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>
@@ -98,14 +99,23 @@ type Ability = Readonly<{
   effects: readonly Action[];
 }>;
 type Resource = Readonly<{ id: string; name: string; daily: number }>;
+export type Feature = Readonly<{
+  kind: "grant"; id: string; properties?: Readonly<Record<string, string>>;
+}>;
 export type Grant =
-  | Readonly<{ kind: "grant"; id: string }>
+  | Feature
   | (Ability & { readonly kind: "activation" })
   | (Resource & { readonly kind: "resource" });
 
-export function grant(id: string): Grant { return { kind: "grant", id }; }
+export function grant(id: string): Feature { return { kind: "grant", id }; }
 export function activation(spec: Ability): Grant { return { ...spec, kind: "activation" }; }
 export function resource(spec: Resource): Grant { return { ...spec, kind: "resource" }; }
+
+export type Profile = Readonly<{
+  id: string; name: string;
+  effects?: readonly Action[];
+  grants?: readonly Feature[];
+}>;
 
 type Spec = Readonly<{
   id: string;
@@ -116,6 +126,7 @@ type Spec = Readonly<{
   inputs?: readonly Control[];
   effects?: readonly Action[];
   grants?: readonly Grant[];
+  profiles?: readonly Profile[];
 }>;
 export function adjustment({ name, effects = [], grants = [], ...spec }: Spec) {
   return { ...spec, effects, grants, kind: "adjustment" as const, source: { name } };

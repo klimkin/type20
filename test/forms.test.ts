@@ -1,0 +1,41 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
+import beasts from "../examples/beast-shape";
+
+const styles = adjustment({
+  id: "pStyles", name: "Training styles",
+  profiles: [
+    { id: "stQuick", name: "Quick", effects: [add(initiativeBonus, 2)] },
+    { id: "stSharp", name: "Sharp", effects: [add(attackBonus, 1)], grants: [senses.scent] },
+  ],
+});
+
+test("non-spell profiles share selection, conditions and linked grants", () => {
+  const xml = compile(styles);
+  expect(xml).toContain('component.SelectHelp &amp; Custom.pStyles');
+  expect(xml).toContain("if (tagis[Custom.stQuick] <> 0) then\n  hero.child[Initiative].field[Bonus].value += 2");
+  expect(xml).toContain("fieldval:pIsOn <> 0 & (Custom.stSharp)");
+  expect(xml).not.toContain("AdjSpell");
+  expect(() => compile({ ...styles, inputs: [choose(hero.skills)] })).toThrow("selection menu");
+  expect(() => compile({ ...styles, profiles: [] })).toThrow("Empty profile");
+  expect(() => compile({ ...styles, profiles: [{ id: "pStyles", name: "Duplicate" }] })).toThrow("Duplicate");
+  expect(() => creatureForm({ id: "x", name: "Invalid", size: "small", speed: -1 })).toThrow("Negative");
+});
+
+test("four spell tiers grant shared senses once and specialize attack dice by form", async () => {
+  for (const [index, beast] of beasts.entries()) {
+    const xml = compile(beast);
+    expect(xml.match(/compset="SelectHelp"/g)).toHaveLength(index + 2);
+    expect(xml.match(/bootstrap thing="raLowLight"/g)).toHaveLength(1);
+    expect(xml).toContain('phase="First" priority="450"');
+    expect(xml).toContain('phase="First" priority="500"');
+    expect(xml).toContain('phase="First" priority="1000"');
+    expect(xml).toContain('group="wMain" tag="1d6_5"');
+    expect(xml).toContain("!thingid.mNatural & !Ability.iWild");
+  }
+  const path = "dist/Type20-forms.user";
+  await Bun.write(path, compile([...beasts, styles]));
+  await Bun.$`python3 test/probe.py --forms ${path}`;
+  await Bun.$`python3 tools/verify_herolab.py ${path}`;
+}, 30000);

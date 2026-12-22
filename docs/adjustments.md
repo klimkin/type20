@@ -1,0 +1,141 @@
+# Authoring adjustments
+
+Use `adjustment` for effects that follow the current character, selection and controls.
+Use [`spellAdjustment`](dsl.md) for Harrowing-style draws, rows and spendable pools.
+
+## Try the examples
+
+Run these from the repository root. Both commands write standalone data files.
+The default build and install commands only process the rules directory.
+
+```sh
+bun src/cli.ts examples/adjustments.ts output/Type20-Adjustments.user
+bun src/cli.ts examples/beast-shape.ts output/Type20-Beast-Shape.user
+```
+
+[Adjustments](../examples/adjustments.ts) and [Beast Shape](../examples/beast-shape.ts)
+use independent IDs and illustrate mechanics from
+[ShadowChemosh's Community Pack](https://github.com/shadowchemosh/HL-Pack-Pathfinder/tree/3fa54ed44906e08fd0559cedc85a0ef0e6ccf26e).
+They do not require a Community Pack installation. They cover selected mechanics and
+make no claim of equivalence with the original adjustments.
+
+## Select and modify an object
+
+```ts
+import { adjustment, choose, counter, enhancement, hero, shields, where } from "type20/pf1";
+
+const shield = choose(where(hero.armor, shields));
+const amount = counter({ min: 1, max: 5 });
+
+export default adjustment({
+  id: "pT20Ward", name: "Shield enhancement",
+  inputs: [shield, amount],
+  effects: [enhancement(shield, amount)],
+});
+```
+
+Reuse the same input object in the declaration and effect. Two separate calls to
+`choose` make two independent controls. TypeScript checks that weapons, armor, skills
+and class abilities are used with appropriate operations. Hero Lab supplies the picks
+and values each evaluation. Disabling the parent or leaving a required selection
+empty skips the generated actions.
+
+An adjustment supports two selection menus, one counter and two text controls
+(Source, then Duration). A profile catalog takes over the selection menu.
+The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
+
+| Intent | Expression |
+| --- | --- |
+| Calculate a value | `maximum(1, floorDivide(amount, 2))` |
+| Adjust one stat | `add(weaponBonus(weapon), amount)` |
+| Bound a stat | `capAt(skillBonus(skill), 5)` |
+| Replace an existing property | `damageType(weapon, "slashing", "replace")` |
+| Keep the existing types | `damageType(weapon, "piercing", "add")` |
+| Check both conditions | `all(above(amount, 0), matches(shield, shields))` |
+| Compute the title | `title(join(nameOf(weapon), " ", signed(amount)))` |
+| Add a sheet note | `situational(skill, "On ice")` |
+
+Some PF1 helpers return several effects. Spread them into the enclosing list.
+For example, `effects: [...ignoreArmorSpeed(shield), enhancement(shield, amount)]`.
+The compiler chooses timings for each property and keeps the surrounding conditions
+in every affected evaluation. Effects at the same step retain their declaration order.
+
+## Apply a rule to several objects
+
+```ts
+when(above(amount, 0),
+  forEach(where(hero.skills, knowledge), skill => [
+    add(skillBonus(skill), amount),
+  ]),
+)
+```
+
+The callback describes one loop body at build time. Hero Lab iterates over
+the matching skills at evaluation time. A member cannot escape its loop.
+Nested collection loops are currently unsupported.
+
+## Grant an ability or a resource
+
+```ts
+const amount = counter({ min: 1, max: 4 });
+
+const focus = adjustment({
+  id: "pFocus", name: "Focus", placement: "conferred",
+  grants: [
+    activation({
+      id: "aFocus", name: "Focus", amount,
+      effects: [add(initiativeBonus, amount)],
+    }),
+    resource({ id: "tFocus", name: "Focus uses", daily: 3 }),
+  ],
+});
+```
+
+A grant is available while its parent is enabled. An activation has its own
+In-Play checkbox and optional counter. Its effects can also reference inputs
+declared on the parent. Declare a counter in just one place. The native daily
+tracker is manual. Checking the ability does not spend a use automatically.
+
+## Change forms
+
+Each profile has a stable ID, a name, and effects or grants. The compiler produces
+a menu of definitions, selects the form before conditional grants are evaluated,
+and combines identical grants shared by several profiles. Use stable IDs across
+releases to preserve choices when reordering the catalog.
+
+```ts
+adjustment({
+  id: "pStance", name: "Stance",
+  profiles: [
+    { id: "stQuick", name: "Quick", effects: [add(initiativeBonus, 2)] },
+    { id: "stSharp", name: "Sharp", effects: [add(attackBonus, 1)], grants: [senses.scent] },
+  ],
+})
+```
+
+The PF1 `creatureForm` helper expands physical changes, movement, senses and
+natural weapons into a profile. `meldArmor()` suppresses ordinary armor and shield
+benefits while preserving natural and Wild armor. The four Beast Shape examples
+use five creatures to illustrate tier eligibility. Unlisted creature powers,
+full polymorph stacking, gear resizing and effects on preexisting natural attacks
+are outside these examples.
+
+## Verify a change
+
+`bun run test` checks the TypeScript contracts, compiler output and simulated effects.
+The simulator executes a subset of the generated scripts. It does not validate the
+Classic UI, installed game data, macro implementation or saved portfolios.
+
+For live verification, use a disposable Pathfinder character with the two example
+files loaded. Add one example at a time and compare the same character before,
+during and after activation.
+
+| Example | Check in Hero Lab |
+| --- | --- |
+| Weapon Bonus | With two weapons, select one, change its counter, switch weapons and disable it. |
+| Weapon Damage Type, Slashing | Check the weapon's type before activation and after disabling. |
+| Knowledge Skill Bonus | Compare a Knowledge skill with a non-Knowledge skill. |
+| Rapid Shot Preview | Check the attack sequence on a ranged weapon with the feat. |
+| Favored Enemy | Enter an enemy in Source. Activate on In-Play and confirm changing the counter changes the bonuses. |
+| Beast Shape I | Switch Baboon to Leopard. Check claws, scent, climb speed and armor. Disable and confirm restoration. |
+| Beast Shape II–IV | Check the addition of Dire tiger, Voonith and Dragonne in successive menus. |

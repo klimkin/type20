@@ -1,5 +1,5 @@
 import {
-  add, annotate, grant, join, minus, sequence, signed, when,
+  grant, minus,
   type Action, type Amount, type Label, type PickRef, type Stat,
 } from "../adjustment";
 
@@ -18,11 +18,16 @@ export const attackBonus = fixed("attack", "Attack", "Bonus", "checks");
 export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
 export const initiativeBonus = fixed("initiative", "Initiative", "Bonus", "checks");
 
-export function favoredEnemy(amount: Amount): Action[] {
-  const skills = ["skBluff", "AllKnow", "skPercep", "skSenseMot", "skSurvival"];
-  return [add(attackBonus, amount), add(damageBonus, amount),
-    ...skills.map((id): Action => ({ kind: "skillBonus", id, amount }))];
+const skills = {
+  bluff: "skBluff", knowledge: "AllKnow", perception: "skPercep", senseMotive: "skSenseMot", survival: "skSurvival",
+};
+export function boostSkills(amount: Amount, ...targets: (keyof typeof skills)[]): Action[] {
+  return targets.map(key => ({ kind: "skillBonus", id: skills[key], amount }));
 }
+
+export const categories = {
+  equipment: "Equipment", classes: "Class", skills: "SkillProf", feats: "FeatTrait", race: "Race",
+} as const;
 
 export const hero = {
   weapons: { type: "weapon", component: "BaseWep", menu: "YourWep" },
@@ -76,10 +81,15 @@ export function situational(target: PickRef, label: Label): Action {
   return { kind: "situational", target, label };
 }
 
-export function rapidShot(target: Weapon): Action {
-  const attack: Stat = { kind: "stat", target, field: "wRanAtk", step: "presentation" };
-  const count: Amount = { kind: "indexed", stat: { ...attack, field: "wNumAttTbl" }, index: 0 };
-  const first = minus(attack, 2);
-  return when({ kind: "exists", id: "fRapidShot" },
-    annotate(target, join(" [RS ", signed(first), "/", sequence(first, count, -5), "H]")));
+export const feats = {
+  rapidShot: { kind: "exists", id: "fRapidShot" },
+  powerAttack: { kind: "exists", id: "fPowerAtt" },
+} as const;
+
+export function rangedAttack(target: Weapon): Amount {
+  return { kind: "stat", target, field: "wRanAtk", step: "presentation" };
+}
+
+export function attackCount(target: Weapon): Amount {
+  return { kind: "indexed", stat: { kind: "stat", target, field: "wNumAttTbl", step: "presentation" }, index: 0 };
 }

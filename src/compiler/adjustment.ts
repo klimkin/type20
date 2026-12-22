@@ -1,10 +1,13 @@
 import type {
-  Action, Adjustment, Amount, Collection, Control, Filter, Grant, Label, PickRef, Predicate, Stat, Step,
+  Action, Adjustment, Amount, Collection, Control, Feature, Filter, Grant, Label, PickRef, Predicate, Stat, Step,
 } from "../adjustment";
 import type { Thing, ThingPart } from "./document";
 import { validateIdentity } from "./plan";
 
 const timing: Record<Step, [string, number]> = {
+  selectForm: ["First", 450],
+  form: ["First", 1000],
+  gear: ["PreLevel", 11000],
   equipment: ["First", 20000],
   checks: ["PreLevel", 10000],
   damage: ["PreAttr", 10000],
@@ -251,6 +254,10 @@ class Context {
         }
         return this.emit(effect.step, `perform ${pick}.${op}str["${group}." & ${this.number(effect.tag)}]`);
       }
+      case "heroValue":
+        return this.emit(effect.step, `herofield[${identifier(effect.id)}].value = ${this.number(effect.amount)}`);
+      case "abilityValue":
+        return this.emit(effect.step, `#value[${identifier(effect.id)}] += ${this.number(effect.amount)}`);
       case "skillBonus":
         return this.emit("checks", `#skillbonus[${identifier(effect.id)}] += ${this.number(effect.amount)}`);
       case "bonus":
@@ -280,21 +287,64 @@ function selectionGuard(path: string) {
   return `doneif (${path.replace(/\.chosen$/, ".ischosen")} = 0)`;
 }
 
+function bootstrap(id: string, condition = "", properties: Feature["properties"] = {}): ThingPart {
+  const requirement = "fieldval:pIsOn <> 0" + (condition ? " & (" + condition + ")" : "");
+  const tags = Object.entries(properties).map(([group, tag]) => {
+    if (!/^[a-zA-Z0-9_]{1,10}$/.test(tag)) throw Error("Invalid granted property");
+    return ["autotag", { group: identifier(group), tag }] as const;
+  });
+  return ["bootstrap", { thing: identifier(id) },
+    ["containerreq", { phase: "First", priority: 500 }, requirement], ...tags];
+}
+
+// Select a catalog definition by a stable ID. Local tags make the same choice
+// available to bootstrap requirements before ordinary evaluations begin.
+function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[]) {
+  if (!rule.profiles) return;
+  if (!rule.profiles.length) throw Error("Empty profile catalog");
+  if (rule.inputs?.some(input => input.kind === "choice")) throw Error("Profiles own the selection menu");
+  ctx.fields.push(["fieldval", { field: "pUsePicks", value: 0 }],
+    ["fieldval", { field: "pCandExpr", value: "component.SelectHelp & Custom." + rule.id }]);
+  ctx.tags.push(["tag", { group: "Adjustment", tag: rule.id, name: "Form" }]);
+  ctx.guards.push("doneif (field[pChosen].ischosen = 0)");
+  ctx.emit("selectForm", "perform field[pChosen].chosen.pulltags[Custom.?]");
+  ctx.emit("presentation", 'field[livename].text = field[name].text & " - " & field[pChosen].chosen.field[name].text');
+  const shared = new Map<string, { feature: Feature; alternatives: Set<string> }>();
+  for (const profile of rule.profiles) {
+    const id = identifier(profile.id);
+    if (!profile.effects?.length && !profile.grants?.length) throw Error("Empty profile: " + id);
+    children.push(["thing", { id, name: profile.name, compset: "SelectHelp" },
+      ["tag", { group: "Custom", tag: rule.id, name: rule.source.name }],
+      ["tag", { group: "Custom", tag: id, name: profile.name }]]);
+    const key = "Custom." + id;
+    if (profile.effects?.length) ctx.block(`if (tagis[${key}] <> 0) then`, profile.effects, "endif");
+    for (const feature of profile.grants ?? []) {
+      const signature = JSON.stringify([feature.id, Object.entries(feature.properties ?? {}).sort()]);
+      const entry = shared.get(signature) ?? { feature, alternatives: new Set<string>() };
+      entry.alternatives.add(key);
+      shared.set(signature, entry);
+    }
+  }
+  for (const { feature, alternatives } of shared.values()) {
+    grants.push(bootstrap(feature.id, [...alternatives].join(" | "), feature.properties));
+  }
+}
+
 export function adjustmentEntries(rule: Adjustment): Thing[] {
   validateIdentity(rule);
-  if (!rule.effects.length && !rule.grants.length) throw Error("Empty adjustment");
+  if (!rule.effects.length && !rule.grants.length && !rule.profiles) throw Error("Empty adjustment");
   const ctx = new Context(rule.inputs ?? [], rule.id);
+  const grants: ThingPart[] = [];
+  const children: Thing[] = [];
+  catalog(rule, ctx, grants, children);
   for (const effect of rule.effects) ctx.action(effect);
   if (rule.placement === "spell" || rule.placement === "conferred") {
     ctx.tags.push(["tag", { group: "Helper", tag: rule.placement === "spell" ? "AdjSpell" : "AdjConfer" }]);
   }
   const category = rule.category ?? (rule.placement === "spell" ? "Spell" : undefined);
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
-  const grants: ThingPart[] = [];
-  const children: Thing[] = [];
   for (const grant of rule.grants) {
-    grants.push(["bootstrap", { thing: identifier(grant.id) },
-      ["containerreq", { phase: "First", priority: 500 }, "fieldval:pIsOn <> 0"]]);
+    grants.push(bootstrap(grant.id, "", grant.kind === "grant" ? grant.properties : undefined));
     if (grant.kind === "activation") children.push(ctx.ability(grant));
     if (grant.kind === "resource") {
       if (grant.daily <= 0) throw Error("Expected positive daily uses");

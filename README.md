@@ -6,6 +6,10 @@ Type20 compiles TypeScript rules and Hero Lab Classic documents into `.user` dat
 
 ## Write an adjustment
 
+For equipment, skill bonuses, conferred abilities and transformations, see
+[Authoring adjustments](docs/adjustments.md). The [adjustment examples](examples/adjustments.ts)
+and [Beast Shape catalog](examples/beast-shape.ts) build separately from the installed rules.
+
 Save a rule in `rules/` with one default export. This example gives a persistent morale bonus to initiative and two independently spendable attack penalties.
 
 ```ts

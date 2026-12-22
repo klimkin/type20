@@ -1,5 +1,8 @@
 # How the Type20 DSL works
 
+For runtime selections, effects on objects, In-Play abilities and form catalogs, see
+[Authoring adjustments](adjustments.md). This guide follows the draw and pool model used by Harrowing.
+
 In [Harrowing](../rules/harrowing.ts), how many times does this callback run?
 
 ```ts

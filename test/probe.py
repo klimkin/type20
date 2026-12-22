@@ -12,6 +12,11 @@ alignments = "LG NG CG LN N CN LE NE CE".split()
 
 
 def expression(expr):
+    expr = re.sub(r"tagis\[Custom\.(\w+)\]", r"int('\1' in tags)", expr)
+    expr = re.sub(r"herofield\[(\w+)\]\.value", r"f['sheet']['\1']", expr)
+    expr = re.sub(r"hero\.child\[(\w+)\]\.field\[tSpeed\]\.value", r"f['sheet']['\1']", expr)
+    expr = re.sub(r"#value\[(\w+)\]", r"f['sheet']['\1']", expr)
+    expr = re.sub(r"eachpick\.field\[(\w+)\]\.value", r"item['\1']", expr)
     expr = re.sub(r"field\[pChosen\]\.chosen\.field\[(\w+)\]\.(text|value|arrayvalue)", r"f['pChosen']['\1']", expr)
     expr = re.sub(r"hero\.childlives\[(\w+)\]", r"int('\1' in tags)", expr)
     expr = re.sub(r"template\[(\w+)\]\.field\[(\w+)\]\.value", r"f['\1']['\2']", expr)
@@ -67,6 +72,15 @@ def translate(code, timing):
             st = "if " + condition(t[7:]) + ": return"
         elif t == "done":
             st = "return"
+        elif t == "perform field[pChosen].chosen.pulltags[Custom.?]":
+            st = "tags.update(f['pChosen']['tags'])"
+        elif t.startswith("foreach pick in hero from BaseArmor where "):
+            terms = re.findall(r"!?\w+\.\w+", t)
+            st = f"for item in eligible(f['armor'], {terms!r}):"
+        elif t.startswith("perform eachpick."):
+            op, tag = re.fullmatch(r"perform eachpick\.(assign|delete)\[(\w+\.\w+)\]", t).groups()
+            method = "add" if op == "assign" else "discard"
+            st = f"item['tags'].{method}('{tag}')"
         elif t.startswith("foreach "):
             assert t == 'foreach thing in BaseSpell where "sLevel.3 & sSchool.Divination"'
             st = "for current in catalog:"
@@ -111,9 +125,15 @@ def translate(code, timing):
         if st.endswith(":"):
             depth += 1
     assert depth == 1
+    def eligible(items, terms):
+        for item in items:
+            if all((term.lstrip("!") in item["tags"]) != term.startswith("!") for term in terms):
+                yield item
+
     ns = dict(
         __builtins__={},
         timing=timing,
+        eligible=eligible,
         str=str,
         signed=lambda n: f"{n:+d}",
         int=int,
@@ -131,6 +151,54 @@ def translate(code, timing):
     )
     exec("\n".join(lines), ns)
     return ns["evaluate"]
+
+
+if sys.argv[1:2] == ["--forms"]:
+    from collections import defaultdict
+
+    rules = ET.parse(sys.argv[2]).getroot()
+
+    def transform(rule, choice, enabled=1):
+        parent = rules.find(f"thing[@id='{rule}']")
+        chosen = {}
+        if choice:
+            form = rules.find(f"thing[@id='{choice}']")
+            chosen = dict(name=form.get("name"), tags={tag.get("tag") for tag in form.findall("tag[@group='Custom']")})
+            assert rule in chosen["tags"]
+        armor = [dict(tags={"EquipType.Armor", tag}, gWeight=25)
+                 for tag in ("ArmorCateg.Slows", "Ability.iWild", "thingid.mNatural")]
+        armor.append(dict(tags={"EquipType.Shield"}, gWeight=10))
+        sheet = defaultdict(int)
+        fields = dict(name=parent.get("name"), pIsOn=enabled, pChosen=chosen, armor=armor, sheet=sheet)
+        tags, grants = set(), {}
+        events = parent.findall("eval") + parent.findall("bootstrap/containerreq")
+        phases = ["First", "PreLevel", "Render"]
+        for event in sorted(events, key=lambda e: (phases.index(e.get("phase")), int(e.get("priority")))):
+            if event.tag == "eval":
+                translate(event.text, event.get("phase"))(fields, tags, sheet, {}, None, False, {}, True, [], [])
+            elif enabled and tags.intersection(re.findall(r"Custom\.(\w+)", event.text)):
+                grant = next(b for b in parent.findall("bootstrap") if event in b)
+                assert grant.get("thing") not in grants
+                grants[grant.get("thing")] = {a.get("group"): a.get("tag") for a in grant.findall("autotag")}
+        return sheet, grants, armor
+
+    for selected, enabled in [(None, 1), ("t20B1Leo", 0)]:
+        sheet, grants, armor = transform("pT20Beast1", selected, enabled)
+        assert not sheet and not grants and armor[0]["gWeight"] == 25
+    sheet, grants, armor = transform("pT20Beast1", "t20B1Leo")
+    assert sheet == dict(tSize=0, Speed=30, aSTR=2, mNatural=2, xClimb=20)
+    assert grants["wClaw"] == dict(Value="2", wMain="1d3_3")
+    assert grants["wBite"]["wMain"] == "1d6_5" and "xScent" in grants
+    assert [a["gWeight"] for a in armor] == [0, 25, 25, 0]
+    assert armor[0]["tags"] == {"EquipType.Armor", "Helper.NoArmor"}
+    sheet, grants, _ = transform("pT20Beast1", "t20B1Bab")
+    assert sheet["aDEX"] == 2 and grants["wBite"]["wMain"] == "1d4_4" and "xScent" not in grants
+    assert transform("pT20Beast2", "t20B2Tig")[0]["aDEX"] == -2
+    assert transform("pT20Beast3", "t20B3Voo")[1]["wClaw"]["Value"] == "4"
+    assert transform("pT20Beast4", "t20B4Dra")[0]["xFly"] == 30
+    assert transform("pStyles", "stQuick")[0] == {"Initiative": 2}
+    assert transform("pStyles", "stSharp")[0] == {"Attack": 1}
+    sys.exit(0)
 
 
 if sys.argv[1:2] == ["--adjustments"]:
