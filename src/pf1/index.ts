@@ -2,6 +2,7 @@ import { modifier, type Check } from "../dsl";
 export * from "../adjustment";
 export * from "./adjustments";
 export * from "./forms";
+export type * from "./creature";
 
 export { drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";
