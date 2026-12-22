@@ -88,6 +88,16 @@ export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(
 export function counterForm(prefix: string, label: string, input: Counter) {
   return { prefix, label, input } as const;
 }
+export type SavedCounters = Readonly<{ prefix: string; labels: readonly string[] }>;
+export function savedCounters<const T extends readonly string[]>(prefix: string, ...labels: T) {
+  const editor = { prefix, labels };
+  return {
+    editor,
+    count(label: T[number]): Amount {
+      return { kind: "savedCount", editor, index: labels.indexOf(label) };
+    },
+  };
+}
 
 export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
   | "beforeForm" | "reach" | "actorSummary"
@@ -96,6 +106,7 @@ export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
   | Readonly<{ kind: "parameter" }>
+  | Readonly<{ kind: "savedCount"; editor: SavedCounters; index: number }>
   | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>
   | Readonly<{ kind: "heroField"; id: string }>
@@ -232,7 +243,7 @@ export type PolyForm = Readonly<{
 }>;
 
 type Spec = Readonly<{
-  editor?: ReturnType<typeof counterForm>;
+  editor?: ReturnType<typeof counterForm> | SavedCounters;
   storageTrial?: Readonly<Record<string, number | string>>;
   id: string;
   name: string;

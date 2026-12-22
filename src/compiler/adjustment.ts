@@ -6,6 +6,7 @@ import { reserve, type Bootstrap, type Thing, type ThingPart } from "./document"
 import { validateIdentity } from "./plan";
 import { ownerEntity } from "./owner-form";
 import { instances, parameter } from "./instances";
+import { savedState } from "./saved-state";
 import { isDeepStrictEqual } from "node:util";
 
 const timing: Record<Step, [string, number]> = {
@@ -76,6 +77,7 @@ class Context {
   private numbers = 0;
   private conditions = 0;
   private parameterized = false;
+  editor?: NonNullable<Adjustment["editor"]>;
 
   constructor(inputs: readonly Control[], id: string, parent?: Context, readonly minion?: Minion,
     readonly gizmo?: Gizmo) {
@@ -199,6 +201,9 @@ class Context {
   number(expr: Amount): string {
     if (typeof expr === "number") return integer(expr);
     switch (expr.kind) {
+      case "savedCount":
+        if (expr.editor !== this.editor) throw Error("Undeclared saved counter");
+        return "(" + savedState(expr.editor.labels.length).digit(expr.index) + ")";
       case "parameter":
         if (!this.parameterized) throw Error("Unbound activation parameter");
         return parameter;
@@ -682,6 +687,11 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
     specials.set(feature.id, feature.special);
   }
   const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, gizmo);
+  if (rule.editor && "labels" in rule.editor) {
+    ctx.editor = rule.editor;
+    const state = savedState(rule.editor.labels.length);
+    ctx.guards.push(state.check());
+  }
   const attached = attachedActor(ctx, reserved);
   if (rule.editor) attached.push(["child", { entity: ownerEntity(rule.editor.prefix)[1].id }]);
   if (gizmo) {
@@ -736,6 +746,10 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
     }
   }
   const scripts = ctx.evaluations();
+  if (rule.editor && "labels" in rule.editor) {
+    scripts.push(["eval", { phase: "First", priority: 50, index: scripts.length + 1 },
+      "trustme\n" + savedState(rule.editor.labels.length).init]);
+  }
   nativeForm(rule, ctx, scripts);
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,

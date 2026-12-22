@@ -37,3 +37,13 @@ and +4. Starting at zero, checking +2, checking +4, unchecking +2 and checking
 +1 gave initiative 2, 6, 4 and 5 respectively. Each checkbox remained
 independent. Use the parameter as the instance key, never the table order.
 Harrowing also needs a single active roll limit across these instances.
+
+## 4. Saved counters
+
+Use `const { editor, count } = savedCounters("Camp", "Rations", "Water")`.
+Pass `editor` to the adjustment and use `count("Water")` as an amount.
+Each counter takes one digit from 0 through 9. The two-character version
+and the ordered labels define the save format. Preserve their order when
+updating a published rule. The compiler reserves at most 64 characters,
+guards the version, length and digits, and binds each button to one offset.
+Only a blank Notes field can be initialized.
