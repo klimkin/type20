@@ -1,5 +1,5 @@
 import type {
-  Action, Adjustment, Amount, Collection, Control, Feature, Filter, Grant, Label, PickRef, Predicate, Stat, Step,
+  Action, Adjustment, Amount, Collection, Control, Feature, Filter, Grant, Label, PickRef, Predicate, Stat, Step, ThingRef,
 } from "../adjustment";
 import { reserve, type Thing, type ThingPart } from "./document";
 import { validateIdentity } from "./plan";
@@ -49,6 +49,7 @@ class Context {
   readonly bindings = new Map<Control, string>();
   scripts = new Map<Step, string[]>();
   member: PickRef | undefined;
+  bootstrap: ThingRef | undefined;
   private sequences = 0;
   private tagChanges = 0;
   private numbers = 0;
@@ -140,6 +141,16 @@ class Context {
     return ref.kind === "fixed" ? `hero.child[${identifier(ref.id)}]` : this.binding(ref);
   }
 
+  reference(ref: ThingRef | PickRef): string {
+    switch (ref.kind) {
+      case "definition": return `state.thing[${identifier(ref.id)}]`;
+      case "bootstrap":
+        if (ref !== this.bootstrap) throw Error("Bootstrap outside its loop");
+        return "eachthing";
+      default: return this.pick(ref);
+    }
+  }
+
   stat(stat: Stat) {
     return this.pick(stat.target) + `.field[${identifier(stat.field)}].value`;
   }
@@ -149,6 +160,7 @@ class Context {
     switch (expr.kind) {
       case "counter": return this.binding(expr);
       case "stat": return this.stat(expr);
+      case "definitionValue": return `${this.reference(expr.target)}.field[${identifier(expr.field)}].value`;
       case "heroField": return `herofield[${identifier(expr.id)}].value`;
       case "indexed":
         return `${this.pick(expr.stat.target)}.field[${identifier(expr.stat.field)}].arrayvalue[${this.number(expr.index)}]`;
@@ -198,7 +210,9 @@ class Context {
     switch (value.kind) {
       case "text": return this.binding(value);
       case "signed": return `signed(${this.numericArgument(value.value, step)})`;
-      case "name": return this.pick(value.target) + ".field[name].text";
+      case "name": return this.reference(value.target) + ".field[name].text";
+      case "id": return this.reference(value.target) + ".idstring";
+      case "tagIds": return `${this.reference(value.target)}.tagids[${identifier(value.group)}.?,"/"]`;
       case "join":
         if (!value.parts.length) throw Error("Empty label");
         return value.parts.map(p => this.label(p, step)).join(" & ");
@@ -228,6 +242,7 @@ class Context {
         return `${this.number(test.left)} ${op} ${this.number(test.right)}`;
       }
       case "matches": return `${this.pick(test.target)}.tagis[${tagName(test.filter)}] ${test.filter.exclude ? "=" : "<>"} 0`;
+      case "hasBootstrap": return `${this.reference(test.target)}.isbootstrap[${identifier(test.id)}] <> 0`;
       case "exists": return `hero.childlives[${identifier(test.id)}] <> 0`;
       case "all":
       case "any": {
@@ -260,6 +275,19 @@ class Context {
 
   action(effect: Action): void {
     switch (effect.kind) {
+      case "appendDescription":
+        return this.emit("checks", 'field[DescAppend].text &= "{br}" & ' + this.label(effect.label, "checks"));
+      case "eachBootstrap": {
+        if (this.bootstrap) throw Error("Nested bootstrap loops are unsupported");
+        const target = effect.target;
+        this.bootstrap = effect.item;
+        // Classic rejects "foreach bootstrap in state.thing[id]". Resolve
+        // the definition by component and ID, then traverse its direct links.
+        const lookup = `foreach thing in ${identifier(target.component)} where "thingid.${identifier(target.id)}"`;
+        this.block(lookup + "\n  foreach bootstrap in eachthing", effect.effects, "  nexteach\nnexteach");
+        this.bootstrap = undefined;
+        return;
+      }
       case "title":
         return this.emit("presentation", "field[livename].text = " + this.label(effect.label, "presentation"));
       case "annotate":

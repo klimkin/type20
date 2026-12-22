@@ -119,7 +119,8 @@ adjustment({
 The PF1 `creatureForm` helper expands physical changes, movement, senses and
 natural weapons into a profile. `meldArmor()` suppresses ordinary armor and shield
 benefits while preserving natural and Wild armor. See [Beast Shape](beast-shape.md)
-for eligibility and the production catalog.
+for eligibility and the production catalog. The [native race probe](native-race.md)
+shows which fields and linked abilities can be read from installed definitions.
 
 ## Verify a change
 

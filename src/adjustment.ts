@@ -14,6 +14,21 @@ export type TextInput = Readonly<{ kind: "text"; initial: string }>;
 export function text(initial = ""): TextInput { return { kind: "text", initial }; }
 export type Control = Choice | Counter | TextInput;
 
+// Definitions are read-only. Looking one up never adds a pick to the hero.
+type Bootstrap = Readonly<{ kind: "bootstrap" }>;
+type DefinitionRef = Readonly<{ kind: "definition"; id: string; component: string }>;
+export type ThingRef = Bootstrap | DefinitionRef;
+export const definition = (id: string, component: string): DefinitionRef => ({ kind: "definition", id, component });
+export const definitionValue = (target: ThingRef, field: string): Amount => ({ kind: "definitionValue", target, field });
+export const hasBootstrap = (target: ThingRef, id: string): Predicate => ({ kind: "hasBootstrap", target, id });
+export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[]): Action => {
+  const item: Bootstrap = { kind: "bootstrap" };
+  return { kind: "eachBootstrap", target, item, effects: apply(item) };
+};
+export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
+export const tagIds = (target: ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
+export const appendDescription = (label: Label): Action => ({ kind: "appendDescription", label });
+
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
   return { kind: "choice", from };
 }
@@ -27,6 +42,7 @@ export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "crit
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
+  | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>
   | Readonly<{ kind: "heroField"; id: string }>
   | Readonly<{ kind: "indexed"; stat: Stat; index: Amount }>
   | Readonly<{ kind: "quotient"; value: Amount; divisor: number }>;
@@ -43,6 +59,7 @@ type PropertyAction = Readonly<{
   kind: "mark" | "unmark"; target: PickRef; group: string; tag: string | Amount; step: Step;
 }>;
 export type Predicate =
+  | Readonly<{ kind: "hasBootstrap"; target: ThingRef; id: string }>
   | Readonly<{ kind: "compare"; op: "equal" | "above" | "below"; left: Amount; right: Amount }>
   | Readonly<{ kind: "matches"; target: PickRef; filter: Filter }>
   | Readonly<{ kind: "exists"; id: string }>
@@ -66,11 +83,13 @@ export function forEach<K extends string>(from: Collection<K>, apply: (item: Mem
 }
 
 export type Label = string | TextInput | Readonly<{ kind: "signed"; value: Amount }>
-  | Readonly<{ kind: "name"; target: PickRef }>
+  | Readonly<{ kind: "id"; target: ThingRef }>
+  | Readonly<{ kind: "tagIds"; target: ThingRef; group: string }>
+  | Readonly<{ kind: "name"; target: PickRef | ThingRef }>
   | Readonly<{ kind: "join"; parts: readonly Label[] }>
   | Readonly<{ kind: "sequence"; first: Amount; count: Amount; increment: number }>;
 export const signed = (value: Amount): Label => ({ kind: "signed", value });
-export const nameOf = (target: PickRef): Label => ({ kind: "name", target });
+export const nameOf = (target: PickRef | ThingRef): Label => ({ kind: "name", target });
 export const join = (...parts: Label[]): Label => ({ kind: "join", parts });
 export const sequence = (first: Amount, count: Amount, increment: number): Label =>
   ({ kind: "sequence", first, count, increment });
@@ -78,6 +97,8 @@ export const title = (label: Label): Action => ({ kind: "title", label });
 export const annotate = (target: PickRef, label: Label): Action => ({ kind: "annotate", target, label });
 
 export type Action = NumericAction | PropertyAction
+  | Readonly<{ kind: "appendDescription"; label: Label }>
+  | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; effects: readonly Action[] }>
   | Readonly<{ kind: "title"; label: Label }>
   | Readonly<{ kind: "skillBonus"; id: string; amount: Amount }>
   | Readonly<{ kind: "heroValue" | "abilityValue"; id: string; amount: Amount; step: Step }>
