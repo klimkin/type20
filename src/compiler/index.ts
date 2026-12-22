@@ -89,7 +89,7 @@ export function compile(input: Input): string {
         reserve(reserved, "Custom tag", definition.id);
         for (const profile of definition.profiles) reserve(reserved, "Custom tag", profile.id);
       }
-      return adjustmentEntries(definition);
+      return adjustmentEntries(definition, reserved);
     }
     if (definition.kind === "toggle") {
       return (revision: string) => [toggleThing(definition, revision)];

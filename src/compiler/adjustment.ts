@@ -1,7 +1,7 @@
 import type {
   Action, Adjustment, Amount, Collection, Control, Feature, Filter, Grant, Label, PickRef, Predicate, Stat, Step,
 } from "../adjustment";
-import type { Thing, ThingPart } from "./document";
+import { reserve, type Thing, type ThingPart } from "./document";
 import { validateIdentity } from "./plan";
 
 const timing: Record<Step, [string, number]> = {
@@ -330,9 +330,10 @@ function bootstrap(id: string, condition = "", properties: Feature["properties"]
     ["containerreq", { phase: "First", priority: 500 }, requirement], ...tags];
 }
 
-// Effects read the local selection. Bootstrap requirements need the active
-// profile's tag on the hero before First/500.
-function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[]) {
+// Factor profile scripts by step and position. Two identical actions at different
+// positions must still run twice. Match emitted statements so input identity,
+// nested guards, and the ordering of each profile survive the factoring.
+function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[], reserved: Set<string>) {
   if (!rule.profiles) return;
   if (!rule.profiles.length) throw Error("Empty profile catalog");
   if (rule.inputs?.some(input => input.kind === "choice")) throw Error("Profiles own the selection menu");
@@ -340,44 +341,87 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
     ["fieldval", { field: "pCandExpr", value: "component.SelectHelp & Custom." + rule.id }]);
   ctx.tags.push(["tag", { group: "Adjustment", tag: rule.id, name: "Form" }]);
   ctx.guards.push("doneif (field[pChosen].ischosen = 0)");
+  if (rule.exclusive) {
+    const tag = "Custom." + identifier(rule.exclusive);
+    ctx.tags.push(["tag", { group: "Custom", tag: rule.exclusive, name: rule.exclusive }]);
+    ctx.guards.push(`if (hero.tagis[${tag}] <> 0) then\n  doneif (hero.tagis[Custom.${rule.id}] = 0)\nendif`);
+  }
   ctx.emit("selectForm", "perform field[pChosen].chosen.pulltags[Custom.?]");
+  ctx.emit("selectForm", "perform forward[Custom.?]");
   ctx.emit("presentation", 'field[livename].text = field[name].text & " - " & field[pChosen].chosen.field[name].text');
-  const shared = new Map<string, { feature: Feature; alternatives: Set<string> }>();
+
+  const tags = new Map<string, ThingPart[]>();
+  const groups = new Map<string, string>();
+  // Every bootstrap checks one tag, even for a grant shared by hundreds of forms.
+  function selector(ids: string[]) {
+    if (ids.length === 1) return "Custom." + ids[0];
+    const signature = ids.join(",");
+    const existing = groups.get(signature);
+    if (existing) return existing;
+    const tag = "tG" + Bun.SHA256.hash(rule.id + ":" + signature, "hex").slice(0, 8);
+    reserve(reserved, "Custom tag", tag);
+    for (const id of ids) tags.get(id)!.push(["tag", { group: "Custom", tag, name: tag }]);
+    groups.set(signature, "Custom." + tag);
+    return "Custom." + tag;
+  }
+
+  const shared = new Map<string, { feature: Feature; ids: string[] }>();
+  const scripts = new Map<Step, Map<string, string[]>[]>();
+  const outer = ctx.scripts;
   for (const profile of rule.profiles) {
     const id = identifier(profile.id);
     if (!profile.effects?.length && !profile.grants?.length) throw Error("Empty profile: " + id);
-    children.push(["thing", { id, name: profile.name, compset: "SelectHelp" },
+    tags.set(id, [
       ["tag", { group: "Custom", tag: rule.id, name: rule.source.name }],
-      ["tag", { group: "Custom", tag: id, name: profile.name }]]);
-    const key = "Custom." + id;
-    if (profile.grants?.length) {
-      ctx.emit("selectForm", `if (tagis[${key}] <> 0) then\n  perform hero.assign[${key}]\nendif`);
+      ["tag", { group: "Custom", tag: id, name: profile.name }],
+    ]);
+    ctx.scripts = new Map();
+    for (const action of profile.effects ?? []) ctx.action(action);
+    for (const [step, lines] of ctx.scripts) {
+      const slots = scripts.get(step) ?? [];
+      lines.forEach((line, i) => {
+        const slot = slots[i] ??= new Map<string, string[]>();
+        const ids = slot.get(line) ?? [];
+        ids.push(id);
+        slot.set(line, ids);
+      });
+      scripts.set(step, slots);
     }
-    if (profile.effects?.length) ctx.block(`if (tagis[${key}] <> 0) then`, profile.effects, "endif");
-    // Share equivalent grants across forms, retaining repeated grants within a form.
     const counts = new Map<string, number>();
     for (const feature of profile.grants ?? []) {
-      const keyParts = JSON.stringify([feature.id, Object.entries(feature.properties ?? {}).sort()]);
-      const occurrence = (counts.get(keyParts) ?? 0) + 1;
-      counts.set(keyParts, occurrence);
-      const signature = keyParts + occurrence;
-      const entry = shared.get(signature) ?? { feature, alternatives: new Set<string>() };
-      entry.alternatives.add("hero#" + key);
+      const key = JSON.stringify([feature.id, Object.entries(feature.properties ?? {}).sort()]);
+      const occurrence = (counts.get(key) ?? 0) + 1;
+      counts.set(key, occurrence);
+      const signature = key + occurrence;
+      const entry = shared.get(signature) ?? { feature, ids: [] };
+      entry.ids.push(id);
       shared.set(signature, entry);
     }
   }
-  for (const { feature, alternatives } of shared.values()) {
-    grants.push(bootstrap(feature.id, [...alternatives].join(" | "), feature.properties));
+  ctx.scripts = outer;
+  for (const [step, slots] of scripts) {
+    for (const slot of slots) {
+      for (const [line, ids] of slot) {
+        ctx.emit(step, `if (tagis[${selector(ids)}] <> 0) then\n  ${line.replaceAll("\n", "\n  ")}\nendif`);
+      }
+    }
+  }
+  for (const { feature, ids } of shared.values()) {
+    grants.push(bootstrap(feature.id, "hero#" + selector(ids), feature.properties));
+  }
+  for (const { id, name, help } of rule.profiles) {
+    children.push(["thing", { id, name, compset: "SelectHelp", ...(help ? { description: help } : {}) }, ...tags.get(id)!]);
   }
 }
 
-export function adjustmentEntries(rule: Adjustment): Thing[] {
+export function adjustmentEntries(rule: Adjustment, reserved: Set<string>): Thing[] {
   validateIdentity(rule);
   if (!rule.effects.length && !rule.grants.length && !rule.profiles) throw Error("Empty adjustment");
   const ctx = new Context(rule.inputs ?? [], rule.id);
   const grants: ThingPart[] = [];
   const children: Thing[] = [];
-  catalog(rule, ctx, grants, children);
+  if (rule.exclusive && !rule.profiles) throw Error("Exclusive adjustments require profiles");
+  catalog(rule, ctx, grants, children, reserved);
   for (const effect of rule.effects) ctx.action(effect);
   if (rule.placement === "spell" || rule.placement === "conferred") {
     ctx.tags.push(["tag", { group: "Helper", tag: rule.placement === "spell" ? "AdjSpell" : "AdjConfer" }]);

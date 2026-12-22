@@ -16,12 +16,28 @@ test("non-spell profiles share selection, conditions and linked grants", () => {
   expect(xml).toContain('component.SelectHelp &amp; Custom.pStyles');
   expect(xml).toContain("if (tagis[Custom.stQuick] <> 0) then\n  hero.child[Initiative].field[Bonus].value += 2");
   expect(xml).toContain("hero#Custom.stSharp");
-  expect(xml).toContain("perform hero.assign[Custom.stSharp]");
+  expect(xml).toContain("perform forward[Custom.?]");
   expect(xml).not.toContain("AdjSpell");
   expect(() => compile({ ...styles, inputs: [choose(hero.skills)] })).toThrow("selection menu");
   expect(() => compile({ ...styles, profiles: [] })).toThrow("Empty profile");
   expect(() => compile({ ...styles, profiles: [{ id: "pStyles", name: "Duplicate" }] })).toThrow("Duplicate");
   expect(() => creatureForm({ id: "x", name: "Invalid", size: "small", speed: -1 })).toThrow("Negative");
+});
+
+test("large profile groups use bounded conditions and retain action order and repeated grants", () => {
+  const profiles = Array.from({ length: 300 }, (_, i) => ({
+    id: "stance" + i, name: "Stance " + i, help: "Style " + i,
+    effects: [add(initiativeBonus, 2), add(attackBonus, 1), add(initiativeBonus, 2)],
+    grants: [senses.scent, senses.scent],
+  }));
+  const xml = compile({ ...styles, profiles, exclusive: "t20Stances" });
+  expect(xml.match(/bootstrap thing="xScent"/g)).toHaveLength(2);
+  expect(xml.match(/hero\.child\[Initiative\]/g)).toHaveLength(2);
+  expect(xml.match(/hero\.child\[Attack\]/g)).toHaveLength(1);
+  expect(xml).toContain('description="Style 299"');
+  expect(xml).toContain("hero.tagis[Custom.t20Stances]");
+  expect(xml).not.toContain(" | hero#");
+  expect(xml.match(/group="Custom" tag="tG\w+"/g)).toHaveLength(300);
 });
 
 test("four spell tiers grant shared senses once and specialize attack dice by form", async () => {

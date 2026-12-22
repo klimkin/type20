@@ -104,6 +104,8 @@ def translate(code, timing):
         elif t == "else":
             depth -= 1
             st = "else:"
+        elif t == "perform forward[Custom.?]":
+            st = "f['hero_tags'].update(tags)"
         elif t.startswith("perform hero.assign[Custom."):
             st = "f.get('hero_tags', tags).add(" + repr(t.split(".")[-1].strip("]")) + ")"
         elif t in ("perform delete[Helper.AdjSpell]", "perform delete[Helper.AdjConfer]",

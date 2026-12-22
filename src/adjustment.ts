@@ -112,7 +112,7 @@ export function activation(spec: Ability): Grant { return { ...spec, kind: "acti
 export function resource(spec: Resource): Grant { return { ...spec, kind: "resource" }; }
 
 export type Profile = Readonly<{
-  id: string; name: string;
+  id: string; name: string; help?: string;
   effects?: readonly Action[];
   grants?: readonly Feature[];
 }>;
@@ -127,6 +127,7 @@ type Spec = Readonly<{
   effects?: readonly Action[];
   grants?: readonly Grant[];
   profiles?: readonly Profile[];
+  exclusive?: string;
 }>;
 export function adjustment({ name, effects = [], grants = [], ...spec }: Spec) {
   return { ...spec, effects, grants, kind: "adjustment" as const, source: { name } };
