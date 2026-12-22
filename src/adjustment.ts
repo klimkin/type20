@@ -95,6 +95,7 @@ export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "crit
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
+  | Readonly<{ kind: "parameter" }>
   | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>
   | Readonly<{ kind: "heroField"; id: string }>
@@ -199,7 +200,7 @@ export type Feature = Readonly<{
 export type Grant =
   | Feature
   | (Ability & { readonly kind: "ability" })
-  | (Ability & { readonly kind: "activation"; readonly amount?: Counter })
+  | (Ability & { readonly kind: "activation"; readonly amount?: Counter; readonly instances?: readonly Instance[] })
   | (Resource & { readonly kind: "resource" });
 
 export function grant(target: string | NativeRecord): Feature {
@@ -210,6 +211,10 @@ export function special(id: string, name: string, description: string, label?: L
 }
 export function ability(spec: Ability) { return { ...spec, kind: "ability" } as const; }
 export function activation(spec: Ability & { amount?: Counter }) { return { ...spec, kind: "activation" } as const; }
+export type Instance = Readonly<{ label: string; value: number }>;
+export function activations(spec: Reusable & { instances: readonly Instance[]; effects: (value: Amount) => readonly Action[] }) {
+  return { ...spec, kind: "activation", effects: spec.effects({ kind: "parameter" }) } as const;
+}
 export function resource(spec: Resource) { return { ...spec, kind: "resource" } as const; }
 
 export type Profile = Readonly<{

@@ -28,3 +28,12 @@ Do not overwrite unrelated Notes. Keep calculated labels in transient fields.
 
 ## 2. Parent-bound controls
 
+## 3. Repeated activations
+
+Run `bun run install --rule examples/instances.ts` and add **Type20 Instances**.
+The same non-unique ability has three conditional bootstraps. Each sets
+`actName` and `abValue2` using `assignval`. On Test the labels were +1, +2
+and +4. Starting at zero, checking +2, checking +4, unchecking +2 and checking
++1 gave initiative 2, 6, 4 and 5 respectively. Each checkbox remained
+independent. Use the parameter as the instance key, never the table order.
+Harrowing also needs a single active roll limit across these instances.

@@ -5,6 +5,7 @@ import type {
 import { reserve, type Bootstrap, type Thing, type ThingPart } from "./document";
 import { validateIdentity } from "./plan";
 import { ownerEntity } from "./owner-form";
+import { instances, parameter } from "./instances";
 import { isDeepStrictEqual } from "node:util";
 
 const timing: Record<Step, [string, number]> = {
@@ -74,6 +75,7 @@ class Context {
   private tagChanges = 0;
   private numbers = 0;
   private conditions = 0;
+  private parameterized = false;
 
   constructor(inputs: readonly Control[], id: string, parent?: Context, readonly minion?: Minion,
     readonly gizmo?: Gizmo) {
@@ -139,7 +141,8 @@ class Context {
     child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }]);
     if (grant.kind === "activation") {
       child.guards.unshift("doneif (field[abilActive].value = 0)");
-      child.fields.push(["fieldval", { field: "actName", value: grant.name }]);
+      child.parameterized = !!grant.instances;
+      if (!grant.instances) child.fields.push(["fieldval", { field: "actName", value: grant.name }]);
       child.tags.push(["tag", { group: "Helper", tag: "SpecUp" }], ["tag", { group: "User", tag: "Activation" }]);
     }
     if (grant.kind === "activation" && grant.amount) {
@@ -196,6 +199,9 @@ class Context {
   number(expr: Amount): string {
     if (typeof expr === "number") return integer(expr);
     switch (expr.kind) {
+      case "parameter":
+        if (!this.parameterized) throw Error("Unbound activation parameter");
+        return parameter;
       case "counter": return this.binding(expr);
       case "stat": return this.stat(expr);
       case "tagMax": return `${this.reference(expr.target)}.tagmax[${identifier(expr.group)}.?]`;
@@ -717,7 +723,8 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
   const category = rule.category ?? (rule.placement === "spell" ? "Spell" : undefined);
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
   for (const grant of rule.grants) {
-    grants.push(bootstrap(grant.id, "", grant.kind === "grant" ? grant.properties : undefined));
+    if (grant.kind === "activation" && grant.instances) grants.push(...instances(grant.id, grant.instances));
+    else grants.push(bootstrap(grant.id, "", grant.kind === "grant" ? grant.properties : undefined));
     if (grant.kind === "activation" || grant.kind === "ability") define(ctx.ability(grant));
     if (grant.kind === "resource") {
       if (grant.daily <= 0) throw Error("Expected positive daily uses");
