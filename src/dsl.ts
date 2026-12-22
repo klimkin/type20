@@ -60,4 +60,5 @@ export function toggleAdjustment({ id, name }: { id: string; name: string }) {
 }
 
 export type ToggleDefinition = ReturnType<typeof toggleAdjustment> & { readonly trace?: boolean };
-export type Definition = RowDefinition | ToggleDefinition;
+export type Definition = RowDefinition | ToggleDefinition | import("./adjustment").Adjustment;
+export * from "./adjustment";

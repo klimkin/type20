@@ -1,6 +1,8 @@
 import type { Definition, ToggleDefinition } from "../dsl";
 import { lower, validateIdentity, type Plan } from "./plan";
 import { scripts } from "./scripts";
+import { adjustmentEntries } from "./adjustment";
+
 import { poolEntries, poolStructure } from "./pools";
 
 import { type DataEntry, type Thing, type ThingPart, dataFile, structureFile, escapeXml as xml, renderEntries, reserve } from "./document";
@@ -82,6 +84,7 @@ export function compile(input: Input): string {
   const reserved = new Set<string>();
   const parts = definitions.map(definition => {
     if (definition.kind === "data") return definition.entries;
+    if (definition.kind === "adjustment") return adjustmentEntries(definition);
     if (definition.kind === "toggle") {
       return (revision: string) => [toggleThing(definition, revision)];
     }
@@ -94,7 +97,7 @@ export function compile(input: Input): string {
     }
     return rowsXml(plan);
   });
-  const encoding = definitions.some(d => d.kind === "data" || d.kind === "rows" && d.layout?.kind === "pools")
+  const encoding = definitions.some(d => d.kind === "data" || d.kind === "adjustment" || d.kind === "rows" && d.layout?.kind === "pools")
     ? "UTF-8" : "ISO-8859-1";
   const render = (revision: string) => {
     const ids = new Set(reserved);
