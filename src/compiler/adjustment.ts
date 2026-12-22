@@ -211,9 +211,11 @@ class Context {
     switch (value.kind) {
       case "text": return this.binding(value);
       case "signed": return `signed(${this.numericArgument(value.value, step)})`;
+      case "numberText": return `"" & ${this.numericArgument(value.value, step)}`;
       case "name": return this.reference(value.target) + ".field[name].text";
       case "id": return this.reference(value.target) + ".idstring";
-      case "tagIds": return `${this.reference(value.target)}.tagids[${identifier(value.group)}.?,"/"]`;
+      case "tagIds":
+      case "tagNames": return `${this.reference(value.target)}.${value.kind.toLowerCase()}[${identifier(value.group)}.?,"/"]`;
       case "join":
         if (!value.parts.length) throw Error("Empty label");
         return value.parts.map(p => this.label(p, step)).join(" & ");

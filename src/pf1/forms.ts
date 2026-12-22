@@ -4,18 +4,10 @@ import {
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
+import { grantNaturalAttack } from "./natural-attacks";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
-const dice: Record<NaturalAttack["damage"], string> = {
-  "1": "1_1", "1d2": "1d2_2", "1d3": "1d3_3", "1d4": "1d4_4", "1d6": "1d6_5", "1d8": "1d8_6",
-  "1d10": "1d10_304", "1d12": "1d12_404", "2d4": "2d4_6", "2d6": "2d6_104", "2d8": "2d8_204",
-  "2d10": "2d10_504", "3d6": "3d6_8", "3d8": "3d8_306", "4d6": "4d6_106", "4d8": "4d8_206", "6d6": "6d6_107",
-};
-const attacks: Record<NaturalAttack["kind"], string> = {
-  bite: "wBite", claws: "wClaw", gore: "wGore", slam: "wSlam", "tail slap": "wTailSlap", hooves: "wHooves",
-  talons: "wTalon", wings: "wWing", tentacles: "wTentacle", sting: "wSting", kick: "wKick", pincers: "wPincer",
-  constrict: "wConstrict", rake: "wRake", trample: "wTrample", rend: "wRend", spikes: "wManSpike",
-};
+
 const movement = { climb: "xClimb", fly: "xFly", swim: "xSwim", burrow: "xBurrow" };
 const ranges = { darkvision: "raDarkVis", blindsense: "rBlindsen", tremorsense: "xTremorsen", jet: "raJet" };
 const native = { grab: "raGrab", trip: "raTrip", pounce: "raPounce", ferocity: "raFerocity", web: "raWeb" };
@@ -90,15 +82,7 @@ export function creatureForm(form: CreatureForm): Profile {
       grants.push(spellTrample(form.id + "T", attack.damage));
       continue;
     }
-    const count = attack.count ?? 1;
-    if (!Number.isSafeInteger(count) || count < 1) throw Error("Invalid natural attack count");
-    // On a two-handed race Classic caps each claw pick at two attacks.
-    const group = attack.kind === "claws" ? 2 : count;
-    for (let remaining = count; remaining > 0; remaining -= group) {
-      grants.push({ kind: "grant", id: attacks[attack.kind],
-        properties: { Value: String(Math.min(group, remaining)), wMain: dice[attack.damage],
-          ...(form.polymorph ? { Custom: polymorphGroup } : {}) } });
-    }
+    grants.push(...grantNaturalAttack(attack, form.polymorph ? polymorphGroup : undefined));
   }
   return { id: form.id, name: form.name, ...(form.help ? { help: form.help } : {}), effects, grants };
 }

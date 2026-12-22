@@ -30,7 +30,7 @@ comes from the corresponding installed Bestiary `.stock` text statblocks.
 | Dragonne | `rDragonne` | Large magical beast | 40 | Bite, claw, fly, pounce, roar | Fly 30 (poor) |
 | Shark | `rmSharkLg` | Large animal | 0 | Aquatic subtype, bite, swim | Swim 60 |
 
-The native fields `rReach` and `rSpace` can contain a default marker of -1.
+The probe hides default reach and space when Hero Lab supplies the marker -1.
 Dragonne returned an explicit reach of 10 feet and Shark returned 5. The direct
 links can include feats and languages. They can also miss abilities supplied by a
 creature type. Eagle's stock entry includes low-light vision and its direct
@@ -53,30 +53,46 @@ bootstrap loop by `thingid.wClaw` found the claw. Adding the expected damage
 or count tag to that filter found nothing. Zero here means the lookup did
 not supply a count. It cannot tell us how many attacks the form grants.
 
-To repeat the comparison, add the same probe to disposable copies of the
-two stock creatures. The **Hero claw** row reads each actual `wClaw` pick
-on the active character. `tagIds(claw, "wMain")` returns a tag such as
-`wMain.2d4`. `tagMax(claw, "Value")` returns the number 2 for both creatures.
-The dice are base dice before damage bonuses. On the Leopard, selecting
-Dire Tiger changed **Selected race** to `rmDiTiger` while **Hero claw**
-still showed `wMain.1d3`. A human with no claw has no **Hero claw** row.
+## Compare the selected race with the active character
 
-This makes the probe useful for checking the attack catalog against stock
-creatures. Reading the caster's weapons cannot supply a prospective form's
-attacks for Beast Shape.
+Add the probe to a disposable copy of a stock creature. **Hero attack** rows
+show the active character's natural weapons. **Selected race** starts the
+separate list of direct links from the race in the menu.
+
+| Active character | Selected race | Hero attack rows observed in Classic |
+| --- | --- | --- |
+| Human Test | Dire Tiger | None |
+| Test using Beast Shape I (Leopard) | Dire Tiger | Bite x1 (1d6), Claw x2 (1d3) |
+| Stock Dire Tiger | Dire Tiger | Bite x1 (2d6), Claw x2 (2d4), Rake x2 (2d4) |
+| Stock Leopard | Leopard | Bite x1 (1d6), Claw x2 (1d3), Rake x2 (1d3) |
+
+Rake requires its own conditions. The rows describe the weapons that exist
+on the character. They do not say which ones are legal in a particular round.
 
 ## How to use this in a rule
 
 ```ts
-const tiger = definition("rmDiTiger", "BaseRace");
-const speed = definitionValue(tiger, "rSpeed");
-const showPounce = when(hasBootstrap(tiger, "raPounce"), title(nameOf(tiger)));
+const tiger = raceDefinition("rmDiTiger");
+const showPounce = when(tiger.hasPounce, title(tiger.name));
+const hasClaws = tiger.hasNaturalAttack("claws");
+
+const listAttacks = forEach(hero.naturalAttacks, attack => [
+  appendDescription(attack.summary),
+]);
 ```
 
-A definition is a read-only reference. `definitionValue` can supply a numeric
-expression and `hasBootstrap` can gate an effect. `forEachBootstrap` iterates the
-directly linked things. `idOf`, `tagIds` and `nameOf` produce labels. Use
-`appendDescription` to show a result on the adjustment.
+A race definition can answer whether it links directly to claws. Only
+[the hero's natural attacks](adjustments.md#natural-attacks) expose the
+individual weapons' counts and base dice. Use `race.forEachLink` to
+inspect the names and IDs of all direct links. The probe never changes
+the race or grants its attacks.
+
+## Hero Lab implementation
+
+The Pathfinder library reads the weapon's [tag names](https://hlkitwiki.wolflair.com/index.php?title=Pick_Context)
+for `wMain` to display dice and the numeric maximum of `Value` for count.
+A single weapon without a multiplicity tag counts as one. This fallback
+applies only inside the loop over the hero's existing natural weapons.
 
 Classic accepted [fixed lookups](https://hlkitwiki.wolflair.com/index.php?title=State_Context)
 for [fields, tags and direct links](https://hlkitwiki.wolflair.com/index.php?title=Thing_Context).

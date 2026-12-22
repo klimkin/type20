@@ -2,6 +2,7 @@ import {
   add, all, grant, matches, minus, when,
   type Action, type Amount, type Label, type PickRef, type Stat,
 } from "../adjustment";
+import { naturalAttacks } from "./natural-attacks";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
 export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
@@ -30,6 +31,7 @@ export const categories = {
 } as const;
 
 export const hero = {
+  naturalAttacks,
   weapons: { type: "weapon", component: "BaseWep", menu: "YourWep" },
   armor: { type: "armor", component: "BaseArmor", menu: "YourArmor" },
   skills: { type: "skill", component: "BaseSkill", menu: "Skill" },

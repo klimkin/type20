@@ -61,6 +61,39 @@ For example, `effects: [...ignoreArmorSpeed(shield), enhancement(shield, amount)
 The compiler chooses timings for each property and keeps the surrounding conditions
 in every affected evaluation. Effects at the same step retain their declaration order.
 
+## Natural attacks
+
+Use `hero.naturalAttacks` to read the current character's natural weapons.
+The [Native Race Probe](native-race.md) shows the results for two stock
+creatures and a character using Beast Shape.
+
+```ts
+forEach(hero.naturalAttacks, attack => [
+  appendDescription(attack.summary),
+])
+```
+
+To work with one kind, use the same names as the attack entries in
+`creatureForm`. For example, this effect describes paired claws.
+
+```ts
+forEach(hero.naturalAttacks.ofKind("claws"), claw => [
+  when(equal(claw.count, 2),
+    appendDescription(join("Paired claws, ", claw.damageDice, " each"))),
+])
+```
+
+| Property | Meaning |
+| --- | --- |
+| `name` | Weapon name, such as `Claw` |
+| `count` | Numeric expression for the number of attacks represented by this weapon, defaulting to one |
+| `damageDice` | Base damage label, such as `2d4`, before bonuses |
+| `summary` | Display label, such as `Claw x2 (2d4)` |
+| `weapon` | Weapon reference for effects such as `enhancement` |
+
+Each iteration covers one weapon. Several weapons can share a kind, including
+multiple pairs of claws. A creature with no matching weapon skips the loop.
+
 ## Apply a rule to several objects
 
 ```ts

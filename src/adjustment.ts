@@ -27,6 +27,7 @@ export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap)
 };
 export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
+export const tagNames = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagNames", target, group });
 export const tagMax = (target: PickRef | ThingRef, group: string): Amount => ({ kind: "tagMax", target, group });
 export const appendDescription = (label: Label): Action => ({ kind: "appendDescription", label });
 
@@ -79,18 +80,29 @@ export const any = (...terms: Predicate[]): Predicate => ({ kind: "any", terms }
 export function when(test: Predicate, ...effects: Action[]): Action {
   return { kind: "when", test, effects };
 }
-export function forEach<K extends string>(from: Collection<K>, apply: (item: Member<K>) => readonly Action[]): Action {
-  const item: Member<K> = { kind: "member", from };
-  return { kind: "each", item, effects: apply(item) };
+// A view describes a loop member at build time. Only the underlying pick
+// and the actions that use it reach the compiler.
+type View<K extends string, T> = Readonly<{ from: Collection<K>; project: (item: Member<K>) => T }>;
+export function view<K extends string, T>(from: Collection<K>, project: (item: Member<K>) => T): View<K, T> {
+  return { from, project };
 }
 
-export type Label = string | TextInput | Readonly<{ kind: "signed"; value: Amount }>
+type Apply<T> = (item: T) => readonly Action[];
+export function forEach<K extends string, T>(source: View<K, T>, apply: Apply<T>): Action;
+export function forEach<K extends string>(source: Collection<K>, apply: Apply<Member<K>>): Action;
+export function forEach<K extends string, T>(source: Collection<K> | View<K, T>, apply: Apply<Member<K> | T>): Action {
+  const item: Member<K> = { kind: "member", from: "project" in source ? source.from : source };
+  return { kind: "each", item, effects: apply("project" in source ? source.project(item) : item) };
+}
+
+export type Label = string | TextInput | Readonly<{ kind: "signed" | "numberText"; value: Amount }>
   | Readonly<{ kind: "id"; target: ThingRef }>
-  | Readonly<{ kind: "tagIds"; target: PickRef | ThingRef; group: string }>
+  | Readonly<{ kind: "tagIds" | "tagNames"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "name"; target: PickRef | ThingRef }>
   | Readonly<{ kind: "join"; parts: readonly Label[] }>
   | Readonly<{ kind: "sequence"; first: Amount; count: Amount; increment: number }>;
 export const signed = (value: Amount): Label => ({ kind: "signed", value });
+export const numberText = (value: Amount): Label => ({ kind: "numberText", value });
 export const nameOf = (target: PickRef | ThingRef): Label => ({ kind: "name", target });
 export const join = (...parts: Label[]): Label => ({ kind: "join", parts });
 export const sequence = (first: Amount, count: Amount, increment: number): Label =>

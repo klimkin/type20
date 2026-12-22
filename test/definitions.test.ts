@@ -19,11 +19,11 @@ test("profile selectors read native races without granting the race or its power
   }
   expect(xml).not.toContain("foreach bootstrap in state.thing");
   expect(xml).toContain("foreach bootstrap in eachthing");
-  expect(xml).toContain('eachthing.tagids[wMain.?,"/"]');
-  expect(xml.match(/foreach pick in hero from BaseWep where "thingid.wClaw"/g)).toHaveLength(1);
-  expect(xml).toContain('eachpick.tagids[wMain.?,"/"]');
-  expect(xml).toContain('eachpick.tagids[Value.?,"/"]');
-  expect(xml).toContain("eachpick.tagmax[Value.?]");
+  expect(xml).toContain("eachthing.idstring");
+  expect(xml).not.toContain("eachthing.tagids[wMain.");
+  expect(xml).toContain("foreach pick in hero from BaseNatWep");
+  expect(xml).toContain('eachpick.tagnames[wMain.?,"/"]');
+  expect(xml).toContain("maximum(1,eachpick.tagmax[Value.?])");
   expect(xml).not.toMatch(/2d4|1d3|Value\.2/);
 });
 
