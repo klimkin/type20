@@ -16,6 +16,7 @@ export const components = {
 
 export const records = {
   perception: record(components.skills, "skPercep"),
+  stealth: record(components.skills, "skStealth"),
   survival: record(components.skills, "skSurvival"),
   lowLight: record(components.racialAbilities, "raLowLight"),
   pounce: record(components.racialAbilities, "raPounce"),

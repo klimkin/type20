@@ -108,7 +108,7 @@ export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "weap
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
-  | Readonly<{ kind: "parameter" }>
+  | Readonly<{ kind: "parameter" | "sourceLevel" }>
   | Readonly<{ kind: "savedCount"; editor: SavedCounters; index: number }>
   | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>

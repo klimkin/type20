@@ -8,6 +8,7 @@ export type * from "./creature";
 export * from "./components";
 export * from "./requirements";
 export * from "./item-properties";
+export * from "./special-abilities";
 export * from "./catalog";
 export * from "./creatures";
 export { hitDice } from "./traits";

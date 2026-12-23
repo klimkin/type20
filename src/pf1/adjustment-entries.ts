@@ -49,6 +49,7 @@ export class Context {
   member: PickRef | undefined;
   bootstrap: ThingRef | undefined;
   host?: { ref: PickRef; target: x.Target };
+  sourceLevel?: x.Numeric;
   private sequences = 0;
   private tagChanges = 0;
   private numbers = 0;
@@ -195,6 +196,9 @@ export class Context {
       case "parameter":
         if (!this.parameterized) throw Error("Unbound activation parameter");
         return x.numberField("abValue2");
+      case "sourceLevel":
+        if (this.sourceLevel === undefined) throw Error("Source class level outside a class ability");
+        return materialize(x.parens(this.sourceLevel));
       case "counter": {
         const { field,owner } = this.binding(value);
         return x.numberField(field,owner);

@@ -149,6 +149,7 @@ export const anchor = target(() => "anchor");
 export const focus = target(() => "focus");
 export const eachThing = target(() => "eachthing");
 export const each = target(() => "eachpick");
+export const linked = (p: Target,id: string) => target(s => `${prefix(p,s)}linkage[${key(id)}]`);
 export const attached = (id: string) => target(() => `gizmo.child[${key(id)}]`);
 export const child = (id: string) => target(() => `hero.child[${key(id)}]`);
 export const find = (id: string) => target(() => `hero.childfound[${key(id)}]`);
@@ -207,6 +208,8 @@ export const childLives = (p: Target,id: string) => expr<number>(s => prefix(p,s
 export const bootstrapped = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"isbootstrap["+key(id)+"]");
 export const tableNumber = (p: Target,id: string,index: Numeric) =>
   expr<number>(s => prefix(p,s)+"field["+key(id)+"].arrayvalue["+read(index,s)+"]");
+// The number at the end of a tag, such as 5 in ClSpecWhen.5. Missing tags read as 0.
+export const tagNumber = (p: Target,group: string) => expr<number>(s => prefix(p,s)+"tagvalue["+key(group)+".?]");
 export const tagMaximum = (p: Target,group: string) => expr<number>(s => prefix(p,s)+"tagmax["+key(group)+".?]");
 export const tagList = (p: Target,group: string,separator: Text,names = false) =>
   expr<string>(s => prefix(p,s)+(names ? "tagnames" : "tagids")+"["+key(group)+".?,"+read(separator,s)+"]");

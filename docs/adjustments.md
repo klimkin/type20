@@ -237,6 +237,31 @@ the weapon, outside a shared `when`. `armorProperty` works the same way and appl
 its effects while the armor is worn. Both accept `toggle` and a price in enhancement
 bonus or gold.
 
+## Write a racial or class ability
+
+```ts
+racialAbility({
+  id: "raTideborn", name: "Tideborn", type: "extraordinary", kind: "skill",
+  toggle: "Under water",
+  effects: [add(skillBonus(pickOf(records.stealth)), 4)],
+})
+
+classAbility({
+  id: "cKeenEye", name: "Keen Eye", type: "extraordinary", optionFor: ["cHelpRog"],
+  effects: [add(skillBonus(pickOf(records.perception)), floorDivide(sourceClassLevel, 2))],
+})
+```
+
+`type` is the extraordinary, supernatural or spell-like mark. `kind` picks the section
+of the character sheet. `optionFor` lists the class or archetype records whose menu
+offers the ability, such as rogue talents. Leave it out for an ability that a class or
+archetype grants.
+
+`sourceClassLevel` is the effective level in the class that gave the ability. The
+compiler checks that the ability is enabled and that the hero has reached its level.
+`grants` adds feats or abilities without checking their prerequisites. Hero Lab adds
+them together with the ability, before the level check.
+
 ## Change forms
 
 Each profile has a stable ID, a name, and effects or grants. The compiler produces

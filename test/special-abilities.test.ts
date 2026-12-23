@@ -1,0 +1,46 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import {
+  add, adjustment, attackBonus, catalog, classAbility, floorDivide, pickOf, racialAbility, records, skillBonus,
+  sourceClassLevel, weaponProperty,
+} from "type20/pf1";
+
+const generate = (...entries: Parameters<typeof catalog>[0]["records"]) => compile(catalog({ name: "Test", records: entries }));
+const perception = skillBonus(pickOf(records.perception));
+const level = "root.linkage[varies].field[cTotalLev].value + field[xExtraLev].value + field[xEffectLev].value";
+
+test("a racial ability declares its type, section and toggle", () => {
+  const xml = generate(racialAbility({ id: "raTide", name: "Tideborn", type: "extraordinary", kind: ["skill", "defense"],
+    toggle: "Under water", effects: [add(perception, 4)] }));
+  expect(xml).toContain('compset="RaceSpec"');
+  for (const mark of ['group="AbilType" tag="Extra"', 'group="SpecType" tag="Skill"', 'group="SpecType" tag="Defense"',
+    'group="Helper" tag="ShowSpec"', 'group="User" tag="Activation"', 'field="actName" value="Under water"']) expect(xml).toContain(mark);
+  expect(xml).toContain("doneif (tagis[Helper.SpcDisable] <> 0)\ndoneif (field[abilActive].value = 0)");
+});
+
+test("a class ability waits for its level and scales with the granting class", () => {
+  const xml = generate(classAbility({ id: "cEye", name: "Keen Eye", type: "supernatural", grants: ["fDodge"],
+    effects: [add(perception, floorDivide(sourceClassLevel, 2))] }));
+  expect(xml).toContain('compset="ClSpecial"');
+  expect(xml).toContain(`doneif (${level} < tagvalue[ClSpecWhen.?])`);
+  expect(xml).toContain(`round((${level}) / 2,0,-1)`);
+  expect(xml).toMatch(/<bootstrap thing="fDodge">\s*<autotag group="thing" tag="skipprereq"/);
+});
+
+test("a class option appears in the menus of its classes", () => {
+  const xml = generate(classAbility({ id: "cEye", name: "Keen Eye", optionFor: ["cHelpRog", "cHelpInv"],
+    effects: [add(attackBonus, sourceClassLevel)] }));
+  expect(xml).toContain('compset="CustomSpec"');
+  expect(xml).toContain('group="SpecSource" tag="cHelpRog"');
+  expect(xml).toContain('group="SpecSource" tag="cHelpInv"');
+  expect(xml).toContain("root.linkage[table].field[cTotalLev].value");
+  expect(xml).not.toContain("ClSpecWhen");
+  expect(() => classAbility({ id: "cEye", name: "Keen Eye", optionFor: [] })).toThrow("Expected a class menu");
+});
+
+test("the source class level needs a class ability", () => {
+  const effects = [add(attackBonus, sourceClassLevel)];
+  expect(() => compile(adjustment({ id: "pTest", name: "Test", effects }))).toThrow("outside a class ability");
+  expect(() => racialAbility({ id: "raTest", name: "Test", effects })).toThrow("outside a class ability");
+  expect(() => weaponProperty({ id: "ipTest", name: "Test", price: { bonus: 1 }, effects: () => effects })).toThrow("outside a class ability");
+});
