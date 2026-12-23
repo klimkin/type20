@@ -1,20 +1,25 @@
 import { expect, test } from "bun:test";
 import { compile, companion } from "type20/herolab";
 import {
-  bindItemSlot, catalog, customMagicItem, grantSkillRanks, occupies, program as p, purchaseEditor,
+  bindItemSlot, catalog, customMagicItem, grantSkillRanks, hitDice, occupies, program as p, purchaseEditor,
   purchaseSlot, selectionList, sharedProcedure, tag, uniqueSelections, whileEquipped,
   type CatalogRecord, type Identity,
 } from "type20/pf1";
 import { adjustments } from "./simulation/adjustments";
+import { hero } from "./simulation/expressions";
 
-test("equipped skill rank grants keep the highest value in either order", () => {
-  const skill = p.selection("pChosen");
-  const apply = adjustments(compile(catalog({
+const skill = p.selection("pChosen").chosen;
+function lesson(effect: p.Effect) {
+  return adjustments(compile(catalog({
     name: "Tutors", records: [{
       identity: { id: "ioLesson",name: "Lesson" },component: "Wondrous",
-      programs: [p.on("level",[whileEquipped([grantSkillRanks(skill.chosen,p.state.index)])])],
+      programs: [p.on("level",[whileEquipped([effect])])],
     }],
   })));
+}
+
+test("equipped skill rank grants keep the highest value in either order", () => {
+  const apply = lesson(grantSkillRanks(skill,p.state.index));
   for (const amounts of [[10,3],[3,10],[10,10]]) {
     const chosen = { fields: { skItem: 0 },tags: [] };
     for (const usrIndex of amounts) apply("ioLesson",{ gIsEquip: 1,usrIndex },{ chosen });
@@ -22,6 +27,20 @@ test("equipped skill rank grants keep the highest value in either order", () => 
     apply("ioLesson",{ gIsEquip: 0,usrIndex: 20 },{ chosen });
     expect(chosen.fields.skItem).toBe(10);
   }
+});
+
+test("additive item scripts can leave more ranks than a full Hit Dice grant", () => {
+  const h = hero();
+  h.sheet.tHitDice = 10;
+  const chosen = { fields: { skItem: 0 },tags: [] };
+  const run = (effect: p.Effect) => lesson(effect)("ioLesson",{ gIsEquip: 1 },{ hero: h,chosen });
+  run(grantSkillRanks(skill,hitDice));
+  run(p.increase(p.numberField("skItem",skill),3));
+  expect(chosen.fields.skItem).toBe(13);
+  run(grantSkillRanks(skill,hitDice));
+  expect(chosen.fields.skItem).toBe(13);
+  run(grantSkillRanks(skill,hitDice,"replace"));
+  expect(chosen.fields.skItem).toBe(10);
 });
 
 test("a skill amulet can use the public purchase primitives without the bonus item preset", () => {
