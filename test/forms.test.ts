@@ -2,17 +2,8 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
 import shapes from "./fixtures/forms";
-import { checkForms } from "./simulation/adjustments";
-import { verify } from "../tools/verify-herolab";
+import { styles } from "./fixtures/documents";
 import { join, signed, special } from "type20/pf1";
-
-const styles = adjustment({
-  id: "pStyles", name: "Training styles",
-  profiles: [
-    { id: "stQuick", name: "Quick", effects: [add(initiativeBonus, 2)] },
-    { id: "stSharp", name: "Sharp", effects: [add(attackBonus, 1)], grants: [senses.scent] },
-  ],
-});
 
 test("a shape can grant independent movement, senses, defenses and named specials", () => {
   const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.", join("Echo ", signed(initiativeBonus)));
@@ -62,7 +53,7 @@ test("large profile groups use bounded conditions and retain action order and re
   expect(xml.match(/group="Custom" tag="tG\w+"/g)).toHaveLength(300);
 });
 
-test("custom profiles share senses and specialize attack dice by form", async () => {
+test("custom profiles share senses and specialize attack dice by form", () => {
   const xml = compile(shapes);
   expect(xml.match(/compset="SelectHelp"/g)).toHaveLength(3);
   expect(xml.match(/bootstrap thing="raLowLight"/g)).toHaveLength(1);
@@ -75,12 +66,7 @@ test("custom profiles share senses and specialize attack dice by form", async ()
   expect(xml).not.toMatch(/arMaxDex|arArcFail|arArmorChk|Helper\.NoArmor/);
   expect(xml).toContain('group="wMain" tag="1d6_5"');
   expect(xml).toContain("!thingid.mNatural & !Ability.iWild");
-  const path = "dist/Type20-forms.user";
-  const bundle = compile([shapes, styles]);
-  await Bun.write(path, bundle);
-  checkForms(bundle);
-  await verify([path]);
-}, 30000);
+});
 
 import shift from "../examples/watch-editor";
 

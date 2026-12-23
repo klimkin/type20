@@ -323,7 +323,8 @@ shows which fields and linked abilities can be read from installed definitions.
 
 ## Verify a change
 
-`bun run test` checks the TypeScript contracts, compiler output and simulated effects.
+`bun test` checks compiler output. Run `bun run verify` for simulated effects
+or `bun run test:all` to include both suites and static checks.
 The simulator executes a subset of the generated scripts. It does not validate the
 Classic UI, installed game data, macro implementation or saved portfolios.
 

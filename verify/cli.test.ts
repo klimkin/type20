@@ -8,10 +8,10 @@ import training from "../examples/training";
 import harrowing from "../rules/harrowing";
 import transfer from "../examples/transfer-harrowing";
 import beasts from "../rules/beast-shape";
-import { checkProbe } from "./simulation/probe";
-import { checkRows } from "./simulation/rows";
-import { checkHarrowing, checkSpending, checkEditing } from "./simulation/harrowing";
-import { checkTraining, checkWards, checkReserve, checkNativeDraw } from "./simulation/trackers";
+import { checkProbe } from "../test/simulation/probe";
+import { checkRows } from "../test/simulation/rows";
+import { checkHarrowing, checkSpending, checkEditing } from "../test/simulation/harrowing";
+import { checkTraining, checkWards, checkReserve, checkNativeDraw } from "../test/simulation/trackers";
 
 const original = { ...harrowing, id: "pTsH9Rows", layout: { ...harrowing.layout, kind: "pools", prefix: "TsH" } } as const;
 const legacy = {

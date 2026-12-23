@@ -1,40 +1,11 @@
-import { verify } from "../tools/verify-herolab";
+import { rally } from "./fixtures/documents";
 import { expect, test } from "bun:test";
 import { select, transferLegacyPools } from "type20/core";
 import { companion, compile, dataFile, structureFile } from "type20/herolab";
-import { checks, drawOnce, morale, penalty, spellAdjustment } from "type20/pf1";
+import { checks, drawOnce, morale, spellAdjustment } from "type20/pf1";
 import training from "../examples/training";
 
-const rally = spellAdjustment({
-  id: "pRally", source: { name: "Rally" }, layout: { kind: "pools", prefix: "Rly", view: "effects" },
-  onAdd: [
-    { target: checks.initiative, effect: morale(3).consumable() },
-    { target: checks.initiative, effect: morale(3).consumable() },
-    { target: checks.will, effect: penalty(2).persistent() },
-  ],
-  endWhen: "manual",
-});
 const structure = companion(rally)!;
-
-test("data preserves repeated fields, script text and timing dependencies through import", async () => {
-  const input = dataFile("Fixture", [
-    ["procedure", { id: "t20Demo" }, 'debug "A ]]> B"'],
-    ["thing", { id: "t20Demo", name: 'Élan & "Luck"\n<2>', compset: "Ability" },
-      ["tag", { group: "Helper", tag: "ShowSpec" }],
-      ["tag", { group: "Helper", tag: "SpecUp" }],
-      ["eval", { phase: "First", priority: 50 }, "call t20Demo",
-        ["after", { name: "Prepare" }], ["before", { name: "Finish" }]],
-    ],
-  ]);
-  const xml = compile(input);
-  expect(xml).toContain('Élan &amp; &quot;Luck&quot;&#10;&lt;2&gt;');
-  expect(xml).toContain("]]]]><![CDATA[>");
-  expect(xml.indexOf("ShowSpec")).toBeLessThan(xml.indexOf("SpecUp"));
-  await Bun.write("dist/Type20-fixture.user", xml);
-  await Bun.write("dist/Type20-reading.user", compile(rally));
-  await Bun.write("dist/Type20-reading.aug", compile(structure));
-  await verify(["dist/Type20-fixture.user", "dist/Type20-reading.user", "dist/Type20-reading.aug"]);
-}, 30000);
 
 test("a fixed pool rule generates one ability for duplicate bonuses and a linked editor", () => {
   const aug = compile(structure);

@@ -123,7 +123,7 @@ Run each action on the model and the compiled scripts. Compare remaining uses, a
 - Under Harrowing's pause policy, disabling removes mechanical contributions. Re-enabling restores the same reading and spending.
 - While enabled, spending the last bonus ends Harrowing's penalties. Restoring a use brings them back. A confirmed reroll resets spending.
 - In [Ward practice](../examples/wards.ts), activating a ward spends two charges. Finishing that activation spends none.
-- In [Expiring wards](../test/cli.test.ts), the initiative penalty lasts through the last paid activation. It ends when that activation finishes and no individual pool can pay for another, even if each has one charge left.
+- In [Expiring wards](../verify/cli.test.ts), the initiative penalty lasts through the last paid activation. It ends when that activation finishes and no individual pool can pay for another, even if each has one charge left.
 
 See [the tracker policies](dsl.md#choose-a-policy-and-an-editor) for how costs, expiry and disabling vary. Keep actual save and reopen trials in Hero Lab to check the model's assumptions about persistence.
 

@@ -6,7 +6,9 @@
     "check": "tsc && eslint \"rules/**/*.ts\" \"examples/**/*.ts\"",
     "build": "bun run check && bun src/cli.ts build",
     "probe": "bun src/cli.ts examples/probe.ts && bun test/simulation/probe.ts",
-    "test": "bun run check && tsc -p tsconfig.test.json && bun test"
+    "test": "bun test",
+    "verify": "bun test ./verify/",
+    "test:all": "bun run check && tsc -p tsconfig.test.json && bun test && bun run verify"
   },
   "license": "ISC",
   "type": "module",

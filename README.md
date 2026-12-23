@@ -41,7 +41,8 @@ Use Bun 1.4.4 or later. Use trusted inputs only. Bun executes TypeScript rules d
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 bun run build
-bun run test
+bun test
+bun run verify
 ```
 
 The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. The default filename is `output/Type20-<name>-DSL.user` or `output/Type20-<name>-DSL.aug`, derived from `source.name`. A module may export `outputName` for a stable filename across releases. Pooled rules generate both files together. The CLI adds `Type20-` once to the filename, including for custom output paths. Removing a rule leaves its previous output in place.
@@ -154,6 +155,10 @@ Run this PowerShell command from the repository root. The verifier converts each
 
 ## Verification
 
-`bun run test` type-checks the project and tests, lints rules and examples, then runs `bun test`. You can run `bun test` directly to skip the static checks.
+| Command | Coverage |
+| --- | --- |
+| `bun test` or `bun run test` | Fast unit tests in `test/`, including compiler output and simulator primitives |
+| `bun run verify` | Offline integration tests in `verify/`, including CLI builds, XML round trips and simulated rule behavior |
+| `bun run test:all` | Type checking, linting, unit tests and offline verification |
 
 The Bun tests cover compiler validation, linked structures, combined documents and byte compatibility of the original row layout. The [TypeScript simulator](test/simulation/reading.ts) simulates both layouts across 648 combinations of alignment, opposition and first card. It also checks pool spending, expiry, pause, legacy state conversion and an independent fixed rule. A manual Hero Lab save and reload on a separate Test portfolio preserved all seven spent uses and both permanent penalties. The automated suite runs without Hero Lab.

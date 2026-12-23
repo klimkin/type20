@@ -1,4 +1,4 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["test", "tools/*.ts"]
+  "include": ["test", "verify", "tools/*.ts"]
 }
