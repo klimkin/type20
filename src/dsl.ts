@@ -58,6 +58,7 @@ export type ActivationPolicy = Readonly<{
 }>;
 
 export type Tracking = Readonly<{
+  editor?: import("./patterns/pool-form").TrackerEditor;
   policy?: ActivationPolicy;
   storage?: import("./patterns/tracker-store").TrackerStorage;
   title?: string; instructions?: string; activation?: string;
@@ -99,3 +100,5 @@ export type ToggleDefinition = ReturnType<typeof toggleAdjustment> & { readonly 
 export type Definition = RowDefinition | ToggleDefinition | import("./adjustment").Adjustment;
 export * from "./adjustment";
 export * as program from "./program";
+export type { TrackerView, TrackerEditor } from "./patterns/pool-form";
+export { standardTracker } from "./patterns/pool-form";

@@ -1,6 +1,6 @@
-import { ownerForm } from "../compiler/owner-form";
+import { renderEditor } from "../compiler/owner-form";
 import type { PoolPlan } from "./pool-plan";
-import { compileEditor, place, type Placement } from "../compiler/editor";
+import { place, type Placement, type Editor } from "../compiler/editor";
 import {
   absent,atLeast,eq,format,gt,labelText,local,lt,multiply,ne,numberField,parens,present,subtract,sum,textField,
 } from "../compiler/expressions";
@@ -40,23 +40,65 @@ function caption(plan: PoolPlan,pool: Pool) {
   ]);
 }
 
+function bindings(plan: PoolPlan) {
+  const { source: { name },n,pools,choices,reroll,state } = plan;
+  const initialized = eq(length(state.layout.backing),state.layout.empty.length);
+  const total = local("total");
+  const totals = pools.map(p => increase(total,parens(state.counts.at(p.index))));
+  const choice = numberField("abUserVal");
+  const rows = pools.map(pool => ({
+    label: pool.label,index: pool.index,consumable: pool.consumable,
+    count: parens(state.counts.at(pool.index)),
+    spent: pool.consumable ? state.spent.at(pool.slot) : 0,
+    caption: caption(plan,pool),
+    buttons: state.layout.buttons("counts",pool.index,n,String(pool.index)),
+  }));
+  return {
+    name,title: plan.tracking?.title ?? name+" reading",limit: n,initialized,total,totals,rows,
+    editing: fields.adjustment,
+    heading: { id: "heading",kind: "caption",text: "{size 44}{b}"+name } as const,
+    edit: { id: "edit",kind: "toggle",bind: fields.adjustment,label: "Edit effects" } as const,
+    hint: label("hint",[set(labelText,textField("abText2"))]),
+    summary: label("summary",[declare(total),when(initialized,totals),set(labelText,format(total," / "+n+" assigned"))]),
+    reroll: reroll ? {
+      id: "reroll",kind: "button",label: "Reroll",actions: [set(numberField("pMode"),1)],
+      confirm: "Replace all "+n+" results and reset spent uses? This cannot be undone.",
+    } as const : undefined,
+    selection: label("selection",[
+      set(labelText,(plan.hints?.choice ?? "Choice")+(reroll ? " for next draw" : "")),
+      ...choices.map((input,i) => when(eq(choice,i+1),[set(labelText,format(labelText,"   "+input))])),
+    ]),
+    choices: choices.map((input,i) => ({
+      id: "pick"+i,kind: "button",label: input,actions: [set(choice,i+1)],
+    } as const)),
+    effects: plan.poolView === "effects",manual: plan.endWhen === "manual",
+    positive: plan.consumables.every(p => p.mod.delta > 0),
+  };
+}
+
+export type TrackerView = ReturnType<typeof bindings>;
+export type TrackerEditor = (view: TrackerView) => Omit<Editor,"prefix">;
+
 export function poolForm(plan: PoolPlan) {
-  const { prefix,source: { name },n,pools,consumables,ongoing,choices,reroll,state } = plan;
-  const effects = plan.poolView === "effects";
+  const build = plan.tracking?.editor ?? standardTracker;
+  return renderEditor({ ...build(bindings(plan)),prefix: plan.prefix });
+}
+
+export function standardTracker(view: TrackerView) {
+  const { title,limit: n,rows: pools,choices,reroll,effects,initialized,totals,total } = view;
+  const consumables = pools.filter(p => p.consumable),ongoing = pools.filter(p => !p.consumable);
   const width = 536;
   const rows = Math.ceil(consumables.length / 2)+Math.ceil(ongoing.length / 2);
-  const buttonWidth = Math.max(50,...choices.map(input => input.length*8+2));
+  const buttonWidth = Math.max(50,...choices.map(input => input.label.length*8+2));
   if (buttonWidth > width-28) throw Error("Choice label exceeds editor width");
   const stride = buttonWidth+30;
   const columns = Math.max(1,Math.floor((width-28)/stride));
   const choiceHeight = choices.length ? 26+32*Math.ceil(choices.length/columns) : 0;
-  const height = 100+choiceHeight+(Math.max(rows,n+1)+(ongoing.length ? 2 : 1))*32;
+  const height = 100+choiceHeight+(Math.max(rows,Math.min(pools.length,n)+1)+(ongoing.length ? 2 : 1))*32;
   const edit = local("editmode"),y = local("ypos"),x = local("xpos"),start = local("startrow");
-  const step = local("stepwidth"),total = local("total"),row = local("rowwidth"),show = local("showrow");
+  const step = local("stepwidth"),row = local("rowwidth"),show = local("showrow");
   const valid = local("valid"),choose = local("choose"),roll = local("roll");
-  const mode = fields.value(),choice = numberField("abUserVal");
-  const initialized = eq(length(state.layout.backing),state.layout.empty.length);
-  const totals = pools.map(p => increase(total,parens(state.counts.at(p.index))));
+  const mode = fields.value();
   const content: (Effect | Placement)[] = [
     ...[edit,y,x,start,step,total,row,show,valid,choose,roll].map(declare),
     set(edit,effects ? fields.adjustment : 1),when(initialized,[set(valid,1),...totals]),
@@ -64,29 +106,17 @@ export function poolForm(plan: PoolPlan) {
     set(row,subtract(step,12)),when(present(edit),[set(row,180)]),
     when(atLeast(mode,2),[set(choose,1)]),cases([[eq(mode,1),[set(roll,1)]],[eq(mode,3),[set(roll,1)]]]),
     set(y,70),
-    place({ id: "heading",kind: "caption",text: "{size 44}{b}"+name },14,6,196),
+    place(view.heading,14,6,196),
   ];
-  if (effects) content.push(place({ id: "edit",kind: "toggle",bind: fields.adjustment,label: "Edit effects" },221,10,137,valid));
-  content.push(
-    place(label("hint",[set(labelText,textField("abText2"))]),14,39,510),
-    place(label("summary",[declare(total),when(initialized,totals),set(labelText,format(total," / "+n+" assigned"))]),
-      360,height-33,165,edit),
-  );
-  if (reroll) content.push(place({
-    id: "reroll",kind: "button",label: "Reroll",actions: [set(numberField("pMode"),1)],
-    confirm: `Replace all ${n} results and reset spent uses? This cannot be undone.`,
-  },463,9,50,roll));
+  if (effects) content.push(place(view.edit,221,10,137,valid));
+  content.push(place(view.hint,14,39,510),place(view.summary,360,height-33,165,edit));
+  if (reroll) content.push(place(reroll,463,9,50,roll));
   if (effects && choices.length) {
-    content.push(place(label("selection",[
-      set(labelText,(plan.hints?.choice ?? "Choice")+(reroll ? " for next draw" : "")),
-      ...choices.map((input,i) => when(eq(choice,i+1),[set(labelText,format(labelText,"   "+input))])),
-    ]),14,66,500,choose));
-    choices.forEach((input,i) => content.push(place({
-      id: "pick"+i,kind: "button",label: input,actions: [set(choice,i+1)],
-    },14+(i%columns)*stride,94+Math.floor(i/columns)*32,buttonWidth,choose)));
+    content.push(place(view.selection,14,66,500,choose));
+    choices.forEach((button,i) => content.push(place(button,14+(i%columns)*stride,94+Math.floor(i/columns)*32,buttonWidth,choose)));
     content.push(when(present(choose),[increase(y,choiceHeight)]));
   }
-  function section(id: string,title: string,items: Pool[]) {
+  function section(id: string,title: string,items: typeof pools) {
     content.push(set(show,valid),when(present(edit),[set(show,1)]));
     if (!items.length) return;
     content.push(
@@ -95,9 +125,9 @@ export function poolForm(plan: PoolPlan) {
     );
     for (const p of items) {
       content.push(
-        set(show,edit),when(present(valid),[when(gt(parens(state.counts.at(p.index)),0),[set(show,1)])]),
-        place(caption(plan,p),x,y,row,show),
-        ...state.layout.buttons("counts",p.index,n,String(p.index)).map((button,i) => place(button,sum(x,182+i*32),y,30,edit)),
+        set(show,edit),when(present(valid),[when(gt(p.count,0),[set(show,1)])]),
+        place(p.caption,x,y,row,show),
+        ...p.buttons.map((button,i) => place(button,sum(x,182+i*32),y,30,edit)),
         when(present(show),[increase(x,step),when(atLeast(x,524),[set(x,12),increase(y,32)])]),
       );
     }
@@ -107,9 +137,7 @@ export function poolForm(plan: PoolPlan) {
       when(present(show),[increase(y,32)]),
     );
   }
-  section("uses",consumables.every(p => p.mod.delta > 0) ? "One-use bonuses" : "One-use effects",consumables);
-  section("lasting",plan.endWhen === "manual" ? "Permanent effects" : "Ongoing effects",ongoing);
-  const title = plan.tracking?.title ?? name+" reading";
-  const { controls,position } = compileEditor({ prefix,title,width,height,content });
-  return ownerForm(prefix,title,width,height,controls,position);
+  section("uses",view.positive ? "One-use bonuses" : "One-use effects",consumables);
+  section("lasting",view.manual ? "Permanent effects" : "Ongoing effects",ongoing);
+  return { title,width,height,content };
 }

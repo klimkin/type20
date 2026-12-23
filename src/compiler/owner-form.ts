@@ -1,6 +1,8 @@
 import type { Adjustment, SavedCounters } from "../adjustment";
-import { input as portal } from "./form";
-import { compileEditor } from "./editor";
+import { declare,set } from "./effects";
+import { format,labelText,local } from "./expressions";
+import { state } from "./state";
+import { compileEditor,place,type Editor } from "./editor";
 import { savedState } from "./saved-state";
 import type { DataEntry, Entity, Portal } from "./document";
 
@@ -25,45 +27,38 @@ height = layout[${layout}].height`]],
   ];
 }
 
+export function renderEditor(editor: Editor) {
+  const { prefix,title,width,height } = editor;
+  const { controls,position } = compileEditor(editor);
+  return ownerForm(prefix,title,width,height,controls,position);
+}
+
 export function counterEditor(rule: Adjustment): DataEntry[] {
   if (!rule.editor) return [];
-  if ("content" in rule.editor) {
-    const { prefix,width,height,title } = rule.editor;
-    const { controls,position } = compileEditor(rule.editor);
-    return ownerForm(prefix,title,width,height,controls,position);
-  }
+  if ("content" in rule.editor) return renderEditor(rule.editor);
   if ("labels" in rule.editor) return counterList(rule.editor, rule.source.name);
-  const { prefix, label, input } = rule.editor;
+  const { prefix,label,input } = rule.editor;
   if (!rule.inputs?.includes(input)) throw Error("Undeclared editor counter");
-  return ownerForm(prefix, rule.source.name, 300, 60, [
-    ["portal", { id: "caption", style: "lblNormal" }, ["label", { text: label }]],
-    ["portal", { id: "value", style: "incrSimple" }, ["incrementer", { field: "pAdjust" }]],
-    ["portal", { id: "reset", style: "actSmall" }, ["action", { action: "trigger", buttontext: "Reset" },
-      ["trigger", {}, `field[pAdjust].value = ${input.initial}`]]],
-  ], `portal[caption].left = 10
-portal[caption].top = 18
-portal[value].left = 145
-portal[value].top = 14
-portal[value].width = 65
-portal[reset].left = 218
-portal[reset].top = 14
-portal[reset].width = 66`);
+  return renderEditor({ prefix,title: rule.source.name,width: 300,height: 60,content: [
+    place({ kind: "caption",id: "caption",text: label },10,18,130),
+    place({ kind: "counter",id: "value",bind: state.adjustment },145,14,65),
+    place({ kind: "button",id: "reset",label: "Reset",actions: [set(state.adjustment,input.initial)] },218,14,66),
+  ] });
 }
 
 function counterList({ labels, prefix }: SavedCounters, name: string) {
   if (new Set(labels).size !== labels.length || labels.some(label => !label.trim())) throw Error("Expected distinct labels");
-  const state = savedState(labels.length);
-  const controls: Portal[] = [];
-  const positions: string[] = [];
-  labels.forEach((text, i) => {
-    controls.push(["portal", { id: "name" + i, style: "lblNormal" }, ["label", { text }]],
-      ["portal", { id: "val" + i, style: "lblNormal" }, ["label", {}, ["labeltext", {},
-        `@text = "?"\n${state.check()}\nvar amount as number\namount = ${state.digit(i)}\n@text = "" & amount`]]],
-      ...state.buttons(i, 9).map(portal));
-    for (const [key, x, width] of [["name", 10, 142], ["dec", 154, 28], ["val", 190, 20], ["inc", 215, 28]] as const) {
-      const p = `portal[${key}${i}]`;
-      positions.push(`${p}.left = ${x}\n${p}.width = ${width}\n${p}.top = ${10 + i * 32}`);
-    }
+  const { layout,buttons } = savedState(labels.length);
+  return renderEditor({ prefix,title: name,width: 260,height: 20+labels.length*32,
+    content: labels.flatMap((text,i) => {
+      const amount = local("amount"),y = 10+i*32;
+      return [
+        place({ kind: "caption",id: "name"+i,text },10,y,142),
+        place({ kind: "label",id: "val"+i,body: [
+          set(labelText,"?"),...layout.verify,declare(amount),set(amount,layout.fields.counts.at(i)),set(labelText,format("",amount)),
+        ] },190,y,20),
+        ...buttons(i,9).map((button,k) => place(button,154+k*61,y,28)),
+      ];
+    }),
   });
-  return ownerForm(prefix, name, 260, 20 + labels.length * 32, controls, positions.join("\n"));
 }

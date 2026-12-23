@@ -77,3 +77,15 @@ test("custom profiles share senses and specialize attack dice by form", async ()
   await Bun.$`python3 test/probe.py --forms ${path}`;
   await Bun.$`python3 tools/verify_herolab.py ${path}`;
 }, 30000);
+
+import shift from "../examples/watch-editor";
+
+test("a tracker can replace the entire form while retaining its controls and binding", () => {
+  const xml = compile(shift);
+  expect(xml).toContain('name="Shift supplies"');
+  expect(xml).toContain("width = 340\nheight = 120");
+  expect(xml).toContain("portal[inc0].left = 281");
+  expect(xml).toContain("portal[dec0].left = 235");
+  expect(xml).toContain('field[Notes].text = "P20R0"');
+  expect(xml).not.toMatch(/Edit effects|One-use bonuses|portal\[edit\]/);
+});
