@@ -1,17 +1,17 @@
-import { compilePrograms, scheduled } from "./program";
-import { initializeOrReset } from "./lifecycle";
+import { compilePrograms, scheduled } from "../compiler/program";
+import { initializeOrReset } from "../compiler/lifecycle";
 import {
   absent,atLeast,eq,expr,format,gt,local,lt,ne,numberField,parens,present,read,subtract,sum,textField,
-} from "./expressions";
-import { digit,indexed,length,right } from "./collections";
-import { allowEdits,cases,declare,increase,set,stop,stopIf,when } from "./effects";
+} from "../compiler/expressions";
+import { digit,indexed,length,right } from "../compiler/collections";
+import { allowEdits,cases,declare,increase,set,stop,stopIf,when } from "../compiler/effects";
 import { groupDraw } from "./group-draw";
 import { apply } from "./pool-apply";
 import { drawPlan,guard } from "./draw";
-import type { Thing } from "./document";
+import type { Thing } from "../compiler/document";
 import type { PoolPlan } from "./pool-plan";
 import { prepare,activation } from "./pool-lifecycle";
-import { state as fields } from "./state";
+import { state as fields } from "../compiler/state";
 
 const mode = fields.value(),request = numberField("pMode"),choice = numberField("abUserVal");
 const hint = fields.text(2),pending = fields.text(),duration = textField("pDuration");
@@ -58,7 +58,7 @@ function ability(plan: PoolPlan): Thing {
   const { abilityId,source: { name } } = plan;
   const { toggle,title } = activation(plan);
   return ["thing", { id: abilityId, name: name + " bonus", compset: "Ability",
-    description: plan.tracking?.activation ?? "Activate for one roll. Uncheck to spend one use." },
+    description: plan.tracking?.activation ?? plan.instructions },
     ["tag", { group: "Helper", tag: "ShowSpec" }],
     ["tag", { group: "Helper", tag: "SpecUp" }],
     ["tag", { group: "Hide", tag: "Statblock" }],

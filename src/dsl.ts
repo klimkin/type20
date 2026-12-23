@@ -49,7 +49,16 @@ export type Source = Readonly<{
   reference?: Readonly<{ name?: string; level: number; school: string }>;
   help?: string;
 }>;
-type Tracking = Readonly<{
+export type ActivationPolicy = Readonly<{
+  cost?: number;
+  spendOn?: "activate" | "deactivate";
+  concurrency?: "exclusive" | "independent";
+  disabled?: "pause" | "release";
+  canActivate?: (slot: Numeric,remaining: Numeric) => readonly import("./program").Test[];
+}>;
+
+export type Tracking = Readonly<{
+  policy?: ActivationPolicy;
   title?: string; instructions?: string; activation?: string;
   onActivate?: (slot: Numeric) => Effects;
   onSpend?: (slot: Numeric) => Effects;

@@ -1,13 +1,13 @@
-import { ownerForm } from "./owner-form";
+import { ownerForm } from "../compiler/owner-form";
 import type { PoolPlan } from "./pool-plan";
-import { compileEditor, place, type Placement } from "./editor";
+import { compileEditor, place, type Placement } from "../compiler/editor";
 import {
   absent,atLeast,eq,format,gt,labelText,local,lt,multiply,ne,numberField,parens,present,subtract,sum,textField,
-} from "./expressions";
-import { cases,declare,increase,set,stop,stopIf,when,type Effect,type Effects } from "./effects";
-import { character,length,same } from "./collections";
-import { state as fields } from "./state";
-import type { Control } from "./form";
+} from "../compiler/expressions";
+import { cases,declare,increase,set,stop,stopIf,when,type Effect,type Effects } from "../compiler/effects";
+import { character,length,same } from "../compiler/collections";
+import { state as fields } from "../compiler/state";
+import type { Control } from "../compiler/form";
 
 type Pool = PoolPlan["pools"][number];
 const label = (id: string,body: Effects): Control => ({ kind: "label",id,body });
@@ -29,8 +29,9 @@ function caption(plan: PoolPlan,pool: Pool) {
       set(spent,state.spent.at(slot)),set(remain,subtract(amount,spent)),
       cases([
         [lt(remain,0),[set(labelText,format(name+"    Min ",spent)),stop]],
-        [absent(remain),[set(style,dim)]],
+        ...(!plan.policy.prepaid ? [[absent(remain),[set(style,dim)]] as const] : []),
         [same(state.status.at(slot),"A"),[set(style,"{text 005a50}{b}"),set(mark,format("  ",character(149)))]],
+        ...(plan.policy.prepaid ? [[lt(remain,plan.policy.cost),[set(style,dim)]] as const] : []),
       ]),
       set(labelText,format(style,name+"    ",remain," / ",amount,mark)),
     ] : [

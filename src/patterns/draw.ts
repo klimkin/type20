@@ -1,8 +1,8 @@
-import { declare, increase, set, when } from "./effects";
-import { eq, expr, format, hero, local, read, sum, tagValue, type Field } from "./expressions";
-import { mid, same } from "./collections";
-import { sampler } from "./sampling";
-import type { Plan } from "./plan";
+import { declare, increase, set, when } from "../compiler/effects";
+import { eq, expr, format, hero, local, read, sum, tagValue, type Field } from "../compiler/expressions";
+import { mid, same } from "../compiler/collections";
+import { sampler } from "../compiler/sampling";
+import type { Plan } from "../compiler/plan";
 
 export function guard(tags: readonly string[]) {
   return tags.length ? eq(sum(...tags.map(tag => {

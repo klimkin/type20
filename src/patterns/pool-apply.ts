@@ -1,11 +1,11 @@
 import {
-  absent, child, gt, le, local, multiply, ne, numberField, parens, present, textField,
-} from "./expressions";
-import { allowEdits, declare, decrease, increase, modify, set, stopIf, when } from "./effects";
-import { code, indexed, length, range, same } from "./collections";
+  absent, child, eq, gt, le, local, multiply, ne, numberField, parens, present, textField,
+} from "../compiler/expressions";
+import { allowEdits, declare, decrease, increase, modify, set, stopIf, when } from "../compiler/effects";
+import { code, indexed, length, position, range, same } from "../compiler/collections";
 import type { PoolPlan } from "./pool-plan";
 
-export function apply({ state,size,consumables,ongoing,endWhen }: PoolPlan) {
+export function apply({ state,size,consumables,ongoing,endWhen,policy }: PoolPlan) {
   const bonus = local("bonus"),amount = local("amount"),flags = local("flags","string");
   const request = numberField("pMode"),grants = textField("abText");
   const idx = local("idx"),remain = local("remain");
@@ -35,7 +35,7 @@ export function apply({ state,size,consumables,ongoing,endWhen }: PoolPlan) {
       range(idx,0,size-1,[
         increase(remain,code(indexed(grants,size).at(idx))),
         decrease(remain,code(indexed(state.layout.backing,size,1,state.spent.start).at(idx))),
-      ]),stopIf(le(remain,0)),...persistent,
+      ]),...(policy.prepaid ? [when(eq(position(flags,"A"),-1),[stopIf(le(remain,0))])] : [stopIf(le(remain,0))]),...persistent,
     ] : []),
     ...consumables.flatMap(write),
   ];

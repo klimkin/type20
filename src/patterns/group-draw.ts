@@ -1,6 +1,6 @@
-import { local, eq, format, atLeast, lt, ne, textField } from "./expressions";
-import { allowEdits, cases, declare, set, stopIf, when } from "./effects";
-import { digit, indexed, length, lookup, position, range, replaceCell, same } from "./collections";
+import { local, eq, format, atLeast, lt, ne, textField } from "../compiler/expressions";
+import { allowEdits, cases, declare, set, stopIf, when } from "../compiler/effects";
+import { digit, indexed, length, lookup, position, range, replaceCell, same } from "../compiler/collections";
 import type { PoolPlan } from "./pool-plan";
 
 export function groupDraw({ pools,n,size,state }: PoolPlan) {

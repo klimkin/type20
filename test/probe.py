@@ -588,7 +588,7 @@ assert "Ended" in fs[0]["livename"]
 
 print("Fixed and conferred row simulations passed.")
 
-def pool_harness(path):
+def pool_harness(path, *, prepaid=False):
     doc = ET.parse(path).getroot()
     entities = ET.parse(Path(path).with_suffix(".aug")).getroot()
     things = {item.get("id"): item for item in doc.findall("thing")}
@@ -643,7 +643,8 @@ def pool_harness(path):
         for action in actions:
             if root[action]["shown"]:
                 title = root[action]["livename"]
-                assert re.search(r"\([1-9]/[1-9]\)$", title), title
+                minimum = 0 if prepaid and root[action]["abilActive"] else 1
+                assert re.search(rf"\([{minimum}-9]/[1-9]\)$", title), title
                 assert not re.search(r"\b(ON|OFF|READY|ACTIVE|SPENT|ONGOING|PAUSED)\b", title)
         position(root, set(), {}, {}, None, 0, {}, 0, (), [])
         for key, render in labels.items():
@@ -865,3 +866,27 @@ assert run(f, rng=replacement) == (zero, zero)
 assert f[actions[0]]["livename"].endswith("Attack +1 (1/1)")
 assert f[actions[1]]["livename"].endswith("Reflex +1 (3/3)")
 assert run(f, loading=True) == (zero, zero)
+
+
+fresh, run, cells, actions = pool_harness("dist/Type20-wards.user", prepaid=True)
+f = fresh()
+assert run(f) == (zero, zero)
+for action in actions:
+    f[action]["abilActive"] = 1
+    run(f)
+assert f["Notes"] == "P144AA22"
+assert run(f)[1] == [0, 2, 2, 0, 0, 0]
+assert run(f, loading=True)[1] == [0, 2, 2, 0, 0, 0]
+f["pIsOn"] = 0
+assert run(f) == (zero, zero) and f["Notes"] == "P144PP22"
+f["pIsOn"] = 1
+assert run(f)[1] == [0, 2, 2, 0, 0, 0] and f["Notes"] == "P144AA22"
+for action in actions:
+    f[action]["abilActive"] = 0
+assert run(f) == (zero, zero) and f["Notes"] == "P144RR22"
+f[actions[0]]["abilActive"] = 1
+run(f)
+assert run(f)[1][2] == 2 and f["Notes"] == "P144AR42"
+f[actions[0]]["abilActive"] = 0
+assert run(f) == (zero, zero)
+assert not f[actions[0]]["shown"] and f[actions[1]]["shown"]

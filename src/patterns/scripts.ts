@@ -1,13 +1,13 @@
 import {
   allowEdits,assignTag,assignText,cases,choose,declare,decrease,forEachThing,increase,modify,removeTag,set,stop,stopIf,when,type Effects,
-} from "./effects";
-import { left,length,mid,position,range,right,same } from "./collections";
+} from "../compiler/effects";
+import { left,length,mid,position,range,right,same } from "../compiler/collections";
 import {
   absent,child,compareText,eachThing,eq,format,hero,isRoot,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
   root,self,sum,tagged,textField,uppercase,
-} from "./expressions";
+} from "../compiler/expressions";
 import { drawPlan } from "./draw";
-import type { Plan } from "./plan";
+import type { Plan } from "../compiler/plan";
 
 const duration = textField("pDuration"),saved = textField("pDuration",root);
 const on = numberField("pIsOn"),parent = numberField("pIsOn",root);

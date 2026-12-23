@@ -1,10 +1,10 @@
 import type { Definition, ToggleDefinition } from "../dsl";
 import { lower, validateIdentity, type Plan } from "./plan";
-import { scripts } from "./scripts";
+import { scripts } from "../patterns/scripts";
 import { adjustmentEntries } from "./adjustment";
 import { counterEditor, ownerEntity } from "./owner-form";
 
-import { poolEntries, poolStructure } from "./pools";
+import { poolEntries, poolStructure } from "../patterns/pools";
 
 import { type DataEntry, type Thing, type ThingPart, dataFile, structureFile, renderEntries, reserve } from "./document";
 export { dataFile, structureFile, type DataEntry, type Entity, type Portal, type Thing, type ThingPart } from "./document";

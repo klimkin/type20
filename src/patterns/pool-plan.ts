@@ -1,6 +1,6 @@
-import { groups } from "./collections";
-import { allocate, digits, flags } from "./packed";
-import type { Plan } from "./plan";
+import { groups } from "../compiler/collections";
+import { allocate, digits, flags } from "../compiler/packed";
+import type { Plan } from "../compiler/plan";
 
 export function poolPlan(plan: Plan) {
   const { prefix, n, checks, mods, lifetimes } = plan;
@@ -9,6 +9,11 @@ export function poolPlan(plan: Plan) {
   if (plan.reroll && (plan.mode !== "sample" || plan.poolView !== "effects")) {
     throw Error("Reroll needs a sampled pool with the effects view");
   }
+  const { cost = 1,spendOn = "deactivate",concurrency = "exclusive",disabled = "pause",canActivate } = plan.tracking?.policy ?? {};
+  if (!Number.isSafeInteger(cost) || cost < 1 || cost > n) throw Error("Invalid activation cost");
+  const policy = { cost,prepaid: spendOn === "activate",exclusive: concurrency === "exclusive",pause: disabled === "pause",canActivate };
+  const instructions = cost === 1 && !policy.prepaid ? "Activate for one roll. Uncheck to spend one use." :
+    (policy.prepaid ? "Check" : "Uncheck")+" to spend "+cost+(cost === 1 ? " use." : " uses.");
   let slots = 0;
   const pairs = checks.flatMap(check => mods.filter(mod => lifetimes.has(check.key+mod.key))
     .map(mod => ({ check,mod })));
@@ -38,7 +43,7 @@ export function poolPlan(plan: Plan) {
   const entries = pools.map((pool, index) => ({ ...pool, index }));
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   return {
-    ...plan, prefix, choices, state, size: slots, pools: entries,
+    ...plan, policy,instructions,prefix, choices, state, size: slots, pools: entries,
     consumables: entries.filter(p => p.consumable), ongoing: entries.filter(p => !p.consumable),
     entity: prefix + "Ent", panel: prefix + "Form", abilityId: prefix + "Use",
   };

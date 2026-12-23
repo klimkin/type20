@@ -1,9 +1,9 @@
-import { scheduled,type Program } from "./program";
-import type { Bootstrap, Thing } from "./document";
+import { scheduled,type Program } from "../compiler/program";
+import type { Bootstrap, Thing } from "../compiler/document";
 import type { PoolPlan } from "./pool-plan";
-import { absent,attached,eq,format,local,ne,numberField,present,textField } from "./expressions";
-import { allowEdits,declare,set,stopIf,when } from "./effects";
-import { indexed,left,length,mid,position,range,same } from "./collections";
+import { absent,attached,eq,format,local,ne,numberField,present,textField } from "../compiler/expressions";
+import { allowEdits,declare,set,stopIf,when } from "../compiler/effects";
+import { indexed,left,length,mid,position,range,same } from "../compiler/collections";
 
 // Classic needs the old pick IDs to restore their saved fields.
 export function transfer(plan: PoolPlan) {

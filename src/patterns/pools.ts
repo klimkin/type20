@@ -1,11 +1,11 @@
-import { compilePrograms, on, scheduled } from "./program";
-import { structureFile, type DataEntry } from "./document";
+import { compilePrograms, on, scheduled } from "../compiler/program";
+import { structureFile, type DataEntry } from "../compiler/document";
 import { poolPlan } from "./pool-plan";
 import { poolScripts } from "./pool-scripts";
-import type { Plan } from "./plan";
+import type { Plan } from "../compiler/plan";
 import { spellReference } from "./scripts";
-import { instances } from "./instances";
-import { ownerEntity } from "./owner-form";
+import { instances } from "../compiler/instances";
+import { ownerEntity } from "../compiler/owner-form";
 import { poolForm } from "./pool-form";
 import { transfer } from "./pool-transfer";
 
@@ -21,8 +21,8 @@ export function poolEntries(plan: Plan): DataEntry[] {
   const legacy = transfer(model);
   const help = [
     model.poolView === "effects" ? model.tracking?.instructions ?? "Open the wrench to review the reading or edit effects." : `Edit the ${n} grants with the wrench.`,
-    "On In-Play activate for a roll, then uncheck to spend one.",
-    "Uncheck the adjustment to pause.",
+    model.policy.cost === 1 && !model.policy.prepaid ? "On In-Play activate for a roll, then uncheck to spend one." : model.instructions,
+    model.policy.pause ? "Uncheck the adjustment to pause." : "Disabling clears active effects.",
     plan.endWhen === "allConsumed" ? "Effects end with the last use." : "Remove manually.",
     plan.source.help,
   ].filter(Boolean).join(" ");
