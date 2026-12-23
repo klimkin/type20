@@ -202,8 +202,9 @@ adjustment({
 ```
 
 The PF1 `creatureForm` helper expands physical changes, movement, senses and
-natural weapons into a profile. `meldArmor()` suppresses ordinary armor and shield
-benefits while preserving natural and Wild armor. [Beast Shape](beast-shape.md)
+natural weapons into a profile. `meldArmor()` marks ordinary armor and shields as
+melded for Hero Lab, clears their weight and speed reduction and preserves natural and
+Wild armor. [Beast Shape](beast-shape.md)
 uses the native wrench and Pathfinder's eligibility rules. The [native race probe](native-race.md)
 shows which fields and linked abilities can be read from installed definitions.
 

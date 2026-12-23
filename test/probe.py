@@ -226,7 +226,7 @@ if sys.argv[1:2] == ["--forms"]:
     assert grants["wClaw"] == [dict(Value="2", wMain="1d3_3")]
     assert grants["wBite"][0]["wMain"] == "1d6_5" and "xScent" in grants
     assert [a["gWeight"] for a in armor] == [0, 25, 25, 0]
-    assert armor[0]["tags"] == {"EquipType.Armor", "Helper.NoArmor"}
+    assert armor[0]["tags"] == {"EquipType.Armor", "Helper.PolyMelded"}
     sheet, grants, _ = transform("pCustom", "tAgile")
     assert sheet["aDEX"] == 2 and grants["wBite"][0]["wMain"] == "1d4_4" and "xScent" not in grants
     sheet, grants, _ = transform("pCustom", "tGlide")

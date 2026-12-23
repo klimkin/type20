@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
 import shapes from "./fixtures/forms";
-import { join, normalizeSize, signed, special } from "type20/pf1";
+import { join, signed, special } from "type20/pf1";
 
 const styles = adjustment({
   id: "pStyles", name: "Training styles",
@@ -19,9 +19,8 @@ test("a shape can grant independent movement, senses, defenses and named special
     attacks: [{ kind: "sting", damage: "1d2" }], grants: [echo], ranges: { blindsense: 20 },
     resistance: { fire: 10 }, vulnerable: ["cold"],
   });
-  const xml = compile({ ...styles, profiles: [form, { ...form, id: "tEcho2" }], effects: normalizeSize() });
-  expect(xml).toContain("herofield[tSize].value = -4");
-  expect(xml).toContain("hero.child[aCON].field[Penalty].value += -8");
+  const xml = compile({ ...styles, profiles: [form, { ...form, id: "tEcho2" }] });
+  expect(xml).toContain("herofield[tSize].value = -2");
   expect(xml).toContain("Maneuver.Poor");
   for (const id of ["xEchoTest", "wSting", "rBlindsen", "xDamRsFire", "xVulCold"]) {
     expect(xml).toContain(`bootstrap thing="${id}"`);
@@ -70,6 +69,8 @@ test("custom profiles share senses and specialize attack dice by form", async ()
   expect(xml).toContain('phase="First" priority="1000"');
   expect(xml).toContain('uniqueness="useronce"');
   expect(xml).toMatch(/phase="PreLevel" priority="1000"[^]*?gWeight\]\.value = 0/);
+  expect(xml).toMatch(/phase="First" priority="20000"[^]*?assign\[Helper\.PolyMelded\]/);
+  expect(xml).not.toMatch(/arMaxDex|arArcFail|arArmorChk|Helper\.NoArmor/);
   expect(xml).toContain('group="wMain" tag="1d6_5"');
   expect(xml).toContain("!thingid.mNatural & !Ability.iWild");
   const path = "dist/Type20-forms.user";

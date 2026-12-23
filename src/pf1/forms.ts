@@ -88,20 +88,6 @@ export function creatureForm(form: CreatureForm): Profile {
   return { id: form.id, name: form.name, ...(form.help ? { help: form.help } : {}), effects, grants };
 }
 
-// Core Rulebook p. 212. Bring outlying starting sizes to Small or Medium
-// before applying the new body's modifiers. Read the old size only once per row.
-export function normalizeSize(): Action[] {
-  const adjustments = [
-    [-4, 6, -6, 0], [-3, 6, -4, 0], [-2, 4, -2, 0],
-    [1, -4, 2, -2], [2, -8, 4, -4], [3, -12, 4, -6], [4, -16, 4, -8],
-  ] as const;
-  const stat = (id: string, change: number) =>
-    add({ ...physical(id, change < 0 ? "Penalty" : "Bonus"), step: "beforeForm" }, change);
-  return adjustments.map(([size, str, dex, con]) =>
-    when(equal({ kind: "heroField", id: "tSize" }, size),
-      stat("aSTR", str), stat("aDEX", dex), ...con ? [stat("aCON", con)] : []));
-}
-
 export function polyForm(settings: Omit<PolyForm, "gizmo">) {
   const form: PolyForm = { ...settings, gizmo: gizmo("PolyForm") };
   return {
@@ -126,9 +112,11 @@ export function beastShape(rank: 1 | 2 | 3 | 4) {
 
 export const polymorphGroup = "t20Poly";
 
+// Bodies that start smaller than Small or larger than Medium need native polyForm,
+// which first adjusts their ability scores.
 export function polymorph(): Action[] {
   return [
-    ...normalizeSize(), ...meldArmor(),
+    ...meldArmor(),
     forEach(where(hero.weapons,
       { type: "weapon", group: "Custom", tag: polymorphGroup, exclude: true },
       { type: "weapon", group: "thingid", tag: "wUnarmed", exclude: true },
@@ -145,19 +133,17 @@ export function polymorph(): Action[] {
   ];
 }
 
+// Hero Lab stops applying the bonuses and penalties of gear tagged as melded.
+// It still counts the weight and the slower speed, so those are cleared here.
 // Wild armor keeps its benefits, as does the hero's natural armor.
 export function meldArmor(): Action[] {
   const equipment = where(hero.armor,
     { type: "armor", group: "thingid", tag: "mNatural", exclude: true },
     { type: "armor", group: "Ability", tag: "iWild", exclude: true });
   const armor = { type: "armor", group: "EquipType", tag: "Armor" } as const;
-  return [armor, shields].map(filter => forEach(where(equipment, filter), target => {
-    const property = (field: string): Stat => ({ kind: "stat", target, field, step: "gear" });
-    return [
-      { kind: "mark", target, group: "Helper", tag: "NoArmor", step: "gear" },
-      ...ignoreArmorSpeed(target),
-      set(property("arMaxDex"), 999), set(property("arArcFail"), 0),
-      set(property("arArmorChk"), 0), set({ ...property("gWeight"), step: "weight" }, 0),
-    ];
-  }));
+  return [armor, shields].map(filter => forEach(where(equipment, filter), target => [
+    { kind: "mark", target, group: "Helper", tag: "PolyMelded", step: "equipment" },
+    ...ignoreArmorSpeed(target),
+    set({ kind: "stat", target, field: "gWeight", step: "weight" }, 0),
+  ]));
 }
