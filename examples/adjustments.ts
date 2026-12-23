@@ -1,6 +1,6 @@
 // Inspired by ShadowChemosh's Pathfinder adjustments.
 import {
-  adjustAbilityDC, add, adjustment, choose, counter, damageType, hero, keen, weaponBonus,
+  adjustAbilityDC, add, adjustment, choose, counter, damageType, hero, keen,
   above, forEach, knowledge, skillBonus, when, where,
   annotate, attackCount, extraDamage, feats, join, minus, nameOf, rangedAttack, sequence, switchedOff, text, title,
   categories, senses, signed,
@@ -9,12 +9,6 @@ import {
 const weapon = choose(hero.weapons);
 const ability = choose(hero.classAbilities);
 const amount = counter();
-
-export const weaponAdjustment = adjustment({
-  id: "pT20WBon", name: "Weapon Bonus", category: categories.equipment,
-  inputs: [weapon, amount],
-  effects: [add(weaponBonus(weapon), amount)],
-});
 
 export const classDC = adjustment({
   id: "pT20ClsDC", name: "Class Ability DC", category: categories.classes,
@@ -65,4 +59,4 @@ export const nightSight = adjustment({
   grants: [senses.lowLight],
 });
 
-export default [weaponAdjustment, classDC, keenWeapon, slashing, study, elemental, volley, nightSight];
+export default [classDC, keenWeapon, slashing, study, elemental, volley, nightSight];

@@ -248,12 +248,12 @@ if sys.argv[1:2] == ["--adjustments"]:
 
     bow = dict(Bonus=3, wRanAtk=12, wNumAttTbl=[3], livename="Bow")
     fields = dict(pIsOn=0, pChosen=bow, pAdjust=-2)
-    apply("pT20WBon", fields)
+    apply("pTuned", fields)
     assert bow["Bonus"] == 3
     fields["pIsOn"] = 1
-    apply("pT20WBon", fields)
+    apply("pTuned", fields)
     assert bow["Bonus"] == 1
-    apply("pT20WBon", dict(fields, pChosen={}))
+    apply("pTuned", dict(fields, pChosen={}))
     apply("pT20Volley", fields)
     assert bow["livename"] == "Bow"
     fields["abilities"] = {"fRapidShot": {}}

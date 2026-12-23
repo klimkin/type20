@@ -1,4 +1,4 @@
-import { activation, add, adjustment, attackBonus, boostSkills, counter, damageBonus, join, signed, text, title } from "type20/pf1";
+import { activation, add, adjustment, attackBonus, boostSkills, choose, counter, damageBonus, hero, join, signed, text, title, weaponBonus } from "type20/pf1";
 
 const rival = text("Rival");
 const bonus = counter({ min: 2, max: 8 });
@@ -11,4 +11,10 @@ export const duel = adjustment({
       title(join("Against ", rival, " ", signed(bonus))),
     ],
   })],
+});
+
+const weapon = choose(hero.weapons);
+const amount = counter();
+export const tuned = adjustment({
+  id: "pTuned", name: "Tuned Weapon", inputs: [weapon, amount], effects: [add(weaponBonus(weapon), amount)],
 });

@@ -218,7 +218,6 @@ during and after activation.
 
 | Example | Check in Hero Lab |
 | --- | --- |
-| Weapon Bonus | With two weapons, select one, change its counter, switch weapons and disable it. |
 | Keen Weapon | Select a longsword and check for 17–20/×2, then disable it and check for 19–20/×2. |
 | Weapon Damage Type, Slashing | Check the weapon's type before activation and after disabling. |
 | Weapon Elemental Damage | Enter +1d6 Fire and check the selected weapon's damage line. |
