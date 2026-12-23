@@ -1,3 +1,4 @@
+import { renderEffects } from "./effects";
 import type { Modifier } from "../dsl";
 import { indexBase, type Plan } from "./plan";
 
@@ -82,7 +83,7 @@ function dispatch({ checks, mods, pairs }: Plan) {
       const apply = checks
         .flatMap((check, k) => {
           if (!pairs.has(check.key + m.key)) return [];
-          const writes = modifierWrites(m, check.picks);
+          const writes = check.apply ? [renderEffects(check.apply(m,1))] : modifierWrites(m, check.picks);
           return `if (which = ${k}) then\n  ${writes.join("\n  ")}\nendif`;
         })
         .join("\n");

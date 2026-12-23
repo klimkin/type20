@@ -1,11 +1,15 @@
+import { initializeOrReset } from "./lifecycle";
+import { eq,local,ne,numberField,textField } from "./expressions";
+import { length } from "./collections";
+import { allowEdits,declare,renderEffects,set,stop,when } from "./effects";
 import { groupDraw } from "./group-draw";
-import { drawScripts, modifierWrites } from "./scripts";
+import { apply } from "./pool-apply";
+import { drawScripts } from "./scripts";
 import type { Thing } from "./document";
 import type { PoolPlan } from "./pool-plan";
-import { parameter } from "./instances";
+import { prepare, activation } from "./pool-lifecycle";
 import { storage } from "./saved-state";
 
-type Pool = PoolPlan["pools"][number];
 
 const mode = "field[abValue].value";
 const request = "field[pMode].value";
@@ -37,21 +41,19 @@ function initialize(plan: PoolPlan) {
   const select = choices.map((input,i) => `  if (${choice} = ${i+1}) then
     buf = "${input}"
   endif`).join("\n");
+  const old = local("old","string");
+  const pending = textField("abText");
+  const setup = renderEffects([
+    declare(old),allowEdits,set(pending,""),
+    ...initializeOrReset({
+      fresh: eq(length(state.layout.backing),0),
+      restore: [set(old,textField("pDuration")),when(eq(length(old),3*n),[set(pending,old),stop])],
+      initialize: [],
+      ...(reroll && { reset: { skipWhen: ne(numberField("pMode"),1),validate: [state.layout.header,state.counts.verify] } }),
+    }),
+  ]);
   return `${declarations}
-var old as string
-trustme
-${grants} = ""
-if (length(${storage}) = 0) then
-  old = field[pDuration].text
-  if (length(old) = ${3 * n}) then
-    ${grants} = old
-    done
-  endif
-else
-  ${reroll ? `doneif (${request} <> 1)
-  ${state.check()}` : "done"}
-endif
-doneif (state.isload <> 0)
+${setup}
 buf = "DRAW"
 ${plan.poolView === "effects" ? (choices.length ? `${choiceDisplay(plan)}
 if (${mode} >= 2) then
@@ -74,62 +76,9 @@ if (${request} = 1) then
 endif` : ""}`;
 }
 
-function prepare({ state, pools, consumables, ongoing, size, n }: PoolPlan) {
-  const offset = state.status.start;
-  return `var flags as string
-var uses as string
-var spent as number
-var total as number
-var awards as string
-var slot as number
-var busy as number
-var amount as number
-${grants} = ""
-${state.check()}
-flags = mid(${storage},${offset},${size})
-uses = right(${storage},${size})
-${consumables.map(p => `amount = ${p.count}
-awards = awards & amount`).join("\n")}
-${ongoing.map(p => "total += " + p.count).join("\n")}
-for slot = 0 to ${size-1}
-  spent = asc(mid(uses,slot,1)) - 48
-  doneif (spent < 0)
-  doneif (spent > 9)
-  doneif (pos("RAP",mid(flags,slot,1)) = -1)
-  amount = asc(mid(awards,slot,1)) - 48
-  total += amount
-  if (compare(mid(flags,slot,1),"R") <> 0) then
-    if (spent = amount) then
-      flags = left(flags,slot) & "R" & right(flags,${size-1}-slot)
-    else
-      busy += 1
-    endif
-  endif
-  if (spent > amount) then
-    total = -100
-  endif
-next
-doneif (busy > 1)
-if (total = ${n}) then
-  if (field[pIsOn].value <> 0) then
-    ${grants} = awards
-  endif
-endif
-if (length(${grants}) = 0) then
-  slot = pos(flags,"A")
-  if (slot <> -1) then
-    flags = left(flags,slot) & "P" & right(flags,${size-1}-slot)
-  endif
-endif
-if (compare(flags,mid(${storage},${offset},${size})) <> 0) then
-  trustme
-  ${storage} = left(${storage},${offset}) & flags & uses
-endif`;
-}
-
-// Disabling the parent removes the instances, so the parent tracks paused uses.
-function ability({ abilityId, size, state, source: { name } }: PoolPlan): Thing {
-  const offset = state.status.start;
+function ability(plan: PoolPlan): Thing {
+  const { abilityId,source: { name } } = plan;
+  const { toggle,title } = activation(plan);
   return ["thing", { id: abilityId, name: name + " bonus", compset: "Ability",
     description: "Activate for one roll. Uncheck to spend one use." },
     ["tag", { group: "Helper", tag: "ShowSpec" }],
@@ -137,105 +86,9 @@ function ability({ abilityId, size, state, source: { name } }: PoolPlan): Thing 
     ["tag", { group: "Hide", tag: "Statblock" }],
     ["tag", { group: "User", tag: "Activation" }],
     ["tag", { group: "User", tag: "NoAutoName" }],
-    ["eval", { phase: "PreLevel", priority: 9950, index: 1 }, `var flags as string
-var uses as string
-var flag as string
-var spent as number
-var remain as number
-var saved as string
-var slot as number
-slot = ${parameter} - 1
-saved = root.${storage}
-if (length(root.${grants}) = ${size}) then
-  flags = mid(saved,${offset},${size})
-  uses = right(saved,${size})
-  flag = mid(flags,slot,1)
-  spent = asc(mid(uses,slot,1)) - 48
-  remain = asc(mid(root.${grants},slot,1)) - 48 - spent
-endif
-trustme
-if (root.${request} = 2) then
-  field[abilActive].value = 0
-endif
-if (remain <= 0) then
-  field[abilActive].value = 0
-  perform delete[User.Activation]
-  perform delete[Helper.ShowSpec]
-  done
-endif
-if (compare(flag,"P") = 0) then
-  flag = "A"
-elseif (state.isload = 0) then
-  if (field[abilActive].value <> 0) then
-    if (pos(flags,"A") = -1) then
-      if (pos(flags,"P") = -1) then
-        flag = "A"
-      endif
-    endif
-  elseif (compare(flag,"A") = 0) then
-    flag = "R"
-    spent += 1
-    remain -= 1
-    uses = left(uses,slot) & spent & right(uses,${size-1}-slot)
-  endif
-endif
-flags = left(flags,slot) & flag & right(flags,${size-1}-slot)
-saved = left(saved,${offset}) & flags & uses
-if (compare(saved,root.${storage}) <> 0) then
-  root.${storage} = saved
-endif
-field[abilActive].value = 0
-if (compare(flag,"A") = 0) then
-  field[abilActive].value = 1
-elseif (remain = 0) then
-  perform delete[User.Activation]
-  perform delete[Helper.ShowSpec]
-endif`],
-    ["eval", { phase: "Render", priority: 150001, index: 2 }, `var granted as number
-var spent as number
-var remain as number
-var slot as number
-slot = ${parameter} - 1
-doneif (length(root.${grants}) <> ${size})
-granted = asc(mid(root.${grants},slot,1)) - 48
-spent = asc(mid(root.${storage},${state.spent.start}+slot,1)) - 48
-remain = granted - spent
-doneif (remain <= 0)
-field[livename].text = "${name} - " & field[actName].text & " (" & remain & "/" & granted & ")"`],
+    ["eval", { phase: "PreLevel", priority: 9950, index: 1 }, toggle],
+    ["eval", { phase: "Render", priority: 150001, index: 2 }, title],
   ];
-}
-
-function apply(plan: PoolPlan) {
-  const { consumables, ongoing, state, size, pools } = plan;
-  function write({ mod, picks, consumable, slot, count }: Pool) {
-    const writes = modifierWrites(mod, picks, consumable ? undefined : "amount");
-    if (mod.operation === "maximum") writes.unshift("bonus = " + mod.delta);
-    const test = consumable ? `compare(mid(flags,${slot},1),"A") = 0` : "amount > 0";
-    return `${consumable ? "" : "amount = " + count + "\n"}if (${test}) then\n  ${writes.join("\n  ")}\nendif`;
-  }
-  const permanent = ongoing.map(write).join("\n");
-  const expires = plan.endWhen === "allConsumed";
-  return `var bonus as number
-var amount as number
-var flags as string
-if (${request} <> 0) then
-  trustme
-  ${request} = 0
-endif
-doneif (field[pIsOn].value = 0)
-${state.check()}
-${expires ? "" : permanent}
-doneif (length(${grants}) <> ${size})
-flags = mid(${storage},${state.status.start},${size})
-${expires ? `var idx as number
-var remain as number
-for idx = 0 to ${size - 1}
-  remain += asc(mid(${grants},idx,1))
-  remain -= asc(mid(${storage},${state.spent.start}+idx,1))
-next
-doneif (remain <= 0)
-${permanent}` : ""}
-${consumables.map(write).join("\n")}`;
 }
 
 function display(plan: PoolPlan) {

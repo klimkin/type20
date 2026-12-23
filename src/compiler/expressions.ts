@@ -138,6 +138,10 @@ function target(path: () => string): Target {
   return { ...expr<typeof pickType>(path), target: true };
 }
 export const self = target(() => "");
+export const loading = expr<number>(() => "state.isload");
+export const root = target(() => "root");
+export const le = (a: Numeric,b: Numeric) => compare(a,"<=",b);
+export const parens = (value: Numeric) => expr<number>(s => "("+read(value,s)+")");
 export const hero = target(() => "hero");
 export const master = target(() => "master");
 export const anchor = target(() => "anchor");

@@ -1,13 +1,13 @@
 export {
   type Expr, type Field, type Numeric, type Text, type Test, type Target, type Selection, type Filter,
-  local, select, sum, subtract, multiply, divide, floor, format, signed, trimStart, compareText,
+  loading, root, le, local, select, sum, subtract, multiply, divide, floor, format, signed, trimStart, compareText,
   eq, ne, gt, lt, atLeast, present, absent, self, hero, master, anchor, focus, each, child, find,
   numberField, textField, heroValue, tableText, displayName, recordId, isMinion, hasChild, tagValue, tagCount,
   labelText, totalLevels, attributeBonus, innateRanks, selection, tagged, without, fieldTest, grouped, matchAll, matchAny,
 } from "./compiler/expressions";
 export {
   type Effect, type Effects, type Branch, type Bonus, type Procedure,
-  declare, set, increase, append, stopIf, stop, exitLoop, allowEdits, cases, when, choose, forEachPick,
+  declare, set, decrease, increase, append, stopIf, stop, exitLoop, allowEdits, cases, when, choose, forEachPick,
   concentrate, assignTag, assignText, removeTag, collectTags, giveTags, bonus, modify, situational, extraDamage,
   spellResistance, damageReduction, applyValue, callable, procedure,
 } from "./compiler/effects";
@@ -15,6 +15,7 @@ export {
   type Program, type Stage, on, requireThat, prerequisite, validate, required, distinct,
 } from "./compiler/program";
 export { indexed, groups, lookup, range, replaceCell, digit, length, position, left, right, mid, character, code, same } from "./compiler/collections";
+export { lifecycle, initializeOrReset, spend, type Lifecycle } from "./compiler/lifecycle";
 export { allocate, digits, flags } from "./compiler/packed";
 export { state, repeat, type Saved, type Calculated } from "./compiler/state";
 export type { Control, Form, Row, Visibility } from "./compiler/form";

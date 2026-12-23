@@ -1,4 +1,11 @@
-export type Check = Readonly<{ key: string; label: string; picks: readonly string[] }>;
+import type { Effects, Numeric } from "./program";
+export type Check = Readonly<{
+  key: string; label: string; picks: readonly string[];
+  apply?: (modifier: Modifier,stacks: Numeric) => Effects;
+}>;
+export function effectTarget(key: string,label: string,apply: NonNullable<Check["apply"]>): Check {
+  return { key,label,picks: [],apply };
+}
 export type Modifier = Readonly<{
   key: string;
   label: string;

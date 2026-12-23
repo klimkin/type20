@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { adjustment, program as p } from "type20/core";
+import { adjustment, effectTarget, program as p, spellAdjustment } from "type20/core";
+import { morale } from "type20/pf1";
 import { compile } from "type20/herolab";
 import reading from "../rules/harrowing";
 
@@ -34,6 +35,37 @@ test("indexed fields can be grouped, summed and addressed by a runtime key", () 
   expect(script).toContain("field[gCost].value = 1 + 2");
   expect(() => stock.at(3)).toThrow("outside");
   expect(() => p.lookup("a",records,r => r.kind,() => [])).toThrow("Duplicate lookup");
+});
+
+test("a resource can initialize, reset and spend two units on deactivation", () => {
+  const used = p.numberField("trkUsed"),remaining = p.state.value(),active = p.state.value(2);
+  const script = xml(
+    ...p.initializeOrReset({ fresh: p.absent(p.length(p.state.notes)),
+      initialize: [p.set(used,0)],reset: { skipWhen: p.absent(p.state.index) } }),
+    ...p.lifecycle({
+      requested: p.present(p.numberField("abilActive")),active: p.present(active),idle: p.absent(active),
+      canActivate: [p.atLeast(remaining,2)],activate: [p.set(active,1)],
+      deactivate: [p.set(active,0),...p.spend(used,remaining,2)],
+    }),
+  );
+  expect(script).toContain("doneif (state.isload <> 0)\nfield[trkUsed].value = 0");
+  expect(script).toContain("if (field[abValue].value >= 2) then");
+  expect(script).toContain("elseif (field[abValue2].value <> 0) then");
+  expect(script).toContain("field[trkUsed].value += 2");
+  expect(script).toContain("field[abValue].value -= 2");
+});
+
+test("pooled effects can reach new picks through their component", () => {
+  const target = effectTarget("W","Worn gear",(_,stacks) => [
+    p.forEachPick("BaseArmor",[p.increase(p.numberField("Bonus",p.each),stacks)],p.tagged("Helper","Equipped")),
+  ]);
+  const script = compile(spellAdjustment({ id: "pGear",source: { name: "Gear" },
+    layout: { kind: "pools",prefix: "Gr" },endWhen: "manual",
+    onAdd: [{ target,effect: morale(1).consumable() },{ target,effect: morale(2).persistent() }],
+  }));
+  expect(script).toContain('foreach pick in hero from BaseArmor where "Helper.Equipped"');
+  expect(script).toContain("eachpick.field[Bonus].value += amount");
+  expect(script).toContain("eachpick.field[Bonus].value += 1");
 });
 
 test("the reading keeps its existing serialized field order", () => {

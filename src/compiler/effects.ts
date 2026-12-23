@@ -14,6 +14,7 @@ const indent = (code: string) => "  "+code.replaceAll("\n","\n  ");
 export const declare = (v: Local<number|string>) => effect(s => `var ${s.allocate(v)} as ${v.kind}`);
 export const set = <T extends number|string>(dest: Field<T>, value: NoInfer<T> | Expr<NoInfer<T>>) =>
   effect(s => read(dest,s)+" = "+read(value,s));
+export const decrease = (dest: Field<number>,value: Numeric) => effect(s => read(dest,s)+" -= "+read(value,s));
 export const increase = (dest: Field<number>, value: Numeric) => effect(s => read(dest,s)+" += "+read(value,s));
 export const append = (dest: Field<string>, value: Text) => effect(s => read(dest,s)+" &= "+read(value,s));
 export const stopIf = (test: Test) => effect(s => `doneif (${read(test,s)})`);
@@ -46,8 +47,8 @@ export const giveTags = (p: Target,group: string) => effect(s => `perform ${pref
 export type Bonus = "enhancement" | "competence" | "resistance" | "morale" | "insight" | "dodge" | "luck";
 export const bonus = (kind: Bonus,p: Target,amount: Numeric) =>
   effect(s => `#${key(kind)}bonus[${read(p,s)}, ${read(amount,s)}]`);
-export const modify = (kind: "bonus" | "penalty",field: string,p: Target,amount: Numeric) =>
-  effect(s => `#apply${key(kind)}[${key(field)}, ${read(p,s)}, ${read(amount,s)}]`);
+export const modify = (kind: "bonus" | "penalty",field: string,p: Target,amount: Numeric,compact = false) =>
+  effect(s => `#apply${key(kind)}[${[key(field),read(p,s),read(amount,s)].join(compact ? "," : ", ")}]`);
 export const situational = (p: Target,note: Text,source: Text) =>
   effect(s => `#situational[${p === each ? "each" : read(p,s)}, ${read(note,s)}, ${read(source,s)}]`);
 export const extraDamage = (p: Target,amount: Text,kind: Text) =>

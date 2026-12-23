@@ -131,7 +131,7 @@ export function lower(definition: RowDefinition) {
     requireValid(/^[A-Z]$/.test(target.key), "Invalid target key");
     literal(target.label);
     requireValid(
-      target.picks.length > 0 && new Set(target.picks).size === target.picks.length,
+      (target.picks.length > 0 || !!target.apply) && new Set(target.picks).size === target.picks.length,
       "Expected distinct picks",
     );
     target.picks.forEach(id);

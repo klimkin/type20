@@ -14,7 +14,7 @@ export function poolPlan(plan: Plan) {
   const pairs = checks.flatMap(check => mods.filter(mod => lifetimes.has(check.key+mod.key))
     .map(mod => ({ check,mod })));
   const pools = groups(pairs,pair => pair.check.key).flatMap(({ id: key,items },row) => {
-    const { label,picks } = items[0]!.check;
+    const { label,picks,apply } = items[0]!.check;
     const persistent = (k: string) => lifetimes.get(key + k) === "persistent";
     const options = items.map(item => item.mod)
       .sort((a, b) => Number(persistent(a.key)) - Number(persistent(b.key)) || a.delta - b.delta);
@@ -24,7 +24,7 @@ export function poolPlan(plan: Plan) {
       const id = prefix + "C" + row + column;
       const amount = (mod.delta > 0 ? "+" : "") + mod.delta;
       return {
-        id, row, column, consumable, picks, mod, key: pair, slot: consumable ? slots++ : -1,
+        id, row, column, consumable, picks, apply, mod, key: pair, slot: consumable ? slots++ : -1,
         target: label, label: label + " " + amount,
       };
     });
