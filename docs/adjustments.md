@@ -203,6 +203,22 @@ one use changed just one tracker to 1/3. Scout also added +1 Perception.
 If separate files need the same record, define it in one and reference its
 ID in the others. An activation using parent fields requires a compatible parent.
 
+## Put effects on a feat or an item
+
+`feat` and `wondrousItem` accept the same `effects` as an adjustment. A feat checks
+that it is not disabled and an item that it is worn. Add `toggle` for effects that the
+player switches on. Its text is the label of the In-Play checkbox. Use `toggle: true`
+for the record's own name.
+
+```ts
+feat({
+  id: "fRush", name: "Rush", requirements: [], toggle: "Charging this round",
+  effects: [add(attackBonus, 1)],
+})
+```
+
+These records have no menus or counters, so effects cannot use `choose` or `counter`.
+
 ## Change forms
 
 Each profile has a stable ID, a name, and effects or grants. The compiler produces

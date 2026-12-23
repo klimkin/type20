@@ -38,7 +38,7 @@ function definitionFilter(input: DefinitionChoice) {
   return x.matchAll(...clauses);
 }
 
-class Context {
+export class Context {
   readonly fields: ThingPart[] = [];
   readonly tags: ThingPart[] = [];
   readonly guards: e.Effect[];

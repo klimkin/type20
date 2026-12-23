@@ -1,7 +1,8 @@
 import { catalog as compileCatalog, type CatalogRecord, type Identity, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
-  type Bonus, type Effect, type Procedure } from "../program";
-import type { NativeRecord } from "../adjustment";
+  absent, stopIf, type Bonus, type Effect, type Procedure } from "../program";
+import type { Action, NativeRecord } from "../adjustment";
+import { recordEffects, type Toggle } from "./record-effects";
 import type { Alignment } from "./alignment";
 
 export type { Publication } from "../compiler/records";
@@ -47,18 +48,20 @@ const schools = {
 
 export function wondrousItem(spec: Identity & {
   cost: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
-  slot: BodySlot; equipped: readonly EquippedEffect[];
+  slot: BodySlot; equipped?: readonly EquippedEffect[];
+  toggle?: Toggle; effects?: readonly Action[];
 }): CatalogRecord {
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
+  const effects = recordEffects(spec, { guards: [stopIf(absent(numberField("gIsEquip")))] });
   return {
     identity: spec, component: "Wondrous",
-    fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel },
+    fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
     tags: [
       tag("Hero", bodySlots[spec.slot], names[spec.slot]), tag("gType", "Wonder", "Wondrous Item", "Wonder"),
       tag("Helper", "EquipMag", "EquipMag"),
-      ...(spec.school ? [schools[spec.school]] : []),
+      ...(spec.school ? [schools[spec.school]] : []), ...effects.tags,
     ],
-    programs: equippedEffects(spec.equipped),
+    programs: [...equippedEffects(spec.equipped ?? []), ...effects.programs],
   };
 }
 

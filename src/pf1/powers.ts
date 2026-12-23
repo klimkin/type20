@@ -1,20 +1,25 @@
-import { type NativeRecord } from "../adjustment";
+import { type Action, type NativeRecord } from "../adjustment";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   type Requirement, requirement, defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
 } from "./traits";
 import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, dodgeArmor, stackingTag, type ScalingEffect } from "./combat";
+import { present, self, stopIf, tagValue } from "../program";
 export { replaceBaseAttack, dodgeArmor, conditionalArmor } from "./combat";
 import { societyExcluded } from "./creatures";
 import { components } from "./components";
+import { recordEffects, type Toggle } from "./record-effects";
 
 export function feat(spec: Identity & {
   requirements: readonly Requirement[];
   situations?: readonly { skill: NativeRecord<"skill">; note: string }[];
+  toggle?: Toggle; effects?: readonly Action[];
 }): CatalogRecord {
+  const { programs, tags, fields } = recordEffects(spec, { guards: [stopIf(present(tagValue(self,"Helper","FtDisable")))] });
   return {
-    identity: spec, component: "Feat",
-    programs: [...(spec.situations?.length ? [featSituations(spec.situations)] : []), ...spec.requirements.map(requirement)],
+    identity: spec, component: "Feat", fields,
+    tags: [...(spec.toggle !== undefined ? [tag("Helper","ShowSpec")] : []), ...tags],
+    programs: [...programs, ...(spec.situations?.length ? [featSituations(spec.situations)] : []), ...spec.requirements.map(requirement)],
   };
 }
 
