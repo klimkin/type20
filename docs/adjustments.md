@@ -173,6 +173,27 @@ adjustment, ability, activation or resource. These are Hero Lab validation
 messages. Use `when` to condition effects. Validation can use hero predicates
 including `all` and `any`, independently of adjustment controls.
 
+Feats and animal companions accept the same prerequisites in `requirements`.
+[Requirements](../src/pf1/requirements.ts) name Hero Lab's own checks. Hero Lab
+evaluates them and marks a failed prerequisite.
+
+```ts
+requirements: [
+  prerequisite("Perception 1 rank required.", atLeast(skillRanks(records.perception), 1)),
+  prerequisite("Point-Blank Shot or 5th level required.",
+    any(hasFeat("fPointBlnk"), atLeast(characterLevel, 5))),
+]
+```
+
+| Requirement | Expression |
+| --- | --- |
+| Feat, class ability, race or creature type | `hasFeat(id)`, `hasAbility(id)`, `hasRace(id)`, `hasType(id)` |
+| Ranks in a skill | `atLeast(skillRanks(records.perception), 1)` |
+| Character level or levels in a class | `atLeast(characterLevel, 5)`, `atLeast(classLevels("Magus"), 4)` |
+| Base attack bonus or ability score | `atLeast(baseAttack, 6)`, `atLeast(abilityScore("aDEX"), 13)` |
+
+Class IDs are Hero Lab's class tags, such as `Magus`.
+
 [Scout and Watch](../examples/shared-abilities.ts) share a prerequisite,
 activation and daily tracker. Within one compiled file, matching child
 definitions are emitted once. Conflicting definitions or different compiled

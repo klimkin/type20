@@ -6,7 +6,8 @@ import {
   situational, spellResistance, stopIf, sum, tagged, tagValue, textField, totalLevels, when, without,
   type Numeric, type Program,
 } from "../program";
-import type { NativeRecord } from "../adjustment";
+import type { NativeRecord, Prerequisite } from "../adjustment";
+import { checkPrerequisite } from "./adjustment-entries";
 
 export const hitDice = heroValue("tHitDice");
 export const disabled = stopIf(present(tagValue(self,"Helper","SpcDisable")));
@@ -45,8 +46,9 @@ export function racialImprovements(improve: Record<string,number>,skills: readon
   return changes.length ? [on("initialize",changes)] : [];
 }
 
-export type Requirement = { message: string } & ({ masterHas: string } | { companion: string } | { raceGroup: string });
-export function requirement(req: Requirement) {
+export type Requirement = Prerequisite | { message: string } & ({ masterHas: string } | { companion: string } | { raceGroup: string });
+export function requirement(req: Requirement): Program {
+  if ("test" in req) return checkPrerequisite(req);
   const value = "masterHas" in req ? hasChild(master,req.masterHas) : "companion" in req ?
     tagValue(hero,"CompAvail",req.companion) : tagValue(hero,"RaceGroup",req.raceGroup);
   return requireThat(req.message,present(value));

@@ -110,6 +110,7 @@ export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Am
   | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>
   | Readonly<{ kind: "heroField"; id: string }>
+  | Readonly<{ kind: "macro"; name: string; id?: string }>
   | Readonly<{ kind: "indexed"; stat: Stat; index: Amount }>
   | Readonly<{ kind: "quotient"; value: Amount; divisor: number }>;
 export function floorDivide(value: Amount, divisor: number): Amount { return { kind: "quotient", value, divisor }; }
@@ -126,15 +127,16 @@ type PropertyAction = Readonly<{
 }>;
 export type Predicate =
   | Readonly<{ kind: "hasBootstrap" | "definitionIs"; target: ThingRef; id: string }>
-  | Readonly<{ kind: "compare"; op: "equal" | "above" | "below"; left: Amount; right: Amount }>
+  | Readonly<{ kind: "compare"; op: "equal" | "above" | "below" | "atLeast"; left: Amount; right: Amount }>
   | Readonly<{ kind: "matches"; target: PickRef; filter: Filter }>
   | Readonly<{ kind: "exists"; id: string; minion?: Minion }>
   | Readonly<{ kind: "all" | "any"; terms: readonly Predicate[] }>;
-const comparison = (op: "equal" | "above" | "below") => (left: Amount, right: Amount): Predicate =>
+const comparison = (op: "equal" | "above" | "below" | "atLeast") => (left: Amount, right: Amount): Predicate =>
   ({ kind: "compare", op, left, right });
 export const above = comparison("above");
 export const below = comparison("below");
 export const equal = comparison("equal");
+export const atLeast = comparison("atLeast");
 export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoInfer<K>>): Predicate {
   return { kind: "matches", target, filter };
 }

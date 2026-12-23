@@ -6,6 +6,7 @@ export * from "./forms";
 export { chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";
 export type * from "./creature";
 export * from "./components";
+export * from "./requirements";
 export * from "./catalog";
 export * from "./creatures";
 export { hitDice } from "./traits";

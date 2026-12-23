@@ -198,6 +198,7 @@ class Context {
       case "tagMax": return x.tagMaximum(this.reference(value.target),identifier(value.group));
       case "definitionValue": return x.numberField(identifier(value.field),this.reference(value.target));
       case "heroField": return x.heroValue(identifier(value.id));
+      case "macro": return x.macroValue(value.name,value.id === undefined ? undefined : identifier(value.id));
       case "indexed": return x.tableNumber(this.pick(value.stat.target),identifier(value.stat.field),this.number(value.index));
       case "quotient":
         if (value.divisor <= 0) throw Error("Expected positive divisor");
@@ -250,7 +251,7 @@ class Context {
 
   condition(test: Predicate): x.Test {
     switch (test.kind) {
-      case "compare": return ({ equal: x.eq,above: x.gt,below: x.lt })[test.op](this.number(test.left),this.number(test.right));
+      case "compare": return ({ equal: x.eq,above: x.gt,below: x.lt,atLeast: x.atLeast })[test.op](this.number(test.left),this.number(test.right));
       case "matches": return (test.filter.exclude ? x.absent : x.present)(
         x.tagValue(this.pick(test.target),identifier(test.filter.group),identifier(test.filter.tag)));
       case "hasBootstrap": return x.present(x.bootstrapped(this.reference(test.target),identifier(test.id)));
@@ -498,11 +499,13 @@ function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[]) {
   scripts.push(...polyFormSetup(form));
 }
 
+export function checkPrerequisite({ message,test }: Prerequisite): Program {
+  if (!message.trim()) throw Error("Empty prerequisite message");
+  return prerequisite(message,new Context([],"").condition(test));
+}
+
 function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] {
-  return compilePrograms(prerequisites.map(({ message,test }) => {
-    if (!message.trim()) throw Error("Empty prerequisite message");
-    return prerequisite(message,new Context([],"").condition(test));
-  }));
+  return compilePrograms(prerequisites.map(checkPrerequisite));
 }
 
 // Rewriting markers on load would hide fields that Classic failed to save.
