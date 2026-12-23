@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { adjustment, effectTarget, program as p, spellAdjustment } from "type20/core";
-import { morale } from "type20/pf1";
+import { components, effectPools, draw, morale, where } from "type20/pf1";
 import { compile } from "type20/herolab";
 import reading from "../rules/harrowing";
 
@@ -57,7 +57,7 @@ test("a resource can initialize, reset and spend two units on deactivation", () 
 
 test("pooled effects can reach new picks through their component", () => {
   const target = effectTarget("W","Worn gear",(_,stacks) => [
-    p.forEachPick("BaseArmor",[p.increase(p.numberField("Bonus",p.each),stacks)],p.tagged("Helper","Equipped")),
+    p.forEachPick(where(components.armor,{ type: "armor",group: "Helper",tag: "Equipped" }),[p.increase(p.numberField("Bonus",p.each),stacks)]),
   ]);
   const script = compile(spellAdjustment({ id: "pGear",source: { name: "Gear" },
     layout: { kind: "pools",prefix: "Gr" },endWhen: "manual",
@@ -93,13 +93,34 @@ test("a separate supplies editor uses named fields for repeated controls and a c
 test("sampling can draw repeated indexes or select one matching native pick", () => {
   const options = { size: 2,count: 5,replacement: true };
   const script = xml(...p.sample(options,i => [p.increase(p.state.value(),i)]),
-    ...p.samplePick("BaseSkill",pick => [p.increase(p.numberField("Bonus",pick),1)],p.tagged("Helper","ClassSkill")));
+    ...p.samplePick(components.skills,pick => [p.increase(p.numberField("Bonus",pick),1)],p.tagged("Helper","ClassSkill")));
   expect(script).toContain("nitem = random(2)");
   expect(script).not.toContain("poolstr");
   expect(script).toContain("if (random(seen) = 0) then");
   expect(script).toContain("perform eachpick.setfocus");
   expect(script).toContain("if (seen > 0) then");
   expect(() => p.sample({ ...options,replacement: false },() => [])).toThrow("sample count");
+});
+
+test("tracker hooks can update other entities and query installed definitions", () => {
+  const script = compile(spellAdjustment({
+    id: "pCamp",source: { name: "Camp" },endWhen: "manual",
+    layout: effectPools("Camp",{
+      title: "Camp duties",reroll: true,
+      onActivate: slot => [p.set(p.state.value(),slot)],
+      onSpend: () => [p.increase(p.numberField("trkUsed",p.find("tRations")),1)],
+      onReset: [p.forEachThing(components.races,[p.set(p.state.text(2),p.recordId(p.eachThing))],p.tagged("RaceType","NPC"))],
+    }),
+    onAdd: draw([1,2],1,{ replacement: false }).map(n => ({
+      target: { key: "S",label: "Skills",picks: ["AllSkills"] },effect: morale(n).consumable(),
+    })),
+  }));
+  expect(script).toContain('name="Camp duties"');
+  expect(script).toContain("field[abValue].value = slot");
+  expect(script).toContain("hero.childfound[tRations].field[trkUsed].value += 1");
+  expect(script).toContain('foreach thing in BaseRace where "RaceType.NPC"');
+  const alt = p.allocate("T1",{ counters: p.digits(3) },p.state.savedText("usrData"),5);
+  expect(xml(alt.init)).toContain('field[usrData].text = "T1000"');
 });
 
 test("the reading keeps its existing serialized field order", () => {

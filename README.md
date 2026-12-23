@@ -115,9 +115,9 @@ A Crown card affects attacks, all three saves, skills and initiative. Apply it m
 
 Set `layout: { kind: "pools", prefix: "Rly" }` on a `spellAdjustment`. The compiler groups matching target and modifier keys, creates a counter for each grant and exposes available consumables on In-Play. Persistent effects follow the parent automatically. The modifier controls how repeated grants combine. Additive effects stack and maximum effects compete. Use `endWhen` to choose expiry independently.
 
-Add `view: "effects"` to that layout to show only granted pools in the wrench, including spent ones. **Edit effects** switches to separate grids for consumable and persistent effects. For sampled rules, add `reroll: true` with this view to offer a confirmed redraw. The editor stores spend history privately and supports up to six choice buttons with labels of up to six characters each. The default pooled view is `"grants"`, which shows every counter.
+Add `view: "effects"` to that layout to show only granted pools in the wrench, including spent ones. **Edit effects** switches to separate grids for consumable and persistent effects. For sampled rules, add `reroll: true` with this view to offer a confirmed redraw. The editor stores spend history privately and wraps choice buttons to fit the available width. The [tracker DSL](docs/dsl.md#reuse-the-parts-of-a-tracker) also exposes actions on activation, spending and reroll. The default pooled view is `"grants"`, which shows every counter.
 
-The same layout works for `drawOnce` and fixed arrays, including the [training drill](examples/training.ts) with two consumable penalties and a persistent morale bonus. Omitting the layout keeps the row editor. Choose a stable, unique ID prefix of one to five characters. The current pool editor supports up to nine grants, nine targets, three modifier choices per target and fifteen consumable pools within the 30-character state budget. Each target and modifier pair must have a single lifetime.
+The same layout works for `drawOnce` and fixed arrays, including the [training drill](examples/training.ts) with two consumable penalties and a persistent morale bonus. Omitting the layout keeps the row editor. Choose a stable, unique ID prefix of one to five characters. The P1 editor stores up to nine grants. Each distinct pool costs one character plus two more for consumables, with 62 characters available after the version. Each target and modifier pair must have a single lifetime.
 
 The CLI writes the linked structure alongside the data. When using the compiler directly, call `compile(rule)` for the data and compile the result of `companion(rule)` when defined.
 
@@ -146,7 +146,7 @@ Run this PowerShell command from the repository root. The verifier converts each
 
 ## Rule authoring constraints
 
-- `drawOnce` prepares the candidate pool at build time. Hero Lab draws without replacement when the adjustment initializes. A pool supports up to 79 candidates.
+- `drawOnce` prepares the candidate pool at build time. Hero Lab draws without replacement when the adjustment initializes. The printable index encoding supports up to 79 candidates without replacement. Use `draw(items, count, { replacement: true })` for repeatable outcomes or `program.samplePick` for a matching pick on the current hero.
 - `byAlignment` gives true neutral no opposite by default. One entry in `neutralOpposition` sets a fixed opposite. Multiple entries give the effects view a choice of buttons. The row and default grants layouts use Duration for that input.
 - All selectors in a rule must share the same ordered conditions and prompt. Exactly one condition must match at initialization.
 - For the row layout, the 30-character `pDuration` field budget allows ten rows. It stores all row flags followed by each row's target and modifier keys. Keep these keys and the Hero Lab IDs stable after release so saved characters remain compatible.

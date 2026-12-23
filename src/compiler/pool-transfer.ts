@@ -1,6 +1,8 @@
 import type { Bootstrap, Thing, ThingPart } from "./document";
 import type { PoolPlan } from "./pool-plan";
-import { storage } from "./saved-state";
+import { absent,attached,eq,format,local,ne,numberField,present,textField } from "./expressions";
+import { allowEdits,declare,renderEffects,set,stopIf,when } from "./effects";
+import { indexed,left,length,mid,position,range,same } from "./collections";
 
 // Classic needs the old pick IDs to restore their saved fields.
 export function transfer(plan: PoolPlan) {
@@ -20,29 +22,23 @@ export function transfer(plan: PoolPlan) {
     for (const p of pools) oldPick(p.id, p.label, n);
     let width = size;
     while (width * 2 === n * 3 || plan.cases.some(c => c.input.length === width * 2)) width++;
-    scripts.push(["eval", { phase: "PreLevel", priority: 9899, index: 7 }, `var old as string
-var counts as string
-var idx as number
-doneif (length(${storage}) <> 0)
-old = gizmo.child[${controller}].field[pDuration].text
-if (length(old) = 0) then
-  old = field[pDuration].text
-endif
-doneif (length(old) <> ${2 * width})
-for idx = 0 to ${size-1}
-  doneif (pos("RAP",mid(old,idx,1)) = -1)
-  doneif (pos("0123456789",mid(old,${width}+idx,1)) = -1)
-next
-${pools.map(p => `counts = counts & gizmo.child[${p.id}].field[pAdjust].value`).join("\n")}
-doneif (length(counts) <> ${pools.length})
-trustme
-${choices.map((input, i) => `if (compare(gizmo.child[${first}].field[pSource].text,"${input}") = 0) then
-  field[abUserVal].value = ${i+1}
-endif`).join("\n")}
-${storage} = "${state.version}" & counts & left(old,${size}) & mid(old,${width},${size})
-if (compare(field[pDuration].text,old) = 0) then
-  field[pDuration].text = ""
-endif`]);
+    const old = local("old","string"),counts = local("counts","string"),idx = local("idx");
+    const saved = state.layout.backing,duration = textField("pDuration");
+    const choice = textField("pSource",attached(first));
+    scripts.push(["eval",{ phase: "PreLevel",priority: 9899,index: 7 },renderEffects([
+      declare(old),declare(counts),declare(idx),stopIf(present(length(saved))),
+      set(old,textField("pDuration",attached(controller))),when(absent(length(old)),[set(old,duration)]),
+      stopIf(ne(length(old),2*width)),
+      range(idx,0,size-1,[
+        stopIf(eq(position("RAP",indexed(old,size).at(idx)),-1)),
+        stopIf(eq(position("0123456789",indexed(old,size,1,width).at(idx)),-1)),
+      ]),
+      ...pools.map(p => set(counts,format(counts,numberField("pAdjust",attached(p.id))))),
+      stopIf(ne(length(counts),pools.length)),allowEdits,
+      ...choices.map((input,i) => when(same(choice,input),[set(numberField("abUserVal"),i+1)])),
+      set(saved,format(state.layout.version,counts,left(old,size),mid(old,width,size))),
+      when(same(duration,old),[set(duration,"")]),
+    ])]);
   }
   return { things, children, scripts };
 }

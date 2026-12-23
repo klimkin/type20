@@ -49,9 +49,19 @@ export type Source = Readonly<{
   reference?: Readonly<{ name?: string; level: number; school: string }>;
   help?: string;
 }>;
+type Tracking = Readonly<{
+  title?: string; instructions?: string; activation?: string;
+  onActivate?: (slot: Numeric) => Effects;
+  onSpend?: (slot: Numeric) => Effects;
+  onReset?: Effects;
+}>;
+export function effectPools(prefix: string,options: Tracking & { reroll?: boolean } = {}) {
+  const { reroll = false,...tracking } = options;
+  return { kind: "pools",view: "effects",prefix,reroll,tracking } as const;
+}
 type Layout =
   | Readonly<{ kind?: "rows"; childPrefix: string; tagPrefix: string; labelPrefix: string }>
-  | Readonly<{ kind: "pools"; prefix: string; view?: "effects" | "grants"; reroll?: boolean; transferLegacy?: boolean }>;
+  | Readonly<{ kind: "pools"; prefix: string; view?: "effects" | "grants"; reroll?: boolean; tracking?: Tracking; transferLegacy?: boolean }>;
 export function transferLegacyPools(rule: RowDefinition): RowDefinition {
   if (rule.layout?.kind !== "pools") throw Error("Expected pooled reading");
   return { ...rule, layout: { ...rule.layout, transferLegacy: true } };

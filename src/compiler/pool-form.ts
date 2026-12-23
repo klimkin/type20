@@ -21,7 +21,7 @@ function caption(plan: PoolPlan,pool: Pool) {
   const magnitude = mod.operation === "maximum" ? Math.abs(mod.delta) : multiply(amount,Math.abs(mod.delta));
   return label("row"+index,[
     ...[amount,spent,remain,style,mark].map(declare),
-    set(labelText,name+"    0"),stopIf(ne(length(state.layout.backing),state.empty.length)),
+    set(labelText,name+"    0"),stopIf(ne(length(state.layout.backing),state.layout.empty.length)),
     set(amount,parens(state.counts.at(index))),set(labelText,format(name+"    ",amount)),
     ...(plan.poolView === "effects" ? [stopIf(present(fields.adjustment))] : []),
     when(absent(numberField("pIsOn")),[set(style,dim)]),
@@ -54,7 +54,7 @@ export function poolForm(plan: PoolPlan) {
   const step = local("stepwidth"),total = local("total"),row = local("rowwidth"),show = local("showrow");
   const valid = local("valid"),choose = local("choose"),roll = local("roll");
   const mode = fields.value(),choice = numberField("abUserVal");
-  const initialized = eq(length(state.layout.backing),state.empty.length);
+  const initialized = eq(length(state.layout.backing),state.layout.empty.length);
   const totals = pools.map(p => increase(total,parens(state.counts.at(p.index))));
   const content: (Effect | Placement)[] = [
     ...[edit,y,x,start,step,total,row,show,valid,choose,roll].map(declare),
@@ -96,7 +96,7 @@ export function poolForm(plan: PoolPlan) {
       content.push(
         set(show,edit),when(present(valid),[when(gt(parens(state.counts.at(p.index)),0),[set(show,1)])]),
         place(caption(plan,p),x,y,row,show),
-        ...state.buttons(p.index,n).map((button,i) => place(button,sum(x,182+i*32),y,30,edit)),
+        ...state.layout.buttons("counts",p.index,n,String(p.index)).map((button,i) => place(button,sum(x,182+i*32),y,30,edit)),
         when(present(show),[increase(x,step),when(atLeast(x,524),[set(x,12),increase(y,32)])]),
       );
     }
@@ -108,7 +108,7 @@ export function poolForm(plan: PoolPlan) {
   }
   section("uses",consumables.every(p => p.mod.delta > 0) ? "One-use bonuses" : "One-use effects",consumables);
   section("lasting",plan.endWhen === "manual" ? "Permanent effects" : "Ongoing effects",ongoing);
-  const title = name+" reading";
+  const title = plan.tracking?.title ?? name+" reading";
   const { controls,position } = compileEditor({ prefix,title,width,height,content });
   return ownerForm(prefix,title,width,height,controls,position);
 }

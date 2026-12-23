@@ -1,6 +1,5 @@
 import { groups } from "./collections";
 import { allocate, digits, flags } from "./packed";
-import { counters } from "./saved-state";
 import type { Plan } from "./plan";
 
 export function poolPlan(plan: Plan) {
@@ -35,8 +34,8 @@ export function poolPlan(plan: Plan) {
   const layout = allocate("P1",{
     counts: digits(pools.length), status: flags("RAP",slots), spent: digits(slots),
   });
-  const state = { ...counters(layout), ...layout.fields, layout };
-  const entries = pools.map((pool, index) => ({ ...pool, index, count: "(" + state.digit(index) + ")" }));
+  const state = { ...layout.fields, layout };
+  const entries = pools.map((pool, index) => ({ ...pool, index }));
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   return {
     ...plan, prefix, choices, state, size: slots, pools: entries,

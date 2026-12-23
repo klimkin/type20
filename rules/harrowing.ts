@@ -1,4 +1,4 @@
-import { alignments, byAlignment, checks, drawOnce, luck, penalty, spellAdjustment } from "type20/pf1";
+import { alignments, byAlignment, checks, draw, effectPools, luck, penalty, spellAdjustment } from "type20/pf1";
 
 const suits = {
   Hammer: checks.attack,
@@ -22,7 +22,11 @@ const effectFor = byAlignment({
 
 export default spellAdjustment({
   id: "pTsH9Rows",
-  layout: { kind: "pools", prefix: "TsH", view: "effects", reroll: true },
+  layout: effectPools("TsH", {
+    title: "Harrowing reading", reroll: true,
+    instructions: "Open the wrench to review the reading or edit effects.",
+    activation: "Activate for one roll. Uncheck to spend one use.",
+  }),
   source: {
     name: "Harrowing",
     reference: { level: 3, school: "Divination" },
@@ -35,7 +39,7 @@ export default spellAdjustment({
       "Apply other d20 checks manually. Remove after fulfillment or one day per caster level.",
     ].join(" "),
   },
-  onAdd: drawOnce(deck, 9).map(({ target, alignment }) => ({
+  onAdd: draw(deck, 9, { replacement: false }).map(({ target, alignment }) => ({
     target,
     effect: effectFor(alignment),
   })),

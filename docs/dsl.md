@@ -8,7 +8,7 @@ This guide follows the draw and pool model used by Harrowing.
 In [Harrowing](../rules/harrowing.ts), how many times does this callback run?
 
 ```ts
-drawOnce(deck, 9).map(({ target, alignment }) => ({
+draw(deck, 9, { replacement: false }).map(({ target, alignment }) => ({
   target,
   effect: effectFor(alignment),
 }))
@@ -117,24 +117,11 @@ opposites in the wrench. That choice applies to the whole reading.
 
 ### Prepare the draw
 
-The [core DSL](../src/dsl.ts) gives `drawOnce` its own `.map()` method.
-Its implementation shows exactly where the callback runs.
-
-```ts
-export function drawOnce<T>(items: readonly T[], count: number) {
-  return {
-    map: (fn: (item: T) => Row): Batch => ({ mode: "sample", pool: items.map(fn), count }),
-  };
-}
-```
-
-`items.map(fn)` converts every card into a row. The resulting batch holds
-all 54 rows and a separate count of nine. The compiler can now prepare the
-outcomes for every possible hero before any player draws a card.
-
-This distinction matters if you want to change the draw. Sampling the deck
-yourself in TypeScript would bake that selection into the generated files.
-Using `drawOnce` gives each new reading its own sample without replacement.
+The [core DSL](../src/dsl.ts) maps every card to a row when TypeScript runs.
+The batch holds 54 candidates, a draw size of nine and a replacement policy.
+Hero Lab chooses the indexes when the reading initializes or the player confirms
+a reroll. Setting `replacement: true` lets one candidate appear multiple times.
+The older `drawOnce(items, count)` shorthand still selects without replacement.
 
 ### Resolve and spend the reading
 
@@ -150,6 +137,55 @@ leaves both penalties in place.
 Switching Harrowing off pauses the reading. Switching it back on restores
 the same uses. A confirmed reroll replaces the reading and resets spending.
 See [Using the pool tracker](harrowing.md) for the player controls.
+
+## Reuse the parts of a tracker
+
+Use `effectPools(prefix, options)` on a spell adjustment for a wrench editor and
+one parameterized In-Play ability. The editor groups duplicate effects by target
+and modifier. Optional `onActivate` and `onSpend` callbacks receive the zero-based
+pool slot. They execute on the ability. Use `program.root` for its parent.
+`onReset` runs on the parent after a successful reroll. Loading, pausing and
+resuming do not spend a use.
+
+For other records and editors, import `program` from `type20/core` or `type20/pf1`.
+
+| Need | Use |
+| --- | --- |
+| Persistent fields | `allocate("S1", { stores: digits(2), mode: flags("AB") })` assigns offsets in declaration order. Run `init` and the checks in `verify` before reading or updating individual cells. |
+| Collections | `groups` groups input data at build time. `indexed` reads fixed-width entries in Hero Lab and provides `each` and `total`. `lookup` dispatches by runtime key. |
+| Lifecycle | `initializeOrReset` gates setup on fresh state or a reset request. `lifecycle` compares requested and previous states, checks availability and handles resume. Use `spend` on the transition that consumes a charge. |
+| Interaction | A dynamic `Editor` combines `place`, buttons, toggles and labels. A named counter's `buttons` use its allocated slot. Catalog forms support the same controls. |
+| Sampling | `sample` visits drawn indexes. `samplePick` selects one eligible pick from a component on the current character and skips the callback for an empty collection. |
+
+### Use a native component
+
+```ts
+import { components, effectTarget, program as p } from "type20/pf1";
+
+const armor = effectTarget("W", "Armor", (modifier, stacks) => [
+  p.forEachPick(components.armor, [
+    p.increase(p.numberField("Bonus", p.each), p.multiply(modifier.delta, stacks)),
+  ], p.fieldTest("gIsEquip", p.present)),
+]);
+```
+
+This example defines an additive effect. Its callback owns stacking and targeting.
+Hero Lab evaluates the filter against the hero's current armor. For installed
+definitions, use `forEachThing` and `eachThing`. Harrowing uses that query to
+find a unique spell reference by name, school and level. No external catalog
+export is required. Hero Lab determines which fields and components exist.
+
+### Save compatibility
+
+The current reading uses a versioned `P1` layout. The 18 grant counts, 12
+activation flags and 12 spent counts occupy 44 characters including the version.
+Changing field order or pool ordering requires a migration. The default storage
+uses Notes with a verified 64-character capacity. An entity with its own saved
+text field can supply `state.savedText(id)` and the corresponding capacity.
+The binding declares that field to Type20. The entity must already provide it.
+
+See the [independent examples](../test/pool-primitives.test.ts) for a supplies
+editor, a resource that spends two units, and a tracker with lifecycle hooks.
 
 ## Where to make a change
 

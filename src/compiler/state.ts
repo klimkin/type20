@@ -1,4 +1,4 @@
-import { numberField, selection, textField, type Field } from "./expressions";
+import { key, numberField, selection, textField, type Field } from "./expressions";
 
 export type Saved<T> = Field<T> & { id: string; storage: "saved" };
 export type Calculated<T> = Field<T> & { id: string; storage: "calculated" };
@@ -17,6 +17,7 @@ function calculated<T>(id: string,field: Field<T>): Calculated<T> {
 export const state = {
   adjustment: saved("pAdjust",numberField("pAdjust")),
   index: saved("usrIndex",numberField("usrIndex")),
+  savedText: (id: string) => saved(key(id),textField(id)),
   notes: saved("Notes",textField("Notes")),
   choice: (index: number) => selection(series("usrChosen",index,4)),
   skill: (index: number) => selection(series("gInnaSkl",index,3)),

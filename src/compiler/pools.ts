@@ -19,7 +19,7 @@ export function poolEntries(plan: Plan): DataEntry[] {
   const { init, groupDraw, prepare, ability, apply, display } = poolScripts(model);
   const legacy = transfer(model);
   const help = [
-    model.poolView === "effects" ? "Open the wrench to review the reading or edit effects." : `Edit the ${n} grants with the wrench.`,
+    model.poolView === "effects" ? model.tracking?.instructions ?? "Open the wrench to review the reading or edit effects." : `Edit the ${n} grants with the wrench.`,
     "On In-Play activate for a roll, then uncheck to spend one.",
     "Uncheck the adjustment to pause.",
     plan.endWhen === "allConsumed" ? "Effects end with the last use." : "Remove manually.",

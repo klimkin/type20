@@ -166,6 +166,7 @@ export function lower(definition: RowDefinition) {
     layout,
     prefix,
     poolView: definition.layout?.kind === "pools" ? definition.layout.view ?? "grants" : undefined,
+    tracking: definition.layout?.kind === "pools" ? definition.layout.tracking : undefined,
     transferLegacy: definition.layout?.kind === "pools" && !!definition.layout.transferLegacy,
     reroll: definition.layout?.kind === "pools" && !!definition.layout.reroll,
     slots,

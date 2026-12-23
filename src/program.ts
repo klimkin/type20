@@ -1,13 +1,13 @@
 export {
   type Expr, type Field, type Numeric, type Text, type Test, type Target, type Selection, type Filter,
-  loading, root, le, local, select, sum, subtract, multiply, divide, floor, format, signed, trimStart, compareText,
-  eq, ne, gt, lt, atLeast, present, absent, self, hero, master, anchor, focus, each, child, find,
+  loading, root, attached, le, local, select, sum, subtract, multiply, divide, floor, format, signed, trimStart, compareText,
+  eq, ne, gt, lt, atLeast, present, absent, self, hero, master, anchor, focus, each, eachThing, child, find,
   numberField, textField, heroValue, tableText, displayName, recordId, isMinion, hasChild, tagValue, tagCount,
   labelText, totalLevels, attributeBonus, innateRanks, selection, tagged, without, fieldTest, grouped, matchAll, matchAny,
 } from "./compiler/expressions";
 export {
   type Effect, type Effects, type Branch, type Bonus, type Procedure,
-  declare, set, decrease, increase, append, stopIf, stop, exitLoop, allowEdits, cases, when, choose, forEachPick,
+  declare, set, decrease, increase, append, stopIf, stop, exitLoop, allowEdits, cases, when, choose, forEachPick, forEachThing,
   concentrate, assignTag, assignText, removeTag, collectTags, giveTags, bonus, modify, situational, extraDamage,
   spellResistance, damageReduction, applyValue, callable, procedure,
 } from "./compiler/effects";

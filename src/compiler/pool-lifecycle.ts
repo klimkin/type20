@@ -41,7 +41,7 @@ export function prepare({ state,consumables,ongoing,size,n }: PoolPlan) {
   ]);
 }
 
-export function activation({ size,state,source: { name } }: PoolPlan) {
+export function activation({ size,state,tracking,source: { name } }: PoolPlan) {
   const flags = local("flags","string"),uses = local("uses","string"),flag = local("flag","string");
   const spent = local("spent"),remain = local("remain"),saved = local("saved","string"),slot = local("slot");
   const granted = local("granted");
@@ -64,8 +64,8 @@ export function activation({ size,state,source: { name } }: PoolPlan) {
       reset: { requested: eq(numberField("pMode",root),2),effects: [set(active,0)] },
       available: { exhausted: le(remain,0),effects: [set(active,0),...hide] },
       resume: { pending: same(flag,"P"),effects: [set(flag,"A")] },
-      activate: [set(flag,"A")],
-      deactivate: [set(flag,"R"),...spend(spent,remain),replaceCell(uses,size,slot,spent)],
+      activate: [set(flag,"A"),...(tracking?.onActivate?.(slot) ?? [])],
+      deactivate: [set(flag,"R"),...spend(spent,remain),replaceCell(uses,size,slot,spent),...(tracking?.onSpend?.(slot) ?? [])],
     }),
     replaceCell(flags,size,slot,flag),set(saved,format(left(saved,state.status.start),flags,uses)),
     when(present(compareText(saved,backing)),[set(backing,saved)]),

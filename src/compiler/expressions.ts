@@ -146,7 +146,9 @@ export const hero = target(() => "hero");
 export const master = target(() => "master");
 export const anchor = target(() => "anchor");
 export const focus = target(() => "focus");
+export const eachThing = target(() => "eachthing");
 export const each = target(() => "eachpick");
+export const attached = (id: string) => target(() => `gizmo.child[${key(id)}]`);
 export const child = (id: string) => target(() => `hero.child[${key(id)}]`);
 export const find = (id: string) => target(() => `hero.childfound[${key(id)}]`);
 export const prefix = (p: Target,s: Scope) => p === self ? "" : read(p,s)+".";
@@ -177,7 +179,10 @@ export function selection(field: string): Selection {
 function filter(emit: (s: Scope) => string,precedence = 100): Filter {
   return { ...expr<typeof filterType>(emit,precedence), filter: true };
 }
-export const tagged = (group: string,id: string) => filter(() => key(group)+"."+key(id));
+export const tagged = (group: string,id: string | number) => {
+  if (typeof id === "number" && (!Number.isSafeInteger(id) || id < 0)) throw Error("Invalid tag number");
+  return filter(() => key(group)+"."+(typeof id === "number" ? String(id) : key(id)));
+};
 export const without = (group: string,id: string) => filter(() => "!"+key(group)+"."+key(id));
 export const fieldTest = (id: string,test: (value: Numeric) => Test) =>
   filter(s => read(test(expr<number>(() => "fieldval:"+key(id))),s));

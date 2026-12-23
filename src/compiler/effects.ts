@@ -1,5 +1,6 @@
+import type { Collection } from "../adjustment";
 import {
-  Scope, key, read, prefix, writable, focus, each, type Expr, type Numeric, type Text, type Target,
+  matchAll, tagged, without, Scope, key, read, prefix, writable, focus, each, type Expr, type Numeric, type Text, type Target,
   type Local, type Field, type Filter, type Test,
 } from "./expressions";
 
@@ -32,9 +33,24 @@ export function cases(branches: readonly Branch[],otherwise: Effects = [],compac
 export const when = (test: Test, yes: Effects, no?: Effects) => cases([[test,yes]],no);
 export const choose = <T extends number|string>(dest: Field<T>,test: Test,yes: NoInfer<T> | Expr<NoInfer<T>>,no: NoInfer<T> | Expr<NoInfer<T>>) =>
   when(test,[set(dest,yes)],[set(dest,no)]);
-export function forEachPick(component: string,body: Effects,filter?: Filter) {
-  return effect(s => `foreach pick in hero from ${key(component)}${filter ? ' where "' + read(filter,s) + '"' : ""}\n${indent(renderEffects(body,s))}\nnexteach`);
+export type Query = string | Collection;
+function iterate(source: Query,body: Effects,filter: Filter | undefined,definitions: boolean) {
+  const from: Collection = typeof source === "string" ? { type: "pick",component: source } : source;
+  if ((from.minion && from.gizmo) || (definitions && (from.minion || from.gizmo))) throw Error("Invalid query scope");
+  const owner = from.gizmo ? "gizmo" : from.minion ? `hero.minion[${key(from.minion.id)}]` : "hero";
+  const filters = (from.filters ?? []).map(f => {
+    if (f.type !== from.type) throw Error("Incompatible query filter");
+    return (f.exclude ? without : tagged)(f.group,f.tag);
+  });
+  if (filter) filters.push(filter);
+  const prefix = definitions ? "thing in" : "pick in "+owner+" from";
+  return effect(s => {
+    const where = filters.length ? ' where "' + read(matchAll(...filters),s) + '"' : "";
+    return `foreach ${prefix} ${key(from.component)}${where}\n${indent(renderEffects(body,s))}\nnexteach`;
+  });
 }
+export const forEachPick = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,false);
+export const forEachThing = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,true);
 export const concentrate = (p: Target) => effect(s => "perform "+prefix(p,s)+"setfocus");
 export const assignTag = (p: Target,group: string,id: string) =>
   effect(s => `perform ${prefix(p,s)}assign[${key(group)}.${key(id)}]`);

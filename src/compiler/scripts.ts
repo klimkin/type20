@@ -1,49 +1,18 @@
-import { declare, renderEffects, set } from "./effects";
-import { expr, format, local, read, Scope } from "./expressions";
-import { mid } from "./collections";
-import { sampler } from "./sampling";
+import { assignText,declare,forEachThing,increase,renderEffects,set,when } from "./effects";
+import { same } from "./collections";
+import { eachThing,eq,format,local,matchAll,read,recordId,Scope,self,tagged,textField } from "./expressions";
+import { drawPlan } from "./draw";
 import type { Modifier } from "../dsl";
 import type { Plan } from "./plan";
 
 const indent = (s: string) => s.replaceAll("\n", "\n  ");
-function table(name: string, s: string) {
-  const chunks = s.match(/.{1,60}/g)!;
-  return chunks.map((part, i) => `${name} = ${i ? name + " & " : ""}"${part}"`).join("\n  ");
-}
-
-function emitCase({ tags, input, keys, flags }: Plan["cases"][number]) {
-  const choose = `if (compare(buf,"${input}") = 0) then
-  ${table("opts", keys)}
-  ${table("modes", flags)}
-  matches += 1
-endif`;
-  if (!tags.length) return choose;
-  const sum = tags.map((tag) => `hero.tagis[${tag}]`).join(" + ");
-  return `if (${sum} = ${tags.length}) then\n  ${indent(choose)}\nendif`;
-}
-
-export function drawScripts({ mode,cases,poolSize,n,replacement }: Plan) {
-  const scope = new Scope();
-  const opts = local("opts","string"),modes = local("modes","string");
-  const flags = local("flags","string"),out = local("outtext","string");
-  const sampling = mode === "sample" ? sampler({ size: poolSize,count: n,replacement }) : undefined;
-  const declarations = renderEffects([
-    declare(local("buf","string")),declare(opts),declare(modes),declare(local("matches")),
-    ...(sampling ? [...sampling.declarations,declare(flags),declare(out)] : []),
-  ],scope)+(sampling ? "" : "\n");
-  const resolve = `matches = 0\n${cases.map(emitCase).join("\n")}`;
-  const draw = sampling ? renderEffects([
-    ...sampling.fill,set(out,""),set(flags,""),
-    sampling.draw(index => [
-      set(out,format(out,mid(opts,expr<number>(s => "2*"+read(index,s,41)),2))),
-      set(flags,format(flags,mid(modes,index,1))),
-    ]),
-  ],scope) : "";
-  return { declarations,resolve,draw,result: read(sampling ? format(flags,out) : format(modes,opts),scope) };
-}
-
 function initialize(plan: Plan) {
-  const { declarations, resolve, draw, result } = drawScripts(plan);
+  const scope = new Scope();
+  const batch = drawPlan(plan);
+  const declarations = renderEffects(batch.declarations,scope)+(batch.draw.length ? "" : "\n");
+  const resolve = renderEffects(batch.resolve,scope);
+  const draw = renderEffects(batch.draw,scope);
+  const result = read(batch.result,scope);
   return `${declarations}
 buf = uppercase(field[pDuration].text)
 doneif (length(buf) = ${plan.n * 3})
@@ -84,23 +53,19 @@ endif`;
     .join("\n");
 }
 
-export function spellReference(d: Plan) {
-  const reference = d.source.reference
-    ? `
-var found as number
-var sref as string
-found = 0
-foreach thing in BaseSpell where "sLevel.${d.source.reference.level} & sSchool.${d.source.reference.school}"
-  if (compare(eachthing.field[name].text,"${d.source.reference.name ?? d.source.name}") = 0) then
-    found += 1
-    sref = eachthing.idstring
-  endif
-nexteach
-if (found = 1) then
-  perform assignstr["SpInfo." & sref]
-endif`
-    : "";
-  return reference;
+export function spellReference({ source }: Plan) {
+  const ref = source.reference;
+  if (!ref) return "";
+  const found = local("found"),id = local("sref","string");
+  return "\n"+renderEffects([
+    declare(found),declare(id),set(found,0),
+    forEachThing("BaseSpell",[
+      when(same(textField("name",eachThing),ref.name ?? source.name),[
+        increase(found,1),set(id,recordId(eachThing)),
+      ]),
+    ],matchAll(tagged("sLevel",ref.level),tagged("sSchool",ref.school))),
+    when(eq(found,1),[assignText(self,format("SpInfo.",id))]),
+  ]);
 }
 
 export function scripts(d: Plan) {

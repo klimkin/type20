@@ -1,5 +1,5 @@
 import { expr, read, local, eq, format, subtract, each, focus, gt, type Filter, type Numeric, type Target } from "./expressions";
-import { concentrate, declare, forEachPick, increase, set, when, type Effects } from "./effects";
+import { concentrate, declare, forEachPick, increase, set, when, type Effects, type Query } from "./effects";
 import { code, left, length, mid, range, right } from "./collections";
 
 export type Sampling = { size: number; count: number; replacement: boolean };
@@ -33,7 +33,7 @@ export function sample(options: Sampling,visit: (index: Numeric) => Effects): Ef
 }
 
 // Reservoir sampling keeps the choice uniform without counting the eligible picks in advance.
-export function samplePick(component: string,visit: (pick: Target) => Effects,filter?: Filter): Effects {
+export function samplePick(component: Query,visit: (pick: Target) => Effects,filter?: Filter): Effects {
   const seen = local("seen");
   return [
     declare(seen),set(seen,0),
