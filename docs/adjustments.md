@@ -48,7 +48,8 @@ The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
 | --- | --- |
 | Calculate a value | `maximum(1, floorDivide(amount, 2))` |
 | Adjust one stat | `add(weaponBonus(weapon), amount)` |
-| Adjust an ability DC, including cleric Channel Energy | `adjustAbilityDC(ability, amount)` |
+| Adjust the DC of one ability | `add(abilityDC(ability), amount)` |
+| Adjust the DC of channel energy, which its class abilities share | `adjustChannelDC(amount)` |
 | Give a weapon Keen, with Hero Lab doubling its range | `keen(weapon)` |
 | Bound a stat | `capAt(skillBonus(skill), 5)` |
 | Replace an existing property | `damageType(weapon, "slashing", "replace")` |
@@ -221,7 +222,7 @@ during and after activation.
 | Keen Weapon | Select a longsword and check for 17–20/×2, then disable it and check for 19–20/×2. |
 | Weapon Damage Type, Slashing | Check the weapon's type before activation and after disabling. |
 | Weapon Elemental Damage | Enter +1d6 Fire and check the selected weapon's damage line. |
-| Class Ability DC | Select cleric Channel Positive Energy and compare its In-Play DC before and after a +3 adjustment. |
+| Channel Energy DC | Compare the In-Play DC of cleric Channel Positive Energy before and after a +3 adjustment. |
 | Low-Light Vision | Toggle it on a human and check the senses line with all forms disabled. |
 | Knowledge Skill Bonus | Compare a Knowledge skill with a non-Knowledge skill. |
 | Rapid Shot Preview | Check the attack sequence on a ranged weapon with the feat. The preview disappears while the feat is active. |

@@ -1,5 +1,5 @@
 import {
-  add, adjustment, all, equal, grant, matches, plus, when,
+  add, adjustment, equal, grant, plus, when,
   type Action, type Amount, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
@@ -51,15 +51,10 @@ export const weaponBonus = (target: PickRef<"weapon">): Stat =>
 export const abilityDC = (target: PickRef<"ability">): Stat =>
   ({ kind: "stat", target, field: "abDC", step: "difficulty" });
 
-// The cleric menu pick displays the shared channel resource's DC.
-export function adjustAbilityDC(target: PickRef<"ability">, amount: Amount): Action[] {
-  const channel = { type: "ability", group: "thingid", tag: "cClrChan" } as const;
-  const shared = fixed("ability", "xChannel", "abDC", "checks");
-  return [
-    when(all(matches(target, channel), { kind: "exists", id: "xChannel" }), add(shared, amount)),
-    when(matches(target, { ...channel, exclude: true }), add(abilityDC(target), amount)),
-  ];
-}
+// Every channeling class ability displays the DC of one shared resource, so raising
+// the DC of the ability itself has no effect.
+export const adjustChannelDC = (amount: Amount): Action =>
+  when({ kind: "exists", id: "xChannel" }, add(fixed("ability", "xChannel", "abDC", "checks"), amount));
 export const skillBonus = (target: PickRef<"skill">): Stat =>
   ({ kind: "stat", target, field: "Bonus", step: "checks" });
 

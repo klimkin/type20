@@ -1,19 +1,19 @@
 // Inspired by ShadowChemosh's Pathfinder adjustments.
 import {
-  adjustAbilityDC, add, adjustment, choose, counter, damageType, hero, keen,
+  adjustChannelDC, add, adjustment, choose, counter, damageType, hero, keen,
   above, forEach, knowledge, skillBonus, when, where,
   annotate, attackCount, extraDamage, feats, join, minus, nameOf, rangedAttack, sequence, switchedOff, text, title,
   categories, senses, signed,
 } from "type20/pf1";
 
 const weapon = choose(hero.weapons);
-const ability = choose(hero.classAbilities);
 const amount = counter();
 
-export const classDC = adjustment({
-  id: "pT20ClsDC", name: "Class Ability DC", category: categories.classes,
-  inputs: [ability, amount],
-  effects: adjustAbilityDC(ability, amount),
+// Hero Lab's own Ability DC adjustment covers the other class abilities.
+export const channelDC = adjustment({
+  id: "pT20ChanDC", name: "Channel Energy DC", category: categories.classes,
+  inputs: [amount],
+  effects: [adjustChannelDC(amount)],
 });
 
 export const keenWeapon = adjustment({
@@ -59,4 +59,4 @@ export const nightSight = adjustment({
   grants: [senses.lowLight],
 });
 
-export default [classDC, keenWeapon, slashing, study, elemental, volley, nightSight];
+export default [channelDC, keenWeapon, slashing, study, elemental, volley, nightSight];
