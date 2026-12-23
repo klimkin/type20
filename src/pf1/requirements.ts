@@ -14,4 +14,7 @@ export const skillRanks = (skill: NativeRecord<"skill">): Amount => read("skillr
 export const classLevels = (classTag: string): Amount => read("levelcount", classTag);
 export const characterLevel = read("totallevelcount");
 export const baseAttack = read("BAB");
-export const abilityScore = (id: "aSTR" | "aDEX" | "aCON" | "aINT" | "aWIS" | "aCHA"): Amount => read("attrvalue", id);
+type Ability = "aSTR" | "aDEX" | "aCON" | "aINT" | "aWIS" | "aCHA";
+export const abilityScore = (id: Ability): Amount => read("attrvalue", id);
+// Ready once Hero Lab has worked out attributes: in the value and uses of an ability.
+export const abilityModifier = (id: Ability): Amount => read("attrmod", id);

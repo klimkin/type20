@@ -43,6 +43,7 @@ export const timing: Record<Step, [string, number]> = {
   checks: ["PreLevel", 10000],
   damage: ["PreAttr", 10000],
   difficulty: ["PostAttr", 20000],
+  abilityValue: ["PostAttr", 10000],
   enhancement: ["First", 10000],
   weaponQuality: ["PreLevel", 5000],
   replaceType: ["PreLevel", 25000],

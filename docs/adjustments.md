@@ -257,6 +257,21 @@ of the character sheet. `optionFor` lists the class or archetype records whose m
 offers the ability, such as rogue talents. Leave it out for an ability that a class or
 archetype grants.
 
+An ability can also carry numbers. Hero Lab works out the DC and keeps the uses tracker.
+
+```ts
+const bonus = floorDivide(sourceClassLevel, 2);
+classAbility({
+  id: "cBattleCry", name: "Battle Cry", type: "supernatural", toggle: true,
+  value: bonus, showValue: "signed", dc: "charisma",
+  uses: { count: plus(3, abilityModifier("aCHA")), per: "day" },
+  effects: [add(attackBonus, bonus)],
+})
+```
+
+`showValue` adds the value to the ability's name. Use `abilityModifier` only in `value`
+and `uses`. Most effects run before Hero Lab finishes attributes.
+
 `sourceClassLevel` is the effective level in the class that gave the ability. The
 compiler checks that the ability is enabled and that the hero has reached its level.
 `grants` adds feats or abilities without checking their prerequisites. Hero Lab adds

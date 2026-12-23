@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  add, adjustment, attackBonus, catalog, classAbility, floorDivide, pickOf, racialAbility, records, skillBonus,
+  abilityModifier, add, adjustment, attackBonus, catalog, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
   sourceClassLevel, weaponProperty,
 } from "type20/pf1";
 
@@ -43,4 +43,22 @@ test("the source class level needs a class ability", () => {
   expect(() => compile(adjustment({ id: "pTest", name: "Test", effects }))).toThrow("outside a class ability");
   expect(() => racialAbility({ id: "raTest", name: "Test", effects })).toThrow("outside a class ability");
   expect(() => weaponProperty({ id: "ipTest", name: "Test", price: { bonus: 1 }, effects: () => effects })).toThrow("outside a class ability");
+});
+
+test("values, uses and DCs stay with Hero Lab and ignore the toggle", () => {
+  const bonus = floorDivide(sourceClassLevel, 2);
+  const xml = generate(classAbility({ id: "cCry", name: "Battle Cry", toggle: true, value: bonus, showValue: "signed", dc: "charisma",
+    uses: { count: plus(3, abilityModifier("aCHA")), per: "day" }, effects: [add(attackBonus, bonus)] }));
+  for (const mark of ['group="StandardDC" tag="aCHA"', 'group="LvNameApp" tag="SignAppVal"', 'group="User" tag="Tracker"',
+    'group="Usage" tag="Day"']) expect(xml).toContain(mark);
+  const numbers = xml.match(/<eval phase="PostAttr" priority="10000"[^]*?<\/eval>/)![0];
+  expect(numbers).toContain("doneif (tagis[Helper.ShowSpec] = 0)");
+  expect(numbers).toContain("field[abValue].value += round(");
+  expect(numbers).toContain("field[trkMax].value += (3 + #attrmod[aCHA])");
+  expect(numbers).not.toContain("abilActive");
+  const fixed = generate(racialAbility({ id: "raRoar", name: "Roar", uses: { count: 3, per: "roundsPerDay" } }));
+  expect(fixed).toContain('field="trkMax" value="3"');
+  expect(fixed).toContain('group="Usage" tag="DayRound"');
+  expect(fixed).not.toContain("<eval");
+  expect(() => racialAbility({ id: "raRoar", name: "Roar", showValue: "plain" })).toThrow("No value to show");
 });
