@@ -1,4 +1,6 @@
 import type { Adjustment, SavedCounters } from "../adjustment";
+import { input as portal } from "./form";
+import { compileEditor } from "./editor";
 import { savedState } from "./saved-state";
 import type { DataEntry, Entity, Portal } from "./document";
 
@@ -25,6 +27,11 @@ height = layout[${layout}].height`]],
 
 export function counterEditor(rule: Adjustment): DataEntry[] {
   if (!rule.editor) return [];
+  if ("content" in rule.editor) {
+    const { prefix,width,height,title } = rule.editor;
+    const { controls,position } = compileEditor(rule.editor);
+    return ownerForm(prefix,title,width,height,controls,position);
+  }
   if ("labels" in rule.editor) return counterList(rule.editor, rule.source.name);
   const { prefix, label, input } = rule.editor;
   if (!rule.inputs?.includes(input)) throw Error("Undeclared editor counter");
@@ -52,7 +59,7 @@ function counterList({ labels, prefix }: SavedCounters, name: string) {
     controls.push(["portal", { id: "name" + i, style: "lblNormal" }, ["label", { text }]],
       ["portal", { id: "val" + i, style: "lblNormal" }, ["label", {}, ["labeltext", {},
         `@text = "?"\n${state.check()}\nvar amount as number\namount = ${state.digit(i)}\n@text = "" & amount`]]],
-      ...state.buttons(i, 9));
+      ...state.buttons(i, 9).map(portal));
     for (const [key, x, width] of [["name", 10, 142], ["dec", 154, 28], ["val", 190, 20], ["inc", 215, 28]] as const) {
       const p = `portal[${key}${i}]`;
       positions.push(`${p}.left = ${x}\n${p}.width = ${width}\n${p}.top = ${10 + i * 32}`);

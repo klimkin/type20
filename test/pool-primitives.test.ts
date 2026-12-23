@@ -68,6 +68,28 @@ test("pooled effects can reach new picks through their component", () => {
   expect(script).toContain("eachpick.field[Bonus].value += 1");
 });
 
+test("a separate supplies editor uses named fields for repeated controls and a confirmed reset", () => {
+  const stock = p.allocate("S1",{ stores: p.digits(2),mode: p.flags("AB") });
+  const editor: p.Editor = {
+    prefix: "Pack",title: "Supplies",width: 300,height: 130,
+    content: [
+      p.place({ kind: "toggle",id: "edit",label: "Manage",bind: p.state.adjustment },10,5,100),
+      ...["Water","Food"].flatMap((name,i) => [
+        p.place({ kind: "caption",id: name,text: name },10,35+30*i,70),
+        ...stock.buttons("stores",i,6,name).map((button,j) => p.place(button,100+40*j,35+30*i,30,p.state.adjustment)),
+      ]),
+      p.place({ kind: "button",id: "clear",label: "Clear",confirm: "Reset supplies?",actions: [stock.reset] },10,100,60),
+    ],
+  };
+  const build = (editor: p.Editor) => compile(adjustment({ id: "pPack",name: "Backpack",editor }));
+  const script = build(editor);
+  expect(script).toContain('confirm="Reset supplies?"');
+  expect(script).toContain('field[Notes].text = "S100A"');
+  expect(script).toContain("portal[incFood].visible = field[pAdjust].value");
+  expect(script).toContain("left(field[Notes].text,3) & amount & right(field[Notes].text,1)");
+  expect(() => build({ ...editor,content: [...editor.content,...editor.content] })).toThrow("Duplicate control");
+});
+
 test("the reading keeps its existing serialized field order", () => {
   expect(compile(reading)).toContain('field[Notes].text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
 });

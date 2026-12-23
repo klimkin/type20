@@ -4,6 +4,9 @@ import { key, read, Scope, type Test, type Selection, type Filter } from "./expr
 import { renderEffects, type Effects } from "./effects";
 
 type Input =
+  | { kind: "button"; label: string; confirm?: string; actions: Effects }
+  | { kind: "toggle"; bind: Saved<number>; label: string }
+  | { kind: "caption"; text: string; title?: boolean }
   | { kind: "picker"; bind: Selection; component: string; initial?: string; filter?: Filter; visible?: number }
   | { kind: "menu"; bind: Saved<number>; choices: readonly { display: string; value: number }[]; visible?: number }
   | { kind: "counter"; bind: Saved<number> }
@@ -24,9 +27,16 @@ export type Form = {
   purchase?: { template: string; bootstrap: string };
 };
 
-function input(c: Control): Portal {
+export function input(c: Control): Portal {
   const id = key(c.id);
   switch (c.kind) {
+    case "button":
+      if (!c.actions.length) throw Error("Empty button: "+id);
+      return ["portal",{ id,style: "actSmall" },["action",{ action: "trigger",buttontext: c.label,
+        ...(c.confirm && { confirm: c.confirm }) },["trigger",{},renderEffects(c.actions)]]];
+    case "toggle": return ["portal",{ id,style: "chkNormal" },["checkbox",{ field: key(c.bind.id),message: c.label }]];
+    case "caption": return ["portal",{ id,style: c.title ? "lblTitle" : "lblNormal" },
+      ["label",{ text: c.text,...(c.title && { istitle: "yes" }) }]];
     case "picker": {
       const attrs = { field: key(c.bind.id),component: key(c.component),...(c.initial && { defthing: key(c.initial) }),
         maxvisible: c.visible ?? 6,usepicks: "hero" };

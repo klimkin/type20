@@ -15,6 +15,7 @@ function calculated<T>(id: string,field: Field<T>): Calculated<T> {
 }
 
 export const state = {
+  adjustment: saved("pAdjust",numberField("pAdjust")),
   index: saved("usrIndex",numberField("usrIndex")),
   notes: saved("Notes",textField("Notes")),
   choice: (index: number) => selection(series("usrChosen",index,4)),

@@ -18,4 +18,5 @@ export { indexed, groups, lookup, range, replaceCell, digit, length, position, l
 export { lifecycle, initializeOrReset, spend, type Lifecycle } from "./compiler/lifecycle";
 export { allocate, digits, flags } from "./compiler/packed";
 export { state, repeat, type Saved, type Calculated } from "./compiler/state";
+export { place, type Editor, type Placement } from "./compiler/editor";
 export type { Control, Form, Row, Visibility } from "./compiler/form";

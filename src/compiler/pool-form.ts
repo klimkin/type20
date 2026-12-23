@@ -1,158 +1,114 @@
-import type { Portal } from "./document";
 import { ownerForm } from "./owner-form";
 import type { PoolPlan } from "./pool-plan";
-import { storage } from "./saved-state";
+import { compileEditor, place, type Placement } from "./editor";
+import {
+  absent,atLeast,eq,format,gt,labelText,local,lt,multiply,ne,numberField,parens,present,subtract,sum,textField,
+} from "./expressions";
+import { cases,declare,increase,set,stop,stopIf,when,type Effect,type Effects } from "./effects";
+import { character,length,same } from "./collections";
+import { state as fields } from "./state";
+import type { Control } from "./form";
 
 type Pool = PoolPlan["pools"][number];
-function label(id: string, script: string): Portal {
-  return ["portal", { id, style: "lblNormal" }, ["label", {}, ["labeltext", {}, script]]];
-}
+const label = (id: string,body: Effects): Control => ({ kind: "label",id,body });
+const dim = "{text 746c61}";
 
-function caption(plan: PoolPlan, pool: Pool) {
-  const { count, slot, label, target, mod, consumable } = pool;
-  const magnitude = mod.operation === "maximum" ? Math.abs(mod.delta) : "amount * " + Math.abs(mod.delta);
-  return `var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "${label}    0"
-doneif (length(${storage}) <> ${plan.state.empty.length})
-amount = ${count}
-@text = "${label}    " & amount
-${plan.poolView === "effects" ? "doneif (field[pAdjust].value <> 0)" : ""}
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-${consumable ? `spent = asc(mid(${storage},${plan.state.spent.start+slot},1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "${label}    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(${storage},${plan.state.status.start+slot},1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "${label}    " & remain & " / " & amount & mark` : `remain = ${magnitude}
-@text = style & "${target}    ${mod.delta < 0 ? "-" : "+"}" & remain`}`;
+function caption(plan: PoolPlan,pool: Pool) {
+  const { slot,label: name,target,mod,consumable,index } = pool;
+  const { state } = plan;
+  const amount = local("amount"),spent = local("spent"),remain = local("remain");
+  const style = local("style","string"),mark = local("mark","string");
+  const magnitude = mod.operation === "maximum" ? Math.abs(mod.delta) : multiply(amount,Math.abs(mod.delta));
+  return label("row"+index,[
+    ...[amount,spent,remain,style,mark].map(declare),
+    set(labelText,name+"    0"),stopIf(ne(length(state.layout.backing),state.empty.length)),
+    set(amount,parens(state.counts.at(index))),set(labelText,format(name+"    ",amount)),
+    ...(plan.poolView === "effects" ? [stopIf(present(fields.adjustment))] : []),
+    when(absent(numberField("pIsOn")),[set(style,dim)]),
+    ...(consumable ? [
+      set(spent,state.spent.at(slot)),set(remain,subtract(amount,spent)),
+      cases([
+        [lt(remain,0),[set(labelText,format(name+"    Min ",spent)),stop]],
+        [absent(remain),[set(style,dim)]],
+        [same(state.status.at(slot),"A"),[set(style,"{text 005a50}{b}"),set(mark,format("  ",character(149)))]],
+      ]),
+      set(labelText,format(style,name+"    ",remain," / ",amount,mark)),
+    ] : [
+      set(remain,magnitude),set(labelText,format(style,target+"    "+(mod.delta < 0 ? "-" : "+"),remain)),
+    ]),
+  ]);
 }
 
 export function poolForm(plan: PoolPlan) {
-  const { prefix, source: { name }, n, pools, consumables, ongoing, choices, reroll, state } = plan;
+  const { prefix,source: { name },n,pools,consumables,ongoing,choices,reroll,state } = plan;
   const effects = plan.poolView === "effects";
   const width = 536;
-  const rows = Math.ceil(consumables.length / 2) + Math.ceil(ongoing.length / 2);
-  const height = 100 + (choices.length ? 58 : 0) + (Math.max(rows, n + 1) + (ongoing.length ? 2 : 1)) * 32;
-  const portals: Portal[] = [];
-  const lines: string[] = [];
-  function place(control: Portal, x: number | string, y: number | string, w: number | string, show = "1") {
-    portals.push(control);
-    const p = "portal[" + control[1].id + "]";
-    lines.push(`${p}.left = ${x}\n${p}.top = ${y}\n${p}.width = ${w}\n${p}.visible = ${show}`);
-  }
-  lines.push(`var editmode as number
-var ypos as number
-var xpos as number
-var startrow as number
-var stepwidth as number
-var total as number
-var rowwidth as number
-var showrow as number
-var valid as number
-var choose as number
-var roll as number
-editmode = ${effects ? "field[pAdjust].value" : "1"}
-if (length(${storage}) = ${state.empty.length}) then
-  valid = 1
-${pools.map(p => "  total += " + p.count).join("\n")}
-endif
-stepwidth = 512
-if (editmode <> 0) then
-  stepwidth = 256
-elseif (total > ${n}) then
-  stepwidth = 256
-endif
-rowwidth = stepwidth - 12
-if (editmode <> 0) then
-  rowwidth = 180
-endif
-if (field[abValue].value >= 2) then
-  choose = 1
-endif
-if (field[abValue].value = 1) then
-  roll = 1
-elseif (field[abValue].value = 3) then
-  roll = 1
-endif
-ypos = 70`);
-  place(["portal", { id: "heading", style: "lblNormal" }, ["label", { text: "{size 44}{b}" + name }]], 14, 6, 196);
-  if (effects) place(["portal", { id: "edit", style: "chkNormal" },
-    ["checkbox", { field: "pAdjust", message: "Edit effects" }]], 221, 10, 137, "valid");
-  place(label("hint", '@text = field[abText2].text'), 14, 39, 510);
-  place(label("summary", `var total as number
-if (length(${storage}) = ${state.empty.length}) then
-${pools.map(p => "  total += " + p.count).join("\n")}
-endif
-@text = total & " / ${n} assigned"`), 360, height-33, 165, "editmode");
-  if (reroll) place(["portal", { id: "reroll", style: "actSmall" },
-    ["action", { action: "trigger", buttontext: "Reroll",
-      confirm: `Replace all ${n} results and reset spent uses? This cannot be undone.` },
-      ["trigger", {}, "field[pMode].value = 1"]]], 463, 9, 50, "roll");
+  const rows = Math.ceil(consumables.length / 2)+Math.ceil(ongoing.length / 2);
+  const buttonWidth = Math.max(50,...choices.map(input => input.length*8+2));
+  if (buttonWidth > width-28) throw Error("Choice label exceeds editor width");
+  const stride = buttonWidth+30;
+  const columns = Math.max(1,Math.floor((width-28)/stride));
+  const choiceHeight = choices.length ? 26+32*Math.ceil(choices.length/columns) : 0;
+  const height = 100+choiceHeight+(Math.max(rows,n+1)+(ongoing.length ? 2 : 1))*32;
+  const edit = local("editmode"),y = local("ypos"),x = local("xpos"),start = local("startrow");
+  const step = local("stepwidth"),total = local("total"),row = local("rowwidth"),show = local("showrow");
+  const valid = local("valid"),choose = local("choose"),roll = local("roll");
+  const mode = fields.value(),choice = numberField("abUserVal");
+  const initialized = eq(length(state.layout.backing),state.empty.length);
+  const totals = pools.map(p => increase(total,parens(state.counts.at(p.index))));
+  const content: (Effect | Placement)[] = [
+    ...[edit,y,x,start,step,total,row,show,valid,choose,roll].map(declare),
+    set(edit,effects ? fields.adjustment : 1),when(initialized,[set(valid,1),...totals]),
+    set(step,512),cases([[present(edit),[set(step,256)]],[gt(total,n),[set(step,256)]]]),
+    set(row,subtract(step,12)),when(present(edit),[set(row,180)]),
+    when(atLeast(mode,2),[set(choose,1)]),cases([[eq(mode,1),[set(roll,1)]],[eq(mode,3),[set(roll,1)]]]),
+    set(y,70),
+    place({ id: "heading",kind: "caption",text: "{size 44}{b}"+name },14,6,196),
+  ];
+  if (effects) content.push(place({ id: "edit",kind: "toggle",bind: fields.adjustment,label: "Edit effects" },221,10,137,valid));
+  content.push(
+    place(label("hint",[set(labelText,textField("abText2"))]),14,39,510),
+    place(label("summary",[declare(total),when(initialized,totals),set(labelText,format(total," / "+n+" assigned"))]),
+      360,height-33,165,edit),
+  );
+  if (reroll) content.push(place({
+    id: "reroll",kind: "button",label: "Reroll",actions: [set(numberField("pMode"),1)],
+    confirm: `Replace all ${n} results and reset spent uses? This cannot be undone.`,
+  },463,9,50,roll));
   if (effects && choices.length) {
-    place(label("selection", `@text = "${plan.hints?.choice ?? "Choice"}${reroll ? " for next draw" : ""}"
-${choices.map((input, i) => `if (field[abUserVal].value = ${i+1}) then
-  @text = @text & "   ${input}"
-endif`).join("\n")}`), 14, 66, 500, "choose");
-    choices.forEach((input, i) => place(["portal", { id: "pick"+i, style: "actSmall" },
-      ["action", { action: "trigger", buttontext: input }, ["trigger", {}, `field[abUserVal].value = ${i+1}`]]],
-      14+i*80, 94, 50, "choose"));
-    lines.push("if (choose <> 0) then\n  ypos += 58\nendif");
+    content.push(place(label("selection",[
+      set(labelText,(plan.hints?.choice ?? "Choice")+(reroll ? " for next draw" : "")),
+      ...choices.map((input,i) => when(eq(choice,i+1),[set(labelText,format(labelText,"   "+input))])),
+    ]),14,66,500,choose));
+    choices.forEach((input,i) => content.push(place({
+      id: "pick"+i,kind: "button",label: input,actions: [set(choice,i+1)],
+    },14+(i%columns)*stride,94+Math.floor(i/columns)*32,buttonWidth,choose)));
+    content.push(when(present(choose),[increase(y,choiceHeight)]));
   }
-  function section(id: string, title: string, items: Pool[]) {
+  function section(id: string,title: string,items: Pool[]) {
+    content.push(set(show,valid),when(present(edit),[set(show,1)]));
     if (!items.length) return;
-    place(["portal", { id, style: "lblTitle" }, ["label", { text: title, istitle: "yes" }]], 4, "ypos", width-8, "showrow");
-    lines.push(`if (showrow <> 0) then
-  ypos += 32
-endif
-startrow = ypos
-xpos = 12`);
+    content.push(
+      place({ id,kind: "caption",text: title,title: true },4,y,width-8,show),
+      when(present(show),[increase(y,32)]),set(start,y),set(x,12),
+    );
     for (const p of items) {
-      lines.push(`showrow = editmode
-if (valid <> 0) then
-  if (${p.count} > 0) then
-    showrow = 1
-  endif
-endif`);
-      place(label("row"+p.index, caption(plan,p)), "xpos", "ypos", "rowwidth", "showrow");
-      state.buttons(p.index,n).forEach((button,i) => place(button, "xpos + " + (182+i*32), "ypos", 30, "editmode"));
-      lines.push(`if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif`);
+      content.push(
+        set(show,edit),when(present(valid),[when(gt(parens(state.counts.at(p.index)),0),[set(show,1)])]),
+        place(caption(plan,p),x,y,row,show),
+        ...state.buttons(p.index,n).map((button,i) => place(button,sum(x,182+i*32),y,30,edit)),
+        when(present(show),[increase(x,step),when(atLeast(x,524),[set(x,12),increase(y,32)])]),
+      );
     }
-    lines.push(`if (xpos > 12) then
-  ypos += 32
-endif
-showrow = 0
-if (ypos = startrow) then
-  if (valid <> 0) then
-    showrow = 1
-  endif
-endif`);
-    place(["portal", { id: id+"0", style: "lblNormal" }, ["label", { text: "{text 746c61}None" }]], 14, "ypos", width - 28, "showrow");
-    lines.push("if (showrow <> 0) then\n  ypos += 32\nendif");
+    content.push(
+      when(gt(x,12),[increase(y,32)]),set(show,0),when(eq(y,start),[when(present(valid),[set(show,1)])]),
+      place({ id: id+"0",kind: "caption",text: dim+"None" },14,y,width-28,show),
+      when(present(show),[increase(y,32)]),
+    );
   }
-  function start() {
-    lines.push("showrow = valid\nif (editmode <> 0) then\n  showrow = 1\nendif");
-  }
-  start();
-  section("uses", consumables.every(p => p.mod.delta > 0) ? "One-use bonuses" : "One-use effects", consumables);
-  start();
-  section("lasting", plan.endWhen === "manual" ? "Permanent effects" : "Ongoing effects", ongoing);
-  return ownerForm(prefix, name + " reading", width, height, portals, lines.join("\n"));
+  section("uses",consumables.every(p => p.mod.delta > 0) ? "One-use bonuses" : "One-use effects",consumables);
+  section("lasting",plan.endWhen === "manual" ? "Permanent effects" : "Ongoing effects",ongoing);
+  const title = name+" reading";
+  const { controls,position } = compileEditor({ prefix,title,width,height,content });
+  return ownerForm(prefix,title,width,height,controls,position);
 }

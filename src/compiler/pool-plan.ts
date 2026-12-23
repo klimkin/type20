@@ -38,9 +38,6 @@ export function poolPlan(plan: Plan) {
   const state = { ...counters(layout), ...layout.fields, layout };
   const entries = pools.map((pool, index) => ({ ...pool, index, count: "(" + state.digit(index) + ")" }));
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
-  if (plan.poolView === "effects" && (choices.length > 6 || choices.some(c => c.length > 6))) {
-    throw Error("The effects view supports up to six choice buttons of six characters each");
-  }
   return {
     ...plan, prefix, choices, state, size: slots, pools: entries,
     consumables: entries.filter(p => p.consumable), ongoing: entries.filter(p => !p.consumable),

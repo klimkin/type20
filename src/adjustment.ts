@@ -243,7 +243,7 @@ export type PolyForm = Readonly<{
 
 type Spec = Readonly<{
   programs?: readonly import("./program").Program[];
-  editor?: ReturnType<typeof counterForm> | SavedCounters;
+  editor?: ReturnType<typeof counterForm> | SavedCounters | import("./program").Editor;
   storageTrial?: Readonly<Record<string, number | string>>;
   id: string;
   name: string;

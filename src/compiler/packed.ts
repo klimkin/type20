@@ -1,5 +1,6 @@
 import { expr, read, type Numeric, type Text, type Expr } from "./expressions";
 import { effect, set, type Effect } from "./effects";
+import { stepper } from "./editor";
 import { state, type Saved } from "./state";
 
 type Segment = { count: number; initial: string; alphabet: string; numeric: boolean };
@@ -71,5 +72,12 @@ next`;
     return `if (length(${source}) = 0) then\n  ${source} = "${empty}"\nendif`;
   });
   const verify = [header,...Object.values(fields).map(f => f.verify)];
-  return { fields,backing,empty,version,init,header,verify,reset: set(backing,empty) };
+  type Counter = { [K in keyof S]: S[K]["numeric"] extends true ? K : never }[keyof S];
+  function buttons(name: Counter,index: number,max: number,id: string) {
+    const field = fields[name];
+    if (!Number.isInteger(index) || index < 0 || index >= field.count) throw Error("Invalid saved counter");
+    return stepper({ field: backing,offset: field.start+index,length: empty.length,max,
+      prepare: [init,header,field.verify],id });
+  }
+  return { fields,backing,empty,version,init,header,verify,buttons,reset: set(backing,empty) };
 }
