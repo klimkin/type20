@@ -1,10 +1,10 @@
 import { grantStages } from "./timing";
 import {
-  absent, assignTag, attributeBonus, child, collectTags, concentrate, declare, divide, each, extraDamage,
+  absent, assignTag, attributeBonus, child, collectTags, concentrate, declare, decrease, divide, each, extraDamage,
   fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, limit, local,
-  lt, matchAll, matchAny, modify, numberField, on, present, removeTag, selection, set, signed,
+  lt, matchAll, matchAny, modify, numberField, on, present, removeTag, repeatWhile, selection, set, signed,
   situational, stopIf, subtract, sum, tableText, tagged, tagCount, tagValue, textField, validate, when, without,
-  type Effects, type Numeric, type Program,
+  type Effects, type Field, type Numeric, type Program, type Target,
 } from "../program";
 import { disabled } from "./traits";
 
@@ -48,6 +48,14 @@ export function clearUnusedTag(group: string,flag: string,component: string,excl
   ],{ index: 1 });
 }
 
+// Hero Lab has no bonus types on some totals, such as concentration. Each point a bonus adds leaves a tag
+// beside the total, so another bonus of that type adds only the points above it. Penalties work the same way.
+export const highestOnly = (owner: Target,total: Field<number>,amount: Numeric,type: string,change: 1 | -1) =>
+  repeatWhile(gt(amount,tagCount(owner,"Custom",type)),[
+    assignTag(owner,"Custom",type),(change > 0 ? increase : decrease)(total,1),
+  ]);
+export const stackingTag = (amount: number,stacking: string) => "t20"+(amount > 0 ? "Bon" : "Pen")+stacking;
+
 const inactive = stopIf(absent(numberField("pIsOn")));
 const adjustment = numberField("pAdjust");
 export function checkModifiers(spec: {
@@ -59,13 +67,15 @@ export function checkModifiers(spec: {
   const field = (positive ? "Bon" : "Pen")+spec.stacking;
   const value = local(kind), magnitude = local("amount"), note = local("sText","string");
   const start = [disabled,inactive,declare(value),set(value,adjustment)];
+  const highest = (owner: Target,total: Field<number>) =>
+    highestOnly(owner,total,positive ? value : subtract(0,value),stackingTag(spec.amount,spec.stacking),positive ? 1 : -1);
   const rules: Program[] = [];
   if (spec.spellResistance) rules.push(on("resistanceChecks",[
-    ...start,forEachPick("Spellcast",[increase(numberField("cOverSplRs",each),value)]),
+    ...start,forEachPick("Spellcast",[highest(each,numberField("cOverSplRs",each))]),
   ],{ index: 2 }));
   rules.push(on("checks",[
     ...start,...spec.targets.map(id => modify(kind,field,child(id),value)),
-    ...(spec.concentration ? [increase(heroValue("tConcCheck"),value)] : []),
+    ...(spec.concentration ? [highest(hero,heroValue("tConcCheck"))] : []),
     ...(spec.abilityNote ? [
       ...(positive ? [] : [declare(magnitude)]),declare(note),
       ...(positive ? [] : [set(magnitude,subtract(0,value))]),

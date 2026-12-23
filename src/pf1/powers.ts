@@ -3,7 +3,7 @@ import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   type Requirement, requirement, defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
 } from "./traits";
-import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, dodgeArmor, type ScalingEffect } from "./combat";
+import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, dodgeArmor, stackingTag, type ScalingEffect } from "./combat";
 export { replaceBaseAttack, dodgeArmor, conditionalArmor } from "./combat";
 import { societyExcluded } from "./creatures";
 import { components } from "./components";
@@ -76,7 +76,10 @@ export function conferredChecks(spec: Identity & {
   return {
     identity: spec, component: "InPlay",
     fields: { pDuration: spec.duration, pMinimum: spec.amount, pMaximum: spec.amount },
-    tags: [tag("OthAdjCat","Class"), tag("Helper","AdjConfer")],
+    tags: [
+      tag("OthAdjCat","Class"), tag("Helper","AdjConfer"),
+      ...(spec.concentration || spec.spellResistance ? [tag("Custom", stackingTag(spec.amount, spec.stacking), spec.stacking)] : []),
+    ],
     programs: checkModifiers({ ...spec, targets: spec.checks.map(c => rolls[c]) }),
   };
 }

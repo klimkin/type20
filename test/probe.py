@@ -12,6 +12,9 @@ alignments = "LG NG CG LN N CN LE NE CE".split()
 
 
 def expression(expr):
+    expr = re.sub(r"hero\.tagcount\[Custom\.(\w+)\]", r"f['hero_tags'].count('\1')", expr)
+    expr = re.sub(r"eachpick\.tagcount\[(\w+\.\w+)\]", r"item['tags'].count('\1')", expr)
+    expr = expr.replace("tagis[Helper.SpcDisable]", "int('Helper.SpcDisable' in tags)")
     expr = re.sub(r"tagis\[Custom\.(\w+)\]", r"int('\1' in tags)", expr)
     expr = re.sub(r"herofield\[(\w+)\]\.value", r"f['sheet']['\1']", expr)
     expr = re.sub(r"hero\.child\[(\w+)\]\.field\[tSpeed\]\.value", r"f['sheet']['\1']", expr)
@@ -76,6 +79,8 @@ def translate(code, timing):
             st = "return"
         elif t == "perform field[pChosen].chosen.pulltags[Custom.?]":
             st = "tags.update(f['pChosen']['tags'])"
+        elif t == "foreach pick in hero from Spellcast":
+            st = "for item in f['Spellcast']:"
         elif t.startswith("foreach pick in hero from BaseArmor where "):
             terms = re.findall(r"!?\w+\.\w+", t)
             st = f"for item in eligible(f['armor'], {terms!r}):"
@@ -157,6 +162,31 @@ def translate(code, timing):
     )
     exec("\n".join(lines), ns)
     return ns["evaluate"]
+
+
+if sys.argv[1:2] == ["--stacking"]:
+    rules = ET.parse(sys.argv[2]).getroot()
+
+    class Tags(list):
+        add = list.append
+
+    def checks(*active):
+        """Run the rules in the given order against one hero with two casting classes."""
+        shared = dict(sheet=dict(tConcCheck=10), hero_tags=Tags(), Spellcast=[dict(cOverSplRs=n, tags=Tags()) for n in (5, 7)])
+        for rule, amount, enabled in active:
+            for script in rules.findall(f"thing[@id='{rule}']/eval"):
+                run = translate(script.text, script.get("phase"))
+                run(dict(shared, pIsOn=enabled, pAdjust=amount), set(), {}, {}, None, False, None, True, [], [])
+        return shared["sheet"]["tConcCheck"], [s["cOverSplRs"] for s in shared["Spellcast"]]
+
+    assert checks(("pLuckA", 2, 1)) == (12, [7, 9])
+    assert checks(("pLuckA", 2, 0)) == (10, [5, 7])
+    for order in [(("pLuckA", 2, 1), ("pLuckB", 3, 1)), (("pLuckB", 3, 1), ("pLuckA", 2, 1))]:
+        assert checks(*order) == (13, [8, 10])
+    assert checks(("pLuckA", 2, 1), ("pLuckA", 2, 1)) == (12, [7, 9])
+    assert checks(("pLuckA", 2, 1), ("pMorale", 2, 1)) == (14, [9, 11])
+    assert checks(("pUnluck", -2, 1), ("pUnluck", -2, 1), ("pLuckB", 3, 1)) == (11, [6, 8])
+    sys.exit(0)
 
 
 if sys.argv[1:2] == ["--forms"]:
