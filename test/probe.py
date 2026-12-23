@@ -853,3 +853,15 @@ for _ in range(2):
     assert run(f) == (zero, [0, 0, 0, 0, 0, 3])
 assert not f[actions[0]]["shown"] and f["livename"] == "Training drill (1 effect)"
 print("Fixed pools with consumable penalties and persistent morale passed.")
+
+fresh, run, cells, actions = pool_harness("dist/Type20-repeat.user")
+f = fresh()
+indices = iter([1, 0, 1, 1])
+def replacement(size):
+    assert size == 2
+    return next(indices)
+
+assert run(f, rng=replacement) == (zero, zero)
+assert f[actions[0]]["livename"].endswith("Attack +1 (1/1)")
+assert f[actions[1]]["livename"].endswith("Reflex +1 (3/3)")
+assert run(f, loading=True) == (zero, zero)

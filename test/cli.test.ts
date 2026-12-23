@@ -2,7 +2,7 @@ import { $ } from "bun";
 import { beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { compile, companion } from "type20/herolab";
-import { checks, luck, penalty, spellAdjustment } from "type20/pf1";
+import { checks, draw, luck, penalty, spellAdjustment } from "type20/pf1";
 import { build } from "../src/cli";
 import training from "../examples/training";
 import harrowing from "../rules/harrowing";
@@ -67,6 +67,14 @@ test("the probe, row fixtures and pooled adjustment pass the Hero Lab simulation
     endWhen: "allConsumed",
   });
   const drill = { ...training, layout: { kind: "pools", prefix: "Drill" } } as const;
+  const repeat = spellAdjustment({
+    id: "pRepeat",source: { name: "Repeated choices" },endWhen: "manual",
+    layout: { kind: "pools",prefix: "Rpt",view: "effects" },
+    onAdd: draw([checks.attack,checks.reflex],4,{ replacement: true })
+      .map(target => ({ target,effect: luck(1).consumable() })),
+  });
+  await Bun.write("dist/Type20-repeat.user",compile(repeat));
+  await Bun.write("dist/Type20-repeat.aug",compile(companion(repeat)!));
   await Bun.write("dist/Type20-transfer.user", compile(transfer));
   await Bun.write("dist/Type20-drill.user", compile(drill));
   await Bun.write("dist/Type20-drill.aug", compile(companion(drill)!));

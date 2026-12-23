@@ -32,12 +32,16 @@ export function select(branches: readonly Branch[], prompt = "Check selection", 
 }
 
 export type Row = Readonly<{ target: Check; effect: Effect | Selector }>;
-type Batch = Readonly<{ mode: "sample" | "fixed"; pool: readonly Row[]; count: number }>;
+type Batch = Readonly<{ mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
 
-export function drawOnce<T>(items: readonly T[], count: number) {
+export function draw<T>(items: readonly T[],count: number,{ replacement }: { replacement: boolean }) {
   return {
-    map: (fn: (item: T) => Row): Batch => ({ mode: "sample", pool: items.map(fn), count }),
+    map: (fn: (item: T) => Row): Batch => ({ mode: "sample", replacement, pool: items.map(fn), count }),
   };
+}
+
+export function drawOnce<T>(items: readonly T[],count: number) {
+  return draw(items,count,{ replacement: false });
 }
 
 export type Source = Readonly<{

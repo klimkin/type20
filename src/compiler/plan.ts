@@ -3,7 +3,6 @@ import type { Check, Definition, Effect, Guard, Modifier, Row, RowDefinition, Se
 
 // One state byte and a target/modifier pair per slot. Pool indices use printable ASCII.
 const stateBudget = 30;
-export const indexBase = 48;
 
 function requireValid(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -44,9 +43,8 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
       "Invalid reference level",
     );
   }
-  requireValid(Number.isInteger(count) && count >= 1 && count <= pool.length, "Invalid row count");
+  requireValid(Number.isInteger(count) && count >= 1 && pool.length > 0 && (batch.replacement || count <= pool.length), "Invalid row count");
   requireValid(count * 3 <= stateBudget, "Serialized rows exceed backend budget");
-  requireValid(pool.length + indexBase <= 127, "Pool exceeds printable index range");
   requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
   requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition");
   const slots = Array.from({ length: count }, (_, i) => i + 1);
@@ -175,6 +173,7 @@ export function lower(definition: RowDefinition) {
     n: count,
     mode,
     poolSize: pool.length,
+    replacement: definition.batch.replacement ?? false,
     checks: [...checks.values()],
     mods: [...mods.values()],
     pairs,

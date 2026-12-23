@@ -1,6 +1,9 @@
-import { renderEffects } from "./effects";
+import { declare, renderEffects, set } from "./effects";
+import { expr, format, local, read, Scope } from "./expressions";
+import { mid } from "./collections";
+import { sampler } from "./sampling";
 import type { Modifier } from "../dsl";
-import { indexBase, type Plan } from "./plan";
+import type { Plan } from "./plan";
 
 const indent = (s: string) => s.replaceAll("\n", "\n  ");
 function table(name: string, s: string) {
@@ -19,38 +22,24 @@ endif`;
   return `if (${sum} = ${tags.length}) then\n  ${indent(choose)}\nendif`;
 }
 
-function sample(poolSize: number, n: number) {
-  return `poolstr = ""
-for idx = 0 to ${poolSize - 1}
-  poolstr = poolstr & chr(${indexBase}+idx)
-next
-outtext = ""
-flags = ""
-for idx = 1 to ${n}
-  rpos = random(length(poolstr))
-  nitem = asc(mid(poolstr,rpos,1)) - ${indexBase}
-  poolstr = left(poolstr,rpos) & right(poolstr,length(poolstr)-rpos-1)
-  outtext = outtext & mid(opts,2*nitem,2)
-  flags = flags & mid(modes,nitem,1)
-next`;
-}
-
-export function drawScripts({ mode, cases, poolSize, n }: Plan) {
-  const random = mode === "sample";
-  const variables = `var poolstr as string
-var rpos as number
-var idx as number
-var nitem as number
-var flags as string
-var outtext as string`;
-  const declarations = `var buf as string
-var opts as string
-var modes as string
-var matches as number
-${random ? variables : ""}`;
-  const resolve = `matches = 0
-${cases.map(emitCase).join("\n")}`;
-  return { declarations, resolve, draw: random ? sample(poolSize, n) : "", result: random ? "flags & outtext" : "modes & opts" };
+export function drawScripts({ mode,cases,poolSize,n,replacement }: Plan) {
+  const scope = new Scope();
+  const opts = local("opts","string"),modes = local("modes","string");
+  const flags = local("flags","string"),out = local("outtext","string");
+  const sampling = mode === "sample" ? sampler({ size: poolSize,count: n,replacement }) : undefined;
+  const declarations = renderEffects([
+    declare(local("buf","string")),declare(opts),declare(modes),declare(local("matches")),
+    ...(sampling ? [...sampling.declarations,declare(flags),declare(out)] : []),
+  ],scope)+(sampling ? "" : "\n");
+  const resolve = `matches = 0\n${cases.map(emitCase).join("\n")}`;
+  const draw = sampling ? renderEffects([
+    ...sampling.fill,set(out,""),set(flags,""),
+    sampling.draw(index => [
+      set(out,format(out,mid(opts,expr<number>(s => "2*"+read(index,s,41)),2))),
+      set(flags,format(flags,mid(modes,index,1))),
+    ]),
+  ],scope) : "";
+  return { declarations,resolve,draw,result: read(sampling ? format(flags,out) : format(modes,opts),scope) };
 }
 
 function initialize(plan: Plan) {

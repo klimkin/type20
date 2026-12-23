@@ -90,6 +90,18 @@ test("a separate supplies editor uses named fields for repeated controls and a c
   expect(() => build({ ...editor,content: [...editor.content,...editor.content] })).toThrow("Duplicate control");
 });
 
+test("sampling can draw repeated indexes or select one matching native pick", () => {
+  const options = { size: 2,count: 5,replacement: true };
+  const script = xml(...p.sample(options,i => [p.increase(p.state.value(),i)]),
+    ...p.samplePick("BaseSkill",pick => [p.increase(p.numberField("Bonus",pick),1)],p.tagged("Helper","ClassSkill")));
+  expect(script).toContain("nitem = random(2)");
+  expect(script).not.toContain("poolstr");
+  expect(script).toContain("if (random(seen) = 0) then");
+  expect(script).toContain("perform eachpick.setfocus");
+  expect(script).toContain("if (seen > 0) then");
+  expect(() => p.sample({ ...options,replacement: false },() => [])).toThrow("sample count");
+});
+
 test("the reading keeps its existing serialized field order", () => {
   expect(compile(reading)).toContain('field[Notes].text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
 });
