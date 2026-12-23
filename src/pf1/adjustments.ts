@@ -1,6 +1,6 @@
 import {
-  add, adjustment, equal, grant, plus, when,
-  type Action, type Amount, type Label, type PickRef, type Predicate, type Stat,
+  add, adjustment, equal, grant, plus, when, where,
+  type Action, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
 import { components, records } from "./components";
@@ -30,6 +30,24 @@ export const initiativeBonus = fixed("initiative", "Initiative", "Bonus", "check
 const saves = { all: "svAll", fortitude: "svFort", reflex: "svRef", will: "svWill" };
 export const savingThrowBonus = (save: keyof typeof saves): Stat => fixed("save", saves[save], "Bonus", "checks");
 export const armorClassBonus = fixed("armorClass", "ArmorClass", "Bonus", "checks");
+
+const maneuvers = {
+  bullRush: "manBullRus", dirtyTrick: "manDirtTri", disarm: "manDisarm", drag: "manDrag", grapple: "manGrapple",
+  overrun: "manOverrun", reposition: "manReposit", steal: "manSteal", sunder: "manSunder", trip: "manTrip",
+};
+export const maneuverBonus = (id: keyof typeof maneuvers): Stat => fixed("maneuver", maneuvers[id], "manCMB", "checks");
+export const maneuverDefense = (id: keyof typeof maneuvers): Stat => fixed("maneuver", maneuvers[id], "manCMD", "checks");
+
+const fighterGroups = {
+  axes: "Axes", bows: "Bows", close: "Close", crossbows: "Crossbows", double: "Double", firearms: "Firearms",
+  flails: "Flails", hammers: "Hammers", heavyBlades: "BladeHeavy", lightBlades: "BladeLight", monk: "Monk",
+  polearms: "PoleArms", spears: "Spears", thrown: "Thrown",
+};
+export const fighterGroup = (id: keyof typeof fighterGroups): Filter<"weapon"> =>
+  ({ type: "weapon", group: "wFtrGroup", tag: fighterGroups[id] });
+// Every weapon that matches all filters, including weapons from other data files.
+export const weaponProficiency = (...filters: [Filter<"weapon">, ...Filter<"weapon">[]]): Action =>
+  ({ kind: "proficiency", weapons: where(components.weapons, ...filters) });
 
 // Hero Lab keeps the highest bonus of each type.
 const bonusFields = {

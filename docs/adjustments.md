@@ -215,6 +215,10 @@ effects: [
 ]
 ```
 
+`maneuverBonus("grapple")` and `maneuverDefense("grapple")` are the CMB and CMD of one
+maneuver. `weaponProficiency(fighterGroup("crossbows"))` makes the hero proficient with
+every matching weapon, without listing them.
+
 Resistance applies only to saving throws and deflection only to Armor Class.
 
 ## Put effects on a feat or an item

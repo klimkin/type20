@@ -181,6 +181,7 @@ export const annotate = (target: PickRef, label: Label): Action => ({ kind: "ann
 export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "call"; procedure: Procedure; step: Step }>
   | Readonly<{ kind: "appendDescription"; label: Label }>
+  | Readonly<{ kind: "proficiency"; weapons: Collection<"weapon"> }>
   | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; component?: string; effects: readonly Action[] }>
   | Readonly<{ kind: "title"; label: Label }>
   | Readonly<{ kind: "skillBonus"; id: string; amount: Amount }>
