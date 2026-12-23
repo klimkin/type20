@@ -18,7 +18,7 @@ const compact: TrackerEditor = view => ({
 
 export default {
   ...reserve, id: "pT20Shift",source: { name: "Watch shift" },
-  layout: effectPools("Shift",{
+  layout: effectPools("T20Sh",{
     title: "Shift supplies",editor: compact,
     instructions: "Enter a dozen charges for the watch. Check Initiative for one roll and uncheck to spend.",
   }),
