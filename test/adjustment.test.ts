@@ -6,6 +6,7 @@ import examples, { keenWeapon, slashing, weaponAdjustment } from "../examples/ad
 import training from "../examples/training";
 import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
 import { study, volley, elemental, ranger, nightSight } from "../examples/adjustments";
+import { feats, switchedOff } from "type20/pf1";
 import { activation, initiativeBonus, resource } from "type20/pf1";
 import { floorDivide, join, signed, situational, text, title } from "type20/pf1";
 
@@ -82,9 +83,16 @@ test("Rapid Shot previews the extra attack and descending remaining attacks only
   expect(xml).toContain("if (hero.childlives[fRapidShot] <> 0) then");
   expect(xml).toContain("while (ix1 < field[pChosen].chosen.field[wNumAttTbl].arrayvalue[0])");
   expect(xml).toContain("term1 = (field[pChosen].chosen.field[wRanAtk].value - 2)");
-  expect(xml).toContain("seq1 &= signed(term1)\n    term1 += -5");
+  expect(xml).toMatch(/seq1 &= signed\(term1\)\n +term1 \+= -5/);
   expect(xml).toContain("num1 = (field[pChosen].chosen.field[wRanAtk].value - 2)");
   expect(xml).toContain('field[livename].text &= " [RS " & signed(num1) & "/" & seq1');
+  expect(xml).toContain("if ((hero.child[fRapidShot].field[abilActive].value + hero.child[fRapidShot].field[abilAct2].value) = 0) then");
+});
+
+test("a reminder can disappear while the matching ability is active", () => {
+  const xml = compile(adjustment({ id: "pHint", name: "Hint",
+    effects: [when(feats.powerAttack, when(switchedOff(feats.powerAttack), title("Power Attack is off")))] }));
+  expect(xml).toContain("if (hero.childlives[fPowerAtt] <> 0) then\n  if ((hero.child[fPowerAtt].field[abilActive].value + hero.child[fPowerAtt].field[abilAct2].value) = 0) then");
 });
 
 test("collection filters constrain both menus and iteration, and cannot escape scope", () => {

@@ -2,7 +2,7 @@
 import {
   adjustAbilityDC, add, adjustment, choose, counter, damageType, hero, keen, weaponBonus,
   above, forEach, knowledge, skillBonus, when, where,
-  annotate, attackCount, extraDamage, feats, join, minus, nameOf, rangedAttack, sequence, text, title,
+  annotate, attackCount, extraDamage, feats, join, minus, nameOf, rangedAttack, sequence, switchedOff, text, title,
   activation, attackBonus, boostSkills, categories, damageBonus, senses, signed,
 } from "type20/pf1";
 
@@ -50,12 +50,13 @@ export const elemental = adjustment({
   effects: [extraDamage(weapon, damage), title(join(nameOf(weapon), " ", damage))],
 });
 
+// Once the feat is active, Hero Lab's own attack line already shows the penalty and the extra attack.
 const first = minus(rangedAttack(weapon), 2);
 export const volley = adjustment({
   id: "pT20Volley", name: "Rapid Shot Preview", category: categories.feats,
   inputs: [weapon],
-  effects: [when(feats.rapidShot,
-    annotate(weapon, join(" [RS ", signed(first), "/", sequence(first, attackCount(weapon), -5), "H]")))],
+  effects: [when(feats.rapidShot, when(switchedOff(feats.rapidShot),
+    annotate(weapon, join(" [RS ", signed(first), "/", sequence(first, attackCount(weapon), -5), "H]"))))],
 });
 
 const enemy = text("Enemy");

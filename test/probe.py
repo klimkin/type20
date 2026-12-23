@@ -12,6 +12,7 @@ alignments = "LG NG CG LN N CN LE NE CE".split()
 
 
 def expression(expr):
+    expr = re.sub(r"hero\.child\[(\w+)\]\.field\[(abilActive|abilAct2)\]\.value", r"f['abilities']['\1'].get('\2', 0)", expr)
     expr = re.sub(r"hero\.tagcount\[Custom\.(\w+)\]", r"f['hero_tags'].count('\1')", expr)
     expr = re.sub(r"eachpick\.tagcount\[(\w+\.\w+)\]", r"item['tags'].count('\1')", expr)
     expr = expr.replace("tagis[Helper.SpcDisable]", "int('Helper.SpcDisable' in tags)")
@@ -255,6 +256,12 @@ if sys.argv[1:2] == ["--adjustments"]:
     apply("pT20WBon", dict(fields, pChosen={}))
     apply("pT20Volley", fields)
     assert bow["livename"] == "Bow"
+    fields["abilities"] = {"fRapidShot": {}}
+    for switch in ("abilActive", "abilAct2"):
+        fields["abilities"]["fRapidShot"] = {switch: 1}
+        apply("pT20Volley", fields, {"fRapidShot"})
+        assert bow["livename"] == "Bow"
+    fields["abilities"]["fRapidShot"] = {}
     apply("pT20Volley", fields, {"fRapidShot"})
     assert bow["livename"] == "Bow [RS +10/+10/+5/+0H]"
     for enabled, active in [(0, 1), (1, 0), (1, 1)]:

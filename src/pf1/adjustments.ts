@@ -1,6 +1,6 @@
 import {
-  add, adjustment, all, grant, matches, when,
-  type Action, type Amount, type Label, type PickRef, type Stat,
+  add, adjustment, all, equal, grant, matches, plus, when,
+  type Action, type Amount, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
 import { components, records } from "./components";
@@ -101,6 +101,13 @@ export const feats = {
   rapidShot: { kind: "exists", id: "fRapidShot" },
   powerAttack: { kind: "exists", id: "fPowerAtt" },
 } as const;
+
+// Read this only after checking that the hero has the ability.
+// Some abilities offer two ways to activate, as Rapid Shot does with its mythic version.
+export function switchedOff(ability: { id: string }): Predicate {
+  const active = (field: string) => fixed("ability", ability.id, field, "presentation");
+  return equal(plus(active("abilActive"), active("abilAct2")), 0);
+}
 
 export function rangedAttack(target: Weapon): Amount {
   return { kind: "stat", target, field: "wRanAtk", step: "presentation" };
