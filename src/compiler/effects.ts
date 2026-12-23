@@ -51,6 +51,9 @@ function iterate(source: Query,body: Effects,filter: Filter | undefined,definiti
   });
 }
 export const forEachPick = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,false);
+// Hero Lab evaluates the text as a tag expression for each pick.
+export const forEachPickWhere = (component: string,expression: string,body: Effects) =>
+  effect(s => `foreach pick in hero from ${key(component)} where ${expression}\n${indent(renderEffects(body,s))}\nnexteach`);
 export const forEachThing = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,true);
 export const concentrate = (p: Target) => effect(s => "perform "+prefix(p,s)+"setfocus");
 export const assignTag = (p: Target,group: string,id: string) =>

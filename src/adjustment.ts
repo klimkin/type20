@@ -12,7 +12,10 @@ export type Collection<K extends string = string> = Component<K> & Readonly<{
 export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
 export type Filter<K extends string = string> = Readonly<{ type: K; group: string; tag: string; exclude?: boolean }>;
 type Member<K extends string = string> = Readonly<{ kind: "member"; from: Collection<K> }>;
-export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonly<{ kind: "fixed"; type: K; id: string }>;
+export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonly<{ kind: "fixed"; type: K; id: string }>
+  | Host<K>;
+// The item that carries a property. Each property record owns one.
+export type Host<K extends string = string> = Readonly<{ kind: "host"; type: K }>;
 export function where<K extends string>(from: Collection<K>, ...filters: Filter<NoInfer<K>>[]): Collection<K> {
   return { ...from, filters: [...(from.filters ?? []), ...filters] };
 }

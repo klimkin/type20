@@ -1,0 +1,61 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import {
+  above, add, armorProperty, baseAttack, catalog, damageType, extraDamage, forEach, hero, initiativeBonus, pickOf, records,
+  skillBonus, weaponBonus, weaponProperty, when, type Host,
+} from "type20/pf1";
+
+const generate = (...entries: Parameters<typeof catalog>[0]["records"]) => compile(catalog({ name: "Test", records: entries }));
+const frost = { id: "ipFrost", name: "Frost", price: { bonus: 1 } };
+
+test("a weapon property reaches its own weapon or the weapons it is passed on to", () => {
+  const xml = generate(weaponProperty({ ...frost, toggle: true,
+    effects: weapon => [add(weaponBonus(weapon), 2), extraDamage(weapon, "+2d6 vs. Psionic")] }));
+  expect(xml).toContain([
+    "doneif (field[abilActive].value = 0)",
+    "if (parent.tagis[component.BaseWep] <> 0) then",
+    "  parent.field[Bonus].value += 2",
+    "else",
+    "  foreach pick in hero from BaseWep where container.child[gCustMagic].field[gWeapExpr].text",
+    "    eachpick.field[Bonus].value += 2",
+    "  nexteach",
+    "endif",
+  ].join("\n"));
+  expect(xml).toContain('  #extradamage[parent,"+2d6 vs. Psionic",field[name].text]');
+  expect(xml).toContain('    #extradamage[eachpick,"+2d6 vs. Psionic",field[name].text]');
+  expect(xml).toContain('field="iPrice" value="1"');
+  expect(xml).toContain('group="PowerType" tag="Weapon"');
+  expect(xml).not.toContain("pIsOn");
+});
+
+test("hero effects on a weapon property apply once and cannot hide inside a weapon condition", () => {
+  const xml = generate(weaponProperty({ ...frost, effects: weapon => [
+    add(initiativeBonus, 2), when(above(baseAttack, 5), ...damageType(weapon, "slashing", "add")),
+  ] }));
+  expect(xml.match(/hero\.child\[Initiative\]/g)).toHaveLength(1);
+  expect(xml).toContain("perform parent.assign[wType.S]");
+  expect(xml).toContain("perform eachpick.assign[wType.S]");
+  expect(() => weaponProperty({ ...frost, effects: weapon => [
+    when(above(baseAttack, 5), add(initiativeBonus, 2), add(weaponBonus(weapon), 1)),
+  ] })).toThrow("Separate hero effects");
+  expect(() => weaponProperty({ ...frost, effects: weapon => [
+    forEach(hero.skills, skill => [add(skillBonus(skill), 1), add(weaponBonus(weapon), 1)]),
+  ] })).toThrow("Separate hero effects");
+});
+
+test("an armor property applies while the armor is worn", () => {
+  const xml = generate(armorProperty({ id: "ipGrace", name: "Grace", price: { gold: 3750 }, casterLevel: 4,
+    effects: () => [add(skillBonus(pickOf(records.perception)), 5)] }));
+  expect(xml).toContain("doneif (parent.field[gIsEquip].value = 0)\nhero.child[skPercep].field[Bonus].value += 5");
+  expect(xml).toContain('field="iPriceCash" value="3750"');
+  expect(xml).toContain('group="PowerType" tag="Armor"');
+});
+
+test("a property reference stays inside its own record and kind", () => {
+  let escaped: Host<"weapon"> | undefined;
+  weaponProperty({ ...frost, effects: weapon => { escaped = weapon; return [add(weaponBonus(weapon), 1)]; } });
+  expect(() => weaponProperty({ ...frost, effects: () => [add(weaponBonus(escaped!), 1)] })).toThrow("outside its property");
+  expect(() => weaponProperty({ ...frost, effects: () => [] })).toThrow("Property without effects");
+  // @ts-expect-error Armor cannot receive weapon bonuses.
+  armorProperty({ ...frost, effects: armor => [add(weaponBonus(armor), 1)] });
+});

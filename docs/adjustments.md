@@ -219,6 +219,24 @@ feat({
 
 These records have no menus or counters, so effects cannot use `choose` or `counter`.
 
+## Write a weapon or armor property
+
+`weaponProperty` passes the weapon that carries the property to `effects`. The same
+effects work on a weapon picked with `choose` or visited with `forEach`.
+
+```ts
+weaponProperty({
+  id: "ipFrost", name: "Frost", price: { bonus: 1 },
+  effects: weapon => [extraDamage(weapon, "+1d6 Cold")],
+})
+```
+
+The compiler also covers properties that Hero Lab passes on to other weapons, such
+as a bow's to its ammunition. Keep an effect on the hero separate from an effect on
+the weapon, outside a shared `when`. `armorProperty` works the same way and applies
+its effects while the armor is worn. Both accept `toggle` and a price in enhancement
+bonus or gold.
+
 ## Change forms
 
 Each profile has a stable ID, a name, and effects or grants. The compiler produces

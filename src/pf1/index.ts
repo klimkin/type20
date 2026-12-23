@@ -7,6 +7,7 @@ export { chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";
 export type * from "./creature";
 export * from "./components";
 export * from "./requirements";
+export * from "./item-properties";
 export * from "./catalog";
 export * from "./creatures";
 export { hitDice } from "./traits";

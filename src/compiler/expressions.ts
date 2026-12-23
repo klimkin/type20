@@ -140,6 +140,7 @@ function target(path: (s: Scope) => string): Target {
 export const self = target(() => "");
 export const loading = expr<number>(() => "state.isload");
 export const root = target(() => "root");
+export const parent = target(() => "parent");
 export const le = (a: Numeric,b: Numeric) => compare(a,"<=",b);
 export const parens = (value: Numeric) => expr<number>(s => "("+read(value,s)+")");
 export const hero = target(() => "hero");

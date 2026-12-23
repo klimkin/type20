@@ -48,6 +48,7 @@ export class Context {
   scripts = new Map<Step, e.Effects[]>();
   member: PickRef | undefined;
   bootstrap: ThingRef | undefined;
+  host?: { ref: PickRef; target: x.Target };
   private sequences = 0;
   private tagChanges = 0;
   private numbers = 0;
@@ -159,6 +160,10 @@ export class Context {
     if (ref.kind === "member") {
       if (ref !== this.member) throw Error("Collection member outside its loop");
       return x.each;
+    }
+    if (ref.kind === "host") {
+      if (ref !== this.host?.ref) throw Error("Item reference outside its property");
+      return this.host.target;
     }
     return ref.kind === "fixed" ? x.child(identifier(ref.id)) : this.chosen(ref);
   }

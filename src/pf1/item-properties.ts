@@ -1,0 +1,49 @@
+import { type Action, type Host } from "../adjustment";
+import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
+import { absent, each, numberField, parent, present, tagValue } from "../compiler/expressions";
+import { tag, type CatalogRecord, type Identity } from "../compiler/records";
+import { components } from "./components";
+import { recordEffects, type Toggle } from "./record-effects";
+
+type Property<K extends string> = Identity & {
+  price: { bonus: number } | { gold: number }; casterLevel?: number; toggle?: Toggle;
+  effects: (item: Host<K>) => readonly Action[];
+};
+
+function mentions(value: unknown, host: Host): boolean {
+  if (value === host) return true;
+  return typeof value === "object" && value !== null && Object.values(value).some(v => mentions(v, host));
+}
+function changes(action: Action): readonly Action[] {
+  return action.kind === "when" || action.kind === "each" || action.kind === "eachBootstrap"
+    ? action.effects.flatMap(changes) : [action];
+}
+
+function property<K extends string>(spec: Property<K>, type: K, powerType: string, guards: Effects,
+  spread?: (direct: Effects, passedOn: Effects) => Effects): CatalogRecord {
+  const host: Host<K> = { kind: "host", type };
+  const { effects: build, price, ...record } = spec;
+  const effects = build(host);
+  if (!effects.length) throw Error("Property without effects: " + spec.id);
+  const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
+    ...(spread && { spread: (action: Action) => {
+      const uses = changes(action).map(change => mentions(change, host));
+      if (new Set(uses).size > 1) throw Error("Separate hero effects from item effects: " + spec.id);
+      return uses[0] ? { target: each, combine: spread } : undefined;
+    } }) });
+  return {
+    identity: spec, component: "ItemPower",
+    fields: { ...("bonus" in price ? { iPrice: price.bonus } : { iPriceCash: price.gold }), iCL: spec.casterLevel, ...compiled.fields },
+    tags: [tag("PowerType", powerType), ...(spec.toggle !== undefined ? [tag("Helper", "Shadow")] : []), ...compiled.tags],
+    programs: compiled.programs,
+  };
+}
+
+const weapons = components.weapons.component;
+// A property can sit on a weapon or on an item that passes it on to other weapons.
+export const weaponProperty = (spec: Property<"weapon">) => property(spec, "weapon", "Weapon", [], (direct, passedOn) => [
+  cases([[present(tagValue(parent, "component", weapons)), direct]],
+    [forEachPickWhere(weapons, "container.child[gCustMagic].field[gWeapExpr].text", passedOn)]),
+]);
+export const armorProperty = (spec: Property<"armor">) =>
+  property(spec, "armor", "Armor", [stopIf(absent(numberField("gIsEquip", parent)))]);
