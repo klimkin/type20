@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { companion, compile } from "type20/herolab";
 import {
   animalCompanion, animalTrick, bonusItems, casterLevelManeuvers, catalog, conferredChecks, creatureSubtype,
-  deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
+  conditionalArmor, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 import { buildArtifacts } from "../src/cli";
 

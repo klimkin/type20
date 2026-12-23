@@ -4,7 +4,7 @@ import {
   type Requirement, requirement, defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
 } from "./traits";
 import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, dodgeArmor, type ScalingEffect } from "./combat";
-export { replaceBaseAttack, dodgeArmor } from "./combat";
+export { replaceBaseAttack, dodgeArmor, conditionalArmor } from "./combat";
 import { societyExcluded } from "./creatures";
 import { components } from "./components";
 
