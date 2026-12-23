@@ -4,7 +4,7 @@ Type20 compiles TypeScript rules and Hero Lab Classic documents into `.user` dat
 
 [How the DSL works](docs/dsl.md) · [Harrowing rule](rules/harrowing.ts) · [Using the pool tracker](docs/harrowing.md) · [Fixed rows](examples/training.ts)
 
-[Pathfinder Editor inventory](docs/editor-inventory.md) · [Native PolyForm](docs/poly-form.md) · [Shared abilities and resources](examples/shared-abilities.ts)
+[Hero Lab files](docs/hero-lab-files.md) · [Pathfinder Editor inventory](docs/editor-inventory.md) · [Native PolyForm](docs/poly-form.md) · [Shared abilities and resources](examples/shared-abilities.ts)
 
 ## Write an adjustment
 
