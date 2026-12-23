@@ -1,8 +1,4 @@
-import {
-  absent, assignTag, cases, declare, eq, labelText, local, present, procedure, removeTag, self, set, state,
-  stop, stopIf, sum, tagValue, when, type Branch,
-} from "../program";
-import { bodySlots, type BodySlot } from "./catalog";
+import { occupies, program as p, type BodySlot } from "type20/pf1";
 
 export type Affinities = {
   preferred: Record<string, readonly BodySlot[]>;
@@ -12,24 +8,23 @@ export type Affinities = {
 export type Slot = { slot: BodySlot; noun: string; weight?: number };
 export type ItemProcedures = { warning: string; name: string; weight: string };
 export const ordinal = (index: number) => index+["st","nd","rd"][index-1]!;
-const equipped = (slot: BodySlot) => tagValue(self,"Hero",bodySlots[slot]);
 
 export function slotCheck(id: string,group: string,affinity: Affinities,slots: readonly Slot[]) {
   const available = new Set(slots.map(s => s.slot));
   function worn(slot: BodySlot) {
     if (!available.has(slot)) throw Error("Undefined item slot: "+slot);
-    return equipped(slot);
+    return occupies(slot);
   }
-  return procedure(id,{ offslot: "number" },({ offslot },pick) => {
-    const target = (id: string) => tagValue(pick,group,id);
+  return p.procedure(id,{ offslot: "number" },({ offslot },pick) => {
+    const target = (id: string) => p.tagValue(pick,group,id);
     const exempt = [...(affinity.universalSlots ?? []).map(worn),...(affinity.unrestricted ?? []).map(target)];
     const rows = Object.entries(affinity.preferred);
     if (!rows.length) throw Error("Expected slot affinities");
     return [
-      set(offslot,0),...(exempt.length ? [stopIf(present(sum(...exempt)))] : []),
-      cases(rows.map(([id,allowed]) => {
+      p.set(offslot,0),...(exempt.length ? [p.stopIf(p.present(p.sum(...exempt)))] : []),
+      p.cases(rows.map(([id,allowed]) => {
         if (!allowed.length) throw Error("Missing allowed slot for "+id);
-        return [present(target(id)),[when(absent(sum(...allowed.map(worn))),[set(offslot,1)])]];
+        return [p.present(target(id)),[p.when(p.absent(p.sum(...allowed.map(worn))),[p.set(offslot,1)])]];
       })),
     ];
   });
@@ -38,28 +33,27 @@ export function slotCheck(id: string,group: string,affinity: Affinities,slots: r
 export function itemProcedures(ids: ItemProcedures,items: readonly Slot[],count: number,
   warning: (positions: string,plural: boolean) => string = (positions,plural) =>
     "Warning: "+positions+(plural ? " selections are" : " selection is")+" offslot (cost increased)") {
-  if (!items.length || new Set(items.map(s => s.slot)).size !== items.length) throw Error("Expected distinct item slots");
   const ring = [
-    removeTag(self,"SpecialTab","GRWondrous"),removeTag(self,"gType","Wonder"),
-    assignTag(self,"SpecialTab","GRRing"),assignTag(self,"gType","Ring"),
+    p.removeTag(p.self,"SpecialTab","GRWondrous"),p.removeTag(p.self,"gType","Wonder"),
+    p.assignTag(p.self,"SpecialTab","GRRing"),p.assignTag(p.self,"gType","Ring"),
   ];
-  const weights = items.flatMap(({ slot,weight }): Branch[] =>
-    weight === undefined ? [] : [[present(equipped(slot)),[set(state.weight,weight)]]]);
+  const weights = items.flatMap(({ slot,weight }): p.Branch[] =>
+    weight === undefined ? [] : [[p.present(occupies(slot)),[p.set(p.state.weight,weight)]]]);
   const masks = Array.from({ length: 2**count-1 },(_,i) => 2**count-1-i);
   return {
-    warning: procedure(ids.warning,{},() => [
-      cases(masks.map(mask => {
+    warning: p.procedure(ids.warning,{},() => [
+      p.cases(masks.map(mask => {
         const affected = Array.from({ length: count },(_,i) => i+1).filter(i => mask & (1 << (i-1)));
         const names = affected.length === count && count > 1 ? "all" : affected.map(ordinal).join(" and ");
-        return [eq(state.value(),mask),[set(labelText,warning(names,affected.length > 1))]];
+        return [p.eq(p.state.value(),mask),[p.set(p.labelText,warning(names,affected.length > 1))]];
       })),
     ],"label"),
-    name: procedure(ids.name,{},() => [
-      declare(local("slot","string")),set(state.name,"Item of "),
-      cases(items.map(({ slot,noun }) => [present(equipped(slot)),[
-        set(state.name,noun+" of "),...(slot === "ring" ? ring : []),
+    name: p.procedure(ids.name,{},() => [
+      p.declare(p.local("slot","string")),p.set(p.state.name,"Item of "),
+      p.cases(items.map(({ slot,noun }) => [p.present(occupies(slot)),[
+        p.set(p.state.name,noun+" of "),...(slot === "ring" ? ring : []),
       ]]),[],true),
     ]),
-    weight: procedure(ids.weight,{},() => [weights.length ? cases(weights,[],true) : stop]),
+    weight: p.procedure(ids.weight,{},() => [weights.length ? p.cases(weights,[],true) : p.stop]),
   };
 }

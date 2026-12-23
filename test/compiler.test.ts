@@ -39,15 +39,23 @@ test("shared code, including PF1, has no Harrowing data or rule imports", () => 
   }
 });
 
-test("compiler and DSL have no game data or rule dependencies", () => {
+test("the compiler and generic DSL stay independent of game data and rules", () => {
   const files = [
     "src/dsl.ts",
     "src/cli.ts",
-    ...readdirSync("src/patterns").map((f) => "src/patterns/" + f),
-    ...readdirSync("src/compiler").map((f) => "src/compiler/" + f),
+    ...["src/patterns","src/compiler"].flatMap(dir =>
+      readdirSync(dir, { recursive: true, encoding: "utf8" })
+        .filter(f => f.endsWith(".ts")).map(f => dir + "/" + f.replaceAll("\\","/"))),
   ];
   for (const file of files) {
-    assert.doesNotMatch(readFileSync(file, "utf8"), /alignment|bonluck|AdjSpell|AdjConfer|PolyAllow|pIsOn|pDuration|BaseRace|pf1\/|\/pf1["']/i, file);
+    const source = readFileSync(file,"utf8");
+    assert.doesNotMatch(source, /alignment|bonluck|AdjSpell|AdjConfer|PolyAllow|pIsOn|pDuration|BaseRace/i, file);
+    if (file.startsWith("src/patterns/bonus-items/")) {
+      for (const [,path] of source.matchAll(/\b(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)["']([^"']+)["']/g))
+        assert.match(path!, /^(?:type20\/pf1|\.\/[\w-]+)$/, file);
+    } else {
+      assert.doesNotMatch(source, /pf1\/|\/pf1["']/i, file);
+    }
   }
   assert.doesNotMatch(
     compile(training),

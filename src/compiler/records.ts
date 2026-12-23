@@ -69,9 +69,32 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
   ];
 }
 
+type CatalogProcedure = Procedure & { shared?: string };
+
+export function sharedProcedure(definition: Procedure, description = "procedure"): CatalogProcedure {
+  return { ...definition, shared: description };
+}
+
+function compileProcedures(procedures: readonly CatalogProcedure[]) {
+  const shared = new Map<string,ReturnType<typeof compileProcedure>>();
+  return procedures.flatMap(definition => {
+    const entry = compileProcedure(definition);
+    if (definition.shared === undefined) return [entry];
+    const id = definition.id.toLowerCase();
+    const previous = shared.get(id);
+    if (!previous) {
+      shared.set(id,entry);
+      return [entry];
+    }
+    if (previous[1].scripttype !== entry[1].scripttype || previous[2] !== entry[2])
+      throw Error(`Conflicting ${definition.shared}: ${definition.id}`);
+    return [];
+  });
+}
+
 export function catalog({ name, author, records, procedures = [] }: {
   name: string; author?: string; records: readonly CatalogRecord[];
-  procedures?: readonly Procedure[];
+  procedures?: readonly CatalogProcedure[];
 }) {
   if (!records.length) throw Error("Empty catalog");
   const forms = records.map(r => {
@@ -83,7 +106,7 @@ export function catalog({ name, author, records, procedures = [] }: {
   const controls = editors.flatMap(editor => editor.controls);
   return dataFile(name, [
     ...(author ? [["fileinfo", {}, ["info_author", {}, author]] as const] : []),
-    ...procedures.map(compileProcedure), ...records.map((r,i) => thing(r,forms[i])),
+    ...compileProcedures(procedures), ...records.map((r,i) => thing(r,forms[i])),
     ...["portal", "template", "layout", "panel"].flatMap(kind => controls.filter(c => c[0] === kind)),
   ], editors.map(e => e.entity));
 }

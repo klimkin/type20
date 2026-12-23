@@ -1,0 +1,72 @@
+import { expect, test } from "bun:test";
+import { compile, companion } from "type20/herolab";
+import {
+  bindItemSlot, catalog, customMagicItem, grantSkillRanks, occupies, program as p, purchaseEditor,
+  purchaseSlot, selectionList, sharedProcedure, tag, uniqueSelections, whileEquipped,
+  type CatalogRecord, type Identity,
+} from "type20/pf1";
+
+test("a skill amulet can use the public purchase primitives without the bonus item preset", () => {
+  const identity: Identity = { id: "ioTutor", name: "Tutor's amulet" };
+  const skills = selectionList({
+    target: "skill", count: 2, initialPick: "skSwim", filter: p.without("Helper","Obsolete"),
+  });
+  const editor = purchaseEditor({
+    id: "Tutor", title: "Choose skills", template: "Tutor", panel: "Tutor's amulet",
+    defaultSlot: "isEqpNeck", excludedSlots: [],
+  },skills,{ choices: [1,2,3] });
+  const item: CatalogRecord = customMagicItem({
+    identity,editor,fields: { gCost: 500 },tags: [tag("Helper","NoIncr")],
+    programs: [
+      bindItemSlot(),
+      p.on("level",[whileEquipped([
+        p.when(p.present(occupies("neck")),skills.fields.map(skill =>
+          p.when(p.present(skill.selected),[grantSkillRanks(skill.chosen,p.state.index)]))),
+      ])]),
+      p.required(purchaseSlot,"Choose a slot"),
+      ...uniqueSelections(skills),
+    ],
+  });
+  const file = catalog({ name: "Tutor",records: [item] });
+  const xml = compile(file);
+  expect(xml).toContain('compset="Wondrous" xactspecial="2"');
+  expect(xml).toContain('field="gCost" value="500"');
+  expect(xml).toContain('group="Helper" tag="CustomItem"');
+  expect(xml).toContain('group="Helper" tag="NoIncr"');
+  expect(xml).toContain('field="usrChosen4" component="ItemSlot" defthing="isEqpNeck"');
+  expect(xml).toContain("field[usrChosen4].chosen.idstring");
+  expect(xml).toContain("tagis[Hero.EqpNeck]");
+  expect(xml).toContain('field="gInnaSkl1" component="BaseSkill" defthing="skSwim"');
+  expect(xml.match(/!Helper\.Obsolete/g)).toHaveLength(2);
+  for (const i of [1,2])
+    expect(xml).toContain(`field[gInnaSkl${i}].chosen.field[skItem].value = field[usrIndex].value`);
+  expect(xml).toContain('index="2" message="2nd skill should be different from 1st one"');
+  expect(xml).not.toContain("offslotWarn");
+  const structure = compile(companion(file)!);
+  expect(structure).toContain('id="gTutor" form="pTutor" thingbuytemplate="BuyGeneral"');
+  expect(structure).toContain('<bootstrap thing="gCustMagic"/>');
+});
+
+test("selection lists check their capacity and provide one validation per pair", () => {
+  const abilities = selectionList({ target: "ability",count: 3 });
+  expect(uniqueSelections(abilities)).toHaveLength(3);
+  expect(uniqueSelections(selectionList({ target: "skill",count: 1 }))).toHaveLength(0);
+  for (const count of [0,1.5,4])
+    expect(() => selectionList({ target: "ability",count })).toThrow("one to three");
+  expect(() => tag("Invalid group","OK")).toThrow();
+  expect(() => tag("Helper","invalid tag")).toThrow("Invalid tag");
+});
+
+test("catalogs share matching procedures locally and reject incompatible bodies or contexts", () => {
+  const note = (value: string, context: p.Procedure["context"] = "pick") =>
+    p.procedure("tutNote",{},() => [p.debug(value)],context).definition;
+  const build = (...procedures: p.Procedure[]) => compile(catalog({
+    name: "Tutoring",records: [{ identity: { id: "aTutor",name: "Tutor" },component: "Ability" }],procedures,
+  }));
+  const first = sharedProcedure(note("one"));
+  expect(build(first,sharedProcedure(note("one")))).toBe(build(note("one")));
+  expect(() => build(first,sharedProcedure(note("two")))).toThrow("Conflicting procedure: tutNote");
+  expect(() => build(first,sharedProcedure(note("one","label")))).toThrow("Conflicting procedure: tutNote");
+  expect(() => build(first,note("one"))).toThrow("Duplicate procedure");
+  expect(build(sharedProcedure(note("two")))).toContain('debug "two"');
+});

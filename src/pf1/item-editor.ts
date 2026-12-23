@@ -1,38 +1,58 @@
 import {
-  absent, format, labelText, matchAll, set, state, without,
-  type Control, type Effect, type Form, type Row, type Selection, type Test, type Visibility,
+  absent, distinct, format, labelText, matchAll, repeat, set, state, textField, without,
+  type Control, type Effect, type Filter, type Form, type Row, type Test, type Visibility,
 } from "../program";
-import { ordinal } from "./item-policy";
+import { magicItemPurchase, purchaseSlot } from "./items";
 
 export type PurchaseForm = {
   id: string; title: string; template: string; panel: string;
   defaultSlot: string; excludedSlots: readonly string[]; width?: number;
 };
-export type RankFields = { fields: Selection[]; disabled: Test; locked: Test[] };
-export type PickList = {
-  fields: Selection[]; layout?: "attributes" | "list"; prefix?: string; label: string; component: string; initial?: string;
-  choices?: readonly number[]; ranks?: RankFields;
-};
+type SelectionSpec = {
+  count?: number; controlPrefix?: string; initialPick?: string; filter?: Filter;
+} & ({ target: "ability" | "skill" } | { target: "custom"; component: string; label: string });
 
 const caption = (id: string,label: string) => ({ id,text: "Select "+label+":",showInvalid: true });
-function pickers(list: PickList,prefix: string): Control[] {
-  return list.fields.map((bind,i) => {
+const ordinal = (n: number) => n+["st","nd","rd"][n-1]!;
+
+export function selectionList(spec: SelectionSpec) {
+  const count = spec.count ?? 3;
+  if (!Number.isSafeInteger(count) || count < 1 || count > 3) throw Error("Expected one to three item picks");
+  const ability = spec.target === "ability";
+  const label = spec.target === "custom" ? spec.label : spec.target;
+  const component = spec.target === "custom" ? spec.component : ability ? "BaseAttr" : "BaseSkill";
+  const prefix = spec.controlPrefix ?? label;
+  const fields = repeat(count,spec.target === "skill" ? state.skill : state.choice);
+  const controls = fields.map((bind,i): Control => {
     const n = i+1,suffix = i ? n : "";
-    const ability = list.layout === "attributes";
+    const attributeId = ability && !spec.controlPrefix;
     return {
-      id: ability ? "chAbility"+suffix : prefix+n,kind: "picker",bind,component: list.component,
-      caption: caption(ability ? "chAbi"+suffix+"Nam" : prefix+"Nam"+n,ordinal(n)+" "+list.label),
-      ...(i === 0 && list.initial && { initial: list.initial }),
+      id: attributeId ? "chAbility"+suffix : prefix+n,kind: "picker",bind,component,
+      caption: caption(attributeId ? "chAbi"+suffix+"Nam" : prefix+"Nam"+n,ordinal(n)+" "+label),
+      ...(i === 0 && spec.initialPick && { initial: spec.initialPick }),
+      ...(spec.filter && { filter: spec.filter }),
     };
   });
+  return { fields,controls,label,ability };
 }
 
-export function purchaseForm(spec: PurchaseForm,list: PickList,slot: Selection,warning: Effect): Form {
-  const { choices,ranks } = list;
-  const ability = list.layout === "attributes";
-  const targets = pickers(list,list.prefix ?? list.label);
+export type SelectionList = ReturnType<typeof selectionList>;
+
+export function uniqueSelections({ fields,label,ability }: SelectionList, start?: number) {
+  return distinct(fields,pick => textField(ability ? "aAbbr" : "name",pick),
+    (a,b) => `${ordinal(b+1)} ${label} should be different from ${ordinal(a+1)} one`,
+    { sequential: ability,reverseFirst: !ability,...(start !== undefined && { start }) });
+}
+
+export function purchaseEditor(spec: PurchaseForm, list: SelectionList, options: {
+  choices?: readonly number[];
+  extra?: { list: SelectionList; disabled: Test; locked: readonly Test[] };
+  warning?: Effect;
+} = {}): Form {
+  const { choices,extra,warning } = options;
+  const { ability,controls: targets,fields } = list;
   const location: Control = {
-    id: "chSlot",kind: "picker",bind: slot,component: "ItemSlot",initial: spec.defaultSlot,
+    id: "chSlot",kind: "picker",bind: purchaseSlot,component: "ItemSlot",initial: spec.defaultSlot,
     caption: caption("chSlotNam","item slot"),
     ...(spec.excludedSlots.length && { filter: matchAll(...spec.excludedSlots.map(id => without("thingid",id))) }),
   };
@@ -40,30 +60,31 @@ export function purchaseForm(spec: PurchaseForm,list: PickList,slot: Selection,w
     id: "chBonus",bind: state.index,caption: { id: "chBonusNam",text: "Select bonus:",left: -20 },
     ...(choices ? { kind: "menu",choices: choices.map(value => ({ display: "+"+value,value })) } : { kind: "counter" }),
   };
-  const skills = ranks ? pickers({ fields: ranks.fields,label: "skill",component: "BaseSkill" },"intSkill") : [];
+  const skills = extra?.list.controls ?? [];
+  if (extra && skills.length !== extra.locked.length) throw Error("Expected one lock per extra selection");
   const name: Control = { id: "name",kind: "label",body: [set(labelText,format("Item name: ",state.name))] };
-  const warn: Control = { id: "offslotWarn",kind: "label",warning: true,body: [warning] };
+  const warn: Control = { id: "offslotWarn",kind: "label",warning: true,body: warning ? [warning] : [] };
   const below = (ref: Control,offset: number,controls: Control[],width?: number): Row => ({
     controls,top: { relativeTo: ref.id,edge: "top",offset },left: { relativeTo: ref.id,edge: "left" },
     ...(width && { width }),
   });
   const visibility: Visibility[] = [
-    { hide: [warn],when: absent(state.value()) },
-    ...targets.slice(1).map((c,i) => ({ hide: [c],when: absent(list.fields[i]!.selected) })),
+    ...(warning ? [{ hide: [warn],when: absent(state.value()) }] : []),
+    ...targets.slice(1).map((c,i) => ({ hide: [c],when: absent(fields[i]!.selected) })),
   ];
-  if (ranks) visibility.push({ hide: skills,when: ranks.disabled },
-    ...skills.map((c,i) => ({ hide: [c],when: ranks.locked[i]! })).reverse());
+  if (extra) visibility.push({ hide: skills,when: extra.disabled },
+    ...skills.map((c,i) => ({ hide: [c],when: extra.locked[i]! })).reverse());
   return {
-    ...spec,width: spec.width ?? 430,height: ranks ? 220 : 170,
-    purchase: { template: "BuyGeneral",bootstrap: "gCustMagic" },
-    order: [...(ability ? [location,...targets] : [...targets,location]),amount,...skills,name,warn],
+    ...spec,width: spec.width ?? 430,height: extra ? 220 : 170,purchase: magicItemPurchase(),
+    order: [...(ability ? [location,...targets] : [...targets,location]),amount,...skills,name,...(warning ? [warn] : [])],
     rows: [
       { controls: targets,width: ability ? 115 : 110,top: 50,left: 20,equalWidth: ability },
       below(targets[0]!,50,[location],110),
       { controls: [amount],width: choices ? 40 : 60,top: { relativeTo: location.id,edge: "top" },
         left: { relativeTo: location.id,edge: "right",offset: 60 } },
-      ...(ranks ? [below(location,50,skills,110)] : []),
-      below(skills[0] ?? location,30,[warn]),below(warn,25,[name]),
+      ...(extra ? [below(location,50,skills,110)] : []),
+      ...(warning ? [below(skills[0] ?? location,30,[warn]),below(warn,25,[name])]
+        : [below(skills[0] ?? location,30,[name])]),
     ],
     visibility,
   };

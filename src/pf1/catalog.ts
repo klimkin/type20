@@ -1,11 +1,11 @@
-import { catalog as compileCatalog, type CatalogRecord, type Identity, tag } from "../compiler/records";
+import { type CatalogRecord, type Identity, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
-  absent, stopIf, type Bonus, type Effect, type Procedure } from "../program";
+  absent, stopIf, type Bonus, type Effect } from "../program";
 import type { Action, NativeRecord } from "../adjustment";
 import { recordEffects, type Toggle } from "./record-effects";
 import type { Alignment } from "./alignment";
 
-export type { Publication } from "../compiler/records";
+export { catalog, tag, sharedProcedure, type CatalogRecord, type Identity, type Publication } from "../compiler/records";
 export type EquippedEffect =
   | { skill: NativeRecord<"skill">; bonus: Bonus; amount: number }
   | { channel: "positive" | "negative"; extraDice: number }
@@ -25,12 +25,6 @@ function equippedEffects(effects: readonly EquippedEffect[]) {
     ...(early.length ? [on("equipment",[whileEquipped(early)])] : []),
     ...(late.length ? [on("abilities",[whileEquipped(late)])] : []),
   ];
-}
-
-export function catalog({ name, author, records, procedures = [] }: {
-  name: string; author?: string; records: readonly CatalogRecord[]; procedures?: readonly Procedure[];
-}) {
-  return compileCatalog({ name, ...(author && { author }), records, procedures });
 }
 
 export const bodySlots = {

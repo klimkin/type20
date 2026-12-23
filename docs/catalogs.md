@@ -86,6 +86,40 @@ The [program tests](../test/program.test.ts) include a two-choice item with line
 
 The builders cover the patterns exercised here. A deity accepts the verified LE and CE aliases or an explicit native alignment tag ID. A creature size accepts `"medium"` or a native size tag such as `{ id: "Medium0" }`. Type20 checks the format of references used in scripts. Hero Lab resolves records from installed data.
 
+### Custom magic items
+
+The [bonus item pattern](../src/patterns/bonus-items/index.ts) uses the public
+`type20/pf1` API. Use the same primitives to build a different type of item.
+For example, these selections drive the editor and validation for a skill amulet.
+
+```ts
+import { program as p, purchaseEditor, purchaseSlot, selectionList, uniqueSelections } from "type20/pf1";
+
+const skills = selectionList({ target: "skill", count: 2, initialPick: "skSwim" });
+const editor = purchaseEditor({
+  id: "Tutor", title: "Choose skills", template: "Tutor", panel: "Tutor's amulet",
+  defaultSlot: "isEqpNeck", excludedSlots: [],
+}, skills, { choices: [1, 2, 3] });
+const checks = [p.required(purchaseSlot, "Choose a slot"), ...uniqueSelections(skills)];
+```
+
+`selectionList` binds one to three ability, skill or custom pickers. A shared
+`filter` applies to all pickers. `uniqueSelections` checks each pair and lets the
+compiler assign validation indexes. Use its optional start index only to preserve
+existing script IDs.
+
+Pass the editor and programs to `customMagicItem` for the standard magic item
+tags and purchase entity. Include `bindItemSlot()` to apply the fourth saved choice
+as an equipment slot. `p.present(occupies("neck"))` checks that slot. Use
+`whileEquipped` to gate effects such as `grantSkillRanks(skill.chosen, amount)`.
+The [amulet test](../test/custom-items.test.ts) shows the complete composition.
+
+For other record types, use `Identity`, `CatalogRecord` and `tag()` with `catalog()`.
+Within one catalog, wrap each reusable procedure definition in
+`sharedProcedure(procedure.definition)`. The compiler emits one definition per
+ID and rejects different script bodies or contexts for a shared ID. Ordinary
+procedures still require distinct IDs.
+
 ### Custom item editors
 
 `bonusItems` groups editors that share slot names, weights, ring handling and warning text. Each editor specifies its target, bonus choices or range, pricing, caster level, naming and preferred slots. Using the same check procedure ID with the same slot policy shares the procedure. Conflicting policies fail the build.
