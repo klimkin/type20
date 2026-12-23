@@ -9,7 +9,7 @@ The numbered trials have been retired. If upgrading another installation, remove
 ## Start a reading
 
 1. Choose the recipient’s alignment on **Background**, then add **Harrowing** under **Adjust → Spell Adjustments**. Hero Lab draws nine distinct cards from a 54-card deck. For True Neutral, open the wrench and select **LG**, **LE**, **CG** or **CE** as the opposite to start the draw.
-2. Use the checkbox on **Adjust** to switch the spell on or off. **Harrowing (6/8)** means six of eight one-use bonuses remain. When those run out, the title shows any remaining penalties. **Duration** is free for your notes.
+2. Use the checkbox on **Adjust** to switch the spell on or off. **Harrowing (6/8)** means six of eight one-use bonuses remain. When those run out, the title shows **Harrowing (0/8) - Ended** and the penalties stop. **Duration** is free for your notes.
 3. Open the **wrench** to see the reading. Each bonus shows remaining uses divided by the original count. **Reflex +1** with **2 / 2** gives two separate rolls at +1. **Reflex +2** with **1 / 1** gives one roll at +2. Each permanent effect shows its combined modifier once.
 
 ## Enter a paper reading
@@ -40,7 +40,8 @@ Matching alignment gives +2 luck, the opposite gives a permanent −1, and other
 ## Pause, end or replace the reading
 
 - **Pause** by unchecking Harrowing on Adjust. This suspends every effect. Rechecking restores the reading, including any active roll, without spending or refilling a use.
-- **Spending the last bonus leaves permanent penalties in place.** For example, Reflex −1 and Crown −1 still give −2 to Reflex. Switch Harrowing off to stop them. Remove the adjustment when the spell ends.
+- **Spending the last bonus ends the penalties.** Harrowing stays switched on and the wrench shows them in gray. If you restore a use under **Edit effects**, they apply again. Remove the adjustment when you no longer need the reading.
+- **A reading with only penalties never ends by itself.** It has no bonus to spend. A nine-card draw has at most six penalties, so this can only come from counts you enter. Switch Harrowing off to stop them.
 - **Reroll** in the wrench starts another reading. Confirm to replace all nine results, including manual edits, and reset active and spent uses. Cancelling preserves everything. The spell switch and Duration note stay as they were. If the button is missing, set an alignment on Background and choose an opposite for True Neutral. Once a reading exists, changing the selection only affects the next draw.
 
 ## Upgrading

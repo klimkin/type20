@@ -9,6 +9,7 @@ import { groupDraw } from "./group-draw";
 import { apply } from "./pool-apply";
 import { drawPlan,guard } from "../patterns/draw";
 import type { Thing } from "../compiler/document";
+import { expiry } from "./pool-expiry";
 import type { PoolPlan } from "./pool-plan";
 import { prepare,activation } from "./pool-lifecycle";
 import { state as fields } from "./state";
@@ -75,6 +76,7 @@ function display(plan: PoolPlan) {
   const total = local("total"),left = local("nleft"),lasting = local("nperm"),warn = local("warn","string");
   const count = (i: number) => parens(state.counts.at(i));
   const title = fields.name;
+  const expires = plan.endWhen === "allConsumed" ? expiry(plan) : undefined;
   return [
     ...[uses,spent,remain,granted,total,left,lasting,warn].map(declare),
     ...choiceDisplay(plan),set(title,name+" - Set up"),set(hint,plan.hints?.missing ?? plan.prompt),
@@ -88,8 +90,9 @@ function display(plan: PoolPlan) {
     ]),
     ...ongoing.map(p => increase(lasting,count(p.index))),
     set(total,sum(granted,lasting)),set(title,format(name+" (",left,"/",granted,")")),
-    ...(plan.endWhen === "manual" && ongoing.length ? [
-      when(absent(left),[cases([
+    ...(expires ? [...expires.effects,when(present(expires.ended),[set(title,format(name+" (",left,"/",granted,") - Ended"))])] : []),
+    ...(ongoing.length ? [
+      when(plan.endWhen === "manual" ? absent(left) : absent(granted),[cases([
         [eq(lasting,1),[set(title,name+(penalties ? " (1 penalty)" : " (1 effect)"))]],
         [gt(lasting,1),[set(title,format(name+" (",lasting,penalties ? " penalties)" : " effects)"))]],
       ])]),

@@ -34,7 +34,7 @@ export default spellAdjustment({
       "Set alignment on Background for a nine-card draw, or enter all nine results in the wrench.",
       "For true neutral, choose an opposite before drawing. Reroll replaces the reading.",
       "Only one bonus applies per roll. Gray entries have no uses left or the spell is paused.",
-      "Penalties stack until you switch Harrowing off. Spending the last bonus leaves them in place.",
+      "Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on.",
       "Crown affects attacks, the three saves, skills and initiative on the sheet.",
       "Apply other d20 checks manually. Remove after fulfillment or one day per caster level.",
     ].join(" "),
@@ -43,5 +43,5 @@ export default spellAdjustment({
     target,
     effect: effectFor(alignment),
   })),
-  endWhen: "manual",
+  endWhen: "allConsumed",
 });

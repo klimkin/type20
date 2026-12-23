@@ -1,4 +1,5 @@
 import { renderEditor } from "./owner-form";
+import { expiry } from "./pool-expiry";
 import type { PoolPlan } from "./pool-plan";
 import { standardTracker,type TrackerView } from "../patterns/pool-form";
 import {
@@ -18,6 +19,7 @@ function caption(plan: PoolPlan,pool: Pool) {
   const { state } = plan;
   const amount = local("amount"),spent = local("spent"),remain = local("remain");
   const style = local("style","string"),mark = local("mark","string");
+  const expires = plan.endWhen === "allConsumed" ? expiry(plan) : undefined;
   const magnitude = mod.operation === "program" ? amount : mod.operation === "maximum" ? Math.abs(mod.delta) : multiply(amount,Math.abs(mod.delta));
   return label("row"+index,[
     ...[amount,spent,remain,style,mark].map(declare),
@@ -25,6 +27,7 @@ function caption(plan: PoolPlan,pool: Pool) {
     set(amount,parens(state.counts.at(index))),set(labelText,format(name+"    ",amount)),
     ...(plan.poolView === "effects" ? [stopIf(present(fields.adjustment))] : []),
     when(absent(numberField("pIsOn")),[set(style,dim)]),
+    ...(!consumable && expires ? [...expires.effects,when(present(expires.ended),[set(style,dim)])] : []),
     ...(consumable ? [
       set(spent,state.spent.at(slot)),set(remain,subtract(amount,spent)),
       cases([

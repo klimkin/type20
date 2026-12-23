@@ -131,8 +131,9 @@ and modifiers into pools, so the player sees **Reflex +1 with 2/2 uses**.
 Each use gives +1 on a separate roll.
 
 Persistent penalties stack. A Reflex −1 and a Crown −1 together reduce
-Reflex by 2. Harrowing uses `endWhen: "manual"`, so spending the last bonus
-leaves both penalties in place.
+Reflex by 2. Harrowing uses `endWhen: "allConsumed"`, so both penalties stop
+when the last bonus is spent. The adjustment stays on, and restoring a use
+brings the penalties back.
 
 Switching Harrowing off pauses the reading. Switching it back on restores
 the same uses. A confirmed reroll replaces the reading and resets spending.
@@ -165,7 +166,9 @@ charge when unchecked, allows one active pool and pauses on disable.
 Use `disabled: "release"` to clear active selections on disable.
 `canActivate` supplies extra conditions for a new activation.
 With `endWhen: "allConsumed"`, an effect ends once no individual pool can pay
-the cost and the last paid activation has finished.
+the cost and the last paid activation has finished. This is worked out from the
+saved counts each time, so the adjustment stays on and restored uses bring its
+lasting effects back. A reading that has no uses at all does not end.
 
 [Watch reserve](../examples/reserve.ts) counts twelve uses with a versioned
 base-36 counter. [Watch shift](../examples/watch-editor.ts) reuses the rule

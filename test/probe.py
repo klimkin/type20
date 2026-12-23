@@ -770,21 +770,33 @@ for key, expected in [(attack, [1, 0, 0, 0, 0, 0]), (reflex, [0, 2, 0, 0, 0, 0])
     assert run(f) == (pen, expected)
     assert run(f, existing=3) == (pen, [3] * 6)
     f[key]["abilActive"] = 0
-    assert run(f) == (pen, zero)
+    assert run(f) == (zero if key == crown else pen, zero)
     assert not f[key]["shown"]
     f[key]["abilActive"] = 1
     run(f)
     assert not f[key]["abilActive"]
 assert f[cells[0]]["caption"].endswith("0 / 2") and "{text " in f[cells[0]]["caption"]
-assert f["livename"] == "Harrowing (5 penalties)" and f[cells[2]]["caption"].endswith("-1")
-f["pIsOn"] = 0
-assert run(f) == (zero, zero)
-assert f["livename"] == "Harrowing (5 penalties)"
-f["pIsOn"] = 1
-assert run(f, loading=True) == (pen, zero)
-assert f["livename"] == "Harrowing (5 penalties)"
+# The last use ends the penalties while the adjustment stays on.
+spent_out = f["Notes"]
+for on in (1, 0, 1):
+    f["pIsOn"] = on
+    assert run(f, loading=on) == (zero, zero)
+    assert f["pIsOn"] == on and f["Notes"] == spent_out
+    assert f["livename"] == "Harrowing (0/4) - Ended"
+    assert f[cells[2]]["caption"].endswith("-1") and "{text " in f[cells[2]]["caption"]
 assert not any(f[key]["shown"] for key in actions)
 assert f["pDuration"] == ""
+
+# Restoring a use brings them back, and removing it ends them again.
+press_button(f, "inc0")
+assert run(f) == (pen, zero) and "Remove 1" in f["abText2"]
+press_button(f, "dec0")
+assert run(f) == (zero, zero) and f["Notes"] == spent_out
+restored = json.loads(json.dumps(f))
+restored["Notes"] = spent_out[:32] + "1" + spent_out[33:]
+assert run(restored, loading=True) == (pen, zero)
+assert restored["livename"] == "Harrowing (1/4)" and restored[attack]["shown"]
+assert "{text " not in restored[cells[2]]["caption"]
 
 # Reroll preserves the duration and the adjustment checkbox.
 f.update(pDuration="8 days", pIsOn=0)
@@ -823,12 +835,23 @@ for _ in range(8):
 f["pAdjust"] = 0
 assert run(f, None) == ([-1,0,0,0,0,0], zero)
 assert f[attack]["shown"] and f["livename"] == "Harrowing (8/8)"
-for _ in range(8):
+for used in range(1, 9):
     f[attack]["abilActive"] = 1
-    run(f, None)
+    assert run(f, None) == ([-1,0,0,0,0,0], [1,0,0,0,0,0])
     f[attack]["abilActive"] = 0
-    assert run(f, None) == ([-1,0,0,0,0,0], zero)
-assert f["livename"] == "Harrowing (1 penalty)"
+    assert run(f, None) == ([-1 if used < 8 else 0,0,0,0,0,0], zero)
+assert f["livename"] == "Harrowing (0/8) - Ended"
+
+# Without any bonus there is nothing to spend, so the penalties last until the spell is switched off.
+f = fresh()
+run(f, None)
+for button in ("inc2", "inc5", "inc8", "inc11", "inc14", "inc17", "inc2", "inc2", "inc2"):
+    press_button(f, button)
+f["pAdjust"] = 0
+assert run(f, None) == ([-5,-2,-2,-2,-2,-1], zero)
+assert f["livename"] == "Harrowing (9 penalties)"
+f["pIsOn"] = 0
+assert run(f, None) == (zero, zero)
 
 # Legacy saved flags and edits that invalidate or remove the active pool.
 f = fresh("XAPRPPRPP" + "A1A1A-R2R-F-C2C-S-")

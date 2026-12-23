@@ -34,7 +34,11 @@ test("the CLI builds both pooled documents and the original row layout remains b
 
 test("the saved P1 reading and editor retain the pre-refactor scripts and bindings", () => {
   const digest = (xml: string) => Bun.SHA256.hash(xml.split("\n").map(line => line.trim()).filter(Boolean).join("\n"),"hex");
-  expect(digest(compile(harrowing))).toBe("cbe7063f2ada53fc3c07f9218f71e183e4076b7bae3134d76e18bf53e7a6ac6d");
+  const manual = { ...harrowing,endWhen: "manual" as const,source: { ...harrowing.source,
+    help: harrowing.source.help!.replace("Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on.",
+      "Penalties stack until you switch Harrowing off. Spending the last bonus leaves them in place.") } };
+  expect(digest(compile(manual))).toBe("cbe7063f2ada53fc3c07f9218f71e183e4076b7bae3134d76e18bf53e7a6ac6d");
+  expect(compile(harrowing)).toContain('text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
   expect(digest(compile(companion(harrowing)!))).toBe("595b0384b838bb0465d9180bac3a4b74eabcb1685554a3a8deb7b496005bc923");
 });
 
