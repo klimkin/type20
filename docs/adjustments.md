@@ -226,6 +226,5 @@ during and after activation.
 | Low-Light Vision | Toggle it on a human and check the senses line with all forms disabled. |
 | Knowledge Skill Bonus | Compare a Knowledge skill with a non-Knowledge skill. |
 | Rapid Shot Preview | Check the attack sequence on a ranged weapon with the feat. The preview disappears while the feat is active. |
-| Favored Enemy | Enter an enemy in Source. Activate on In-Play and confirm changing the counter changes the bonuses. |
 | Type20 Beast Shape I | Choose Cat, Leopard. Check bite and claws, then disable and confirm restoration. |
 | Type20 Beast Shape II–IV | Compare Leopard's grab at II and rake at III. Check Ankheg at IV. |

@@ -5,7 +5,8 @@ import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multip
 import examples, { keenWeapon, slashing, weaponAdjustment } from "../examples/adjustments";
 import training from "../examples/training";
 import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
-import { study, volley, elemental, ranger, nightSight } from "../examples/adjustments";
+import { study, volley, elemental, nightSight } from "../examples/adjustments";
+import { duel } from "./fixtures/adjustments";
 import { feats, switchedOff } from "type20/pf1";
 import { activation, initiativeBonus, resource } from "type20/pf1";
 import { floorDivide, join, signed, situational, text, title } from "type20/pf1";
@@ -28,16 +29,20 @@ test("selected equipment and class DCs use independent guarded schedules", () =>
 test("conditional grants share the parent toggle and bind activation inputs locally", () => {
   expect(compile(nightSight)).toContain('<bootstrap thing="raLowLight">');
   expect(compile(nightSight)).toContain("fieldval:pIsOn <> 0");
-  const xml = compile(ranger);
+  const xml = compile(duel);
   expect(xml).toContain('field="actUserMin" value="2"');
   expect(xml).toContain('field="actUserMax" value="8"');
   expect(xml).toContain("root.field[pSource].text");
   expect(xml).toContain("hero.child[Attack].field[Bonus].value += field[actUser].value");
   expect(xml).toContain('phase="PreAttr"');
-  const shared = compile([ranger, { ...ranger, id: "pOther" }]);
-  expect(shared.match(/<thing id="aT20Enemy"/g)).toHaveLength(1);
-  expect(shared.match(/<bootstrap thing="aT20Enemy"/g)).toHaveLength(2);
-  expect(() => compile([ranger, ranger])).toThrow("Duplicate thing");
+  const shared = compile([duel, { ...duel, id: "pOther" }]);
+  expect(shared.match(/<thing id="aDuel"/g)).toHaveLength(1);
+  expect(shared.match(/<bootstrap thing="aDuel"/g)).toHaveLength(2);
+  expect(() => compile([duel, duel])).toThrow("Duplicate thing");
+});
+
+test("the examples leave favored enemies to Hero Lab's own adjustment", () => {
+  expect(compile(examples)).not.toMatch(/T20Enemy|Favored Enemy/);
 });
 
 test("another ability can use an Adjust counter alongside a native daily resource", () => {
@@ -57,7 +62,7 @@ test("another ability can use an Adjust counter alongside a native daily resourc
 
 test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", async () => {
   const path = "dist/Type20-adjustments.user";
-  await Bun.write(path, compile(examples));
+  await Bun.write(path, compile([...examples, duel]));
   await Bun.$`python3 test/probe.py --adjustments ${path}`;
 });
 

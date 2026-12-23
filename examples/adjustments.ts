@@ -3,7 +3,7 @@ import {
   adjustAbilityDC, add, adjustment, choose, counter, damageType, hero, keen, weaponBonus,
   above, forEach, knowledge, skillBonus, when, where,
   annotate, attackCount, extraDamage, feats, join, minus, nameOf, rangedAttack, sequence, switchedOff, text, title,
-  activation, attackBonus, boostSkills, categories, damageBonus, senses, signed,
+  categories, senses, signed,
 } from "type20/pf1";
 
 const weapon = choose(hero.weapons);
@@ -59,25 +59,10 @@ export const volley = adjustment({
     annotate(weapon, join(" [RS ", signed(first), "/", sequence(first, attackCount(weapon), -5), "H]"))))],
 });
 
-const enemy = text("Enemy");
-const bonus = counter({ min: 2, max: 8 });
-export const ranger = adjustment({
-  id: "pT20Enemy", name: "Favored Enemy", placement: "conferred",
-  help: "Enter the enemy in Source. Activate only against that enemy and set the bonus on In-Play.",
-  inputs: [enemy],
-  grants: [activation({
-    id: "aT20Enemy", name: "Favored Enemy", amount: bonus,
-    effects: [
-      add(attackBonus, bonus), add(damageBonus, bonus),
-      ...boostSkills(bonus, "bluff", "knowledge", "perception", "senseMotive", "survival"),
-      title(join("Against ", enemy, " ", signed(bonus))),
-    ],
-  })],
-});
 
 export const nightSight = adjustment({
   id: "pT20Night", name: "Low-Light Vision", category: categories.race,
   grants: [senses.lowLight],
 });
 
-export default [weaponAdjustment, classDC, keenWeapon, slashing, study, elemental, volley, ranger, nightSight];
+export default [weaponAdjustment, classDC, keenWeapon, slashing, study, elemental, volley, nightSight];
