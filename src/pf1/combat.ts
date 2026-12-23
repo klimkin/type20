@@ -1,7 +1,7 @@
 import { grantStages } from "./timing";
 import {
   absent, assignTag, attributeBonus, child, collectTags, concentrate, declare, divide, each, extraDamage,
-  fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, local,
+  fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, limit, local,
   lt, matchAll, matchAny, modify, numberField, on, present, removeTag, selection, set, signed,
   situational, stopIf, subtract, sum, tableText, tagged, tagCount, tagValue, textField, validate, when, without,
   type Effects, type Numeric, type Program,
@@ -76,7 +76,9 @@ export const replaceBaseAttack = (level: Numeric) =>
   subtract(level,numberField("tManSize",child("Maneuver")),numberField("tAtkBase",child("Attack")));
 
 export function casterWeapon(id: string,weapon: string,maneuvers: readonly string[],prefix: string,
-  calculate: (level: Numeric) => Numeric = replaceBaseAttack) {
+  calculate: (level: Numeric) => Numeric = replaceBaseAttack,maxProjectiles?: number) {
+  if (maxProjectiles !== undefined && (!Number.isSafeInteger(maxProjectiles) || maxProjectiles < 1))
+    throw Error("Invalid projectile limit");
   const attribute = selection("pChosen"), source = selection("pChosen2");
   const useWeapon = concentrate(child(weapon));
   const level = local("cl"), modifier = local("modifier");
@@ -85,7 +87,7 @@ export function casterWeapon(id: string,weapon: string,maneuvers: readonly strin
       inactive,declare(level),set(level,adjustment),
       when(present(attribute.selected),[collectTags(attribute.chosen,"RanAttOver"),collectTags(attribute.chosen,"CMBOver")]),
       useWeapon,giveTags(focus,"RanAttOver"),set(numberField("wSizeMod",focus),0),
-      extraDamage(focus,format(" x ",level),""),
+      extraDamage(focus,format(" x ",maxProjectiles === undefined ? level : limit("minimum",level,maxProjectiles)),""),
       ...maneuvers.map(m => assignTag(child(m),"DescInfo",id)),
       declare(modifier),set(modifier,calculate(level)),
       forEachPick("ManType",[

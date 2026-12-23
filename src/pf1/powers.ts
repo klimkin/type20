@@ -97,11 +97,11 @@ export function thrownAttack(spec: Identity & {
 
 export function casterLevelManeuvers(spec: Identity & {
   attack: ReturnType<typeof thrownAttack>; maneuvers: readonly string[]; prefix: string;
-  calculate?: Parameters<typeof casterWeapon>[4];
+  calculate?: Parameters<typeof casterWeapon>[4]; maxProjectiles?: number;
 }): CatalogRecord {
   return {
     identity: spec, component: "InPlay", fields: { pUsePicks: 1, pUsePicks2: 1 },
     tags: [tag("Helper","AdjSpell"), tag("OthAdjCat","Spell"), tag("Adjust2nd","YourWep"), tag("Adjustment","Attribute")],
-    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers, spec.prefix, spec.calculate),
+    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers, spec.prefix, spec.calculate, spec.maxProjectiles),
   };
 }

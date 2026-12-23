@@ -113,3 +113,4 @@ test("a spell attack can target one maneuver and check off-hand occupancy indepe
   expect(xml).not.toContain("wIsDouble");
   expect(xml).not.toContain("manGrapple");
 });
+
