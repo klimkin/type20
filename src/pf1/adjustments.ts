@@ -27,6 +27,28 @@ export const attackBonus = fixed("attack", "Attack", "Bonus", "checks");
 export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
 export const initiativeBonus = fixed("initiative", "Initiative", "Bonus", "checks");
 
+const saves = { all: "svAll", fortitude: "svFort", reflex: "svRef", will: "svWill" };
+export const savingThrowBonus = (save: keyof typeof saves): Stat => fixed("save", saves[save], "Bonus", "checks");
+export const armorClassBonus = fixed("armorClass", "ArmorClass", "Bonus", "checks");
+
+// Hero Lab keeps the highest bonus of each type.
+const bonusFields = {
+  alchemical: "BonAlch", circumstance: "ModCirc", competence: "BonComp", enhancement: "BonEnhance", insight: "BonInsight",
+  luck: "BonLuck", morale: "BonMorale", profane: "BonProfane", sacred: "BonSacred", trait: "BonTrait",
+};
+export type BonusType = keyof typeof bonusFields | "resistance" | "deflection";
+const onlyOn = { resistance: ["save", "svResist"], deflection: ["armorClass", "tACDeflect"] } as const;
+export function addTyped(type: BonusType, { target, field, step }: Stat, amount: Amount): Action {
+  const kind = target.kind === "choice" || target.kind === "member" ? target.from.type : target.type;
+  if (type === "resistance" || type === "deflection") {
+    const [expected, native] = onlyOn[type];
+    if (kind !== expected) throw Error(`A ${type} bonus does not apply to ${kind}`);
+    return { kind: "bonus", target, field: native, step, amount };
+  }
+  if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
+  return { kind: "bonus", target, field: bonusFields[type], step, amount };
+}
+
 const skills = {
   bluff: "skBluff", knowledge: "AllKnow", perception: records.perception.id, senseMotive: "skSenseMot", survival: records.survival.id,
 };

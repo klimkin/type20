@@ -44,6 +44,8 @@ const schools = {
   transmutation: tag("iSchool", "Transmutat", "Transmutation", "Trans"),
   necromancy: tag("iSchool", "Necromancy", "Necromancy", "Necro"),
   enchantment: tag("iSchool", "Enchant", "Enchantment", "Ench"),
+  abjuration: tag("iSchool", "Abjur"), conjuration: tag("iSchool", "Conjur"), divination: tag("iSchool", "Divination"),
+  evocation: tag("iSchool", "Evocation"), illusion: tag("iSchool", "Illusion"), universal: tag("iSchool", "Universal"),
 } as const;
 
 export function wondrousItem(spec: Identity & {

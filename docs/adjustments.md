@@ -203,6 +203,20 @@ one use changed just one tracker to 1/3. Scout also added +1 Perception.
 If separate files need the same record, define it in one and reference its
 ID in the others. An activation using parent fields requires a compatible parent.
 
+## Add a typed bonus
+
+`add` always stacks. `addTyped` hands the bonus to Hero Lab, which keeps the highest
+of each type:
+
+```ts
+effects: [
+  addTyped("sacred", savingThrowBonus("all"), 2),
+  addTyped("deflection", armorClassBonus, 1),
+]
+```
+
+Resistance applies only to saving throws and deflection only to Armor Class.
+
 ## Put effects on a feat or an item
 
 `feat` and `wondrousItem` accept the same `effects` as an adjustment. A feat checks
