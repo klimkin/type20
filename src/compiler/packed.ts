@@ -1,11 +1,12 @@
+import { counterCodec,decimal } from "./counter";
+import { mid } from "./collections";
 import { expr, read, type Numeric, type Text, type Expr } from "./expressions";
 import { effect, set, type Effect } from "./effects";
 import { stepper } from "./editor";
 import { state, type Saved } from "./state";
 
 type Segment = { count: number; initial: string; alphabet: string; numeric: boolean };
-export const digits = (count = 1,initial = 0) =>
-  ({ count,initial: String(initial),alphabet: "0123456789",numeric: true } as const);
+export const digits = decimal.segment;
 export const flags = (alphabet: string,count = 1,initial = alphabet.charAt(0)) =>
   ({ count,initial,alphabet,numeric: false } as const);
 type Cell<T extends number|string> = {
@@ -27,9 +28,10 @@ export function allocate<S extends Record<string,Segment>>(version: string,schem
   const fields = Object.fromEntries(Object.entries(schema).map(([name,spec]) => {
     const { count,initial,alphabet,numeric } = spec;
     const start = empty.length;
-    if (!Number.isSafeInteger(count) || count < 1 || start+count > capacity ||
+    if (!Number.isSafeInteger(count) || count < 0 || start+count > capacity ||
         !/^[A-Z0-9]+$/.test(alphabet) || initial.length !== 1 || !alphabet.includes(initial))
       throw Error("Invalid saved state layout: "+name);
+    const codec = numeric ? counterCodec(alphabet) : undefined;
     empty += initial.repeat(count);
     function offset(index: number) {
       if (!Number.isInteger(index) || index < 0 || index >= count) throw Error("Invalid saved counter: "+name);
@@ -37,12 +39,11 @@ export function allocate<S extends Record<string,Segment>>(version: string,schem
     }
     const at = (index = 0) => {
       const pos = offset(index);
-      return expr<number|string>(s => {
-        const char = `mid(${read(backing,s)},${pos},1)`;
-        return numeric ? `asc(${char}) - 48` : char;
-      },numeric ? 30 : 100);
+      const value = mid(backing,pos,1);
+      return codec ? codec.decode(value) : value;
     };
     const verify = effect(s => {
+      if (!count) return "";
       const index = s.temporary("digitidx","number",() => "");
       return `for ${index} = ${start} to ${start+count-1}
   doneif (pos("${alphabet}",mid(${read(backing,s)},${index},1)) = -1)
@@ -50,19 +51,22 @@ next`;
     });
     function put(index: number,value: Text | Numeric) {
       const pos = offset(index);
-      if (typeof value !== "object" && (String(value).length !== 1 || !alphabet.includes(String(value))))
+      if (codec && typeof value === "number") codec.encode(value);
+      if (typeof value === "string" && (value.length !== 1 || !alphabet.includes(value)))
         throw Error("Invalid saved value: "+name);
       return effect(s => {
         const sink = read(backing,s);
         const v = s.temporary("entry",numeric ? "number" : "string",id => id+" = "+read(value,s));
-        const check = numeric ? `doneif (${v} < 0)\ndoneif (${v} > 9)\ndoneif (round(${v},0,-1) <> ${v})`
+        const output = codec ? read(codec.encode(expr<number>(() => v)),s) : v;
+        const check = codec ? `doneif (${v} < 0)\ndoneif (${v} > ${codec.max})\ndoneif (round(${v},0,-1) <> ${v})`
           : `doneif (length(${v}) <> 1)\ndoneif (pos("${alphabet}",${v}) = -1)`;
-        return `${check}\n${sink} = left(${sink},${pos}) & ${v} & right(${sink},${empty.length-pos-1})`;
+        return `${check}\n${sink} = left(${sink},${pos}) & ${output} & right(${sink},${empty.length-pos-1})`;
       });
     }
     return [name,{ start,count,initial: initial.repeat(count),at,put,verify,
       text: expr<string>(s => `mid(${read(backing,s)},${start},${count})`) }];
   })) as unknown as Fields<S>;
+  if (empty.length === version.length) throw Error("Empty saved state layout");
   const header = effect(s => {
     const source = read(backing,s);
     return `doneif (length(${source}) <> ${empty.length})\ndoneif (compare(left(${source},2),"${version}") <> 0)`;
@@ -76,7 +80,7 @@ next`;
   function buttons(name: Counter,index: number,max: number,id: string) {
     const field = fields[name];
     if (!Number.isInteger(index) || index < 0 || index >= field.count) throw Error("Invalid saved counter");
-    return stepper({ field: backing,offset: field.start+index,length: empty.length,max,
+    return stepper({ codec: counterCodec(schema[name]!.alphabet),field: backing,offset: field.start+index,length: empty.length,max,
       prepare: [init,header,field.verify],id });
   }
   return { fields,backing,empty,version,init,header,verify,buttons,reset: set(backing,empty) };

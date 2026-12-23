@@ -1,6 +1,6 @@
 import { local, eq, format, atLeast, lt, ne, textField } from "../compiler/expressions";
 import { allowEdits, cases, declare, set, stopIf, when } from "../compiler/effects";
-import { digit, indexed, length, lookup, position, range, replaceCell, same } from "../compiler/collections";
+import { indexed, length, lookup, position, range, replaceCell, same } from "../compiler/collections";
 import type { PoolPlan } from "./pool-plan";
 
 export function groupDraw({ pools,n,size,state }: PoolPlan) {
@@ -10,7 +10,7 @@ export function groupDraw({ pools,n,size,state }: PoolPlan) {
   const grants = textField("abText"),duration = textField("pDuration");
   const statuses = indexed(buf,n),keys = indexed(buf,n,2,n);
   const increment = (values: typeof counts,length: number,index: typeof loc) => [
-    set(amount,digit(indexed(values,length).at(index),1)),replaceCell(values,length,index,amount),
+    set(amount,state.codec.decode(indexed(values,length).at(index),1)),replaceCell(values,length,index,state.codec.encode(amount)),
   ];
   return [
     ...[buf,flags,uses,counts,index,cur,pair,amount,loc,slot].map(declare),
@@ -20,12 +20,12 @@ export function groupDraw({ pools,n,size,state }: PoolPlan) {
       set(cur,statuses.at(index)),stopIf(eq(position("RNAPX",cur),-1)),set(pair,keys.at(index)),set(loc,-1),
       ...lookup(pair,pools,p => p.key,p => [set(loc,p.index),set(slot,p.slot)]),
       stopIf(lt(loc,0)),...increment(counts,pools.length,loc),
-      when(atLeast(slot,0),[cases([
+      ...(size ? [when(atLeast(slot,0),[cases([
         [same(cur,"X"),increment(uses,size,slot)],
         [same(cur,"A"),[replaceCell(flags,size,slot,"A")]],
-      ])]),
+      ])])] : []),
     ]),
     allowEdits,when(same(duration,buf),[set(duration,"")]),
-    set(state.layout.backing,format(state.layout.version,counts,flags,uses)),
+    set(state.layout.backing,state.create(counts,flags,uses)),
   ];
 }

@@ -2,7 +2,7 @@ import {
   absent, child, eq, gt, le, local, multiply, ne, numberField, parens, present, textField,
 } from "../compiler/expressions";
 import { allowEdits, declare, decrease, increase, modify, set, stopIf, when } from "../compiler/effects";
-import { code, indexed, length, position, range, same } from "../compiler/collections";
+import { indexed, length, position, range, same } from "../compiler/collections";
 import type { PoolPlan } from "./pool-plan";
 
 export function apply({ state,size,consumables,ongoing,endWhen,policy }: PoolPlan) {
@@ -29,12 +29,12 @@ export function apply({ state,size,consumables,ongoing,endWhen,policy }: PoolPla
     declare(bonus),declare(amount),declare(flags),
     when(present(request),[allowEdits,set(request,0)]),stopIf(absent(numberField("pIsOn"))),
     state.layout.header,state.counts.verify,...(expires ? [] : persistent),
-    stopIf(ne(length(grants),size)),set(flags,state.status.text),
+    ...(size ? [stopIf(ne(length(grants),size)),set(flags,state.status.text)] : []),
     ...(expires ? [
       declare(idx),declare(remain),
       range(idx,0,size-1,[
-        increase(remain,code(indexed(grants,size).at(idx))),
-        decrease(remain,code(indexed(state.layout.backing,size,1,state.spent.start).at(idx))),
+        increase(remain,state.read(grants,idx)),
+        decrease(remain,state.readSpent(state.layout.backing,idx)),
       ]),...(policy.prepaid ? [when(eq(position(flags,"A"),-1),[stopIf(le(remain,0))])] : [stopIf(le(remain,0))]),...persistent,
     ] : []),
     ...consumables.flatMap(write),

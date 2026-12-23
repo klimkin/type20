@@ -1,7 +1,8 @@
+import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
 import { decrease, declare, effect, increase, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
 import { eq,gt,local,lt,read,type Numeric } from "./expressions";
-import { digit,mid,replaceCell } from "./collections";
+import { mid,replaceCell } from "./collections";
 import type { Saved } from "./state";
 
 export type Placement = {
@@ -35,17 +36,17 @@ export function compileEditor({ width,height,content }: Editor) {
   return { controls,position };
 }
 
-export function stepper({ field,offset,length,max,prepare,id }: {
-  field: Saved<string>; offset: number; length: number; max: number; prepare: Effects; id: string;
+export function stepper({ codec = decimal,field,offset,length,max,prepare,id }: {
+  codec?: CounterCodec; field: Saved<string>; offset: number; length: number; max: number; prepare: Effects; id: string;
 }): Control[] {
-  if (!Number.isInteger(max) || max < 1 || max > 9) throw Error("Invalid counter limit");
+  if (!Number.isInteger(max) || max < 1 || max > codec.max) throw Error("Invalid counter limit");
   const amount = local("amount");
   return ([-1,1] as const).map(delta => ({
     kind: "button",id: (delta > 0 ? "inc" : "dec")+id,label: delta > 0 ? "+" : "-",
     actions: [
-      declare(amount),...prepare,set(amount,digit(mid(field,offset,1))),
+      declare(amount),...prepare,set(amount,codec.decode(mid(field,offset,1))),
       stopIf(lt(amount,0)),stopIf(gt(amount,max)),stopIf(eq(amount,delta > 0 ? max : 0)),
-      delta > 0 ? increase(amount,1) : decrease(amount,1),replaceCell(field,length,offset,amount),
+      delta > 0 ? increase(amount,1) : decrease(amount,1),replaceCell(field,length,offset,codec.encode(amount)),
     ],
   }));
 }

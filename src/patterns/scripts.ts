@@ -38,17 +38,17 @@ export function spellReference({ source }: Plan): Effects {
 
 export function scripts(d: Plan) {
   const { n,layout,checks,mods,slots: rows } = d;
-  const codes = checks.map(c => c.key).join("");
+  const codes = checks.map(c => d.targetCode(c.key)).join("");
   const flags = local("flags","string"),alive = local("alive"),showAll = local("showall");
   const buf = local("buf","string"),i = local("i"),which = local("which"),nm = local("nm","string");
   const nleft = local("nleft"),hist = local("hist","string"),val = local("valstr","string"),mode = local("md","string");
   const flag = local("flag","string"),amount = local("amount","string"),cur = local("cur","string");
   const prev = local("prev","string"),armed = local("armed"),now = local("onnow");
   const bonus = local("bonus"),enabled = local("enabled"),gone = local("gone"),status = local("status","string");
-  const writes = mods.map(m => when(same(amount,m.key),[
+  const writes = mods.map(m => when(same(amount,d.modifierCode(m.key)),[
     ...(m.operation === "maximum" ? [set(bonus,m.delta)] : []),
     ...checks.flatMap((check,k) => {
-      if (!d.pairs.has(check.key+m.key)) return [];
+      if (!d.pairs.has(d.pairKey(check.key,m.key))) return [];
       const changes = check.apply ? check.apply(m,1) : check.picks.map(id => m.operation === "maximum"
         ? modify("bonus",m.field,child(id),bonus,true)
         : (m.delta < 0 ? decrease : increase)(numberField(m.field,child(id)),Math.abs(m.delta)));
@@ -59,7 +59,7 @@ export function scripts(d: Plan) {
     (index ? increase : set)(alive,sum(position(flags,code),1)));
   const lookup = [
     cases(checks.map((c,k) => [eq(which,k),[set(nm,c.label)]])),
-    cases(mods.map(m => [same(amount,m.key),[set(val,m.label)]])),
+    cases(mods.map(m => [same(amount,d.modifierCode(m.key)),[set(val,m.label)]])),
   ];
   const show = [
     ...[flags,showAll,alive].map(declare),set(flags,left(duration,n)),set(showAll,history),

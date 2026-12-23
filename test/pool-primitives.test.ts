@@ -126,3 +126,13 @@ test("tracker hooks can update other entities and query installed definitions", 
 test("the reading keeps its existing serialized field order", () => {
   expect(compile(reading)).toContain('field[Notes].text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
 });
+
+test("a custom counter alphabet uses the same representation for scripts and controls", () => {
+  const codec = p.counterCodec("0123456789ABCDEF");
+  const inventory = p.allocate("I1",{ stock: codec.segment(2,15) },p.state.savedText("usrData"),4);
+  expect(inventory.empty).toBe("I1FF");
+  expect(xml(inventory.fields.stock.put(1,12))).toContain('mid("0123456789ABCDEF",entry,1)');
+  expect(() => inventory.fields.stock.put(1,16)).toThrow("saved value");
+  expect(() => inventory.buttons("stock",0,16,"a")).toThrow("limit");
+  expect(() => p.counterCodec("011")).toThrow("alphabet");
+});

@@ -588,7 +588,7 @@ assert "Ended" in fs[0]["livename"]
 
 print("Fixed and conferred row simulations passed.")
 
-def pool_harness(path, *, prepaid=False):
+def pool_harness(path, *, prepaid=False, version="P1", radix=10):
     doc = ET.parse(path).getroot()
     entities = ET.parse(Path(path).with_suffix(".aug")).getroot()
     things = {item.get("id"): item for item in doc.findall("thing")}
@@ -644,7 +644,8 @@ def pool_harness(path, *, prepaid=False):
             if root[action]["shown"]:
                 title = root[action]["livename"]
                 minimum = 0 if prepaid and root[action]["abilActive"] else 1
-                assert re.search(rf"\([{minimum}-9]/[1-9]\)$", title), title
+                match = re.search(r"\((\d+)/(\d+)\)$", title)
+                assert match and minimum <= int(match[1]) <= int(match[2]) and int(match[2]) > 0, title
                 assert not re.search(r"\b(ON|OFF|READY|ACTIVE|SPENT|ONGOING|PAUSED)\b", title)
         position(root, set(), {}, {}, None, 0, {}, 0, (), [])
         for key, render in labels.items():
@@ -654,7 +655,7 @@ def pool_harness(path, *, prepaid=False):
         editing = bool(root["pAdjust"] or "edit_visible" not in ui)
         seen = set()
         for i, key in enumerate(cells):
-            amount = int(root["Notes"][2+i]) if root["Notes"].startswith("P1") else 0
+            amount = int(root["Notes"][2+i], radix) if root["Notes"].startswith(version) else 0
             assert bool(ui[key+"_visible"]) == (editing or amount > 0)
             for op in ("inc", "dec"):
                 assert bool(ui[f"{op}{i}_visible"]) == editing
@@ -890,3 +891,17 @@ assert run(f)[1][2] == 2 and f["Notes"] == "P144AR42"
 f[actions[0]]["abilActive"] = 0
 assert run(f) == (zero, zero)
 assert not f[actions[0]]["shown"] and f[actions[1]]["shown"]
+
+
+fresh, run, cells, actions = pool_harness("dist/Type20-reserve.user", version="W1", radix=36)
+f = fresh()
+assert run(f) == (zero, zero) and f["Notes"] == "W1CR0"
+action, = actions
+for used in range(12):
+    f[action]["abilActive"] = 1
+    assert run(f)[1][-1] == 1
+    f[action]["abilActive"] = 0
+    assert run(f) == (zero, zero)
+    assert f["Notes"] == "W1CR" + "123456789ABC"[used]
+    assert run(f, loading=True) == (zero, zero)
+assert not f[action]["shown"]

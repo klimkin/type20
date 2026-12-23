@@ -59,6 +59,7 @@ export type ActivationPolicy = Readonly<{
 
 export type Tracking = Readonly<{
   policy?: ActivationPolicy;
+  storage?: import("./patterns/tracker-store").TrackerStorage;
   title?: string; instructions?: string; activation?: string;
   onActivate?: (slot: Numeric) => Effects;
   onSpend?: (slot: Numeric) => Effects;

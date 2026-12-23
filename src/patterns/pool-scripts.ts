@@ -3,7 +3,7 @@ import { initializeOrReset } from "../compiler/lifecycle";
 import {
   absent,atLeast,eq,expr,format,gt,local,lt,ne,numberField,parens,present,read,subtract,sum,textField,
 } from "../compiler/expressions";
-import { digit,indexed,length,right } from "../compiler/collections";
+import { length } from "../compiler/collections";
 import { allowEdits,cases,declare,increase,set,stop,stopIf,when } from "../compiler/effects";
 import { groupDraw } from "./group-draw";
 import { apply } from "./pool-apply";
@@ -44,7 +44,7 @@ function initialize(plan: PoolPlan) {
     ...declarations,declare(old),allowEdits,set(pending,""),
     ...initializeOrReset({
       fresh,
-      restore: [set(old,duration),when(eq(length(old),3*n),[set(pending,old),stop])],
+      restore: state.legacy ? [set(old,duration),when(eq(length(old),3*n),[set(pending,old),stop])] : [],
       ...(reroll && { reset: { skipWhen: ne(request,1),validate: [state.layout.header,state.counts.verify] } }),
       initialize: [
         set(input,"DRAW"),...selection,...resolve,...validate,...draw,set(pending,result),
@@ -80,9 +80,9 @@ function display(plan: PoolPlan) {
     ...choiceDisplay(plan),set(title,name+" - Set up"),set(hint,plan.hints?.missing ?? plan.prompt),
     when(eq(mode,2),[set(hint,"Choose an option below or enter the effects manually.")]),
     stopIf(absent(length(state.layout.backing))),set(hint,"Check saved data before editing."),
-    state.layout.header,state.counts.verify,set(uses,right(state.layout.backing,size)),
+    state.layout.header,state.counts.verify,set(uses,state.readUses(state.layout.backing)),
     ...consumables.flatMap(({ slot,index,label }) => [
-      set(spent,digit(indexed(uses,size).at(slot))),set(remain,subtract(count(index),spent)),
+      set(spent,state.read(uses,slot)),set(remain,subtract(count(index),spent)),
       increase(left,remain),increase(granted,count(index)),
       when(lt(remain,0),[set(warn,format(label+" needs at least ",spent,"."))]),
     ]),
@@ -106,6 +106,6 @@ function display(plan: PoolPlan) {
 export function poolScripts(plan: PoolPlan) {
   return {
     init: initialize(plan), groupDraw: groupDraw(plan), prepare: prepare(plan),
-    ability: ability(plan), apply: apply(plan), display: display(plan),
+    abilities: plan.size ? [ability(plan)] : [], apply: apply(plan), display: display(plan),
   };
 }

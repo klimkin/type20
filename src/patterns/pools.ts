@@ -17,11 +17,11 @@ export function poolEntries(plan: Plan): DataEntry[] {
   const model = poolPlan(plan);
   const { n, consumables, entity, abilityId, source: { name } } = model;
   const reference = spellReference(plan);
-  const { init, groupDraw, prepare, ability, apply, display } = poolScripts(model);
+  const { init, groupDraw, prepare, abilities, apply, display } = poolScripts(model);
   const legacy = transfer(model);
   const help = [
     model.poolView === "effects" ? model.tracking?.instructions ?? "Open the wrench to review the reading or edit effects." : `Edit the ${n} grants with the wrench.`,
-    model.policy.cost === 1 && !model.policy.prepaid ? "On In-Play activate for a roll, then uncheck to spend one." : model.instructions,
+    model.size && (model.policy.cost === 1 && !model.policy.prepaid ? "On In-Play activate for a roll, then uncheck to spend one." : model.instructions),
     model.policy.pause ? "Uncheck the adjustment to pause." : "Disabling clears active effects.",
     plan.endWhen === "allConsumed" ? "Effects end with the last use." : "Remove manually.",
     plan.source.help,
@@ -36,7 +36,7 @@ export function poolEntries(plan: Plan): DataEntry[] {
       ["tag", { group: "Helper", tag: "NoIncr" }],
       ["tag", { group: "Helper", tag: plan.helper }],
       ...(plan.helper === "AdjSpell" ? [["tag", { group: "OthAdjCat", tag: "Spell" }] as const] : []),
-      ...instances(abilityId, consumables.map(p => ({ label: p.label, value: p.slot + 1 }))),
+      ...(model.size ? instances(abilityId, consumables.map(p => ({ label: p.label, value: p.slot + 1 }))) : []),
       ...compilePrograms([
         ...legacy.scripts,scheduled("PreLevel",9900,init,1),scheduled("PreLevel",9901,groupDraw,2),
         scheduled("PreLevel",9902,prepare,3),scheduled("PreLevel",10001,apply,4),
@@ -44,6 +44,6 @@ export function poolEntries(plan: Plan): DataEntry[] {
       ]),
       ["child", { entity }, ...legacy.children],
     ],
-    ability, ...legacy.things, ...poolForm(model),
+    ...abilities, ...legacy.things, ...poolForm(model),
   ];
 }

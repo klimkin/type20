@@ -5,7 +5,7 @@ import {
 import {
   allowEdits, cases, declare, increase, removeTag, set, stop, stopIf, when,
 } from "../compiler/effects";
-import { digit, indexed, left, length, mid, position, range, replaceCell, right, same } from "../compiler/collections";
+import { indexed, length, position, range, replaceCell, same } from "../compiler/collections";
 import { lifecycle, spend } from "../compiler/lifecycle";
 import type { PoolPlan } from "./pool-plan";
 
@@ -13,24 +13,26 @@ export function prepare({ state,consumables,ongoing,size,n,policy }: PoolPlan) {
   const flags = local("flags","string"),uses = local("uses","string"),awards = local("awards","string");
   const spent = local("spent"),total = local("total"),slot = local("slot"),busy = local("busy"),amount = local("amount");
   const saved = state.layout.backing,grants = textField("abText");
+  if (!size) return [set(grants,"")];
+  const invalid = -Math.max(100,(size-1)*state.codec.max);
   const status = indexed(flags,size).at(slot);
   const count = (i: number) => parens(state.counts.at(i));
   return [
     ...[flags,uses,spent,total,awards,slot,busy,amount].map(declare),set(grants,""),
     state.layout.header,state.counts.verify,
-    set(flags,state.status.text),set(uses,right(saved,size)),
-    ...consumables.flatMap(p => [set(amount,count(p.index)),set(awards,format(awards,amount))]),
+    set(flags,state.status.text),set(uses,state.readUses(saved)),
+    ...consumables.flatMap(p => [set(amount,count(p.index)),set(awards,format(awards,state.codec.encode(amount)))]),
     ...ongoing.map(p => increase(total,count(p.index))),
     range(slot,0,size-1,[
-      set(spent,digit(indexed(uses,size).at(slot))),stopIf(lt(spent,0)),stopIf(gt(spent,9)),
-      stopIf(eq(position("RAP",status),-1)),set(amount,digit(indexed(awards,size).at(slot))),increase(total,amount),
+      set(spent,state.read(uses,slot)),stopIf(lt(spent,0)),stopIf(gt(spent,state.codec.max)),
+      stopIf(eq(position(state.statuses,status),-1)),set(amount,state.read(awards,slot)),increase(total,amount),
       when(present(compareText(status,"R")),[
         ...(policy.prepaid ? [increase(busy,1)] : [
           when(policy.cost === 1 ? eq(spent,amount) : lt(subtract(amount,spent),policy.cost),
             [replaceCell(flags,size,slot,"R")],[increase(busy,1)]),
         ]),
       ]),
-      when(gt(spent,amount),[set(total,-100)]),
+      when(gt(spent,amount),[set(total,invalid)]),
     ]),
     ...(policy.exclusive ? [stopIf(gt(busy,1))] : []),
     when(eq(total,n),[when(present(numberField("pIsOn")),[set(grants,awards)])]),
@@ -41,7 +43,7 @@ export function prepare({ state,consumables,ongoing,size,n,policy }: PoolPlan) {
       ] : [range(slot,0,size-1,[when(same(status,"A"),[replaceCell(flags,size,slot,policy.pause ? "P" : "R")])])]),
     ]),
     when(present(compareText(flags,state.status.text)),[
-      allowEdits,set(saved,format(left(saved,state.status.start),flags,uses)),
+      allowEdits,set(saved,state.update(saved,flags,uses)),
     ]),
   ];
 }
@@ -50,20 +52,20 @@ export function activation({ size,state,policy,tracking,source: { name } }: Pool
   const flags = local("flags","string"),uses = local("uses","string"),flag = local("flag","string");
   const spent = local("spent"),remain = local("remain"),saved = local("saved","string"),slot = local("slot");
   const granted = local("granted");
-  const backing = textField(state.layout.backing.id,root),grants = textField("abText",root);
+  const backing = state.parent,grants = textField("abText",root);
   const active = numberField("abilActive"),index = subtract(numberField("abValue2"),1);
   const hide = [removeTag(self,"User","Activation"),removeTag(self,"Helper","ShowSpec")];
-  const award = digit(indexed(grants,size).at(slot));
+  const award = state.read(grants,slot);
   const { cost,prepaid,exclusive,canActivate } = policy;
-  const charge = [...spend(spent,remain,cost),replaceCell(uses,size,slot,spent),...(tracking?.onSpend?.(slot) ?? [])];
+  const charge = [...spend(spent,remain,cost),state.put(uses,slot,spent),...(tracking?.onSpend?.(slot) ?? [])];
   const unavailable = cost === 1 ? le(remain,0) : lt(remain,cost);
   const clear = [set(active,0),...hide];
   const toggle = [
     ...[flags,uses,flag,spent,remain,saved,slot].map(declare),
     set(slot,index),set(saved,backing),
     when(eq(length(grants),size),[
-      set(flags,mid(saved,state.status.start,size)),set(uses,right(saved,size)),
-      set(flag,indexed(flags,size).at(slot)),set(spent,digit(indexed(uses,size).at(slot))),
+      set(flags,state.readFlags(saved)),set(uses,state.readUses(saved)),
+      set(flag,indexed(flags,size).at(slot)),set(spent,state.read(uses,slot)),
       set(remain,subtract(award,spent)),
     ]),
     allowEdits,
@@ -77,13 +79,13 @@ export function activation({ size,state,policy,tracking,source: { name } }: Pool
       activate: [set(flag,"A"),...(prepaid ? charge : []),...(tracking?.onActivate?.(slot) ?? [])],
       deactivate: [set(flag,"R"),...(prepaid ? [] : charge)],
     }),
-    replaceCell(flags,size,slot,flag),set(saved,format(left(saved,state.status.start),flags,uses)),
+    replaceCell(flags,size,slot,flag),set(saved,state.update(saved,flags,uses)),
     when(present(compareText(saved,backing)),[set(backing,saved)]),
     set(active,0),cases([[same(flag,"A"),[set(active,1)]],[cost === 1 ? absent(remain) : unavailable,hide]]),
   ];
   const title = [
     ...[granted,spent,remain,slot].map(declare),set(slot,index),stopIf(ne(length(grants),size)),
-    set(granted,award),set(spent,digit(indexed(backing,size,1,state.spent.start).at(slot))),
+    set(granted,award),set(spent,state.readSpent(backing,slot)),
     set(remain,subtract(granted,spent)),...(prepaid ? [] : [stopIf(le(remain,0))]),
     set(textField("livename"),format(name+" - ",textField("actName")," (",remain,"/",granted,")")),
   ];

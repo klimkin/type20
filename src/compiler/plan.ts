@@ -44,9 +44,10 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
     );
   }
   requireValid(Number.isInteger(count) && count >= 1 && pool.length > 0 && (batch.replacement || count <= pool.length), "Invalid row count");
-  requireValid(count * 3 <= stateBudget, "Serialized rows exceed backend budget");
+  requireValid(prefix !== undefined || count * 3 <= stateBudget, "Serialized rows exceed backend budget");
   requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
   requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition");
+  if (prefix !== undefined) requireValid(count <= (layout?.kind === "pools" ? layout.tracking?.storage?.codec?.max ?? 35 : 35),"Pool exceeds counter capacity");
   const slots = Array.from({ length: count }, (_, i) => i + 1);
   if (prefix !== undefined) {
     id(prefix);
@@ -99,7 +100,7 @@ function validateGuard({ tags, input = "DRAW" }: Guard, count: number) {
 
 function calculation({ lifetime, ...mod }: Effect): Modifier {
   const { key, label, field, operation, delta } = mod;
-  requireValid(/^[A-Z0-9-]$/.test(key), "Invalid modifier key");
+
   id(field);
   literal(label);
   requireValid(operation === "maximum" || operation === "add", "Invalid operation");
@@ -109,6 +110,19 @@ function calculation({ lifetime, ...mod }: Effect): Modifier {
   );
   requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime");
   return mod;
+}
+
+// Existing one-character IDs are part of the saved row format.
+function tokens(keys: string[],alphabet: string) {
+  const unique = [...new Set(keys)].sort();
+  const free = [...alphabet].filter(c => !unique.includes(c));
+  const codes = new Map(unique.map(key => {
+    if (!key.trim()) throw Error("Empty effect key");
+    const token = key.length === 1 && alphabet.includes(key) ? key : free.shift();
+    if (!token) throw Error("Row encoding exhausted");
+    return [key,token] as const;
+  }));
+  return (key: string) => codes.get(key)!;
 }
 
 export function lower(definition: RowDefinition) {
@@ -126,7 +140,7 @@ export function lower(definition: RowDefinition) {
   const pairs = new Set<string>();
   const lifetimes = new Map<string, Effect["lifetime"]>();
   for (const { target } of pool) {
-    requireValid(/^[A-Z]$/.test(target.key), "Invalid target key");
+
     literal(target.label);
     requireValid(
       (target.picks.length > 0 || !!target.apply) && new Set(target.picks).size === target.picks.length,
@@ -136,6 +150,11 @@ export function lower(definition: RowDefinition) {
     register(checks, target);
   }
 
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-abcdefghijklmnopqrstuvwxyz";
+  const targetCode = tokens([...checks.keys()],alphabet);
+  const modifierCode = tokens(pool.flatMap(({ effect }) => "branches" in effect ?
+    effect.branches.map(b => b.effect.key) : [effect.key]),alphabet);
+  const pairKey = (target: string,modifier: string) => targetCode(target)+modifierCode(modifier);
   const cases = guards.map((guard, i) => {
     validateGuard(guard, count);
     requireValid(
@@ -147,7 +166,7 @@ export function lower(definition: RowDefinition) {
     for (const { target, effect } of pool) {
       const selected = "branches" in effect ? effect.branches[i]!.effect : effect;
       register(mods, calculation(selected));
-      const pair = target.key + selected.key;
+      const pair = pairKey(target.key,selected.key);
       if (prefix !== undefined) {
         requireValid(!lifetimes.has(pair) || lifetimes.get(pair) === selected.lifetime,
           "A pool needs one lifetime per target and modifier");
@@ -177,7 +196,7 @@ export function lower(definition: RowDefinition) {
     replacement: definition.batch.replacement ?? false,
     checks: [...checks.values()],
     mods: [...mods.values()],
-    pairs,
+    pairs,pairKey,targetCode,modifierCode,
     lifetimes,
     cases,
     hints,

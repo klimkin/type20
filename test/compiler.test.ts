@@ -129,3 +129,13 @@ test("preserve master ID and draw encoding when adding the pooled layout", () =>
   assert.equal(plan.cases.length, 12);
   assert.equal(plan.cases[0]?.keys.slice(0, 18), "A2A1A1A1A1A1A1A1A-");
 });
+
+test("symbolic names cannot collide with reserved legacy codes or ambiguous pairs", () => {
+  const pair = (check: string,key: string) => ({
+    target: { ...target,key: check },effect: { ...once.effect,key },
+  });
+  const plan = lower(spellAdjustment({ ...base,onAdd: [pair("fire","wall"),pair("firew","all"),pair("A","A")] }));
+  assert.notEqual(plan.pairKey("fire","wall"),plan.pairKey("firew","all"));
+  assert.equal(plan.pairKey("A","A"),"AA");
+  assert.equal(plan.cases[0]!.keys.length,6);
+});

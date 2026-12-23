@@ -122,9 +122,20 @@ test("pool definitions reject ambiguous lifetimes and unsupported sizes", () => 
   const row = { target: checks.attack, effect: effect.consumable() };
   expect(() => compile(spellAdjustment({ ...base, onAdd: [row, { ...row, effect: effect.persistent() }] })))
     .toThrow("one lifetime");
-  expect(() => compile(spellAdjustment({ ...base, onAdd: Array(10).fill(row) }))).toThrow("single digit");
+  expect(compile(spellAdjustment({ ...base, onAdd: Array(10).fill(row) }))).toContain('"P2"');
+  expect(() => compile(spellAdjustment({ ...base, onAdd: Array(36).fill(row) }))).toThrow("counter capacity");
   const four = compile(spellAdjustment({ ...base, onAdd: [1, 2, 3, 4].map(n => ({
     target: checks.will, effect: morale(n).consumable(),
   })) }));
   expect(four.match(/<bootstrap thing="RlyUse"/g)).toHaveLength(4);
+});
+
+test("a permanent aura needs no activation, usage slot or child ability", () => {
+  const aura = spellAdjustment({
+    id: "pAura",source: { name: "Aura" },layout: { kind: "pools",prefix: "Aura",view: "effects" },
+    onAdd: [{ target: checks.will,effect: morale(2).persistent() }],endWhen: "manual",
+  });
+  expect(compile(aura)).not.toMatch(/<bootstrap|compset="Ability"|abilActive/);
+  expect(compile(aura)).toContain("#applybonus[BonMorale,hero.child[svWill],bonus]");
+  expect(() => compile({ ...aura,endWhen: "allConsumed" })).toThrow("Expiry");
 });
