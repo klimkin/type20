@@ -1,3 +1,4 @@
+import { groupDraw } from "./group-draw";
 import { drawScripts, modifierWrites } from "./scripts";
 import type { Thing } from "./document";
 import type { PoolPlan } from "./pool-plan";
@@ -71,53 +72,6 @@ ${grants} = ${result}${reroll ? `
 if (${request} = 1) then
   ${request} = 2
 endif` : ""}`;
-}
-
-// The transient draw uses the same encoding as the original row layout.
-// Accept an old duration only if every flag and target/modifier pair is known.
-function groupDraw({ pools, n, size, state }: PoolPlan) {
-  return `var buf as string
-var flags as string
-var uses as string
-var counts as string
-var idx as number
-var cur as string
-var pair as string
-var amount as number
-var loc as number
-var slot as number
-buf = ${grants}
-${grants} = ""
-doneif (length(buf) <> ${3*n})
-flags = "${state.status.initial}"
-uses = "${state.spent.initial}"
-counts = "${state.counts.initial}"
-for idx = 0 to ${n - 1}
-  cur = mid(buf,idx,1)
-  doneif (pos("RNAPX",cur) = -1)
-  pair = mid(buf,${n}+idx*2,2)
-  loc = -1
-${pools.map(({ index, key, slot }) => `  if (compare(pair,"${key}") = 0) then
-    loc = ${index}
-    slot = ${slot}
-  endif`).join("\n")}
-  doneif (loc < 0)
-  amount = asc(mid(counts,loc,1)) - 47
-  counts = left(counts,loc) & amount & right(counts,${pools.length-1}-loc)
-  if (slot >= 0) then
-    if (compare(cur,"X") = 0) then
-      amount = asc(mid(uses,slot,1)) - 47
-      uses = left(uses,slot) & amount & right(uses,${size-1}-slot)
-    elseif (compare(cur,"A") = 0) then
-      flags = left(flags,slot) & "A" & right(flags,${size-1}-slot)
-    endif
-  endif
-next
-trustme
-if (compare(field[pDuration].text,buf) = 0) then
-  field[pDuration].text = ""
-endif
-${storage} = "${state.version}" & counts & flags & uses`;
 }
 
 function prepare({ state, pools, consumables, ongoing, size, n }: PoolPlan) {

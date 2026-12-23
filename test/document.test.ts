@@ -123,7 +123,8 @@ test("pool definitions reject ambiguous lifetimes and unsupported sizes", () => 
   expect(() => compile(spellAdjustment({ ...base, onAdd: [row, { ...row, effect: effect.persistent() }] })))
     .toThrow("one lifetime");
   expect(() => compile(spellAdjustment({ ...base, onAdd: Array(10).fill(row) }))).toThrow("single digit");
-  expect(() => compile(spellAdjustment({ ...base, onAdd: [1, 2, 3, 4].map(n => ({
+  const four = compile(spellAdjustment({ ...base, onAdd: [1, 2, 3, 4].map(n => ({
     target: checks.will, effect: morale(n).consumable(),
-  })) }))).toThrow("three modifiers");
+  })) }));
+  expect(four.match(/<bootstrap thing="RlyUse"/g)).toHaveLength(4);
 });

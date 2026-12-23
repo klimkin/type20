@@ -14,6 +14,7 @@ export {
 export {
   type Program, type Stage, on, requireThat, prerequisite, validate, required, distinct,
 } from "./compiler/program";
+export { indexed, groups, lookup, range, replaceCell, digit, length, position, left, right, mid, character, code, same } from "./compiler/collections";
 export { allocate, digits, flags } from "./compiler/packed";
 export { state, repeat, type Saved, type Calculated } from "./compiler/state";
 export type { Control, Form, Row, Visibility } from "./compiler/form";

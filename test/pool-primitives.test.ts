@@ -22,6 +22,20 @@ test("named fields allocate disjoint ranges and validate before updating a saved
   p.increase(p.state.cost,mode.at());
 });
 
+test("indexed fields can be grouped, summed and addressed by a runtime key", () => {
+  const records = [{ kind: "water",cost: 1 },{ kind: "fuel",cost: 5 },{ kind: "water",cost: 2 }];
+  const buckets = p.groups(records,r => r.kind);
+  expect(buckets.map(b => b.items.length)).toEqual([2,1]);
+  const stock = p.indexed(p.state.notes,3,1,2);
+  const effects = p.lookup(p.state.name,buckets,b => b.id,b => [p.set(p.state.cost,p.sum(...b.items.map(r => r.cost)))]);
+  const script = xml(...stock.total(p.state.value(),entry => p.digit(entry)),...effects);
+  expect(script).toContain("for idx = 0 to 2");
+  expect(script).toContain("field[abValue].value += asc(mid(field[Notes].text,2+idx,1)) - 48");
+  expect(script).toContain("field[gCost].value = 1 + 2");
+  expect(() => stock.at(3)).toThrow("outside");
+  expect(() => p.lookup("a",records,r => r.kind,() => [])).toThrow("Duplicate lookup");
+});
+
 test("the reading keeps its existing serialized field order", () => {
   expect(compile(reading)).toContain('field[Notes].text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
 });

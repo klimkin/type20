@@ -1,3 +1,4 @@
+import { groups } from "./collections";
 import { allocate, digits, flags } from "./packed";
 import { counters } from "./saved-state";
 import type { Plan } from "./plan";
@@ -10,11 +11,13 @@ export function poolPlan(plan: Plan) {
     throw Error("Reroll needs a sampled pool with the effects view");
   }
   let slots = 0;
-  const pools = checks.flatMap(({ key, label, picks }, row) => {
+  const pairs = checks.flatMap(check => mods.filter(mod => lifetimes.has(check.key+mod.key))
+    .map(mod => ({ check,mod })));
+  const pools = groups(pairs,pair => pair.check.key).flatMap(({ id: key,items },row) => {
+    const { label,picks } = items[0]!.check;
     const persistent = (k: string) => lifetimes.get(key + k) === "persistent";
-    const options = mods.filter(mod => lifetimes.has(key + mod.key))
+    const options = items.map(item => item.mod)
       .sort((a, b) => Number(persistent(a.key)) - Number(persistent(b.key)) || a.delta - b.delta);
-    if (options.length > 3) throw Error("Pool editor supports up to three modifiers per check");
     return options.map((mod, column) => {
       const pair = key + mod.key;
       const consumable = !persistent(mod.key);
@@ -26,7 +29,9 @@ export function poolPlan(plan: Plan) {
       };
     });
   });
-  if (!slots || slots > 15 || checks.length > 9) throw Error("Pool editor supports 1-15 consumable pools and up to 9 checks");
+  if (!slots) throw Error("Expected a consumable pool");
+  if (plan.transferLegacy && new Set(pools.map(p => p.id)).size !== pools.length)
+    throw Error("Ambiguous legacy counter IDs");
   const layout = allocate("P1",{
     counts: digits(pools.length), status: flags("RAP",slots), spent: digits(slots),
   });
