@@ -3,7 +3,7 @@ import {
 } from "type20/pf1";
 import { ordinal } from "./slots";
 
-type RankPolicy = { attribute: string; every: number; count: number; amount: p.Numeric };
+type RankPolicy = { attribute: string; every: number; count: number; amount: p.Numeric; mode?: "maximum" | "replace" };
 
 function rankFields(policy: RankPolicy) {
   if (!Number.isSafeInteger(policy.every) || policy.every < 1) throw Error("Invalid rank interval");

@@ -5,6 +5,24 @@ import {
   purchaseSlot, selectionList, sharedProcedure, tag, uniqueSelections, whileEquipped,
   type CatalogRecord, type Identity,
 } from "type20/pf1";
+import { adjustments } from "./simulation/adjustments";
+
+test("equipped skill rank grants keep the highest value in either order", () => {
+  const skill = p.selection("pChosen");
+  const apply = adjustments(compile(catalog({
+    name: "Tutors", records: [{
+      identity: { id: "ioLesson",name: "Lesson" },component: "Wondrous",
+      programs: [p.on("level",[whileEquipped([grantSkillRanks(skill.chosen,p.state.index)])])],
+    }],
+  })));
+  for (const amounts of [[10,3],[3,10],[10,10]]) {
+    const chosen = { fields: { skItem: 0 },tags: [] };
+    for (const usrIndex of amounts) apply("ioLesson",{ gIsEquip: 1,usrIndex },{ chosen });
+    expect(chosen.fields.skItem).toBe(10);
+    apply("ioLesson",{ gIsEquip: 0,usrIndex: 20 },{ chosen });
+    expect(chosen.fields.skItem).toBe(10);
+  }
+});
 
 test("a skill amulet can use the public purchase primitives without the bonus item preset", () => {
   const identity: Identity = { id: "ioTutor", name: "Tutor's amulet" };
@@ -38,8 +56,10 @@ test("a skill amulet can use the public purchase primitives without the bonus it
   expect(xml).toContain("tagis[Hero.EqpNeck]");
   expect(xml).toContain('field="gInnaSkl1" component="BaseSkill" defthing="skSwim"');
   expect(xml.match(/!Helper\.Obsolete/g)).toHaveLength(2);
-  for (const i of [1,2])
-    expect(xml).toContain(`field[gInnaSkl${i}].chosen.field[skItem].value = field[usrIndex].value`);
+  for (const i of [1,2]) {
+    const ranks = `field[gInnaSkl${i}].chosen.field[skItem].value`;
+    expect(xml).toContain(`${ranks} = maximum(${ranks},field[usrIndex].value)`);
+  }
   expect(xml).toContain('index="2" message="2nd skill should be different from 1st one"');
   expect(xml).not.toContain("offslotWarn");
   const structure = compile(companion(file)!);

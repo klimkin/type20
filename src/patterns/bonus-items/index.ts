@@ -62,7 +62,7 @@ function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: Retur
         p.allowEdits,...limits(spec,fields),
         whileEquipped([
           ...fields.map(f => p.when(p.present(f.selected),apply(f.chosen,value))),
-          ...(ranks ? skills.map(f => p.when(p.present(f.selected),[grantSkillRanks(f.chosen,ranks.amount)])) : []),
+          ...(ranks ? skills.map(f => p.when(p.present(f.selected),[grantSkillRanks(f.chosen,ranks.amount,ranks.mode)])) : []),
         ]),
         ...price(spec,fields,check),
       ],{ index: 2 }),

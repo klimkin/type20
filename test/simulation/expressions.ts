@@ -117,6 +117,7 @@ function call(name: string, args: Expression[]): Expression {
     case "random": return f => required(f.random,"unexpected draw")(Number(a(f)));
   }
   if (a && b && args.length === 2) switch (name) {
+    case "maximum": return f => Math.max(Number(a(f)),Number(b(f)));
     case "pos": return f => String(a(f)).indexOf(String(b(f)));
     case "compare": return f => { const x = a(f), y = b(f); return x === y ? 0 : x > y ? 1 : -1; };
     case "left": return f => String(a(f)).slice(0,Number(b(f)));

@@ -15,7 +15,6 @@ export { hitDice } from "./traits";
 export * from "./powers";
 export { occupies, grantSkillRanks, purchaseSlot, bindItemSlot, customMagicItem, type ItemAppearance } from "./items";
 export * from "./item-editor";
-export { bonusItems, squarePrice } from "../patterns/bonus-items";
 export { programEffect, effectPools, effectTarget, drawNative, draw, drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";
 export * as program from "../program";

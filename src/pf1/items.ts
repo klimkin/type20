@@ -1,12 +1,15 @@
 import {
-  assignText, declare, format, local, numberField, on, present, recordId, self, set, state, tagValue, trimStart, when,
+  assignText, declare, format, limit, local, numberField, on, present, recordId, self, set, state, tagValue, trimStart, when,
   type Form, type Numeric, type Target,
 } from "../program";
 import { tag, type CatalogRecord } from "../compiler/records";
 import { bodySlots, type BodySlot } from "./catalog";
 
 export const occupies = (slot: BodySlot, item: Target = self) => tagValue(item,"Hero",bodySlots[slot]);
-export const grantSkillRanks = (skill: Target, amount: Numeric) => set(numberField("skItem",skill),amount);
+export function grantSkillRanks(skill: Target, amount: Numeric, mode: "maximum" | "replace" = "maximum") {
+  const ranks = numberField("skItem",skill);
+  return set(ranks,mode === "replace" ? amount : limit("maximum",ranks,amount));
+}
 
 // The first three choices are available to the purchase editor's target pickers.
 export const purchaseSlot = state.choice(4);

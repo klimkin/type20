@@ -112,6 +112,9 @@ Pass the editor and programs to `customMagicItem` for the standard magic item
 tags and purchase entity. Include `bindItemSlot()` to apply the fourth saved choice
 as an equipment slot. `p.present(occupies("neck"))` checks that slot. Use
 `whileEquipped` to gate effects such as `grantSkillRanks(skill.chosen, amount)`.
+When several items grant ranks in the same skill, the highest grant wins in
+either order. Use the optional third argument `"replace"` only when the rule
+requires a direct assignment, which can lower an existing grant.
 The [amulet test](../test/custom-items.test.ts) shows the complete composition.
 
 For other record types, use `Identity`, `CatalogRecord` and `tag()` with `catalog()`.
@@ -121,6 +124,9 @@ ID and rejects different script bodies or contexts for a shared ID. Ordinary
 procedures still require distinct IDs.
 
 ### Custom item editors
+
+Import `bonusItems` and `squarePrice` from `type20/bonus-items`. The pattern
+depends on `type20/pf1`, which exports the underlying item primitives.
 
 `bonusItems` groups editors that share slot names, weights, ring handling and warning text. Each editor specifies its target, bonus choices or range, pricing, caster level, naming and preferred slots. Using the same check procedure ID with the same slot policy shares the procedure. Conflicting policies fail the build.
 

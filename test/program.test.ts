@@ -1,7 +1,8 @@
 import { checkGroup, checks, collectionCheck, components, effectPools, luck, programEffect, spellAdjustment } from "type20/pf1";
 import { expect, test } from "bun:test";
 import { adjustment, counter, title, signed, program as p } from "type20/core";
-import { catalog, feat, monster, wondrousItem, bonusItems } from "type20/pf1";
+import { catalog, feat, monster, wondrousItem } from "type20/pf1";
+import { bonusItems } from "type20/bonus-items";
 import { compile, companion } from "type20/herolab";
 
 const fixture = { id: "fDemo", name: "Example", requirements: [] };

@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { companion, compile } from "type20/herolab";
+import { bonusItems } from "type20/bonus-items";
 import {
-  animalCompanion, animalTrick, bonusItems, casterLevelManeuvers, catalog, conferredChecks, creatureSubtype,
+  animalCompanion, animalTrick, casterLevelManeuvers, catalog, conferredChecks, creatureSubtype,
   conditionalArmor, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 

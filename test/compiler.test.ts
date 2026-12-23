@@ -39,6 +39,13 @@ test("shared code, including PF1, has no Harrowing data or rule imports", () => 
   }
 });
 
+test("the Pathfinder primitives do not import the bonus item pattern", () => {
+  for (const file of readdirSync("src/pf1", { recursive: true, encoding: "utf8" })) {
+    if (file.endsWith(".ts"))
+      assert.doesNotMatch(readFileSync("src/pf1/" + file,"utf8"), /["'][^"']*\/bonus-items(?:\/|["'])/, file);
+  }
+});
+
 test("the compiler and generic DSL stay independent of game data and rules", () => {
   const files = [
     "src/dsl.ts",
