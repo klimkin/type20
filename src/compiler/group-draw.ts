@@ -1,5 +1,5 @@
 import { local, eq, format, atLeast, lt, ne, textField } from "./expressions";
-import { allowEdits, cases, declare, renderEffects, set, stopIf, when } from "./effects";
+import { allowEdits, cases, declare, set, stopIf, when } from "./effects";
 import { digit, indexed, length, lookup, position, range, replaceCell, same } from "./collections";
 import type { PoolPlan } from "./pool-plan";
 
@@ -12,7 +12,7 @@ export function groupDraw({ pools,n,size,state }: PoolPlan) {
   const increment = (values: typeof counts,length: number,index: typeof loc) => [
     set(amount,digit(indexed(values,length).at(index),1)),replaceCell(values,length,index,amount),
   ];
-  return renderEffects([
+  return [
     ...[buf,flags,uses,counts,index,cur,pair,amount,loc,slot].map(declare),
     set(buf,grants),set(grants,""),stopIf(ne(length(buf),3*n)),
     set(flags,state.status.initial),set(uses,state.spent.initial),set(counts,state.counts.initial),
@@ -27,5 +27,5 @@ export function groupDraw({ pools,n,size,state }: PoolPlan) {
     ]),
     allowEdits,when(same(duration,buf),[set(duration,"")]),
     set(state.layout.backing,format(state.layout.version,counts,flags,uses)),
-  ]);
+  ];
 }

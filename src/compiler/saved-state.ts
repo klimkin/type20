@@ -9,5 +9,5 @@ export function savedState(count: number) {
   const check = () => renderEffects([layout.header,counts.verify]);
   const digit = (index: number) => read(counts.at(index),new Scope());
   const buttons = (index: number,max: number) => layout.buttons("counts",index,max,String(index));
-  return { count, empty, check, init, digit, buttons, version };
+  return { layout, count, empty, check, init, digit, buttons, version };
 }

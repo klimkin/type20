@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { adjustment, program as p } from "type20/core";
+import { adjustment, counter, title, signed, program as p } from "type20/core";
 import { catalog, feat, monster, wondrousItem, bonusItems } from "type20/pf1";
 import { compile, companion } from "type20/herolab";
 
@@ -140,3 +140,17 @@ function typeChecks() {
   p.increase(p.state.cost,p.gt(p.totalLevels,2));
   return counter;
 }
+
+test("a survey shares adjustment guards and the program index space across both authoring APIs", () => {
+  const value = counter();
+  const sheet = compile(adjustment({
+    id: "pSurvey",name: "Survey",inputs: [value],effects: [title(signed(value))],
+    programs: [p.on("summary",[p.forEachThing("BaseSkill",[
+      p.append(p.textField("DescAppend"),p.format(" / ",p.format(p.recordId(p.eachThing)," ",p.displayName(p.eachThing)))),
+    ])],{ index: 1 })],
+  }));
+  expect(sheet).toContain('priority="99999999" index="2"');
+  expect(sheet).toContain('priority="10000" index="1"');
+  expect(sheet.match(/doneif \(field\[pIsOn\].value = 0\)/g)).toHaveLength(2);
+  expect(sheet).toContain('field[DescAppend].text &= " / " & eachthing.idstring & " " & eachthing.livename');
+});

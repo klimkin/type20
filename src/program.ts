@@ -1,6 +1,6 @@
 export {
   type Expr, type Field, type Numeric, type Text, type Test, type Target, type Selection, type Filter,
-  loading, root, attached, le, local, select, sum, subtract, multiply, divide, floor, format, signed, trimStart, compareText,
+  definition, childLives, bootstrapped, tagList, tagMaximum, tableNumber, uppercase, limit, loading, root, attached, le, local, select, sum, subtract, multiply, divide, floor, format, signed, trimStart, compareText,
   eq, ne, gt, lt, atLeast, present, absent, self, hero, master, anchor, focus, each, eachThing, child, find,
   numberField, textField, heroValue, tableText, displayName, recordId, isMinion, hasChild, tagValue, tagCount,
   labelText, totalLevels, attributeBonus, innateRanks, selection, tagged, without, fieldTest, grouped, matchAll, matchAny,
@@ -8,11 +8,11 @@ export {
 export {
   type Effect, type Effects, type Branch, type Bonus, type Procedure,
   declare, set, decrease, increase, append, stopIf, stop, exitLoop, allowEdits, cases, when, choose, forEachPick, forEachThing,
-  concentrate, assignTag, assignText, removeTag, collectTags, giveTags, bonus, modify, situational, extraDamage,
+  forEachBootstrap, repeatWhile, debug, concentrate, assignTag, assignText, removeTag, collectTags, giveTags, bonus, modify, situational, extraDamage,
   spellResistance, damageReduction, applyValue, callable, procedure,
 } from "./compiler/effects";
 export {
-  type Program, type Stage, on, requireThat, prerequisite, validate, required, distinct,
+  compilePrograms, type Program, type Stage, on, requireThat, prerequisite, validate, required, distinct,
 } from "./compiler/program";
 export { sample, samplePick, type Sampling } from "./compiler/sampling";
 export { indexed, groups, lookup, range, replaceCell, digit, length, position, left, right, mid, character, code, same } from "./compiler/collections";

@@ -1,6 +1,6 @@
 import type { Collection } from "../adjustment";
 import {
-  matchAll, tagged, without, Scope, key, read, prefix, writable, focus, each, type Expr, type Numeric, type Text, type Target,
+  expr, matchAll, tagged, without, Scope, key, read, prefix, writable, focus, each, type Expr, type Numeric, type Text, type Target,
   type Local, type Field, type Filter, type Test,
 } from "./expressions";
 
@@ -103,4 +103,20 @@ export function procedure<P extends Signature>(id: string,signature: P,
   const api = callable(id,signature);
   const definition: Procedure = { id: key(id), context, body: [api.bind,...build(api.parameters,focus)] };
   return { ...api, definition };
+}
+
+export const debug = (value: Text) => effect(s => "debug "+read(value,s));
+export const call = (id: string) => effect(() => "call "+key(id));
+export const forward = (group: string) => effect(() => "perform forward["+key(group)+".?]");
+export const deleteText = (p: Target,tag: Text) => effect(s => "perform "+prefix(p,s)+"deletestr["+read(tag,s)+"]");
+export const repeatWhile = (condition: Test,body: Effects) =>
+  effect(s => "while ("+read(condition,s)+")\n"+indent(renderEffects(body,s))+"\nloop");
+export const forEachBootstrap = (source: Target,body: Effects,filter?: Filter) =>
+  effect(s => "foreach bootstrap in "+read(source,s)+(filter ? ' where "'+read(filter,s)+'"' : "")+"\n"+indent(renderEffects(body,s))+"\nnexteach");
+export const note = (kind: "situational" | "extradamage",p: Target,label: Text,source: Text) =>
+  effect(s => "#"+kind+"["+read(p,s)+","+read(label,s)+","+read(source,s)+"]");
+
+export function calculated<T extends number|string>(hint: string,kind: "number"|"string",
+  build: (dest: Field<T>) => Effects) {
+  return expr<T>(s => s.temporary(hint,kind,name => renderEffects(build(writable(() => name)),s)));
 }

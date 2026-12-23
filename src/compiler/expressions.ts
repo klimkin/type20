@@ -87,7 +87,7 @@ export function read(v: number | string | Expr<unknown>, scope: Scope, min = 0):
 function operation<T>(op: string, rank: number, args: readonly (Text | Numeric)[]) {
   if (!args.length) throw Error("Missing operands");
   if (args.length === 1) return expr<T>(s => read(args[0]!,s),typeof args[0] === "object" ? args[0].precedence : 100);
-  return expr<T>(s => args.map((v,i) => read(v,s,rank + (i > 0 ? 1 : 0))).join(op),rank);
+  return expr<T>(s => args.map((v,i) => read(v,s,rank + (i > 0 && op !== " & " ? 1 : 0))).join(op),rank);
 }
 export const sum = (...args: Numeric[]) => args.length ? operation<number>(" + ",30,args) : 0;
 export const subtract = (a: Numeric, ...rest: Numeric[]) => operation<number>(" - ",30,[a,...rest]);
@@ -134,7 +134,7 @@ export function local(hint: string, kind: "number" | "string" = "number"): Local
   return ref;
 }
 
-function target(path: () => string): Target {
+function target(path: (s: Scope) => string): Target {
   return { ...expr<typeof pickType>(path), target: true };
 }
 export const self = target(() => "");
@@ -156,7 +156,7 @@ export const numberField = (id: string,p = self) => writable<number>(s => `${pre
 export const textField = (id: string,p = self) => writable<string>(s => `${prefix(p,s)}field[${key(id)}].text`);
 export const heroValue = (id: string) => writable<number>(() => `herofield[${key(id)}].value`);
 export const tableText = (p: Target,id: string,index: Numeric) =>
-  expr<string>(s => `${prefix(p,s)}field[${key(id)}].arraytext[${read(index,s)}]`);
+  writable<string>(s => `${prefix(p,s)}field[${key(id)}].arraytext[${read(index,s)}]`);
 export const displayName = (p: Target) => expr<string>(s => prefix(p,s)+"livename");
 export const recordId = (p: Target) => expr<string>(s => prefix(p,s)+"idstring");
 export const isMinion = expr<number>(() => "hero.isminion");
@@ -171,9 +171,9 @@ export const attributeBonus = (id: string) => expr<number>(() => `#attrbonus1[${
 export const innateRanks = (id: string) => writable<number>(() => `#skillinnate[${key(id)}]`);
 
 export type Selection = { id: string; chosen: Target; selected: Expr<number> };
-export function selection(field: string): Selection {
+export function selection(field: string,p = self): Selection {
   const id = key(field);
-  return { id, chosen: target(() => `field[${id}].chosen`), selected: expr(() => `field[${id}].ischosen`) };
+  return { id, chosen: target(s => `${prefix(p,s)}field[${id}].chosen`), selected: expr(s => `${prefix(p,s)}field[${id}].ischosen`) };
 }
 
 function filter(emit: (s: Scope) => string,precedence = 100): Filter {
@@ -194,3 +194,26 @@ function combine(args: Filter[],op: string,rank: number) {
 }
 export const matchAll = (...args: Filter[]) => combine(args," & ",20);
 export const matchAny = (...args: Filter[]) => combine(args," | ",10);
+
+export const timing = expr<string>(() => "state.timing");
+export const isRoot = expr<number>(() => "isroot");
+export const uppercase = (text: Text) => expr<string>(s => "uppercase("+read(text,s)+")");
+export const definition = (id: string) => target(() => "state.thing["+key(id)+"]");
+export const minion = (id: string) => target(() => "hero.minion["+key(id)+"]");
+export const childFound = (p: Target,id: string) => target(s => prefix(p,s)+"childfound["+key(id)+"]");
+export const childLives = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"childlives["+key(id)+"]");
+export const bootstrapped = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"isbootstrap["+key(id)+"]");
+export const tableNumber = (p: Target,id: string,index: Numeric) =>
+  expr<number>(s => prefix(p,s)+"field["+key(id)+"].arrayvalue["+read(index,s)+"]");
+export const tagMaximum = (p: Target,group: string) => expr<number>(s => prefix(p,s)+"tagmax["+key(group)+".?]");
+export const tagList = (p: Target,group: string,separator: Text,names = false) =>
+  expr<string>(s => prefix(p,s)+(names ? "tagnames" : "tagids")+"["+key(group)+".?,"+read(separator,s)+"]");
+export const limit = (op: "maximum" | "minimum",a: Numeric,b: Numeric) =>
+  expr<number>(s => op+"("+read(a,s)+","+read(b,s)+")");
+export const skillBonusField = (id: string) => writable<number>(() => "#skillbonus["+key(id)+"]");
+export const abilityValue = (id: string) => writable<number>(() => "#value["+key(id)+"]");
+
+export const offset = (index: Numeric,stride: number,delta: number) => {
+  if (!Number.isSafeInteger(stride) || !Number.isSafeInteger(delta)) throw Error("Invalid offset");
+  return expr<number>(s => (stride === 1 ? "" : stride+"*")+read(index,s,41)+(delta < 0 ? delta : "+"+delta),30);
+};

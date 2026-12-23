@@ -1,7 +1,7 @@
 import {
   absent, child, gt, le, local, multiply, ne, numberField, parens, present, textField,
 } from "./expressions";
-import { allowEdits, declare, decrease, increase, modify, renderEffects, set, stopIf, when } from "./effects";
+import { allowEdits, declare, decrease, increase, modify, set, stopIf, when } from "./effects";
 import { code, indexed, length, range, same } from "./collections";
 import type { PoolPlan } from "./pool-plan";
 
@@ -25,7 +25,7 @@ export function apply({ state,size,consumables,ongoing,endWhen }: PoolPlan) {
   }
   const persistent = ongoing.flatMap(write);
   const expires = endWhen === "allConsumed";
-  return renderEffects([
+  return [
     declare(bonus),declare(amount),declare(flags),
     when(present(request),[allowEdits,set(request,0)]),stopIf(absent(numberField("pIsOn"))),
     state.layout.header,state.counts.verify,...(expires ? [] : persistent),
@@ -38,5 +38,5 @@ export function apply({ state,size,consumables,ongoing,endWhen }: PoolPlan) {
       ]),stopIf(le(remain,0)),...persistent,
     ] : []),
     ...consumables.flatMap(write),
-  ]);
+  ];
 }

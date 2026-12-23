@@ -22,8 +22,8 @@ const stages = {
   summary: { phase: "Render", priority: 10000 },
   display: { phase: "Render", priority: 150000 },
 };
-export type Stage = keyof typeof stages;
-type Options = { index?: number; before?: string };
+export type Stage = keyof typeof stages | { phase: string; priority: number };
+type Options = { index?: number; before?: string; leadingNewline?: boolean };
 export type Program =
   | { kind: "run"; stage: Stage; body: Effects; options: Options }
   | { kind: "require"; message: string; test: Test }
@@ -65,7 +65,7 @@ function indices(explicit: (number | undefined)[],offset = 0) {
   };
 }
 
-export function compilePrograms(programs: readonly Program[],offset = 0,guards: readonly string[] = []): ThingPart[] {
+export function compilePrograms(programs: readonly Program[],offset = 0,guards: Effects = []): ThingPart[] {
   const evaluation = indices(programs.map(p => p.kind === "run" ? p.options.index : undefined),offset);
   const validation = indices(programs.map(p => p.kind === "validate" ? p.index : undefined));
   return programs.map((rule): ThingPart => {
@@ -73,8 +73,8 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
     if (rule.kind === "run") {
       const { before } = rule.options;
       const id = evaluation(rule.options.index);
-      const timing = { ...stages[rule.stage],...(id !== 1 || rule.options.index ? { index: id } : {}) };
-      const body = [...guards,renderEffects(rule.body,s)].join("\n");
+      const timing = { ...(typeof rule.stage === "string" ? stages[rule.stage] : rule.stage),...(id !== 1 || rule.options.index || typeof rule.stage !== "string" ? { index: id } : {}) };
+      const body = (rule.options.leadingNewline ? "\n" : "")+renderEffects([...guards,...rule.body],s);
       return ["eval",timing,body,...(before ? [["before",{ name: before }] as const] : [])];
     }
     const { message } = rule;
@@ -90,4 +90,33 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
 
 export function compileProcedure(p: Procedure): Extract<DataEntry,readonly ["procedure",...unknown[]]> {
   return ["procedure",{ id: key(p.id),...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },renderEffects(p.body)];
+}
+
+export const scheduled = (phase: string,priority: number,body: Effects,index?: number) =>
+  on({ phase,priority },body,index === undefined ? {} : { index });
+
+export function guarded(programs: readonly Program[],guards: Effects): Program[] {
+  return programs.map(p => p.kind === "run" ? { ...p,body: [...guards,...p.body] } : p);
+}
+
+// Classic rejects large scripts near 64 branches. Keep each action with its locals.
+export function batches(phase: string,priority: number,blocks: Effects[],guards: Effects = []) {
+  const programs: Program[] = [];
+  let batch: Effects = [],conditions = 0;
+  const cost = (body: Effects) => renderEffects(body).match(/^ *(?:else)?if *\(/gm)?.length ?? 0;
+  const limit = 60-cost(guards);
+  function flush() {
+    programs.push(scheduled(phase,priority++,[...guards,...batch]));
+    batch = [];
+    conditions = 0;
+  }
+  for (const block of blocks) {
+    const size = cost(block);
+    if (size > limit) throw Error("Too many conditions in a single action");
+    if (conditions+size > limit) flush();
+    batch = [...batch,...block];
+    conditions += size;
+  }
+  if (batch.length) flush();
+  return programs;
 }

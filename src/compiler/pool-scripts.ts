@@ -1,9 +1,10 @@
+import { compilePrograms, scheduled } from "./program";
 import { initializeOrReset } from "./lifecycle";
 import {
   absent,atLeast,eq,expr,format,gt,local,lt,ne,numberField,parens,present,read,subtract,sum,textField,
 } from "./expressions";
 import { digit,indexed,length,right } from "./collections";
-import { allowEdits,cases,declare,increase,renderEffects,set,stop,stopIf,when } from "./effects";
+import { allowEdits,cases,declare,increase,set,stop,stopIf,when } from "./effects";
 import { groupDraw } from "./group-draw";
 import { apply } from "./pool-apply";
 import { drawPlan,guard } from "./draw";
@@ -39,7 +40,7 @@ function initialize(plan: PoolPlan) {
   const validate = plan.poolView === "effects" ? [
     when(ne(matches,1),[when(fresh,[set(fields.adjustment,1)]),stop]),set(fields.adjustment,0),
   ] : [stopIf(ne(matches,1))];
-  return renderEffects([
+  return [
     ...declarations,declare(old),allowEdits,set(pending,""),
     ...initializeOrReset({
       fresh,
@@ -50,7 +51,7 @@ function initialize(plan: PoolPlan) {
         ...(reroll ? [when(eq(request,1),[set(request,2),...(plan.tracking?.onReset ?? [])])] : []),
       ],
     }),
-  ]);
+  ];
 }
 
 function ability(plan: PoolPlan): Thing {
@@ -63,8 +64,7 @@ function ability(plan: PoolPlan): Thing {
     ["tag", { group: "Hide", tag: "Statblock" }],
     ["tag", { group: "User", tag: "Activation" }],
     ["tag", { group: "User", tag: "NoAutoName" }],
-    ["eval", { phase: "PreLevel", priority: 9950, index: 1 }, toggle],
-    ["eval", { phase: "Render", priority: 150001, index: 2 }, title],
+    ...compilePrograms([scheduled("PreLevel",9950,toggle,1),scheduled("Render",150001,title,2)]),
   ];
 }
 
@@ -75,7 +75,7 @@ function display(plan: PoolPlan) {
   const total = local("total"),left = local("nleft"),lasting = local("nperm"),warn = local("warn","string");
   const count = (i: number) => parens(state.counts.at(i));
   const title = fields.name;
-  return renderEffects([
+  return [
     ...[uses,spent,remain,granted,total,left,lasting,warn].map(declare),
     ...choiceDisplay(plan),set(title,name+" - Set up"),set(hint,plan.hints?.missing ?? plan.prompt),
     when(eq(mode,2),[set(hint,"Choose an option below or enter the effects manually.")]),
@@ -100,7 +100,7 @@ function display(plan: PoolPlan) {
     ])]),
     when(present(length(warn)),[set(title,format(name+" - Edit ",total,"/"+n))]),
     set(hint,warn),
-  ]);
+  ];
 }
 
 export function poolScripts(plan: PoolPlan) {

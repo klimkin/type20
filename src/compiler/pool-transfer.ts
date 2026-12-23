@@ -1,12 +1,13 @@
-import type { Bootstrap, Thing, ThingPart } from "./document";
+import { scheduled,type Program } from "./program";
+import type { Bootstrap, Thing } from "./document";
 import type { PoolPlan } from "./pool-plan";
 import { absent,attached,eq,format,local,ne,numberField,present,textField } from "./expressions";
-import { allowEdits,declare,renderEffects,set,stopIf,when } from "./effects";
+import { allowEdits,declare,set,stopIf,when } from "./effects";
 import { indexed,left,length,mid,position,range,same } from "./collections";
 
 // Classic needs the old pick IDs to restore their saved fields.
 export function transfer(plan: PoolPlan) {
-  const things: Thing[] = [], children: Bootstrap[] = [], scripts: ThingPart[] = [];
+  const things: Thing[] = [], children: Bootstrap[] = [], scripts: Program[] = [];
   if (plan.transferLegacy) {
     const { prefix, pools, size, n, choices, state } = plan;
     const first = pools[0]!.id;
@@ -25,7 +26,7 @@ export function transfer(plan: PoolPlan) {
     const old = local("old","string"),counts = local("counts","string"),idx = local("idx");
     const saved = state.layout.backing,duration = textField("pDuration");
     const choice = textField("pSource",attached(first));
-    scripts.push(["eval",{ phase: "PreLevel",priority: 9899,index: 7 },renderEffects([
+    scripts.push(scheduled("PreLevel",9899,[
       declare(old),declare(counts),declare(idx),stopIf(present(length(saved))),
       set(old,textField("pDuration",attached(controller))),when(absent(length(old)),[set(old,duration)]),
       stopIf(ne(length(old),2*width)),
@@ -38,7 +39,7 @@ export function transfer(plan: PoolPlan) {
       ...choices.map((input,i) => when(same(choice,input),[set(numberField("abUserVal"),i+1)])),
       set(saved,format(state.layout.version,counts,left(old,size),mid(old,width,size))),
       when(same(duration,old),[set(duration,"")]),
-    ])]);
+    ],7));
   }
   return { things, children, scripts };
 }

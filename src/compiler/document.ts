@@ -70,7 +70,7 @@ export const escapeXml = (s: string) =>
     .replaceAll("\r", "&#13;").replaceAll("\n", "&#10;").replaceAll("\t", "&#9;");
 
 type Element = readonly [string, Record<string, Value>, ...(Element | string | undefined)[]];
-function render([tag, attrs, ...parts]: Element, indent: string): string {
+function render([tag, attrs, ...parts]: Element, indent: string, multiline = false): string {
   if (!/^[a-z_]+$/.test(tag)) throw new Error(`Invalid element: ${tag}`);
   let start = indent + "<" + tag;
   for (const [key, value] of Object.entries(attrs)) {
@@ -79,10 +79,12 @@ function render([tag, attrs, ...parts]: Element, indent: string): string {
   }
   if (!parts.length) return start + "/>";
   const content = parts.map((part, index) => {
+    if (typeof part === "string" && multiline && tag === "containerreq") return escapeXml(part);
+    if (typeof part === "string" && multiline && tag === "eval") part = "\n"+part+"\n";
     if (typeof part === "string") return "<![CDATA[" + part.replaceAll("]]>", "]]]]><![CDATA[>") + "]]>";
     if (!part) throw new Error(`Missing child of ${tag}`);
     if (typeof parts[index - 1] === "string") return render(part, "");
-    return "\n" + render(part, indent + "  ");
+    return "\n" + render(part, indent + "  ",multiline);
   });
   const end = typeof parts.at(-1) === "string" ? "" : "\n" + indent;
   return start + ">" + content.join("") + end + "</" + tag + ">";
@@ -94,11 +96,11 @@ export function reserve(ids: Set<string>, tag: string, id: string) {
   ids.add(key);
 }
 
-export function renderEntries(entries: readonly (DataEntry | Entity)[], ids: Set<string>) {
+export function renderEntries(entries: readonly (DataEntry | Entity)[], ids: Set<string>,multiline = new Set<DataEntry | Entity>()) {
   if (!entries.length) throw new Error("Empty Hero Lab document");
   return entries.map(entry => {
     const [tag, attrs] = entry;
     if ("id" in attrs) reserve(ids, tag, attrs.id);
-    return render(entry, "  ");
+    return render(entry, "  ",multiline.has(entry));
   }).join("\n");
 }

@@ -1,7 +1,6 @@
 import type { Instance } from "../adjustment";
 import type { Bootstrap } from "./document";
 
-export const parameter = "field[abValue2].value";
 export function instances(id: string, entries: readonly Instance[]): Bootstrap[] {
   if (!/^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(id) || !entries.length) throw Error("Invalid activation instances");
   const seen = new Set<number>();

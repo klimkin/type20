@@ -3,7 +3,7 @@ import {
   textField,
 } from "./expressions";
 import {
-  allowEdits, cases, declare, increase, removeTag, renderEffects, set, stopIf, when,
+  allowEdits, cases, declare, increase, removeTag, set, stopIf, when,
 } from "./effects";
 import { digit, indexed, left, length, mid, position, range, replaceCell, right, same } from "./collections";
 import { lifecycle, spend } from "./lifecycle";
@@ -15,7 +15,7 @@ export function prepare({ state,consumables,ongoing,size,n }: PoolPlan) {
   const saved = state.layout.backing,grants = textField("abText");
   const status = indexed(flags,size).at(slot);
   const count = (i: number) => parens(state.counts.at(i));
-  return renderEffects([
+  return [
     ...[flags,uses,spent,total,awards,slot,busy,amount].map(declare),set(grants,""),
     state.layout.header,state.counts.verify,
     set(flags,state.status.text),set(uses,right(saved,size)),
@@ -38,7 +38,7 @@ export function prepare({ state,consumables,ongoing,size,n }: PoolPlan) {
     when(present(compareText(flags,state.status.text)),[
       allowEdits,set(saved,format(left(saved,state.status.start),flags,uses)),
     ]),
-  ]);
+  ];
 }
 
 export function activation({ size,state,tracking,source: { name } }: PoolPlan) {
@@ -49,7 +49,7 @@ export function activation({ size,state,tracking,source: { name } }: PoolPlan) {
   const active = numberField("abilActive"),index = subtract(numberField("abValue2"),1);
   const hide = [removeTag(self,"User","Activation"),removeTag(self,"Helper","ShowSpec")];
   const award = digit(indexed(grants,size).at(slot));
-  const toggle = renderEffects([
+  const toggle = [
     ...[flags,uses,flag,spent,remain,saved,slot].map(declare),
     set(slot,index),set(saved,backing),
     when(eq(length(grants),size),[
@@ -70,12 +70,12 @@ export function activation({ size,state,tracking,source: { name } }: PoolPlan) {
     replaceCell(flags,size,slot,flag),set(saved,format(left(saved,state.status.start),flags,uses)),
     when(present(compareText(saved,backing)),[set(backing,saved)]),
     set(active,0),cases([[same(flag,"A"),[set(active,1)]],[absent(remain),hide]]),
-  ]);
-  const title = renderEffects([
+  ];
+  const title = [
     ...[granted,spent,remain,slot].map(declare),set(slot,index),stopIf(ne(length(grants),size)),
     set(granted,award),set(spent,digit(indexed(backing,size,1,state.spent.start).at(slot))),
     set(remain,subtract(granted,spent)),stopIf(le(remain,0)),
     set(textField("livename"),format(name+" - ",textField("actName")," (",remain,"/",granted,")")),
-  ]);
+  ];
   return { toggle,title };
 }

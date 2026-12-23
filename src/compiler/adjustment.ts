@@ -5,9 +5,12 @@ import type {
 import { reserve, type Bootstrap, type Thing, type ThingPart } from "./document";
 import { validateIdentity } from "./plan";
 import { ownerEntity } from "./owner-form";
-import { instances, parameter } from "./instances";
+import { instances } from "./instances";
 import { savedState } from "./saved-state";
-import { compilePrograms } from "./program";
+import * as x from "./expressions";
+import * as e from "./effects";
+import { same, length, position, left, right } from "./collections";
+import { compilePrograms, batches, guarded, scheduled, prerequisite, type Program } from "./program";
 import { isDeepStrictEqual } from "node:util";
 
 const timing: Record<Step, [string, number]> = {
@@ -40,10 +43,6 @@ function integer(value: number) {
   return String(value);
 }
 
-function invoke(procedure: Procedure) {
-  return "call " + identifier(procedure.id);
-}
-
 function tagName(filter: Filter) {
   return identifier(filter.group) + "." + identifier(filter.tag);
 }
@@ -52,25 +51,25 @@ function query(from: Collection) {
   return (from.filters ?? []).map(filter => (filter.exclude ? "!" : "") + tagName(filter)).join(" & ");
 }
 
-function definitionQuery(input: DefinitionChoice) {
-  const clauses = ["component." + identifier(input.component)];
-  for (const [key, tags] of Object.entries(input.groups ?? {})) {
+function definitionFilter(input: DefinitionChoice) {
+  const clauses = [x.tagged("component",identifier(input.component))];
+  for (const [key,tags] of Object.entries(input.groups ?? {})) {
     if (!tags.length) throw Error("Empty definition filter");
-    const terms = tags.map(tag => identifier(key) + "." + identifier(tag));
-    clauses.push(terms.length === 1 ? terms[0]! : "(" + terms.join(" | ") + ")");
+    const terms = tags.map(tag => x.tagged(identifier(key),identifier(tag)));
+    clauses.push(terms.length === 1 ? terms[0]! : x.grouped(x.matchAny(...terms)));
   }
-  for (const { group, tag } of input.exclude ?? []) clauses.push("!" + identifier(group) + "." + identifier(tag));
-  return clauses.join(" & ");
+  for (const { group,tag } of input.exclude ?? []) clauses.push(x.without(identifier(group),identifier(tag)));
+  return x.matchAll(...clauses);
 }
 
 class Context {
   readonly fields: ThingPart[] = [];
   readonly tags: ThingPart[] = [];
-  readonly guards: string[];
-  readonly menuSetup: string[] = [];
-  readonly actorSetup: { priority: number; body: string }[] = [];
-  readonly bindings = new Map<Control, string>();
-  scripts = new Map<Step, string[]>();
+  readonly guards: e.Effect[];
+  readonly menuSetup: e.Effect[] = [];
+  readonly actorSetup: Program[] = [];
+  readonly bindings = new Map<Control, { field: string; owner: x.Target }>();
+  scripts = new Map<Step, e.Effects[]>();
   member: PickRef | undefined;
   bootstrap: ThingRef | undefined;
   private sequences = 0;
@@ -83,14 +82,14 @@ class Context {
   constructor(inputs: readonly Control[], id: string, parent?: Context, readonly minion?: Minion,
     readonly gizmo?: Gizmo) {
     if (parent) {
-      this.guards = ["doneif (root.field[pIsOn].value = 0)"];
-      for (const [input, field] of parent.bindings) {
-        this.bindings.set(input, "root." + field);
-        if (input.kind === "choice" || input.kind === "definitionChoice") this.guards.push(selectionGuard("root." + field));
+      this.guards = [e.stopIf(x.absent(x.numberField("pIsOn",x.root)))];
+      for (const [input,{ field }] of parent.bindings) {
+        this.bindings.set(input,{ field,owner: x.root });
+        if (input.kind === "choice" || input.kind === "definitionChoice") this.guards.push(selectionGuard(field,x.root));
       }
       return;
     }
-    this.guards = ["doneif (field[pIsOn].value = 0)"];
+    this.guards = [e.stopIf(x.absent(x.numberField("pIsOn")))];
     let menus = 0;
     let texts = 0;
     let hasCounter = false;
@@ -100,17 +99,17 @@ class Context {
         const field = ["pSource", "pDuration"][texts++];
         if (!field) throw Error("Only two text inputs fit on an adjustment");
         this.fields.push(["fieldval", { field, value: input.initial }]);
-        this.bindings.set(input, `field[${field}].text`);
+        this.bindings.set(input,{ field,owner: x.self });
       } else if (input.kind === "choice" || input.kind === "definitionChoice") {
         if (input.kind === "choice" && (input.from.minion || input.from.gizmo)) throw Error("Pick menus require the current hero");
         if (++menus > 2) throw Error("Only two selections fit on an adjustment");
         const group = menus === 1 ? "Adjustment" : "Adjust2nd";
-        const field = menus === 1 ? "field[pChosen]" : "field[pChosen2]";
+        const field = menus === 1 ? "pChosen" : "pChosen2";
         const suffix = menus === 1 ? "" : "2";
         if (input.kind === "definitionChoice") {
           // Static fields alone gave an empty menu. Initialize even while off or unselected.
-          this.menuSetup.push(`field[pUsePicks${suffix}].value = 0`,
-            `field[pCandExpr${suffix}].text = "${definitionQuery(input)}"`);
+          this.menuSetup.push(e.set(x.numberField("pUsePicks"+suffix),0),
+            e.set(x.textField("pCandExpr"+suffix),x.read(definitionFilter(input),new x.Scope())));
           this.tags.push(["tag", { group, tag: id, name: input.component }]);
         } else if (input.from.filters?.length) {
           const value = "component." + identifier(input.from.component) + " & " + query(input.from);
@@ -121,8 +120,8 @@ class Context {
           if (!input.from.menu) throw Error("Collection has no selection menu");
           this.tags.push(["tag", { group, tag: identifier(input.from.menu) }]);
         }
-        this.guards.push(selectionGuard(field + ".chosen"));
-        this.bindings.set(input, field + ".chosen");
+        this.guards.push(selectionGuard(field));
+        this.bindings.set(input,{ field,owner: x.self });
       } else {
         if (hasCounter) throw Error("Only one adjustment counter is available");
         hasCounter = true;
@@ -130,7 +129,7 @@ class Context {
         for (const [field, value] of Object.entries({
           pMinimum: input.min, pMaximum: input.max, pAdjust: input.initial,
         })) this.fields.push(["fieldval", { field, value: integer(value) }]);
-        this.bindings.set(input, "field[pAdjust].value");
+        this.bindings.set(input,{ field: "pAdjust",owner: x.self });
       }
     }
     if (!hasCounter) this.tags.push(["tag", { group: "Helper", tag: "NoIncr" }]);
@@ -142,7 +141,7 @@ class Context {
     const child = new Context([], grant.id, this, this.minion);
     child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }]);
     if (grant.kind === "activation") {
-      child.guards.unshift("doneif (field[abilActive].value = 0)");
+      child.guards.unshift(e.stopIf(x.absent(x.numberField("abilActive"))));
       child.parameterized = !!grant.instances;
       if (!grant.instances) child.fields.push(["fieldval", { field: "actName", value: grant.name }]);
       child.tags.push(["tag", { group: "Helper", tag: "SpecUp" }], ["tag", { group: "User", tag: "Activation" }]);
@@ -155,18 +154,18 @@ class Context {
         ["fieldval", { field: "actUserMax", value: integer(n.max) }],
         ["fieldval", { field: "actUser", value: integer(n.initial) }]);
       child.tags.push(["tag", { group: "Helper", tag: "UserAdjust" }]);
-      child.bindings.set(n, "field[actUser].value");
+      child.bindings.set(n,{ field: "actUser",owner: x.self });
     }
-    child.actions(grant.effects);
+    grant.effects.forEach(action => child.action(action));
     return ["thing", { id: grant.id, name: grant.name, compset: "Ability",
       ...(grant.help ? { description: grant.help } : {}) },
-      ...child.fields, ...child.tags, ...child.evaluations(), ...requirements(grant.prerequisites)];
+      ...child.fields, ...child.tags, ...compilePrograms(child.programs()), ...requirements(grant.prerequisites)];
   }
 
   actor(minion?: Minion) {
-    if (!minion) return "hero";
+    if (!minion) return x.hero;
     if (minion !== this.minion) throw Error("Undeclared minion");
-    return `hero.minion[${identifier(minion.id)}]`;
+    return x.minion(identifier(minion.id));
   }
 
   binding(input: Control) {
@@ -175,299 +174,209 @@ class Context {
     return binding;
   }
 
-  pick(ref: PickRef): string {
-    if (ref.kind === "member") {
-      if (ref !== this.member) throw Error("Collection member outside its loop");
-      return "eachpick";
-    }
-    return ref.kind === "fixed" ? `hero.child[${identifier(ref.id)}]` : this.binding(ref);
+  chosen(input: Control) {
+    const { field,owner } = this.binding(input);
+    return x.selection(field,owner).chosen;
   }
 
-  reference(ref: ThingRef | PickRef): string {
+  pick(ref: PickRef): x.Target {
+    if (ref.kind === "member") {
+      if (ref !== this.member) throw Error("Collection member outside its loop");
+      return x.each;
+    }
+    return ref.kind === "fixed" ? x.child(identifier(ref.id)) : this.chosen(ref);
+  }
+
+  reference(ref: ThingRef | PickRef): x.Target {
     switch (ref.kind) {
-      case "definition": return `state.thing[${identifier(ref.id)}]`;
-      case "definitionChoice": return this.binding(ref);
+      case "definition": return x.definition(identifier(ref.id));
+      case "definitionChoice": return this.chosen(ref);
       case "bootstrap":
         if (ref !== this.bootstrap) throw Error("Bootstrap outside its loop");
-        return "eachthing";
+        return x.eachThing;
       default: return this.pick(ref);
     }
   }
 
   stat(stat: Stat) {
-    return this.pick(stat.target) + `.field[${identifier(stat.field)}].value`;
+    return x.numberField(identifier(stat.field),this.pick(stat.target));
   }
 
-  number(expr: Amount): string {
-    if (typeof expr === "number") return integer(expr);
-    switch (expr.kind) {
+  number(value: Amount,argument = false): x.Numeric {
+    if (typeof value === "number") return Number(integer(value));
+    const operand = (v: Amount) => this.number(v,argument);
+    const materialize = (v: x.Numeric) => argument ?
+      e.calculated<number>("num"+ ++this.numbers,"number",dest => [e.set(dest,v)]) : v;
+    switch (value.kind) {
       case "savedCount":
-        if (expr.editor !== this.editor) throw Error("Undeclared saved counter");
-        return "(" + savedState(expr.editor.labels.length).digit(expr.index) + ")";
+        if (value.editor !== this.editor) throw Error("Undeclared saved counter");
+        return materialize(x.parens(savedState(value.editor.labels.length).layout.fields.counts.at(value.index)));
       case "parameter":
         if (!this.parameterized) throw Error("Unbound activation parameter");
-        return parameter;
-      case "counter": return this.binding(expr);
-      case "stat": return this.stat(expr);
-      case "tagMax": return `${this.reference(expr.target)}.tagmax[${identifier(expr.group)}.?]`;
-      case "definitionValue": return `${this.reference(expr.target)}.field[${identifier(expr.field)}].value`;
-      case "heroField": return `herofield[${identifier(expr.id)}].value`;
-      case "indexed":
-        return `${this.pick(expr.stat.target)}.field[${identifier(expr.stat.field)}].arrayvalue[${this.number(expr.index)}]`;
+        return x.numberField("abValue2");
+      case "counter": {
+        const { field,owner } = this.binding(value);
+        return x.numberField(field,owner);
+      }
+      case "stat": return this.stat(value);
+      case "tagMax": return x.tagMaximum(this.reference(value.target),identifier(value.group));
+      case "definitionValue": return x.numberField(identifier(value.field),this.reference(value.target));
+      case "heroField": return x.heroValue(identifier(value.id));
+      case "indexed": return x.tableNumber(this.pick(value.stat.target),identifier(value.stat.field),this.number(value.index));
       case "quotient":
-        if (expr.divisor <= 0) throw Error("Expected positive divisor");
-        return `round(${this.number(expr.value)} / ${integer(expr.divisor)},0,-1)`;
+        if (value.divisor <= 0) throw Error("Expected positive divisor");
+        return materialize(x.floor(x.divide(operand(value.value),Number(integer(value.divisor)))));
       case "minimum":
-      case "maximum": return `${expr.kind}(${this.number(expr.left)},${this.number(expr.right)})`;
+      case "maximum": return materialize(x.limit(value.kind,operand(value.left),operand(value.right)));
       default: {
-        const op = { plus: "+", minus: "-", times: "*" }[expr.kind];
-        return `(${this.number(expr.left)} ${op} ${this.number(expr.right)})`;
+        const op = { plus: x.sum,minus: x.subtract,times: x.multiply }[value.kind];
+        return materialize(x.parens(op(this.number(value.left),this.number(value.right))));
       }
     }
   }
 
-  emit(step: Step, line: string) {
-    const lines = this.scripts.get(step) ?? [];
-    lines.push(line);
-    this.scripts.set(step, lines);
-  }
-
-  // Classic rejects parenthesized arithmetic inside string concatenations
-  // and signed(). Evaluate the number separately before switching to text.
-  numericArgument(value: Amount, step: Step) {
-    let expression = this.number(value);
-    if (typeof value !== "number") {
-      if (value.kind === "quotient") {
-        const numerator = this.numericArgument(value.value, step);
-        expression = `round(${numerator} / ${integer(value.divisor)},0,-1)`;
-      } else if (value.kind === "maximum" || value.kind === "minimum") {
-        const left = this.numericArgument(value.left, step);
-        const right = this.numericArgument(value.right, step);
-        expression = `${value.kind}(${left},${right})`;
-      } else if (!expression.startsWith("(")) return expression;
-    } else return expression;
-    const name = "num" + ++this.numbers;
-    this.emit(step, `var ${name} as number`);
-    this.emit(step, `${name} = ${expression}`);
-    return name;
-  }
-
-  label(value: Label, step: Step): string {
-    if (typeof value === "string") {
-      if (/["\r\n\x00-\x1f]/.test(value)) throw Error("Unsafe label literal");
-      return `"${value}"`;
-    }
+  label(value: Label): x.Text {
+    if (typeof value === "string") return value;
     switch (value.kind) {
-      case "text": return this.binding(value);
-      case "signed": return `signed(${this.numericArgument(value.value, step)})`;
-      case "numberText": return `"" & ${this.numericArgument(value.value, step)}`;
-      case "name": return this.reference(value.target) + ".field[name].text";
-      case "id": return this.reference(value.target) + ".idstring";
+      case "text": {
+        const { field,owner } = this.binding(value);
+        return x.textField(field,owner);
+      }
+      case "signed": return x.signed(this.number(value.value,true));
+      case "numberText": return x.format("",this.number(value.value,true));
+      case "name": return x.textField("name",this.reference(value.target));
+      case "id": return x.recordId(this.reference(value.target));
       case "definitionCount": {
         if (this.bootstrap) throw Error("Cannot count definitions inside a bootstrap loop");
-        const count = "total" + ++this.numbers;
-        this.emit(step, [
-          `var ${count} as number`, `${count} = 0`,
-          `foreach thing in ${identifier(value.query.component)} where "${definitionQuery(value.query)}"`,
-          `  ${count} += 1`, "nexteach",
-        ].join("\n"));
-        return `"" & ${count}`;
+        const count = e.calculated<number>("total"+ ++this.numbers,"number",dest => [
+          e.set(dest,0),e.forEachThing(identifier(value.query.component),[e.increase(dest,1)],definitionFilter(value.query)),
+        ]);
+        return x.format("",count);
       }
       case "tagIds":
-      case "tagNames": return `${this.reference(value.target)}.${value.kind.toLowerCase()}[${identifier(value.group)}.?,"/"]`;
+      case "tagNames": return x.tagList(this.reference(value.target),identifier(value.group),"/",value.kind === "tagNames");
       case "join":
         if (!value.parts.length) throw Error("Empty label");
-        return value.parts.map(p => this.label(p, step)).join(" & ");
+        return x.format(...value.parts.map(p => this.label(p)));
       case "sequence": {
-        const id = ++this.sequences;
-        const index = "ix" + id;
-        const result = "seq" + id;
-        const current = "term" + id;
-        this.emit(step, [
-          `var ${index} as number`, `var ${result} as string`, `${index} = 0`, `${result} = ""`,
-          `var ${current} as number`, `${current} = ${this.number(value.first)}`,
-          `while (${index} < ${this.number(value.count)})`,
-          `  if (${index} > 0) then`, `    ${result} &= "/"`, "  endif",
-          `  ${result} &= signed(${current})`,
-          `  ${current} += ${integer(value.increment)}`,
-          `  ${index} += 1`, "loop",
-        ].join("\n"));
-        return result;
+        const id = ++this.sequences,index = x.local("ix"+id),term = x.local("term"+id);
+        const first = this.number(value.first),count = this.number(value.count);
+        return e.calculated<string>("seq"+id,"string",dest => [
+          e.declare(index),e.set(index,0),e.set(dest,""),e.declare(term),e.set(term,first),
+          e.repeatWhile(x.lt(index,count),[
+            e.when(x.gt(index,0),[e.append(dest,"/")]),e.append(dest,x.signed(term)),
+            e.increase(term,Number(integer(value.increment))),e.increase(index,1),
+          ]),
+        ]);
       }
     }
   }
 
-  condition(test: Predicate, setup: string[]): string {
+  condition(test: Predicate): x.Test {
     switch (test.kind) {
-      case "compare": {
-        const op = { equal: "=", above: ">", below: "<" }[test.op];
-        return `${this.number(test.left)} ${op} ${this.number(test.right)}`;
-      }
-      case "matches": return `${this.pick(test.target)}.tagis[${tagName(test.filter)}] ${test.filter.exclude ? "=" : "<>"} 0`;
-      case "hasBootstrap": return `${this.reference(test.target)}.isbootstrap[${identifier(test.id)}] <> 0`;
-      case "definitionIs": return `compare(${this.reference(test.target)}.idstring,"${identifier(test.id)}") = 0`;
-      case "exists": return `${this.actor(test.minion)}.childlives[${identifier(test.id)}] <> 0`;
+      case "compare": return ({ equal: x.eq,above: x.gt,below: x.lt })[test.op](this.number(test.left),this.number(test.right));
+      case "matches": return (test.filter.exclude ? x.absent : x.present)(
+        x.tagValue(this.pick(test.target),identifier(test.filter.group),identifier(test.filter.tag)));
+      case "hasBootstrap": return x.present(x.bootstrapped(this.reference(test.target),identifier(test.id)));
+      case "definitionIs": return same(x.recordId(this.reference(test.target)),identifier(test.id));
+      case "exists": return x.present(x.childLives(this.actor(test.minion),identifier(test.id)));
       case "all":
       case "any": {
         if (!test.terms.length) throw Error("Empty predicate");
-        // Classic accepts one comparison per if. Branch once on the number of matches.
-        const hits = "hits" + ++this.conditions;
-        setup.push(`var ${hits} as number`, `${hits} = 0`);
-        for (const term of test.terms) {
-          const condition = this.condition(term, setup);
-          setup.push(`if (${condition}) then`, `  ${hits} += 1`, "endif");
-        }
-        return hits + (test.kind === "all" ? " = " + test.terms.length : " > 0");
+        const name = "hits"+ ++this.conditions,terms = test.terms.map(t => this.condition(t));
+        const hits = e.calculated<number>(name,"number",dest => [
+          e.set(dest,0),...terms.map(term => e.when(term,[e.increase(dest,1)])),
+        ]);
+        return test.kind === "all" ? x.eq(hits,terms.length) : x.gt(hits,0);
       }
     }
   }
 
-  // Each phase needs its own copy of the enclosing loop or condition.
-  block(open: string, effects: readonly Action[], close: string) {
-    if (!effects.length) throw Error("Empty effect block");
+  emit(step: Step,...body: e.Effect[]) {
+    const lines = this.scripts.get(step) ?? [];
+    lines.push(body);
+    this.scripts.set(step,lines);
+  }
+
+  block(actions: readonly Action[],wrap: (body: e.Effects) => e.Effect) {
+    if (!actions.length) throw Error("Empty effect block");
     const outer = this.scripts;
     this.scripts = new Map();
-    for (const child of effects) this.action(child);
+    for (const action of actions) this.action(action);
     const inner = this.scripts;
     this.scripts = outer;
-    for (const [step, lines] of inner) {
-      this.emit(step, open + "\n  " + lines.join("\n").replaceAll("\n", "\n  ") + "\n" + close);
-    }
+    for (const [step,blocks] of inner) this.emit(step,wrap(blocks.flat()));
   }
 
-  // Batching must keep temporary variables in the same script as their uses.
-  actions(effects: readonly Action[]) {
-    const outer = this.scripts;
-    for (const effect of effects) {
-      this.scripts = new Map();
-      this.action(effect);
-      const inner = this.scripts;
-      this.scripts = outer;
-      for (const [step, lines] of inner) this.emit(step, lines.join("\n"));
-    }
-  }
-
-  action(effect: Action): void {
-    switch (effect.kind) {
-      case "call": return this.emit(effect.step, invoke(effect.procedure));
-      case "appendDescription": {
-        // An attached actor's movement values are still zero during PreLevel.
-        const step = this.minion ? "actorSummary" : "checks";
-        return this.emit(step, 'field[DescAppend].text &= "{br}" & ' + this.label(effect.label, step));
-      }
+  action(action: Action): void {
+    switch (action.kind) {
+      case "call": return this.emit(action.step,e.call(identifier(action.procedure.id)));
+      case "appendDescription":
+        return this.emit(this.minion ? "actorSummary" : "checks",e.append(x.textField("DescAppend"),x.format("{br}",this.label(action.label))));
       case "eachBootstrap": {
         if (this.bootstrap) throw Error("Nested bootstrap loops are unsupported");
-        const target = effect.target;
-        this.bootstrap = effect.item;
-        // Classic rejects "foreach bootstrap in state.thing[id]". Resolve
-        // the definition by component and ID, then traverse its direct links.
-        const suffix = effect.component === undefined ? "" : ` where "component.${identifier(effect.component)}"`;
-        if (target.kind === "definitionChoice") {
-          this.block("foreach bootstrap in " + this.reference(target) + suffix, effect.effects, "nexteach");
-        } else {
-          const lookup = `foreach thing in ${identifier(target.component)} where "thingid.${identifier(target.id)}"`;
-          this.block(lookup + "\n  foreach bootstrap in eachthing" + suffix, effect.effects, "  nexteach\nnexteach");
-        }
+        const target = action.target;
+        this.bootstrap = action.item;
+        const filter = action.component === undefined ? undefined : x.tagged("component",identifier(action.component));
+        this.block(action.effects,body => target.kind === "definitionChoice"
+          ? e.forEachBootstrap(this.reference(target),body,filter)
+          : e.forEachThing(identifier(target.component),[e.forEachBootstrap(x.eachThing,body,filter)],x.tagged("thingid",identifier(target.id))));
         this.bootstrap = undefined;
         return;
       }
-      case "title":
-        return this.emit("presentation", "field[livename].text = " + this.label(effect.label, "presentation"));
-      case "annotate":
-        return this.emit("presentation", this.pick(effect.target) + ".field[livename].text &= " +
-          this.label(effect.label, "presentation"));
+      case "title": return this.emit("presentation",e.set(x.textField("livename"),this.label(action.label)));
+      case "annotate": return this.emit("presentation",e.append(x.textField("livename",this.pick(action.target)),this.label(action.label)));
       case "situational":
-      case "damageNote": {
-        const macro = effect.kind === "situational" ? "situational" : "extradamage";
-        const label = this.label(effect.label, effect.kind);
-        return this.emit(effect.kind, `#${macro}[${this.pick(effect.target)},${label},field[name].text]`);
-      }
+      case "damageNote": return this.emit(action.kind,e.note(action.kind === "situational" ? "situational" : "extradamage",
+        this.pick(action.target),this.label(action.label),x.textField("name")));
       case "when": {
-        const setup: string[] = [];
-        const condition = this.condition(effect.test, setup);
-        return this.block([...setup, `if (${condition}) then`].join("\n"), effect.effects, "endif");
+        const condition = this.condition(action.test);
+        return this.block(action.effects,body => e.when(condition,body));
       }
       case "each": {
         if (this.member) throw Error("Nested collection loops are unsupported");
-        const from = effect.item.from;
-        const filter = query(from);
-        const suffix = filter ? ` where "${filter}"` : "";
-        this.member = effect.item;
+        const from = action.item.from;
         if (from.gizmo && (from.minion || from.gizmo !== this.gizmo)) throw Error("Undeclared gizmo");
-        const container = from.gizmo ? "gizmo" : this.actor(from.minion);
-        this.block(`foreach pick in ${container} from ${identifier(from.component)}${suffix}`, effect.effects, "nexteach");
+        this.actor(from.minion);
+        this.member = action.item;
+        this.block(action.effects,body => e.forEachPick(from,body));
         this.member = undefined;
         return;
       }
       case "mark":
       case "unmark": {
-        const pick = this.pick(effect.target);
-        const group = identifier(effect.group);
-        const op = effect.kind === "mark" ? "assign" : "delete";
-        if (typeof effect.tag === "string") {
-          const tag = effect.tag === "?" && op === "delete" ? "?" : identifier(effect.tag);
-          return this.emit(effect.step, `perform ${pick}.${op}[${group}.${tag}]`);
-        }
-        const key = "tagkey" + ++this.tagChanges;
-        this.emit(effect.step, `var ${key} as string`);
-        this.emit(effect.step, `${key} = "${group}." & ${this.numericArgument(effect.tag, effect.step)}`);
-        return this.emit(effect.step, `perform ${pick}.${op}str[${key}]`);
+        const p = this.pick(action.target),group = identifier(action.group);
+        if (typeof action.tag === "string") return this.emit(action.step,action.kind === "mark"
+          ? e.assignTag(p,group,identifier(action.tag)) : e.removeTag(p,group,action.tag === "?" ? undefined : identifier(action.tag)));
+        const tag = x.local("tagkey"+ ++this.tagChanges,"string");
+        this.emit(action.step,e.declare(tag),e.set(tag,x.format(group+".",this.number(action.tag,true))),
+          (action.kind === "mark" ? e.assignText : e.deleteText)(p,tag));
+        return;
       }
-      case "heroValue":
-        return this.emit(effect.step, `herofield[${identifier(effect.id)}].value = ${this.number(effect.amount)}`);
-      case "abilityValue":
-        return this.emit(effect.step, `#value[${identifier(effect.id)}] += ${this.number(effect.amount)}`);
-      case "skillBonus":
-        return this.emit("checks", `#skillbonus[${identifier(effect.id)}] += ${this.number(effect.amount)}`);
-      case "bonus":
-        return this.emit(effect.step,
-          `#applybonus[${identifier(effect.field)},${this.pick(effect.target)},${this.number(effect.amount)}]`);
+      case "heroValue": return this.emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
+      case "abilityValue": return this.emit(action.step,e.increase(x.abilityValue(identifier(action.id)),this.number(action.amount)));
+      case "skillBonus": return this.emit("checks",e.increase(x.skillBonusField(identifier(action.id)),this.number(action.amount)));
+      case "bonus": return this.emit(action.step,e.modify("bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
       default: {
-        const lhs = this.stat(effect.stat);
-        const rhs = this.number(effect.amount);
-        const operation = {
-          add: "+= " + rhs, set: "= " + rhs, multiply: `= ${lhs} * ${rhs}`,
-          floorAt: `= maximum(${lhs},${rhs})`, capAt: `= minimum(${lhs},${rhs})`,
-        }[effect.kind];
-        this.emit(effect.stat.step, lhs + " " + operation);
+        const dest = this.stat(action.stat),v = this.number(action.amount);
+        const op = { add: () => e.increase(dest,v),set: () => e.set(dest,v),multiply: () => e.set(dest,x.multiply(dest,v)),
+          floorAt: () => e.set(dest,x.limit("maximum",dest,v)),capAt: () => e.set(dest,x.limit("minimum",dest,v)) };
+        this.emit(action.stat.step,op[action.kind]());
       }
     }
   }
 
-  evaluations(): ThingPart[] {
-    const scripts: ThingPart[] = [];
-    for (const [step, blocks] of this.scripts) {
-      const [phase, priority] = timing[step];
-      // Classic rejected a large lookup near 64 conditions. Leave room for guards.
-      let offset = 0, conditions = 0;
-      let batch: string[] = [];
-      const flush = () => {
-        scripts.push(["eval", { phase, priority: priority + offset++, index: scripts.length + 1 },
-          [...this.guards, ...batch].join("\n")]);
-        conditions = 0;
-        batch = [];
-      };
-      for (const block of blocks) {
-        const cost = block.match(/^ *if \(/gm)?.length ?? 0;
-        if (cost > 60) throw Error("Too many conditions in a single action");
-        if (conditions + cost > 60) flush();
-        batch.push(block);
-        conditions += cost;
-      }
-      if (batch.length) flush();
-    }
-    if (this.menuSetup.length) {
-      scripts.push(["eval", { phase: "PreLevel", priority: 11000, index: scripts.length + 1 }, this.menuSetup.join("\n")]);
-    }
-    for (const { priority, body } of this.actorSetup) {
-      scripts.push(["eval", { phase: "First", priority, index: scripts.length + 1 }, body]);
-    }
-    return scripts;
+  programs() {
+    return [
+      ...Array.from(this.scripts,([step,blocks]) => batches(...timing[step],blocks,this.guards)).flat(),
+      ...(this.menuSetup.length ? [scheduled("PreLevel",11000,this.menuSetup)] : []),
+      ...this.actorSetup,
+    ];
   }
 }
 
-function selectionGuard(path: string) {
-  return `doneif (${path.replace(/\.chosen$/, ".ischosen")} = 0)`;
+function selectionGuard(field: string,owner = x.self) {
+  return e.stopIf(x.absent(x.selection(field,owner).selected));
 }
 
 function bootstrap(id: string, condition = "", properties: Feature["properties"] = {}): ThingPart {
@@ -487,15 +396,15 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
   ctx.fields.push(["fieldval", { field: "pUsePicks", value: 0 }],
     ["fieldval", { field: "pCandExpr", value: "component.SelectHelp & Custom." + rule.id }]);
   ctx.tags.push(["tag", { group: "Adjustment", tag: rule.id, name: "Form" }]);
-  ctx.guards.push("doneif (field[pChosen].ischosen = 0)");
+  ctx.guards.push(selectionGuard("pChosen"));
   if (rule.exclusive) {
-    const tag = "Custom." + identifier(rule.exclusive);
     ctx.tags.push(["tag", { group: "Custom", tag: rule.exclusive, name: rule.exclusive }]);
-    ctx.guards.push(`if (hero.tagis[${tag}] <> 0) then\n  doneif (hero.tagis[Custom.${rule.id}] = 0)\nendif`);
+    ctx.guards.push(e.when(x.present(x.tagValue(x.hero,"Custom",identifier(rule.exclusive))),
+      [e.stopIf(x.absent(x.tagValue(x.hero,"Custom",rule.id)))]));
   }
-  ctx.emit("selectForm", "perform field[pChosen].chosen.pulltags[Custom.?]");
-  ctx.emit("selectForm", "perform forward[Custom.?]");
-  ctx.emit("presentation", 'field[livename].text = field[name].text & " - " & field[pChosen].chosen.field[name].text');
+  const chosen = x.selection("pChosen").chosen;
+  ctx.emit("selectForm",e.collectTags(chosen,"Custom"),e.forward("Custom"));
+  ctx.emit("presentation",e.set(x.textField("livename"),x.format(x.textField("name")," - ",x.textField("name",chosen))));
 
   const tags = new Map<string, ThingPart[]>();
   const groups = new Map<string, string>();
@@ -513,7 +422,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
   }
 
   const shared = new Map<string, { feature: Feature; ids: string[] }>();
-  const scripts = new Map<Step, Map<string, string[]>[]>();
+  const scripts = new Map<Step, Map<string, { body: e.Effects; ids: string[] }>[]>();
   const outer = ctx.scripts;
   for (const profile of rule.profiles) {
     const id = identifier(profile.id);
@@ -528,10 +437,11 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
       // Match by position as well as text so repeated actions within a profile still run twice.
       const slots = scripts.get(step) ?? [];
       lines.forEach((line, i) => {
-        const slot = slots[i] ??= new Map<string, string[]>();
-        const ids = slot.get(line) ?? [];
-        ids.push(id);
-        slot.set(line, ids);
+        const slot = slots[i] ??= new Map();
+        const key = e.renderEffects(line);
+        const group = slot.get(key) ?? { body: line,ids: [] };
+        group.ids.push(id);
+        slot.set(key,group);
       });
       scripts.set(step, slots);
     }
@@ -549,8 +459,8 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
   ctx.scripts = outer;
   for (const [step, slots] of scripts) {
     for (const slot of slots) {
-      for (const [line, ids] of slot) {
-        ctx.emit(step, `if (tagis[${selector(ids)}] <> 0) then\n  ${line.replaceAll("\n", "\n  ")}\nendif`);
+      for (const { body,ids } of slot.values()) {
+        ctx.emit(step,e.when(x.present(x.tagValue(x.self,"Custom",selector(ids).slice(7))),body));
       }
     }
   }
@@ -575,69 +485,57 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
     const ids = input.groups?.thingid;
     if (input.component !== "BaseRace" || !ids?.length) throw Error("Expected race choices");
     if (new Set(ids.map(value => value.toLowerCase())).size !== ids.length) throw Error("Duplicate race choice");
-    const chosen = ctx.binding(input);
+    const chosen = ctx.chosen(input);
     const actor = ctx.actor(ctx.minion);
     // The minion exists even while the adjustment is off. Bind its race before
     // the conditional bootstraps run, independently of the readout's guards.
     for (let start = 0; start < ids.length; start += 60) {
-      const lines = [selectionGuard(chosen)];
+      const lines = [selectionGuard(ctx.binding(input).field)];
       for (const raceId of ids.slice(start, start + 60)) {
         const tag = "tR" + Bun.SHA256.hash(id + ":" + identifier(raceId), "hex").slice(0, 8);
         reserve(reserved, "Custom tag", tag);
         ctx.tags.push(["tag", { group: "Custom", tag, name: tag }]);
-        lines.push(`if (compare(${chosen}.idstring,"${raceId}") = 0) then`,
-          `  perform ${actor}.assign[Custom.${tag}]`, "endif");
+        lines.push(e.when(same(x.recordId(chosen),raceId),[e.assignTag(actor,"Custom",tag)]));
         races.push(["bootstrap", { thing: raceId },
           ["containerreq", { phase: "First", priority: 2 }, "hero#Custom." + tag]]);
       }
-      ctx.actorSetup.push({ priority: 1, body: lines.join("\n") });
+      ctx.actorSetup.push(scheduled("First",1,lines));
     }
     // Inactive race bootstraps still populate the actor's shared movement picks.
     if (directSpeeds.length) {
-      const clear = [selectionGuard(chosen)];
+      const clear = [selectionGuard(ctx.binding(input).field)];
       for (const speed of directSpeeds) {
-        clear.push(`if (${chosen}.isbootstrap[${identifier(speed)}] = 0) then`,
-          `  perform ${actor}.childfound[${speed}].delete[Value.?]`, "endif");
+        clear.push(e.when(x.absent(x.bootstrapped(chosen,identifier(speed))),[e.removeTag(x.childFound(actor,speed),"Value")]));
       }
-      ctx.actorSetup.push({ priority: 3, body: clear.join("\n") });
+      ctx.actorSetup.push(scheduled("First",3,clear));
     }
   }
   return [["minion", { id }, ["tag", { group: "Hero", tag: "FixedRace" }], ...races]];
 }
 
-function nativeForm(rule: Adjustment, ctx: Context, scripts: ThingPart[]) {
+function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[]) {
   const form = rule.polyForm;
   if (!form) return;
   if (form.source.id.toLowerCase() === rule.id.toLowerCase()) throw Error("PolyForm cannot inherit itself");
   ctx.fields.push(["fieldval", { field: "pDuration", value: form.duration }]);
   ctx.tags.push(["tag", { group: "Helper", tag: "AdjPolymor" }]);
-  const first = (priority: number, body: string) =>
-    scripts.push(["eval", { phase: "First", priority, index: scripts.length + 1 }, body]);
-  // The wrench also needs the native procedures while the effect is disabled.
-  // Classic allows tagids on an uninstantiated thing, but rejects pulltags.
-  first(100, `var allowed as string
-var cut as number
-allowed = ${ctx.reference(form.source)}.tagids[PolyAllow.?,","] & ","
-cut = pos(allowed,",")
-while (cut > 0)
-  perform assignstr[left(allowed,cut)]
-  allowed = right(allowed,length(allowed)-cut-1)
-  cut = pos(allowed,",")
-loop`);
-  const { abilities, modifiers, eligibility } = form.procedures;
-  first(200, invoke(abilities));
-  first(250, invoke(modifiers));
-  first(10000, invoke(eligibility));
+  const allowed = x.local("allowed","string"),cut = x.local("cut");
+  scripts.push(scheduled("First",100,[
+    e.declare(allowed),e.declare(cut),e.set(allowed,x.format(x.tagList(ctx.reference(form.source),"PolyAllow",","),",")),
+    e.set(cut,position(allowed,",")),e.repeatWhile(x.gt(cut,0),[
+      e.assignText(x.self,left(allowed,cut)),e.set(allowed,right(allowed,x.subtract(length(allowed),cut,1))),e.set(cut,position(allowed,",")),
+    ]),
+  ]));
+  const { abilities,modifiers,eligibility } = form.procedures;
+  for (const [priority,p] of [[200,abilities],[250,modifiers],[10000,eligibility]] as const)
+    scripts.push(scheduled("First",priority,[e.call(identifier(p.id))]));
 }
 
 function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] {
-  return prerequisites.map(({ message, test }) => {
+  return compilePrograms(prerequisites.map(({ message,test }) => {
     if (!message.trim()) throw Error("Empty prerequisite message");
-    // Validation runs outside the adjustment's eval scripts and has no input bindings.
-    const setup: string[] = [];
-    const condition = new Context([], "").condition(test, setup);
-    return ["prereq", { message }, ["validate", {}, [...setup, `validif (${condition})`].join("\n")]];
-  });
+    return prerequisite(message,new Context([],"").condition(test));
+  }));
 }
 
 // Rewriting markers on load would hide fields that Classic failed to save.
@@ -645,24 +543,23 @@ function storageTrial(rule: Adjustment): Thing {
   const entries = Object.entries(rule.storageTrial!);
   if (!entries.length || rule.effects.length || rule.grants.length || rule.inputs || rule.gizmo || rule.polyForm || rule.minion || rule.profiles)
     throw Error("Expected an isolated storage trial");
-  const write = ["doneif (state.isload <> 0)", "doneif (field[pIsOn].value = 0)", "trustme"];
-  const read = ['field[livename].text = "Stored"'];
-  for (const [field, value] of entries) {
-    const ref = `field[${identifier(field)}]`;
+  const write = [e.stopIf(x.present(x.loading)),e.stopIf(x.absent(x.numberField("pIsOn"))),e.allowEdits];
+  const title = x.textField("livename"),read = [e.set(title,"Stored")];
+  for (const [field,value] of entries) {
+    identifier(field);
     if (typeof value === "string") {
       if (!/^[a-zA-Z0-9]+$/.test(value)) throw Error("Expected an alphanumeric marker");
-      write.push(`${ref}.text = "${value}"`);
-      read.push(`field[livename].text &= " " & length(${ref}.text)`);
+      write.push(e.set(x.textField(field),value));
+      read.push(e.append(title,x.format(" ",length(x.textField(field)))));
     } else {
-      write.push(`${ref}.value = ${integer(value)}`);
-      read.push(`field[livename].text &= " " & ${ref}.value`);
+      write.push(e.set(x.numberField(field),Number(integer(value))));
+      read.push(e.append(title,x.format(" ",x.numberField(field))));
     }
   }
   return ["thing", { id: rule.id, name: rule.source.name, compset: "InPlay", description: entries.map(([k]) => k).join(" ") },
     ["fieldval", { field: "pIsOn", value: 0 }],
     ["tag", { group: "Helper", tag: "NoIncr" }],
-    ["eval", { phase: "PreLevel", priority: 9900, index: 1 }, write.join("\n")],
-    ["eval", { phase: "Render", priority: 150000, index: 2 }, read.join("\n")]];
+    ...compilePrograms([scheduled("PreLevel",9900,write,1),scheduled("Render",150000,read,2)])];
 }
 
 export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, shared: Map<string, Thing>): Thing[] {
@@ -687,7 +584,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
   if (rule.editor && "labels" in rule.editor) {
     ctx.editor = rule.editor;
     const state = savedState(rule.editor.labels.length);
-    ctx.guards.push(state.check());
+    ctx.guards.push(...state.layout.verify);
   }
   const attached = attachedActor(ctx, reserved);
   if (rule.editor) attached.push(["child", { entity: ownerEntity(rule.editor.prefix)[1].id }]);
@@ -717,13 +614,13 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
       const passive = new Context([], id);
       passive.guards.length = 0;
       passive.action({ kind: "title", label });
-      scripts.push(...passive.evaluations());
+      scripts.push(...compilePrograms(passive.programs()));
     }
     define(["thing", { id, compset: "RaceSpec", name, description },
       ["tag", { group: "Helper", tag: "ShowSpec" }], ["tag", { group: "SpecType", tag: "Attack" }],
       ["tag", { group: "Universal", tag: "Universal" }], ...scripts]);
   }
-  ctx.actions(rule.effects);
+  rule.effects.forEach(action => ctx.action(action));
   if (rule.placement === "spell" || rule.placement === "conferred") {
     ctx.tags.push(["tag", { group: "Helper", tag: rule.placement === "spell" ? "AdjSpell" : "AdjConfer" }]);
   }
@@ -742,13 +639,12 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
         ...requirements(grant.prerequisites)]);
     }
   }
-  const scripts = ctx.evaluations();
-  if (rule.editor && "labels" in rule.editor) {
-    scripts.push(["eval", { phase: "First", priority: 50, index: scripts.length + 1 },
-      "trustme\n" + savedState(rule.editor.labels.length).init]);
-  }
-  nativeForm(rule, ctx, scripts);
-  scripts.push(...compilePrograms(rule.programs ?? [],scripts.length,ctx.guards));
+  const programs = ctx.programs();
+  if (rule.editor && "labels" in rule.editor)
+    programs.push(scheduled("First",50,[e.allowEdits,savedState(rule.editor.labels.length).layout.init]));
+  nativeForm(rule,ctx,programs);
+  programs.push(...guarded(rule.programs ?? [],ctx.guards));
+  const scripts = compilePrograms(programs);
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,
     ...(rule.profiles || rule.minion ? { uniqueness: "useronce" } : {}),

@@ -1,3 +1,4 @@
+import { compilePrograms, on, scheduled } from "./program";
 import { structureFile, type DataEntry } from "./document";
 import { poolPlan } from "./pool-plan";
 import { poolScripts } from "./pool-scripts";
@@ -36,13 +37,11 @@ export function poolEntries(plan: Plan): DataEntry[] {
       ["tag", { group: "Helper", tag: plan.helper }],
       ...(plan.helper === "AdjSpell" ? [["tag", { group: "OthAdjCat", tag: "Spell" }] as const] : []),
       ...instances(abilityId, consumables.map(p => ({ label: p.label, value: p.slot + 1 }))),
-      ...legacy.scripts,
-      ["eval", { phase: "PreLevel", priority: 9900, index: 1 }, init],
-      ["eval", { phase: "PreLevel", priority: 9901, index: 2 }, groupDraw],
-      ["eval", { phase: "PreLevel", priority: 9902, index: 3 }, prepare],
-      ["eval", { phase: "PreLevel", priority: 10001, index: 4 }, apply],
-      ...(reference ? [["eval", { phase: "PreLevel", priority: 11000, index: 5 }, reference] as const] : []),
-      ["eval", { phase: "Render", priority: 150000, index: 6 }, display],
+      ...compilePrograms([
+        ...legacy.scripts,scheduled("PreLevel",9900,init,1),scheduled("PreLevel",9901,groupDraw,2),
+        scheduled("PreLevel",9902,prepare,3),scheduled("PreLevel",10001,apply,4),
+        ...(reference.length ? [on({ phase: "PreLevel",priority: 11000 },reference,{ index: 5,leadingNewline: true })] : []),scheduled("Render",150000,display,6),
+      ]),
       ["child", { entity }, ...legacy.children],
     ],
     ability, ...legacy.things, ...poolForm(model),

@@ -1,63 +1,31 @@
-import { assignText,declare,forEachThing,increase,renderEffects,set,when } from "./effects";
-import { same } from "./collections";
-import { eachThing,eq,format,local,matchAll,read,recordId,Scope,self,tagged,textField } from "./expressions";
+import {
+  allowEdits,assignTag,assignText,cases,choose,declare,decrease,forEachThing,increase,modify,removeTag,set,stop,stopIf,when,type Effects,
+} from "./effects";
+import { left,length,mid,position,range,right,same } from "./collections";
+import {
+  absent,child,compareText,eachThing,eq,format,hero,isRoot,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
+  root,self,sum,tagged,textField,uppercase,
+} from "./expressions";
 import { drawPlan } from "./draw";
-import type { Modifier } from "../dsl";
 import type { Plan } from "./plan";
 
-const indent = (s: string) => s.replaceAll("\n", "\n  ");
+const duration = textField("pDuration"),saved = textField("pDuration",root);
+const on = numberField("pIsOn"),parent = numberField("pIsOn",root);
+const history = numberField("pAdjust"),name = textField("livename"),description = textField("abText");
+
 function initialize(plan: Plan) {
-  const scope = new Scope();
-  const batch = drawPlan(plan);
-  const declarations = renderEffects(batch.declarations,scope)+(batch.draw.length ? "" : "\n");
-  const resolve = renderEffects(batch.resolve,scope);
-  const draw = renderEffects(batch.draw,scope);
-  const result = read(batch.result,scope);
-  return `${declarations}
-buf = uppercase(field[pDuration].text)
-doneif (length(buf) = ${plan.n * 3})
-doneif (state.isload <> 0)
-${resolve}
-doneif (matches <> 1)
-${draw}
-trustme
-field[pDuration].text = ${result}
-field[pIsOn].value = 1
-field[pAdjust].value = 0`;
+  const { declarations,input,matches,resolve,draw,result } = drawPlan(plan);
+  return [
+    ...declarations,set(input,uppercase(duration)),stopIf(eq(length(input),plan.n*3)),stopIf(present(loading)),
+    ...resolve,stopIf(ne(matches,1)),...draw,allowEdits,set(duration,result),set(on,1),set(history,0),
+  ];
 }
 
-// Maximum modifiers compete once. Additive modifiers stack for every grant.
-export function modifierWrites(m: Modifier, picks: readonly string[], count?: string) {
-  return picks.map(p => {
-    if (m.operation === "maximum") return `#applybonus[${m.field},hero.child[${p}],bonus]`;
-    const magnitude = (count ? count + " * " : "") + Math.abs(m.delta);
-    return `hero.child[${p}].field[${m.field}].value ${m.delta < 0 ? "-=" : "+="} ${magnitude}`;
-  });
-}
-
-function dispatch({ checks, mods, pairs }: Plan) {
-  return mods
-    .map((m) => {
-      const apply = checks
-        .flatMap((check, k) => {
-          if (!pairs.has(check.key + m.key)) return [];
-          const writes = check.apply ? [renderEffects(check.apply(m,1))] : modifierWrites(m, check.picks);
-          return `if (which = ${k}) then\n  ${writes.join("\n  ")}\nendif`;
-        })
-        .join("\n");
-      return `if (compare(amount,"${m.key}") = 0) then
-  ${m.operation === "maximum" ? `bonus = ${m.delta}\n  ` : ""}${indent(apply)}
-  done
-endif`;
-    })
-    .join("\n");
-}
-
-export function spellReference({ source }: Plan) {
+export function spellReference({ source }: Plan): Effects {
   const ref = source.reference;
-  if (!ref) return "";
+  if (!ref) return [];
   const found = local("found"),id = local("sref","string");
-  return "\n"+renderEffects([
+  return [
     declare(found),declare(id),set(found,0),
     forEachThing("BaseSpell",[
       when(same(textField("name",eachThing),ref.name ?? source.name),[
@@ -65,206 +33,93 @@ export function spellReference({ source }: Plan) {
       ]),
     ],matchAll(tagged("sLevel",ref.level),tagged("sSchool",ref.school))),
     when(eq(found,1),[assignText(self,format("SpInfo.",id))]),
-  ]);
+  ];
 }
 
 export function scripts(d: Plan) {
-  const { n, layout, checks, mods, slots: rows } = d;
-  const writes = dispatch(d);
-  const codes = checks.map((c) => c.key).join("");
-  const init = initialize(d);
-  const reference = spellReference(d);
-  const aliveScript =
-    d.endWhen === "manual"
-      ? "alive = 1"
-      : `alive = pos(flags,"R") + 1
-alive += pos(flags,"A") + 1
-alive += pos(flags,"N") + 1`;
-  const nameLookup =
-    checks.map((x, i) => `${i ? "elseif" : "if"} (which = ${i}) then\n  nm = "${x.label}"`).join("\n") +
-    "\nendif";
-  const modifierLookup =
-    mods
-      .map(
-        (x, i) =>
-          `${i ? "elseif" : "if"} (compare(amount,"${x.key}") = 0) then\n  valstr = "${x.label}"`,
-      )
-      .join("\n") + "\nendif";
-  const show = `
-var flags as string
-var showall as number
-var alive as number
-flags = left(field[pDuration].text,${n})
-showall = field[pAdjust].value
-if (length(field[pDuration].text) <> ${3 * n}) then
-  showall = 1
-endif
-${aliveScript}
-if (showall <> 0) then
-  alive = 1
-endif
-doneif (alive = 0)
-${rows
-  .map(
-    (i) => `if (compare(mid(flags,${i - 1},1),"X") <> 0) then
-  perform hero.assign[Custom.${layout.tagPrefix}${i}]
-elseif (showall <> 0) then
-  perform hero.assign[Custom.${layout.tagPrefix}${i}]
-endif`,
-  )
-  .join("\n")}`;
-  const overview = `
-var flags as string
-var buf as string
-var i as number
-var which as number
-var nm as string
-var nleft as number
-var hist as string
-var valstr as string
-var md as string
-var flag as string
-var amount as string
-flags = left(field[pDuration].text,${n})
-buf = right(field[pDuration].text,${2 * n})
-if (length(field[pDuration].text) <> ${3 * n}) then
-  field[livename].text = "${d.source.name} - ${d.prompt}"
-  done
-endif
-nleft = 0
-hist = "Used: "
-for i = 1 to ${n}
-  flag = mid(flags,i-1,1)
-  if (compare(flag,"X") = 0) then
-    which = pos("${codes}",mid(buf,2*i-2,1))
-    amount = mid(buf,2*i-1,1)
-    ${nameLookup.replaceAll("\n", "\n    ")}
-    ${modifierLookup.replaceAll("\n", "\n    ")}
-    hist = hist & "#" & i & " " & nm & " " & valstr & "  "
-  elseif (compare(flag,"P") <> 0) then
-    nleft += 1
-  endif
-next
-md = "Live"
-if (field[pAdjust].value <> 0) then
-  md = "History"
-endif
-field[livename].text = "${d.source.name} - " & nleft & " left - " & md
-${
-  d.endWhen === "allConsumed"
-    ? `if (nleft = 0) then
-  field[livename].text = "${d.source.name} - Ended - " & md
-endif`
-    : ""
-}
-field[abText].text = hist`;
-  // A cleared checkbox spends a use only if the previous evaluation marked the row active.
-  const transition = (i: number) => `
-doneif (isroot = 0)
-var flags as string
-var prev as string
-var cur as string
-var armed as number
-var onnow as number
-flags = left(root.field[pDuration].text,${n})
-doneif (length(root.field[pDuration].text) <> ${3 * n})
-prev = mid(flags,${i - 1},1)
-cur = prev
-armed = pos(flags,"A")
-onnow = field[pIsOn].value
-trustme
-if (compare(prev,"N") = 0) then
-  cur = "R"
-elseif (state.isload = 0) then
-  if (root.field[pIsOn].value <> 0) then
-    if (compare(prev,"A") = 0) then
-      if (onnow = 0) then
-        cur = "X"
-      endif
-    elseif (compare(prev,"R") = 0) then
-      if (onnow <> 0) then
-        if (armed < 0) then
-          cur = "A"
-        endif
-      endif
-    endif
-  endif
-endif
-if (compare(prev,cur) <> 0) then
-  root.field[pDuration].text = ${[i > 1 ? `left(flags,${i - 1})` : "", "cur", i < n ? `right(flags,${n - i})` : ""].filter(Boolean).join(" & ")} & right(root.field[pDuration].text,${2 * n})
-endif
-if (compare(cur,"A") = 0) then
-  field[pIsOn].value = 1
-else
-  field[pIsOn].value = 0
-endif`;
-  // Read after all transitions so expiry checks see uses spent in this evaluation.
-  const read = (i: number) => `
-doneif (isroot = 0)
-var flags as string
-var buf as string
-var cur as string
-var which as number
-var amount as string
-var alive as number
-flags = left(root.field[pDuration].text,${n})
-doneif (length(root.field[pDuration].text) <> ${3 * n})
-buf = right(root.field[pDuration].text,${2 * n})
-cur = mid(flags,${i - 1},1)
-which = pos("${codes}",mid(buf,${2 * i - 2},1))
-amount = mid(buf,${2 * i - 1},1)
-${aliveScript}`;
-  const apply = (i: number) => `${read(i)}
-var bonus as number
-var enabled as number
-var gone as number
-enabled = root.field[pIsOn].value
-gone = 0
-if (compare(cur,"X") = 0) then
-  gone = 1
-endif
-if (alive = 0) then
-  gone = 1
-endif
-trustme
-if (gone <> 0) then
-  field[pIsOn].value = 0
-  if (root.field[pAdjust].value = 0) then
-    perform delete[Helper.${d.helper}]
-  endif
-  done
-endif
-if (compare(cur,"P") = 0) then
-  field[pIsOn].value = enabled
-endif
-doneif (enabled = 0)
-if (compare(cur,"P") <> 0) then
-  doneif (compare(cur,"A") <> 0)
-endif
-${writes}`;
-  const label = (i: number) => `${read(i)}
-var nm as string
-var status as string
-var valstr as string
-${nameLookup}
-${modifierLookup}
-status = "READY"
-if (compare(cur,"X") = 0) then
-  status = "USED"
-elseif (compare(cur,"P") = 0) then
-  status = "ONGOING"
-  if (alive = 0) then
-    status = "ENDED"
-  elseif (root.field[pIsOn].value = 0) then
-    status = "PAUSED"
-  endif
-elseif (compare(cur,"A") = 0) then
-  status = "ACTIVE"
-  if (root.field[pIsOn].value = 0) then
-    status = "PAUSED"
-  endif
-endif
-field[livename].text = "${layout.labelPrefix}${i} " & status & " " & valstr & " " & nm
-field[abText].text = field[livename].text`;
-  return { init, reference, show, overview, transition, apply, label };
+  const { n,layout,checks,mods,slots: rows } = d;
+  const codes = checks.map(c => c.key).join("");
+  const flags = local("flags","string"),alive = local("alive"),showAll = local("showall");
+  const buf = local("buf","string"),i = local("i"),which = local("which"),nm = local("nm","string");
+  const nleft = local("nleft"),hist = local("hist","string"),val = local("valstr","string"),mode = local("md","string");
+  const flag = local("flag","string"),amount = local("amount","string"),cur = local("cur","string");
+  const prev = local("prev","string"),armed = local("armed"),now = local("onnow");
+  const bonus = local("bonus"),enabled = local("enabled"),gone = local("gone"),status = local("status","string");
+  const writes = mods.map(m => when(same(amount,m.key),[
+    ...(m.operation === "maximum" ? [set(bonus,m.delta)] : []),
+    ...checks.flatMap((check,k) => {
+      if (!d.pairs.has(check.key+m.key)) return [];
+      const changes = check.apply ? check.apply(m,1) : check.picks.map(id => m.operation === "maximum"
+        ? modify("bonus",m.field,child(id),bonus,true)
+        : (m.delta < 0 ? decrease : increase)(numberField(m.field,child(id)),Math.abs(m.delta)));
+      return [when(eq(which,k),changes)];
+    }),stop,
+  ]));
+  const life = d.endWhen === "manual" ? [set(alive,1)] : ["R","A","N"].map((code,index) =>
+    (index ? increase : set)(alive,sum(position(flags,code),1)));
+  const lookup = [
+    cases(checks.map((c,k) => [eq(which,k),[set(nm,c.label)]])),
+    cases(mods.map(m => [same(amount,m.key),[set(val,m.label)]])),
+  ];
+  const show = [
+    ...[flags,showAll,alive].map(declare),set(flags,left(duration,n)),set(showAll,history),
+    when(ne(length(duration),3*n),[set(showAll,1)]),...life,when(present(showAll),[set(alive,1)]),stopIf(absent(alive)),
+    ...rows.map(row => {
+      const mark = [assignTag(hero,"Custom",layout.tagPrefix+row)];
+      return cases([[present(compareText(mid(flags,row-1,1),"X")),mark],[present(showAll),mark]]);
+    }),
+  ];
+  const overview = [
+    ...[flags,buf,i,which,nm,nleft,hist,val,mode,flag,amount].map(declare),
+    set(flags,left(duration,n)),set(buf,right(duration,2*n)),
+    when(ne(length(duration),3*n),[set(name,d.source.name+" - "+d.prompt),stop]),
+    set(nleft,0),set(hist,"Used: "),
+    range(i,1,n,[
+      set(flag,mid(flags,offset(i,1,-1),1)),
+      cases([[same(flag,"X"),[
+        set(which,position(codes,mid(buf,offset(i,2,-2),1))),
+        set(amount,mid(buf,offset(i,2,-1),1)),...lookup,
+        set(hist,format(hist,"#",i," ",nm," ",val,"  ")),
+      ]],[present(compareText(flag,"P")),[increase(nleft,1)]]]),
+    ]),
+    set(mode,"Live"),when(present(history),[set(mode,"History")]),
+    set(name,format(d.source.name+" - ",nleft," left - ",mode)),
+    ...(d.endWhen === "allConsumed" ? [when(absent(nleft),[set(name,format(d.source.name+" - Ended - ",mode))])] : []),
+    set(description,hist),
+  ];
+  const transition = (row: number) => [
+    stopIf(absent(isRoot)),...[flags,prev,cur,armed,now].map(declare),
+    set(flags,left(saved,n)),stopIf(ne(length(saved),3*n)),set(prev,mid(flags,row-1,1)),set(cur,prev),
+    set(armed,position(flags,"A")),set(now,on),allowEdits,
+    cases([[same(prev,"N"),[set(cur,"R")]],[absent(loading),[
+      when(present(parent),[cases([
+        [same(prev,"A"),[when(absent(now),[set(cur,"X")])]],
+        [same(prev,"R"),[when(present(now),[when(lt(armed,0),[set(cur,"A")])])]],
+      ])]),
+    ]]]),
+    when(present(compareText(prev,cur)),[
+      set(saved,format(...(row > 1 ? [left(flags,row-1)] : []),cur,...(row < n ? [right(flags,n-row)] : []),right(saved,2*n))),
+    ]),choose(on,same(cur,"A"),1,0),
+  ];
+  const read = (row: number) => [
+    stopIf(absent(isRoot)),...[flags,buf,cur,which,amount,alive].map(declare),
+    set(flags,left(saved,n)),stopIf(ne(length(saved),3*n)),set(buf,right(saved,2*n)),
+    set(cur,mid(flags,row-1,1)),set(which,position(codes,mid(buf,2*row-2,1))),set(amount,mid(buf,2*row-1,1)),...life,
+  ];
+  const apply = (row: number) => [
+    ...read(row),...[bonus,enabled,gone].map(declare),set(enabled,parent),set(gone,0),
+    when(same(cur,"X"),[set(gone,1)]),when(absent(alive),[set(gone,1)]),allowEdits,
+    when(present(gone),[set(on,0),when(absent(numberField("pAdjust",root)),[removeTag(self,"Helper",d.helper)]),stop]),
+    when(same(cur,"P"),[set(on,enabled)]),stopIf(absent(enabled)),
+    when(present(compareText(cur,"P")),[stopIf(present(compareText(cur,"A")))]),...writes,
+  ];
+  const pause = [absent(parent),[set(status,"PAUSED")]] as const;
+  const label = (row: number) => [
+    ...read(row),...[nm,status,val].map(declare),...lookup,set(status,"READY"),
+    cases([[same(cur,"X"),[set(status,"USED")]],
+      [same(cur,"P"),[set(status,"ONGOING"),cases([[absent(alive),[set(status,"ENDED")]],pause])]],
+      [same(cur,"A"),[set(status,"ACTIVE"),when(...pause)]]]),
+    set(name,format(layout.labelPrefix+row+" ",status," ",val," ",nm)),set(description,name),
+  ];
+  return { init: initialize(d),reference: spellReference(d),show,overview,transition,apply,label };
 }
