@@ -21,8 +21,8 @@ const effectFor = byAlignment({
 });
 
 export default spellAdjustment({
-  id: "pTsH9Rows",
-  layout: effectPools("TsH", {
+  id: "pT20Harrow",
+  layout: effectPools("T20Ha", {
     title: "Harrowing reading", reroll: true,
     instructions: "Open the wrench to review the reading or edit effects.",
     activation: "Activate for one roll. Uncheck to spend one use.",

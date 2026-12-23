@@ -46,13 +46,11 @@ Matching alignment gives +2 luck, the opposite gives a permanent −1, and other
 
 ## Upgrading
 
-The new version stores the reading on the adjustment itself. It reserves the adjustment’s **Notes** field. Use **Duration** for your own text. The adjustment ID stays the same, but a regular installation cannot read the retired child records on its own.
+Harrowing’s ID changed from `pTsH9Rows` to `pT20Harrow`. Hero Lab does not connect an entry saved under the old ID with the new one, so copy the reading by hand. The transfer build keeps the old IDs and can open readings saved by older versions.
 
-For a saved pooled reading, keep the original portfolio intact. If you already opened it with the regular build, close without saving and start from the original.
+1. Keep the original portfolio intact and work on a copy.
+2. Install the transfer build with `bun run install --rule examples/transfer-harrowing.ts`. It replaces the same file pair. Reload Pathfinder, open the copy and write down the counts and spent uses shown in the wrench.
+3. Remove the old Harrowing entry and save the copy.
+4. Install the regular build with `bun run install --rule rules/harrowing.ts`, reload Pathfinder and open the copy. Add **Harrowing**, check **Edit effects** in the wrench and enter the counts. Then uncheck **Edit effects** and spend each use that was already spent.
 
-1. Install the temporary transfer build with `bun run install --rule examples/transfer-harrowing.ts`. It replaces the same file pair and temporarily restores the old counter definitions.
-2. Reload Pathfinder and open each original portfolio. Compare the wrench counts and spent uses. Save a **new copy** of each portfolio. If the reading differs, keep the original and stop.
-3. Install the regular build with `bun run install --rule rules/harrowing.ts`. Reload Pathfinder and open the copies. Classic may report orphaned picks named `TsHEdit` and `TsHC00` through `TsHC52` on this first load. Check the counts again before saving. Investigate any unrelated warnings separately.
-4. Save and reopen each copy. On Test the warning cleared after saving and the spent uses remained correct.
-
-The earlier nine-row encoding in Duration has a separate automatic conversion tested in simulation only. Back up these portfolios too.
+The earlier nine-row encoding in Duration has a separate automatic conversion in the transfer build, tested in simulation only.

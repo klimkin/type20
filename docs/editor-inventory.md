@@ -34,7 +34,7 @@ readability. The build under test was Hero Lab Classic 8.9h with Pathfinder
 | Entity | Evidence on this installation | Type20 use |
 | --- | --- | --- |
 | `PolyForm` | Native Beast Shape I and IV, Editor → Gizmo | Bind the built-in editor and evaluate a race locally. |
-| `TsHEnt` | `Harrowing-DSL.aug` → `TsHForm` | Type20's own editor for pools and ongoing effects. |
+| `T20HaEnt` | `Type20-Harrowing-DSL.aug` → `T20HaForm` | Type20's own editor for pools and ongoing effects. |
 
 The Pathfinder timing report also referenced 186 distinct component IDs.
 These are useful starting points for filtered queries. Components without

@@ -123,8 +123,8 @@ test("invalid definitions fail before writing XML", () => {
 
 test("preserve master ID and draw encoding when adding the pooled layout", () => {
   const plan = lower(harrowing);
-  assert.equal(plan.id, "pTsH9Rows");
-  assert.equal(plan.prefix, "TsH");
+  assert.equal(plan.id, "pT20Harrow");
+  assert.equal(plan.prefix, "T20Ha");
   assert.equal(plan.n, 9);
   assert.equal(plan.poolSize, 54);
   assert.equal(plan.cases.length, 12);
