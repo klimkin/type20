@@ -1,4 +1,5 @@
-import { savedState } from "./saved-state";
+import { allocate, digits, flags } from "./packed";
+import { counters } from "./saved-state";
 import type { Plan } from "./plan";
 
 export function poolPlan(plan: Plan) {
@@ -26,7 +27,10 @@ export function poolPlan(plan: Plan) {
     });
   });
   if (!slots || slots > 15 || checks.length > 9) throw Error("Pool editor supports 1-15 consumable pools and up to 9 checks");
-  const state = savedState(pools.length, "R".repeat(slots) + "0".repeat(slots), "P1");
+  const layout = allocate("P1",{
+    counts: digits(pools.length), status: flags("RAP",slots), spent: digits(slots),
+  });
+  const state = { ...counters(layout), ...layout.fields, layout };
   const entries = pools.map((pool, index) => ({ ...pool, index, count: "(" + state.digit(index) + ")" }));
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   if (plan.poolView === "effects" && (choices.length > 6 || choices.some(c => c.length > 6))) {

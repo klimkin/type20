@@ -23,7 +23,9 @@ export class Scope {
   temporary(hint: string,kind: "number" | "string",body: (name: string) => string) {
     if (!this.pending) throw Error("A calculated expression needs a script context");
     const name = this.allocate(kind === "number" ? local(hint) : local(hint,"string"));
-    this.pending.push("var "+name+" as "+kind,body(name));
+    const assignment = body(name);
+    this.pending.push("var "+name+" as "+kind);
+    if (assignment) this.pending.push(assignment);
     return name;
   }
   bound(name: string,kind: string) {

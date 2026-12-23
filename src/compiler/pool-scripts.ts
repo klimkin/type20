@@ -89,9 +89,9 @@ var slot as number
 buf = ${grants}
 ${grants} = ""
 doneif (length(buf) <> ${3*n})
-flags = "${"R".repeat(size)}"
-uses = "${"0".repeat(size)}"
-counts = "${"0".repeat(pools.length)}"
+flags = "${state.status.initial}"
+uses = "${state.spent.initial}"
+counts = "${state.counts.initial}"
 for idx = 0 to ${n - 1}
   cur = mid(buf,idx,1)
   doneif (pos("RNAPX",cur) = -1)
@@ -121,7 +121,7 @@ ${storage} = "${state.version}" & counts & flags & uses`;
 }
 
 function prepare({ state, pools, consumables, ongoing, size, n }: PoolPlan) {
-  const offset = 2 + pools.length;
+  const offset = state.status.start;
   return `var flags as string
 var uses as string
 var spent as number
@@ -174,8 +174,8 @@ endif`;
 }
 
 // Disabling the parent removes the instances, so the parent tracks paused uses.
-function ability({ abilityId, size, pools, source: { name } }: PoolPlan): Thing {
-  const offset = 2 + pools.length;
+function ability({ abilityId, size, state, source: { name } }: PoolPlan): Thing {
+  const offset = state.status.start;
   return ["thing", { id: abilityId, name: name + " bonus", compset: "Ability",
     description: "Activate for one roll. Uncheck to spend one use." },
     ["tag", { group: "Helper", tag: "ShowSpec" }],
@@ -244,7 +244,7 @@ var slot as number
 slot = ${parameter} - 1
 doneif (length(root.${grants}) <> ${size})
 granted = asc(mid(root.${grants},slot,1)) - 48
-spent = asc(mid(root.${storage},${offset + size}+slot,1)) - 48
+spent = asc(mid(root.${storage},${state.spent.start}+slot,1)) - 48
 remain = granted - spent
 doneif (remain <= 0)
 field[livename].text = "${name} - " & field[actName].text & " (" & remain & "/" & granted & ")"`],
@@ -272,12 +272,12 @@ doneif (field[pIsOn].value = 0)
 ${state.check()}
 ${expires ? "" : permanent}
 doneif (length(${grants}) <> ${size})
-flags = mid(${storage},${2 + pools.length},${size})
+flags = mid(${storage},${state.status.start},${size})
 ${expires ? `var idx as number
 var remain as number
 for idx = 0 to ${size - 1}
   remain += asc(mid(${grants},idx,1))
-  remain -= asc(mid(${storage},${state.empty.length-size}+idx,1))
+  remain -= asc(mid(${storage},${state.spent.start}+idx,1))
 next
 doneif (remain <= 0)
 ${permanent}` : ""}

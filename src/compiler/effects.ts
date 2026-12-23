@@ -6,7 +6,7 @@ import {
 const emit = Symbol();
 export type Effect = { readonly [emit]: (scope: Scope) => string };
 export type Effects = readonly Effect[];
-function effect(fn: (scope: Scope) => string): Effect { return { [emit]: fn }; }
+export function effect(fn: (scope: Scope) => string): Effect { return { [emit]: fn }; }
 export function renderEffects(body: Effects, scope = new Scope()): string {
   return body.map(action => scope.statement(() => action[emit](scope))).filter(Boolean).join("\n");
 }

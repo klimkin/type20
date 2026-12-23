@@ -24,14 +24,14 @@ ${plan.poolView === "effects" ? "doneif (field[pAdjust].value <> 0)" : ""}
 if (field[pIsOn].value = 0) then
   style = "{text 746c61}"
 endif
-${consumable ? `spent = asc(mid(${storage},${plan.state.empty.length-plan.size+slot},1)) - 48
+${consumable ? `spent = asc(mid(${storage},${plan.state.spent.start+slot},1)) - 48
 remain = amount - spent
 if (remain < 0) then
   @text = "${label}    Min " & spent
   done
 elseif (remain = 0) then
   style = "{text 746c61}"
-elseif (compare(mid(${storage},${2+plan.pools.length+slot},1),"A") = 0) then
+elseif (compare(mid(${storage},${plan.state.status.start+slot},1),"A") = 0) then
   style = "{text 005a50}{b}"
   mark = "  " & chr(149)
 endif
