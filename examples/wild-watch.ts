@@ -11,8 +11,8 @@ const encounter = drawNative({
 });
 
 export default spellAdjustment({
-  id: "pWildWatch",source: { name: "Wild watch" },
-  layout: effectPools("Wild",{
+  id: "pT20Wild",source: { name: "Wild watch" },
+  layout: effectPools("T20Wi",{
     title: "Wild watch",reroll: true,
     instructions: "Draw three different creatures. Animals grant Reflex and magical beasts grant Will.",
   }),
