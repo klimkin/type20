@@ -1,4 +1,4 @@
-import { textField, type Field } from "./expressions";
+import { declaredText, type Field } from "./expressions";
 
 export type Saved<T> = Field<T> & { id: string; storage: "saved" };
 export type Calculated<T> = Field<T> & { id: string; storage: "calculated" };
@@ -14,7 +14,7 @@ export function calculated<T>(id: string,field: Field<T>): Calculated<T> {
   return { ...field,id,storage: "calculated" };
 }
 
-export const notes = saved("Notes",textField("Notes"));
+export const notes = saved("Notes",declaredText("Notes"));
 
 export function repeat<T>(count: number,build: (index: number) => T): T[] {
   if (!Number.isSafeInteger(count) || count < 1) throw Error("Invalid repetition count");

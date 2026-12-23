@@ -1,7 +1,7 @@
 import {
   absent, compareText, eq, format, gt, le, local, lt, ne, numberField, parens, present, root, self, subtract,
   textField,
-} from "../compiler/expressions";
+} from "./expressions";
 import {
   allowEdits, cases, declare, increase, removeTag, set, stop, stopIf, when,
 } from "../compiler/effects";

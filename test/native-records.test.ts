@@ -7,6 +7,14 @@ import {
 } from "type20/pf1";
 import examples from "../examples/shared-abilities";
 
+test("native weapon grants precede weapon initialization while ordinary grants keep their schedule", () => {
+  const xml = compile(adjustment({id:"pArm",name:"Arm",grants:[
+    grant(record(components.weapons,"wLongspear")), grant(record(components.abilities,"xScent")),
+  ]}));
+  expect(xml).toMatch(/thing="wLongspear">\s*<containerreq phase="First" priority="400"/);
+  expect(xml).toMatch(/thing="xScent">\s*<containerreq phase="First" priority="500"/);
+});
+
 test("typed records distinguish a definition, a pick, a component and a procedure", () => {
   const skill = record(components.skills, "skPercep");
   const menu = chooseDefinition(components.skills);

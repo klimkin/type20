@@ -3,6 +3,7 @@ import { expression, hero, location, required, type Fields, type Frame, type Opt
 type Statement = (frame: Frame) => void | "done";
 
 function collection(line: string): (f: Frame) => PickState[] {
+  if (line === "foreach pick in hero from BaseWep") return f => f.hero.weapons;
   if (line === "foreach pick in hero from Spellcast") return f => f.hero.casters;
   const armor = /^foreach pick in hero from BaseArmor where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
   if (armor) {
@@ -48,11 +49,18 @@ function statement(line: string): Statement {
       }
     };
   }
-  const bonus = /^#applybonus\[(BonLuck|BonMorale),hero\.child\[(\w+)\],bonus\]$/.exec(line);
-  if (bonus) return f => {
-    const key = bonus[2]!;
-    f.hero.bonuses[key] = Math.max(f.hero.bonuses[key] ?? 0,Number(required(f.locals.bonus,line)));
-  };
+  const bonus = /^#applybonus\[(BonLuck|BonMorale),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),(.+)\]$/.exec(line);
+  if (bonus) {
+    const value = expression(bonus[3]!);
+    return f => {
+      const target = bonus[2] ?? String(required(f.chosen?.fields.id,line));
+      const amount = Number(value(f));
+      const field = bonus[1]!;
+      f.bonuses?.push({field,target,amount});
+      const byType = f.hero.bonuses[target] ??= {};
+      byType[field] = Math.max(byType[field] ?? 0,amount);
+    };
+  }
   const declaration = /^var (\w{1,10}) as (number|string)$/.exec(line);
   if (declaration) return f => { f.locals[declaration[1]!] = declaration[2] === "number" ? 0 : ""; };
   const set = /^(\S+) (=|\+=|-=|&=) (.+)$/.exec(line);

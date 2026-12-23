@@ -1,6 +1,6 @@
 import { type Action, type Host } from "../adjustment";
 import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
-import { absent, each, numberField, parent, present, tagValue } from "../compiler/expressions";
+import { absent, each, numberField, parent, present, tagValue } from "./expressions";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import { components } from "./components";
 import { recordEffects, type Toggle } from "./record-effects";

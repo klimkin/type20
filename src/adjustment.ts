@@ -210,7 +210,7 @@ type Reusable = Readonly<{
 export type Ability = Reusable & Readonly<{ effects: readonly Action[] }>;
 export type Resource = Reusable & Readonly<{ daily: number }>;
 export type Feature = Readonly<{
-  kind: "grant"; id: string; properties?: Readonly<Record<string, string>>;
+  kind: "grant"; id: string; recordType?: string; properties?: Readonly<Record<string, string>>;
   special?: Readonly<{ name: string; description: string; label?: Label }>;
 }>;
 export type Grant =
@@ -220,7 +220,8 @@ export type Grant =
   | (Resource & { readonly kind: "resource" });
 
 export function grant(target: string | NativeRecord): Feature {
-  return { kind: "grant", id: typeof target === "string" ? target : target.id };
+  return typeof target === "string" ? { kind: "grant", id: target }
+    : { kind: "grant", id: target.id, recordType: target.recordType };
 }
 export function special(id: string, name: string, description: string, label?: Label): Feature {
   return { kind: "grant", id, special: { name, description, ...(label !== undefined ? { label } : {}) } };

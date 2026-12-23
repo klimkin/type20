@@ -1,6 +1,6 @@
 import type { Collection } from "../adjustment";
 import {
-  expr, matchAll, tagged, without, Scope, key, read, prefix, writable, focus, type Expr, type Numeric, type Text, type Target,
+  expr, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, type Expr, type Numeric, type Text, type Target,
   type Local, type Field, type Filter, type Test,
 } from "./expressions";
 
@@ -15,10 +15,10 @@ export const sequence = (body: Effects) => effect(s => renderEffects(body,s));
 const indent = (code: string) => "  "+code.replaceAll("\n","\n  ");
 export const declare = (v: Local<number|string>) => effect(s => `var ${s.allocate(v)} as ${v.kind}`);
 export const set = <T extends number|string>(dest: Field<T>, value: NoInfer<T> | Expr<NoInfer<T>>) =>
-  effect(s => read(dest,s)+" = "+read(value,s));
-export const decrease = (dest: Field<number>,value: Numeric) => effect(s => read(dest,s)+" -= "+read(value,s));
-export const increase = (dest: Field<number>, value: Numeric) => effect(s => read(dest,s)+" += "+read(value,s));
-export const append = (dest: Field<string>, value: Text) => effect(s => read(dest,s)+" &= "+read(value,s));
+  effect(s => destination(dest,s)+" = "+read(value,s));
+export const decrease = (dest: Field<number>,value: Numeric) => effect(s => destination(dest,s)+" -= "+read(value,s));
+export const increase = (dest: Field<number>, value: Numeric) => effect(s => destination(dest,s)+" += "+read(value,s));
+export const append = (dest: Field<string>, value: Text) => effect(s => destination(dest,s)+" &= "+read(value,s));
 export const stopIf = (test: Test) => effect(s => `doneif (${read(test,s)})`);
 export const stop = effect(() => "done");
 export const exitLoop = effect(() => "break");

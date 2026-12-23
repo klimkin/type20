@@ -4,7 +4,7 @@ import type { PoolPlan } from "./pool-plan";
 import { standardTracker,type TrackerView } from "../patterns/pool-form";
 import {
   absent,eq,format,labelText,local,lt,multiply,ne,numberField,parens,present,subtract,textField,
-} from "../compiler/expressions";
+} from "./expressions";
 import { cases,declare,increase,set,stop,stopIf,when,type Effects } from "../compiler/effects";
 import { character,length,same } from "../compiler/collections";
 import { state as fields } from "./state";

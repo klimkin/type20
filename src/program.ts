@@ -4,7 +4,7 @@ export {
   eq, ne, gt, lt, atLeast, present, absent, self, hero, master, anchor, focus, each, eachThing, child, find,
   numberField, textField, heroValue, tableText, displayName, recordId, isMinion, hasChild, tagValue, tagCount,
   labelText, selection, tagged, without, fieldTest, grouped, matchAll, matchAny,
-} from "./compiler/expressions";
+} from "./pf1/expressions";
 export {
   type Effect, type Effects, type Branch, type Procedure,
   declare, set, decrease, increase, append, stopIf, stop, exitLoop, allowEdits, cases, when, choose, forEachPick, forEachThing,

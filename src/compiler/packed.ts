@@ -1,6 +1,6 @@
 import { counterCodec,decimal } from "./counter";
 import { mid } from "./collections";
-import { expr, read, type Numeric, type Text, type Expr } from "./expressions";
+import { expr, read, destination, type Numeric, type Text, type Expr } from "./expressions";
 import { effect, set, type Effect } from "./effects";
 import { stepper } from "./editor";
 import { notes, type Saved } from "./state";
@@ -55,7 +55,7 @@ next`;
       if (typeof value === "string" && (value.length !== 1 || !alphabet.includes(value)))
         throw Error("Invalid saved value: "+name);
       return effect(s => {
-        const sink = read(backing,s);
+        const sink = destination(backing,s);
         const v = s.temporary("entry",numeric ? "number" : "string",id => id+" = "+read(value,s));
         const output = codec ? read(codec.encode(expr<number>(() => v)),s) : v;
         const check = codec ? `doneif (${v} < 0)\ndoneif (${v} > ${codec.max})\ndoneif (round(${v},0,-1) <> ${v})`

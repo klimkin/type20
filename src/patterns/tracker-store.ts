@@ -2,7 +2,7 @@ import { base36,decimal,type CounterCodec } from "../compiler/counter";
 import { allocate,flags } from "../compiler/packed";
 import { notes,type Saved } from "../compiler/state";
 import { indexed,left,mid,right,replaceCell } from "../compiler/collections";
-import { format,textField,root,type Field,type Text,type Numeric } from "../compiler/expressions";
+import { format,declaredText,root,type Field,type Text,type Numeric } from "../compiler/expressions";
 
 export type TrackerStorage = {
   version: string;
@@ -27,7 +27,7 @@ export function trackerStore(groups: number,slots: number,max: number,options?: 
     replaceCell(values,slots,index,codec.encode(amount));
   return {
     ...layout.fields,layout,codec,statuses,legacy: version === "P1" && field.id === "Notes",
-    parent: textField(field.id,root),
+    parent: declaredText(field.id,root),
     read,put,
     readSpent: (saved: Text,index: Numeric) => codec.decode(indexed(saved,slots,1,spent.start).at(index)),
     readFlags: (saved: Text) => mid(saved,status.start,slots),

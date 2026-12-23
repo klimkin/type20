@@ -1,6 +1,6 @@
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
-import { timing } from "./timing";
+import { grantStages, timing } from "./timing";
 import { identifier,integer } from "./validation";
 import { abilityValue,skillBonusField,note,modify } from "./macros";
 import type {
@@ -12,7 +12,7 @@ import { validateIdentity } from "../compiler/identity";
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
 import { savedState } from "../compiler/saved-state";
-import * as x from "../compiler/expressions";
+import * as x from "./expressions";
 import * as e from "../compiler/effects";
 import { polyFormSetup } from "./native-setup";
 import { same } from "../compiler/collections";
@@ -367,14 +367,15 @@ function selectionGuard(field: string,owner = x.self) {
   return e.stopIf(x.absent(x.selection(field,owner).selected));
 }
 
-function bootstrap(id: string, condition = "", properties: Feature["properties"] = {}): ThingPart {
-  const requirement = condition || "fieldval:pIsOn <> 0";
+function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): ThingPart {
+  const properties = grant.kind === "grant" ? grant.properties ?? {} : {};
+  // Native weapons can run as early as First/495.
+  const stage = grant.kind === "grant" && grant.recordType === "weapon" ? grantStages.activated : { phase:"First",priority:500 };
   const tags = Object.entries(properties).map(([group, tag]) => {
     if (!/^[a-zA-Z0-9_]{1,10}$/.test(tag)) throw Error("Invalid granted property");
     return ["autotag", { group: identifier(group), tag }] as const;
   });
-  return ["bootstrap", { thing: identifier(id) },
-    ["containerreq", { phase: "First", priority: 500 }, requirement], ...tags];
+  return ["bootstrap", { thing: identifier(grant.id) }, ["containerreq", stage, requirement], ...tags];
 }
 
 function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[], reserved: Set<string>) {
@@ -435,7 +436,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
     }
     const counts = new Map<string, number>();
     for (const feature of profile.grants ?? []) {
-      const key = JSON.stringify([feature.id, Object.entries(feature.properties ?? {}).sort()]);
+      const key = JSON.stringify([feature.id, feature.recordType, Object.entries(feature.properties ?? {}).sort()]);
       const occurrence = (counts.get(key) ?? 0) + 1;
       counts.set(key, occurrence);
       const signature = key + occurrence;
@@ -453,7 +454,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
     }
   }
   for (const { feature, ids } of shared.values()) {
-    grants.push(bootstrap(feature.id, "hero#" + selector(ids), feature.properties));
+    grants.push(bootstrap(feature, "hero#" + selector(ids)));
   }
   for (const { id, name, help } of rule.profiles) {
     children.push(["thing", { id, name, compset: "SelectHelp", ...(help ? { description: help } : {}) }, ...tags.get(id)!]);
@@ -586,7 +587,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
   for (const grant of rule.grants) {
     if (grant.kind === "activation" && grant.instances) grants.push(...instances(grant.id, grant.instances));
-    else grants.push(bootstrap(grant.id, "", grant.kind === "grant" ? grant.properties : undefined));
+    else grants.push(bootstrap(grant));
     if (grant.kind === "activation" || grant.kind === "ability") define(ctx.ability(grant));
     if (grant.kind === "resource") {
       if (grant.daily <= 0) throw Error("Expected positive daily uses");

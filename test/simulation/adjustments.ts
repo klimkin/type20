@@ -5,10 +5,12 @@ import { script } from "./script";
 
 export function adjustments(xml: string) {
   const doc = parseXml(xml);
+  const cache = new Map<string, ReturnType<typeof script>[]>();
   return (id: string, fields: Fields, options: Options = {}) => {
     const context = { hero: hero(), tags: [], ...options };
-    for (const event of doc.one("thing",{ id }).all("eval"))
-      script(event.text,event.attr("phase"))(fields,context);
+    if (!cache.has(id)) cache.set(id,doc.one("thing",{id}).all("eval")
+      .map(event => script(event.text,event.attr("phase"))));
+    for (const run of cache.get(id)!) run(fields,context);
   };
 }
 

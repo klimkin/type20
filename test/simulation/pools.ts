@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { readXml } from "../../tools/xml";
+import { parseXml, readXml } from "../../tools/xml";
+import { compile, companion, type Input } from "type20/herolab";
 import { data, schedule, session, type Run } from "./reading";
 import { script } from "./script";
 import type { Fields } from "./expressions";
 
 export type Tracker = { root: Fields; actions: Fields[]; ui: Fields; labels: Record<string,string> };
 
-export function pools(path: string, { prepaid = false, version = "P1", radix = 10 } = {}) {
-  const doc = data(path + ".user"), entities = readXml(path + ".aug");
+export function pools(source: string | Input, { prepaid = false, version = "P1", radix = 10 } = {}) {
+  const doc = typeof source === "string" ? data(source + ".user") : parseXml(compile(source));
+  const entities = typeof source === "string" ? readXml(source + ".aug") : parseXml(compile(companion(source)!));
   const things = doc.all("thing");
   assert.equal(things.length,2);
   const master = things.find(t => t.all("child").length)!;

@@ -33,7 +33,7 @@ export function input(c: Control): Portal {
     case "button":
       if (!c.actions.length) throw Error("Empty button: "+id);
       return ["portal",{ id,style: "actSmall" },["action",{ action: "trigger",buttontext: c.label,
-        ...(c.confirm && { confirm: c.confirm }) },["trigger",{},renderEffects(c.actions)]]];
+        ...(c.confirm && { confirm: c.confirm }) },["trigger",{},renderEffects(c.actions,new Scope("trigger"))]]];
     case "toggle": return ["portal",{ id,style: "chkNormal" },["checkbox",{ field: key(c.bind.id),message: c.label }]];
     case "caption": return ["portal",{ id,style: c.title ? "lblTitle" : "lblNormal" },
       ["label",{ text: c.text,...(c.title && { istitle: "yes" }) }]];
@@ -52,7 +52,7 @@ export function input(c: Control): Portal {
     case "edit": return ["portal",{ id,style: "editNormal" },["edit",{ field: key(c.bind.id),
       ...(c.maxLength !== undefined && { maxlength: c.maxLength }) }]];
     case "label": return ["portal",{ id,style: c.warning ? "lblWarning" : "lblNormal" },
-      ["label",{},["labeltext",{},renderEffects(c.body)]]];
+      ["label",{},["labeltext",{},renderEffects(c.body,new Scope("label"))]]];
   }
 }
 
@@ -88,7 +88,7 @@ function position({ rows,visibility }: Form) {
     });
   }
   for (const group of visibility ?? []) {
-    lines.push("if ("+read(group.when,new Scope())+") then");
+    lines.push("if ("+read(group.when,new Scope("position"))+") then");
     for (const control of group.hide) {
       if (!placed.has(control.id)) throw Error("Unknown control: "+control.id);
       lines.push("  "+portal(control.id)+".visible = 0");

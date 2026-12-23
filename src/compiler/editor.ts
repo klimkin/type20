@@ -1,7 +1,7 @@
 import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
 import { decrease, declare, effect, increase, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
-import { eq,gt,local,lt,read,type Numeric } from "./expressions";
+import { eq,gt,local,lt,read,Scope,type Numeric } from "./expressions";
 import { mid,replaceCell } from "./collections";
 import type { Saved } from "./state";
 
@@ -32,7 +32,7 @@ export function compileEditor({ width,height,content }: Editor) {
     if (!("control" in part)) return part;
     const axes = ["left","top","width","visible"] as const;
     return effect(s => axes.map(axis => `portal[${part.control.id}].${axis} = ${read(part[axis],s)}`).join("\n"));
-  }));
+  }),new Scope("position"));
   return { controls,position };
 }
 

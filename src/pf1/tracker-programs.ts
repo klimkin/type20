@@ -2,7 +2,7 @@ import { compilePrograms, scheduled } from "../compiler/program";
 import { initializeOrReset } from "../compiler/lifecycle";
 import {
   absent,atLeast,eq,expr,format,gt,local,lt,ne,numberField,parens,present,read,subtract,sum,textField,
-} from "../compiler/expressions";
+} from "./expressions";
 import { length } from "../compiler/collections";
 import { allowEdits,cases,declare,increase,set,stop,stopIf,when } from "../compiler/effects";
 import { groupDraw } from "./group-draw";

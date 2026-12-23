@@ -5,11 +5,22 @@ export function key(id: string) {
   return id;
 }
 
+export type ScriptKind = "eval" | "evalrule" | "validate" | "label" | "trigger" | "exprreq" | "procedure" | "position";
+
 export class Scope {
+  constructor(readonly script: ScriptKind = "eval") {}
+  private customFields = new Map<string,string>();
   private variables = new Map<Local<number | string>, string>();
   private names = new Set<string>();
   private parameters = new Map<string,string>();
   private pending?: string[] | undefined;
+  bindField(path: string, storage: string) {
+    const id = path.toLowerCase();
+    const previous = this.customFields.get(id);
+    if (previous && previous !== storage)
+      throw Error(`Conflicting storage for ${path} in ${this.script}: ${previous} and ${storage}`);
+    this.customFields.set(id,storage);
+  }
   statement(build: () => string) {
     const parent = this.pending;
     this.pending = [];
@@ -60,7 +71,7 @@ const render = Symbol();
 declare const valueType: unique symbol;
 declare const pickType: unique symbol;
 declare const filterType: unique symbol;
-export type Expr<T> = { readonly [render]: (scope: Scope) => string; readonly [valueType]: T; readonly precedence: number };
+export type Expr<T> = { readonly [render]: (scope: Scope, writing?: boolean) => string; readonly [valueType]: T; readonly precedence: number };
 export type Numeric = number | Expr<number>;
 export type Text = string | Expr<string>;
 export type Test = Expr<boolean>;
@@ -71,7 +82,10 @@ export type Local<T> = Field<T> & { hint: string; kind: "number" | "string" };
 export function expr<T>(emit: (scope: Scope) => string, precedence = 100): Expr<T> {
   return { [render]: emit, precedence } as Expr<T>;
 }
-export function writable<T>(emit: (scope: Scope) => string): Field<T> {
+export function destination(field: Field<unknown>,scope: Scope) {
+  return field[render](scope,true);
+}
+export function writable<T>(emit: (scope: Scope,writing?: boolean) => string): Field<T> {
   return { ...expr<T>(emit), writable: true };
 }
 export function read(v: number | string | Expr<unknown>, scope: Scope, min = 0): string {
@@ -154,11 +168,11 @@ export const attached = (id: string) => target(() => `gizmo.child[${key(id)}]`);
 export const child = (id: string) => target(() => `hero.child[${key(id)}]`);
 export const find = (id: string) => target(() => `hero.childfound[${key(id)}]`);
 export const prefix = (p: Target,s: Scope) => p === self ? "" : read(p,s)+".";
-export const numberField = (id: string,p = self) => writable<number>(s => `${prefix(p,s)}field[${key(id)}].value`);
-export const textField = (id: string,p = self) => writable<string>(s => `${prefix(p,s)}field[${key(id)}].text`);
-export const heroValue = (id: string) => writable<number>(() => `herofield[${key(id)}].value`);
-export const tableText = (p: Target,id: string,index: Numeric) =>
-  writable<string>(s => `${prefix(p,s)}field[${key(id)}].arraytext[${read(index,s)}]`);
+export const declaredText = (id: string,p = self) => writable<string>(s => {
+  const path = `${prefix(p,s)}field[${key(id)}]`;
+  s.bindField(path,"text");
+  return path+".text";
+});
 export const displayName = (p: Target) => expr<string>(s => prefix(p,s)+"livename");
 export const recordId = (p: Target) => expr<string>(s => prefix(p,s)+"idstring");
 export const isMinion = expr<number>(() => "hero.isminion");
@@ -187,7 +201,7 @@ export const tagged = (group: string,id: string | number) => {
   return filter(() => key(group)+"."+(typeof id === "number" ? String(id) : key(id)));
 };
 export const without = (group: string,id: string) => filter(() => "!"+key(group)+"."+key(id));
-export const fieldTest = (id: string,test: (value: Numeric) => Test) =>
+export const numericFilter = (id: string,test: (value: Numeric) => Test) =>
   filter(s => read(test(expr<number>(() => "fieldval:"+key(id))),s));
 export const grouped = (v: Filter) => filter(s => "("+read(v,s)+")");
 function combine(args: Filter[],op: string,rank: number) {
@@ -206,8 +220,6 @@ export const minion = (id: string) => target(() => "hero.minion["+key(id)+"]");
 export const childFound = (p: Target,id: string) => target(s => prefix(p,s)+"childfound["+key(id)+"]");
 export const childLives = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"childlives["+key(id)+"]");
 export const bootstrapped = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"isbootstrap["+key(id)+"]");
-export const tableNumber = (p: Target,id: string,index: Numeric) =>
-  expr<number>(s => prefix(p,s)+"field["+key(id)+"].arrayvalue["+read(index,s)+"]");
 // The number at the end of a tag, such as 5 in ClSpecWhen.5. Missing tags read as 0.
 export const tagNumber = (p: Target,group: string) => expr<number>(s => prefix(p,s)+"tagvalue["+key(group)+".?]");
 export const tagMaximum = (p: Target,group: string) => expr<number>(s => prefix(p,s)+"tagmax["+key(group)+".?]");

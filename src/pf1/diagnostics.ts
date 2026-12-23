@@ -4,7 +4,7 @@ import type { ToggleDefinition } from "../dsl";
 import type { Thing,ThingPart } from "../compiler/document";
 import { validateIdentity } from "../compiler/identity";
 import { compilePrograms,scheduled } from "../compiler/program";
-import { absent,numberField,textField,timing,loading,format,compareText,present,trimStart } from "../compiler/expressions";
+import { absent,numberField,textField,timing,loading,format,compareText,present,trimStart } from "./expressions";
 import { append,debug,choose,set,allowEdits,stopIf,when } from "../compiler/effects";
 import { same,left,length } from "../compiler/collections";
 

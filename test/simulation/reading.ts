@@ -63,9 +63,10 @@ export function session({ alignment = "LG", draw, existing = 0, ...options }: Ru
   };
   for (const key of rolls) {
     h.penalties[key] = 0;
-    h.bonuses[key] = existing;
+    h.bonuses[key] = { BonLuck: existing };
   }
-  return { context, totals: () => [Object.values(h.penalties),Object.values(h.bonuses)] as const };
+  const total = (byType: Record<string, number>) => Object.values(byType).reduce((a,b) => a+b,0);
+  return { context, totals: () => [Object.values(h.penalties),Object.values(h.bonuses).map(total)] as const };
 }
 
 export function schedule(things: Element[]) {

@@ -219,6 +219,14 @@ definitions, use `forEachThing` and `eachThing`. Harrowing uses that query to
 find a unique spell reference by name, school and level. No external catalog
 export is required. Hero Lab determines which fields and components exist.
 
+### Field access
+
+The compiler [checks field storage and script permissions](property-testing.md#compiler-checks)
+when it renders a program. For example, `numberField("wCrit", weapon)` can read
+the value during evaluation. Its formatted text is available to labels, triggers
+and prerequisite validation. A `validate` program emits an `evalrule`, which
+cannot read finalized text.
+
 ### Save compatibility
 
 The current reading uses a versioned `P1` layout. The 18 grant counts, 12

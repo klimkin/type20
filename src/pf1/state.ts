@@ -1,10 +1,10 @@
-import { key,numberField,selection,textField } from "../compiler/expressions";
+import { key,numberField,selection,textField,savedTextField } from "./expressions";
 import { saved,calculated,notes,series } from "../compiler/state";
 
 export const state = {
   adjustment: saved("pAdjust",numberField("pAdjust")),
   index: saved("usrIndex",numberField("usrIndex")),
-  savedText: (id: string) => saved(key(id),textField(id)),
+  savedText: (id: string) => saved(key(id),savedTextField(id)),
   notes,
   choice: (index: number) => selection(series("usrChosen",index,4)),
   skill: (index: number) => selection(series("gInnaSkl",index,3)),

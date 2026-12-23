@@ -1,6 +1,6 @@
 import { add, type Action, type Amount, type Host } from "../adjustment";
 import { stopIf } from "../compiler/effects";
-import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "../compiler/expressions";
+import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "./expressions";
 import { link, tag, type CatalogRecord, type Identity, type Link } from "../compiler/records";
 import { recordEffects, type Toggle } from "./record-effects";
 import { disabled } from "./traits";

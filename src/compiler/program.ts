@@ -49,7 +49,7 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
   const evaluation = indices(programs.map(p => p.kind === "run" ? p.options.index : undefined),offset);
   const validation = indices(programs.map(p => p.kind === "validate" ? p.index : undefined));
   return programs.map((rule): ThingPart => {
-    const s = new Scope();
+    const s = new Scope(({ run:"eval", require:"exprreq", prerequisite:"validate", validate:"evalrule" } as const)[rule.kind]);
     if (rule.kind === "run") {
       const { before } = rule.options;
       const id = evaluation(rule.options.index);
@@ -69,7 +69,8 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
 }
 
 export function compileProcedure(p: Procedure): Extract<DataEntry,readonly ["procedure",...unknown[]]> {
-  return ["procedure",{ id: key(p.id),...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },renderEffects(p.body)];
+  const scope = new Scope(p.context === "label" ? "label" : "procedure");
+  return ["procedure",{ id: key(p.id),...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },renderEffects(p.body,scope)];
 }
 
 export const scheduled = (phase: string,priority: number,body: Effects,index?: number) =>

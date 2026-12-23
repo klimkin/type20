@@ -1,7 +1,7 @@
 import { modify } from "./macros";
 import {
   absent, child, gt, local, multiply, ne, numberField, parens, present, textField,
-} from "../compiler/expressions";
+} from "./expressions";
 import { allowEdits, declare, decrease, increase, set, stopIf, when } from "../compiler/effects";
 import { indexed, length, same } from "../compiler/collections";
 import { expiry } from "./pool-expiry";

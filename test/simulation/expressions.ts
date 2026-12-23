@@ -6,13 +6,14 @@ export type Hero = {
   tags: string[];
   sheet: Record<string, number>;
   penalties: Record<string, number>;
-  bonuses: Record<string, number>;
+  bonuses: Record<string, Record<string, number>>;
+  weapons: PickState[];
   abilities: Record<string, Fields>;
   armor: PickState[];
   casters: PickState[];
 };
 export function hero(): Hero {
-  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, abilities: {}, armor: [], casters: [] };
+  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], abilities: {}, armor: [], casters: [] };
 }
 export type Options = {
   parent?: Fields;
@@ -24,6 +25,7 @@ export type Options = {
   random?: (limit: number) => number;
   loading?: boolean;
   trace?: string[];
+  bonuses?: { field: string; target: string; amount: number }[];
   ui?: Fields;
 };
 export type Frame = Options & {
@@ -122,6 +124,10 @@ function call(name: string, args: Expression[]): Expression {
   }
   if (a && b && c && args.length === 3 && name === "mid")
     return f => { const s = String(a(f)), start = Number(b(f)); return s.slice(start,start + Number(c(f))); };
+  if (a && b && c && args.length === 3 && name === "round") return f => {
+    if (b(f) !== 0 || c(f) !== -1) throw Error("Only integer rounding down is supported");
+    return Math.floor(Number(a(f)));
+  };
   throw Error("Unsupported function or arity: " + name);
 }
 

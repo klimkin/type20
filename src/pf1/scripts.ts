@@ -7,7 +7,7 @@ import { left,length,mid,position,range,right,same } from "../compiler/collectio
 import {
   absent,child,compareText,eachThing,eq,format,hero,isRoot,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
   root,self,sum,tagged,textField,uppercase,
-} from "../compiler/expressions";
+} from "./expressions";
 import { drawPlan } from "../patterns/draw";
 import type { Plan } from "../patterns/plan";
 

@@ -1,6 +1,6 @@
 import type { Action, Host, Step } from "../adjustment";
 import type { Effects } from "../compiler/effects";
-import { absent, numberField, type Numeric, type Target } from "../compiler/expressions";
+import { absent, numberField, type Numeric, type Target } from "./expressions";
 import { stopIf } from "../compiler/effects";
 import { batches } from "../compiler/program";
 import { tag } from "../compiler/records";

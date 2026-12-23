@@ -19,6 +19,10 @@ use independent IDs and illustrate mechanics from
 They do not require a Community Pack installation. They cover selected mechanics and
 make no claim of equivalence with the original adjustments.
 
+If a portfolio uses the retired critical range adjustment (`pT20Crit`), replace
+it with **Keen Weapon** (`pT20Keen`) and reselect a piercing or slashing weapon.
+The old numeric modifier has no equivalent in the native Keen effect.
+
 ## Select and modify an object
 
 ```ts
@@ -144,6 +148,8 @@ Declare the menu in `inputs`. Use `nameOf(records.perception)` to inspect the
 definition, `hasRecord(records.perception)` to check for a live pick, and
 `pickOf` to address that pick. Guard optional picks with `when`. A typed
 record can also be granted directly, for example `grant(records.scent)`.
+Use `grant(record(components.weapons, "wLongspear"))` for a native weapon.
+The record type lets the compiler [schedule the grant before weapon initialization](property-testing.md#live-calibration).
 
 ## Grant an ability or a resource
 

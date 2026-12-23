@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import * as fc from "fast-check";
+import { companion, compile } from "type20/herolab";
+import { adjustment, checks, draw, effectPools, luck, program as p, spellAdjustment } from "type20/pf1";
+import { parseXml } from "../tools/xml";
+import { script } from "../test/simulation/script";
+import { property } from "./property";
+
+function evaluation(body: p.Effects) {
+  const xml = compile(adjustment({ id:"pGenerated",name:"Generated",programs:[p.on("checks",body)] }));
+  return script(parseXml(xml).one("thing").one("eval").text);
+}
+
+const counter = fc.constantFrom(10,16,36).chain(radix => {
+  const digit = fc.integer({min:0,max:radix-1});
+  return fc.record({
+    radix:fc.constant(radix), before:fc.array(digit,{maxLength:28}), after:fc.array(digit,{maxLength:28}),
+    old:digit, value:digit, flag:fc.constantFrom("A","B"),
+  });
+});
+property("packed writes preserve the version and neighboring slots",counter,({radix,before,after,old,value,flag}) => {
+  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(0,radix);
+  const layout = p.allocate("G1",{
+    mode:p.flags("AB"), counts:p.counterCodec(alphabet).segment(before.length+after.length+1),
+  });
+  const counts = layout.fields.counts;
+  const evaluate = evaluation([
+    ...layout.verify, counts.put(before.length,p.state.adjustment), p.set(p.state.value(),counts.at(before.length)),
+  ]);
+  const saved = (n: number) => "G1"+flag+[...before,n,...after].map(i => alphabet[i]).join("");
+  const fields = { pIsOn:1, Notes:saved(old), pAdjust:value, abValue:-1 };
+  evaluate(fields);
+  assert.equal(fields.Notes,saved(value));
+  assert.equal(fields.abValue,value);
+});
+
+for (const replacement of [false,true]) {
+  const samples = fc.integer({min:1,max:90}).chain(size => {
+    const max = replacement ? size+5 : size;
+    return fc.record({
+      size:fc.constant(size), count:fc.oneof(fc.constant(max),fc.integer({min:1,max})),
+      choices:fc.array(fc.nat(),{minLength:1,maxLength:12}),
+    });
+  });
+  property("sampling "+(replacement ? "with" : "without")+" replacement follows the generated choices",samples,
+    ({size,count,choices}) => {
+      const sample = evaluation(p.sample({size,count,replacement},index => [p.debug(p.format("",index))]));
+      const remaining = Array.from({length:size},(_,i) => i);
+      const trace: string[] = [], expected: string[] = [];
+      sample({pIsOn:1},{trace,random(limit) {
+        assert.equal(limit,remaining.length);
+        const position = choices[expected.length%choices.length]! % limit;
+        expected.push(String(remaining[position]));
+        if (!replacement) remaining.splice(position,1);
+        return position;
+      }});
+      assert.equal(expected.length,count);
+      assert.deepEqual(trace,expected);
+    });
+}
+
+property("rule bundles and companion files compile deterministically",fc.record({
+  amounts:fc.array(fc.integer({min:1,max:4}),{minLength:1,maxLength:8}),
+  replacement:fc.boolean(), bundled:fc.boolean(),
+}),({amounts,replacement,bundled}) => {
+  const rule = spellAdjustment({
+    id:"pRoll",source:{name:"Roll"},layout:effectPools("Roll",{title:"Rolls"}),endWhen:"manual",
+    onAdd:draw(amounts,amounts.length,{replacement}).map(n => ({target:checks.attack,effect:luck(n).consumable()})),
+  });
+  const input = bundled ? [rule,adjustment({id:"pTwo",name:"Two",programs:[p.on("checks",[p.set(p.state.value(),1)])]})] : rule;
+  const build = () => [compile(input),compile(companion(input)!)];
+  assert.deepEqual(build(),build());
+});

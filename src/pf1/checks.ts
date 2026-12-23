@@ -1,5 +1,5 @@
 import { modifier, effectTarget, type Check, type Modifier } from "../dsl";
-import { child,each,multiply,numberField,type Numeric,type Target,type Filter } from "../compiler/expressions";
+import { child,each,multiply,numberField,type Numeric,type Target,type Filter } from "./expressions";
 import { decrease,forEachPick,increase } from "../compiler/effects";
 import { modify } from "./macros";
 import type { Collection } from "../adjustment";
