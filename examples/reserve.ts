@@ -3,7 +3,7 @@ import { checks, effectPools, luck, spellAdjustment } from "type20/pf1";
 export default spellAdjustment({
   id: "pT20Res",
   source: { name: "Watch reserve" },
-  layout: effectPools("Watch", {
+  layout: effectPools("T20Wa", {
     title: "Watch reserve",instructions: "Spend a charge to improve initiative for one roll.",
     storage: { version: "W1" },
   }),
