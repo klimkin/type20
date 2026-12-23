@@ -1,3 +1,4 @@
+import study from "../examples/field-study";
 import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
 import {
@@ -50,4 +51,14 @@ test("native forms own their controls and their collections cannot escape", () =
   expect(() => compile(adjustment({ ...base, polyForm: beastShape(2).polyForm, effects }))).toThrow("Undeclared gizmo");
   expect(() => compile(adjustment({ ...base, id: "pBeasShap1" }))).toThrow("inherit itself");
   expect(() => compile(adjustment({ ...base, polyForm: { ...form.polyForm, source: record(components.adjustments, "injected!") } }))).toThrow("Invalid identifier");
+});
+
+test("a non-polymorph adjustment inherits native tags before its guarded programs", () => {
+  const xml = compile(study);
+  expect(xml).toContain('field="pIsOn" value="1"');
+  const before = xml.split("doneif (field[pIsOn]")[0]!;
+  expect(before).toContain('state.thing[rmLeopard].tagids[HasType.?,","]');
+  expect(before).toContain('field[livename].text = "Study " & tagnames[HasType.?,"/"]');
+  expect(xml).toContain('doneif (field[pIsOn].value = 0)\nfield[livename].text &= " - " & state.thing[rmLeopard].field[name].text');
+  expect(xml).not.toMatch(/PolyAllow|PolyForm|AdjPolymor/);
 });

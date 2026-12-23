@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { compile } from "../src/compiler";
-import { lower } from "../src/compiler/plan";
+import { compile } from "type20/herolab";
+import { lower } from "../src/patterns/plan";
 import { drawOnce, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
 import training from "../examples/training";
 import probe from "../examples/probe";
@@ -43,10 +43,11 @@ test("compiler and DSL have no game data or rule dependencies", () => {
   const files = [
     "src/dsl.ts",
     "src/cli.ts",
+    ...readdirSync("src/patterns").map((f) => "src/patterns/" + f),
     ...readdirSync("src/compiler").map((f) => "src/compiler/" + f),
   ];
   for (const file of files) {
-    assert.doesNotMatch(readFileSync(file, "utf8"), /alignment|bonluck|pf1\/|\/pf1["']/i, file);
+    assert.doesNotMatch(readFileSync(file, "utf8"), /alignment|bonluck|AdjSpell|AdjConfer|PolyAllow|pIsOn|pDuration|BaseRace|pf1\/|\/pf1["']/i, file);
   }
   assert.doesNotMatch(
     compile(training),

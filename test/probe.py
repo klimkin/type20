@@ -896,6 +896,21 @@ assert run(f) == (zero, zero)
 assert not f[actions[0]]["shown"] and f[actions[1]]["shown"]
 
 
+fresh, run, cells, actions = pool_harness("dist/Type20-expire.user", prepaid=True)
+f = fresh()
+assert run(f)[0][-1] == -1
+for action in actions:
+    f[action]["abilActive"] = 1
+    assert run(f)[0][-1] == -1
+    f[action]["abilActive"] = 0
+    result = run(f)
+    if action == actions[0]:
+        assert result[0][-1] == -1
+assert f["Notes"] == "P1331RR22"
+assert result == (zero, zero)
+assert not any(f[action]["shown"] for action in actions)
+
+
 fresh, run, cells, actions = pool_harness("dist/Type20-reserve.user", version="W1", radix=36)
 f = fresh()
 assert run(f) == (zero, zero) and f["Notes"] == "W1CR0"

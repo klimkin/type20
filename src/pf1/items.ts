@@ -15,6 +15,8 @@ type Range = { min: number; max: number };
 type Apply = (pick: Target,amount: Numeric) => Effects;
 type CustomItem = Identity & {
   form: PurchaseForm; layout?: (form: Form) => Form; checkSlot: string; affinity: Affinities; required: string;
+  appearance?: { component: string; type: string; school: string };
+  nameEffects?: (choices: readonly Selection[]) => Effects;
   count?: number; apply?: Apply; bonus?: Bonus;
   pricing: { base: number; extra: number; offSlot: number; formula?: (value: Numeric,base: number) => Numeric };
   caster: { multiplier: number; divisor?: number; extra: number };
@@ -22,7 +24,7 @@ type CustomItem = Identity & {
   | { target: "ability"; initial: number; choices: readonly number[]; naming: GroupNames;
       initialPick?: string; ranks?: RankPolicy }
   | ({ target: "skill" } & Range)
-  | ({ target: "custom"; label: string; component: string; affinityGroup: string; apply: Apply } & Range)
+  | ({ target: "custom"; label: string; controlPrefix?: string; component: string; affinityGroup: string; apply: Apply } & Range)
 );
 type Check = ReturnType<typeof slotCheck>;
 type Shared = ReturnType<typeof itemProcedures>;
@@ -42,9 +44,9 @@ function selectors(spec: CustomItem): PickList {
   const fields = repeat(spec.count ?? 3,spec.target === "skill" ? state.skill : state.choice);
   switch (spec.target) {
     case "skill": return { fields,label: "skill",component: "BaseSkill" };
-    case "custom": return { fields,label: spec.label,component: spec.component };
+    case "custom": return { fields,label: spec.label,component: spec.component,...(spec.controlPrefix && { prefix: spec.controlPrefix }) };
     case "ability": return {
-      fields,label: "ability",component: "BaseAttr",choices: spec.choices,
+      fields,layout: "attributes",label: "ability",component: "BaseAttr",choices: spec.choices,
       ...(spec.initialPick && { initial: spec.initialPick }),...(spec.ranks && { ranks: rankFields(spec.ranks) }),
     };
   }
@@ -115,15 +117,16 @@ function configure(spec: CustomItem,shared: Shared,check: Check): CatalogRecord 
   const apply: Apply = spec.apply ?? ((p,n) => [bonus(kind,p,n)]);
   const editor = purchaseForm(spec.form,list,slot,shared.warning.invoke());
   const location = local("slot","string");
+  const appearance = spec.appearance ?? { component: "Wondrous",type: "Wonder",school: "Enchant" };
   return {
-    identity: spec,component: "Wondrous",transaction: 2,
+    identity: spec,component: appearance.component,transaction: 2,
     tags: [
-      tag("gType","Wonder"),tag("Helper","EquipMag"),tag("Helper","CustomItem"),tag("iSchool","Enchant"),
+      tag("gType",appearance.type),tag("Helper","EquipMag"),tag("Helper","CustomItem"),tag("iSchool",appearance.school),
       tag("Helper","EquipAvail"),tag("User","NoAutoName"),
     ],
     programs: [
       on("display",[
-        shared.name.invoke(),...(spec.target === "ability" ? groupedNames(fields,spec.naming) : listNames(fields)),
+        shared.name.invoke(),...(spec.nameEffects?.(fields) ?? (spec.target === "ability" ? groupedNames(fields,spec.naming) : listNames(fields))),
         append(state.name,format(" +",value)),set(state.shortName,state.name),
         ...(ranks && rankPolicy ? [rankSuffix(tagValue(self,"CalcAttr",rankPolicy.attribute),ranks.fields,rankPolicy.every)] : []),
       ],{ index: 3 }),

@@ -2,34 +2,14 @@ import type { ThingPart,DataEntry } from "./document";
 import { Scope, read, key, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
 
-const stages = {
-  initialize: { phase: "First" },
-  activation: { phase: "First", priority: 300 },
-  beforeCompanion: { phase: "First", priority: 497 },
-  companion: { phase: "First", priority: 501 },
-  prepare: { phase: "PreLevel" },
-  equipment: { phase: "PreLevel", priority: 5000 },
-  occupancy: { phase: "PreLevel", priority: 10010 },
-  checks: { phase: "PreLevel", priority: 10100 },
-  level: { phase: "PostLevel" },
-  scaling: { phase: "PostLevel", priority: 10000 },
-  combat: { phase: "PostLevel", priority: 10001 },
-  abilities: { phase: "PostLevel", priority: 19000 },
-  attributes: { phase: "PostAttr", priority: 10000 },
-  finish: { phase: "Final", priority: 10000 },
-  resistanceChecks: { phase: "Final", priority: 10100 },
-  damage: { phase: "Final", priority: 500010 },
-  summary: { phase: "Render", priority: 10000 },
-  display: { phase: "Render", priority: 150000 },
-};
-export type Stage = keyof typeof stages | { phase: string; priority: number };
-type Options = { index?: number; before?: string; leadingNewline?: boolean };
+export type Schedule = { phase: string; priority?: number };
+export type Options = { index?: number; before?: string; leadingNewline?: boolean; explicitIndex?: boolean };
 export type Program =
-  | { kind: "run"; stage: Stage; body: Effects; options: Options }
+  | { kind: "run"; stage: Schedule; body: Effects; options: Options }
   | { kind: "require"; message: string; test: Test }
   | { kind: "prerequisite" | "validate"; message: string; tests: readonly Test[]; index?: number; summary?: string; priority?: number };
 
-export const on = (stage: Stage,body: Effects,options: Options = {}): Program => ({ kind: "run",stage,body,options });
+export const at = (stage: Schedule,body: Effects,options: Options = {}): Program => ({ kind: "run",stage,body,options });
 export const requireThat = (message: string,test: Test): Program => ({ kind: "require",message,test });
 export const prerequisite = (message: string,...tests: Test[]): Program => ({ kind: "prerequisite",message,tests });
 export const validate = (message: string,tests: readonly Test[],options: { index?: number; summary?: string; priority?: number } = {}): Program =>
@@ -73,7 +53,7 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
     if (rule.kind === "run") {
       const { before } = rule.options;
       const id = evaluation(rule.options.index);
-      const timing = { ...(typeof rule.stage === "string" ? stages[rule.stage] : rule.stage),...(id !== 1 || rule.options.index || typeof rule.stage !== "string" ? { index: id } : {}) };
+      const timing = { ...rule.stage,...(id !== 1 || rule.options.index || rule.options.explicitIndex ? { index: id } : {}) };
       const body = (rule.options.leadingNewline ? "\n" : "")+renderEffects([...guards,...rule.body],s);
       return ["eval",timing,body,...(before ? [["before",{ name: before }] as const] : [])];
     }
@@ -93,7 +73,7 @@ export function compileProcedure(p: Procedure): Extract<DataEntry,readonly ["pro
 }
 
 export const scheduled = (phase: string,priority: number,body: Effects,index?: number) =>
-  on({ phase,priority },body,index === undefined ? {} : { index });
+  at({ phase,priority },body,index === undefined ? { explicitIndex: true } : { index });
 
 export function guarded(programs: readonly Program[],guards: Effects): Program[] {
   return programs.map(p => p.kind === "run" ? { ...p,body: [...guards,...p.body] } : p);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { companion, compile, type Input } from "./compiler";
+import { companion, compile, type Input } from "./herolab";
 
 function prefixed(path: string) {
   const name = basename(path).replace(/^(?:Type20-)+/i, "");

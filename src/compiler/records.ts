@@ -14,13 +14,9 @@ export type Link = string | NativeRecord | Feature;
 type Value = number | string;
 type Fields = Readonly<Record<string, Value | undefined>>;
 type Tag = { group: string; tag: string; name?: string; abbrev?: string };
-const grantStages = {
-  activated: { phase: "First", priority: 400 },
-  advancement: { phase: "First", priority: 502 },
-};
 type Grant = {
   id: string; tags?: readonly Tag[]; values?: Fields;
-  condition?: { stage: keyof typeof grantStages; test: Filter };
+  condition?: { stage: import("./program").Schedule; test: Filter };
 };
 export type CatalogRecord = {
   identity: Identity; component: string;
@@ -50,7 +46,7 @@ function fields(values: Fields = {}) {
 
 function bootstrap({ id, condition, tags, values }: Grant): Bootstrap {
   return ["bootstrap", { thing: key(id) },
-    ...(condition ? [["containerreq", grantStages[condition.stage], read(condition.test,new Scope())] as const] : []),
+    ...(condition ? [["containerreq", condition.stage, read(condition.test,new Scope())] as const] : []),
     ...(tags ?? []).map(t => ["autotag", t] as const),
     ...fields(values).map(v => ["assignval", v] as const)];
 }

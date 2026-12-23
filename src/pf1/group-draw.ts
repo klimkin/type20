@@ -1,4 +1,4 @@
-import { local, eq, format, atLeast, lt, ne, textField } from "../compiler/expressions";
+import { local, eq, atLeast, lt, ne, textField } from "../compiler/expressions";
 import { allowEdits, cases, declare, set, stopIf, when } from "../compiler/effects";
 import { indexed, length, lookup, position, range, replaceCell, same } from "../compiler/collections";
 import type { PoolPlan } from "./pool-plan";

@@ -1,0 +1,54 @@
+import type { Step } from "../adjustment";
+import { at,type Options,type Schedule } from "../compiler/program";
+import type { Effects } from "../compiler/effects";
+
+const stages = {
+  initialize: { phase: "First" },
+  activation: { phase: "First", priority: 300 },
+  beforeCompanion: { phase: "First", priority: 497 },
+  companion: { phase: "First", priority: 501 },
+  prepare: { phase: "PreLevel" },
+  equipment: { phase: "PreLevel", priority: 5000 },
+  occupancy: { phase: "PreLevel", priority: 10010 },
+  checks: { phase: "PreLevel", priority: 10100 },
+  level: { phase: "PostLevel" },
+  scaling: { phase: "PostLevel", priority: 10000 },
+  combat: { phase: "PostLevel", priority: 10001 },
+  abilities: { phase: "PostLevel", priority: 19000 },
+  attributes: { phase: "PostAttr", priority: 10000 },
+  finish: { phase: "Final", priority: 10000 },
+  resistanceChecks: { phase: "Final", priority: 10100 },
+  damage: { phase: "Final", priority: 500010 },
+  summary: { phase: "Render", priority: 10000 },
+  display: { phase: "Render", priority: 150000 },
+};
+export const grantStages = {
+  activated: { phase: "First", priority: 400 },
+  advancement: { phase: "First", priority: 502 },
+};
+
+export type Stage = keyof typeof stages | Schedule;
+export function on(stage: Stage,body: Effects,options: Options = {}) {
+  return typeof stage === "string" ? at(stages[stage],body,options) : at(stage,body,{ explicitIndex: true,...options });
+}
+
+export const timing: Record<Step, [string, number]> = {
+  selectForm: ["First", 50],
+  beforeForm: ["First", 900],
+  reach: ["Render", 1000],
+  form: ["First", 1000],
+  weight: ["PreLevel", 1000],
+  gear: ["PreLevel", 11000],
+  equipment: ["First", 20000],
+  checks: ["PreLevel", 10000],
+  damage: ["PreAttr", 10000],
+  difficulty: ["PostAttr", 20000],
+  enhancement: ["First", 10000],
+  critical: ["Final", 50000],
+  replaceType: ["PreLevel", 25000],
+  extendType: ["PreLevel", 25050],
+  presentation: ["Render", 99999999],
+  actorSummary: ["Final", 999999],
+  damageNote: ["Final", 20500],
+  situational: ["Final", 25000],
+};

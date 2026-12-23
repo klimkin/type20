@@ -1,7 +1,8 @@
+import { modify } from "./macros";
 import {
-  absent, child, eq, gt, le, local, multiply, ne, numberField, parens, present, textField,
+  absent, atLeast, child, eq, gt, le, local, multiply, ne, numberField, parens, present, subtract, textField,
 } from "../compiler/expressions";
-import { allowEdits, declare, decrease, increase, modify, set, stopIf, when } from "../compiler/effects";
+import { allowEdits, declare, decrease, increase, set, stopIf, when } from "../compiler/effects";
 import { indexed, length, position, range, same } from "../compiler/collections";
 import type { PoolPlan } from "./pool-plan";
 
@@ -11,9 +12,9 @@ export function apply({ state,size,consumables,ongoing,endWhen,policy }: PoolPla
   const idx = local("idx"),remain = local("remain");
   function write({ mod,picks,consumable,slot,index,apply }: PoolPlan["pools"][number]) {
     const stacks = consumable ? 1 : amount;
-    const magnitude = consumable ? Math.abs(mod.delta) : multiply(amount,Math.abs(mod.delta));
-    const changes = apply ? apply(mod,stacks) : picks.map(id => {
+    const changes = mod.operation === "program" ? mod.run(stacks) : apply ? apply(mod,stacks) : picks.map(id => {
       if (mod.operation === "maximum") return modify("bonus",mod.field,child(id),bonus,true);
+      const magnitude = consumable ? Math.abs(mod.delta) : multiply(amount,Math.abs(mod.delta));
       const change = mod.delta < 0 ? decrease : increase;
       return change(numberField(mod.field,child(id)),magnitude);
     });
@@ -32,7 +33,10 @@ export function apply({ state,size,consumables,ongoing,endWhen,policy }: PoolPla
     ...(size ? [stopIf(ne(length(grants),size)),set(flags,state.status.text)] : []),
     ...(expires ? [
       declare(idx),declare(remain),
-      range(idx,0,size-1,[
+      range(idx,0,size-1,policy.cost > 1 ? [
+        set(amount,subtract(state.read(grants,idx),state.readSpent(state.layout.backing,idx))),
+        when(atLeast(amount,policy.cost),[increase(remain,1)]),
+      ] : [
         increase(remain,state.read(grants,idx)),
         decrease(remain,state.readSpent(state.layout.backing,idx)),
       ]),...(policy.prepaid ? [when(eq(position(flags,"A"),-1),[stopIf(le(remain,0))])] : [stopIf(le(remain,0))]),...persistent,

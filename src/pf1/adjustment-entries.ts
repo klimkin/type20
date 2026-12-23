@@ -1,47 +1,23 @@
+import { storageTrial } from "./diagnostics";
+import { adjustmentTag } from "./placement";
+import { timing } from "./timing";
+import { identifier,integer } from "./validation";
+import { abilityValue,skillBonusField,note,modify } from "./macros";
 import type {
   Action, Adjustment, Amount, Collection, Control, DefinitionChoice, Feature, Filter, Grant, Label,
-  Gizmo, Minion, PickRef, Predicate, Prerequisite, Procedure, Stat, Step, ThingRef,
+  Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
 } from "../adjustment";
-import { reserve, type Bootstrap, type Thing, type ThingPart } from "./document";
-import { validateIdentity } from "./plan";
+import { reserve, type Bootstrap, type Thing, type ThingPart } from "../compiler/document";
+import { validateIdentity } from "../compiler/identity";
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
-import { savedState } from "./saved-state";
-import * as x from "./expressions";
-import * as e from "./effects";
-import { same, length, position, left, right } from "./collections";
-import { compilePrograms, batches, guarded, scheduled, prerequisite, type Program } from "./program";
+import { savedState } from "../compiler/saved-state";
+import * as x from "../compiler/expressions";
+import * as e from "../compiler/effects";
+import { polyFormSetup } from "./native-setup";
+import { same } from "../compiler/collections";
+import { compilePrograms, batches, guarded, scheduled, prerequisite, type Program } from "../compiler/program";
 import { isDeepStrictEqual } from "node:util";
-
-const timing: Record<Step, [string, number]> = {
-  selectForm: ["First", 50],
-  beforeForm: ["First", 900],
-  reach: ["Render", 1000],
-  form: ["First", 1000],
-  weight: ["PreLevel", 1000],
-  gear: ["PreLevel", 11000],
-  equipment: ["First", 20000],
-  checks: ["PreLevel", 10000],
-  damage: ["PreAttr", 10000],
-  difficulty: ["PostAttr", 20000],
-  enhancement: ["First", 10000],
-  critical: ["Final", 50000],
-  replaceType: ["PreLevel", 25000],
-  extendType: ["PreLevel", 25050],
-  presentation: ["Render", 99999999],
-  actorSummary: ["Final", 999999],
-  damageNote: ["Final", 20500],
-  situational: ["Final", 25000],
-};
-
-function identifier(value: string) {
-  if (!/^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value)) throw Error("Invalid identifier: " + value);
-  return value;
-}
-function integer(value: number) {
-  if (!Number.isSafeInteger(value)) throw Error("Expected integer");
-  return String(value);
-}
 
 function tagName(filter: Filter) {
   return identifier(filter.group) + "." + identifier(filter.tag);
@@ -327,7 +303,7 @@ class Context {
       case "title": return this.emit("presentation",e.set(x.textField("livename"),this.label(action.label)));
       case "annotate": return this.emit("presentation",e.append(x.textField("livename",this.pick(action.target)),this.label(action.label)));
       case "situational":
-      case "damageNote": return this.emit(action.kind,e.note(action.kind === "situational" ? "situational" : "extradamage",
+      case "damageNote": return this.emit(action.kind,note(action.kind === "situational" ? "situational" : "extradamage",
         this.pick(action.target),this.label(action.label),x.textField("name")));
       case "when": {
         const condition = this.condition(action.test);
@@ -354,9 +330,9 @@ class Context {
         return;
       }
       case "heroValue": return this.emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
-      case "abilityValue": return this.emit(action.step,e.increase(x.abilityValue(identifier(action.id)),this.number(action.amount)));
-      case "skillBonus": return this.emit("checks",e.increase(x.skillBonusField(identifier(action.id)),this.number(action.amount)));
-      case "bonus": return this.emit(action.step,e.modify("bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
+      case "abilityValue": return this.emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
+      case "skillBonus": return this.emit("checks",e.increase(skillBonusField(identifier(action.id)),this.number(action.amount)));
+      case "bonus": return this.emit(action.step,modify("bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
       default: {
         const dest = this.stat(action.stat),v = this.number(action.amount);
         const op = { add: () => e.increase(dest,v),set: () => e.set(dest,v),multiply: () => e.set(dest,x.multiply(dest,v)),
@@ -519,16 +495,7 @@ function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[]) {
   if (form.source.id.toLowerCase() === rule.id.toLowerCase()) throw Error("PolyForm cannot inherit itself");
   ctx.fields.push(["fieldval", { field: "pDuration", value: form.duration }]);
   ctx.tags.push(["tag", { group: "Helper", tag: "AdjPolymor" }]);
-  const allowed = x.local("allowed","string"),cut = x.local("cut");
-  scripts.push(scheduled("First",100,[
-    e.declare(allowed),e.declare(cut),e.set(allowed,x.format(x.tagList(ctx.reference(form.source),"PolyAllow",","),",")),
-    e.set(cut,position(allowed,",")),e.repeatWhile(x.gt(cut,0),[
-      e.assignText(x.self,left(allowed,cut)),e.set(allowed,right(allowed,x.subtract(length(allowed),cut,1))),e.set(cut,position(allowed,",")),
-    ]),
-  ]));
-  const { abilities,modifiers,eligibility } = form.procedures;
-  for (const [priority,p] of [[200,abilities],[250,modifiers],[10000,eligibility]] as const)
-    scripts.push(scheduled("First",priority,[e.call(identifier(p.id))]));
+  scripts.push(...polyFormSetup(form));
 }
 
 function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] {
@@ -539,37 +506,13 @@ function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] 
 }
 
 // Rewriting markers on load would hide fields that Classic failed to save.
-function storageTrial(rule: Adjustment): Thing {
-  const entries = Object.entries(rule.storageTrial!);
-  if (!entries.length || rule.effects.length || rule.grants.length || rule.inputs || rule.gizmo || rule.polyForm || rule.minion || rule.profiles)
-    throw Error("Expected an isolated storage trial");
-  const write = [e.stopIf(x.present(x.loading)),e.stopIf(x.absent(x.numberField("pIsOn"))),e.allowEdits];
-  const title = x.textField("livename"),read = [e.set(title,"Stored")];
-  for (const [field,value] of entries) {
-    identifier(field);
-    if (typeof value === "string") {
-      if (!/^[a-zA-Z0-9]+$/.test(value)) throw Error("Expected an alphanumeric marker");
-      write.push(e.set(x.textField(field),value));
-      read.push(e.append(title,x.format(" ",length(x.textField(field)))));
-    } else {
-      write.push(e.set(x.numberField(field),Number(integer(value))));
-      read.push(e.append(title,x.format(" ",x.numberField(field))));
-    }
-  }
-  return ["thing", { id: rule.id, name: rule.source.name, compset: "InPlay", description: entries.map(([k]) => k).join(" ") },
-    ["fieldval", { field: "pIsOn", value: 0 }],
-    ["tag", { group: "Helper", tag: "NoIncr" }],
-    ...compilePrograms([scheduled("PreLevel",9900,write,1),scheduled("Render",150000,read,2)])];
-}
-
 export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, shared: Map<string, Thing>): Thing[] {
   validateIdentity(rule);
   if (rule.editor && (rule.gizmo || rule.polyForm || rule.storageTrial)) throw Error("Conflicting adjustment editors");
-  if (rule.storageTrial && rule.programs?.length) throw Error("Storage trials cannot run additional programs");
-  if (rule.storageTrial) return [storageTrial(rule)];
+  if (rule.storageTrial) rule = storageTrial(rule);
   if (rule.polyForm && (rule.gizmo || rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
   const gizmo = rule.polyForm?.gizmo ?? rule.gizmo;
-  if (!rule.effects.length && !rule.programs?.length && !rule.grants.length && !rule.profiles && !gizmo && !rule.editor) throw Error("Empty adjustment");
+  if (!rule.effects.length && !rule.setup?.length && !rule.programs?.length && !rule.grants.length && !rule.profiles && !gizmo && !rule.editor) throw Error("Empty adjustment");
   const specials = new Map<string, NonNullable<Feature["special"]>>();
   const features = [...rule.grants, ...(rule.profiles ?? []).flatMap(p => p.grants ?? [])];
   for (const feature of features) {
@@ -581,6 +524,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
     specials.set(feature.id, feature.special);
   }
   const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, gizmo);
+  if (rule.initiallyEnabled !== undefined) ctx.fields.push(["fieldval",{ field: "pIsOn",value: Number(rule.initiallyEnabled) }]);
   if (rule.editor && "labels" in rule.editor) {
     ctx.editor = rule.editor;
     const state = savedState(rule.editor.labels.length);
@@ -622,7 +566,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
   }
   rule.effects.forEach(action => ctx.action(action));
   if (rule.placement === "spell" || rule.placement === "conferred") {
-    ctx.tags.push(["tag", { group: "Helper", tag: rule.placement === "spell" ? "AdjSpell" : "AdjConfer" }]);
+    ctx.tags.push(["tag", { group: "Helper", tag: adjustmentTag(rule.placement) }]);
   }
   const category = rule.category ?? (rule.placement === "spell" ? "Spell" : undefined);
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
@@ -643,7 +587,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
   if (rule.editor && "labels" in rule.editor)
     programs.push(scheduled("First",50,[e.allowEdits,savedState(rule.editor.labels.length).layout.init]));
   nativeForm(rule,ctx,programs);
-  programs.push(...guarded(rule.programs ?? [],ctx.guards));
+  programs.push(...(rule.setup ?? []),...guarded(rule.programs ?? [],ctx.guards));
   const scripts = compilePrograms(programs);
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,

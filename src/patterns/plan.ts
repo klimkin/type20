@@ -1,31 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
-import type { Check, Definition, Effect, Guard, Modifier, Row, RowDefinition, Selector } from "../dsl";
+import { requireValid,id,literal,validateIdentity } from "../compiler/identity";
+import type { Check, Effect, Guard, Outcome, Row, RowDefinition, Selector } from "../dsl";
 
-// One state byte and a target/modifier pair per slot. Pool indices use printable ASCII.
+// One state byte and a target/modifier pair per slot.
 const stateBudget = 30;
-
-function requireValid(condition: boolean, message: string) {
-  if (!condition) throw new Error(message);
-}
-
-function id(value: string) {
-  requireValid(/^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value), `Invalid Hero Lab ID: ${value}`);
-}
-
-export function literal(value: string) {
-  requireValid(/^[ -~]+$/.test(value) && !/["\\]|\]\]>/.test(value), `Unsafe script literal: ${value}`);
-  return value;
-}
 
 function register<T extends { key: string }>(table: Map<string, T>, item: T) {
   const previous = table.get(item.key);
   if (!previous) table.set(item.key, item);
   else requireValid(isDeepStrictEqual(previous, item), `Conflicting key: ${item.key}`);
-}
-
-export function validateIdentity(definition: Definition) {
-  id(definition.id);
-  literal(definition.source.name);
 }
 
 function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition) {
@@ -98,17 +81,17 @@ function validateGuard({ tags, input = "DRAW" }: Guard, count: number) {
   );
 }
 
-function calculation({ lifetime, ...mod }: Effect): Modifier {
-  const { key, label, field, operation, delta } = mod;
-
+function calculation({ lifetime, ...mod }: Effect): Outcome {
+  literal(mod.label);
+  requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime");
+  if (mod.operation === "program") return mod;
+  const { field,operation,delta } = mod;
   id(field);
-  literal(label);
   requireValid(operation === "maximum" || operation === "add", "Invalid operation");
   requireValid(
     Number.isSafeInteger(delta) && delta !== 0 && (operation === "add" || delta > 0),
     "Invalid delta",
   );
-  requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime");
   return mod;
 }
 
@@ -136,14 +119,13 @@ export function lower(definition: RowDefinition) {
   } = definition;
   const { guards, prompt, hints } = selection(pool);
   const checks = new Map<string, Check>();
-  const mods = new Map<string, Modifier>();
+  const mods = new Map<string, Outcome>();
   const pairs = new Set<string>();
   const lifetimes = new Map<string, Effect["lifetime"]>();
   for (const { target } of pool) {
-
     literal(target.label);
     requireValid(
-      (target.picks.length > 0 || !!target.apply) && new Set(target.picks).size === target.picks.length,
+      new Set(target.picks).size === target.picks.length,
       "Expected distinct picks",
     );
     target.picks.forEach(id);
@@ -165,6 +147,7 @@ export function lower(definition: RowDefinition) {
       flags = "";
     for (const { target, effect } of pool) {
       const selected = "branches" in effect ? effect.branches[i]!.effect : effect;
+      requireValid(selected.operation === "program" || !!target.apply || target.picks.length > 0,"Expected distinct picks");
       register(mods, calculation(selected));
       const pair = pairKey(target.key,selected.key);
       if (prefix !== undefined) {
@@ -180,7 +163,7 @@ export function lower(definition: RowDefinition) {
   });
   return {
     id: parent,
-    helper: definition.placement === "conferred" ? "AdjConfer" : "AdjSpell",
+    placement: definition.placement,
     source,
     layout,
     prefix,

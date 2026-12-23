@@ -1,3 +1,4 @@
+import { checkGroup, checks, collectionCheck, components, effectPools, luck, programEffect, spellAdjustment } from "type20/pf1";
 import { expect, test } from "bun:test";
 import { adjustment, counter, title, signed, program as p } from "type20/core";
 import { catalog, feat, monster, wondrousItem, bonusItems } from "type20/pf1";
@@ -99,7 +100,9 @@ test("a two-save editor uses its own price, target, effect and slot rules", () =
     name: "Ward",author: "Example",slots: [{ slot: "shoulders",noun: "Cloak" }],
     procedures: { name: "wardName",weight: "wardWeight",warning: "wardWarn" },
     items: [{
-      id: "ioWard",name: "Ward",target: "custom",label: "save",component: "BaseSave",count: 2,min: 1,max: 5,
+      id: "ioWard",name: "Ward",target: "custom",label: "ability",controlPrefix: "save",component: "BaseSave",count: 2,min: 1,max: 5,
+      appearance: { component: "Wondrous",type: "Wonder",school: "Abjur" },
+      nameEffects: picks => [p.append(p.state.name," ward of "+picks.length+" saves")],
       layout: form => ({ ...form, width: 345, height: 190 }),
       apply: (pick,n) => [p.modify("bonus","BonResist",pick,n)],
       pricing: { base: 250,extra: 1,offSlot: 0.5,formula: (amount,base) => p.multiply(amount,base) },
@@ -108,6 +111,10 @@ test("a two-save editor uses its own price, target, effect and slot rules", () =
       form: { id: "Ward",title: "Ward",template: "Saves",panel: "Configure",defaultSlot: "isEqpBack",excludedSlots: [] },
     }],
   }));
+  expect(xml).toContain('id="save2"');
+  expect(xml).not.toContain("chAbility");
+  expect(xml).toContain('group="iSchool" tag="Abjur"');
+  expect(xml).toContain('field[livename].text &= " ward of 2 saves"');
   expect(xml).toContain("width = 345\nheight = 190");
   expect(xml).toContain("bc = field[usrIndex].value * 250");
   expect(xml).toContain("#applybonus[BonResist, field[usrChosen2].chosen, field[usrIndex].value]");
@@ -153,4 +160,20 @@ test("a survey shares adjustment guards and the program index space across both 
   expect(sheet).toContain('priority="10000" index="1"');
   expect(sheet.match(/doneif \(field\[pIsOn\].value = 0\)/g)).toHaveLength(2);
   expect(sheet).toContain('field[DescAppend].text &= " / " & eachthing.idstring & " " & eachthing.livename');
+});
+
+test("a tracker combines fixed and native targets with a nonnumeric persistent program", () => {
+  const knowledge = collectionCheck("knowledge","Knowledge",components.skills,p.tagged("Helper","SkCatKnow"));
+  const target = checkGroup("library","Research",checks.initiative,knowledge,checks.initiative);
+  const signal = programEffect("signal","Signal",count => [p.debug(p.format("signals ",count))]);
+  const item = spellAdjustment({
+    id: "pResearch",source: { name: "Research" },layout: effectPools("Book"),endWhen: "manual",
+    onAdd: [signal.persistent(),{ target,effect: luck(12).consumable() }],
+  });
+  const xml = compile(item);
+  expect(xml).toContain('foreach pick in hero from BaseSkill where "Helper.SkCatKnow"');
+  expect(xml.match(/#applybonus\[BonLuck,hero.child\[Initiative\],12\]/g)).toHaveLength(1);
+  expect(xml).toContain("#applybonus[BonLuck,eachpick,12]");
+  expect(xml).toContain('debug "signals " & amount');
+  expect(xml).toContain("Signal");
 });

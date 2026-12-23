@@ -1,6 +1,6 @@
 import { groups } from "../compiler/collections";
-import { trackerStore } from "./tracker-store";
-import type { Plan } from "../compiler/plan";
+import { trackerStore } from "../patterns/tracker-store";
+import type { Plan } from "../patterns/plan";
 
 export function poolPlan(plan: Plan) {
   const { prefix, n, checks, mods, lifetimes } = plan;
@@ -19,22 +19,25 @@ export function poolPlan(plan: Plan) {
   const pools = groups(pairs,pair => pair.check.key).flatMap(({ id: key,items },row) => {
     const { label,picks,apply } = items[0]!.check;
     const persistent = (k: string) => lifetimes.get(plan.pairKey(key,k)) === "persistent";
+    const order = (m: typeof mods[number]) => m.operation === "program" ? 0 : m.delta;
     const options = items.map(item => item.mod)
-      .sort((a, b) => Number(persistent(a.key)) - Number(persistent(b.key)) || a.delta - b.delta);
+      .sort((a, b) => Number(persistent(a.key)) - Number(persistent(b.key)) || order(a)-order(b));
     return options.map((mod, column) => {
       const pair = plan.pairKey(key,mod.key);
       const consumable = !persistent(mod.key);
       const id = prefix + "C" + row + column;
-      const amount = (mod.delta > 0 ? "+" : "") + mod.delta;
+      const amount = mod.operation === "program" ? "" : (mod.delta > 0 ? "+" : "") + mod.delta;
       return {
         id, row, column, consumable, picks, apply, mod, key: pair, slot: consumable ? slots++ : -1,
-        target: label, label: label + " " + amount,
+        target: label, label: amount ? label + " " + amount : label,
       };
     });
   });
   if (!slots && plan.endWhen === "allConsumed") throw Error("Expiry needs a consumable pool");
   if (plan.transferLegacy && new Set(pools.map(p => p.id)).size !== pools.length)
     throw Error("Ambiguous legacy counter IDs");
+  const field = plan.tracking?.storage?.field?.id;
+  if (field === "pDuration" || field === "pSource") throw Error("Tracker field conflicts with Adjust");
   const state = trackerStore(pools.length,slots,n,plan.tracking?.storage);
   if (plan.transferLegacy && (!state.legacy || !slots)) throw Error("Transfer requires the original counter layout");
   const entries = pools.map((pool, index) => ({ ...pool, index }));

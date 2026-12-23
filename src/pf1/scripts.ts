@@ -1,13 +1,15 @@
+import { adjustmentTag } from "./placement";
+import { modify } from "./macros";
 import {
-  allowEdits,assignTag,assignText,cases,choose,declare,decrease,forEachThing,increase,modify,removeTag,set,stop,stopIf,when,type Effects,
+  allowEdits,assignTag,assignText,cases,choose,declare,decrease,forEachThing,increase,removeTag,set,stop,stopIf,when,type Effects,
 } from "../compiler/effects";
 import { left,length,mid,position,range,right,same } from "../compiler/collections";
 import {
   absent,child,compareText,eachThing,eq,format,hero,isRoot,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
   root,self,sum,tagged,textField,uppercase,
 } from "../compiler/expressions";
-import { drawPlan } from "./draw";
-import type { Plan } from "../compiler/plan";
+import { drawPlan } from "../patterns/draw";
+import type { Plan } from "../patterns/plan";
 
 const duration = textField("pDuration"),saved = textField("pDuration",root);
 const on = numberField("pIsOn"),parent = numberField("pIsOn",root);
@@ -49,7 +51,7 @@ export function scripts(d: Plan) {
     ...(m.operation === "maximum" ? [set(bonus,m.delta)] : []),
     ...checks.flatMap((check,k) => {
       if (!d.pairs.has(d.pairKey(check.key,m.key))) return [];
-      const changes = check.apply ? check.apply(m,1) : check.picks.map(id => m.operation === "maximum"
+      const changes = m.operation === "program" ? m.run(1) : check.apply ? check.apply(m,1) : check.picks.map(id => m.operation === "maximum"
         ? modify("bonus",m.field,child(id),bonus,true)
         : (m.delta < 0 ? decrease : increase)(numberField(m.field,child(id)),Math.abs(m.delta)));
       return [when(eq(which,k),changes)];
@@ -109,7 +111,7 @@ export function scripts(d: Plan) {
   const apply = (row: number) => [
     ...read(row),...[bonus,enabled,gone].map(declare),set(enabled,parent),set(gone,0),
     when(same(cur,"X"),[set(gone,1)]),when(absent(alive),[set(gone,1)]),allowEdits,
-    when(present(gone),[set(on,0),when(absent(numberField("pAdjust",root)),[removeTag(self,"Helper",d.helper)]),stop]),
+    when(present(gone),[set(on,0),when(absent(numberField("pAdjust",root)),[removeTag(self,"Helper",adjustmentTag(d.placement))]),stop]),
     when(same(cur,"P"),[set(on,enabled)]),stopIf(absent(enabled)),
     when(present(compareText(cur,"P")),[stopIf(present(compareText(cur,"A")))]),...writes,
   ];

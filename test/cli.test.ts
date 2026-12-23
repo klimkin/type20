@@ -2,7 +2,7 @@ import { $ } from "bun";
 import { beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { compile, companion } from "type20/herolab";
-import { checks, draw, luck, penalty, spellAdjustment } from "type20/pf1";
+import { checks, draw, effectPools, luck, penalty, spellAdjustment } from "type20/pf1";
 import { build } from "../src/cli";
 import training from "../examples/training";
 import harrowing from "../rules/harrowing";
@@ -89,6 +89,16 @@ test("the probe, row fixtures and pooled adjustment pass the Hero Lab simulation
   await build("examples/wild-watch.ts","dist/wild.user");
   await build("examples/reserve.ts","dist/reserve.user");
   await build("examples/wards.ts","dist/wards.user");
+  const expiring = spellAdjustment({
+    id: "pExpire",source: { name: "Expiring wards" },endWhen: "allConsumed",
+    layout: effectPools("Exp",{ policy: { cost: 2,spendOn: "activate" } }),
+    onAdd: [
+      ...[checks.attack,checks.reflex].flatMap(target => Array.from({ length: 3 },() => ({ target,effect: luck(1).consumable() }))),
+      { target: checks.initiative,effect: penalty(1).persistent() },
+    ],
+  });
+  await Bun.write("dist/Type20-expire.user",compile(expiring));
+  await Bun.write("dist/Type20-expire.aug",compile(companion(expiring)!));
   await $`python3 test/probe.py`;
   console.log("Verified output/Type20-Check-DSL.user");
 });

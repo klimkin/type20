@@ -3,7 +3,7 @@ import { mid } from "./collections";
 import { expr, read, type Numeric, type Text, type Expr } from "./expressions";
 import { effect, set, type Effect } from "./effects";
 import { stepper } from "./editor";
-import { state, type Saved } from "./state";
+import { notes, type Saved } from "./state";
 
 type Segment = { count: number; initial: string; alphabet: string; numeric: boolean };
 export const digits = decimal.segment;
@@ -20,7 +20,7 @@ type Fields<S extends Record<string,Segment>> = {
 };
 
 export function allocate<S extends Record<string,Segment>>(version: string,schema: S,
-  backing: Saved<string> = state.notes,capacity = 64) {
+  backing: Saved<string> = notes,capacity = 64) {
   if (!/^[A-Z][0-9]$/.test(version) || !Object.keys(schema).length ||
       !Number.isSafeInteger(capacity) || capacity < 3 || (backing.id === "Notes" && capacity > 64))
     throw Error("Invalid saved state layout");

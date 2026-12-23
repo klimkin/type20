@@ -1,6 +1,6 @@
 import type { Collection } from "../adjustment";
 import {
-  expr, matchAll, tagged, without, Scope, key, read, prefix, writable, focus, each, type Expr, type Numeric, type Text, type Target,
+  expr, matchAll, tagged, without, Scope, key, read, prefix, writable, focus, type Expr, type Numeric, type Text, type Target,
   type Local, type Field, type Filter, type Test,
 } from "./expressions";
 
@@ -61,18 +61,10 @@ export const removeTag = (p: Target,group: string,id?: string) =>
 export const collectTags = (p: Target,group: string) => effect(s => `perform ${prefix(p,s)}pulltags[${key(group)}.?]`);
 export const giveTags = (p: Target,group: string) => effect(s => `perform ${prefix(p,s)}pushtags[${key(group)}.?]`);
 
-export type Bonus = "enhancement" | "competence" | "resistance" | "morale" | "insight" | "dodge" | "luck";
-export const bonus = (kind: Bonus,p: Target,amount: Numeric) =>
-  effect(s => `#${key(kind)}bonus[${read(p,s)}, ${read(amount,s)}]`);
-export const modify = (kind: "bonus" | "penalty",field: string,p: Target,amount: Numeric,compact = false) =>
-  effect(s => `#apply${key(kind)}[${[key(field),read(p,s),read(amount,s)].join(compact ? "," : ", ")}]`);
-export const situational = (p: Target,note: Text,source: Text) =>
-  effect(s => `#situational[${p === each ? "each" : read(p,s)}, ${read(note,s)}, ${read(source,s)}]`);
-export const extraDamage = (p: Target,amount: Text,kind: Text) =>
-  effect(s => `#extradamage[${read(p,s)}, ${read(amount,s)}, ${read(kind,s)}]`);
-export const spellResistance = (amount: Numeric) => effect(s => `#applysr[${read(amount,s)}]`);
-export const damageReduction = (id: string,amount: Numeric) => effect(s => `#applydr[${key(id)}, ${read(amount,s)}]`);
-export const applyValue = (id: string,amount: Numeric) => effect(s => `#applyvalue[${key(id)}, ${read(amount,s)}]`);
+type Argument = Numeric | Text | Target;
+export const symbol = (id: string) => expr<string>(() => key(id));
+export const macro = (name: string,args: Argument[],compact = false) =>
+  effect(s => "#"+key(name)+"["+args.map(arg => read(arg,s)).join(compact ? "," : ", ")+"]");
 
 export type Procedure = { id: string; context: "pick" | "label"; body: Effects };
 type Signature = Record<string,"number"|"string">;
@@ -114,9 +106,6 @@ export const repeatWhile = (condition: Test,body: Effects) =>
   effect(s => "while ("+read(condition,s)+")\n"+indent(renderEffects(body,s))+"\nloop");
 export const forEachBootstrap = (source: Target,body: Effects,filter?: Filter) =>
   effect(s => "foreach bootstrap in "+read(source,s)+(filter ? ' where "'+read(filter,s)+'"' : "")+"\n"+indent(renderEffects(body,s))+"\nnexteach");
-export const note = (kind: "situational" | "extradamage",p: Target,label: Text,source: Text) =>
-  effect(s => "#"+kind+"["+read(p,s)+","+read(label,s)+","+read(source,s)+"]");
-
 export function calculated<T extends number|string>(hint: string,kind: "number"|"string",
   build: (dest: Field<T>) => Effects) {
   return expr<T>(s => s.temporary(hint,kind,name => renderEffects(build(writable(() => name)),s)));

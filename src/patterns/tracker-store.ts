@@ -1,6 +1,6 @@
 import { base36,decimal,type CounterCodec } from "../compiler/counter";
 import { allocate,flags } from "../compiler/packed";
-import { state,type Saved } from "../compiler/state";
+import { notes,type Saved } from "../compiler/state";
 import { indexed,left,mid,right,replaceCell } from "../compiler/collections";
 import { format,textField,root,type Field,type Text,type Numeric } from "../compiler/expressions";
 
@@ -13,11 +13,10 @@ export type TrackerStorage = {
 
 export function trackerStore(groups: number,slots: number,max: number,options?: TrackerStorage) {
   const codec = options?.codec ?? (max > decimal.max ? base36 : decimal);
-  const field = options?.field ?? state.notes;
+  const field = options?.field ?? notes;
   const version = options?.version ?? (max > decimal.max ? "P2" : "P1");
   if (max > codec.max) throw Error("Pool exceeds counter capacity");
   if (version === "P1" && codec.alphabet !== decimal.alphabet) throw Error("P1 needs decimal counters");
-  if (field.id === "pDuration" || field.id === "pSource") throw Error("Tracker field conflicts with Adjust");
   const statuses = "RAP";
   const layout = allocate(version,{
     counts: codec.segment(groups),status: flags(statuses,slots),spent: codec.segment(slots),

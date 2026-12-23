@@ -1,4 +1,4 @@
-import { literal } from "./plan";
+import { literal } from "./identity";
 
 export function key(id: string) {
   if (!/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
@@ -166,9 +166,10 @@ export const tagValue = (p: Target,group: string,id: string) =>
 export const tagCount = (p: Target,group: string,id: string) =>
   expr<number>(s => `${prefix(p,s)}tagcount[${key(group)}.${key(id)}]`);
 export const labelText = writable<string>(() => "@text");
-export const totalLevels = expr<number>(() => "#totallevelcount[]");
-export const attributeBonus = (id: string) => expr<number>(() => `#attrbonus1[${key(id)}]`);
-export const innateRanks = (id: string) => writable<number>(() => `#skillinnate[${key(id)}]`);
+export const macroValue = (name: string,id?: string) =>
+  expr<number>(() => "#"+key(name)+"["+(id === undefined ? "" : key(id))+"]");
+export const macroField = (name: string,id: string) =>
+  writable<number>(() => "#"+key(name)+"["+key(id)+"]");
 
 export type Selection = { id: string; chosen: Target; selected: Expr<number> };
 export function selection(field: string,p = self): Selection {
@@ -210,9 +211,6 @@ export const tagList = (p: Target,group: string,separator: Text,names = false) =
   expr<string>(s => prefix(p,s)+(names ? "tagnames" : "tagids")+"["+key(group)+".?,"+read(separator,s)+"]");
 export const limit = (op: "maximum" | "minimum",a: Numeric,b: Numeric) =>
   expr<number>(s => op+"("+read(a,s)+","+read(b,s)+")");
-export const skillBonusField = (id: string) => writable<number>(() => "#skillbonus["+key(id)+"]");
-export const abilityValue = (id: string) => writable<number>(() => "#value["+key(id)+"]");
-
 export const offset = (index: Numeric,stride: number,delta: number) => {
   if (!Number.isSafeInteger(stride) || !Number.isSafeInteger(delta)) throw Error("Invalid offset");
   return expr<number>(s => (stride === 1 ? "" : stride+"*")+read(index,s,41)+(delta < 0 ? delta : "+"+delta),30);

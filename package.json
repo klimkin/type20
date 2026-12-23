@@ -25,7 +25,7 @@
   "exports": {
     "./core": "./src/dsl.ts",
     "./pf1": "./src/pf1/index.ts",
-    "./herolab": "./src/compiler/index.ts"
+    "./herolab": "./src/herolab.ts"
   },
   "bin": {
     "type20": "src/cli.ts"

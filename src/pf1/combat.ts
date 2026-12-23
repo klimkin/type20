@@ -1,3 +1,4 @@
+import { grantStages } from "./timing";
 import {
   absent, assignTag, attributeBonus, child, collectTags, concentrate, declare, divide, each, extraDamage,
   fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, local,
@@ -98,6 +99,6 @@ export function casterWeapon(id: string,weapon: string,maneuvers: readonly strin
       set(textField("wFixRanDam",focus),tableText(source.chosen,"wDamNoATbl",0)),
     ]),
   ];
-  const condition = { stage: "activated" as const,test: fieldTest("pIsOn",present) };
+  const condition = { stage: grantStages.activated,test: fieldTest("pIsOn",present) };
   return { programs,grants: [{ id: weapon,condition }] };
 }

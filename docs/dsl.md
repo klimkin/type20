@@ -157,6 +157,47 @@ For other records and editors, import `program` from `type20/core` or `type20/pf
 | Interaction | A dynamic `Editor` combines `place`, buttons, toggles and labels. A named counter's `buttons` use its allocated slot. Catalog forms support the same controls. |
 | Sampling | `sample` visits drawn indexes. `samplePick` selects one eligible pick from a component on the current character and skips the callback for an empty collection. |
 
+### Choose a policy and an editor
+
+[Ward practice](../examples/wards.ts) sets `policy` to spend two charges
+on activation and allow both wards at once. By default a tracker spends one
+charge when unchecked, allows one active pool and pauses on disable.
+Use `disabled: "release"` to clear active selections on disable.
+`canActivate` supplies extra conditions for a new activation.
+With `endWhen: "allConsumed"`, an effect ends once no individual pool can pay
+the cost and the last paid activation has finished.
+
+[Watch reserve](../examples/reserve.ts) counts twelve uses with a versioned
+base-36 counter. [Watch shift](../examples/watch-editor.ts) reuses the rule
+with a compact editor. A `TrackerEditor` receives the bound captions, buttons,
+choices and totals. Use `program.place` to position them, or start with
+`standardTracker(view)` for the two-section editor. The editor does not own
+the saved values.
+
+### Sample native records
+
+[Wild watch](../examples/wild-watch.ts) uses `drawNative` to classify a random
+sample of installed races. Choose `from: "definitions"` for installed things or
+`from: "picks"` for instances on the character. The filter and iteration order
+must stay stable while sampling. If the collection is too small, the default
+stops the evaluation before recording a partial result. Use `program.sampleNative`
+for a custom callback and an optional `insufficient` action list.
+
+### Share an evaluation
+
+An adjustment can combine declarative actions with `programs`. Both share
+the adjustment guards and script index allocation. Use `setup` for work that
+must run even while the adjustment is disabled. [Wildlife study](../examples/field-study.ts)
+inherits the native type of a leopard during setup and adds its name only while
+enabled. The [survey test](../test/program.test.ts) combines a counter with a
+runtime enumeration of skills.
+
+The Pathfinder library defines the stages, field mappings, macros and native
+procedure calls. `collectionCheck` targets filtered character picks and
+`checkGroup` combines targets. The existing `checks.anyD20` covers attacks,
+three saves, skills and initiative. Use `programEffect` for an effect that runs
+actions instead of changing a numeric field.
+
 ### Use a native component
 
 ```ts
@@ -189,13 +230,17 @@ editor, a resource that spends two units, and a tracker with lifecycle hooks.
 
 ## Where to make a change
 
+The [Hero Lab entry point](../src/herolab.ts) routes definitions to the
+[Pathfinder library](../src/pf1/) and passes their document entries to the
+[compiler](../src/compiler/index.ts) for ordering, validation and serialization.
+
 | Change | Start here |
 | --- | --- |
 | Change the draw size or the outcomes of Harrowing | [Spell rule](../rules/harrowing.ts) |
-| Define a Pathfinder check, bonus type or alignment relationship | [Pathfinder vocabulary](../src/pf1/index.ts) and [alignment selectors](../src/pf1/alignment.ts) |
+| Define a Pathfinder check, bonus type or alignment relationship | [Pathfinder checks](../src/pf1/checks.ts) and [alignment selectors](../src/pf1/alignment.ts) |
 | Express a new kind of selection, lifetime or batch shared by rules | [Core DSL](../src/dsl.ts) |
-| Validate combinations and prepare the possible outcomes | [Compiler plan](../src/compiler/plan.ts) |
-| Generate Hero Lab scripts, storage or controls | [Compiler](../src/compiler/index.ts) and [pool editor](../src/compiler/pools.ts) |
+| Validate combinations and prepare the possible outcomes | [Rule plan](../src/patterns/plan.ts) |
+| Generate Hero Lab scripts, storage or controls | [Programs](../src/compiler/program.ts), [tracker storage](../src/patterns/tracker-store.ts) and [editor](../src/patterns/pool-form.ts) |
 
 Before adding a primitive, try expressing the mechanic with the existing
 pieces. Training drill already shows how to make a penalty spendable. A

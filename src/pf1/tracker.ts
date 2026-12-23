@@ -1,13 +1,15 @@
-import { compilePrograms, on, scheduled } from "../compiler/program";
+import { adjustmentTag } from "./placement";
+import { on } from "./timing";
+import { compilePrograms, scheduled } from "../compiler/program";
 import { structureFile, type DataEntry } from "../compiler/document";
 import { poolPlan } from "./pool-plan";
-import { poolScripts } from "./pool-scripts";
-import type { Plan } from "../compiler/plan";
+import { poolScripts } from "./tracker-programs";
+import type { Plan } from "../patterns/plan";
 import { spellReference } from "./scripts";
-import { instances } from "../compiler/instances";
-import { ownerEntity } from "../compiler/owner-form";
+import { instances } from "./instances";
+import { ownerEntity } from "./owner-form";
 import { poolForm } from "./pool-form";
-import { transfer } from "./pool-transfer";
+import { transfer } from "./tracker-transfer";
 
 export function poolStructure(plan: Plan) {
   return structureFile(plan.source.name, [ownerEntity(poolPlan(plan).prefix)]);
@@ -34,8 +36,8 @@ export function poolEntries(plan: Plan): DataEntry[] {
       ["fieldval", { field: "pMaximum", value: 1 }],
       ["fieldval", { field: "pAdjust", value: 0 }],
       ["tag", { group: "Helper", tag: "NoIncr" }],
-      ["tag", { group: "Helper", tag: plan.helper }],
-      ...(plan.helper === "AdjSpell" ? [["tag", { group: "OthAdjCat", tag: "Spell" }] as const] : []),
+      ["tag", { group: "Helper", tag: adjustmentTag(plan.placement) }],
+      ...(adjustmentTag(plan.placement) === "AdjSpell" ? [["tag", { group: "OthAdjCat", tag: "Spell" }] as const] : []),
       ...(model.size ? instances(abilityId, consumables.map(p => ({ label: p.label, value: p.slot + 1 }))) : []),
       ...compilePrograms([
         ...legacy.scripts,scheduled("PreLevel",9900,init,1),scheduled("PreLevel",9901,groupDraw,2),

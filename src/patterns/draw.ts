@@ -2,7 +2,7 @@ import { cases as branch, declare, increase, set, when } from "../compiler/effec
 import { eq, expr, format, hero, local, read, sum, tagValue, type Field } from "../compiler/expressions";
 import { mid, same } from "../compiler/collections";
 import { sampler,sampleNative } from "../compiler/sampling";
-import type { Plan } from "../compiler/plan";
+import type { Plan } from "./plan";
 
 export function guard(tags: readonly string[]) {
   return tags.length ? eq(sum(...tags.map(tag => {

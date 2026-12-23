@@ -13,12 +13,23 @@ export type Modifier = Readonly<{
   operation: "maximum" | "add";
   delta: number;
 }>;
-export type Effect = Modifier & { readonly lifetime: "consumable" | "persistent" };
+export type Outcome = Modifier | Readonly<{
+  operation: "program"; key: string; label: string; run: (stacks: Numeric) => Effects;
+}>;
+export type Effect = Outcome & { readonly lifetime: "consumable" | "persistent" };
+
+export function programEffect(key: string,label: string,run: (stacks: Numeric) => Effects) {
+  const target: Check = { key,label,picks: [] };
+  const row = (lifetime: Effect["lifetime"]): Row => ({
+    target,effect: { operation: "program",key,label,run,lifetime },
+  });
+  return { consumable: () => row("consumable"),persistent: () => row("persistent") };
+}
 
 export function modifier(base: Modifier) {
   return {
-    consumable: (): Effect => ({ ...base, lifetime: "consumable" }),
-    persistent: (): Effect => ({ ...base, lifetime: "persistent" }),
+    consumable: (): Modifier & { lifetime: "consumable" } => ({ ...base, lifetime: "consumable" }),
+    persistent: (): Modifier & { lifetime: "persistent" } => ({ ...base, lifetime: "persistent" }),
   };
 }
 

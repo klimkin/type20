@@ -10,7 +10,7 @@ export type PurchaseForm = {
 };
 export type RankFields = { fields: Selection[]; disabled: Test; locked: Test[] };
 export type PickList = {
-  fields: Selection[]; label: string; component: string; initial?: string;
+  fields: Selection[]; layout?: "attributes" | "list"; prefix?: string; label: string; component: string; initial?: string;
   choices?: readonly number[]; ranks?: RankFields;
 };
 
@@ -18,7 +18,7 @@ const caption = (id: string,label: string) => ({ id,text: "Select "+label+":",sh
 function pickers(list: PickList,prefix: string): Control[] {
   return list.fields.map((bind,i) => {
     const n = i+1,suffix = i ? n : "";
-    const ability = list.label === "ability";
+    const ability = list.layout === "attributes";
     return {
       id: ability ? "chAbility"+suffix : prefix+n,kind: "picker",bind,component: list.component,
       caption: caption(ability ? "chAbi"+suffix+"Nam" : prefix+"Nam"+n,ordinal(n)+" "+list.label),
@@ -29,8 +29,8 @@ function pickers(list: PickList,prefix: string): Control[] {
 
 export function purchaseForm(spec: PurchaseForm,list: PickList,slot: Selection,warning: Effect): Form {
   const { choices,ranks } = list;
-  const ability = list.label === "ability";
-  const targets = pickers(list,list.label);
+  const ability = list.layout === "attributes";
+  const targets = pickers(list,list.prefix ?? list.label);
   const location: Control = {
     id: "chSlot",kind: "picker",bind: slot,component: "ItemSlot",initial: spec.defaultSlot,
     caption: caption("chSlotNam","item slot"),

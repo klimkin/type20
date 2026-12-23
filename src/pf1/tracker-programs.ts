@@ -7,11 +7,11 @@ import { length } from "../compiler/collections";
 import { allowEdits,cases,declare,increase,set,stop,stopIf,when } from "../compiler/effects";
 import { groupDraw } from "./group-draw";
 import { apply } from "./pool-apply";
-import { drawPlan,guard } from "./draw";
+import { drawPlan,guard } from "../patterns/draw";
 import type { Thing } from "../compiler/document";
 import type { PoolPlan } from "./pool-plan";
 import { prepare,activation } from "./pool-lifecycle";
-import { state as fields } from "../compiler/state";
+import { state as fields } from "./state";
 
 const mode = fields.value(),request = numberField("pMode"),choice = numberField("abUserVal");
 const hint = fields.text(2),pending = fields.text(),duration = textField("pDuration");
@@ -69,8 +69,8 @@ function ability(plan: PoolPlan): Thing {
 }
 
 function display(plan: PoolPlan) {
-  const { n,size,consumables,ongoing,source: { name },state } = plan;
-  const penalties = ongoing.every(p => p.mod.delta < 0);
+  const { n,consumables,ongoing,source: { name },state } = plan;
+  const penalties = ongoing.every(p => p.mod.operation !== "program" && p.mod.delta < 0);
   const uses = local("uses","string"),spent = local("spent"),remain = local("remain"),granted = local("granted");
   const total = local("total"),left = local("nleft"),lasting = local("nperm"),warn = local("warn","string");
   const count = (i: number) => parens(state.counts.at(i));

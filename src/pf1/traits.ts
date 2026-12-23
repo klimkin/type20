@@ -1,3 +1,4 @@
+import { grantStages } from "./timing";
 import {
   absent, applyValue, assignTag, anchor, atLeast, callable, cases, child, damageReduction, declare, each,
   exitLoop, fieldTest, find, forEachPick, grouped, hasChild, hero, heroValue, increase, innateRanks,
@@ -53,7 +54,7 @@ export function requirement(req: Requirement) {
 
 export function companionAdvancement(level: number) {
   if (!Number.isSafeInteger(level) || level < 1) throw Error("Invalid companion level");
-  return { stage: "advancement" as const,
+  return { stage: grantStages.advancement,
     test: matchAll(grouped(fieldTest("anCompLev",v => atLeast(v,level))),grouped(without("Hero","AltAnimAdv"))) };
 }
 

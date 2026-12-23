@@ -1,10 +1,10 @@
 import type { Adjustment, SavedCounters } from "../adjustment";
-import { declare,set } from "./effects";
-import { format,labelText,local } from "./expressions";
+import { declare,set } from "../compiler/effects";
+import { format,labelText,local } from "../compiler/expressions";
 import { state } from "./state";
-import { compileEditor,place,type Editor } from "./editor";
-import { savedState } from "./saved-state";
-import type { DataEntry, Entity, Portal } from "./document";
+import { compileEditor,place,type Editor } from "../compiler/editor";
+import { savedState } from "../compiler/saved-state";
+import type { DataEntry, Entity, Portal } from "../compiler/document";
 
 export function ownerEntity(prefix: string): Entity {
   if (!/^[a-zA-Z][a-zA-Z0-9_]{0,4}$/.test(prefix)) throw Error("Invalid form prefix");
