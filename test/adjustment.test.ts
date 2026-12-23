@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { checkAdjustments } from "./simulation/adjustments";
 import { compile } from "type20/herolab";
 import { add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonus, times, weaponBonus } from "type20/pf1";
 import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multiply, set } from "type20/pf1";
@@ -57,10 +58,8 @@ test("another ability can use an Adjust counter alongside a native daily resourc
   expect(() => compile(adjustment({ id: "pVoid", name: "Empty" }))).toThrow("Empty adjustment");
 });
 
-test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", async () => {
-  const path = "dist/Type20-adjustments.user";
-  await Bun.write(path, compile([...examples, duel, focused, tuned]));
-  await Bun.$`python3 test/probe.py --adjustments ${path}`;
+test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", () => {
+  checkAdjustments(compile([...examples, duel, focused, tuned]));
 });
 
 test("text inputs and calculated labels stay distinct from sheet mechanics", () => {

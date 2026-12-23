@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
 import shapes from "./fixtures/forms";
+import { checkForms } from "./simulation/adjustments";
+import { verify } from "../tools/verify-herolab";
 import { join, signed, special } from "type20/pf1";
 
 const styles = adjustment({
@@ -74,9 +76,10 @@ test("custom profiles share senses and specialize attack dice by form", async ()
   expect(xml).toContain('group="wMain" tag="1d6_5"');
   expect(xml).toContain("!thingid.mNatural & !Ability.iWild");
   const path = "dist/Type20-forms.user";
-  await Bun.write(path, compile([shapes, styles]));
-  await Bun.$`python3 test/probe.py --forms ${path}`;
-  await Bun.$`python3 tools/verify_herolab.py ${path}`;
+  const bundle = compile([shapes, styles]);
+  await Bun.write(path, bundle);
+  checkForms(bundle);
+  await verify([path]);
 }, 30000);
 
 import shift from "../examples/watch-editor";

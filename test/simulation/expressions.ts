@@ -1,0 +1,159 @@
+// Evaluate the emitted subset as typed operations, without executing source text.
+export type Value = number | string;
+export type Fields = Record<string, Value>;
+export type PickState = { fields: Fields; tags: string[] };
+export type Hero = {
+  tags: string[];
+  sheet: Record<string, number>;
+  penalties: Record<string, number>;
+  bonuses: Record<string, number>;
+  abilities: Record<string, Fields>;
+  armor: PickState[];
+  casters: PickState[];
+};
+export function hero(): Hero {
+  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, abilities: {}, armor: [], casters: [] };
+}
+export type Options = {
+  parent?: Fields;
+  children?: Record<string, Fields>;
+  tags?: string[];
+  hero?: Hero;
+  chosen?: PickState;
+  catalog?: PickState[];
+  random?: (limit: number) => number;
+  loading?: boolean;
+  trace?: string[];
+  ui?: Fields;
+};
+export type Frame = Options & {
+  self: Fields;
+  locals: Fields;
+  timing: string;
+  tags: string[];
+  hero: Hero;
+  item?: PickState;
+};
+export type Expression = (frame: Frame) => Value;
+type Slot = (frame: Frame) => Fields;
+
+export function required<T>(value: T | undefined, name: string): T {
+  if (value === undefined) throw Error("Missing simulation input: " + name);
+  return value;
+}
+
+export function location(token: string): [Slot, string] {
+  let match = /^(?:(root|eachpick|eachthing|field\[pChosen\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
+  if (match) {
+    const [,owner,id,index] = match;
+    const key = index === undefined ? id! : id + "[" + index + "]";
+    switch (owner) {
+      case "root": return [f => required(f.parent, token), key];
+      case "eachpick": case "eachthing": return [f => required(f.item, token).fields, key];
+      case "field[pChosen].chosen": return [f => required(f.chosen, token).fields, key];
+      default: return [f => f.self, key];
+    }
+  }
+  if (token === "@text") return [f => f.self, "output"];
+  if ((match = /^portal\[(\w+)\]\.(visible|left|top|width)$/.exec(token)))
+    return [f => required(f.ui, token), match[1] + "_" + match[2]];
+  if ((match = /^(?:root\.)?gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(?:value|text)$/.exec(token))) {
+    const [,child,key] = match;
+    return [f => required(f.children?.[child!], token), key!];
+  }
+  if ((match = /^hero\.child\[(\w+)\]\.field\[(Bonus|tDamBonus|abDC|Penalty|tSpeed|abilActive|abilAct2)\]\.value$/.exec(token))) {
+    const [,child,key] = match;
+    if (key!.startsWith("abil")) return [f => required(f.hero.abilities[child!], token), key!];
+    return [f => key === "Penalty" ? f.hero.penalties : f.hero.sheet, child!];
+  }
+  if ((match = /^(?:herofield\[(\w+)\]\.value|#(?:skillbonus|value)\[(\w+)\])$/.exec(token)))
+    return [f => f.hero.sheet, (match[1] ?? match[2])!];
+  if (/^[a-z]\w*$/i.test(token)) return [f => f.locals, token];
+  throw Error("Unknown target " + token);
+}
+
+function reference(token: string): Expression {
+  if (token === "isroot") return f => Number(f.parent !== undefined && f.parent !== f.self);
+  if (token === "state.isload") return f => Number(!!f.loading);
+  if (token === "state.timing") return f => f.timing;
+  if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
+  const selection = /^field\[(pChosen|usrChosen1)\]\.(ischosen|chosen.idstring)$/.exec(token);
+  if (selection) return f => {
+    const id = f.self[selection[1]!] ?? f.chosen?.fields.id;
+    return selection[2] === "ischosen" ? Number(!!id) : required(id,token);
+  };
+  const live = /^hero\.childlives\[(\w+)\]$/.exec(token);
+  if (live) return f => Number(f.tags.includes(live[1]!));
+  const tag = /^(?:(hero|eachpick|eachthing)\.)?(tagis|tagcount)\[(\w+\.\w+)\]$/.exec(token);
+  if (tag) return f => {
+    const tags = tag[1] === "hero" ? f.hero.tags : tag[1] ? required(f.item,token).tags : f.tags;
+    return tag[2] === "tagis" ? Number(tags.includes(tag[3]!)) : tags.filter(t => t === tag[3]).length;
+  };
+  const [owner,key] = location(token);
+  return f => required(owner(f)[key],token);
+}
+
+const operations: Record<string, (a: Value, b: Value) => Value> = {
+  "=": (a,b) => Number(a === b), "<>": (a,b) => Number(a !== b),
+  "<": (a,b) => Number(a < b), ">": (a,b) => Number(a > b),
+  "<=": (a,b) => Number(a <= b), ">=": (a,b) => Number(a >= b),
+  "&": (a,b) => String(a) + b, "+": (a,b) => Number(a) + Number(b),
+  "-": (a,b) => Number(a) - Number(b), "*": (a,b) => Number(a) * Number(b),
+  "/": (a,b) => Number(a) / Number(b),
+};
+const ranks: Record<string,number> = {
+  "=":1, "<>":1, "<":1, ">":1, "<=":1, ">=":1, "&":2, "+":3, "-":3, "*":4, "/":4,
+};
+function call(name: string, args: Expression[]): Expression {
+  const [a,b,c] = args;
+  if (a && args.length === 1) switch (name) {
+    case "length": return f => String(a(f)).length;
+    case "asc": return f => String(a(f)).charCodeAt(0);
+    case "chr": return f => String.fromCharCode(Number(a(f)));
+    case "uppercase": return f => String(a(f)).toUpperCase();
+    case "signed": return f => { const n = a(f); return Number(n) >= 0 ? "+" + n : String(n); };
+    case "random": return f => required(f.random,"unexpected draw")(Number(a(f)));
+  }
+  if (a && b && args.length === 2) switch (name) {
+    case "pos": return f => String(a(f)).indexOf(String(b(f)));
+    case "compare": return f => { const x = a(f), y = b(f); return x === y ? 0 : x > y ? 1 : -1; };
+    case "left": return f => String(a(f)).slice(0,Number(b(f)));
+    case "right": return f => { const s = String(a(f)); return s.slice(s.length - Number(b(f))); };
+  }
+  if (a && b && c && args.length === 3 && name === "mid")
+    return f => { const s = String(a(f)), start = Number(b(f)); return s.slice(start,start + Number(c(f))); };
+  throw Error("Unsupported function or arity: " + name);
+}
+
+export function expression(source: string): Expression {
+  const tokens = source.match(/"[^"]*"|[\w#@.]+(?:\[[\w.]+\][\w.]*)*|<>|<=|>=|\S/g) ?? [];
+  let i = 0;
+  function close() {
+    if (tokens[i++] !== ")") throw Error("Expected ')' in " + source);
+  }
+  function atom(): Expression {
+    const token = required(tokens[i++],source);
+    if (token === '"') throw Error("Unterminated string in " + source);
+    if (token.startsWith('"')) return () => token.slice(1,-1);
+    if (/^\d+$/.test(token)) return () => Number(token);
+    if (token === "-") { const arg = atom(); return f => -Number(arg(f)); }
+    if (token === "(") { const inner = parse(); close(); return inner; }
+    if (tokens[i] !== "(") return reference(token);
+    i++;
+    const args = [parse()];
+    while (tokens[i] === ",") { i++; args.push(parse()); }
+    close();
+    return call(token,args);
+  }
+  function parse(min = 1): Expression {
+    let result = atom();
+    while (i < tokens.length && (ranks[tokens[i]!] ?? 0) >= min) {
+      const op = tokens[i++]!, apply = operations[op]!, left = result, right = parse(ranks[op]! + 1);
+      result = f => apply(left(f),right(f));
+    }
+    return result;
+  }
+  const result = parse();
+  if (i !== tokens.length) throw Error("Unexpected token in " + source);
+  return result;
+}

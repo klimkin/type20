@@ -1,0 +1,133 @@
+import { expression, hero, location, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
+
+type Statement = (frame: Frame) => void | "done";
+
+function collection(line: string): (f: Frame) => PickState[] {
+  if (line === "foreach pick in hero from Spellcast") return f => f.hero.casters;
+  const armor = /^foreach pick in hero from BaseArmor where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
+  if (armor) {
+    const terms = armor[1]!.split(" & ");
+    return f => f.hero.armor.filter(item => terms.every(term =>
+      item.tags.includes(term.replace(/^!/,"")) !== term.startsWith("!")));
+  }
+  // The harness supplies the matching installed definitions.
+  if (line === 'foreach thing in BaseSpell where "sLevel.3 & sSchool.Divination"' ||
+      line === 'foreach thing in BaseRace where "(HasType.tpAnimal | HasType.tpMagBeast) & !component.BaseComp & !Helper.Obsolete"')
+    return f => required(f.catalog,line);
+  throw Error("Unsupported collection: " + line);
+}
+
+function statement(line: string): Statement {
+  if (line === "done") return () => "done";
+  if (line.startsWith("doneif ")) {
+    const check = expression(line.slice(7));
+    return f => { if (check(f)) return "done"; };
+  }
+  if (line.startsWith("debug ")) {
+    const message = expression(line.slice(6));
+    return f => { f.trace?.push(String(message(f))); };
+  }
+  if (line === "perform field[pChosen].chosen.pulltags[Custom.?]")
+    return f => { f.tags.push(...required(f.chosen,line).tags.filter(t => t.startsWith("Custom."))); };
+  if (line === "perform forward[Custom.?]")
+    return f => { f.hero.tags.push(...f.tags.filter(t => t.startsWith("Custom."))); };
+  if (line === 'perform assignstr["SpInfo." & sref]')
+    return f => { f.self.info = "SpInfo." + required(f.locals.sref,line); };
+  if (/^perform delete\[(?:Helper\.(?:AdjSpell|AdjConfer|ShowSpec)|User\.Activation)\]$/.test(line))
+    return f => { f.self.shown = 0; };
+  const tag = /^perform (hero|eachpick|field\[pChosen\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
+  if (tag) {
+    const [,target,op,id] = tag;
+    return f => {
+      const tags = target === "hero" ? f.hero.tags : required(target === "eachpick" ? f.item : f.chosen,line).tags;
+      if (op === "assign") {
+        if (id!.startsWith("Custom.") || !tags.includes(id!)) tags.push(id!);
+      } else {
+        for (let i = tags.length - 1; i >= 0; i--)
+          if (id!.endsWith("?") ? tags[i]!.startsWith(id!.slice(0,-1)) : tags[i] === id) tags.splice(i,1);
+      }
+    };
+  }
+  const bonus = /^#applybonus\[(BonLuck|BonMorale),hero\.child\[(\w+)\],bonus\]$/.exec(line);
+  if (bonus) return f => {
+    const key = bonus[2]!;
+    f.hero.bonuses[key] = Math.max(f.hero.bonuses[key] ?? 0,Number(required(f.locals.bonus,line)));
+  };
+  const declaration = /^var (\w{1,10}) as (number|string)$/.exec(line);
+  if (declaration) return f => { f.locals[declaration[1]!] = declaration[2] === "number" ? 0 : ""; };
+  const set = /^(\S+) (=|\+=|-=|&=) (.+)$/.exec(line);
+  if (set) {
+    const [owner,key] = location(set[1]!), value = expression(set[3]!);
+    return f => {
+      const fields = owner(f), rhs = value(f);
+      switch (set[2]) {
+        case "=": fields[key] = rhs; break;
+        case "+=": fields[key] = Number(fields[key] ?? 0) + Number(rhs); break;
+        case "-=": fields[key] = Number(fields[key] ?? 0) - Number(rhs); break;
+        case "&=": fields[key] = String(fields[key] ?? "") + rhs; break;
+      }
+    };
+  }
+  throw Error("Unsupported statement: " + line);
+}
+
+export function script(source: string, timing = "") {
+  const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~") && s !== "trustme");
+  let cursor = 0;
+  function block(end?: string): Statement {
+    const steps: Statement[] = [];
+    while (cursor < lines.length) {
+      const line = lines[cursor]!;
+      if (/^(else|elseif|endif|next|nexteach|loop)\b/.test(line)) break;
+      cursor++;
+      if (line.startsWith("if ") || line.startsWith("if(")) {
+        const branches: { test: ReturnType<typeof expression>; body: Statement }[] = [];
+        let condition = line;
+        while (true) {
+          const match = /^(?:else)?if\s*(\(.+\)) then$/.exec(condition);
+          if (!match) throw Error("Unsupported condition: " + condition);
+          branches.push({ test: expression(match[1]!), body: block() });
+          if (!lines[cursor]?.startsWith("elseif")) break;
+          condition = lines[cursor++]!;
+        }
+        let fallback: Statement | undefined;
+        if (lines[cursor] === "else") { cursor++; fallback = block(); }
+        if (lines[cursor++] !== "endif") throw Error("Missing endif for " + line);
+        steps.push(f => {
+          for (const {test,body} of branches) if (test(f)) return body(f);
+          return fallback?.(f);
+        });
+      } else if (line.startsWith("while ")) {
+        const test = expression(line.slice(6)), body = block("loop");
+        steps.push(f => {
+          for (let i = 0; test(f); i++) {
+            if (i >= 10000) throw Error("Runaway loop: " + line);
+            if (body(f)) return "done";
+          }
+        });
+      } else if (line.startsWith("foreach ")) {
+        const items = collection(line), body = block("nexteach");
+        steps.push(f => {
+          for (const item of items(f)) if (body({...f,item})) return "done";
+        });
+      } else if (line.startsWith("for ")) {
+        const match = /^for (\w+) = (\d+) to (\d+)$/.exec(line);
+        if (!match) throw Error("Unsupported loop: " + line);
+        const [,key,start,end] = match, body = block("next");
+        steps.push(f => {
+          for (let i = Number(start); i <= Number(end); i++) {
+            f.locals[key!] = i;
+            if (body(f)) return "done";
+          }
+        });
+      } else steps.push(statement(line));
+    }
+    if (end && lines[cursor++] !== end) throw Error("Expected " + end);
+    return f => { for (const step of steps) if (step(f)) return "done"; };
+  }
+  const run = block();
+  if (cursor !== lines.length) throw Error("Unexpected " + lines[cursor]);
+  return (self: Fields, options: Options = {}) => {
+    run({ ...options, timing, self, locals: {}, tags: options.tags ?? [], hero: options.hero ?? hero() });
+  };
+}

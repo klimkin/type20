@@ -8,6 +8,10 @@ import training from "../examples/training";
 import harrowing from "../rules/harrowing";
 import transfer from "../examples/transfer-harrowing";
 import beasts from "../rules/beast-shape";
+import { checkProbe } from "./simulation/probe";
+import { checkRows } from "./simulation/rows";
+import { checkHarrowing, checkSpending, checkEditing } from "./simulation/harrowing";
+import { checkTraining, checkWards, checkReserve, checkNativeDraw } from "./simulation/trackers";
 
 const original = { ...harrowing, id: "pTsH9Rows", layout: { ...harrowing.layout, kind: "pools", prefix: "TsH" } } as const;
 const legacy = {
@@ -65,7 +69,7 @@ test("the CLI prefixes only the filename and keeps the pair together", async () 
   expect(await build("examples/training.ts", "dist/training.user")).toEqual([join("dist", "Type20-training.user")]);
 });
 
-test("the probe, row fixtures and pooled adjustment pass the Hero Lab simulation", async () => {
+beforeAll(async () => {
   const gift = spellAdjustment({
     id: "pT20Gift",
     source: { name: "Test conferred effect" },
@@ -104,6 +108,14 @@ test("the probe, row fixtures and pooled adjustment pass the Hero Lab simulation
   });
   await Bun.write("dist/Type20-expire.user",compile(expiring));
   await Bun.write("dist/Type20-expire.aug",compile(companion(expiring)!));
-  await $`python3 test/probe.py`;
-  console.log("Verified output/Type20-Check-DSL.user");
 });
+
+test("probe timing, selection and reload", checkProbe);
+test("legacy rows across 648 readings, history and independent adjustments", checkRows, 30000);
+test("pooled Harrowing across 648 readings and legacy migration", checkHarrowing, 30000);
+test("spending, expiry, pause, restoration and reroll", checkSpending);
+test("manual readings, invalidated uses and personal notes", checkEditing);
+test("fixed and repeated training effects", checkTraining);
+test("prepaid wards charge once and expire after the last activation", checkWards);
+test("base-36 reserves survive reload", checkReserve);
+test("native draws skip undersized catalogs and sample without replacement", checkNativeDraw);

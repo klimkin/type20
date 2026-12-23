@@ -36,7 +36,7 @@ Persistent rows stay enabled while the parent is active. Use `endWhen: "allConsu
 
 ## Build from source
 
-Use Bun 1.4.4 or later. Tests also require Python 3 on your path as `python3`. Use trusted inputs only. Bun executes TypeScript rules directly and the test harness runs generated scripts translated into Python.
+Use Bun 1.4.4 or later. Use trusted inputs only. Bun executes TypeScript rules directly. The tests interpret the generated Hero Lab script subset in TypeScript.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -156,4 +156,4 @@ Run this PowerShell command from the repository root. The verifier converts each
 
 `bun run test` type-checks the project and tests, lints rules and examples, then runs `bun test`. You can run `bun test` directly to skip the static checks.
 
-The Bun tests cover compiler validation, linked structures, combined documents and byte compatibility of the original row layout. The [Python harness](test/probe.py) simulates both layouts across 648 combinations of alignment, opposition and first card. It also checks pool spending, expiry, pause, legacy state conversion and an independent fixed rule. A manual Hero Lab save and reload on a separate Test portfolio preserved all seven spent uses and both permanent penalties. The automated suite runs without Hero Lab.
+The Bun tests cover compiler validation, linked structures, combined documents and byte compatibility of the original row layout. The [TypeScript simulator](test/simulation/reading.ts) simulates both layouts across 648 combinations of alignment, opposition and first card. It also checks pool spending, expiry, pause, legacy state conversion and an independent fixed rule. A manual Hero Lab save and reload on a separate Test portfolio preserved all seven spent uses and both permanent penalties. The automated suite runs without Hero Lab.

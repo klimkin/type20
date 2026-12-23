@@ -1,4 +1,4 @@
-import { $ } from "bun";
+import { verify } from "../tools/verify-herolab";
 import { expect, test } from "bun:test";
 import { select, transferLegacyPools } from "type20/core";
 import { companion, compile, dataFile, structureFile } from "type20/herolab";
@@ -33,7 +33,7 @@ test("data preserves repeated fields, script text and timing dependencies throug
   await Bun.write("dist/Type20-fixture.user", xml);
   await Bun.write("dist/Type20-reading.user", compile(rally));
   await Bun.write("dist/Type20-reading.aug", compile(structure));
-  await $`python3 tools/verify_herolab.py dist/Type20-fixture.user dist/Type20-reading.user dist/Type20-reading.aug`;
+  await verify(["dist/Type20-fixture.user", "dist/Type20-reading.user", "dist/Type20-reading.aug"]);
 }, 30000);
 
 test("a fixed pool rule generates one ability for duplicate bonuses and a linked editor", () => {

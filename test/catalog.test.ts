@@ -6,6 +6,7 @@ import {
   conditionalArmor, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 import { buildArtifacts } from "../src/cli";
+import { checkStacking } from "./simulation/adjustments";
 
 
 
