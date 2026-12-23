@@ -99,7 +99,7 @@ export function savedCounters<const T extends readonly string[]>(prefix: string,
   };
 }
 
-export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "critical" | "replaceType" | "extendType"
+export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "weaponQuality" | "replaceType" | "extendType"
   | "beforeForm" | "reach" | "actorSummary"
   | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;

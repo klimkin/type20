@@ -49,6 +49,7 @@ The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
 | Calculate a value | `maximum(1, floorDivide(amount, 2))` |
 | Adjust one stat | `add(weaponBonus(weapon), amount)` |
 | Adjust an ability DC, including cleric Channel Energy | `adjustAbilityDC(ability, amount)` |
+| Give a weapon Keen, with Hero Lab doubling its range | `keen(weapon)` |
 | Bound a stat | `capAt(skillBonus(skill), 5)` |
 | Replace an existing property | `damageType(weapon, "slashing", "replace")` |
 | Keep the existing types | `damageType(weapon, "piercing", "add")` |
@@ -218,7 +219,7 @@ during and after activation.
 | Example | Check in Hero Lab |
 | --- | --- |
 | Weapon Bonus | With two weapons, select one, change its counter, switch weapons and disable it. |
-| Weapon Critical Range | Set a longbow to +3 and check for 17–20/×3. |
+| Keen Weapon | Select a longsword and check for 17–20/×2, then disable it and check for 19–20/×2. |
 | Weapon Damage Type, Slashing | Check the weapon's type before activation and after disabling. |
 | Weapon Elemental Damage | Enter +1d6 Fire and check the selected weapon's damage line. |
 | Class Ability DC | Select cleric Channel Positive Energy and compare its In-Play DC before and after a +3 adjustment. |

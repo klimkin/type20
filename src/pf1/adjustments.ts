@@ -1,5 +1,5 @@
 import {
-  add, adjustment, all, grant, matches, minus, when,
+  add, adjustment, all, grant, matches, when,
   type Action, type Amount, type Label, type PickRef, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
@@ -76,13 +76,9 @@ export function damageType(target: Weapon, type: DamageType, mode: "add" | "repl
   return effects;
 }
 
-export function criticalRange(target: Weapon, increase: Amount): Action[] {
-  return [
-    { kind: "unmark", target, group: "wCritMin", tag: "?", step: "critical" },
-    { kind: "unmark", target, group: "Helper", tag: "Keen", step: "critical" },
-    { kind: "unmark", target, group: "Broadcast", tag: "ImpCrit", step: "critical" },
-    { kind: "mark", target, group: "wCritMin", tag: minus(20, increase), step: "critical" },
-  ];
+// Hero Lab doubles the threat range and keeps Keen from stacking with Improved Critical.
+export function keen(target: Weapon): Action {
+  return { kind: "mark", target, group: "Helper", tag: "Keen", step: "weaponQuality" };
 }
 
 export function ignoreArmorSpeed(target: Armor): Action[] {

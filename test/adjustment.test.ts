@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonus, times, weaponBonus } from "type20/pf1";
-import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, multiply, set } from "type20/pf1";
-import examples, { critical, slashing, weaponAdjustment } from "../examples/adjustments";
+import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multiply, set } from "type20/pf1";
+import examples, { keenWeapon, slashing, weaponAdjustment } from "../examples/adjustments";
 import training from "../examples/training";
 import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
 import { study, volley, elemental, ranger, nightSight } from "../examples/adjustments";
@@ -112,11 +112,18 @@ test("collection filters constrain both menus and iteration, and cannot escape s
   where(hero.armor, melee);
 });
 
+test("keen only assigns the native tag and leaves the threat range to Hero Lab", () => {
+  const xml = compile(keenWeapon);
+  expect(xml).toContain("perform field[pChosen].chosen.assign[Helper.Keen]");
+  expect(xml).toContain('phase="PreLevel" priority="5000"');
+  expect(xml).not.toContain("wCritMin");
+  expect(xml).not.toContain("delete[");
+  const everyMelee = compile(adjustment({ id: "pHone", name: "Honed Blades",
+    effects: [forEach(where(hero.weapons, melee), weapon => [keen(weapon)])] }));
+  expect(everyMelee).toContain('foreach pick in hero from BaseWep where "wCategory.Melee"\n  perform eachpick.assign[Helper.Keen]');
+});
+
 test("weapon property replacement clears conflicts, additions preserve existing types", () => {
-  expect(compile(critical)).toContain([
-    "delete[wCritMin.?]", "delete[Helper.Keen]", "delete[Broadcast.ImpCrit]",
-  ].map(op => "perform field[pChosen].chosen." + op).join("\n"));
-  expect(compile(critical)).toContain('num1 = (20 - field[pAdjust].value)\ntagkey1 = "wCritMin." & num1\nperform field[pChosen].chosen.assignstr[tagkey1]');
   expect(compile(slashing)).toContain("delete[wType.?]\nperform field[pChosen].chosen.assign[wType.S]");
   const blade = choose(hero.weapons);
   const xml = compile({ ...slashing, inputs: [blade], effects: damageType(blade, "piercing", "add") });

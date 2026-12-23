@@ -1,6 +1,6 @@
 // Inspired by ShadowChemosh's Pathfinder adjustments.
 import {
-  adjustAbilityDC, add, adjustment, choose, counter, criticalRange, damageType, hero, weaponBonus,
+  adjustAbilityDC, add, adjustment, choose, counter, damageType, hero, keen, weaponBonus,
   above, forEach, knowledge, skillBonus, when, where,
   annotate, attackCount, extraDamage, feats, join, minus, nameOf, rangedAttack, sequence, text, title,
   activation, attackBonus, boostSkills, categories, damageBonus, senses, signed,
@@ -22,12 +22,11 @@ export const classDC = adjustment({
   effects: adjustAbilityDC(ability, amount),
 });
 
-const range = counter({ min: 1, max: 10 });
-export const critical = adjustment({
-  id: "pT20Crit", name: "Weapon Critical Range", category: categories.equipment,
-  help: "Each point lowers the minimum threat roll by one. Overrides Keen and Improved Critical.",
-  inputs: [weapon, range],
-  effects: criticalRange(weapon, range),
+export const keenWeapon = adjustment({
+  id: "pT20Keen", name: "Keen Weapon", category: categories.equipment,
+  help: "Doubles the threat range of a piercing or slashing weapon. Does not stack with Improved Critical.",
+  inputs: [weapon],
+  effects: [keen(weapon)],
 });
 
 export const slashing = adjustment({
@@ -80,4 +79,4 @@ export const nightSight = adjustment({
   grants: [senses.lowLight],
 });
 
-export default [weaponAdjustment, classDC, critical, slashing, study, elemental, volley, ranger, nightSight];
+export default [weaponAdjustment, classDC, keenWeapon, slashing, study, elemental, volley, ranger, nightSight];
