@@ -585,7 +585,7 @@ def scenario(parent_id, count, helper="AdjSpell"):
     return parts
 
 
-training = scenario("pDrill", 3)
+training = scenario("pT20Drill", 3)
 new_gift, gift = harness(scenario("pT20Gift", 4, "AdjConfer"))
 assert claimed == set(bundle)
 

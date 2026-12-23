@@ -23,8 +23,8 @@ test("a bundle shares one build marker and guards generated IDs and visibility t
   assert.notEqual(revision("A"), revision("B"));
   assert.throws(() => compile([probe, check]), /Duplicate thing/);
   assert.throws(() => compile([probe, { ...check, id: "pT20CheckA" }]), /Duplicate thing/);
-  assert.throws(() => compile([training, { ...check, id: "pDrill1" }]), /Duplicate thing/);
-  const layout = { childPrefix: "pOther", tagPrefix: "pDrill", labelPrefix: "#" };
+  assert.throws(() => compile([training, { ...check, id: "pT20Drill1" }]), /Duplicate thing/);
+  const layout = { childPrefix: "pOther", tagPrefix: "pT20Drill", labelPrefix: "#" };
   assert.throws(() => compile([training, { ...training, id: "pOther", layout }]), /Duplicate Custom tag/);
   const reference = { name: 'bad"name', level: 3, school: "Divination" };
   assert.throws(() => compile({ ...training, source: { name: "Test", reference } }), /Unsafe/);

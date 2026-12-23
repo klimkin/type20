@@ -101,7 +101,7 @@ test("a choice of tactics generates named controls independent of alignment", ()
 });
 
 test("document IDs are case insensitive within a kind and shared with generated rules", () => {
-  const extra = dataFile("Other", [["thing", { id: "PDRILL", name: "Other", compset: "Ability" }]]);
+  const extra = dataFile("Other", [["thing", { id: "PT20DRILL", name: "Other", compset: "Ability" }]]);
   expect(() => compile([extra, training])).toThrow("Duplicate thing");
   expect(() => compile([training, extra])).toThrow("Duplicate thing");
   expect(() => compile(structureFile("Empty", []))).toThrow("Empty Hero Lab document");
