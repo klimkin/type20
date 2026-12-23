@@ -52,6 +52,7 @@ All sources are read-only. Type20 should keep only the small tables it needs, no
 | Authoring Kit PDF | Which script types may read finalized text. Eval, EvalRule and Calculate may not. Label, Validate and Trigger may | Describes the engine, not Pathfinder fields |
 | `timing.xml` | Phases, priorities and script names | Order only |
 | Hero Lab editor | Fields and allowed tag choices for each record type | Must be read by hand |
+| `.stock` portfolios | About 6,700 ready-made heroes and monsters, with text stat blocks showing Hero Lab's own results | Show characters without our rules, as saved by the Hero Lab version that made them |
 | Installed `.user` files | 741 real field and tag references to test the checker against | Community files may contain mistakes |
 
 Two rules follow from the limits:
@@ -72,6 +73,21 @@ The test runs the **compiled output**, so it covers both the rule and the compil
 [test/probe.py](../test/probe.py) already does this for fixed cases, including 648 Harrowing combinations. Property tests need the same idea in TypeScript, because starting Python for each random case would be slow.
 
 Official results, such as the threat range, come from a small set of **reference formulas** copied from Hero Lab's behavior and used only in tests. They must not move into `src`, where they would duplicate Hero Lab again.
+
+### What `data.hlz` and `.stock` do in each layer
+
+| Layer | `data.hlz` | `.stock` |
+| --- | --- | --- |
+| Compiler | Field types and finalized fields | Not used |
+| Property tests | Official formulas for the reference model | Realistic heroes beside the random ones, and known results to check the model against |
+| Live trials | The formulas that a trial confirms | Not required |
+
+A stock character comes with its saved state and a finished stat block. The test loads the character, runs the reference
+formulas, and compares totals such as Armor Class, saves and attacks with the stat block. A mismatch means that the model is
+wrong or incomplete. Only then does the test apply a Type20 rule, whose effect the stat block cannot confirm.
+
+Read the stock files from the local Hero Lab installation and never commit their contents. Skip these tests where Hero Lab
+is not installed.
 
 ## The properties
 
@@ -150,8 +166,9 @@ Each step is a separate commit and is useful without the next one.
 1. **Field types.** Add a table of the fields Type20 uses, with type and access rules. Reject wrong reads. Test with `wCrit` and with one independent field.
 2. **Evaluator and generators.** Add the TypeScript evaluator, random weapons and heroes, and the first five properties for the existing adjustments.
 3. **Feature properties.** Add Keen, Harrowing, limits and situational bonuses.
-4. **Tag warnings.** Check generated tags against known names and report unknown ones.
-5. **Live check.** Compare a handful of generated cases with Hero Lab on a disposable test hero. Correct the model where they differ.
+4. **Stock characters.** Read a small sample, compare the reference formulas with the stat blocks, then run the properties on those characters.
+5. **Tag warnings.** Check generated tags against known names and report unknown ones.
+6. **Live check.** Compare a handful of generated cases with Hero Lab on a disposable test hero. Correct the model where they differ.
 
 For every property, first break the rule on purpose and confirm that the test fails. A property that cannot fail proves nothing.
 
