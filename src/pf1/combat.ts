@@ -1,0 +1,103 @@
+import {
+  absent, assignTag, attributeBonus, child, collectTags, concentrate, declare, divide, each, extraDamage,
+  fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, local,
+  lt, matchAll, matchAny, modify, numberField, on, present, removeTag, selection, set, signed,
+  situational, stopIf, subtract, sum, tableText, tagged, tagCount, tagValue, textField, validate, when, without,
+  type Effects, type Numeric, type Program,
+} from "../program";
+import { disabled } from "./traits";
+
+export type ScalingEffect = {
+  base: number; everyLevels: number; apply: (amount: Numeric) => Effects;
+};
+export function stancePrograms(spec: {
+  bonus: ScalingEffect; durationAbility: string; requiresState: string; exclusiveGroup: string;
+  conflict: string; display: readonly [string,string];
+}) {
+  const { bonus,exclusiveGroup,conflict,display } = spec;
+  if (!Number.isInteger(bonus.everyLevels) || bonus.everyLevels < 1) throw Error("Invalid level interval");
+  const inactive = absent(numberField("abilActive"));
+  const value = numberField("abValue");
+  return [
+    on("scaling",[
+      increase(value,sum(floor(divide(numberField("xTotalLev"),bonus.everyLevels)),bonus.base)),
+      increase(numberField("abDuration"),attributeBonus(spec.durationAbility)),
+    ]),
+    on("summary",[set(textField("abSumm"),format(display[0],signed(value),display[1]))]),
+    on("attributes",[disabled,stopIf(absent(tagValue(hero,"Hero",spec.requiresState))),stopIf(inactive),...bonus.apply(value)]),
+    on("activation",[stopIf(inactive),assignTag(hero,"Hero",exclusiveGroup)]),
+    validate(conflict,[lt(tagCount(hero,"Hero",exclusiveGroup),2),inactive],{ priority: 5000,summary: conflict }),
+  ];
+}
+
+export const dodgeArmor = (amount: Numeric) => increase(numberField("tACDodge",find("ArmorClass")),amount);
+
+export function clearUnusedTag(group: string,flag: string,component: string,exclude: string,fields: readonly string[]) {
+  if (!fields.length) throw Error("Missing occupancy fields");
+  const held = local("held");
+  const criteria = matchAll(without("component",exclude),grouped(matchAny(...fields.map(f => fieldTest(f,present)))));
+  return on("occupancy",[
+    stopIf(absent(tagValue(hero,group,flag))),declare(held),set(held,0),
+    forEachPick(component,[increase(held,1)],criteria),
+    when(absent(held),[removeTag(hero,group,flag)]),
+  ],{ index: 1 });
+}
+
+const inactive = stopIf(absent(numberField("pIsOn")));
+const adjustment = numberField("pAdjust");
+export function checkModifiers(spec: {
+  amount: number; stacking: string; targets: readonly string[];
+  concentration?: boolean; spellResistance?: boolean; abilityNote?: string;
+}) {
+  const positive = spec.amount > 0;
+  const kind = positive ? "bonus" : "penalty";
+  const field = (positive ? "Bon" : "Pen")+spec.stacking;
+  const value = local(kind), magnitude = local("amount"), note = local("sText","string");
+  const start = [disabled,inactive,declare(value),set(value,adjustment)];
+  const rules: Program[] = [];
+  if (spec.spellResistance) rules.push(on("resistanceChecks",[
+    ...start,forEachPick("Spellcast",[increase(numberField("cOverSplRs",each),value)]),
+  ],{ index: 2 }));
+  rules.push(on("checks",[
+    ...start,...spec.targets.map(id => modify(kind,field,child(id),value)),
+    ...(spec.concentration ? [increase(heroValue("tConcCheck"),value)] : []),
+    ...(spec.abilityNote ? [
+      ...(positive ? [] : [declare(magnitude)]),declare(note),
+      ...(positive ? [] : [set(magnitude,subtract(0,value))]),
+      set(note,format(positive ? "+" : "-",positive ? value : magnitude," "+spec.abilityNote)),
+      forEachPick("BaseAttr",[situational(each,note,textField("thingname"))]),
+    ] : []),
+  ]));
+  return rules;
+}
+
+export const replaceBaseAttack = (level: Numeric) =>
+  subtract(level,numberField("tManSize",child("Maneuver")),numberField("tAtkBase",child("Attack")));
+
+export function casterWeapon(id: string,weapon: string,maneuvers: readonly string[],prefix: string,
+  calculate: (level: Numeric) => Numeric = replaceBaseAttack) {
+  const attribute = selection("pChosen"), source = selection("pChosen2");
+  const useWeapon = concentrate(child(weapon));
+  const level = local("cl"), modifier = local("modifier");
+  const programs = [
+    on("combat",[
+      inactive,declare(level),set(level,adjustment),
+      when(present(attribute.selected),[collectTags(attribute.chosen,"RanAttOver"),collectTags(attribute.chosen,"CMBOver")]),
+      useWeapon,giveTags(focus,"RanAttOver"),set(numberField("wSizeMod",focus),0),
+      extraDamage(focus,format(" x ",level),""),
+      ...maneuvers.map(m => assignTag(child(m),"DescInfo",id)),
+      declare(modifier),set(modifier,calculate(level)),
+      forEachPick("ManType",[
+        giveTags(each,"CMBOver"),set(textField("livename",each),format(prefix,textField("name",each))),
+        when(gt(modifier,0),[modify("bonus","cmbBonus",each,modifier)],[modify("penalty","cmbPenalty",each,modifier)]),
+      ],tagged("DescInfo",id)),
+    ]),
+    on("damage",[
+      inactive,stopIf(absent(source.selected)),useWeapon,removeTag(focus,"wType"),
+      collectTags(source.chosen,"wType"),giveTags(focus,"wType"),
+      set(textField("wFixRanDam",focus),tableText(source.chosen,"wDamNoATbl",0)),
+    ]),
+  ];
+  const condition = { stage: "activated" as const,test: fieldTest("pIsOn",present) };
+  return { programs,grants: [{ id: weapon,condition }] };
+}

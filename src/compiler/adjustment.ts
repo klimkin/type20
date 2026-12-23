@@ -7,6 +7,7 @@ import { validateIdentity } from "./plan";
 import { ownerEntity } from "./owner-form";
 import { instances, parameter } from "./instances";
 import { savedState } from "./saved-state";
+import { compilePrograms } from "./program";
 import { isDeepStrictEqual } from "node:util";
 
 const timing: Record<Step, [string, number]> = {
@@ -667,10 +668,11 @@ function storageTrial(rule: Adjustment): Thing {
 export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, shared: Map<string, Thing>): Thing[] {
   validateIdentity(rule);
   if (rule.editor && (rule.gizmo || rule.polyForm || rule.storageTrial)) throw Error("Conflicting adjustment editors");
+  if (rule.storageTrial && rule.programs?.length) throw Error("Storage trials cannot run additional programs");
   if (rule.storageTrial) return [storageTrial(rule)];
   if (rule.polyForm && (rule.gizmo || rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
   const gizmo = rule.polyForm?.gizmo ?? rule.gizmo;
-  if (!rule.effects.length && !rule.grants.length && !rule.profiles && !gizmo && !rule.editor) throw Error("Empty adjustment");
+  if (!rule.effects.length && !rule.programs?.length && !rule.grants.length && !rule.profiles && !gizmo && !rule.editor) throw Error("Empty adjustment");
   const specials = new Map<string, NonNullable<Feature["special"]>>();
   const features = [...rule.grants, ...(rule.profiles ?? []).flatMap(p => p.grants ?? [])];
   for (const feature of features) {
@@ -746,6 +748,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
       "trustme\n" + savedState(rule.editor.labels.length).init]);
   }
   nativeForm(rule, ctx, scripts);
+  scripts.push(...compilePrograms(rule.programs ?? [],scripts.length,ctx.guards));
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,
     ...(rule.profiles || rule.minion ? { uniqueness: "useronce" } : {}),

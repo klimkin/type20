@@ -1,0 +1,128 @@
+import type { Portal, DataEntry, Entity } from "./document";
+import type { Saved } from "./state";
+import { key, read, Scope, type Test, type Selection, type Filter } from "./expressions";
+import { renderEffects, type Effects } from "./effects";
+
+type Input =
+  | { kind: "picker"; bind: Selection; component: string; initial?: string; filter?: Filter; visible?: number }
+  | { kind: "menu"; bind: Saved<number>; choices: readonly { display: string; value: number }[]; visible?: number }
+  | { kind: "counter"; bind: Saved<number> }
+  | { kind: "edit"; bind: Saved<string>; maxLength?: number }
+  | { kind: "label"; body: Effects; warning?: boolean };
+export type Control = Input & {
+  id: string; caption?: { id: string; text: string; showInvalid?: boolean; left?: number; top?: number };
+};
+type Axis = number | { relativeTo: string; edge: "left" | "right" | "top" | "width"; offset?: number };
+export type Row = {
+  controls: readonly Control[]; top: Axis; left: Axis; width?: number; gap?: number; equalWidth?: boolean;
+};
+export type Visibility = { hide: readonly Control[]; when: Test };
+export type Form = {
+  id: string; title: string; template: string; panel: string;
+  width: number; height: number; rows: readonly Row[];
+  visibility?: readonly Visibility[]; order?: readonly Control[];
+  purchase?: { template: string; bootstrap: string };
+};
+
+function input(c: Control): Portal {
+  const id = key(c.id);
+  switch (c.kind) {
+    case "picker": {
+      const attrs = { field: key(c.bind.id),component: key(c.component),...(c.initial && { defthing: key(c.initial) }),
+        maxvisible: c.visible ?? 6,usepicks: "hero" };
+      return ["portal",{ id,style: "menuNormal" },c.filter
+        ? ["menu_things",attrs,["candidate",{},read(c.filter,new Scope())]] : ["menu_things",attrs]];
+    }
+    case "menu":
+      if (!c.choices.length || new Set(c.choices.map(c => c.value)).size !== c.choices.length ||
+          c.choices.some(c => !Number.isFinite(c.value))) throw Error("Invalid menu choices");
+      return ["portal",{ id,style: "menuNormal" },["menu_literal",{ field: key(c.bind.id),maxvisible: c.visible ?? 6 },
+        ...c.choices.map(choice => ["choice",choice] as const)]];
+    case "counter": return ["portal",{ id,style: "incrSimple" },["incrementer",{ field: key(c.bind.id) }]];
+    case "edit": return ["portal",{ id,style: "editNormal" },["edit",{ field: key(c.bind.id),
+      ...(c.maxLength !== undefined && { maxlength: c.maxLength }) }]];
+    case "label": return ["portal",{ id,style: c.warning ? "lblWarning" : "lblNormal" },
+      ["label",{},["labeltext",{},renderEffects(c.body)]]];
+  }
+}
+
+function position({ rows,visibility }: Form) {
+  const placed = new Set<string>();
+  const lines: string[] = [];
+  const portal = (id: string) => "portal["+key(id)+"]";
+  function axis(value: Axis): string {
+    if (typeof value === "number") {
+      if (!Number.isFinite(value)) throw Error("Invalid position");
+      return String(value);
+    }
+    if (!placed.has(value.relativeTo)) throw Error("Unplaced control: "+value.relativeTo);
+    const n = value.offset ?? 0;
+    return portal(value.relativeTo)+"."+value.edge+(n ? (n > 0 ? " + " : " - ")+axis(Math.abs(n)) : "");
+  }
+  for (const row of rows) {
+    const { controls,width,equalWidth } = row;
+    if (!controls.length) throw Error("Empty form row");
+    const first = portal(controls[0]!.id);
+    controls.forEach(({ id,caption },i) => {
+      const p = portal(id);
+      const previous = i ? portal(controls[i-1]!.id) : undefined;
+      const size = width === undefined ? [] : [p+".width = "+(previous && equalWidth ? first+".width" : axis(width))];
+      const y = p+".top = "+(previous ? (equalWidth ? first : previous)+".top" : axis(row.top));
+      lines.push(...(previous && equalWidth ? [y,...size] : [...size,y]),
+        p+".left = "+(previous ? previous+".right + "+axis(row.gap ?? 20) : axis(row.left)));
+      placed.add(id);
+      if (caption) {
+        lines.push(portal(caption.id)+".top = "+axis({ relativeTo: id,edge: "top",offset: caption.top ?? -20 }),
+          portal(caption.id)+".left = "+axis({ relativeTo: id,edge: "left",offset: caption.left ?? 0 }));
+      }
+    });
+  }
+  for (const group of visibility ?? []) {
+    lines.push("if ("+read(group.when,new Scope())+") then");
+    for (const control of group.hide) {
+      if (!placed.has(control.id)) throw Error("Unknown control: "+control.id);
+      lines.push("  "+portal(control.id)+".visible = 0");
+    }
+    lines.push("endif");
+  }
+  return lines.join("\n");
+}
+
+export function compileForm(form: Form,component: string): { entity: Entity; controls: DataEntry[] } {
+  const id = key(form.id),entity = key("g"+id),panel = key("p"+id),layout = key("l"+id);
+  const controls = form.rows.flatMap(r => r.controls);
+  const order = form.order ?? controls;
+  if (!controls.length || order.length !== controls.length || new Set(order).size !== order.length ||
+      !controls.every(c => order.includes(c))) throw Error("Invalid form order");
+  if (![form.width,form.height].every(n => Number.isSafeInteger(n) && n > 0)) throw Error("Invalid form size");
+  const portals: Portal[] = [];
+  const bindings = new Set<string>(),ids = new Set<string>();
+  for (const control of order) {
+    if ("bind" in control) {
+      const name = control.bind.id.toLowerCase();
+      if (bindings.has(name)) throw Error("Duplicate state binding: "+name);
+      bindings.add(name);
+    }
+    const label = control.caption;
+    if (label) portals.push(["portal",{ id: key(label.id),style: "lblNormal",...(label.showInvalid && { showinvalid: "yes" }) },
+      ["label",{ text: label.text }]]);
+    portals.push(input(control));
+  }
+  for (const [,attrs] of portals) {
+    const name = attrs.id.toLowerCase();
+    if (ids.has(name)) throw Error("Duplicate control: "+name);
+    ids.add(name);
+  }
+  return {
+    entity: ["entity",{ id: entity,form: panel,...(form.purchase && { thingbuytemplate: key(form.purchase.template) }) },
+      ...(form.purchase ? [["bootstrap",{ thing: key(form.purchase.bootstrap) }] as const] : [])],
+    controls: [
+      ["portal",{ id,style: "lblTitle" },["label",{ text: form.title,istitle: "yes" }]],
+      ["template",{ id,name: form.template,compset: key(component) },...portals,["position",{},position(form)]],
+      ["layout",{ id: layout },["portalref",{ portal: id }],["templateref",{ template: id,dynamic: "yes" }],
+        ["position",{},`portal[${id}].width = ${form.width}\nwidth = ${form.width}\nheight = ${form.height}`]],
+      ["panel",{ id: panel,name: form.panel,entity },["layoutref",{ layout }],
+        ["position",{},`perform layout[${layout}].render\nwidth = layout[${layout}].width\nheight = layout[${layout}].height`]],
+    ],
+  };
+}

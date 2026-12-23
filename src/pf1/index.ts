@@ -7,8 +7,10 @@ export type * from "./creature";
 export * from "./components";
 export * from "./catalog";
 export * from "./creatures";
+export { hitDice } from "./traits";
 export * from "./powers";
 export * from "./items";
+
 
 export { drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";
@@ -67,3 +69,4 @@ export function morale(n: number) {
     label: `+${n} morale`,
   });
 }
+export * as program from "../program";

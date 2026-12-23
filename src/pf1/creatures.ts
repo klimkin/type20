@@ -2,7 +2,7 @@ import { link, tag, type CatalogRecord, type Identity, type Link } from "../comp
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
   type HitDiceScaling, type Requirement,
-} from "../compiler/ancestry";
+} from "./traits";
 import type { Alignment } from "./alignment";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
@@ -49,7 +49,7 @@ export function creatureSubtype(spec: Identity & {
     identity: spec, component: "Subtype", uniqueness: "unique",
     tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",spec.requiresType),
       tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
-    grants: spec.grants, scripts: spec.perHitDie ? scaleByHitDice(spec.perHitDie) : [],
+    grants: spec.grants, programs: spec.perHitDie ? scaleByHitDice(spec.perHitDie) : [],
   };
 }
 
@@ -79,7 +79,7 @@ export function monster(spec: Monster): CatalogRecord {
     },
     tags: [sizeTag(spec.size), tag("HasType",spec.type), tag("RaceRole",spec.role),
       tag("RaceType","NPC"), ...axes[spec.alignment].map(a => tag("Alignment",a))],
-    grants: spec.grants, scripts: racialImprovements(spec.improve ?? {}, spec.ranksPerHitDie ?? []),
+    grants: spec.grants, programs: racialImprovements(spec.improve ?? {}, spec.ranksPerHitDie ?? []),
   };
 }
 
@@ -105,6 +105,6 @@ export function animalCompanion(spec: Creature & {
       ...(spec.quadruped ? [tag("Helper","Quadruped","Quadruped"), tag("SlotSet","selMISQuad","Quadruped")] : []),
       ...spec.classes.map(id => tag("CompList",id)),
     ],
-    grants: spec.grants, scripts: spec.requirements?.map(requirement) ?? [],
+    grants: spec.grants, programs: spec.requirements?.map(requirement) ?? [],
   };
 }

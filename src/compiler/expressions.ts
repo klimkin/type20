@@ -1,0 +1,185 @@
+import { literal } from "./plan";
+
+export function key(id: string) {
+  if (!/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
+  return id;
+}
+
+export class Scope {
+  private variables = new Map<Local<number | string>, string>();
+  private names = new Set<string>();
+  private parameters = new Map<string,string>();
+  private pending?: string[] | undefined;
+  statement(build: () => string) {
+    const parent = this.pending;
+    this.pending = [];
+    try {
+      const line = build();
+      return [...this.pending,line].join("\n");
+    } finally {
+      this.pending = parent;
+    }
+  }
+  temporary(hint: string,kind: "number" | "string",body: (name: string) => string) {
+    if (!this.pending) throw Error("A calculated expression needs a script context");
+    const name = this.allocate(kind === "number" ? local(hint) : local(hint,"string"));
+    this.pending.push("var "+name+" as "+kind,body(name));
+    return name;
+  }
+  bound(name: string,kind: string) {
+    if (this.parameters.get(name.toLowerCase()) !== kind) throw Error("Unbound procedure parameter: "+name);
+    return name;
+  }
+  allocate(v: Local<number | string>) {
+    if (this.variables.has(v)) throw Error("Repeated declaration: " + v.hint);
+    let name = v.hint.slice(0,10);
+    for (let i = 2; this.names.has(name.toLowerCase()); i++) name = v.hint.slice(0,10-String(i).length)+i;
+    this.names.add(name.toLowerCase());
+    this.variables.set(v,name);
+    return name;
+  }
+  lookup(v: Local<number | string>) {
+    const name = this.variables.get(v);
+    if (!name) throw Error("Undeclared variable: " + v.hint);
+    return name;
+  }
+  parameter(name: string, kind: string) {
+    const id = key(name).toLowerCase();
+    if (id.length > 10 || (this.names.has(id) && this.parameters.get(id) !== kind))
+      throw Error("Conflicting procedure parameter: " + name);
+    if (this.parameters.has(id)) return false;
+    this.parameters.set(id,kind);
+    this.names.add(id);
+    return true;
+  }
+}
+
+const render = Symbol();
+declare const valueType: unique symbol;
+declare const pickType: unique symbol;
+declare const filterType: unique symbol;
+export type Expr<T> = { readonly [render]: (scope: Scope) => string; readonly [valueType]: T; readonly precedence: number };
+export type Numeric = number | Expr<number>;
+export type Text = string | Expr<string>;
+export type Test = Expr<boolean>;
+export type Target = Expr<typeof pickType> & { readonly target: true };
+export type Filter = Expr<typeof filterType> & { readonly filter: true };
+export type Field<T> = Expr<T> & { readonly writable: true };
+export type Local<T> = Field<T> & { hint: string; kind: "number" | "string" };
+export function expr<T>(emit: (scope: Scope) => string, precedence = 100): Expr<T> {
+  return { [render]: emit, precedence } as Expr<T>;
+}
+export function writable<T>(emit: (scope: Scope) => string): Field<T> {
+  return { ...expr<T>(emit), writable: true };
+}
+export function read(v: number | string | Expr<unknown>, scope: Scope, min = 0): string {
+  if (typeof v === "string") return v ? '"'+literal(v)+'"' : '""';
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) throw Error("Invalid numeric constant");
+    return String(v);
+  }
+  const code = v[render](scope);
+  return v.precedence < min ? "("+code+")" : code;
+}
+
+function operation<T>(op: string, rank: number, args: readonly (Text | Numeric)[]) {
+  if (!args.length) throw Error("Missing operands");
+  if (args.length === 1) return expr<T>(s => read(args[0]!,s),typeof args[0] === "object" ? args[0].precedence : 100);
+  return expr<T>(s => args.map((v,i) => read(v,s,rank + (i > 0 ? 1 : 0))).join(op),rank);
+}
+export const sum = (...args: Numeric[]) => args.length ? operation<number>(" + ",30,args) : 0;
+export const subtract = (a: Numeric, ...rest: Numeric[]) => operation<number>(" - ",30,[a,...rest]);
+export const multiply = (...args: Numeric[]) => operation<number>(" * ",40,args);
+export const divide = (a: Numeric,b: Numeric) => {
+  if (b === 0) throw Error("Division by zero");
+  return operation<number>(" / ",40,[a,b]);
+};
+export const floor = (a: Numeric) => expr<number>(s => `round(${read(a,s)},0,-1)`);
+export function format(...args: (Text | Numeric)[]) {
+  return operation<string>(" & ",20,args.map(v => {
+    if (typeof v !== "object" || v.precedence <= 20 || v.precedence === 100) return v;
+    return expr<number>(s => s.temporary("part","number",name => name+" = "+read(v,s)));
+  }));
+}
+
+export function select(test: Test,yes: Numeric,no: Numeric): Expr<number> {
+  return expr(s => s.temporary("result","number",name => {
+    const branch = (v: Numeric) => "  "+s.statement(() => name+" = "+read(v,s)).replaceAll("\n","\n  ");
+    return "if ("+read(test,s)+") then\n"+branch(yes)+"\nelse\n"+branch(no)+"\nendif";
+  }));
+}
+export const signed = (a: Numeric) => expr<string>(s => `signed(${read(a,s)})`);
+export const trimStart = (value: Text,n: number) => {
+  if (!Number.isInteger(n) || n < 0) throw Error("Invalid prefix length");
+  return expr<string>(s => `right(${read(value,s)}, length(${read(value,s)})-${n})`);
+};
+export const compareText = (a: Text,b: Text) => expr<number>(s => `compare(${read(a,s)},${read(b,s)})`);
+function compare(a: Numeric, op: string,b: Numeric): Test {
+  return expr(s => `${read(a,s)} ${op} ${read(b,s)}`);
+}
+export const eq = (a: Numeric,b: Numeric) => compare(a,"=",b);
+export const ne = (a: Numeric,b: Numeric) => compare(a,"<>",b);
+export const gt = (a: Numeric,b: Numeric) => compare(a,">",b);
+export const lt = (a: Numeric,b: Numeric) => compare(a,"<",b);
+export const atLeast = (a: Numeric,b: Numeric) => compare(a,">=",b);
+export const present = (a: Numeric) => ne(a,0);
+export const absent = (a: Numeric) => eq(a,0);
+
+export function local(hint: string): Local<number>;
+export function local(hint: string, kind: "string"): Local<string>;
+export function local(hint: string, kind: "number" | "string" = "number"): Local<number|string> {
+  const ref: Local<number|string> = { ...writable<number|string>(s => s.lookup(ref)), hint: key(hint), kind };
+  return ref;
+}
+
+function target(path: () => string): Target {
+  return { ...expr<typeof pickType>(path), target: true };
+}
+export const self = target(() => "");
+export const hero = target(() => "hero");
+export const master = target(() => "master");
+export const anchor = target(() => "anchor");
+export const focus = target(() => "focus");
+export const each = target(() => "eachpick");
+export const child = (id: string) => target(() => `hero.child[${key(id)}]`);
+export const find = (id: string) => target(() => `hero.childfound[${key(id)}]`);
+export const prefix = (p: Target,s: Scope) => p === self ? "" : read(p,s)+".";
+export const numberField = (id: string,p = self) => writable<number>(s => `${prefix(p,s)}field[${key(id)}].value`);
+export const textField = (id: string,p = self) => writable<string>(s => `${prefix(p,s)}field[${key(id)}].text`);
+export const heroValue = (id: string) => writable<number>(() => `herofield[${key(id)}].value`);
+export const tableText = (p: Target,id: string,index: Numeric) =>
+  expr<string>(s => `${prefix(p,s)}field[${key(id)}].arraytext[${read(index,s)}]`);
+export const displayName = (p: Target) => expr<string>(s => prefix(p,s)+"livename");
+export const recordId = (p: Target) => expr<string>(s => prefix(p,s)+"idstring");
+export const isMinion = expr<number>(() => "hero.isminion");
+export const hasChild = (p: Target,id: string) => expr<number>(s => `${prefix(p,s)}childexists[${key(id)}]`);
+export const tagValue = (p: Target,group: string,id: string) =>
+  expr<number>(s => `${prefix(p,s)}tagis[${key(group)}.${key(id)}]`);
+export const tagCount = (p: Target,group: string,id: string) =>
+  expr<number>(s => `${prefix(p,s)}tagcount[${key(group)}.${key(id)}]`);
+export const labelText = writable<string>(() => "@text");
+export const totalLevels = expr<number>(() => "#totallevelcount[]");
+export const attributeBonus = (id: string) => expr<number>(() => `#attrbonus1[${key(id)}]`);
+export const innateRanks = (id: string) => writable<number>(() => `#skillinnate[${key(id)}]`);
+
+export type Selection = { id: string; chosen: Target; selected: Expr<number> };
+export function selection(field: string): Selection {
+  const id = key(field);
+  return { id, chosen: target(() => `field[${id}].chosen`), selected: expr(() => `field[${id}].ischosen`) };
+}
+
+function filter(emit: (s: Scope) => string,precedence = 100): Filter {
+  return { ...expr<typeof filterType>(emit,precedence), filter: true };
+}
+export const tagged = (group: string,id: string) => filter(() => key(group)+"."+key(id));
+export const without = (group: string,id: string) => filter(() => "!"+key(group)+"."+key(id));
+export const fieldTest = (id: string,test: (value: Numeric) => Test) =>
+  filter(s => read(test(expr<number>(() => "fieldval:"+key(id))),s));
+export const grouped = (v: Filter) => filter(s => "("+read(v,s)+")");
+function combine(args: Filter[],op: string,rank: number) {
+  if (!args.length) throw Error("Empty pick filter");
+  if (args.length === 1) return args[0]!;
+  return filter(s => args.map(a => read(a,s,rank)).join(op),rank);
+}
+export const matchAll = (...args: Filter[]) => combine(args," & ",20);
+export const matchAny = (...args: Filter[]) => combine(args," | ",10);

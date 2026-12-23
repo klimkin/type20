@@ -1,14 +1,35 @@
 import { catalog as compileCatalog, type CatalogRecord, type Identity, tag } from "../compiler/records";
-import { equippedEffects, type EquippedEffect } from "../compiler/equipment";
+import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
+  type Bonus, type Effect, type Procedure } from "../program";
+import type { NativeRecord } from "../adjustment";
 import type { Alignment } from "./alignment";
 
 export type { Publication } from "../compiler/records";
-export type { EquippedEffect } from "../compiler/equipment";
+export type EquippedEffect =
+  | { skill: NativeRecord<"skill">; bonus: Bonus; amount: number }
+  | { channel: "positive" | "negative"; extraDice: number }
+  | Effect;
 
-export function catalog({ name, author, records }: {
-  name: string; author?: string; records: readonly CatalogRecord[];
+export const whileEquipped = (changes: readonly Effect[]) => when(present(numberField("gIsEquip")),changes);
+
+function equippedEffects(effects: readonly EquippedEffect[]) {
+  const early: Effect[] = [], late: Effect[] = [];
+  for (const effect of effects) {
+    if ("channel" in effect) {
+      late.push(forEachPick("Ability",[increase(numberField("abValue2",each),effect.extraDice)],
+        tagged("Helper",effect.channel === "positive" ? "ChannelPos" : "ChannelNeg")));
+    } else early.push("skill" in effect ? bonus(effect.bonus,find(effect.skill.id),effect.amount) : effect);
+  }
+  return [
+    ...(early.length ? [on("equipment",[whileEquipped(early)])] : []),
+    ...(late.length ? [on("abilities",[whileEquipped(late)])] : []),
+  ];
+}
+
+export function catalog({ name, author, records, procedures = [] }: {
+  name: string; author?: string; records: readonly CatalogRecord[]; procedures?: readonly Procedure[];
 }) {
-  return compileCatalog({ name, ...(author && { author }), records });
+  return compileCatalog({ name, ...(author && { author }), records, procedures });
 }
 
 export const bodySlots = {
@@ -37,7 +58,7 @@ export function wondrousItem(spec: Identity & {
       tag("Helper", "EquipMag", "EquipMag"),
       ...(spec.school ? [schools[spec.school]] : []),
     ],
-    scripts: equippedEffects(spec.equipped),
+    programs: equippedEffects(spec.equipped),
   };
 }
 

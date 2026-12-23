@@ -1,33 +1,34 @@
-import { dataFile, type Bootstrap, type DataEntry, type Entity, type Thing, type ThingPart } from "./document";
+import { compileForm, type Form } from "./form";
+import { dataFile, type Bootstrap, type Thing } from "./document";
+import { key, type Filter, read, Scope } from "./expressions";
+import { compilePrograms, compileProcedure, type Program } from "./program";
+import type { Procedure } from "./effects";
 import type { Feature, NativeRecord } from "../adjustment";
 
 export type Publication = { source: string; name?: string; parent?: string };
 export type Identity = {
   id: string; name: string; description?: string; summary?: string; replaces?: string;
-  sources?: readonly Publication[];
+  sources?: readonly Publication[]; editor?: Form; programs?: readonly Program[];
 };
 export type Link = string | NativeRecord | Feature;
 type Value = number | string;
 type Fields = Readonly<Record<string, Value | undefined>>;
 type Tag = { group: string; tag: string; name?: string; abbrev?: string };
-type Phase = "First" | "PreLevel" | "PostLevel" | "PostAttr" | "Final" | "Render" | "Validation";
-type Timing = { phase: Phase; priority?: number; index?: number };
+const grantStages = {
+  activated: { phase: "First", priority: 400 },
+  advancement: { phase: "First", priority: 502 },
+};
 type Grant = {
   id: string; tags?: readonly Tag[]; values?: Fields;
-  condition?: { timing: Timing; test: string };
+  condition?: { stage: keyof typeof grantStages; test: Filter };
 };
 export type CatalogRecord = {
   identity: Identity; component: string;
   uniqueness?: "unique" | "useronce"; transaction?: number;
   fields?: Fields; tables?: Record<string, Record<number, number>>;
-  tags?: readonly Tag[]; grants?: readonly Grant[]; scripts?: readonly ThingPart[];
-  editor?: { entity: Entity; controls: readonly DataEntry[] };
+  tags?: readonly Tag[]; grants?: readonly Grant[]; programs?: readonly Program[];
+  editor?: Form;
 };
-
-export function key(id: string) {
-  if (!/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
-  return id;
-}
 
 export function tag(group: string, tag: Value, name?: string, abbrev = name): Tag {
   if (!/^\w{1,20}$/.test(String(tag))) throw Error("Invalid tag: " + tag);
@@ -43,22 +44,18 @@ export function link(target: Link, tags: readonly Tag[] = [], values: Fields = {
   ] };
 }
 
-export function evaluate(timing: Timing, body: string, before?: string): ThingPart {
-  return ["eval", timing, body, ...(before ? [["before", { name: before }] as const] : [])];
-}
-
 function fields(values: Fields = {}) {
   return Object.entries(values).flatMap(([field,value]) => value === undefined ? [] : [{ field: key(field), value }]);
 }
 
 function bootstrap({ id, condition, tags, values }: Grant): Bootstrap {
   return ["bootstrap", { thing: key(id) },
-    ...(condition ? [["containerreq", condition.timing, condition.test] as const] : []),
+    ...(condition ? [["containerreq", grantStages[condition.stage], read(condition.test,new Scope())] as const] : []),
     ...(tags ?? []).map(t => ["autotag", t] as const),
     ...fields(values).map(v => ["assignval", v] as const)];
 }
 
-function thing(r: CatalogRecord): Thing {
+function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing {
   const { id, name, description, summary, replaces, sources } = r.identity;
   if (!name.trim()) throw Error("Missing record name");
   return ["thing", { id: key(id), name, compset: key(r.component),
@@ -71,21 +68,26 @@ function thing(r: CatalogRecord): Thing {
       ["arrayval", { field: key(field), index, value }] as const)),
     ...(sources ?? []).map(s => ["usesource", s] as const),
     ...(r.tags ?? []).map(t => ["tag", t] as const),
-    ...(r.grants ?? []).map(bootstrap), ...(r.scripts ?? []),
-    ...(r.editor ? [["child", { entity: r.editor.entity[1].id }] as const] : []),
+    ...(r.grants ?? []).map(bootstrap), ...compilePrograms([...(r.programs ?? []),...(r.identity.programs ?? [])]),
+    ...(editor ? [["child", { entity: editor.entity[1].id }] as const] : []),
   ];
 }
 
 export function catalog({ name, author, records, procedures = [] }: {
   name: string; author?: string; records: readonly CatalogRecord[];
-  procedures?: readonly Extract<DataEntry, readonly ["procedure", ...unknown[]]>[];
+  procedures?: readonly Procedure[];
 }) {
   if (!records.length) throw Error("Empty catalog");
-  const editors = records.flatMap(r => r.editor ?? []);
+  const forms = records.map(r => {
+    if (r.editor && r.identity.editor) throw Error("Conflicting record editors: "+r.identity.id);
+    const form = r.editor ?? r.identity.editor;
+    return form && compileForm(form,r.component);
+  });
+  const editors = forms.flatMap(form => form ?? []);
   const controls = editors.flatMap(editor => editor.controls);
   return dataFile(name, [
     ...(author ? [["fileinfo", {}, ["info_author", {}, author]] as const] : []),
-    ...procedures, ...records.map(thing),
+    ...procedures.map(compileProcedure), ...records.map((r,i) => thing(r,forms[i])),
     ...["portal", "template", "layout", "panel"].flatMap(kind => controls.filter(c => c[0] === kind)),
   ], editors.map(e => e.entity));
 }

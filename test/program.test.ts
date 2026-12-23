@@ -1,0 +1,142 @@
+import { expect, test } from "bun:test";
+import { adjustment, program as p } from "type20/core";
+import { catalog, feat, monster, wondrousItem, bonusItems } from "type20/pf1";
+import { compile, companion } from "type20/herolab";
+
+const fixture = { id: "fDemo", name: "Example", requirements: [] };
+const generate = (...programs: p.Program[]) => compile(catalog({
+  name: "Demo", records: [feat({ ...fixture, programs })],
+}));
+
+test("nested expressions preserve precedence and materialize conditional values in their branch", () => {
+  const index = p.state.index;
+  const charge = p.select(p.gt(index,1),p.multiply(p.sum(index,2),p.subtract(8,p.subtract(index,1))),0);
+  const cost = p.state.cost;
+  const xml = generate(p.on("level",[
+    p.set(cost,p.sum(charge,4)),
+    p.set(p.state.name,p.format("Price ",p.divide(cost,p.multiply(3,4))," modifier ",p.signed(index))),
+  ]));
+  expect(xml).toContain("var result as number\nif (field[usrIndex].value > 1) then");
+  expect(xml).toContain("result = (field[usrIndex].value + 2) * (8 - (field[usrIndex].value - 1))");
+  expect(xml).toContain("field[gCost].value = result + 4");
+  expect(xml).toContain("part = field[gCost].value / (3 * 4)");
+  expect(xml).toContain('"Price " & part & " modifier " & signed(field[usrIndex].value)');
+  expect(() => p.divide(index,0)).toThrow("zero");
+  expect(() => generate(p.on("level",[p.set(cost,NaN)]))).toThrow("constant");
+  expect(() => generate(p.on("display",[p.set(p.state.name,'bad"')]))).toThrow("Unsafe");
+});
+
+test("one effect works in an equipped item, a feat, a race and an adjustment", () => {
+  const protect = p.modify("bonus","BonResist",p.child("svFort"),2);
+  const programs = [p.on("checks",[protect])];
+  const xml = compile([catalog({ name: "Defense", records: [
+    wondrousItem({ id: "ioWard",name: "Ward",slot: "neck",cost: 800,equipped: [protect] }),
+    feat({ ...fixture,programs }),
+    monster({ id: "rWolf",name: "Wolf",alignment: "N",size: "medium",type: "tpAnimal",grants: [],
+      role: "Combat",pickName: "Wolf",environment: "Forest",organization: "Pack",treasure: "None",
+      hitDice: 2,hp: 12,challenge: 1,modifiers: {},programs }),
+  ] }),adjustment({ id: "pWard",name: "Ward",programs })]);
+  expect(xml.match(/#applybonus\[BonResist, hero.child\[svFort\], 2\]/g)).toHaveLength(4);
+  expect(xml).toContain("if (field[gIsEquip].value <> 0) then\n  #applybonus");
+  expect(xml).toContain("doneif (field[pIsOn].value = 0)\n#applybonus");
+});
+
+test("a form and its requirements share saved selections and calculated state", () => {
+  const slots = p.repeat(2,p.state.choice);
+  const controls = slots.map((bind,i): p.Control => ({ id: "pick"+i,kind: "picker",bind,component: "BaseSkill" }));
+  const level: p.Control = { id: "level",kind: "counter",bind: p.state.index };
+  const detail: p.Control = { id: "detail",kind: "label",body: [p.set(p.labelText,p.state.text())] };
+  const locked = p.lt(p.state.index,4);
+  const editor: p.Form = {
+    id: "Demo",title: "Example",template: "Targets",panel: "Example",width: 280,height: 130,
+    rows: [
+      { controls: [level],top: 5,left: 10,width: 40 },
+      { controls,top: { relativeTo: level.id,edge: "top",offset: 30 },left: 15,width: 100,gap: 12 },
+      { controls: [detail],top: 75,left: 15 },
+    ],
+    visibility: [{ hide: [controls[1]!],when: locked }],
+  };
+  const build = (editor: p.Form) => catalog({ name: "Choices",records: [feat({ ...fixture,editor,programs: [
+    p.on("summary",[p.choose(p.state.text(),locked,"One target","Two targets")]),
+    p.required(slots[1]!,"Pick another skill",2,locked),
+    ...p.distinct(slots,pick => p.recordId(pick),() => "Duplicate skill"),
+    p.prerequisite("Requires training",p.present(p.hasChild(p.hero,"fTraining")),p.atLeast(p.totalLevels,5)),
+  ] })] });
+  const file = build(editor);
+  const xml = compile(file);
+  expect(xml).toContain("portal[pick1].left = portal[pick0].right + 12");
+  expect(xml).toContain("if (field[usrIndex].value < 4) then\n  portal[pick1].visible = 0");
+  expect(xml).toContain("validif (field[usrIndex].value < 4)\nvalidif (field[usrChosen2].ischosen <> 0)");
+  expect(xml).toContain("compare(field[usrChosen1].chosen.idstring,field[usrChosen2].chosen.idstring)");
+  expect(xml).toContain("validif (hero.childexists[fTraining] <> 0)\nvalidif (#totallevelcount[] >= 5)");
+  expect(xml).toContain('@text = field[abText].text');
+  expect(compile(companion(file)!)).toContain('id="gDemo" form="pDemo"');
+  expect(() => build({ ...editor,rows: [...editor.rows,{ controls: [{ ...level,id: "extra" }],left: 0,top: 0 }] }))
+    .toThrow("Duplicate state binding");
+  expect(() => p.state.choice(5)).toThrow("state slot");
+  expect(() => p.state.value(0)).toThrow("state slot");
+});
+
+test("procedure inputs and outputs share one declaration per script and scratch variables stay distinct", () => {
+  const rate = p.procedure("rate",{ units: "number",price: "number",title: "string" },({ units,price,title }) => {
+    const raw = p.local("units");
+    return [p.declare(raw),p.set(raw,p.multiply(units,3)),p.set(price,p.sum(raw,2)),p.set(title,p.format("Cost ",price))];
+  });
+  const xml = compile(catalog({ name: "Rates",procedures: [rate.definition],records: [feat({ ...fixture,programs: [
+    p.on("level",[rate.invoke({ units: 2 }),p.set(p.state.cost,rate.parameters.price),
+      rate.invoke({ units: 4 }),p.append(p.state.name,rate.parameters.title)]),
+  ] })] }));
+  expect(xml.match(/var units as number/g)).toHaveLength(2);
+  expect(xml).toContain("var units2 as number\nunits2 = units * 3\nprice = units2 + 2");
+  expect(xml).toContain("units = 2\ncall rate\nfield[gCost].value = price\nunits = 4\ncall rate");
+  expect(() => generate(p.on("level",[p.set(p.state.cost,rate.parameters.price)]))).toThrow("Unbound");
+  expect(() => generate(p.on("level",[p.set(p.state.cost,p.local("unused"))]))).toThrow("Undeclared");
+  expect(() => generate(p.on("level",[p.assignTag(p.hero,"bad]","x")]))).toThrow("Invalid record ID");
+});
+
+test("a two-save editor uses its own price, target, effect and slot rules", () => {
+  const xml = compile(bonusItems({
+    name: "Ward",author: "Example",slots: [{ slot: "shoulders",noun: "Cloak" }],
+    procedures: { name: "wardName",weight: "wardWeight",warning: "wardWarn" },
+    items: [{
+      id: "ioWard",name: "Ward",target: "custom",label: "save",component: "BaseSave",count: 2,min: 1,max: 5,
+      layout: form => ({ ...form, width: 345, height: 190 }),
+      apply: (pick,n) => [p.modify("bonus","BonResist",pick,n)],
+      pricing: { base: 250,extra: 1,offSlot: 0.5,formula: (amount,base) => p.multiply(amount,base) },
+      caster: { multiplier: 3,extra: 1 },required: "Choose a save",
+      affinityGroup: "Save",affinity: { preferred: { Fortitude: ["shoulders"] } },checkSlot: "wardSlot",
+      form: { id: "Ward",title: "Ward",template: "Saves",panel: "Configure",defaultSlot: "isEqpBack",excludedSlots: [] },
+    }],
+  }));
+  expect(xml).toContain("width = 345\nheight = 190");
+  expect(xml).toContain("bc = field[usrIndex].value * 250");
+  expect(xml).toContain("#applybonus[BonResist, field[usrChosen2].chosen, field[usrIndex].value]");
+  expect(xml).toContain("focus.tagis[Save.Fortitude]");
+  expect(xml).not.toContain("usrChosen3");
+  expect(xml).not.toContain("gInnaSkl");
+  expect(xml.match(/call wardSlot/g)).toHaveLength(2);
+  expect(xml.match(/<evalrule /g)).toHaveLength(3);
+});
+
+test("compound filters group alternatives and script indexes avoid reserved positions", () => {
+  const filter = p.matchAll(p.without("Helper","Disabled"),p.matchAny(p.tagged("User","A"),p.tagged("User","B")));
+  const change = p.forEachPick("Ability",[p.increase(p.numberField("abValue",p.each),1)],filter);
+  const first = p.on("prepare",[change],{ index: 1 });
+  const xml = generate(p.on("scaling",[change]),first);
+  expect(xml).toContain('where "!Helper.Disabled & (User.A | User.B)"');
+  expect(xml).toContain('phase="PostLevel" priority="10000" index="2"');
+  expect(() => generate(first,first)).toThrow("duplicate script index");
+  expect(() => p.matchAny()).toThrow("Empty pick filter");
+});
+
+function typeChecks() {
+  // @ts-expect-error A calculated field cannot back an editable counter.
+  const counter: p.Control = { id: "invalid",kind: "counter",bind: p.state.cost };
+  // @ts-expect-error Numeric storage rejects a text expression.
+  p.set(p.state.value(),p.state.name);
+  // @ts-expect-error A selected pick is not a string.
+  p.set(p.state.name,p.child("svFort"));
+  // @ts-expect-error A condition cannot be used as an amount.
+  p.increase(p.state.cost,p.gt(p.totalLevels,2));
+  return counter;
+}

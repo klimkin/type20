@@ -1,10 +1,10 @@
 import { type NativeRecord } from "../adjustment";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
-import { type Requirement, requirement } from "../compiler/ancestry";
 import {
-  defenses, type Defenses, featSituations, type Familiar, improvedFamiliar, clearUnusedTag, stanceScripts,
-} from "../compiler/powers";
-import { casterWeapon, checkModifiers } from "../compiler/checks";
+  type Requirement, requirement, defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
+} from "./traits";
+import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, dodgeArmor, type ScalingEffect } from "./combat";
+export { replaceBaseAttack, dodgeArmor } from "./combat";
 import { societyExcluded } from "./creatures";
 import { components } from "./components";
 
@@ -14,7 +14,7 @@ export function feat(spec: Identity & {
 }): CatalogRecord {
   return {
     identity: spec, component: "Feat",
-    scripts: [...(spec.situations?.length ? [featSituations(spec.situations)] : []), ...spec.requirements.map(requirement)],
+    programs: [...(spec.situations?.length ? [featSituations(spec.situations)] : []), ...spec.requirements.map(requirement)],
   };
 }
 
@@ -31,15 +31,15 @@ export function inheritedTemplate(spec: Identity & {
       tag("Hero","HasSumTem","Character Has Summon Template"), tag("TemplHelp","Inherited","Inherited"),
       tag("ClVaryName","Prepend","Prepend"),
     ],
-    grants: spec.grants, scripts: [defenses(spec.defenses), ...(spec.familiar ? improvedFamiliar(spec.familiar) : [])],
+    grants: spec.grants, programs: [defenses(spec.defenses), ...(spec.familiar ? improvedFamiliar(spec.familiar) : [])],
   };
 }
 
 export function stance(spec: Identity & {
   classId: string; className: string; category: string; categoryName: string; requiresState: string;
   exclusiveGroup: string; conflict: string; durationAbility: string; activation: string;
-  dodge: { base: number; everyLevels: number }; display: readonly [string,string];
-}): CatalogRecord {
+  display: readonly [string,string];
+} & ({ bonus: ScalingEffect } | { dodge: { base: number; everyLevels: number } })): CatalogRecord {
   return {
     identity: spec, component: "CustomSpec", uniqueness: "unique", fields: { actName: spec.activation },
     tags: [
@@ -51,11 +51,8 @@ export function stance(spec: Identity & {
       tag("abDuration","Round","Round","rd"), tag("abRange","Personal","Personal","pers"),
       tag("User","Activation"), tag("AbilType","Extra","Extraordinary Ability","Ex"),
     ],
-    scripts: stanceScripts({
-      bonus: { ...spec.dodge, target: "ArmorClass", field: "tACDodge" }, roundsFrom: spec.durationAbility,
-      requiresState: spec.requiresState, exclusiveGroup: spec.exclusiveGroup,
-      conflict: spec.conflict, summary: spec.display,
-    }),
+    programs: stancePrograms({ ...spec, bonus: "bonus" in spec ? spec.bonus :
+      { ...spec.dodge,apply: amount => [dodgeArmor(amount)] } }),
   };
 }
 
@@ -65,7 +62,7 @@ export function equipmentOccupancy(spec: Identity & {
   const fields = { secondary: "wIs2nd", double: "wIsDouble" };
   return {
     identity: spec, component: "Mechanics",
-    scripts: [clearUnusedTag("Hero", spec.slot, components.weapons.component, components.naturalWeapons.component,
+    programs: [clearUnusedTag("Hero", spec.slot, components.weapons.component, components.naturalWeapons.component,
       spec.occupiedBy.map(f => fields[f]))],
   };
 }
@@ -80,7 +77,7 @@ export function conferredChecks(spec: Identity & {
     identity: spec, component: "InPlay",
     fields: { pDuration: spec.duration, pMinimum: spec.amount, pMaximum: spec.amount },
     tags: [tag("OthAdjCat","Class"), tag("Helper","AdjConfer")],
-    scripts: checkModifiers({ ...spec, targets: spec.checks.map(c => rolls[c]) }),
+    programs: checkModifiers({ ...spec, targets: spec.checks.map(c => rolls[c]) }),
   };
 }
 
@@ -100,10 +97,11 @@ export function thrownAttack(spec: Identity & {
 
 export function casterLevelManeuvers(spec: Identity & {
   attack: ReturnType<typeof thrownAttack>; maneuvers: readonly string[]; prefix: string;
+  calculate?: Parameters<typeof casterWeapon>[4];
 }): CatalogRecord {
   return {
     identity: spec, component: "InPlay", fields: { pUsePicks: 1, pUsePicks2: 1 },
     tags: [tag("Helper","AdjSpell"), tag("OthAdjCat","Spell"), tag("Adjust2nd","YourWep"), tag("Adjustment","Attribute")],
-    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers, spec.prefix),
+    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers, spec.prefix, spec.calculate),
   };
 }

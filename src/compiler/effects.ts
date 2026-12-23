@@ -1,0 +1,89 @@
+import {
+  Scope, key, read, prefix, writable, focus, each, type Expr, type Numeric, type Text, type Target,
+  type Local, type Field, type Filter, type Test,
+} from "./expressions";
+
+const emit = Symbol();
+export type Effect = { readonly [emit]: (scope: Scope) => string };
+export type Effects = readonly Effect[];
+function effect(fn: (scope: Scope) => string): Effect { return { [emit]: fn }; }
+export function renderEffects(body: Effects, scope = new Scope()): string {
+  return body.map(action => scope.statement(() => action[emit](scope))).filter(Boolean).join("\n");
+}
+const indent = (code: string) => "  "+code.replaceAll("\n","\n  ");
+export const declare = (v: Local<number|string>) => effect(s => `var ${s.allocate(v)} as ${v.kind}`);
+export const set = <T extends number|string>(dest: Field<T>, value: NoInfer<T> | Expr<NoInfer<T>>) =>
+  effect(s => read(dest,s)+" = "+read(value,s));
+export const increase = (dest: Field<number>, value: Numeric) => effect(s => read(dest,s)+" += "+read(value,s));
+export const append = (dest: Field<string>, value: Text) => effect(s => read(dest,s)+" &= "+read(value,s));
+export const stopIf = (test: Test) => effect(s => `doneif (${read(test,s)})`);
+export const stop = effect(() => "done");
+export const exitLoop = effect(() => "break");
+export const allowEdits = effect(() => "trustme");
+export type Branch = readonly [Test,Effects];
+export function cases(branches: readonly Branch[],otherwise: Effects = [],compact = false) {
+  if (!branches.length) throw Error("Expected at least one condition");
+  return effect(s => [
+    ...branches.map(([test,body],i) => `${i ? compact ? "elseif" : "elseif " : "if "}(${read(test,s)}) then\n${indent(renderEffects(body,s))}`),
+    ...(otherwise.length ? ["else",indent(renderEffects(otherwise,s))] : []), "endif",
+  ].join("\n"));
+}
+export const when = (test: Test, yes: Effects, no?: Effects) => cases([[test,yes]],no);
+export const choose = <T extends number|string>(dest: Field<T>,test: Test,yes: NoInfer<T> | Expr<NoInfer<T>>,no: NoInfer<T> | Expr<NoInfer<T>>) =>
+  when(test,[set(dest,yes)],[set(dest,no)]);
+export function forEachPick(component: string,body: Effects,filter?: Filter) {
+  return effect(s => `foreach pick in hero from ${key(component)}${filter ? ' where "' + read(filter,s) + '"' : ""}\n${indent(renderEffects(body,s))}\nnexteach`);
+}
+export const concentrate = (p: Target) => effect(s => "perform "+prefix(p,s)+"setfocus");
+export const assignTag = (p: Target,group: string,id: string) =>
+  effect(s => `perform ${prefix(p,s)}assign[${key(group)}.${key(id)}]`);
+export const assignText = (p: Target,value: Text) => effect(s => `perform ${prefix(p,s)}assignstr[${read(value,s)}]`);
+export const removeTag = (p: Target,group: string,id?: string) =>
+  effect(s => `perform ${prefix(p,s)}delete[${key(group)}.${id === undefined ? "?" : key(id)}]`);
+export const collectTags = (p: Target,group: string) => effect(s => `perform ${prefix(p,s)}pulltags[${key(group)}.?]`);
+export const giveTags = (p: Target,group: string) => effect(s => `perform ${prefix(p,s)}pushtags[${key(group)}.?]`);
+
+export type Bonus = "enhancement" | "competence" | "resistance" | "morale" | "insight" | "dodge" | "luck";
+export const bonus = (kind: Bonus,p: Target,amount: Numeric) =>
+  effect(s => `#${key(kind)}bonus[${read(p,s)}, ${read(amount,s)}]`);
+export const modify = (kind: "bonus" | "penalty",field: string,p: Target,amount: Numeric) =>
+  effect(s => `#apply${key(kind)}[${key(field)}, ${read(p,s)}, ${read(amount,s)}]`);
+export const situational = (p: Target,note: Text,source: Text) =>
+  effect(s => `#situational[${p === each ? "each" : read(p,s)}, ${read(note,s)}, ${read(source,s)}]`);
+export const extraDamage = (p: Target,amount: Text,kind: Text) =>
+  effect(s => `#extradamage[${read(p,s)}, ${read(amount,s)}, ${read(kind,s)}]`);
+export const spellResistance = (amount: Numeric) => effect(s => `#applysr[${read(amount,s)}]`);
+export const damageReduction = (id: string,amount: Numeric) => effect(s => `#applydr[${key(id)}, ${read(amount,s)}]`);
+export const applyValue = (id: string,amount: Numeric) => effect(s => `#applyvalue[${key(id)}, ${read(amount,s)}]`);
+
+export type Procedure = { id: string; context: "pick" | "label"; body: Effects };
+type Signature = Record<string,"number"|"string">;
+type ParametersOf<P extends Signature> = { [K in keyof P]: Field<P[K] extends "number" ? number : string> };
+type ArgumentsOf<P extends Signature> = { [K in keyof P]: P[K] extends "number" ? Numeric : Text };
+
+// Hero Lab passes procedure parameters by matching local names in caller and callee.
+export function callable<P extends Signature>(id: string, signature: P) {
+  const entries = Object.entries(signature);
+  if (new Set(entries.map(([name]) => name.toLowerCase())).size !== entries.length)
+    throw Error("Duplicate procedure parameter");
+  const parameters = Object.fromEntries(entries.map(([name,kind]) => [name,writable(s => s.bound(name,kind))])) as ParametersOf<P>;
+  const bind = effect(s => entries.filter(([name,kind]) => s.parameter(name,kind))
+    .map(([name,kind]) => `var ${name} as ${kind}`).join("\n"));
+  function invoke(args: Partial<ArgumentsOf<P>> = {}, target?: Target) {
+    return effect(s => renderEffects([bind,
+      ...Object.entries(args).map(([name,v]) => {
+        if (!Object.hasOwn(signature,name) || v === undefined) throw Error("Invalid procedure parameter: "+name);
+        return effect(ctx => key(name)+" = "+read(v,ctx));
+      }),
+      ...(target ? [concentrate(target)] : []), effect(() => "call "+key(id)),
+    ],s));
+  }
+  return { bind, parameters, invoke };
+}
+
+export function procedure<P extends Signature>(id: string,signature: P,
+  build: (parameters: ParametersOf<P>,subject: Target) => Effects,context: Procedure["context"] = "pick") {
+  const api = callable(id,signature);
+  const definition: Procedure = { id: key(id), context, body: [api.bind,...build(api.parameters,focus)] };
+  return { ...api, definition };
+}
