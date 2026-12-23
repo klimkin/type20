@@ -31,6 +31,7 @@ def expression(expr):
     expr = expr.replace("field[pModeTable].arraytext", "f['pModeTable']")
     expr = expr.replace("field[usrChosen1].ischosen", "length(f['usrChosen1'])")
     expr = expr.replace("field[usrChosen1].chosen.idstring", "f['usrChosen1']")
+    expr = re.sub(r"eachthing\.tagis\[(\w+\.\w+)\]", r"int('\1' in current[2])", expr)
     expr = expr.replace("@text", "f['output']")
     parts = expr.split(" & ")
     if len(parts) > 1:
@@ -82,6 +83,8 @@ def translate(code, timing):
             op, tag = re.fullmatch(r"perform eachpick\.(assign|delete)\[(\w+\.\w+)\]", t).groups()
             method = "add" if op == "assign" else "discard"
             st = f"item['tags'].{method}('{tag}')"
+        elif t == 'foreach thing in BaseRace where "(HasType.tpAnimal | HasType.tpMagBeast) & !component.BaseComp & !Helper.Obsolete"':
+            st = "for current in catalog:"
         elif t.startswith("foreach "):
             assert t == 'foreach thing in BaseSpell where "sLevel.3 & sSchool.Divination"'
             st = "for current in catalog:"
@@ -905,3 +908,22 @@ for used in range(12):
     assert f["Notes"] == "W1CR" + "123456789ABC"[used]
     assert run(f, loading=True) == (zero, zero)
 assert not f[action]["shown"]
+
+
+# Supply a filtered runtime catalog, including a new race the build has never seen.
+draw = translate(ET.parse("dist/Type20-wild.user").find("thing/eval").text, "PreLevel")
+def native_draw(races, positions):
+    data = dict(Notes="", pMode=0, pDuration="", pAdjust=0)
+    trace, limits = [], []
+    def random(limit):
+        limits.append(limit)
+        return positions.pop(0)
+    draw(data, set(), {}, {}, random, 0, None, 0, races, trace)
+    return data["abText"], trace, limits
+
+races = [(str(i), "race"+str(i), {"HasType.tpAnimal"} if i % 2 else {"HasType.tpMagBeast"}) for i in range(101)]
+assert native_draw(races[:2], []) == ("", [], [])
+result, trace, limits = native_draw(races, [1, 99, 0])
+assert limits == [101, 100, 99]
+assert trace == ["Wild watch 0 race1 1", "Wild watch 1 race100 100", "Wild watch 2 race0 0"]
+assert result == "NNNR1W1W1"

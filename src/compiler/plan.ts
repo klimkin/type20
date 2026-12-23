@@ -43,7 +43,7 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
       "Invalid reference level",
     );
   }
-  requireValid(Number.isInteger(count) && count >= 1 && pool.length > 0 && (batch.replacement || count <= pool.length), "Invalid row count");
+  requireValid(Number.isInteger(count) && count >= 1 && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count");
   requireValid(prefix !== undefined || count * 3 <= stateBudget, "Serialized rows exceed backend budget");
   requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
   requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition");
@@ -193,6 +193,7 @@ export function lower(definition: RowDefinition) {
     n: count,
     mode,
     poolSize: pool.length,
+    native: definition.batch.native,
     replacement: definition.batch.replacement ?? false,
     checks: [...checks.values()],
     mods: [...mods.values()],

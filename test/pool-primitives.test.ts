@@ -1,3 +1,4 @@
+import wild from "../examples/wild-watch";
 import { expect, test } from "bun:test";
 import { adjustment, effectTarget, program as p, spellAdjustment } from "type20/core";
 import { components, effectPools, draw, morale, where } from "type20/pf1";
@@ -135,4 +136,23 @@ test("a custom counter alphabet uses the same representation for scripts and con
   expect(() => inventory.fields.stock.put(1,16)).toThrow("saved value");
   expect(() => inventory.buttons("stock",0,16,"a")).toThrow("limit");
   expect(() => p.counterCodec("011")).toThrow("alphabet");
+});
+
+test("native drawers visit installed records, respect ownership, and can include repeated picks", () => {
+  const script = compile(wild);
+  expect(script.match(/foreach thing in BaseRace where/g)).toHaveLength(2);
+  expect(script).toContain('where "(HasType.tpAnimal | HasType.tpMagBeast) & !component.BaseComp & !Helper.Obsolete"');
+  expect(script).toContain("if (eligible < 3) then");
+  expect(script).toContain("if (pos(selected,token) = -1) then");
+  expect(script).toContain("if (eachthing.tagis[HasType.tpAnimal] <> 0) then");
+  expect(script).not.toContain("rmDiTiger");
+  const picks = xml(...p.sampleNative({
+    from: "picks",source: "BaseWep",count: 5,replacement: true,filter: p.tagged("Helper","Equipped"),
+  },weapon => [p.increase(p.numberField("Bonus",weapon),1)]));
+  expect(picks).toContain("if (eligible < 1) then");
+  expect(picks).toContain('foreach pick in hero from BaseWep where "Helper.Equipped"');
+  expect(picks).toContain("eachpick.field[Bonus].value += 1");
+  expect(picks).not.toContain("pos(selected");
+  expect(xml(...p.sample({ count: 5,size: 180,replacement: false },i => [p.set(p.state.value(),i)])))
+    .toContain("for ordinal = 0 to 179");
 });

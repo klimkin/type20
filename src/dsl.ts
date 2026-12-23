@@ -32,7 +32,23 @@ export function select(branches: readonly Branch[], prompt = "Check selection", 
 }
 
 export type Row = Readonly<{ target: Check; effect: Effect | Selector }>;
-type Batch = Readonly<{ mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
+type NativeDistribution = import("./program").NativeQuery & {
+  predicates: readonly ((target: import("./program").Target) => import("./program").Test)[];
+  observe?: (target: import("./program").Target,index: Numeric) => Effects;
+};
+type Batch = Readonly<{ native?: NativeDistribution; mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
+
+export function drawNative(options: Omit<NativeDistribution,"predicates"> & { count: number; replacement: boolean }) {
+  return {
+    classify(branches: readonly { when: NativeDistribution["predicates"][number]; row: Row }[],otherwise: Row): Batch {
+      const { count,replacement,...query } = options;
+      return {
+        mode: "sample",count,replacement,pool: [...branches.map(b => b.row),otherwise],
+        native: { ...query,predicates: branches.map(b => b.when) },
+      };
+    },
+  };
+}
 
 export function draw<T>(items: readonly T[],count: number,{ replacement }: { replacement: boolean }) {
   return {

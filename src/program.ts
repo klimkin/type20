@@ -14,7 +14,7 @@ export {
 export {
   compilePrograms, type Program, type Stage, on, requireThat, prerequisite, validate, required, distinct,
 } from "./compiler/program";
-export { sample, samplePick, type Sampling } from "./compiler/sampling";
+export { sample, samplePick, sampleNative, type Sampling, type NativeSample, type NativeQuery } from "./compiler/sampling";
 export { indexed, groups, lookup, range, replaceCell, digit, length, position, left, right, mid, character, code, same } from "./compiler/collections";
 export { lifecycle, initializeOrReset, spend, type Lifecycle } from "./compiler/lifecycle";
 export { allocate, digits, flags } from "./compiler/packed";

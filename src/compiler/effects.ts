@@ -11,6 +11,7 @@ export function effect(fn: (scope: Scope) => string): Effect { return { [emit]: 
 export function renderEffects(body: Effects, scope = new Scope()): string {
   return body.map(action => scope.statement(() => action[emit](scope))).filter(Boolean).join("\n");
 }
+export const sequence = (body: Effects) => effect(s => renderEffects(body,s));
 const indent = (code: string) => "  "+code.replaceAll("\n","\n  ");
 export const declare = (v: Local<number|string>) => effect(s => `var ${s.allocate(v)} as ${v.kind}`);
 export const set = <T extends number|string>(dest: Field<T>, value: NoInfer<T> | Expr<NoInfer<T>>) =>

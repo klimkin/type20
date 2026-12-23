@@ -12,7 +12,7 @@ export * from "./powers";
 export * from "./items";
 
 
-export { effectPools, effectTarget, draw, drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
+export { effectPools, effectTarget, drawNative, draw, drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";
 
 const d20Checks = {

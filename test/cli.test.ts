@@ -86,6 +86,7 @@ test("the probe, row fixtures and pooled adjustment pass the Hero Lab simulation
   await Bun.write("dist/Type20-drill.aug", compile(companion(drill)!));
   await Bun.write("dist/Type20-rows.user", compile([training, { ...gift, placement: "conferred" }]));
   expect(await build("examples/probe.ts")).toEqual([join("output", "Type20-Check-DSL.user")]);
+  await build("examples/wild-watch.ts","dist/wild.user");
   await build("examples/reserve.ts","dist/reserve.user");
   await build("examples/wards.ts","dist/wards.user");
   await $`python3 test/probe.py`;
