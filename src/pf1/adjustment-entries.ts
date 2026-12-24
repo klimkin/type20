@@ -1,4 +1,4 @@
-import { dependencies, schedule, type Read } from "./dependencies";
+import { dependencies, WriteOrder, type Read } from "./dependencies";
 import { definitionCriteria } from "./definition-filter";
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
@@ -45,6 +45,7 @@ export class Context {
   bootstrap: ThingRef | undefined;
   host?: { ref: PickRef; target: x.Target };
   sourceLevel?: x.Numeric;
+  writes = new WriteOrder();
   private sequences = 0;
   private tagChanges = 0;
   private numbers = 0;
@@ -291,8 +292,8 @@ export class Context {
   }
 
   action(action: Action, guard?: Read): void {
-    const input = dependencies(action, guard);
-    const emit = (step: Step, ...body: e.Effect[]) => this.emit(schedule(step, input, this.id), ...body);
+    const input = dependencies(action, guard, this.writes);
+    const emit = (step: Step, ...body: e.Effect[]) => this.emit(this.writes.schedule(action, step, input, this.id), ...body);
     switch (action.kind) {
       case "call": return emit(action.step,e.call(identifier(action.procedure.id)));
       case "proficiency": return emit("equipment",
@@ -413,7 +414,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
 
   const shared = new Map<string, { feature: Feature; ids: string[] }>();
   const scripts = new Map<Step, Map<string, { body: e.Effects; ids: string[] }>[]>();
-  const outer = ctx.scripts;
+  const outer = ctx.scripts, writes = ctx.writes;
   for (const profile of rule.profiles) {
     const id = identifier(profile.id);
     if (!profile.effects?.length && !profile.grants?.length) throw Error("Empty profile: " + id);
@@ -422,7 +423,9 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
       ["tag", { group: "Custom", tag: id, name: profile.name }],
     ]);
     ctx.scripts = new Map();
+    ctx.writes = new WriteOrder();
     for (const action of profile.effects ?? []) ctx.action(action);
+    writes.merge(ctx.writes);
     for (const [step, lines] of ctx.scripts) {
       // Match by position as well as text so repeated actions within a profile still run twice.
       const slots = scripts.get(step) ?? [];
@@ -447,6 +450,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
     }
   }
   ctx.scripts = outer;
+  ctx.writes = writes;
   for (const [step, slots] of scripts) {
     for (const slot of slots) {
       for (const { body,ids } of slot.values()) {

@@ -2,8 +2,8 @@ import { test, expect } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
-  characterLevel, classLevels, damageBonus, flankingBonus, floorDivide, forEach, hero,
-  maximum, morale, plus, skillBonus, when, type Action,
+  capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
+  maximum, morale, pickOf, plus, records, skillBonus, when, type Action,
 } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 
@@ -15,9 +15,9 @@ test("a bonus waits for its latest input without delaying unrelated effects", ()
   const modifier = abilityModifier("CHA");
   const rule = evaluations(
     add(checks.attack, 1), add(checks.attack, modifier), add(checks.initiative, abilityScore("DEX")),
-    add(damageBonus, maximum(1, floorDivide(plus(baseAttack, modifier), 2))),
+    add(damageBonus, baseAttack), add(damageBonus, maximum(1, floorDivide(plus(baseAttack, modifier), 2))),
     add(checks.will, modifier), add(checks.fortitude, classLevels("Fighter")),
-    add(checks.initiative, characterLevel), add(damageBonus, baseAttack),
+    add(checks.reflex, characterLevel),
   );
   expect(rule.one("eval", { phase: "PreLevel" }).text).not.toContain("#");
   expect(rule.one("eval", { phase: "PreAttr" }).text).toContain("#BAB[]");
@@ -44,4 +44,28 @@ test("nested guards constrain each effect, even when its own amount is constant"
   expect(rule.one("eval").attr("phase")).toBe("PostAttr");
   expect(() => evaluations(when(atLeast(abilityScore("WIS"), 12), add(flankingBonus, 1))))
     .toThrow(/pTiming.*conditionBonus.*abilityScore.*PostAttr/);
+});
+
+test("a cap follows an earlier bonus on the same skill while unrelated caps stay early", () => {
+  const stealth = () => skillBonus(pickOf(records.stealth));
+  const rule = parseXml(compile(catalog({ name: "Test", records: [
+    feat({ id: "fCharm", name: "Charm", effects: [
+      when(atLeast(characterLevel, 1), add(stealth(), abilityModifier("CHA"))),
+      capAt(stealth(), 5), capAt(skillBonus(pickOf(records.perception)), 2),
+    ] }),
+  ] }))).one("thing");
+  const early = rule.one("eval", { phase: "PreLevel" }).text;
+  expect(early).toContain("skPercep");
+  expect(early).not.toContain("skStealth");
+  expect(rule.one("eval", { phase: "PostAttr" }).text).toMatch(/#attrmod\[aCHA\][^]*minimum\(hero\.child\[skStealth\]\.field\[Bonus\].value,5\)/);
+});
+
+test("a guard reading a delayed field also delays the effect it controls", () => {
+  const rule = evaluations(
+    add(checks.attack, abilityModifier("CHA")),
+    when(atLeast(plus(checks.attack, 1), 4), add(checks.will, 2)),
+  );
+  const script = rule.one("eval").text;
+  expect(rule.one("eval").attr("phase")).toBe("PostAttr");
+  expect(script).toMatch(/#attrmod\[aCHA\][^]*if \([^]*hero\.child\[Attack\][^]*hero\.child\[svWill\]/);
 });

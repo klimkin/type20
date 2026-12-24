@@ -269,6 +269,13 @@ For example, `add(checks.attack, abilityModifier("CHA"))` can wait for Charisma.
 An effect that changes Strength using the final Charisma modifier would have to
 run after scores are calculated and before the same calculation. Type20 rejects
 that combination and identifies the record, input and conflicting stages.
+
+Within a rule, later changes to the same field wait for earlier changes. For
+example, a cap on Stealth runs after a Charisma bonus even if the cap is a
+constant. A selection or loop may affect any matching pick, so the compiler
+also waits for potentially overlapping changes. Separate records have
+independent schedules.
+
 These checks apply to DSL actions. Authors of explicit `program.on` blocks
 still choose their own timing.
 
