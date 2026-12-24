@@ -7,6 +7,8 @@ bun run build:catalogs
 | Generated file | Contents |
 | --- | --- |
 
+## Install or upgrade
+
 ## Author a record
 
 ```ts
@@ -76,15 +78,15 @@ The [program tests](../test/program.test.ts) include a two-choice item with line
 
 | Declaration | What the compiler handles |
 | --- | --- |
-| `wondrousItem`, `deity`, `animalTrick` | Gear slots, equipped bonuses, channel dice, domains, weapon proficiencies and feat requirements |
-| `creatureSubtype`, `monster`, `innate` | Shared racial abilities, repeated tags on one attack, spell-like abilities and progression by hit dice |
+| `wondrousItem`, `animalTrick` | Gear slots, equipped bonuses, channel dice and feat requirements |
 | `animalCompanion`, `feat` | Level tables, conditional grants, master prerequisites and skill situations before companion level calculation |
 | `inheritedTemplate` | Damage reduction thresholds, saves, familiar and master updates, prerequisite exceptions |
 | `thrownAttack`, `casterLevelManeuvers` | A spell-granted attack, attribute and weapon menus, maneuver adjustments and selected weapon damage |
 | `conferredChecks` | Signed modifiers, concentration checks, situational notes and spell resistance checks after class initialization |
 | `equipmentOccupancy`, `stance` | Stale equipment tags, level progression, duration and mutually exclusive activations |
 
-The builders cover the patterns exercised here. A deity accepts the verified LE and CE aliases or an explicit native alignment tag ID. A creature size accepts `"medium"` or a native size tag such as `{ id: "Medium0" }`. Type20 checks the format of references used in scripts. Hero Lab resolves records from installed data.
+Use `byLevel` with human-readable levels. For example, the Trollhound’s level 7 values compile to array index 6. The Fey-Touched replacement retains the original's two low-light vision grants.
+
 
 ### Custom magic items
 

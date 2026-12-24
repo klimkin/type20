@@ -9,6 +9,8 @@ import {
 
 
 
+import { parseXml } from "../tools/xml";
+
 const fixture = { id: "demo", name: "Demo" };
 const generate = (...records: Parameters<typeof catalog>[0]["records"]) =>
   compile(catalog({ name: "Fixture", records }));
