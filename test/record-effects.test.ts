@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, add, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
-  hero, itemSpell, prerequisite, atLeast, characterLevel,
+  hero, itemSpell, prerequisite, atLeast, characterLevel, naturalArmorBonus, speedBonus, dodgeBonus,
   pickOf, plus, record, records, senses, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
 
@@ -84,16 +84,19 @@ test("equipment spells require a fixed daily count and use their own spell for i
   expect(xml).not.toContain('group="User" tag="Tracker"');
 });
 
-test("equipment and properties accept the same prerequisites as feats", () => {
+test("equipment and properties accept the same prerequisites and defense targets as feats", () => {
   const spec = {
     id: "ioSwift", name: "Swift",
     requirements: [prerequisite("Requires level 3", atLeast(characterLevel, 3))],
   };
-  const effects = [add(checks.attack, 1)];
+  const effects = [add(dodgeBonus, 1), add(naturalArmorBonus, 2), add(speedBonus, 10)];
   for (const entry of [feat({ ...spec, effects }), gear({ ...spec, cost: 1, weight: 1, effects }),
     weaponProperty({ ...spec, price: { bonus: 1 }, effects: () => effects })]) {
     const xml = generate(entry);
     expect(xml).toContain("Requires level 3");
+    expect(xml).toContain("hero.child[ArmorClass].field[tACDodge].value += 1");
+    expect(xml).toContain("hero.child[mNatural].field[Bonus].value += 2");
+    expect(xml).toContain("hero.child[Speed].field[Bonus].value += 10");
   }
 });
 

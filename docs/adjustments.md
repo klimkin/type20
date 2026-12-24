@@ -240,6 +240,9 @@ effects: [
   add(armorClassBonus, deflection(1)),
   add(checks.attack, morale(2)),
   add(abilityScore("STR"), enhancement(2)),
+  add(dodgeBonus, 1),
+  add(naturalArmorBonus, 2),
+  add(speedBonus, 10),
 ]
 ```
 
