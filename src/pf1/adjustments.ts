@@ -1,16 +1,9 @@
 import {
-  add, adjustment, equal, grant, plus, when, where,
+  add, equal, grant, plus, when, where,
   type Action, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
 import { components, records } from "./components";
-
-export function adjustmentStorageProbe(id: string, name: string) {
-  return adjustment({ id, name, storageTrial: {
-    Notes: "N".repeat(64), CustDesc: "C".repeat(48), abText2: "A".repeat(24),
-    abUserVal: 7, pAdjust: 5, pMode: 3,
-  } });
-}
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
 export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
