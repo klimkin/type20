@@ -1,6 +1,8 @@
 import { $ } from "bun";
 import { beforeAll, expect, test } from "bun:test";
-import { join } from "node:path";
+import { symlink } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { verificationWorkspace } from "./workspace";
 import { compile, companion } from "type20/herolab";
 import { checks, draw, effectPools, luck, penalty, spellAdjustment } from "type20/pf1";
 import { build } from "../src/cli";
@@ -13,6 +15,10 @@ import { checkRows } from "../test/simulation/rows";
 import { checkHarrowing, checkSpending, checkEditing } from "../test/simulation/harrowing";
 import { checkTraining, checkWards, checkReserve, checkNativeDraw } from "../test/simulation/trackers";
 
+const dir = verificationWorkspace();
+const file = (name: string) => join(dir, name);
+const output = (name: string) => join(dir, "output", name);
+const harrowingPath = output("Type20-Harrowing-DSL");
 const original = { ...harrowing, id: "pTsH9Rows", layout: { ...harrowing.layout, kind: "pools", prefix: "TsH" } } as const;
 const legacy = {
   ...original,
@@ -25,15 +31,18 @@ const legacy = {
   layout: { childPrefix: "pTsHslot", tagPrefix: "TsHrow", labelPrefix: "H" },
 };
 beforeAll(async () => {
-  await Bun.write("dist/Type20-legacy.user", compile(legacy));
-  await $`bun src/cli.ts build`;
+  // Run the real default build with only the source rules linked into its working directory.
+  await symlink(resolve("rules"), file("rules"), "junction");
+  await $`bun ${resolve("src/cli.ts")} build`.cwd(dir);
+  await $`bun ${resolve("src/cli.ts")} ${resolve("examples/probe.ts")}`.cwd(dir);
+  await Bun.write(file("Type20-legacy.user"), compile(legacy));
 });
 
 test("the CLI builds both pooled documents and the original row layout remains byte compatible", async () => {
   const originalSha256 = "d84109826d49d4099e69b222e1010c1e1ee1a8b3625460f0751091736b1e8184";
-  const bytes = await Bun.file("output/Type20-Harrowing-DSL.user").bytes();
+  const bytes = await Bun.file(harrowingPath + ".user").bytes();
   expect(new TextDecoder().decode(bytes)).toBe(compile(harrowing));
-  expect(await Bun.file("output/Type20-Harrowing-DSL.aug").text()).toBe(compile(companion(harrowing)!));
+  expect(await Bun.file(harrowingPath + ".aug").text()).toBe(compile(companion(harrowing)!));
   expect(Bun.SHA256.hash(compile(legacy), "hex")).toBe(originalSha256);
 });
 
@@ -59,14 +68,14 @@ test("Harrowing has one picker entry, one parameterized ability and no storage p
 });
 
 test("the default build replaces the old Beast Shape sample in place", async () => {
-  expect(await Bun.file("output/Type20-Beast-Shape.user").text()).toBe(compile(beasts));
+  expect(await Bun.file(output("Type20-Beast-Shape.user")).text()).toBe(compile(beasts));
 });
 
 test("the CLI prefixes only the filename and keeps the pair together", async () => {
-  const pair = ["user", "aug"].map(ext => join("dist", `Type20-custom.${ext}`));
-  expect(await build("rules/harrowing.ts", "dist/custom.user")).toEqual(pair);
-  expect(await build("rules/harrowing.ts", "dist/Type20-custom.user")).toEqual(pair);
-  expect(await build("examples/training.ts", "dist/training.user")).toEqual([join("dist", "Type20-training.user")]);
+  const pair = ["user", "aug"].map(ext => file(`Type20-custom.${ext}`));
+  expect(await build("rules/harrowing.ts", file("custom.user"))).toEqual(pair);
+  expect(await build("rules/harrowing.ts", file("Type20-custom.user"))).toEqual(pair);
+  expect(await build("examples/training.ts", file("training.user"))).toEqual([file("Type20-training.user")]);
 });
 
 beforeAll(async () => {
@@ -88,16 +97,15 @@ beforeAll(async () => {
     onAdd: draw([checks.attack,checks.reflex],4,{ replacement: true })
       .map(target => ({ target,effect: luck(1).consumable() })),
   });
-  await Bun.write("dist/Type20-repeat.user",compile(repeat));
-  await Bun.write("dist/Type20-repeat.aug",compile(companion(repeat)!));
-  await Bun.write("dist/Type20-transfer.user", compile(transfer));
-  await Bun.write("dist/Type20-drill.user", compile(drill));
-  await Bun.write("dist/Type20-drill.aug", compile(companion(drill)!));
-  await Bun.write("dist/Type20-rows.user", compile([training, { ...gift, placement: "conferred" }]));
-  expect(await build("examples/probe.ts")).toEqual([join("output", "Type20-Check-DSL.user")]);
-  await build("examples/wild-watch.ts","dist/wild.user");
-  await build("examples/reserve.ts","dist/reserve.user");
-  await build("examples/wards.ts","dist/wards.user");
+  await Bun.write(file("Type20-repeat.user"),compile(repeat));
+  await Bun.write(file("Type20-repeat.aug"),compile(companion(repeat)!));
+  await Bun.write(file("Type20-transfer.user"), compile(transfer));
+  await Bun.write(file("Type20-drill.user"), compile(drill));
+  await Bun.write(file("Type20-drill.aug"), compile(companion(drill)!));
+  await Bun.write(file("Type20-rows.user"), compile([training, { ...gift, placement: "conferred" }]));
+  await build("examples/wild-watch.ts", file("wild.user"));
+  await build("examples/reserve.ts", file("reserve.user"));
+  await build("examples/wards.ts", file("wards.user"));
   const expiring = spellAdjustment({
     id: "pExpire",source: { name: "Expiring wards" },endWhen: "allConsumed",
     layout: effectPools("Exp",{ policy: { cost: 2,spendOn: "activate" } }),
@@ -106,16 +114,19 @@ beforeAll(async () => {
       { target: checks.initiative,effect: penalty(1).persistent() },
     ],
   });
-  await Bun.write("dist/Type20-expire.user",compile(expiring));
-  await Bun.write("dist/Type20-expire.aug",compile(companion(expiring)!));
+  await Bun.write(file("Type20-expire.user"),compile(expiring));
+  await Bun.write(file("Type20-expire.aug"),compile(companion(expiring)!));
 });
 
-test("probe timing, selection and reload", checkProbe);
-test("legacy rows across 648 readings, history and independent adjustments", checkRows, 30000);
-test("pooled Harrowing across 648 readings and legacy migration", checkHarrowing, 30000);
-test("spending, expiry, pause, restoration and reroll", checkSpending);
-test("manual readings, invalidated uses and personal notes", checkEditing);
-test("fixed and repeated training effects", checkTraining);
-test("prepaid wards charge once and expire after the last activation", checkWards);
-test("base-36 reserves survive reload", checkReserve);
-test("native draws skip undersized catalogs and sample without replacement", checkNativeDraw);
+test("probe timing, selection and reload", () => checkProbe(output("Type20-Check-DSL.user")));
+test("legacy rows across 648 readings, history and independent adjustments", () =>
+  checkRows(file("Type20-legacy.user"), file("Type20-rows.user")), 30000);
+test("pooled Harrowing across 648 readings and legacy migration", () =>
+  checkHarrowing(harrowingPath, file("Type20-transfer.user")), 30000);
+test("spending, expiry, pause, restoration and reroll", () => checkSpending(harrowingPath));
+test("manual readings, invalidated uses and personal notes", () => checkEditing(harrowingPath));
+test("fixed and repeated training effects", () => checkTraining(file("Type20-drill"), file("Type20-repeat")));
+test("prepaid wards charge once and expire after the last activation", () =>
+  checkWards(file("Type20-wards"), file("Type20-expire")));
+test("base-36 reserves survive reload", () => checkReserve(file("Type20-reserve")));
+test("native draws skip undersized catalogs and sample without replacement", () => checkNativeDraw(file("Type20-wild.user")));

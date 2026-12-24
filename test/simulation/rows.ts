@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { cards, data, firstNine, penalties, readings, rows, saved, zero } from "./reading";
 
-export function checkRows() {
-  const doc = data("dist/Type20-legacy.user"), master = doc.children[0]!;
+export function checkRows(legacyPath: string, rowsPath: string) {
+  const doc = data(legacyPath), master = doc.children[0]!;
   assert.equal(master.attr("name"),"Harrowing");
   assert.equal(master.attr("uniqueness"),"useronce");
   assert.equal(doc.children.length,10);
@@ -94,11 +94,11 @@ export function checkRows() {
   legacy[2]!.pIsOn = 0;
   run(legacy);
   assert.match(String(legacy[0]!.pDuration),/^XXP/);
-  checkIndependentRows(ids);
+  checkIndependentRows(ids, rowsPath);
 }
 
-function checkIndependentRows(legacy: Set<string>) {
-  const doc = data("dist/Type20-rows.user");
+function checkIndependentRows(legacy: Set<string>, path: string) {
+  const doc = data(path);
   assert.equal(doc.children.length,9);
   const claimed = new Set<string>(), visibility = new Set<string>();
   function scenario(id: string, count: number, tag: string) {

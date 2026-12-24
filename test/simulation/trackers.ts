@@ -3,8 +3,8 @@ import { data, zero } from "./reading";
 import { pools } from "./pools";
 import { script } from "./script";
 
-export function checkTraining() {
-  const drill = pools("dist/Type20-drill"), f = drill.fresh();
+export function checkTraining(drillPath: string, repeatPath: string) {
+  const drill = pools(drillPath), f = drill.fresh();
   const morale = [0,0,0,0,0,3];
   assert.deepEqual(drill.run(f),[zero,morale]);
   assert.equal(f.actions.length,1);
@@ -20,7 +20,7 @@ export function checkTraining() {
   assert(!action.shown);
   assert.equal(f.root.livename,"Training drill (1 effect)");
 
-  const repeat = pools("dist/Type20-repeat"), choices = repeat.fresh();
+  const repeat = pools(repeatPath), choices = repeat.fresh();
   const indices = [1,0,1,1];
   assert.deepEqual(repeat.run(choices,{random: limit => {
     assert.equal(limit,2);
@@ -32,8 +32,8 @@ export function checkTraining() {
   assert.deepEqual(repeat.run(choices,{loading:true}),[zero,zero]);
 }
 
-export function checkWards() {
-  const {fresh,run} = pools("dist/Type20-wards",{prepaid:true});
+export function checkWards(wardsPath: string, expirePath: string) {
+  const {fresh,run} = pools(wardsPath,{prepaid:true});
   const f = fresh(), both = [0,2,2,0,0,0];
   assert.deepEqual(run(f),[zero,zero]);
   for (const action of f.actions) {
@@ -59,7 +59,7 @@ export function checkWards() {
   assert.deepEqual(run(f),[zero,zero]);
   assert(!f.actions[0]!.shown && f.actions[1]!.shown);
 
-  const expire = pools("dist/Type20-expire",{prepaid:true}), state = expire.fresh();
+  const expire = pools(expirePath,{prepaid:true}), state = expire.fresh();
   assert.equal(expire.run(state)[0].at(-1),-1);
   for (const [i,action] of state.actions.entries()) {
     action.abilActive = 1;
@@ -73,8 +73,8 @@ export function checkWards() {
   assert(state.actions.every(a => !a.shown));
 }
 
-export function checkReserve() {
-  const {fresh,run} = pools("dist/Type20-reserve",{version:"W1",radix:36});
+export function checkReserve(path: string) {
+  const {fresh,run} = pools(path,{version:"W1",radix:36});
   const f = fresh(), action = f.actions[0]!;
   assert.deepEqual(run(f),[zero,zero]);
   assert.equal(f.root.Notes,"W1CR0");
@@ -89,8 +89,8 @@ export function checkReserve() {
   assert(!action.shown);
 }
 
-export function checkNativeDraw() {
-  const draw = script(data("dist/Type20-wild.user").all("thing")[0]!.all("eval")[0]!.text,"PreLevel");
+export function checkNativeDraw(path: string) {
+  const draw = script(data(path).all("thing")[0]!.all("eval")[0]!.text,"PreLevel");
   function sample(size: number, positions: number[]) {
     const catalog = Array.from({length:size},(_,i) => ({
       fields: { name:String(i),id:"race"+i },tags:[i%2 ? "HasType.tpAnimal" : "HasType.tpMagBeast"],

@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { verificationWorkspace } from "./workspace";
 import { companion, compile, dataFile } from "type20/herolab";
 import { catalog, conferredChecks } from "type20/pf1";
 import { buildArtifacts } from "../src/cli";
@@ -10,6 +12,8 @@ import { rally, styles } from "../test/fixtures/documents";
 import examples from "../examples/adjustments";
 
 
+
+const dir = verificationWorkspace();
 
 test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", () => {
   checkAdjustments(compile([...examples, duel, focused, tuned]));
@@ -30,14 +34,17 @@ test("data preserves repeated fields, script text and timing dependencies throug
   expect(xml).toContain('Élan &amp; &quot;Luck&quot;&#10;&lt;2&gt;');
   expect(xml).toContain("]]]]><![CDATA[>");
   expect(xml.indexOf("ShowSpec")).toBeLessThan(xml.indexOf("SpecUp"));
-  await Bun.write("dist/Type20-fixture.user", xml);
-  await Bun.write("dist/Type20-reading.user", compile(rally));
-  await Bun.write("dist/Type20-reading.aug", compile(structure));
-  await verify(["dist/Type20-fixture.user", "dist/Type20-reading.user", "dist/Type20-reading.aug"]);
+  const fixture = join(dir, "Type20-fixture.user");
+  const reading = join(dir, "Type20-reading.user");
+  const companionPath = join(dir, "Type20-reading.aug");
+  await Bun.write(fixture, xml);
+  await Bun.write(reading, compile(rally));
+  await Bun.write(companionPath, compile(structure));
+  await verify([fixture, reading, companionPath]);
 }, 30000);
 
 test("form grants and armor effects survive simulation and XML import", async () => {
-  const path = "dist/Type20-forms.user";
+  const path = join(dir, "Type20-forms.user");
   const bundle = compile([shapes, styles]);
   await Bun.write(path, bundle);
   checkForms(bundle);

@@ -5,14 +5,13 @@ import { script } from "./script";
 import type { Fields } from "./expressions";
 
 const attack = [1,0,0,0,0,0], penalty = [-1,0,0,0,0,0];
-const path = "output/Type20-Harrowing-DSL";
 
-export function checkHarrowing() {
+export function checkHarrowing(path: string, transferPath: string) {
   const { fresh,run,cells,press } = pools(path);
   assert.equal(cells.length,18);
   const old = fresh("5 days");
   assert.equal(old.actions.length,12);
-  const bridge = [...data("dist/Type20-transfer.user").walk()].find(e => e.tag === "eval" && e.attributes.priority === "9899")!;
+  const bridge = [...data(transferPath).walk()].find(e => e.tag === "eval" && e.attributes.priority === "9899")!;
   const migrate = script(bridge.text,"PreLevel");
   const children: Record<string,Fields> = { TsHEdit: {pDuration:"R".repeat(12)+"000000001000"} };
   [..."200100210110100000"].forEach((n,i) => {
@@ -52,7 +51,7 @@ export function checkHarrowing() {
   assert.equal(String(neutral.root.Notes).slice(2,5),"711");
 }
 
-export function checkSpending() {
+export function checkSpending(path: string) {
   const { fresh,run,press } = pools(path);
   const f = fresh(), {root,actions,labels} = f;
   assert.deepEqual(run(f,{draw:cards}),[penalties,zero]);
@@ -149,7 +148,7 @@ export function checkSpending() {
   assert.equal(root.pDuration,"8 days");
 }
 
-export function checkEditing() {
+export function checkEditing(path: string) {
   const { fresh,run,press } = pools(path);
   const notes = fresh();
   notes.root.Notes = "Session notes";

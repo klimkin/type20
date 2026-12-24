@@ -162,4 +162,6 @@ Run this PowerShell command from the repository root. The verifier converts each
 | `bun run verify` | Offline CLI builds, XML round trips, rule simulations and [10,000 generated cases](docs/property-testing.md) |
 | `bun run test:all` | Type checking, linting, unit tests and offline verification |
 
+Both verification commands build in temporary directories and clean them up afterward. You can run them alongside a build without changing the files in `output/`.
+
 The Bun tests cover compiler validation, linked structures, combined documents and byte compatibility of the original row layout. The [TypeScript simulator](test/simulation/reading.ts) simulates both layouts across 648 combinations of alignment, opposition and first card. It also checks pool spending, expiry, pause, legacy state conversion and an independent fixed rule. A manual Hero Lab save and reload on a separate Test portfolio preserved all seven spent uses and both permanent penalties. The automated suite runs without Hero Lab.

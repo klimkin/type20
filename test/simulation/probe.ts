@@ -3,8 +3,8 @@ import { data, rows, zero } from "./reading";
 import { script } from "./script";
 import type { Fields } from "./expressions";
 
-export function checkProbe() {
-  const doc = data("output/Type20-Check-DSL.user");
+export function checkProbe(path: string) {
+  const doc = data(path);
   const master = doc.one("thing",{ compset: "InPlay" }), ability = doc.one("thing",{ compset: "Ability" });
   assert.equal(doc.children.length,4);
   assert.equal(master.attr("id"),"pT20Check");
@@ -90,6 +90,6 @@ export function checkProbe() {
 }
 
 if (import.meta.main) {
-  checkProbe();
+  checkProbe("output/Type20-Check-DSL.user");
   console.log("Verified Type20 Check timing, card choices, spending and reload.");
 }
