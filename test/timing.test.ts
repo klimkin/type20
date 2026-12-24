@@ -92,3 +92,33 @@ test("natural armor waits for modifiers but runs before armor is collected", () 
   expect(() => evaluations(add(naturalArmorBonus, skillRanks(records.stealth))))
     .toThrow(/pTiming.*naturalArmor.*skillranks/);
 });
+
+test("a delayed Will bonus reads Stealth before a subsequent change", () => {
+  const stealth = () => skillBonus(pickOf(records.stealth));
+  const rule = evaluations(
+    add(checks.will, plus(stealth(), abilityModifier("CHA"))),
+    add(stealth(), 1), add(skillBonus(pickOf(records.perception)), 2),
+  );
+  const early = rule.one("eval", { phase: "PreLevel" }).text;
+  expect(early).toContain("skPercep");
+  expect(early).not.toContain("skStealth");
+  expect(rule.one("eval", { phase: "PostAttr" }).text)
+    .toMatch(/svWill[^]*skStealth[^]*#attrmod\[aCHA\][^]*skStealth\]\.field\[Bonus\].value \+= 1/);
+});
+
+test("a late guard reads a skill before a loop can change it", () => {
+  const rule = evaluations(
+    when(atLeast(skillBonus(pickOf(records.stealth)), 1), add(checks.attack, abilityModifier("CHA"))),
+    forEach(hero.skills, skill => [add(skillBonus(skill), 1)]),
+  );
+  expect(rule.one("eval").text).toMatch(/skStealth[^]*#attrmod\[aCHA\][^]*foreach pick/);
+});
+
+test("independent reads stay early but a write cannot miss the armor deadline", () => {
+  const readArmor = add(checks.will, plus(naturalArmorBonus, skillRanks(records.stealth)));
+  const rule = evaluations(readArmor, add(checks.reflex, naturalArmorBonus));
+  expect(rule.one("eval", { phase: "PreLevel" }).text).toContain("svRef");
+  expect(rule.one("eval", { phase: "PostAttr" }).text).toContain("svWill");
+  expect(() => evaluations(readArmor, add(naturalArmorBonus, 1)))
+    .toThrow(/pTiming.*naturalArmor.*earlier read/);
+});

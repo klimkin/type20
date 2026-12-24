@@ -277,11 +277,11 @@ Natural armor can use an ability modifier because Hero Lab finishes ability
 scores before it collects armor. Skill ranks become available too late for
 natural armor, so Type20 rejects that combination.
 
-Within a rule, later changes to the same field wait for earlier changes. For
-example, a cap on Stealth runs after a Charisma bonus even if the cap is a
-constant. A selection or loop may affect any matching pick, so the compiler
-also waits for potentially overlapping changes. Separate records have
-independent schedules.
+Within a rule, a change to a field waits for earlier reads and writes of that
+field. For example, if Will uses the Stealth bonus plus Charisma, a later +1
+to Stealth leaves Will unchanged. A selection or loop may affect any matching
+pick, so the compiler also waits for potentially overlapping changes. Separate
+records have independent schedules.
 
 These checks apply to DSL actions. Authors of explicit `program.on` blocks
 still choose their own timing.
