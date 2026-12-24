@@ -198,7 +198,8 @@ export class Context {
         const { field,owner } = this.binding(value);
         return x.numberField(field,owner);
       }
-      case "stat": return this.stat(value);
+      case "stat": return value.step === "attributeBonus" && value.target.kind === "fixed"
+        ? x.macroValue("attrvalue", identifier(value.target.id)) : this.stat(value);
       case "tagMax": return x.tagMaximum(this.reference(value.target),identifier(value.group));
       case "definitionValue": return x.numberField(identifier(value.field),this.reference(value.target));
       case "heroField": return x.heroValue(identifier(value.id));
@@ -344,7 +345,7 @@ export class Context {
       case "heroValue": return emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
       case "abilityValue": return emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
       case "skillBonus": return emit("checks",e.increase(skillBonusField(identifier(action.id)),this.number(action.amount)));
-      case "bonus": return emit(action.step,modify("bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
+      case "bonus": return emit(action.step,modify(action.penalty ? "penalty" : "bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
       default: {
         const dest = this.stat(action.stat),v = this.number(action.amount);
         const op = { add: () => e.increase(dest,v),set: () => e.set(dest,v),multiply: () => e.set(dest,x.multiply(dest,v)),

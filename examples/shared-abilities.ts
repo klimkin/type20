@@ -1,5 +1,5 @@
 import {
-  ability, activation, add, adjustment, any, hasRecord, initiativeBonus,
+  ability, activation, add, adjustment, any, hasRecord, checks,
   prerequisite, records, resource, skillBonus, pickOf,
 } from "type20/pf1";
 
@@ -12,7 +12,7 @@ const awareness = ability({
 });
 const focus = activation({
   id: "aT20Focus", name: "Focus", help: "Spend a focus use manually for +2 initiative.",
-  effects: [add(initiativeBonus, 2)],
+  effects: [add(checks.initiative, 2)],
 });
 const uses = resource({ id: "tT20Focus", name: "Focus uses", daily: 3 });
 

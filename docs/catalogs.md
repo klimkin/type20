@@ -21,14 +21,14 @@ For a spell on equipment, supply a fixed daily count and put
 ## Author a record
 
 ```ts
-import { catalog, records, wondrousItem } from "type20/pf1";
+import { add, catalog, competence, pickOf, records, skillBonus, wondrousItem } from "type20/pf1";
 
 export default catalog({
   name: "Field gear",
   records: [
     wondrousItem({
       id: "ioTrail", name: "Trail gloves", slot: "hands", cost: 400,
-      equipped: [{ skill: records.survival, bonus: "competence", amount: 2 }],
+      effects: [add(skillBonus(pickOf(records.survival)), competence(2))],
     }),
   ],
 });

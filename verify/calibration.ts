@@ -1,9 +1,9 @@
 import {
-  addTyped, adjustment, categories, components, counter, damageType, equal, forEach, grant, hero, initiativeBonus, keen, record, when,
+  add, luck, morale, adjustment, categories, components, counter, damageType, equal, forEach, grant, hero, checks, keen, record, when,
 } from "type20/pf1";
 
 const mode = counter({ min:0, max:6, initial:0 });
-const luck = (n: number) => addTyped("luck",initiativeBonus,n);
+const lucky = (n: number) => add(checks.initiative, luck(n));
 
 export default adjustment({
   id:"pT20Cal", name:"Type20 Calibration", category:categories.equipment,
@@ -14,8 +14,8 @@ export default adjustment({
     when(equal(mode,1),forEach(hero.weapons,w => [keen(w)])),
     when(equal(mode,2),forEach(hero.weapons,w => damageType(w,"slashing","add"))),
     when(equal(mode,3),forEach(hero.weapons,w => damageType(w,"slashing","replace"))),
-    when(equal(mode,4),luck(2),luck(3)),
-    when(equal(mode,5),luck(3),luck(2)),
-    when(equal(mode,6),luck(2),addTyped("morale",initiativeBonus,3)),
+    when(equal(mode,4),lucky(2),lucky(3)),
+    when(equal(mode,5),lucky(3),lucky(2)),
+    when(equal(mode,6),lucky(2),add(checks.initiative, morale(3))),
   ],
 });

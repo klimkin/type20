@@ -8,7 +8,7 @@ import { all, any, below, equal, forEach, matches, melee, shields, when, where, 
 import { study, volley, elemental, nightSight } from "../examples/adjustments";
 import { duel, focused, tuned } from "./fixtures/adjustments";
 import { feats, switchedOff } from "type20/pf1";
-import { activation, initiativeBonus, resource } from "type20/pf1";
+import { activation, checks, resource } from "type20/pf1";
 import { appendDescription, floorDivide, join, signed, situational, text, title } from "type20/pf1";
 
 test("description notes can target a selected weapon or default to the adjustment", () => {
@@ -59,7 +59,7 @@ test("another ability can use an Adjust counter alongside a native daily resourc
   const amount = counter({ min: 1, max: 3 });
   const focus = (daily: number) => adjustment({
     id: "pFocus", name: "Focus", inputs: [amount], grants: [
-      activation({ id: "aFocus", name: "Focus", effects: [add(initiativeBonus, amount)] }),
+      activation({ id: "aFocus", name: "Focus", effects: [add(checks.initiative, amount)] }),
       resource({ id: "tFocus", name: "Focus uses", daily }),
     ],
   });
@@ -110,7 +110,7 @@ test("collection filters constrain both menus and iteration, and cannot escape s
   const rule = adjustment({
     id: "pWall", name: "Shield Wall", inputs: [shield],
     effects: [when(all(matches(shield, shields), any(equal(1, 1), below(1, 2))),
-      ...ignoreArmorSpeed(shield), enhancement(shield, 2))],
+      ...ignoreArmorSpeed(shield), add(shield, enhancement(2)))],
   });
   const xml = compile(rule);
   expect(xml).toContain('field="pCandExpr" value="component.BaseArmor &amp; EquipType.Shield"');
@@ -155,7 +155,7 @@ test("armor effects and numeric operations preserve ordering within their evalua
   const stat = skillBonus(skill);
   const xml = compile(adjustment({
     id: "pFitted", name: "Fitted", inputs: [armor, skill],
-    effects: [...ignoreArmorSpeed(armor), enhancement(armor, 2),
+    effects: [...ignoreArmorSpeed(armor), add(armor, enhancement(2)),
       set(stat, 3), multiply(stat, 2), floorAt(stat, 4), capAt(stat, 5)],
   }));
   expect(xml).toContain("delete[ArmorCateg.SlowsEx]");

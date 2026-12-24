@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {
+  add, competence, pickOf, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
   abilityModifier, armorClass, dodge, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
@@ -52,9 +53,10 @@ test("a different skill item controls its slot policy, price, limits and linked 
 
 test("catalog fields, equipment timing and requirements vary independently", () => {
   const xml = generate(
-    wondrousItem({ ...fixture, cost: 15, slot: "neck", equipped: [
-      { skill: records.perception, bonus: "competence", amount: 3 }, { channel: "negative", extraDice: 1 },
-    ] }),
+    wondrousItem({ ...fixture, cost: 15, slot: "neck",
+      effects: [add(skillBonus(pickOf(records.perception)), competence(3))],
+      equipped: [{ channel: "negative", extraDice: 1 }],
+    }),
     animalTrick({ id: "tJump", name: "Jump", dc: 12, requiresFeat: "fJump" }),
     deity({ id: "dT", name: "Test", alignment: "LE", symbol: "Y", nation: "T", portfolio: "Life",
       domains: ["cdLaw"], favoredWeapons: ["wDagger"] }),
@@ -67,7 +69,7 @@ test("catalog fields, equipment timing and requirements vary independently", () 
   expect(xml).toContain('group="WepProf" tag="wDagger"');
   expect(xml).toContain("hero.tagis[RaceGroup.Elf]");
   // @ts-expect-error A racial ability is not a skill pick.
-  wondrousItem({ ...fixture, slot: "neck", cost: 1, equipped: [{ skill: records.pounce, amount: 1, bonus: "competence" }] });
+  wondrousItem({ ...fixture, slot: "neck", cost: 1, effects: [add(skillBonus(pickOf(records.pounce)), competence(1))] });
 });
 
 test("creature records retain repeated tags, hit dice scaling and level-indexed companion values", () => {

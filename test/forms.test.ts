@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { add, adjustment, attackBonus, choose, creatureForm, hero, initiativeBonus, senses } from "type20/pf1";
+import { add, adjustment, checks, choose, creatureForm, hero, senses } from "type20/pf1";
 import shapes from "./fixtures/forms";
 import { styles } from "./fixtures/documents";
 import { join, signed, special } from "type20/pf1";
 
 test("a shape can grant independent movement, senses, defenses and named specials", () => {
-  const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.", join("Echo ", signed(initiativeBonus)));
+  const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.", join("Echo ", signed(checks.initiative)));
   const form = creatureForm({
     id: "tEcho", name: "Echo", size: "tiny", speed: 5, movement: { fly: 30 }, maneuver: "poor",
     attacks: [{ kind: "sting", damage: "1d2" }], grants: [echo], ranges: { blindsense: 20 },
@@ -40,7 +40,7 @@ test("non-spell profiles share selection, conditions and linked grants", () => {
 test("large profile groups use bounded conditions and retain action order and repeated grants", () => {
   const profiles = Array.from({ length: 300 }, (_, i) => ({
     id: "stance" + i, name: "Stance " + i, help: "Style " + i,
-    effects: [add(initiativeBonus, 2), add(attackBonus, 1), add(initiativeBonus, 2)],
+    effects: [add(checks.initiative, 2), add(checks.attack, 1), add(checks.initiative, 2)],
     grants: [senses.scent, senses.scent],
   }));
   const xml = compile({ ...styles, profiles, exclusive: "t20Stances" });

@@ -99,7 +99,8 @@ function checkTargets(targets: readonly ConferredTarget[]) {
   return { picks, scores, allAbilities, concentration, resistance };
 }
 
-export function checkModifiers({ amount, stacking }: CheckBonus, targets: readonly ConferredTarget[]) {
+export function checkModifiers({ amount, type }: CheckBonus, targets: readonly ConferredTarget[]) {
+  const stacking = type === "luck" ? "Luck" : "Morale";
   if (!Number.isSafeInteger(amount) || !amount) throw Error("Expected a signed check modifier");
   if (!targets.length) throw Error("Expected at least one conferred check target");
   const { picks, scores, allAbilities, concentration, resistance } = checkTargets(targets);
@@ -129,7 +130,7 @@ export function checkModifiers({ amount, stacking }: CheckBonus, targets: readon
     else for (const score of scores) effects.push(annotate(find(abilityId(score))));
   }
   if (effects.length) rules.push(on("checks",[...start,...effects]));
-  return { programs: rules, stackingTag: concentration || resistance ? stackingTag : undefined };
+  return { programs: rules, stacking, stackingTag: concentration || resistance ? stackingTag : undefined };
 }
 
 export const replaceBaseAttack = (level: Numeric) =>

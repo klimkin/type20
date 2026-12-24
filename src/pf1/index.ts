@@ -1,6 +1,7 @@
 export * from "./checks";
 export * from "../adjustment";
 export * from "./adjustments";
+export { add } from "./adjustments";
 export { inheritTags,nativeProcedure } from "./native-setup";
 export * from "./forms";
 export { drawRaces, chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";

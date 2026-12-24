@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, attackBonus, initiativeBonus, savingThrowBonus, catalog, choose, components, damageBonus, feat,
+  abilityModifier, add, checks, catalog, choose, components, damageBonus, feat,
   hero, itemSpell, pickOf, plus, record, records, senses, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
 
@@ -10,7 +10,7 @@ const generate = (...entries: Records) => compile(catalog({ name: "Test", record
 const rush = { id: "fRush", name: "Rush", requirements: [] };
 
 test("a feat toggle guards every phase of its effects", () => {
-  const xml = generate(feat({ ...rush, toggle: "Charging", effects: [add(attackBonus, 1), add(damageBonus, 2)] }));
+  const xml = generate(feat({ ...rush, toggle: "Charging", effects: [add(checks.attack, 1), add(damageBonus, 2)] }));
   expect(xml).toContain('field="actName" value="Charging"');
   expect(xml).toContain('group="User" tag="Activation"');
   expect(xml.match(/doneif \(tagis\[Helper.FtDisable\] <> 0\)\ndoneif \(field\[abilActive\].value = 0\)/g)).toHaveLength(2);
@@ -18,7 +18,7 @@ test("a feat toggle guards every phase of its effects", () => {
 });
 
 test("passive effects need no checkbox and item effects require wearing the item", () => {
-  const passive = generate(feat({ ...rush, effects: [add(initiativeBonus, 2)] }));
+  const passive = generate(feat({ ...rush, effects: [add(checks.initiative, 2)] }));
   expect(passive).not.toContain("abilActive");
   expect(passive).not.toContain("Activation");
   const item = generate(wondrousItem({
@@ -31,7 +31,7 @@ test("passive effects need no checkbox and item effects require wearing the item
 
 test("records reject empty toggles and adjustment controls", () => {
   expect(() => feat({ ...rush, toggle: true })).toThrow("Toggle without effects");
-  expect(() => feat({ ...rush, toggle: "", effects: [add(attackBonus, 1)] })).toThrow("Empty toggle label");
+  expect(() => feat({ ...rush, toggle: "", effects: [add(checks.attack, 1)] })).toThrow("Empty toggle label");
   expect(() => feat({ ...rush, effects: [add(weaponBonus(choose(hero.weapons)), 1)] })).toThrow("Undeclared adjustment input");
 });
 
@@ -56,7 +56,7 @@ test("daily uses and grants work on feats, wondrous items and properties", () =>
 test("calculated uses stay independent of a feat's activation", () => {
   const xml = generate(feat({
     id: "fEcho", name: "Echo", uses: { count: plus(3, abilityModifier("CHA")), per: "day" },
-    toggle: true, effects: [add(savingThrowBonus("will"), 1)],
+    toggle: true, effects: [add(checks.will, 1)],
   }));
   const tracker = xml.match(/<eval phase="PostAttr"[^]*?<\/eval>/)![0];
   expect(tracker).toContain("field[trkMax].value += (3 + #attrmod[aCHA])");

@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
 import { compile } from "type20/herolab";
-import { addTyped, adjustment, choose, counter, damageType, hero, weaponBonus } from "type20/pf1";
+import { add, luck, adjustment, choose, counter, damageType, hero, weaponBonus } from "type20/pf1";
 import { keenWeapon, slashing } from "../examples/adjustments";
 import { adjustments } from "../test/simulation/adjustments";
 import type { Options, PickState } from "../test/simulation/expressions";
 import { property } from "./property";
 
 const weapon = choose(hero.weapons), amount = counter({min:1,max:12});
-const add = adjustment({id:"pAddSlash",name:"Add slashing",inputs:[weapon],
+const addSlash = adjustment({id:"pAddSlash",name:"Add slashing",inputs:[weapon],
   effects:damageType(weapon,"slashing","add")});
-const luck = adjustment({id:"pLuck",name:"Luck",inputs:[weapon,amount],
-  effects:[addTyped("luck",weaponBonus(weapon),amount)]});
-const apply = adjustments(compile([keenWeapon,add,slashing,luck]));
+const lucky = adjustment({id:"pLuck",name:"Luck",inputs:[weapon,amount],
+  effects:[add(weaponBonus(weapon), luck(amount))]});
+const apply = adjustments(compile([keenWeapon,addSlash,slashing,lucky]));
 
 const pick = (id: string) => fc.record({
   fields:fc.record({ id:fc.constant(id), Bonus:fc.integer({min:-5,max:8}), wCrit:fc.integer({min:15,max:20}) }),
@@ -26,7 +26,7 @@ function addTag(pick: PickState, tag: string) {
   if (!pick.tags.includes(tag)) pick.tags.push(tag);
 }
 
-for (const rule of [keenWeapon,add,slashing,luck]) {
+for (const rule of [keenWeapon,addSlash,slashing,lucky]) {
   property(rule.source.name+" changes only the selected weapon as declared",inputs,input => {
     const {selected,enabled,amount} = input;
     const actual = structuredClone(input.weapons), expected = structuredClone(input.weapons);
@@ -36,7 +36,7 @@ for (const rule of [keenWeapon,add,slashing,luck]) {
     if (enabled && selected !== null) {
       const target = expected[selected];
       if (rule === keenWeapon) addTag(target,"Helper.Keen");
-      else if (rule === luck) calls.push({field:"BonLuck",target:target.fields.id,amount});
+      else if (rule === lucky) calls.push({field:"BonLuck",target:target.fields.id,amount});
       else {
         if (rule === slashing) target.tags = target.tags.filter(t => !t.startsWith("wType."));
         addTag(target,"wType.S");

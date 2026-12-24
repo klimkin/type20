@@ -1,4 +1,4 @@
-import { add, adjustment, attackBonus, checks, initiativeBonus, morale, penalty, senses, spellAdjustment } from "type20/pf1";
+import { add, adjustment, checks, morale, penalty, senses, spellAdjustment } from "type20/pf1";
 
 export const rally = spellAdjustment({
   id: "pRally", source: { name: "Rally" }, layout: { kind: "pools", prefix: "Rly", view: "effects" },
@@ -13,7 +13,7 @@ export const rally = spellAdjustment({
 export const styles = adjustment({
   id: "pStyles", name: "Training styles",
   profiles: [
-    { id: "stQuick", name: "Quick", effects: [add(initiativeBonus, 2)] },
-    { id: "stSharp", name: "Sharp", effects: [add(attackBonus, 1)], grants: [senses.scent] },
+    { id: "stQuick", name: "Quick", effects: [add(checks.initiative, 2)] },
+    { id: "stSharp", name: "Sharp", effects: [add(checks.attack, 1)], grants: [senses.scent] },
   ],
 });

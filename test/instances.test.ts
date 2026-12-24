@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { activations, add, adjustment, initiativeBonus } from "type20/pf1";
+import { activations, add, adjustment, checks } from "type20/pf1";
 import probe from "../examples/instances";
 
 test("one ability accepts independently gated parameterized bootstraps", () => {
@@ -16,7 +16,7 @@ test("one ability accepts independently gated parameterized bootstraps", () => {
 });
 
 test("instance parameters cannot escape their activation and must be distinct", () => {
-  const child = activations({ id: "aThing", name: "Example", effects: n => [add(initiativeBonus, n)],
+  const child = activations({ id: "aThing", name: "Example", effects: n => [add(checks.initiative, n)],
     instances: [1, 1].map(value => ({ value, label: "One" })) });
   const base = { id: "pDemo", name: "Demo" };
   expect(() => compile(adjustment({ ...base, grants: [child] }))).toThrow("distinct");

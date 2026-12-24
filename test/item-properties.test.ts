@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  above, add, armorProperty, baseAttack, catalog, damageType, extraDamage, forEach, hero, initiativeBonus, pickOf, records,
+  above, add, armorProperty, baseAttack, catalog, damageType, extraDamage, forEach, hero, checks, pickOf, records,
   skillBonus, weaponBonus, weaponProperty, when, type Host,
 } from "type20/pf1";
 
@@ -30,7 +30,7 @@ test("a weapon property reaches its own weapon or the weapons it is passed on to
 
 test("hero effects on a weapon property apply once and cannot hide inside a weapon condition", () => {
   const xml = generate(weaponProperty({ ...frost, effects: weapon => [
-    add(initiativeBonus, 2), ...damageType(weapon, "slashing", "add"),
+    add(checks.initiative, 2), ...damageType(weapon, "slashing", "add"),
   ] }));
   expect(xml.match(/hero\.child\[Initiative\]/g)).toHaveLength(1);
   expect(xml).toContain("perform parent.assign[wType.S]");
@@ -39,7 +39,7 @@ test("hero effects on a weapon property apply once and cannot hide inside a weap
     when(above(baseAttack, 5), ...damageType(weapon, "slashing", "add")),
   ] })).toThrow(/extendType.*BAB/);
   expect(() => weaponProperty({ ...frost, effects: weapon => [
-    when(above(baseAttack, 5), add(initiativeBonus, 2), add(weaponBonus(weapon), 1)),
+    when(above(baseAttack, 5), add(checks.initiative, 2), add(weaponBonus(weapon), 1)),
   ] })).toThrow("Separate hero effects");
   expect(() => weaponProperty({ ...frost, effects: weapon => [
     forEach(hero.skills, skill => [add(skillBonus(skill), 1), add(weaponBonus(weapon), 1)]),

@@ -1,13 +1,12 @@
 import { type CatalogRecord, type Identity, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
-  type Bonus, type Effect } from "../program";
-import type { NativeRecord } from "../adjustment";
+  type Effect } from "../program";
+import type { Action } from "../adjustment";
 import { equipmentEffects, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
 
 export { catalog, tag, sharedProcedure, type CatalogRecord, type Identity, type Publication } from "../compiler/records";
 export type EquippedEffect =
-  | { skill: NativeRecord<"skill">; bonus: Bonus; amount: number }
   | { channel: "positive" | "negative"; extraDice: number }
   | Effect;
 
@@ -19,7 +18,7 @@ function equippedEffects(effects: readonly EquippedEffect[]) {
     if ("channel" in effect) {
       late.push(forEachPick("Ability",[increase(numberField("abValue2",each),effect.extraDice)],
         tagged("Helper",effect.channel === "positive" ? "ChannelPos" : "ChannelNeg")));
-    } else early.push("skill" in effect ? bonus(effect.bonus,find(effect.skill.id),effect.amount) : effect);
+    } else early.push(effect);
   }
   return [
     ...(early.length ? [on("equipment",[whileEquipped(early)])] : []),
@@ -42,12 +41,26 @@ const schools = {
   evocation: tag("iSchool", "Evocation"), illusion: tag("iSchool", "Illusion"), universal: tag("iSchool", "Universal"),
 } as const;
 
+// Preserve the native equipment macros for constant bonuses on installed skills.
+function equippedSkill(action: Action) {
+  if (action.kind !== "bonus" || typeof action.amount !== "number" ||
+      action.target.kind !== "fixed" || action.target.type !== "skill") return;
+  const type = action.field === "BonComp" ? "competence" : action.field === "BonEnhance" ? "enhancement" : undefined;
+  if (type) return bonus(type, find(action.target.id), action.amount);
+}
+
 export function wondrousItem(spec: Identity & EquipmentOptions & {
   cost?: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
   slot: BodySlot; equipped?: readonly EquippedEffect[];
 }): CatalogRecord {
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
-  const effects = equipmentEffects(spec);
+  const equipped = [...spec.equipped ?? []];
+  const actions = (spec.effects ?? []).filter(action => {
+    const skill = spec.toggle === undefined && equippedSkill(action);
+    if (skill) equipped.push(skill);
+    return !skill;
+  });
+  const effects = equipmentEffects({ ...spec, effects: actions });
   return {
     identity: spec, component: "Wondrous", grants: effects.grants,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
@@ -56,7 +69,7 @@ export function wondrousItem(spec: Identity & EquipmentOptions & {
       tag("Helper", "EquipMag", "EquipMag"),
       ...(spec.school ? [schools[spec.school]] : []), ...(spec.uses ? [tag("Helper","ShowSpec"), tag("Helper","EquipAvail")] : []), ...effects.tags,
     ],
-    programs: [...equippedEffects(spec.equipped ?? []), ...effects.programs],
+    programs: [...equippedEffects(equipped), ...effects.programs],
   };
 }
 

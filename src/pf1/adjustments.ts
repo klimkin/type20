@@ -1,5 +1,5 @@
 import {
-  add, equal, grant, plus, when, where,
+  add as increase, equal, grant, plus, when, where,
   type Action, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
@@ -16,14 +16,10 @@ export const senses = {
 function fixed(type: string, id: string, field: string, step: Stat["step"]): Stat {
   return { kind: "stat", target: { kind: "fixed", type, id }, field, step };
 }
-export const attackBonus = fixed("attack", "Attack", "Bonus", "checks");
 export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
-export const initiativeBonus = fixed("initiative", "Initiative", "Bonus", "checks");
 // The native Flanking condition applies this modifier only while active.
 export const flankingBonus = fixed("condition", "pstFlankin", "abValue2", "conditionBonus");
 
-const saves = { all: "svAll", fortitude: "svFort", reflex: "svRef", will: "svWill" };
-export const savingThrowBonus = (save: keyof typeof saves): Stat => fixed("save", saves[save], "Bonus", "checks");
 export const armorClassBonus = fixed("armorClass", "ArmorClass", "Bonus", "checks");
 
 const maneuvers = {
@@ -51,7 +47,35 @@ const bonusFields = {
 };
 export type BonusType = keyof typeof bonusFields | "resistance" | "deflection";
 const onlyOn = { resistance: ["save", "svResist"], deflection: ["armorClass", "tACDeflect"] } as const;
-export function addTyped(type: BonusType, { target, field, step }: Stat, amount: Amount): Action {
+type TypedBonus<T extends BonusType = BonusType> = { type: T; amount: Amount };
+const typed = <T extends BonusType>(type: T) => <A extends Amount>(amount: A) => ({ type, amount });
+export const enhancement = typed("enhancement");
+export const competence = typed("competence");
+export const resistance = typed("resistance");
+export const deflection = typed("deflection");
+export const sacred = typed("sacred");
+export const profane = typed("profane");
+export const circumstance = typed("circumstance");
+export const insight = typed("insight");
+export const alchemical = typed("alchemical");
+export const trait = typed("trait");
+
+export function add(stat: Stat, value: Amount | TypedBonus): Action;
+export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Action;
+export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Action {
+  if (stat.kind !== "stat") {
+    if (typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
+      throw Error("Expected an equipment enhancement");
+    return { kind: "bonus", target: stat, field: "BonEnhance", step: "enhancement", amount: value.amount };
+  }
+  if (typeof value !== "object" || !("type" in value)) return increase(stat, value);
+  const { type, amount } = value;
+  const { target, field, step } = stat;
+  if (typeof amount === "number" && amount < 0) {
+    if (type !== "morale" && type !== "luck") throw Error("Unsupported typed penalty: " + type);
+    if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
+    return { kind: "bonus", penalty: true, target, field: "Pen" + bonusFields[type].slice(3), step, amount };
+  }
   const kind = target.kind === "choice" || target.kind === "member" ? target.from.type : target.type;
   if (type === "resistance" || type === "deflection") {
     const [expected, native] = onlyOn[type];
@@ -115,9 +139,6 @@ export function ignoreArmorSpeed(target: Armor): Action[] {
   return ["Slows", "SlowsEx"].map(tag => ({ kind: "unmark", target, group: "ArmorCateg", tag, step: "checks" }));
 }
 
-export function enhancement(target: Armor | Weapon, amount: Amount): Action {
-  return { kind: "bonus", target, field: "BonEnhance", amount, step: "enhancement" };
-}
 
 export function extraDamage(target: Weapon, label: Label): Action {
   return { kind: "damageNote", target, label };

@@ -78,8 +78,8 @@ export function equipmentOccupancy(spec: Identity & {
 export function conferredChecks(spec: Identity & {
   duration: string; bonus: CheckBonus; targets: readonly ConferredTarget[];
 }): CatalogRecord {
-  const { amount, stacking } = spec.bonus;
-  const { programs, stackingTag } = checkModifiers(spec.bonus, spec.targets);
+  const { amount } = spec.bonus;
+  const { programs, stackingTag, stacking } = checkModifiers(spec.bonus, spec.targets);
   return {
     identity: spec, component: "InPlay",
     fields: { pDuration: spec.duration, pMinimum: amount, pMaximum: amount },

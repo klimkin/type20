@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, adjustment, attackBonus, catalog, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
+  abilityModifier, add, adjustment, checks, catalog, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
   sourceClassLevel, weaponProperty,
 } from "type20/pf1";
 
@@ -30,7 +30,7 @@ test("a class ability waits for its level and scales with the granting class", (
 
 test("a class option appears in the menus of its classes", () => {
   const xml = generate(classAbility({ id: "cEye", name: "Keen Eye", optionFor: ["cHelpRog", "cHelpInv"],
-    effects: [add(attackBonus, sourceClassLevel)] }));
+    effects: [add(checks.attack, sourceClassLevel)] }));
   expect(xml).toContain('compset="CustomSpec"');
   expect(xml).toContain('group="SpecSource" tag="cHelpRog"');
   expect(xml).toContain('group="SpecSource" tag="cHelpInv"');
@@ -40,7 +40,7 @@ test("a class option appears in the menus of its classes", () => {
 });
 
 test("the source class level needs a class ability", () => {
-  const effects = [add(attackBonus, sourceClassLevel)];
+  const effects = [add(checks.attack, sourceClassLevel)];
   expect(() => compile(adjustment({ id: "pTest", name: "Test", effects }))).toThrow("outside a class ability");
   expect(() => racialAbility({ id: "raTest", name: "Test", effects })).toThrow("outside a class ability");
   expect(() => weaponProperty({ id: "ipTest", name: "Test", price: { bonus: 1 }, effects: () => effects })).toThrow("outside a class ability");
@@ -49,7 +49,7 @@ test("the source class level needs a class ability", () => {
 test("values, uses and DCs stay with Hero Lab and ignore the toggle", () => {
   const bonus = floorDivide(sourceClassLevel, 2);
   const xml = generate(classAbility({ id: "cCry", name: "Battle Cry", toggle: true, value: bonus, showValue: "signed", dc: "charisma",
-    uses: { count: plus(3, abilityModifier("CHA")), per: "day" }, effects: [add(attackBonus, bonus)] }));
+    uses: { count: plus(3, abilityModifier("CHA")), per: "day" }, effects: [add(checks.attack, bonus)] }));
   for (const mark of ['group="StandardDC" tag="aCHA"', 'group="LvNameApp" tag="SignAppVal"', 'group="User" tag="Tracker"',
     'group="Usage" tag="Day"']) expect(xml).toContain(mark);
   const numbers = xml.match(/<eval phase="PostAttr" priority="10000"[^]*?<\/eval>/)![0];

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   ability, activation, add, adjustment, appendDescription, call, chooseDefinition, component, components,
-  counter, definitionIs, equal, forEach, gizmo, grant, hasRecord, initiativeBonus, inGizmo, nameOf, pickOf, prerequisite,
+  counter, definitionIs, equal, forEach, gizmo, grant, hasRecord, checks, inGizmo, nameOf, pickOf, prerequisite,
   procedure, record, resource, skillBonus, weaponBonus, when,
 } from "type20/pf1";
 import examples from "../examples/shared-abilities";
@@ -75,7 +75,7 @@ test("shared abilities, trackers and validation are emitted in the proper scopes
   expect(xml).toContain('field="trkMax" value="3"');
   const gate = prerequisite("Requires scent", hasRecord(record(components.abilities, "xScent")));
   const common = { name: "Test", prerequisites: [gate] };
-  const shared = ability({ ...common, id: "aCheck", effects: [add(initiativeBonus, 2)] });
+  const shared = ability({ ...common, id: "aCheck", effects: [add(checks.initiative, 2)] });
   const pool = resource({ ...common, id: "tCheck", daily: 1 });
   const one = adjustment({ id: "pFirst", name: "First", grants: [shared, pool] });
   const both = compile([one, { ...one, id: "pSecond" }]);
@@ -87,7 +87,7 @@ test("shared abilities, trackers and validation are emitted in the proper scopes
 });
 
 test("reusing a child cannot silently change its parent bindings", () => {
-  const shared = activation({ id: "aTest", name: "Test", effects: [add(initiativeBonus, 1)] });
+  const shared = activation({ id: "aTest", name: "Test", effects: [add(checks.initiative, 1)] });
   const rule = adjustment({ id: "pOne", name: "One", grants: [shared] });
   expect(() => compile([rule, { ...rule, id: "pTwo", inputs: [chooseDefinition(components.armor)] }]))
     .toThrow("Conflicting definition");

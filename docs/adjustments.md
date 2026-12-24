@@ -45,7 +45,7 @@ note to the adjustment itself.
 ## Select and modify an object
 
 ```ts
-import { adjustment, choose, counter, enhancement, hero, shields, where } from "type20/pf1";
+import { add, adjustment, choose, counter, enhancement, hero, shields, where } from "type20/pf1";
 
 const shield = choose(where(hero.armor, shields));
 const amount = counter({ min: 1, max: 5 });
@@ -53,7 +53,7 @@ const amount = counter({ min: 1, max: 5 });
 export default adjustment({
   id: "pT20Ward", name: "Shield enhancement",
   inputs: [shield, amount],
-  effects: [enhancement(shield, amount)],
+  effects: [add(shield, enhancement(amount))],
 });
 ```
 
@@ -82,7 +82,7 @@ The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
 | Add a sheet note | `situational(skill, "On ice")` |
 
 Some PF1 helpers return several effects. Spread them into the enclosing list.
-For example, `effects: [...ignoreArmorSpeed(shield), enhancement(shield, amount)]`.
+For example, `effects: [...ignoreArmorSpeed(shield), add(shield, enhancement(amount))]`.
 The compiler chooses timings for each property and keeps the surrounding conditions
 in every affected evaluation. Effects at the same step retain their declaration order.
 
@@ -180,7 +180,7 @@ const focus = adjustment({
   grants: [
     activation({
       id: "aFocus", name: "Focus", amount,
-      effects: [add(initiativeBonus, amount)],
+      effects: [add(checks.initiative, amount)],
     }),
     resource({ id: "tFocus", name: "Focus uses", daily: 3 }),
   ],
@@ -230,13 +230,16 @@ ID in the others. An activation using parent fields requires a compatible parent
 
 ## Add a typed bonus
 
-`add` always stacks. `addTyped` hands the bonus to Hero Lab, which keeps the highest
-of each type:
+Pass a number to `add` for an additive change. Pass a typed modifier to let Hero Lab
+combine bonuses of the same type. The same check targets work in adjustments,
+record effects, conferred checks and spell trackers.
 
 ```ts
 effects: [
-  addTyped("sacred", savingThrowBonus("all"), 2),
-  addTyped("deflection", armorClassBonus, 1),
+  add(checks.saves, sacred(2)),
+  add(armorClassBonus, deflection(1)),
+  add(checks.attack, morale(2)),
+  add(abilityScore("STR"), enhancement(2)),
 ]
 ```
 
@@ -245,6 +248,15 @@ maneuver. `weaponProficiency(fighterGroup("crossbows"))` makes the hero proficie
 every matching weapon, without listing them.
 
 Resistance applies only to saving throws and deflection only to Armor Class.
+Use `abilityScore("STR")` to read Strength in a calculation or change the score.
+`checks.ability("STR")` gives a situational note for Strength checks in
+`conferredChecks`. It leaves the score alone.
+
+When updating older rules, replace `attackBonus` and `initiativeBonus` with
+`checks.attack` and `checks.initiative`. Replace `savingThrowBonus("all")` with
+`checks.saves` or use `checks.fortitude`, `checks.reflex` or `checks.will`.
+Replace `addTyped("luck", target, n)` with `add(target, luck(n))` and
+`enhancement(weapon, n)` with `add(weapon, enhancement(n))`.
 
 ## Calculate bonuses from other values
 
@@ -253,7 +265,7 @@ labels and enclosing conditions. It waits for character and class levels and
 base attack in PostLevel, ability scores and modifiers in PostAttr, and skill
 ranks after external ranks are counted. Constant effects keep their usual timing.
 
-For example, `add(attackBonus, abilityModifier("CHA"))` can wait for Charisma.
+For example, `add(checks.attack, abilityModifier("CHA"))` can wait for Charisma.
 An effect that changes Strength using the final Charisma modifier would have to
 run after scores are calculated and before the same calculation. Type20 rejects
 that combination and identifies the record, input and conflicting stages.
@@ -270,7 +282,7 @@ for the record's own name.
 ```ts
 feat({
   id: "fRush", name: "Rush", requirements: [], toggle: "Charging this round",
-  effects: [add(attackBonus, 1)],
+  effects: [add(checks.attack, 1)],
 })
 ```
 
@@ -322,7 +334,7 @@ classAbility({
   id: "cBattleCry", name: "Battle Cry", type: "supernatural", toggle: true,
   value: bonus, showValue: "signed", dc: "charisma",
   uses: { count: plus(3, abilityModifier("CHA")), per: "day" },
-  effects: [add(attackBonus, bonus)],
+  effects: [add(checks.attack, bonus)],
 })
 ```
 
@@ -347,8 +359,8 @@ IDs across releases to preserve choices when reordering the catalog.
 adjustment({
   id: "pStance", name: "Stance",
   profiles: [
-    { id: "stQuick", name: "Quick", effects: [add(initiativeBonus, 2)] },
-    { id: "stSharp", name: "Sharp", effects: [add(attackBonus, 1)], grants: [senses.scent] },
+    { id: "stQuick", name: "Quick", effects: [add(checks.initiative, 2)] },
+    { id: "stSharp", name: "Sharp", effects: [add(checks.attack, 1)], grants: [senses.scent] },
   ],
 })
 ```

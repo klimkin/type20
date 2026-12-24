@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  above, adjustment, appendDescription, enhancement, forEach, hero, join, nameOf, numberText,
+  above, add, adjustment, appendDescription, enhancement, forEach, hero, join, nameOf, numberText,
   raceDefinition, tagNames, title, view, when, type Label,
 } from "type20/pf1";
 
@@ -11,7 +11,7 @@ test("natural attacks can be filtered, counted and used as weapons", () => {
     effects: [
       forEach(hero.naturalAttacks.ofKind("talons"), attack => [
         appendDescription(join(attack.name, " ", attack.damageDice)),
-        when(above(attack.count, 1), enhancement(attack.weapon, 1)),
+        when(above(attack.count, 1), add(attack.weapon, enhancement(1))),
       ]),
     ],
   }));

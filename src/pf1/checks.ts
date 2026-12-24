@@ -2,7 +2,7 @@ import { modifier, effectTarget, type Check, type Modifier } from "../dsl";
 import { child,each,multiply,numberField,type Numeric,type Target,type Filter } from "./expressions";
 import { decrease,forEachPick,increase } from "../compiler/effects";
 import { modify } from "./macros";
-import type { Collection } from "../adjustment";
+import type { Amount, Collection } from "../adjustment";
 
 function applyModifier(target: Target,mod: Modifier,stacks: Numeric) {
   if (mod.operation === "maximum") return modify("bonus",mod.field,target,mod.delta,true);
@@ -22,13 +22,20 @@ export function checkGroup(key: string,label: string,...members: Check[]): Check
   ]);
 }
 
+function check<const K extends string, const I extends string>(key: K, label: string, id: I, type: string) {
+  return {
+    key, label, picks: [id],
+    kind: "stat", target: { kind: "fixed", type, id }, field: "Bonus", step: "checks",
+  } as const;
+}
+
 const d20Checks = {
-  attack: { key: "A", label: "Attack", picks: ["Attack"] },
-  reflex: { key: "R", label: "Reflex", picks: ["svRef"] },
-  fortitude: { key: "F", label: "Fortitude", picks: ["svFort"] },
-  skills: { key: "S", label: "Skills", picks: ["AllSkills"] },
-  will: { key: "W", label: "Will", picks: ["svWill"] },
-  initiative: { key: "I", label: "Initiative", picks: ["Initiative"] },
+  attack: check("A", "Attack", "Attack", "attack"),
+  reflex: check("R", "Reflex", "svRef", "save"),
+  fortitude: check("F", "Fortitude", "svFort", "save"),
+  skills: check("S", "Skills", "AllSkills", "skills"),
+  will: check("W", "Will", "svWill", "save"),
+  initiative: check("I", "Initiative", "Initiative", "initiative"),
 } as const satisfies Record<string, Check>;
 
 const scores = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const;
@@ -49,7 +56,7 @@ export type SaveCheck = typeof checks["saves" | "fortitude" | "reflex" | "will"]
 export const checks = {
   ...d20Checks,
   anyD20: checkGroup("D","Any d20",...Object.values(d20Checks)),
-  saves: { key: "saves", label: "Saves", picks: ["svAll"] },
+  saves: check("saves", "Saves", "svAll", "save"),
   concentration: { kind: "concentration" },
   overcomeSpellResistance: { kind: "overcomeSpellResistance" },
   abilities: { kind: "abilities" },
@@ -64,9 +71,10 @@ function code(keys: string, n: number) {
   return keys.charAt(n - 1) || keys+"-"+n;
 }
 
-export type CheckBonus = Readonly<{ stacking: string; amount: number }>;
+export type CheckBonus = Readonly<{ type: "luck" | "morale"; amount: number }>;
 
-function typedBonus(stacking: string, keys: string, amount: number) {
+function typedBonus<T extends CheckBonus["type"]>(type: T, keys: string, amount: number) {
+  const stacking = type === "luck" ? "Luck" : "Morale";
   if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier");
   // Conferred checks accept penalties. A maximum-stacking tracker still needs a positive magnitude.
   const tracker = () => modifier({
@@ -77,14 +85,16 @@ function typedBonus(stacking: string, keys: string, amount: number) {
     label: `+${amount} ${stacking.toLowerCase()}`,
   });
   return {
-    stacking, amount,
+    type, amount,
     consumable: () => tracker().consumable(),
     persistent: () => tracker().persistent(),
   };
 }
 
-export function luck(n: number) {
-  return typedBonus("Luck", "123456789", n);
+export function luck(n: number): ReturnType<typeof typedBonus<"luck">>;
+export function luck(n: Amount): { type: "luck"; amount: Amount };
+export function luck(n: Amount) {
+  return typeof n === "number" ? typedBonus("luck", "123456789", n) : { type: "luck", amount: n } as const;
 }
 
 export function penalty(n: number) {
@@ -97,6 +107,8 @@ export function penalty(n: number) {
   });
 }
 
-export function morale(n: number) {
-  return typedBonus("Morale", "LMNOPQRST", n);
+export function morale(n: number): ReturnType<typeof typedBonus<"morale">>;
+export function morale(n: Amount): { type: "morale"; amount: Amount };
+export function morale(n: Amount) {
+  return typeof n === "number" ? typedBonus("morale", "LMNOPQRST", n) : { type: "morale", amount: n } as const;
 }
