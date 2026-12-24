@@ -3,7 +3,7 @@ import { timing } from "./timing";
 
 // Pathfinder timing.xml: class BAB is finalized at PostLevel 7500,
 // attributes in Attributes and external skill ranks at PostAttr 11000.
-// Damage is copied to specific weapons at PostAttr 15000.
+// Specific weapons inherit damage at PostAttr 15000 and attacks at 21000.
 export type Read = { step: Step; source: string } | undefined;
 const phases = ["First", "PreLevel", "PostLevel", "PreAttr", "PostAttr", "Final", "Render"];
 function later(a: Step, b: Step) {
@@ -49,7 +49,7 @@ export function reads(value: Amount | Label | Predicate, order?: WriteOrder): Re
 export function schedule(step: Step, input: Read, id: string): Step {
   if (!input || !later(input.step, step)) return step;
   switch (step) {
-    case "checks": case "damage":
+    case "checks": case "damage": case "weaponAttack":
       if (!later(input.step, "afterAttributes")) return input.step;
       break;
     case "conditionBonus": case "attributeBonus":

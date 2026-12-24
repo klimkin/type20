@@ -4,6 +4,7 @@ import { absent, fieldTest, numberField, present, self, type Numeric, type Targe
 import { stopIf } from "../compiler/effects";
 import { batches } from "../compiler/program";
 import { link, tag, type Link } from "../compiler/records";
+import { WriteOrder } from "./dependencies";
 import { Context } from "./adjustment-entries";
 import { timing } from "./timing";
 
@@ -85,7 +86,16 @@ function compileActions(spec: { id: string; toggle?: Toggle; effects?: readonly 
     return context.scripts;
   }
   for (const action of effects) {
-    const other = spread?.(action), direct = compile(action);
+    const other = spread?.(action);
+    // Both paths run the same actions against different picks. Neither can
+    // depend on writes from the other branch.
+    const prior = context.writes;
+    if (other) {
+      context.writes = new WriteOrder();
+      context.writes.merge(prior);
+    }
+    const direct = compile(action);
+    context.writes = prior;
     const passedOn = other && compile(action, other.target);
     for (const [step, blocks] of direct) {
       const block = other ? other.combine(blocks.flat(), passedOn!.get(step)!.flat()) : blocks.flat();

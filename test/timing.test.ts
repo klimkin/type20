@@ -3,7 +3,7 @@ import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
-  maximum, morale, pickOf, plus, records, skillBonus, when, type Action,
+  maximum, morale, pickOf, plus, records, skillBonus, weaponBonus, when, type Action,
 } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 
@@ -58,6 +58,14 @@ test("a cap follows an earlier bonus on the same skill while unrelated caps stay
   expect(early).toContain("skPercep");
   expect(early).not.toContain("skStealth");
   expect(rule.one("eval", { phase: "PostAttr" }).text).toMatch(/#attrmod\[aCHA\][^]*minimum\(hero\.child\[skStealth\]\.field\[Bonus\].value,5\)/);
+});
+
+test("weapon bonuses can scale with level and stay ahead of their cap across loops", () => {
+  const rule = evaluations(
+    forEach(hero.weapons, w => [add(weaponBonus(w), floorDivide(characterLevel, 4))]),
+    forEach(hero.weapons, w => [capAt(weaponBonus(w), 3)]),
+  );
+  expect(rule.one("eval", { phase: "PostLevel" }).text).toMatch(/#totallevelcount[^]*minimum\(eachpick\.field\[Bonus\].value,3\)/);
 });
 
 test("a guard reading a delayed field also delays the effect it controls", () => {

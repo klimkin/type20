@@ -313,6 +313,17 @@ the weapon, outside a shared `when`. `armorProperty` works the same way and appl
 its effects while the armor is worn. Both accept `toggle` and a price in enhancement
 bonus or gold.
 
+To give every weapon +1 per four character levels, use the following effect.
+
+```ts
+forEach(hero.weapons, weapon => [
+  add(weaponBonus(weapon), floorDivide(characterLevel, 4)),
+])
+```
+
+Hero Lab applies this weapon bonus to both attacks and damage. Use
+`add(checks.attack, amount)` for an attack-only bonus.
+
 ## Write a racial or class ability
 
 ```ts

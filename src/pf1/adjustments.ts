@@ -103,7 +103,7 @@ export const hero = {
 } as const;
 
 export const weaponBonus = (target: PickRef<"weapon">): Stat =>
-  ({ kind: "stat", target, field: "Bonus", step: "equipment" });
+  ({ kind: "stat", target, field: "Bonus", step: "weaponAttack" });
 export const abilityDC = (target: PickRef<"ability">): Stat =>
   ({ kind: "stat", target, field: "abDC", step: "difficulty" });
 

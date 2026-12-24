@@ -40,6 +40,7 @@ export const timing: Record<Step, [string, number]> = {
   form: ["First", 1000],
   weight: ["PreLevel", 1000],
   gear: ["PreLevel", 11000],
+  weaponAttack: ["First", 20000],
   equipment: ["First", 20000],
   checks: ["PreLevel", 10000],
   conditionBonus: ["PreLevel", 10000],

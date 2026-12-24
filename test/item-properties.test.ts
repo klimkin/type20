@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { parseXml } from "../tools/xml";
 import { compile } from "type20/herolab";
 import {
-  above, add, armorProperty, baseAttack, catalog, damageType, extraDamage, forEach, hero, checks, pickOf, records,
+  above, add, armorProperty, characterLevel, baseAttack, catalog, damageType, extraDamage, forEach, hero, checks, pickOf, records,
   skillBonus, weaponBonus, weaponProperty, when, type Host,
 } from "type20/pf1";
 
@@ -61,4 +62,15 @@ test("a property reference stays inside its own record and kind", () => {
   expect(() => weaponProperty({ ...frost, effects: () => [] })).toThrow("Property without effects");
   // @ts-expect-error Armor cannot receive weapon bonuses.
   armorProperty({ ...frost, effects: armor => [add(weaponBonus(armor), 1)] });
+});
+
+test("the direct and passed-on paths schedule a mixed weapon block independently", () => {
+  const xml = generate(weaponProperty({ ...frost, effects: w => [
+    when(above(1, 0), add(weaponBonus(w), 1), add(weaponBonus(w), characterLevel)),
+  ] }));
+  const rule = parseXml(xml).one("thing");
+  for (const phase of ["First", "PostLevel"]) {
+    const script = rule.one("eval", { phase }).text;
+    for (const pick of ["parent", "eachpick"]) expect(script).toContain(pick + ".field[Bonus].value +=");
+  }
 });
