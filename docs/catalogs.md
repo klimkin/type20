@@ -9,6 +9,15 @@ bun run build:catalogs
 
 ## Install or upgrade
 
+## Equipment and daily uses
+
+Feats, class and racial abilities, wondrous items, custom magic items and
+item properties accept `uses`, `grants`, `toggle` and `effects`. Use
+`uses: { count: 2, per: "day" }` for a fixed limit or supply an expression for
+the count. The tracker records uses separately from the activation checkbox.
+For a spell on equipment, supply a fixed daily count and put
+`itemSpell(spell)` in `grants`. An optional second spell supplies the tooltip.
+
 ## Author a record
 
 ```ts

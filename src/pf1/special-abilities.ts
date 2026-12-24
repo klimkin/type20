@@ -1,8 +1,8 @@
-import { add, type Action, type Amount, type Host } from "../adjustment";
+import type { Amount } from "../adjustment";
 import { stopIf } from "../compiler/effects";
 import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "./expressions";
-import { link, tag, type CatalogRecord, type Identity, type Link } from "../compiler/records";
-import { recordEffects, type Toggle } from "./record-effects";
+import { tag, type CatalogRecord, type Identity } from "../compiler/records";
+import { recordEffects, type RecordOptions } from "./record-effects";
 import { disabled } from "./traits";
 
 const types = { extraordinary: "Extra", supernatural: "Super", spellLike: "SpellLike" };
@@ -13,13 +13,10 @@ const kinds = {
 const saves = {
   strength: "aSTR", dexterity: "aDEX", constitution: "aCON", intelligence: "aINT", wisdom: "aWIS", charisma: "aCHA",
 };
-const periods = { day: "Day", roundsPerDay: "DayRound" };
 const shown = { plain: "AppValue", signed: "SignAppVal" };
-type SpecialAbility = Identity & {
+type SpecialAbility = Identity & RecordOptions & {
   dc?: keyof typeof saves; value?: Amount; showValue?: keyof typeof shown;
-  uses?: Readonly<{ count: Amount; per: keyof typeof periods }>;
   type?: keyof typeof types; kind?: keyof typeof kinds | readonly (keyof typeof kinds)[];
-  grants?: readonly Link[]; toggle?: Toggle; effects?: readonly Action[];
 };
 type Options = Parameters<typeof recordEffects>[1];
 
@@ -27,28 +24,17 @@ type Options = Parameters<typeof recordEffects>[1];
 export const sourceClassLevel: Amount = { kind: "sourceLevel" };
 
 function specialAbility(component: string, spec: SpecialAbility, options: Options, marks: CatalogRecord["tags"] = []): CatalogRecord {
-  const { fields, tags, programs } = recordEffects(spec, options);
-  const { dc, value, showValue, uses } = spec;
+  const { fields, tags, programs, grants } = recordEffects(spec, options);
+  const { dc, value, showValue } = spec;
   if (showValue && value === undefined) throw Error("No value to show: " + spec.id);
-  const own: Host = { kind: "host", type: "ability" };
-  const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field, step: "abilityValue" }, amount);
-  const constant = typeof uses?.count === "number";
-  // Values and uses stay visible while the toggle is off.
-  const numbers = recordEffects({ id: spec.id, effects: [
-    ...(value !== undefined ? [raise("abValue", value)] : []),
-    ...(uses && !constant ? [raise("trkMax", uses.count)] : []),
-  ] }, { ...options, host: { ref: own, target: self } });
   return {
-    identity: spec, component, programs: [...numbers.programs, ...programs],
-    fields: { ...fields, ...(typeof uses?.count === "number" ? { trkMax: uses.count } : {}) },
+    identity: spec, component, programs, fields, grants,
     tags: [
       ...(spec.type ? [tag("AbilType", types[spec.type])] : []),
       ...[spec.kind ?? []].flat().map(kind => tag("SpecType", kinds[kind])), ...marks, ...tags,
       ...(dc ? [tag("StandardDC", saves[dc])] : []),
       ...(showValue ? [tag("LvNameApp", shown[showValue])] : []),
-      ...(uses ? [tag("User", "Tracker"), tag("Usage", periods[uses.per])] : []),
     ],
-    grants: (spec.grants ?? []).map(target => link(target, [tag("thing", "skipprereq")])),
   };
 }
 

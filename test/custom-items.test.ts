@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile, companion } from "type20/herolab";
 import {
   bindItemSlot, catalog, customMagicItem, grantSkillRanks, hitDice, occupies, program as p, purchaseEditor,
-  purchaseSlot, selectionList, sharedProcedure, tag, uniqueSelections, whileEquipped,
+  purchaseSlot, selectionList, senses, sharedProcedure, tag, uniqueSelections, whileEquipped,
   type CatalogRecord, type Identity,
 } from "type20/pf1";
 import { adjustments } from "./simulation/adjustments";
@@ -52,8 +52,11 @@ test("a skill amulet can use the public purchase primitives without the bonus it
     id: "Tutor", title: "Choose skills", template: "Tutor", panel: "Tutor's amulet",
     defaultSlot: "neck", excludedSlots: [],
   },skills,{ choices: [1,2,3] });
+  const tracked = customMagicItem({ identity, editor, fields: { trkMax: 3 } });
+  expect(tracked.fields?.trkMax).toBe(3);
   const item: CatalogRecord = customMagicItem({
     identity,editor,fields: { gCost: 500 },tags: [tag("Helper","NoIncr")],
+    uses: { count: 2, per: "day" }, grants: [senses.scent],
     programs: [
       bindItemSlot(),
       p.on("level",[whileEquipped([
@@ -68,6 +71,8 @@ test("a skill amulet can use the public purchase primitives without the bonus it
   const xml = compile(file);
   expect(xml).toContain('compset="Wondrous" xactspecial="2"');
   expect(xml).toContain('field="gCost" value="500"');
+  expect(xml).toContain('field="trkMax" value="2"');
+  expect(xml).toContain('<bootstrap thing="xScent">');
   expect(xml).toContain('group="Helper" tag="CustomItem"');
   expect(xml).toContain('group="Helper" tag="NoIncr"');
   expect(xml).toContain('field="usrChosen4" component="ItemSlot" defthing="isEqpNeck"');

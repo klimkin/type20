@@ -3,11 +3,11 @@ import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effec
 import { absent, each, numberField, parent, present, tagValue } from "./expressions";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import { components } from "./components";
-import { recordEffects, type Toggle } from "./record-effects";
+import { recordEffects, type RecordOptions } from "./record-effects";
 
-type Property<K extends string> = Identity & {
-  price: { bonus: number } | { gold: number }; casterLevel?: number; toggle?: Toggle;
-  effects: (item: Host<K>) => readonly Action[];
+type Property<K extends string> = Identity & Omit<RecordOptions, "effects"> & {
+  price: { bonus: number } | { gold: number }; casterLevel?: number;
+  effects?: (item: Host<K>) => readonly Action[];
 };
 
 function mentions(value: unknown, host: Host): boolean {
@@ -23,8 +23,8 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   spread?: (direct: Effects, passedOn: Effects) => Effects): CatalogRecord {
   const host: Host<K> = { kind: "host", type };
   const { effects: build, price, ...record } = spec;
-  const effects = build(host);
-  if (!effects.length) throw Error("Property without effects: " + spec.id);
+  const effects = build?.(host) ?? [];
+  if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.id);
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
     ...(spread && { spread: (action: Action) => {
       const uses = changes(action).map(change => mentions(change, host));
@@ -35,7 +35,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     identity: spec, component: "ItemPower",
     fields: { ...("bonus" in price ? { iPrice: price.bonus } : { iPriceCash: price.gold }), iCL: spec.casterLevel, ...compiled.fields },
     tags: [tag("PowerType", powerType), ...(spec.toggle !== undefined ? [tag("Helper", "Shadow")] : []), ...compiled.tags],
-    programs: compiled.programs,
+    programs: compiled.programs, grants: compiled.grants,
   };
 }
 

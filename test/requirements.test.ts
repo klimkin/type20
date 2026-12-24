@@ -5,7 +5,7 @@ import {
   hasAbility, hasFeat, hasRace, hasType, prerequisite, records, skillRanks, type Predicate,
 } from "type20/pf1";
 
-const withFeat = (...requirements: Parameters<typeof feat>[0]["requirements"]) =>
+const withFeat = (...requirements: NonNullable<Parameters<typeof feat>[0]["requirements"]>) =>
   compile(catalog({ name: "Test", records: [feat({ id: "fTest", name: "Test", requirements })] }));
 
 test("requirements call the native Hero Lab checks", () => {

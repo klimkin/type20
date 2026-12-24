@@ -18,3 +18,4 @@ export * from "./item-editor";
 export { programEffect, effectPools, effectTarget, drawNative, draw, drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";
 export * as program from "../program";
+export { itemSpell } from "./record-effects";

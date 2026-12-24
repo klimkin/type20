@@ -1,8 +1,8 @@
 import { type CatalogRecord, type Identity, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
-  absent, stopIf, type Bonus, type Effect } from "../program";
-import type { Action, NativeRecord } from "../adjustment";
-import { recordEffects, type Toggle } from "./record-effects";
+  type Bonus, type Effect } from "../program";
+import type { NativeRecord } from "../adjustment";
+import { equipmentEffects, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
 
 export { catalog, tag, sharedProcedure, type CatalogRecord, type Identity, type Publication } from "../compiler/records";
@@ -42,20 +42,19 @@ const schools = {
   evocation: tag("iSchool", "Evocation"), illusion: tag("iSchool", "Illusion"), universal: tag("iSchool", "Universal"),
 } as const;
 
-export function wondrousItem(spec: Identity & {
-  cost: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
+export function wondrousItem(spec: Identity & EquipmentOptions & {
+  cost?: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
   slot: BodySlot; equipped?: readonly EquippedEffect[];
-  toggle?: Toggle; effects?: readonly Action[];
 }): CatalogRecord {
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
-  const effects = recordEffects(spec, { guards: [stopIf(absent(numberField("gIsEquip")))] });
+  const effects = equipmentEffects(spec);
   return {
-    identity: spec, component: "Wondrous",
+    identity: spec, component: "Wondrous", grants: effects.grants,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
     tags: [
       tag("Hero", bodySlots[spec.slot], names[spec.slot]), tag("gType", "Wonder", "Wondrous Item", "Wonder"),
       tag("Helper", "EquipMag", "EquipMag"),
-      ...(spec.school ? [schools[spec.school]] : []), ...effects.tags,
+      ...(spec.school ? [schools[spec.school]] : []), ...(spec.uses ? [tag("Helper","ShowSpec"), tag("Helper","EquipAvail")] : []), ...effects.tags,
     ],
     programs: [...equippedEffects(spec.equipped ?? []), ...effects.programs],
   };

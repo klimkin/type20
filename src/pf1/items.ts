@@ -4,6 +4,7 @@ import {
 } from "../program";
 import { tag, type CatalogRecord } from "../compiler/records";
 import { bodySlots, type BodySlot } from "./catalog";
+import { equipmentEffects, type EquipmentOptions } from "./record-effects";
 
 export const occupies = (slot: BodySlot, item: Target = self) => tagValue(item,"Hero",bodySlots[slot]);
 export function grantSkillRanks(skill: Target, amount: Numeric, mode: "maximum" | "replace" = "maximum") {
@@ -26,15 +27,19 @@ export const magicItemPurchase = () => ({ template: "BuyGeneral",bootstrap: "gCu
 
 export function customMagicItem({
   appearance = { component: "Wondrous",type: "Wonder",school: "Enchant" },
-  tags = [],editor,...record
-}: Omit<CatalogRecord,"component" | "transaction" | "editor"> & {
+  tags = [],editor,grants,...record
+}: Omit<CatalogRecord,"component" | "transaction" | "editor" | "grants"> & EquipmentOptions & {
   editor: Form; appearance?: ItemAppearance;
 }): CatalogRecord {
+  const compiled = equipmentEffects({ id: record.identity.id, ...record, grants: grants ?? [] });
   return {
     ...record,component: appearance.component,transaction: 2,
+    fields: { ...record.fields, ...compiled.fields },
+    programs: [...record.programs ?? [], ...compiled.programs],
+    grants: compiled.grants,
     tags: [
       tag("gType",appearance.type),tag("Helper","EquipMag"),tag("Helper","CustomItem"),tag("iSchool",appearance.school),
-      tag("Helper","EquipAvail"),tag("User","NoAutoName"),...tags,
+      tag("Helper","EquipAvail"),tag("User","NoAutoName"),...tags,...compiled.tags,
     ],
     editor: { ...editor,purchase: editor.purchase ?? magicItemPurchase() },
   };
