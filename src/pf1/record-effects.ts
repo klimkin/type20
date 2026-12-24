@@ -30,7 +30,7 @@ export function recordEffects(spec: { id: string; toggle?: Toggle; effects?: rea
     return context.scripts;
   }
   for (const action of effects) {
-    const direct = compile(action), other = spread?.(action);
+    const other = spread?.(action), direct = compile(action);
     const passedOn = other && compile(action, other.target);
     for (const [step, blocks] of direct) {
       const block = other ? other.combine(blocks.flat(), passedOn!.get(step)!.flat()) : blocks.flat();

@@ -1,3 +1,4 @@
+import { dependencies, schedule, type Read } from "./dependencies";
 import { definitionCriteria } from "./definition-filter";
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
@@ -51,7 +52,7 @@ export class Context {
   private parameterized = false;
   editor?: NonNullable<Adjustment["editor"]>;
 
-  constructor(inputs: readonly Control[], id: string, parent?: Context, readonly minion?: Minion,
+  constructor(inputs: readonly Control[], readonly id: string, parent?: Context, readonly minion?: Minion,
     readonly gizmo?: Gizmo) {
     if (parent) {
       this.guards = [e.stopIf(x.absent(x.numberField("pIsOn",x.root)))];
@@ -278,24 +279,26 @@ export class Context {
     this.scripts.set(step,lines);
   }
 
-  block(actions: readonly Action[],wrap: (body: e.Effects) => e.Effect) {
+  block(actions: readonly Action[], input: Read, wrap: (body: e.Effects) => e.Effect) {
     if (!actions.length) throw Error("Empty effect block");
     const outer = this.scripts;
     this.scripts = new Map();
-    for (const action of actions) this.action(action);
+    for (const action of actions) this.action(action, input);
     const inner = this.scripts;
     this.scripts = outer;
     for (const [step,blocks] of inner) this.emit(step,wrap(blocks.flat()));
   }
 
-  action(action: Action): void {
+  action(action: Action, guard?: Read): void {
+    const input = dependencies(action, guard);
+    const emit = (step: Step, ...body: e.Effect[]) => this.emit(schedule(step, input, this.id), ...body);
     switch (action.kind) {
-      case "call": return this.emit(action.step,e.call(identifier(action.procedure.id)));
-      case "proficiency": return this.emit("equipment",
+      case "call": return emit(action.step,e.call(identifier(action.procedure.id)));
+      case "proficiency": return emit("equipment",
         e.forEachThing(action.weapons,[e.collectTags(x.eachThing,"WepProf")]),e.giveTags(x.hero,"WepProf"));
       case "appendDescription": {
         const target = action.target ? this.pick(action.target) : x.self;
-        return this.emit(this.minion ? "actorSummary" : "checks",
+        return emit(this.minion ? "actorSummary" : "checks",
           e.append(x.textField("DescAppend",target),x.format("{br}",this.label(action.label))));
       }
       case "eachBootstrap": {
@@ -303,20 +306,20 @@ export class Context {
         const target = action.target;
         this.bootstrap = action.item;
         const filter = action.component === undefined ? undefined : x.tagged("component",identifier(action.component));
-        this.block(action.effects,body => target.kind === "definitionChoice"
+        this.block(action.effects, input,body => target.kind === "definitionChoice"
           ? e.forEachBootstrap(this.reference(target),body,filter)
           : e.forEachThing(identifier(target.component),[e.forEachBootstrap(x.eachThing,body,filter)],x.tagged("thingid",identifier(target.id))));
         this.bootstrap = undefined;
         return;
       }
-      case "title": return this.emit("presentation",e.set(x.textField("livename"),this.label(action.label)));
-      case "annotate": return this.emit("presentation",e.append(x.textField("livename",this.pick(action.target)),this.label(action.label)));
+      case "title": return emit("presentation",e.set(x.textField("livename"),this.label(action.label)));
+      case "annotate": return emit("presentation",e.append(x.textField("livename",this.pick(action.target)),this.label(action.label)));
       case "situational":
-      case "damageNote": return this.emit(action.kind,note(action.kind === "situational" ? "situational" : "extradamage",
+      case "damageNote": return emit(action.kind,note(action.kind === "situational" ? "situational" : "extradamage",
         this.pick(action.target),this.label(action.label),x.textField("name")));
       case "when": {
         const condition = this.condition(action.test);
-        return this.block(action.effects,body => e.when(condition,body));
+        return this.block(action.effects, input,body => e.when(condition,body));
       }
       case "each": {
         if (this.member) throw Error("Nested collection loops are unsupported");
@@ -324,29 +327,29 @@ export class Context {
         if (from.gizmo && (from.minion || from.gizmo !== this.gizmo)) throw Error("Undeclared gizmo");
         this.actor(from.minion);
         this.member = action.item;
-        this.block(action.effects,body => e.forEachPick(from,body));
+        this.block(action.effects, input,body => e.forEachPick(from,body));
         this.member = undefined;
         return;
       }
       case "mark":
       case "unmark": {
         const p = this.pick(action.target),group = identifier(action.group);
-        if (typeof action.tag === "string") return this.emit(action.step,action.kind === "mark"
+        if (typeof action.tag === "string") return emit(action.step,action.kind === "mark"
           ? e.assignTag(p,group,identifier(action.tag)) : e.removeTag(p,group,action.tag === "?" ? undefined : identifier(action.tag)));
         const tag = x.local("tagkey"+ ++this.tagChanges,"string");
-        this.emit(action.step,e.declare(tag),e.set(tag,x.format(group+".",this.number(action.tag,true))),
+        emit(action.step,e.declare(tag),e.set(tag,x.format(group+".",this.number(action.tag,true))),
           (action.kind === "mark" ? e.assignText : e.deleteText)(p,tag));
         return;
       }
-      case "heroValue": return this.emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
-      case "abilityValue": return this.emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
-      case "skillBonus": return this.emit("checks",e.increase(skillBonusField(identifier(action.id)),this.number(action.amount)));
-      case "bonus": return this.emit(action.step,modify("bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
+      case "heroValue": return emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
+      case "abilityValue": return emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
+      case "skillBonus": return emit("checks",e.increase(skillBonusField(identifier(action.id)),this.number(action.amount)));
+      case "bonus": return emit(action.step,modify("bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
       default: {
         const dest = this.stat(action.stat),v = this.number(action.amount);
         const op = { add: () => e.increase(dest,v),set: () => e.set(dest,v),multiply: () => e.set(dest,x.multiply(dest,v)),
           floorAt: () => e.set(dest,x.limit("maximum",dest,v)),capAt: () => e.set(dest,x.limit("minimum",dest,v)) };
-        this.emit(action.stat.step,op[action.kind]());
+        emit(action.stat.step,op[action.kind]());
       }
     }
   }

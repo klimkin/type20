@@ -246,6 +246,20 @@ every matching weapon, without listing them.
 
 Resistance applies only to saving throws and deflection only to Armor Class.
 
+## Calculate bonuses from other values
+
+The compiler checks the inputs to each effect, including nested arithmetic,
+labels and enclosing conditions. It waits for character and class levels and
+base attack in PostLevel, ability scores and modifiers in PostAttr, and skill
+ranks after external ranks are counted. Constant effects keep their usual timing.
+
+For example, `add(attackBonus, abilityModifier("CHA"))` can wait for Charisma.
+An effect that changes Strength using the final Charisma modifier would have to
+run after scores are calculated and before the same calculation. Type20 rejects
+that combination and identifies the record, input and conflicting stages.
+These checks apply to DSL actions. Authors of explicit `program.on` blocks
+still choose their own timing.
+
 ## Put effects on a feat or an item
 
 `feat` and `wondrousItem` accept the same `effects` as an adjustment. A feat checks
@@ -312,8 +326,8 @@ classAbility({
 })
 ```
 
-`showValue` adds the value to the ability's name. Use `abilityModifier` only in `value`
-and `uses`. Most effects run before Hero Lab finishes attributes.
+`showValue` adds the value to the ability's name. Calculated values and uses
+remain visible when the player switches the effect off.
 
 `sourceClassLevel` is the effective level in the class that gave the ability. The
 compiler checks that the ability is enabled and that the hero has reached its level.

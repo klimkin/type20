@@ -1,3 +1,4 @@
+import { reads, schedule } from "./dependencies";
 import { type Action, type Amount, type NativeRecord } from "../adjustment";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
@@ -48,6 +49,7 @@ export function stance(spec: Identity & {
   display: readonly [string,string];
   bonus: StanceBonus;
 }): CatalogRecord {
+  schedule("abilityValue", reads(spec.duration), spec.id);
   return {
     identity: spec, component: "CustomSpec", uniqueness: "unique", fields: { actName: spec.activation },
     tags: [

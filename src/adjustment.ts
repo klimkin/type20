@@ -104,6 +104,7 @@ export function savedCounters<const T extends readonly string[]>(prefix: string,
 }
 
 export type Step = "equipment" | "checks" | "difficulty" | "enhancement" | "weaponQuality" | "replaceType" | "extendType"
+  | "afterLevels" | "afterAttributes" | "attributeBonus" | "conditionBonus"
   | "abilityValue" | "beforeForm" | "reach" | "actorSummary"
   | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;

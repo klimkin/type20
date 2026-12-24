@@ -30,11 +30,14 @@ test("a weapon property reaches its own weapon or the weapons it is passed on to
 
 test("hero effects on a weapon property apply once and cannot hide inside a weapon condition", () => {
   const xml = generate(weaponProperty({ ...frost, effects: weapon => [
-    add(initiativeBonus, 2), when(above(baseAttack, 5), ...damageType(weapon, "slashing", "add")),
+    add(initiativeBonus, 2), ...damageType(weapon, "slashing", "add"),
   ] }));
   expect(xml.match(/hero\.child\[Initiative\]/g)).toHaveLength(1);
   expect(xml).toContain("perform parent.assign[wType.S]");
   expect(xml).toContain("perform eachpick.assign[wType.S]");
+  expect(() => weaponProperty({ ...frost, effects: weapon => [
+    when(above(baseAttack, 5), ...damageType(weapon, "slashing", "add")),
+  ] })).toThrow(/extendType.*BAB/);
   expect(() => weaponProperty({ ...frost, effects: weapon => [
     when(above(baseAttack, 5), add(initiativeBonus, 2), add(weaponBonus(weapon), 1)),
   ] })).toThrow("Separate hero effects");
