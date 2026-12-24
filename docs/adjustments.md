@@ -283,6 +283,9 @@ to Stealth leaves Will unchanged. A selection or loop may affect any matching
 pick, so the compiler also waits for potentially overlapping changes. Separate
 records have independent schedules.
 
+Put notes last in a rule so Hero Lab can apply all changes to the fields
+they read before it evaluates the notes.
+
 `capAt` and `floorAt` bound only the field you pass in. For example,
 `capAt(skillBonus(skill), 5)` caps the additive bonus at that point in the
 rule. Hero Lab stores typed bonuses such as morale separately. They can still
