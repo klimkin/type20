@@ -1,6 +1,6 @@
 import { rally } from "./fixtures/documents";
 import { expect, test } from "bun:test";
-import { select, transferLegacyPools } from "type20/core";
+import { select } from "type20/core";
 import { companion, compile, dataFile, structureFile } from "type20/herolab";
 import { checks, drawOnce, morale, spellAdjustment } from "type20/pf1";
 import training from "../examples/training";
@@ -30,15 +30,6 @@ test("a fixed pool rule generates one ability for duplicate bonuses and a linked
   const drill = compile({ ...training, layout: rally.layout! });
   expect(drill).toContain("hero.child[Attack].field[Penalty].value -= 2");
   expect(drill).toContain("#applybonus[BonMorale,hero.child[Initiative],bonus]");
-});
-
-test("only a transfer build reads the old counter and controller picks", () => {
-  const legacy = compile(transferLegacyPools(rally));
-  expect(legacy).toContain("gizmo.child[RlyEdit].field[pDuration].text");
-  expect(legacy).toContain("gizmo.child[RlyC10].field[pAdjust].value");
-  expect(legacy).toContain("doneif (length(field[Notes].text) <> 0)");
-  expect(compile(rally)).not.toContain("RlyEdit");
-  expect(() => transferLegacyPools(training)).toThrow("pooled");
 });
 
 test("sampled pools can opt into a confirmed reroll independently of expiry", () => {

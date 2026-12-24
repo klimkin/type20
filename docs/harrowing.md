@@ -46,11 +46,8 @@ Matching alignment gives +2 luck, the opposite gives a permanent −1, and other
 
 ## Upgrading
 
-Harrowing’s ID changed from `pTsH9Rows` to `pT20Harrow`. Hero Lab does not connect an entry saved under the old ID with the new one, so copy the reading by hand. The transfer build keeps the old IDs and can open readings saved by older versions.
-
-1. Keep the original portfolio intact and work on a copy.
-2. Install the transfer build with `bun run install --rule examples/transfer-harrowing.ts`. It replaces the same file pair. Reload Pathfinder, open the copy and write down the counts and spent uses shown in the wrench.
-3. Remove the old Harrowing entry and save the copy.
-4. Install the regular build with `bun run install --rule rules/harrowing.ts`, reload Pathfinder and open the copy. Add **Harrowing**, check **Edit effects** in the wrench and enter the counts. Then uncheck **Edit effects** and spend each use that was already spent.
-
-The earlier nine-row encoding in Duration has a separate automatic conversion in the transfer build, tested in simulation only.
+Hero Lab treats the old `pTsH9Rows` and current `pT20Harrow` as separate entries.
+If you still use the old ID, open a copy of the portfolio with the old
+version installed. Record the counts and spent uses, remove the old
+entry and save the copy. After upgrading, [enter the reading by hand](#enter-a-paper-reading)
+and spend the recorded uses again.

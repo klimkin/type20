@@ -9,7 +9,6 @@ import { spellReference } from "./scripts";
 import { instances } from "./instances";
 import { ownerEntity } from "./owner-form";
 import { poolForm } from "./pool-form";
-import { transfer } from "./tracker-transfer";
 
 export function poolStructure(plan: Plan) {
   return structureFile(plan.source.name, [ownerEntity(poolPlan(plan).prefix)]);
@@ -20,7 +19,6 @@ export function poolEntries(plan: Plan): DataEntry[] {
   const { n, consumables, entity, abilityId, source: { name } } = model;
   const reference = spellReference(plan);
   const { init, groupDraw, prepare, abilities, apply, display } = poolScripts(model);
-  const legacy = transfer(model);
   const help = [
     model.poolView === "effects" ? model.tracking?.instructions ?? "Open the wrench to review or edit effects." : `Edit the ${n} grants with the wrench.`,
     model.size && (model.policy.cost === 1 && !model.policy.prepaid ? "On In-Play activate for a roll, then uncheck to spend one." : model.instructions),
@@ -40,12 +38,12 @@ export function poolEntries(plan: Plan): DataEntry[] {
       ...(adjustmentTag(plan.placement) === "AdjSpell" ? [["tag", { group: "OthAdjCat", tag: "Spell" }] as const] : []),
       ...(model.size ? instances(abilityId, consumables.map(p => ({ label: p.label, value: p.slot + 1 }))) : []),
       ...compilePrograms([
-        ...legacy.scripts,scheduled("PreLevel",9900,init,1),scheduled("PreLevel",9901,groupDraw,2),
+        scheduled("PreLevel",9900,init,1),scheduled("PreLevel",9901,groupDraw,2),
         scheduled("PreLevel",9902,prepare,3),scheduled("PreLevel",10001,apply,4),
         ...(reference.length ? [on({ phase: "PreLevel",priority: 11000 },reference,{ index: 5,leadingNewline: true })] : []),scheduled("Render",150000,display,6),
       ]),
-      ["child", { entity }, ...legacy.children],
+      ["child", { entity }],
     ],
-    ...abilities, ...legacy.things, ...poolForm(model),
+    ...abilities, ...poolForm(model),
   ];
 }

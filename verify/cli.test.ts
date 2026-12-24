@@ -8,7 +8,6 @@ import { checks, draw, effectPools, luck, penalty, spellAdjustment } from "type2
 import { build } from "../src/cli";
 import training from "../examples/training";
 import harrowing from "../rules/harrowing";
-import transfer from "../examples/transfer-harrowing";
 import beasts from "../rules/beast-shape";
 import { checkProbe } from "../test/simulation/probe";
 import { checkRows } from "../test/simulation/rows";
@@ -64,7 +63,6 @@ test("Harrowing has one picker entry, one parameterized ability and no storage p
   expect(xml.match(/<assignval field="abValue2"/g)).toHaveLength(12);
   expect(xml).not.toMatch(/T20HaEdit|T20HaC\d\d|gizmo\.child/);
   expect(xml).toContain('<child entity="T20HaEnt"/>');
-  expect(compile(transfer).match(/<thing [^>]*compset="InPlay"/g)).toHaveLength(20);
 });
 
 test("the default build replaces the old Beast Shape sample in place", async () => {
@@ -99,7 +97,6 @@ beforeAll(async () => {
   });
   await Bun.write(file("Type20-repeat.user"),compile(repeat));
   await Bun.write(file("Type20-repeat.aug"),compile(companion(repeat)!));
-  await Bun.write(file("Type20-transfer.user"), compile(transfer));
   await Bun.write(file("Type20-drill.user"), compile(drill));
   await Bun.write(file("Type20-drill.aug"), compile(companion(drill)!));
   await Bun.write(file("Type20-rows.user"), compile([training, { ...gift, placement: "conferred" }]));
@@ -121,8 +118,7 @@ beforeAll(async () => {
 test("probe timing, selection and reload", () => checkProbe(output("Type20-Check-DSL.user")));
 test("legacy rows across 648 readings, history and independent adjustments", () =>
   checkRows(file("Type20-legacy.user"), file("Type20-rows.user")), 30000);
-test("pooled Harrowing across 648 readings and legacy migration", () =>
-  checkHarrowing(harrowingPath, file("Type20-transfer.user")), 30000);
+test("pooled Harrowing across 648 readings and reloads", () => checkHarrowing(harrowingPath), 30000);
 test("spending, expiry, pause, restoration and reroll", () => checkSpending(harrowingPath));
 test("manual readings, invalidated uses and personal notes", () => checkEditing(harrowingPath));
 test("fixed and repeated training effects", () => checkTraining(file("Type20-drill"), file("Type20-repeat")));

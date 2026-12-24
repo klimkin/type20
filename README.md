@@ -94,7 +94,7 @@ To use a different existing Pathfinder data directory, pass its path as an argum
 
 ## Try Harrowing
 
-For existing readings, [transfer saved counts](docs/harrowing.md#upgrading) before installing the regular build.
+If you used the old Harrowing ID, [record the counts and spent uses](docs/harrowing.md#upgrading) before upgrading.
 
 Install both files with `bun run install`, reload Pathfinder and choose the hero's alignment. Add **Harrowing** under **Adjust → Spell Adjustments**. Check the draw or enter a paper reading in the wrench. Adjust shows remaining uses across the reading, and each In-Play row shows its own remaining and total uses. On **In-Play → Activated Abilities**, check one bonus before a roll and uncheck it afterward to spend a use. See the [full instructions](docs/harrowing.md). The original spell stays unchanged.
 

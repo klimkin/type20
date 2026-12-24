@@ -61,8 +61,6 @@ has no uses the script removes its activation tags. These are separate gates.
 The parent uses pAdjust for the editor, abUserVal for the next selection
 and pMode for a reroll request. Notes belongs to the rule. Duration and
 Source remain user-editable. Changing the pool order requires a migration.
-Use `transferLegacyPools(rule)` only in an intermediate build that needs
-the former child pick IDs to copy saved values.
 
 ## 6. Harrowing in Classic
 
@@ -72,7 +70,7 @@ Miscellaneous section had no counters or Edit effects entry after reload.
 Other Adjustments decreased from 406 to 387 on the test installation.
 Existing individual spell adjustments for the six suits are independent.
 
-The Test portfolio transferred with eight of nine uses and Will +1 spent.
+The Test portfolio had eight of nine uses left with Will +1 spent.
 Fortitude +1 raised the save from +4 to +5. Selecting +2 at the same time
 did not change the save. Unchecking +1 restored +4 and left one of two
 uses. Saving and reloading showed seven of nine uses without further

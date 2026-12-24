@@ -1,29 +1,13 @@
 import assert from "node:assert/strict";
-import { cards, data, firstNine, penalties, readings, saved, zero } from "./reading";
+import { cards, firstNine, penalties, readings, saved, zero } from "./reading";
 import { pools } from "./pools";
-import { script } from "./script";
-import type { Fields } from "./expressions";
 
 const attack = [1,0,0,0,0,0], penalty = [-1,0,0,0,0,0];
 
-export function checkHarrowing(path: string, transferPath: string) {
+export function checkHarrowing(path: string) {
   const { fresh,run,cells,press } = pools(path);
   assert.equal(cells.length,18);
-  const old = fresh("5 days");
-  assert.equal(old.actions.length,12);
-  const bridge = [...data(transferPath).walk()].find(e => e.tag === "eval" && e.attributes.priority === "9899")!;
-  const migrate = script(bridge.text,"PreLevel");
-  const children: Record<string,Fields> = { TsHEdit: {pDuration:"R".repeat(12)+"000000001000"} };
-  [..."200100210110100000"].forEach((n,i) => {
-    children[`TsHC${Math.floor(i/3)}${i%3}`] = { pAdjust:Number(n),pSource:"LG" };
-  });
-  migrate(old.root,{loading:true,children});
-  assert.equal(old.root.abUserVal,1);
-  assert.equal(old.root.pDuration,"5 days");
-  assert.deepEqual(run(old,{loading:true}),[zero,zero]);
-  assert.equal(old.root.livename,"Harrowing (8/9)");
-  assert.match(old.labels.row12!,/0 \/ 1$/);
-  migrate(old.root,{loading:true});
+  assert.equal(fresh().actions.length,12);
 
   let tested = 0;
   for (const {alignment,opposite,draw,counts,penalty} of readings()) {
