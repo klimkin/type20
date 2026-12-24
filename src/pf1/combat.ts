@@ -140,12 +140,15 @@ export function casterWeapon(id: string,weapon: string,maneuvers: readonly strin
   const attribute = selection("pChosen"), source = selection("pChosen2");
   const useWeapon = concentrate(child(weapon));
   const level = local("cl"), modifier = local("modifier");
+  // Hero Lab counts the comma in minimum() as a macro argument separator.
+  const projectiles = local("projectile");
   const programs = [
     on("combat",[
       inactive,declare(level),set(level,adjustment),
       when(present(attribute.selected),[collectTags(attribute.chosen,"RanAttOver"),collectTags(attribute.chosen,"CMBOver")]),
       useWeapon,giveTags(focus,"RanAttOver"),set(numberField("wSizeMod",focus),0),
-      extraDamage(focus,format(" x ",maxProjectiles === undefined ? level : limit("minimum",level,maxProjectiles)),""),
+      ...(maxProjectiles === undefined ? [] : [declare(projectiles),set(projectiles,limit("minimum",level,maxProjectiles))]),
+      extraDamage(focus,format(" x ",maxProjectiles === undefined ? level : projectiles),""),
       ...maneuvers.map(m => assignTag(child(m),"DescInfo",id)),
       declare(modifier),set(modifier,calculate(level)),
       forEachPick("ManType",[
