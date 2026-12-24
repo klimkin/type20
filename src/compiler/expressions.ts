@@ -11,6 +11,7 @@ export class Scope {
   constructor(readonly script: ScriptKind = "eval") {}
   private customFields = new Map<string,string>();
   private variables = new Map<Local<number | string>, string>();
+  private referenced = new Set<Local<number | string>>();
   private names = new Set<string>();
   private parameters = new Map<string,string>();
   private pending?: string[] | undefined;
@@ -54,7 +55,12 @@ export class Scope {
   lookup(v: Local<number | string>) {
     const name = this.variables.get(v);
     if (!name) throw Error("Undeclared variable: " + v.hint);
+    this.referenced.add(v);
     return name;
+  }
+  needsDeclaration(v: Local<number | string>) {
+    // A later statement can still reference a local declared inside a branch.
+    return this.pending !== undefined || this.referenced.has(v);
   }
   parameter(name: string, kind: string) {
     const id = key(name).toLowerCase();
@@ -103,12 +109,18 @@ function operation<T>(op: string, rank: number, args: readonly (Text | Numeric)[
   if (args.length === 1) return expr<T>(s => read(args[0]!,s),typeof args[0] === "object" ? args[0].precedence : 100);
   return expr<T>(s => args.map((v,i) => read(v,s,rank + (i > 0 && op !== " & " ? 1 : 0))).join(op),rank);
 }
-export const sum = (...args: Numeric[]) => args.length ? operation<number>(" + ",30,args) : 0;
-export const subtract = (a: Numeric, ...rest: Numeric[]) => operation<number>(" - ",30,[a,...rest]);
-export const multiply = (...args: Numeric[]) => operation<number>(" * ",40,args);
+// Drop only literal identities. Even an expression multiplied by zero
+// may consume a draw or emit statements when it is evaluated.
+export const sum = (...args: Numeric[]) => args.length ? operation<number>(" + ",30,withoutIdentity(args,0)) : 0;
+export const subtract = (a: Numeric, ...rest: Numeric[]) => operation<number>(" - ",30,[a,...rest.filter(n => n !== 0)]);
+export const multiply = (...args: Numeric[]) => operation<number>(" * ",40,withoutIdentity(args,1));
+function withoutIdentity(args: Numeric[],identity: number) {
+  const values = args.filter(value => value !== identity);
+  return values.length || !args.length ? values : [identity];
+}
 export const divide = (a: Numeric,b: Numeric) => {
   if (b === 0) throw Error("Division by zero");
-  return operation<number>(" / ",40,[a,b]);
+  return operation<number>(" / ",40,b === 1 ? [a] : [a,b]);
 };
 export const floor = (a: Numeric) => expr<number>(s => `round(${read(a,s)},0,-1)`);
 export function format(...args: (Text | Numeric)[]) {

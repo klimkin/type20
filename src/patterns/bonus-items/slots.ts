@@ -49,7 +49,7 @@ export function itemProcedures(ids: ItemProcedures,items: readonly Slot[],count:
       })),
     ],"label"),
     name: p.procedure(ids.name,{},() => [
-      p.declare(p.local("slot","string")),p.set(p.state.name,"Item of "),
+      p.set(p.state.name,"Item of "),
       p.cases(items.map(({ slot,noun }) => [p.present(occupies(slot)),[
         p.set(p.state.name,noun+" of "),...(slot === "ring" ? ring : []),
       ]]),[],true),

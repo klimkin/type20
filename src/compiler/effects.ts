@@ -5,15 +5,21 @@ import {
 } from "./expressions";
 
 const emit = Symbol();
-export type Effect = { readonly [emit]: (scope: Scope) => string };
+export type Effect = { readonly [emit]: (scope: Scope) => string; readonly declares?: Local<number|string> };
 export type Effects = readonly Effect[];
 export function effect(fn: (scope: Scope) => string): Effect { return { [emit]: fn }; }
 export function renderEffects(body: Effects, scope = new Scope()): string {
-  return body.map(action => scope.statement(() => action[emit](scope))).filter(Boolean).join("\n");
+  const lines = body.map(action => scope.statement(() => action[emit](scope)));
+  return lines.filter((line,i) => {
+    const local = body[i]!.declares;
+    return line && (!local || scope.needsDeclaration(local));
+  }).join("\n");
 }
 export const sequence = (body: Effects) => effect(s => renderEffects(body,s));
 const indent = (code: string) => "  "+code.replaceAll("\n","\n  ");
-export const declare = (v: Local<number|string>) => effect(s => `var ${s.allocate(v)} as ${v.kind}`);
+export const declare = (v: Local<number|string>): Effect => ({
+  declares: v, [emit]: s => `var ${s.allocate(v)} as ${v.kind}`,
+});
 export const set = <T extends number|string>(dest: Field<T>, value: NoInfer<T> | Expr<NoInfer<T>>) =>
   effect(s => destination(dest,s)+" = "+read(value,s));
 export const decrease = (dest: Field<number>,value: Numeric) => effect(s => destination(dest,s)+" -= "+read(value,s));

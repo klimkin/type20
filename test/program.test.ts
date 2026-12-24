@@ -89,6 +89,37 @@ test("selection checks skip indexes reserved by explicit validations", () => {
   expect(rules.map(([tag,attrs]) => tag === "evalrule" ? attrs.index ?? 1 : undefined)).toEqual([1,3,2]);
 });
 
+test("local elimination respects bindings, nested uses and procedure parameters", () => {
+  const unused = p.local("score"), used = p.local("score"), written = p.local("saved");
+  const xml = generate(p.on("level",[
+    p.declare(unused),p.declare(used),p.declare(written),
+    p.when(p.present(p.state.index),[p.set(written,used)]),
+  ]));
+  expect(xml).not.toContain("var score as number");
+  expect(xml).toContain("var score2 as number");
+  expect(xml).toContain("var saved as number");
+  expect(xml).toContain("saved = score2");
+  expect(() => generate(p.on("level",[p.declare(unused),p.declare(unused)]))).toThrow("Repeated declaration");
+  const proc = p.procedure("reserve",{ shared: "number" },() => [p.stop]);
+  const doc = compile(catalog({name:"Reserve",procedures:[proc.definition],records:[
+    feat({ ...fixture, programs:[p.on("level",[proc.invoke()])] }),
+  ]}));
+  expect(doc.match(/var shared as number/g)).toHaveLength(2);
+});
+
+test("numeric identities preserve precedence and never erase dynamic operands", () => {
+  const value = p.state.index;
+  const xml = generate(p.on("level",[
+    p.set(p.state.cost,p.multiply(3,p.sum(0,value,2,0),1)),
+    p.set(p.state.weight,p.subtract(10,p.divide(p.sum(value,2),1),0)),
+    p.set(p.state.value(),p.multiply(0,p.select(p.present(value),1,2))),
+  ]));
+  expect(xml).toContain("field[gCost].value = 3 * (field[usrIndex].value + 2)");
+  expect(xml).toContain("field[gWeight].value = 10 - (field[usrIndex].value + 2)");
+  expect(xml).toContain("field[abValue].value = 0 * result");
+  expect(() => generate(p.on("level",[p.set(value,p.multiply(0,p.local("missing")))]))).toThrow("Undeclared");
+});
+
 test("procedure inputs and outputs share one declaration per script and scratch variables stay distinct", () => {
   const rate = p.procedure("rate",{ units: "number",price: "number",title: "string" },({ units,price,title }) => {
     const raw = p.local("units");

@@ -50,7 +50,7 @@ test("the saved P1 reading and editor retain their layout and bindings", () => {
   const manual = { ...original,endWhen: "manual" as const,source: { ...harrowing.source,
     help: harrowing.source.help!.replace("Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on.",
       "Penalties stack until you switch Harrowing off. Spending the last bonus leaves them in place.") } };
-  expect(digest(compile(manual))).toBe("e9fdde6f27e9e78124c71d233ae9f7fda8c1771ffb7e9690f551317833d2d702");
+  expect(digest(compile(manual))).toBe("d4302f3592a5110ac7bac10f25b795a16adfdf124e7a1af083a19fe6d5959627");
   expect(compile(harrowing)).toContain('text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
   expect(digest(compile(companion(original)!))).toBe("595b0384b838bb0465d9180bac3a4b74eabcb1685554a3a8deb7b496005bc923");
 });

@@ -43,6 +43,8 @@ The tests compile real DSL rules and execute their emitted scripts with the [Typ
 | --- | --- |
 | [Packed counters](../verify/primitives.test.ts) | Vary slot, neighbors, value and radix. Read back the new digit and preserve the version, flag and every other digit. |
 | [Sampling](../verify/primitives.test.ts) | Replay the same random choices against an array of indexes. Remove drawn indexes only for draws without replacement. Include full decks and draws longer than a deck with replacement. |
+| [Compiler optimizations](../verify/primitives.test.ts) | Compare field updates with the original arithmetic and compare full draws with the old pool loop for every size from 1 through 79. |
+| [Collection searches](../test/simulation/trackers.ts) | Compare Wild Watch with a full scan, including the trace, random bounds and resulting reading. Count visits independently. |
 | [Compilation](../verify/primitives.test.ts) | Compile a generated pooled rule or bundle twice. Compare both the data and companion documents byte for byte. |
 | [Keen](../verify/adjustments.test.ts) | Only the selected weapon gains `Helper.Keen`. Applying it twice leaves the same state. Disabled or unselected adjustments do nothing. |
 | [Damage types](../verify/adjustments.test.ts) | Adding slashing preserves existing types. Replacing leaves only slashing. Preserve other tags, fields and weapons in both cases. |

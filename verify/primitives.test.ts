@@ -17,6 +17,34 @@ function evaluation(body: p.Effects) {
   return script(emitted(body));
 }
 
+const previousPenalty = script(`
+  doneif (field[pIsOn].value = 0)
+  var unused as string
+  var amount as number
+  amount = field[pAdjust].value + 0
+  if (amount > 0) then
+    field[abValue].value -= amount * 1
+  endif
+  field[abValue2].value = (field[abValue].value - 0) / 1
+`);
+const amount = p.local("amount");
+const optimizedPenalty = evaluation([
+  p.declare(p.local("unused","string")),p.declare(amount),
+  p.set(amount,p.sum(p.state.adjustment,0)),
+  p.when(p.gt(amount,0),[p.decrease(p.state.value(),p.multiply(amount,1))]),
+  p.set(p.state.value(2),p.divide(p.subtract(p.state.value(),0),1)),
+]);
+
+property("pruning locals and identity operations preserves conditional field updates",fc.record({
+  pIsOn:fc.integer({min:0,max:1}),pAdjust:fc.integer({min:-100,max:100}),
+  abValue:fc.integer({min:-100,max:100}),abValue2:fc.integer({min:-100,max:100}),
+}),fields => {
+  const before = {...fields}, after = {...fields};
+  previousPenalty(before);
+  optimizedPenalty(after);
+  assert.deepEqual(after,before);
+});
+
 const counter = fc.constantFrom(10,16,36).chain(radix => {
   const digit = fc.integer({min:0,max:radix-1});
   return fc.record({
