@@ -273,6 +273,10 @@ An effect that changes Strength using the final Charisma modifier would have to
 run after scores are calculated and before the same calculation. Type20 rejects
 that combination and identifies the record, input and conflicting stages.
 
+Natural armor can use an ability modifier because Hero Lab finishes ability
+scores before it collects armor. Skill ranks become available too late for
+natural armor, so Type20 rejects that combination.
+
 Within a rule, later changes to the same field wait for earlier changes. For
 example, a cap on Stealth runs after a Charisma bonus even if the cap is a
 constant. A selection or loop may affect any matching pick, so the compiler

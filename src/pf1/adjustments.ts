@@ -20,7 +20,7 @@ export const flankingBonus = fixed("condition", "pstFlankin", "abValue2", "condi
 export const armorClassBonus = fixed("armorClass", "ArmorClass", "Bonus", "checks");
 
 export const dodgeBonus = fixed("armorClass", "ArmorClass", "tACDodge", "checks");
-export const naturalArmorBonus = fixed("armor", "mNatural", "Bonus", "checks");
+export const naturalArmorBonus = fixed("armor", "mNatural", "Bonus", "naturalArmor");
 export const speedBonus = fixed("speed", "Speed", "Bonus", "checks");
 
 const maneuvers = {

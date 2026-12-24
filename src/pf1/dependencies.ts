@@ -3,6 +3,7 @@ import { timing } from "./timing";
 
 // Pathfinder timing.xml: class BAB is finalized at PostLevel 7500,
 // attributes in Attributes and external skill ranks at PostAttr 11000.
+// Attributes finish at Attributes/100002. BaseArmor adds arBonus at PostAttr 5000.
 // Specific weapons inherit damage at PostAttr 15000 and attacks at 21000.
 export type Read = { step: Step; source: string } | undefined;
 const phases = ["First", "PreLevel", "PostLevel", "PreAttr", "PostAttr", "Final", "Render"];
@@ -24,17 +25,17 @@ export function reads(value: Amount | Label | Predicate, order?: WriteOrder): Re
         case "levelcount": case "totallevelcount": case "BAB":
           return { step: "afterLevels", source: value.name };
         case "attrmod": case "attrbonus1": case "attrvalue":
-          return { step: "abilityValue", source: value.name };
+          return { step: "scoresReady", source: value.name };
         case "skillranks": return { step: "afterAttributes", source: value.name };
       }
       return;
     }
     case "sourceLevel": return { step: "afterLevels", source: "sourceClassLevel" };
     case "stat":
-      if (value.step === "attributeBonus") return { step: "abilityValue", source: "abilityScore" };
+      if (value.step === "attributeBonus") return { step: "scoresReady", source: "abilityScore" };
       if (value.step === "presentation" || value.step === "actorSummary")
         return { step: value.step, source: value.field };
-      if (value.field === "aModBonus") return { step: "abilityValue", source: value.field };
+      if (value.field === "aModBonus") return { step: "scoresReady", source: value.field };
       return order?.prior(value);
     case "indexed": return latest(read(value.stat), read(value.index));
     case "plus": case "minus": case "times": case "minimum": case "maximum": case "compare":
@@ -47,10 +48,14 @@ export function reads(value: Amount | Label | Predicate, order?: WriteOrder): Re
 }
 
 export function schedule(step: Step, input: Read, id: string): Step {
-  if (!input || !later(input.step, step)) return step;
+  // Keep actions at the same phase and priority in the same script.
+  if (!input || !later(input.step, step)) return step === "naturalArmor" ? "checks" : step;
   switch (step) {
     case "checks": case "damage": case "weaponAttack":
       if (!later(input.step, "afterAttributes")) return input.step;
+      break;
+    case "naturalArmor":
+      if (!later(input.step, "scoresReady")) return input.step;
       break;
     case "conditionBonus": case "attributeBonus":
       if (!later(input.step, "afterLevels")) return input.step;

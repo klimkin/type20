@@ -3,7 +3,7 @@ import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
-  maximum, morale, pickOf, plus, records, skillBonus, weaponBonus, when, type Action,
+  maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, records, skillBonus, weaponBonus, when, type Action,
 } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 
@@ -76,4 +76,19 @@ test("a guard reading a delayed field also delays the effect it controls", () =>
   const script = rule.one("eval").text;
   expect(rule.one("eval").attr("phase")).toBe("PostAttr");
   expect(script).toMatch(/#attrmod\[aCHA\][^]*if \([^]*hero\.child\[Attack\][^]*hero\.child\[svWill\]/);
+});
+
+test("natural armor waits for modifiers but runs before armor is collected", () => {
+  const rule = evaluations(
+    add(naturalArmorBonus, 1),
+    add(naturalArmorBonus, floorDivide(characterLevel, 4)),
+    add(naturalArmorBonus, abilityModifier("CON")),
+  );
+  expect(rule.one("eval", { phase: "PreLevel" }).text).toContain("hero.child[mNatural]");
+  expect(rule.one("eval", { phase: "PostLevel" }).text).toContain("#totallevelcount[]");
+  const armor = rule.one("eval", { phase: "PostAttr" });
+  expect(Number(armor.attr("priority"))).toBeLessThan(5000);
+  expect(armor.text).toContain("#attrmod[aCON]");
+  expect(() => evaluations(add(naturalArmorBonus, skillRanks(records.stealth))))
+    .toThrow(/pTiming.*naturalArmor.*skillranks/);
 });
