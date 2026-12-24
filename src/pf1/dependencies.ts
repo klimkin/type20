@@ -25,6 +25,7 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
         case "levelcount": case "totallevelcount": case "BAB":
           return { step: "afterLevels", source: value.name };
         case "attrmod": case "attrbonus1": case "attrvalue":
+          if (value.id) onRead?.(scoreAccess(value.id));
           return { step: "scoresReady", source: value.name };
         case "skillranks": return { step: "afterAttributes", source: value.name };
       }
@@ -32,10 +33,12 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
     }
     case "sourceLevel": return { step: "afterLevels", source: "sourceClassLevel" };
     case "stat":
-      if (value.step === "attributeBonus") return { step: "scoresReady", source: "abilityScore" };
+      if (value.step === "attributeBonus" || value.field === "aModBonus") {
+        if (value.target.kind === "fixed") onRead?.(scoreAccess(value.target.id));
+        return { step: "scoresReady", source: value.step === "attributeBonus" ? "abilityScore" : value.field };
+      }
       if (value.step === "presentation" || value.step === "actorSummary")
         return { step: value.step, source: value.field };
-      if (value.field === "aModBonus") return { step: "scoresReady", source: value.field };
       return onRead?.(fieldAccess(value));
     case "matches":
       return onRead?.(tagAccess(value.target, value.filter.group, value.filter.tag));
@@ -86,15 +89,23 @@ function fieldAccess({ target, field }: Pick<Stat, "target" | "field">): Access 
   return pickAccess(target, field);
 }
 
+// Hero Lab includes every bonus type in the final score and modifier.
+function scoreAccess(id: string): Access {
+  return { group: "attribute." + id };
+}
+
 function tagAccess(target: PickRef, group: string, tag?: string | Amount): Access {
   const access = pickAccess(target, "tag." + group);
   return typeof tag === "string" && tag !== "?" ? { ...access, tag } : access;
 }
 
 function writeTarget(action: Action): Access | undefined {
-  if ("stat" in action) return fieldAccess(action.stat);
+  const stat = "stat" in action ? action.stat : action.kind === "bonus" ? action : undefined;
+  if (stat) {
+    if (stat.step === "attributeBonus" && stat.target.kind === "fixed") return scoreAccess(stat.target.id);
+    return fieldAccess(stat);
+  }
   switch (action.kind) {
-    case "bonus": return fieldAccess(action);
     case "skillBonus": return pickAccess({ kind: "fixed", type: "skill", id: action.id }, "Bonus");
     case "mark": case "unmark": return tagAccess(action.target, action.group, action.tag);
   }

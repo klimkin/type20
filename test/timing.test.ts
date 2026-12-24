@@ -144,6 +144,16 @@ test("damage and ability bonuses keep their order when they share a priority", (
   expect(script).toMatch(/aDEX[^]*tDamBonus[^]*tDamBonus\]\.value \+= 2[^]*aSTR[^]*tDamBonus/);
 });
 
+test("a final score or modifier cannot read past a later change to that ability", () => {
+  const strength = abilityScore("STR");
+  for (const value of [strength, abilityModifier("STR"), abilityModifier("STR", { minimum: 1 })]) {
+    const use = add(checks.attack, value);
+    expect(() => evaluations(use, add(strength, 2))).toThrow(/pTiming.*earlier read.*aSTR/);
+    expect(() => evaluations(use, add(strength, morale(2)))).toThrow(/pTiming.*earlier read.*aSTR/);
+    expect(() => evaluations(add(strength, 2), use, add(abilityScore("DEX"), 1))).not.toThrow();
+  }
+});
+
 const slashing = { type: "weapon", group: "wType", tag: "S" } as const;
 const isKeen = { type: "weapon", group: "Helper", tag: "Keen" } as const;
 

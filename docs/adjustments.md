@@ -272,6 +272,9 @@ For example, `add(checks.attack, abilityModifier("CHA"))` can wait for Charisma.
 An effect that changes Strength using the final Charisma modifier would have to
 run after scores are calculated and before the same calculation. Type20 rejects
 that combination and identifies the record, input and conflicting stages.
+Apply bonuses to an ability before using its score or modifier in the same
+rule. Hero Lab exposes the final value, so a later change would also affect
+the earlier calculation.
 
 Natural armor can use an ability modifier because Hero Lab finishes ability
 scores before it collects armor. Skill ranks become available too late for
