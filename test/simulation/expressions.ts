@@ -8,12 +8,13 @@ export type Hero = {
   penalties: Record<string, number>;
   bonuses: Record<string, Record<string, number>>;
   weapons: PickState[];
+  equipment: PickState[];
   abilities: Record<string, Fields>;
   armor: PickState[];
   casters: PickState[];
 };
 export function hero(): Hero {
-  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], abilities: {}, armor: [], casters: [] };
+  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], abilities: {}, armor: [], casters: [] };
 }
 export type Options = {
   parent?: Fields;

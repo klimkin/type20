@@ -1,5 +1,5 @@
 import {
-  add as increase, equal, grant, plus, when, where,
+  add as increase, equal, plus, when, where,
   type Action, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
@@ -8,10 +8,7 @@ import { components, records } from "./components";
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
 export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
 export const knowledge = { type: "skill", group: "Helper", tag: "SkCatKnow" } as const;
-export const senses = {
-  lowLight: grant(records.lowLight),
-  scent: grant(records.scent),
-};
+export { senses, energyResistance } from "./senses";
 
 function fixed(type: string, id: string, field: string, step: Stat["step"]): Stat {
   return { kind: "stat", target: { kind: "fixed", type, id }, field, step };

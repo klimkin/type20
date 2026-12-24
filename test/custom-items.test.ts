@@ -56,7 +56,7 @@ test("a skill amulet can use the public purchase primitives without the bonus it
   expect(tracked.fields?.trkMax).toBe(3);
   const item: CatalogRecord = customMagicItem({
     identity,editor,fields: { gCost: 500 },tags: [tag("Helper","NoIncr")],
-    uses: { count: 2, per: "day" }, grants: [senses.scent],
+    uses: { count: 2, per: "day" }, grants: [senses.tremorsense(30)],
     programs: [
       bindItemSlot(),
       p.on("level",[whileEquipped([
@@ -72,7 +72,7 @@ test("a skill amulet can use the public purchase primitives without the bonus it
   expect(xml).toContain('compset="Wondrous" xactspecial="2"');
   expect(xml).toContain('field="gCost" value="500"');
   expect(xml).toContain('field="trkMax" value="2"');
-  expect(xml).toContain('<bootstrap thing="xScent">');
+  expect(xml).toContain('<bootstrap thing="xTremorsen">');
   expect(xml).toContain('group="Helper" tag="CustomItem"');
   expect(xml).toContain('group="Helper" tag="NoIncr"');
   expect(xml).toContain('field="usrChosen4" component="ItemSlot" defthing="isEqpNeck"');

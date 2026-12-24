@@ -11,6 +11,8 @@ function collection(line: string): (f: Frame) => Iterable<PickState> {
       }
     };
   if (line === "foreach pick in hero from BaseWep") return f => f.hero.weapons;
+  const equipment = /^foreach pick in hero from BaseEquip where "thingid\.(\w+)"$/.exec(line);
+  if (equipment) return f => f.hero.equipment.filter(item => item.fields.id === equipment[1]);
   if (line === "foreach pick in hero from Spellcast") return f => f.hero.casters;
   if (line === "foreach pick in hero from BaseAttr")
     return () => ["aSTR","aDEX","aCON","aINT","aWIS","aCHA"].map(id => ({ fields: { id }, tags: [] }));
@@ -46,6 +48,8 @@ function statement(line: string): Statement {
     return f => { f.self.info = "SpInfo." + required(f.locals.sref,line); };
   if (/^perform delete\[(?:Helper\.(?:AdjSpell|AdjConfer|ShowSpec)|User\.Activation)\]$/.test(line))
     return f => { f.self.shown = 0; };
+  const description = /^perform delete\[(DescInfo\.\w+)\]$/.exec(line);
+  if (description) return f => { f.tags = f.tags.filter(tag => tag !== description[1]); };
   const tag = /^perform (hero|eachpick|field\[pChosen\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
   if (tag) {
     const [,target,op,id] = tag;
@@ -59,16 +63,16 @@ function statement(line: string): Statement {
       }
     };
   }
-  const note = /^#situational\[(?:each|hero\.childfound\[(\w+)\]), (\w+), field\[thingname\]\.text\]$/.exec(line);
+  const note = /^#situational\[(?:each|hero\.childfound\[(\w+)\]), ([^,]+), field\[(thingname|name)\]\.text\]$/.exec(line);
   if (note) {
     const text = expression(note[2]!);
     return f => {
       const target = note[1] ?? String(required(f.item?.fields.id,line));
-      f.notes?.push({ target, text: String(text(f)), source: String(f.self.thingname) });
+      f.notes?.push({ target, text: String(text(f)), source: String(required(f.self[note[3]!],line)) });
     };
   }
   // A comma in the value would give Hero Lab an extra macro argument.
-  const bonus = /^#applybonus\[(BonLuck|BonMorale),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),([^,]+)\]$/.exec(line);
+  const bonus = /^#applybonus\[(BonLuck|BonMorale|BonEnhance),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),([^,]+)\]$/.exec(line);
   if (bonus) {
     const value = expression(bonus[3]!);
     return f => {

@@ -6,17 +6,38 @@ bun run build:catalogs
 
 | Generated file | Contents |
 | --- | --- |
+| `output/Type20-Gear.user` | Ghost cape, a Strength belt, furs and a cold weather outfit |
 
 ## Install or upgrade
 
 ## Equipment and daily uses
 
-Feats, class and racial abilities, wondrous items, custom magic items and
+Build [Gear](../examples/gear.ts) alone with `bun src/cli.ts examples/gear.ts`.
+It replaces two stock clothing records. Loading it alongside `HR fix (furs).user`
+would install competing replacements. The cape has its own ID, so loading
+`ravenloft.user` as well would give you two capes.
+
+The cape preserves the original head slot, caster level and separate spell
+references for casting and display. The original usage setting means once per
+ally per day. The example follows the description and grants one use per day.
+
+Feats, class and racial abilities, wondrous items, custom magic items, gear and
 item properties accept `uses`, `grants`, `toggle` and `effects`. Use
 `uses: { count: 2, per: "day" }` for a fixed limit or supply an expression for
 the count. The tracker records uses separately from the activation checkbox.
 For a spell on equipment, supply a fixed daily count and put
 `itemSpell(spell)` in `grants`. An optional second spell supplies the tooltip.
+
+Use `senses.lowLight`, `senses.scent`, `senses.darkvision(60)`,
+`senses.blindsense(30)`, `senses.tremorsense(30)` and
+`energyResistance("cold", 5)` as grants. Ordinary grants on gear and wondrous
+items require the item to be worn.
+
+`gear` supports weight, cost, clothing, merged stacks and situational protection.
+The outfit adds a +5 note to Fortitude against cold weather. The furs contribute
++2 to the first matching worn outfit or show their own note when worn alone.
+Use `supplements` with a matching protection item. Protection uses the same
+tracker as daily uses, so a record cannot declare both.
 
 ## Author a record
 

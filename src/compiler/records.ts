@@ -20,7 +20,7 @@ type Grant = {
 };
 export type CatalogRecord = {
   identity: Identity; component: string;
-  uniqueness?: "unique" | "useronce"; transaction?: number;
+  uniqueness?: "unique" | "useronce"; stacking?: "merge"; transaction?: number;
   fields?: Fields; tables?: Record<string, Record<number, number>>;
   tags?: readonly Tag[]; grants?: readonly Grant[]; programs?: readonly Program[];
   editor?: Form;
@@ -58,6 +58,7 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
     ...(description !== undefined && { description }), ...(summary !== undefined && { summary }),
     ...(replaces !== undefined && { replaces: key(replaces) }),
     ...(r.uniqueness && { uniqueness: r.uniqueness }),
+    ...(r.stacking && { stacking: r.stacking }),
     ...(r.transaction !== undefined && { xactspecial: r.transaction }) },
     ...fields(r.fields).map(f => ["fieldval", f] as const),
     ...Object.entries(r.tables ?? {}).flatMap(([field, entries]) => Object.entries(entries).map(([index,value]) =>

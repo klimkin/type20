@@ -5,22 +5,21 @@ import {
 import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
 import { formAttacks, grantNaturalAttack } from "./natural-attacks";
+import { energy, energyResistance, rangedSenses } from "./senses";
 import { movement } from "./race";
 import { components, records } from "./components";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
 
-const ranges = { darkvision: "raDarkVis", blindsense: "rBlindsen", tremorsense: "xTremorsen", jet: "raJet" };
 const native = { grab: records.grab.id, trip: "raTrip", pounce: records.pounce.id, ferocity: "raFerocity", web: "raWeb" };
-export const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", sonic: "Soni" };
 
 export type CreatureForm = Readonly<{
   id: string; name: string; help?: string; size: Size;
   speed: number; reach?: number; polymorph?: boolean;
   movement?: Partial<Record<keyof typeof movement, number>>;
   maneuver?: Maneuver;
-  ranges?: Partial<Record<keyof typeof ranges, number>>;
-  senses?: readonly (keyof typeof senses)[];
+  ranges?: Partial<Record<keyof typeof rangedSenses, number>>;
+  senses?: readonly ("lowLight" | "scent")[];
   attacks?: readonly NaturalAttack[];
   powers?: readonly (keyof typeof native)[];
   resistance?: Partial<Record<Energy, number>>;
@@ -67,13 +66,13 @@ export function creatureForm(form: CreatureForm): Profile {
   }
   const grants: Feature[] = [...form.grants ?? [], ...(form.senses ?? []).map(sense => senses[sense])];
   for (const power of form.powers ?? []) grants.push({ kind: "grant", id: native[power] });
-  for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) {
+  for (const key of Object.keys(rangedSenses) as (keyof typeof rangedSenses)[]) {
     const value = form.ranges?.[key];
-    if (value) grants.push({ kind: "grant", id: ranges[key], properties: { Value: String(value) } });
+    if (value) grants.push(rangedSenses[key](value));
   }
   for (const key of Object.keys(energy) as Energy[]) {
     const value = form.resistance?.[key];
-    if (value) grants.push({ kind: "grant", id: "xDamRs" + energy[key], properties: { Value: String(value) } });
+    if (value) grants.push(energyResistance(key, value));
     if (form.vulnerable?.includes(key)) {
       grants.push({ kind: "grant", id: "xVul" + (key === "sonic" ? "Sonic" : energy[key]) });
     }

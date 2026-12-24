@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, checks, catalog, choose, components, damageBonus, feat,
+  abilityModifier, add, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
   hero, itemSpell, pickOf, plus, record, records, senses, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
 
@@ -35,22 +35,26 @@ test("records reject empty toggles and adjustment controls", () => {
   expect(() => feat({ ...rush, effects: [add(weaponBonus(choose(hero.weapons)), 1)] })).toThrow("Undeclared adjustment input");
 });
 
-test("daily uses and grants work on feats, wondrous items and properties", () => {
-  const options = { uses: { count: 2, per: "day" }, grants: [senses.scent, senses.lowLight] } as const;
+test("daily uses and grants work on feats, gear, wondrous items and properties", () => {
+  const options = { uses: { count: 2, per: "day" }, grants: [senses.darkvision(60), energyResistance("fire", 10)] } as const;
   const item = { id: "ioLens", name: "Lens", cost: 1, ...options };
   for (const entry of [
-    feat({ ...rush, ...options }),
+    feat({ ...rush, ...options }), gear({ ...item, weight: 1 }),
     wondrousItem({ ...item, slot: "eyes" }), weaponProperty({ ...item, price: { bonus: 1 } }),
   ]) {
     const xml = generate(entry);
     expect(xml).toContain('field="trkMax" value="2"');
     expect(xml).toContain('group="Usage" tag="Day"');
     expect(xml).toContain('group="User" tag="Tracker"');
-    expect(xml).toContain('<bootstrap thing="xScent">');
-    expect(xml).toContain('<bootstrap thing="raLowLight">');
-    if (entry.component === "Wondrous")
+    expect(xml).toContain('<bootstrap thing="raDarkVis">');
+    expect(xml).toContain('<bootstrap thing="xDamRsFire">');
+    expect(xml).toContain('group="Value" tag="60"');
+    expect(xml).toContain('group="Value" tag="10"');
+    if (entry.component === "Gear" || entry.component === "Wondrous")
       expect(xml.match(/fieldval:gIsEquip <> 0/g)).toHaveLength(2);
   }
+  expect(() => senses.blindsense(0)).toThrow("positive rating");
+  expect(() => energyResistance("cold", -1)).toThrow("positive rating");
 });
 
 test("calculated uses stay independent of a feat's activation", () => {
@@ -68,12 +72,12 @@ test("calculated uses stay independent of a feat's activation", () => {
 
 test("equipment spells require a fixed daily count and use their own spell for information by default", () => {
   const spec = {
-    id: "ioStar", name: "Star", slot: "neck" as const, weight: 1, cost: 10,
+    id: "ioStar", name: "Star", weight: 1, cost: 10,
     grants: [itemSpell(record(components.spells, "spLight0"))],
   };
-  expect(() => wondrousItem(spec)).toThrow("fixed daily");
-  expect(() => wondrousItem({ ...spec, uses: { count: 2, per: "roundsPerDay" } })).toThrow("fixed daily");
-  const xml = generate(wondrousItem({ ...spec, uses: { count: 3, per: "day" } }));
+  expect(() => gear(spec)).toThrow("fixed daily");
+  expect(() => gear({ ...spec, uses: { count: 2, per: "roundsPerDay" } })).toThrow("fixed daily");
+  const xml = generate(gear({ ...spec, uses: { count: 3, per: "day" } }));
   expect(xml).toContain('group="SpInfo" tag="spLight0"');
   expect(xml).toContain('<assignval field="trkMax" value="3"');
   expect(xml).not.toContain('group="User" tag="Tracker"');

@@ -12,6 +12,7 @@ const stages = {
   occupancy: { phase: "PreLevel", priority: 10010 },
   checks: { phase: "PreLevel", priority: 10100 },
   level: { phase: "PostLevel" },
+  supplement: { phase: "PostLevel", priority: 9999 },
   scaling: { phase: "PostLevel", priority: 10000 },
   combat: { phase: "PostLevel", priority: 10001 },
   abilities: { phase: "PostLevel", priority: 19000 },

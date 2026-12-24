@@ -8,6 +8,7 @@ export const components = {
   racialAbilities: component("ability", "RaceAbil"),
   weapons: component("weapon", "BaseWep"),
   naturalWeapons: component("weapon", "BaseNatWep"),
+  gear: component("gear", "BaseEquip"),
   armor: component("armor", "BaseArmor"),
   skills: component("skill", "BaseSkill"),
   spells: component("spell", "BaseSpell"),

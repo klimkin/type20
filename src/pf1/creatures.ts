@@ -8,7 +8,7 @@ import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
 import { attacks } from "./natural-attacks";
-import { energy } from "./forms";
+import { energy } from "./senses";
 
 type Attack = NaturalAttack["kind"];
 type Gift = ReturnType<typeof link>;

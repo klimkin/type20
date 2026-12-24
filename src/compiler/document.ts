@@ -29,7 +29,7 @@ export type ThingPart =
   | readonly ["child", { entity: string }, ...Bootstrap[]];
 
 export type Thing = readonly ["thing", Named & {
-  description?: string; summary?: string; replaces?: string; uniqueness?: string; xactspecial?: Value;
+  description?: string; summary?: string; replaces?: string; uniqueness?: string; stacking?: "merge"; xactspecial?: Value;
 }, ...ThingPart[]];
 
 type Control =
