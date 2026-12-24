@@ -293,8 +293,11 @@ export class Context {
       case "call": return this.emit(action.step,e.call(identifier(action.procedure.id)));
       case "proficiency": return this.emit("equipment",
         e.forEachThing(action.weapons,[e.collectTags(x.eachThing,"WepProf")]),e.giveTags(x.hero,"WepProf"));
-      case "appendDescription":
-        return this.emit(this.minion ? "actorSummary" : "checks",e.append(x.textField("DescAppend"),x.format("{br}",this.label(action.label))));
+      case "appendDescription": {
+        const target = action.target ? this.pick(action.target) : x.self;
+        return this.emit(this.minion ? "actorSummary" : "checks",
+          e.append(x.textField("DescAppend",target),x.format("{br}",this.label(action.label))));
+      }
       case "eachBootstrap": {
         if (this.bootstrap) throw Error("Nested bootstrap loops are unsupported");
         const target = action.target;

@@ -68,9 +68,13 @@ export function location(token: string): [Slot, string] {
     const [,child,key] = match;
     return [f => required(f.children?.[child!], token), key!];
   }
-  if ((match = /^hero\.child\[(\w+)\]\.field\[(Bonus|tDamBonus|abDC|Penalty|tSpeed|abilActive|abilAct2)\]\.value$/.exec(token))) {
+  if ((match = /^hero\.child\[(\w+)\]\.field\[(abValue2|abilActive|abilAct2)\]\.value$/.exec(token))
+    || (match = /^hero\.child\[(\w+)\]\.field\[(DescAppend)\]\.text$/.exec(token))) {
     const [,child,key] = match;
-    if (key!.startsWith("abil")) return [f => required(f.hero.abilities[child!], token), key!];
+    return [f => required(f.hero.abilities[child!], token), key!];
+  }
+  if ((match = /^hero\.child\[(\w+)\]\.field\[(Bonus|tDamBonus|abDC|Penalty|tSpeed)\]\.value$/.exec(token))) {
+    const [,child,key] = match;
     return [f => key === "Penalty" ? f.hero.penalties : f.hero.sheet, child!];
   }
   if ((match = /^(?:herofield\[(\w+)\]\.value|#(?:skillbonus|value)\[(\w+)\])$/.exec(token)))

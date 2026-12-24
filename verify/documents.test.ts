@@ -7,10 +7,12 @@ import { buildArtifacts } from "../src/cli";
 import { verify } from "../tools/verify-herolab";
 import { parseXml } from "../tools/xml";
 import { adjustments, checkForms, checkAdjustments, checkStacking } from "../test/simulation/adjustments";
+import { hero } from "../test/simulation/expressions";
 import { duel, focused, tuned } from "../test/fixtures/adjustments";
 import shapes from "../test/fixtures/forms";
 import { rally, styles } from "../test/fixtures/documents";
 import examples from "../examples/adjustments";
+import flanking from "../examples/flanking";
 
 
 
@@ -19,6 +21,26 @@ const dir = verificationWorkspace();
 
 test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", () => {
   checkAdjustments(compile([...examples, duel, focused, tuned]));
+});
+
+test("Flanking Bonus changes only the native condition and preserves existing modifiers and notes", () => {
+  const xml = compile(flanking);
+  expect(xml).toContain('<tag group="Helper" tag="AdjConfer"/>');
+  const apply = adjustments(xml);
+  for (const pIsOn of [0, 1]) {
+    for (const pAdjust of [-1, 0, 2]) {
+      const h = hero();
+      h.sheet.Attack = 7;
+      h.abilities.pstFlankin = { abValue2: 3, DescAppend: "Previous" };
+      apply("pT20Flank", { pIsOn, pAdjust, pSource: "Ally" }, { hero: h });
+      const signed = pAdjust < 0 ? String(pAdjust) : "+" + pAdjust;
+      expect(h.abilities.pstFlankin).toEqual({
+        abValue2: pIsOn ? 3 + pAdjust : 3,
+        DescAppend: pIsOn ? "Previous{br}Flanking bonus " + signed + " Ally" : "Previous",
+      });
+      expect(h.sheet).toEqual({ Attack: 7 });
+    }
+  }
 });
 
 test("conferred notes follow the selected abilities and activation state", () => {

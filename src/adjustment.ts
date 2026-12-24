@@ -80,7 +80,8 @@ export function definitionIs(target: ThingRef, ref: string | NativeRecord): Pred
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
 export const tagNames = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagNames", target, group });
 export const tagMax = (target: PickRef | ThingRef, group: string): Amount => ({ kind: "tagMax", target, group });
-export const appendDescription = (label: Label): Action => ({ kind: "appendDescription", label });
+export const appendDescription = (label: Label, target?: PickRef): Action =>
+  ({ kind: "appendDescription", label, ...(target && { target }) });
 
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
   return { kind: "choice", from };
@@ -180,7 +181,7 @@ export const annotate = (target: PickRef, label: Label): Action => ({ kind: "ann
 
 export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "call"; procedure: Procedure; step: Step }>
-  | Readonly<{ kind: "appendDescription"; label: Label }>
+  | Readonly<{ kind: "appendDescription"; label: Label; target?: PickRef }>
   | Readonly<{ kind: "proficiency"; weapons: Collection<"weapon"> }>
   | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; component?: string; effects: readonly Action[] }>
   | Readonly<{ kind: "title"; label: Label }>

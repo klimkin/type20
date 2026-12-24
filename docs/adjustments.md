@@ -23,6 +23,25 @@ If a portfolio uses the retired critical range adjustment (`pT20Crit`), replace
 it with **Keen Weapon** (`pT20Keen`) and reselect a piercing or slashing weapon.
 The old numeric modifier has no equivalent in the native Keen effect.
 
+## Change the native Flanking bonus
+
+[Flanking Bonus](../examples/flanking.ts) adapts ShadowChemosh's
+[Community Pack adjustment `pS2FlankBo`](https://github.com/shadowchemosh/HL-Pack-Pathfinder/blob/3fa54ed44906e08fd0559cedc85a0ef0e6ccf26e/COM_BasicPack_ShadowChemosh%20-%20Adjustments%20Conferred.user#L9-L22).
+Build it with `bun src/cli.ts examples/flanking.ts`. The standalone file is
+`output/Type20-Combat-Flanking-Bonus-DSL.user`. It has its own ID, `pT20Flank`,
+so enabling both versions on one character would apply the modifier twice.
+
+In **Adjust → Conferred Ability Adjustments**, add **Combat: Flanking Bonus**.
+Set the counter to +2 and enter a source such as *Outflank*. The player decides
+when the benefit applies. On the **Condition** tab, Flanking now shows +4 melee
+and includes the source in its tooltip. Attacks change only while Flanking is
+checked. Disabling the adjustment restores the usual +2.
+
+`add(flankingBonus, amount)` changes the modifier on Hero Lab's condition.
+`appendDescription(label, flankingBonus.target)` adds the note to that same
+condition. You can also target a selected weapon or omit the target to add a
+note to the adjustment itself.
+
 ## Select and modify an object
 
 ```ts

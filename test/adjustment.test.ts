@@ -9,7 +9,20 @@ import { study, volley, elemental, nightSight } from "../examples/adjustments";
 import { duel, focused, tuned } from "./fixtures/adjustments";
 import { feats, switchedOff } from "type20/pf1";
 import { activation, initiativeBonus, resource } from "type20/pf1";
-import { floorDivide, join, signed, situational, text, title } from "type20/pf1";
+import { appendDescription, floorDivide, join, signed, situational, text, title } from "type20/pf1";
+
+test("description notes can target a selected weapon or default to the adjustment", () => {
+  const weapon = choose(hero.weapons);
+  const rule = adjustment({
+    id: "pLabel", name: "Label", inputs: [weapon],
+    effects: [appendDescription("On the weapon", weapon), appendDescription("On the adjustment")],
+  });
+  const xml = compile(rule);
+  expect(xml).toContain("doneif (field[pChosen].ischosen = 0)");
+  expect(xml).toContain('field[pChosen].chosen.field[DescAppend].text &= "{br}" & "On the weapon"');
+  expect(xml).toContain('\nfield[DescAppend].text &= "{br}" & "On the adjustment"');
+  expect(() => compile({ ...rule, inputs: [] })).toThrow("Undeclared adjustment input");
+});
 
 test("selected equipment and class DCs use independent guarded schedules", () => {
   const xml = compile([...examples, focused, tuned, training]);

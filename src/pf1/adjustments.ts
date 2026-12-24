@@ -19,6 +19,8 @@ function fixed(type: string, id: string, field: string, step: Stat["step"]): Sta
 export const attackBonus = fixed("attack", "Attack", "Bonus", "checks");
 export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
 export const initiativeBonus = fixed("initiative", "Initiative", "Bonus", "checks");
+// The native Flanking condition applies this modifier only while active.
+export const flankingBonus = fixed("condition", "pstFlankin", "abValue2", "checks");
 
 const saves = { all: "svAll", fortitude: "svFort", reflex: "svRef", will: "svWill" };
 export const savingThrowBonus = (save: keyof typeof saves): Stat => fixed("save", saves[save], "Bonus", "checks");
