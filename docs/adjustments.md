@@ -74,7 +74,7 @@ The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
 | Adjust the DC of one ability | `add(abilityDC(ability), amount)` |
 | Adjust the DC of channel energy, which its class abilities share | `adjustChannelDC(amount)` |
 | Give a weapon Keen, with Hero Lab doubling its range | `keen(weapon)` |
-| Bound a stat | `capAt(skillBonus(skill), 5)` |
+| Bound a single field | `capAt(skillBonus(skill), 5)` |
 | Replace an existing property | `damageType(weapon, "slashing", "replace")` |
 | Keep the existing types | `damageType(weapon, "piercing", "add")` |
 | Check both conditions | `all(above(amount, 0), matches(shield, shields))` |
@@ -282,6 +282,11 @@ field. For example, if Will uses the Stealth bonus plus Charisma, a later +1
 to Stealth leaves Will unchanged. A selection or loop may affect any matching
 pick, so the compiler also waits for potentially overlapping changes. Separate
 records have independent schedules.
+
+`capAt` and `floorAt` bound only the field you pass in. For example,
+`capAt(skillBonus(skill), 5)` caps the additive bonus at that point in the
+rule. Hero Lab stores typed bonuses such as morale separately. They can still
+raise the final check above 5.
 
 These checks apply to DSL actions. Authors of explicit `program.on` blocks
 still choose their own timing.
