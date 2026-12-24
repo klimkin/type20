@@ -132,3 +132,13 @@ test("independent reads stay early but a write cannot miss the armor deadline", 
   expect(() => evaluations(readArmor, add(naturalArmorBonus, 1)))
     .toThrow(/pTiming.*naturalArmor.*earlier read/);
 });
+
+test("damage and ability bonuses keep their order when they share a priority", () => {
+  const rule = evaluations(
+    add(abilityScore("DEX"), damageBonus),
+    add(damageBonus, 2),
+    add(abilityScore("STR"), damageBonus),
+  );
+  const script = rule.one("eval", { phase: "PreAttr" }).text;
+  expect(script).toMatch(/aDEX[^]*tDamBonus[^]*tDamBonus\]\.value \+= 2[^]*aSTR[^]*tDamBonus/);
+});

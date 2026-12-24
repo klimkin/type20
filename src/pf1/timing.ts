@@ -62,3 +62,11 @@ export const timing: Record<Step, [string, number]> = {
   damageNote: ["Final", 20500],
   situational: ["Final", 25000],
 };
+
+// Steps have different input deadlines, but actions at the same phase
+// and priority must share a script to preserve declaration order.
+const steps = Object.keys(timing) as Step[];
+export function scriptStep(step: Step): Step {
+  const [phase, priority] = timing[step];
+  return steps.find(key => timing[key][0] === phase && timing[key][1] === priority)!;
+}

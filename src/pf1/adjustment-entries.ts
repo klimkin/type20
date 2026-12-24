@@ -2,7 +2,7 @@ import { FieldOrder, type Inputs } from "./dependencies";
 import { definitionCriteria } from "./definition-filter";
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
-import { grantStages, timing } from "./timing";
+import { grantStages, scriptStep, timing } from "./timing";
 import { identifier,integer } from "./validation";
 import { abilityValue,skillBonusField,note,modify } from "./macros";
 import type {
@@ -276,9 +276,10 @@ export class Context {
   }
 
   emit(step: Step,...body: e.Effect[]) {
-    const lines = this.scripts.get(step) ?? [];
+    const key = scriptStep(step);
+    const lines = this.scripts.get(key) ?? [];
     lines.push(body);
-    this.scripts.set(step,lines);
+    this.scripts.set(key,lines);
   }
 
   block(actions: readonly Action[], input: Inputs, wrap: (body: e.Effects) => e.Effect) {
