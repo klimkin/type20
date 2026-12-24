@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
+import { hero } from "../test/simulation/expressions";
 import { companion, compile } from "type20/herolab";
 import { adjustment, checks, draw, effectPools, luck, program as p, spellAdjustment } from "type20/pf1";
 import { parseXml } from "../tools/xml";
@@ -58,6 +59,24 @@ for (const replacement of [false,true]) {
       assert.deepEqual(trace,expected);
     });
 }
+
+const drawWeapons = evaluation(p.sampleNative({
+  source: "BaseWep", from: "picks", count: 3, replacement: true,
+}, pick => [p.debug(p.textField("name",pick))]));
+
+property("native draws with replacement stop at the chosen pick and resume the next draw",
+  fc.array(fc.integer({min:0,max:9}),{minLength:3,maxLength:3}), positions => {
+    const h = hero();
+    h.weapons = Array.from({length:10},(_,i) => ({ fields:{ name:"Weapon "+i },tags:[] }));
+    const trace: string[] = [];
+    let visits = 0, draws = 0;
+    drawWeapons({pIsOn:1},{hero:h,trace,onVisit:() => visits++,random(limit) {
+      assert.equal(limit,h.weapons.length);
+      return positions[draws++]!;
+    }});
+    assert.deepEqual(trace,positions.map(i => "Weapon "+i));
+    assert.equal(visits,h.weapons.length + positions.reduce((n,i) => n+i+1,0));
+  });
 
 property("rule bundles and companion files compile deterministically",fc.record({
   amounts:fc.array(fc.integer({min:1,max:4}),{minLength:1,maxLength:8}),

@@ -90,23 +90,29 @@ export function checkReserve(path: string) {
 }
 
 export function checkNativeDraw(path: string) {
-  const draw = script(data(path).all("thing")[0]!.all("eval")[0]!.text,"PreLevel");
-  function sample(size: number, positions: number[]) {
+  const code = data(path).all("thing")[0]!.all("eval")[0]!.text;
+  const draw = script(code,"PreLevel");
+  const fullScan = script(code.replace(/^ *break *$/gm,""),"PreLevel");
+  function sample(size: number, positions: number[], evaluate = draw) {
     const catalog = Array.from({length:size},(_,i) => ({
       fields: { name:String(i),id:"race"+i },tags:[i%2 ? "HasType.tpAnimal" : "HasType.tpMagBeast"],
     }));
     const trace: string[] = [], limits: number[] = [];
     const f = {Notes:"",pMode:0,pDuration:"",pAdjust:0,abText:""};
-    draw(f,{ catalog,trace,random: limit => {
+    let visits = 0;
+    evaluate(f,{ catalog,trace,onVisit: () => visits++,random: limit => {
       limits.push(limit);
       const index = positions.shift();
       assert(index !== undefined && index < limit);
       return index;
     }});
-    return {result:f.abText,trace,limits};
+    return {result:f.abText,trace,limits,visits};
   }
-  assert.deepEqual(sample(2,[]),{result:"",trace:[],limits:[]});
+  assert.deepEqual(sample(2,[]),{result:"",trace:[],limits:[],visits:2});
+  const before = sample(101,[1,99,0],fullScan);
+  assert.equal(before.visits,404);
+  assert.deepEqual(sample(101,[1,99,0]),{...before, visits:101+2+101+1});
   assert.deepEqual(sample(101,[1,99,0]),{
-    result:"NNNR1W1W1",limits:[101,100,99],trace:["Wild watch 0 race1 1","Wild watch 1 race100 100","Wild watch 2 race0 0"],
+    result:"NNNR1W1W1",visits:205,limits:[101,100,99],trace:["Wild watch 0 race1 1","Wild watch 1 race100 100","Wild watch 2 race0 0"],
   });
 }

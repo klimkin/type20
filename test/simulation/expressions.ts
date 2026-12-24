@@ -23,6 +23,7 @@ export type Options = {
   chosen?: PickState;
   skills?: Record<string, Fields>;
   catalog?: PickState[];
+  onVisit?: () => void;
   random?: (limit: number) => number;
   loading?: boolean;
   trace?: string[];

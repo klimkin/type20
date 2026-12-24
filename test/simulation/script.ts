@@ -1,8 +1,15 @@
 import { expression, hero, location, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
-type Statement = (frame: Frame) => void | "done";
+type Statement = (frame: Frame) => void | "done" | "break";
 
-function collection(line: string): (f: Frame) => PickState[] {
+function collection(line: string): (f: Frame) => Iterable<PickState> {
+  if (line === 'foreach pick in hero from BaseWep where "!component.BaseNatWep & (fieldval:wIs2nd <> 0 | fieldval:wIsDouble <> 0)"')
+    return function* (f) {
+      for (const weapon of f.hero.weapons) {
+        if (!weapon.tags.includes("component.BaseNatWep") && (weapon.fields.wIs2nd || weapon.fields.wIsDouble))
+          yield weapon;
+      }
+    };
   if (line === "foreach pick in hero from BaseWep") return f => f.hero.weapons;
   if (line === "foreach pick in hero from Spellcast") return f => f.hero.casters;
   if (line === "foreach pick in hero from BaseAttr")
@@ -22,6 +29,7 @@ function collection(line: string): (f: Frame) => PickState[] {
 
 function statement(line: string): Statement {
   if (line === "done") return () => "done";
+  if (line === "break") return () => "break";
   if (line.startsWith("doneif ")) {
     const check = expression(line.slice(7));
     return f => { if (check(f)) return "done"; };
@@ -120,13 +128,20 @@ export function script(source: string, timing = "") {
         steps.push(f => {
           for (let i = 0; test(f); i++) {
             if (i >= 10000) throw Error("Runaway loop: " + line);
-            if (body(f)) return "done";
+            const result = body(f);
+            if (result === "done") return result;
+            if (result === "break") break;
           }
         });
       } else if (line.startsWith("foreach ")) {
         const items = collection(line), body = block("nexteach");
         steps.push(f => {
-          for (const item of items(f)) if (body({...f,item})) return "done";
+          for (const item of items(f)) {
+            f.onVisit?.();
+            const result = body({...f,item});
+            if (result === "done") return result;
+            if (result === "break") break;
+          }
         });
       } else if (line.startsWith("for ")) {
         const match = /^for (\w+) = (\d+) to (\d+)$/.exec(line);
@@ -135,17 +150,25 @@ export function script(source: string, timing = "") {
         steps.push(f => {
           for (let i = Number(start); i <= Number(end); i++) {
             f.locals[key!] = i;
-            if (body(f)) return "done";
+            const result = body(f);
+            if (result === "done") return result;
+            if (result === "break") break;
           }
         });
       } else steps.push(statement(line));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
-    return f => { for (const step of steps) if (step(f)) return "done"; };
+    return f => {
+      for (const step of steps) {
+        const result = step(f);
+        if (result) return result;
+      }
+    };
   }
   const run = block();
   if (cursor !== lines.length) throw Error("Unexpected " + lines[cursor]);
   return (self: Fields, options: Options = {}) => {
-    run({ ...options, timing, self, locals: {}, tags: options.tags ?? [], hero: options.hero ?? hero() });
+    const result = run({ ...options, timing, self, locals: {}, tags: options.tags ?? [], hero: options.hero ?? hero() });
+    if (result === "break") throw Error("break outside a loop");
   };
 }

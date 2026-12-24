@@ -3,7 +3,7 @@ import {
   absent, assignTag, child, collectTags, concentrate, declare, decrease, divide, each, extraDamage,
   fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, limit, local,
   lt, matchAll, matchAny, modify, numberField, on, present, removeTag, repeatWhile, selection, set, signed,
-  situational, stopIf, subtract, sum, tableText, tagged, tagCount, tagValue, textField, validate, when, without,
+  situational, stop, stopIf, subtract, sum, tableText, tagged, tagCount, tagValue, textField, validate, when, without,
   type Effect, type Effects, type Field, type Numeric, type Program, type Target,
 } from "../program";
 import { disabled } from "./traits";
@@ -59,12 +59,11 @@ export const conditionalArmor = (amount: Numeric,condition: string) =>
 
 export function clearUnusedTag(group: string,flag: string,component: string,exclude: string,fields: readonly string[]) {
   if (!fields.length) throw Error("Missing occupancy fields");
-  const held = local("held");
   const criteria = matchAll(without("component",exclude),grouped(matchAny(...fields.map(f => fieldTest(f,present)))));
   return on("occupancy",[
-    stopIf(absent(tagValue(hero,group,flag))),declare(held),set(held,0),
-    forEachPick(component,[increase(held,1)],criteria),
-    when(absent(held),[removeTag(hero,group,flag)]),
+    stopIf(absent(tagValue(hero,group,flag))),
+    forEachPick(component,[stop],criteria),
+    removeTag(hero,group,flag),
   ],{ index: 1 });
 }
 

@@ -1,5 +1,5 @@
 import { expr, read, local, eq, format, subtract, each, eachThing, focus, gt, lt, absent, type Filter, type Numeric, type Target } from "./expressions";
-import { concentrate, declare, decrease, forEachThing, forEachPick, sequence, stop, increase, set, when, type Effects, type Query } from "./effects";
+import { concentrate, declare, decrease, exitLoop, forEachThing, forEachPick, sequence, stop, increase, set, when, type Effects, type Query } from "./effects";
 import { code, left, length, mid, position, range, right } from "./collections";
 
 export type Sampling = { size: number; count: number; replacement: boolean };
@@ -88,6 +88,6 @@ export function sampleNative(options: NativeSample,visit: Visit): Effects {
   return [
     declare(size),set(size,0),scan([increase(size,1)]),
     when(lt(size,required),insufficient ?? [stop],orderedSample(size,count,replacement,scan,
-      index => visit(definitions ? eachThing : each,index))),
+      index => [...visit(definitions ? eachThing : each,index),exitLoop])),
   ];
 }
