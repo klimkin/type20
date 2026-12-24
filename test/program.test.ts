@@ -28,6 +28,31 @@ test("nested expressions preserve precedence and materialize conditional values 
   expect(() => generate(p.on("display",[p.set(p.state.name,'bad"')]))).toThrow("Unsafe");
 });
 
+test("macro arguments use typed locals for commas and preserve simple arguments", () => {
+  const existing = p.local("macroArg");
+  const xml = generate(p.on("checks",[
+    p.declare(existing),p.set(existing,3),
+    p.when(p.present(p.state.index),[
+      p.bonus("luck",p.child("svFort"),p.floor(p.divide(existing,2))),
+      p.extraDamage(p.focus,p.left("frost",existing),"ice, cold"),
+    ]),
+    p.spellResistance(existing),
+  ]));
+  expect(xml).toContain([
+    "if (field[usrIndex].value <> 0) then",
+    "  var macroArg2 as number",
+    "  macroArg2 = round(macroArg / 2,0,-1)",
+    "  #luckbonus[hero.child[svFort], macroArg2]",
+    "  var macroArg3 as string",
+    '  macroArg3 = left("frost",macroArg)',
+    "  var macroArg4 as string",
+    '  macroArg4 = "ice, cold"',
+    "  #extradamage[focus, macroArg3, macroArg4]",
+    "endif",
+    "#applysr[macroArg]",
+  ].join("\n"));
+});
+
 test("one effect works in an equipped item, a feat, a race and an adjustment", () => {
   const protect = p.modify("bonus","BonResist",p.child("svFort"),2);
   const programs = [p.on("checks",[protect])];

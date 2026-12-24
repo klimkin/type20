@@ -70,10 +70,17 @@ export const removeTag = (p: Target,group: string,id?: string) =>
 export const collectTags = (p: Target,group: string) => effect(s => `perform ${prefix(p,s)}pulltags[${key(group)}.?]`);
 export const giveTags = (p: Target,group: string) => effect(s => `perform ${prefix(p,s)}pushtags[${key(group)}.?]`);
 
-type Argument = Numeric | Text | Target;
-export const symbol = (id: string) => expr<string>(() => key(id));
+type Argument = Target | { symbol: string } | { number: Numeric } | { text: Text };
+function macroArgument(arg: Argument,s: Scope) {
+  if ("target" in arg) return read(arg,s);
+  if ("symbol" in arg) return key(arg.symbol);
+  // Hero Lab splits macro arguments even at commas inside function calls.
+  const code = read("number" in arg ? arg.number : arg.text,s);
+  if (!code.includes(",")) return code;
+  return s.temporary("macroArg","number" in arg ? "number" : "string",name => name+" = "+code);
+}
 export const macro = (name: string,args: Argument[],compact = false) =>
-  effect(s => "#"+key(name)+"["+args.map(arg => read(arg,s)).join(compact ? "," : ", ")+"]");
+  effect(s => "#"+key(name)+"["+args.map(arg => macroArgument(arg,s)).join(compact ? "," : ", ")+"]");
 
 export type Procedure = { id: string; context: "pick" | "label"; body: Effects };
 type Signature = Record<string,"number"|"string">;

@@ -17,6 +17,22 @@ function evaluation(body: p.Effects) {
   return script(emitted(body));
 }
 
+test("macro arguments preserve numeric bonuses and formatted notes across the cap", () => {
+  assert.throws(() => script("#applybonus[BonLuck,hero.child[svFort],minimum(8,5)]"),/Unsupported statement/);
+  const value = p.limit("minimum",p.state.adjustment,5);
+  const apply = evaluation([
+    p.modify("bonus","BonLuck",p.child("svFort"),value,true),
+    p.situational(p.find("svFort"),p.format("Ward ",p.signed(value)),p.textField("thingname")),
+  ]);
+  for (const level of [1,5,8]) {
+    const h = hero(), notes: { target: string; text: string; source: string }[] = [];
+    apply({pIsOn:1,pAdjust:level,thingname:"Shield"},{hero:h,notes});
+    const expected = Math.min(level,5);
+    assert.equal(h.bonuses.svFort?.BonLuck,expected);
+    assert.deepEqual(notes,[{target:"svFort",text:"Ward +"+expected,source:"Shield"}]);
+  }
+});
+
 const previousPenalty = script(`
   doneif (field[pIsOn].value = 0)
   var unused as string

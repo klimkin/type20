@@ -67,7 +67,8 @@ function statement(line: string): Statement {
       f.notes?.push({ target, text: String(text(f)), source: String(f.self.thingname) });
     };
   }
-  const bonus = /^#applybonus\[(BonLuck|BonMorale),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),(.+)\]$/.exec(line);
+  // A comma in the value would give Hero Lab an extra macro argument.
+  const bonus = /^#applybonus\[(BonLuck|BonMorale),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),([^,]+)\]$/.exec(line);
   if (bonus) {
     const value = expression(bonus[3]!);
     return f => {
