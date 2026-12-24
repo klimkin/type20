@@ -156,9 +156,10 @@ const checks = [p.required(purchaseSlot, "Choose a slot"), ...uniqueSelections(s
 ```
 
 `selectionList` binds one to three ability, skill or custom pickers. A shared
-`filter` applies to all pickers. `uniqueSelections` checks each pair and lets the
-compiler assign validation indexes. Use its optional start index only to preserve
-existing script IDs.
+`filter` applies to all pickers. `uniqueSelections` checks each pair. The compiler
+numbers selection checks in declaration order, skipping indexes reserved by
+`p.validate()`. Pass exceptions directly after the message in
+`p.required(field, message, disabled, locked)`.
 
 Pass the editor and programs to `customMagicItem` for the standard magic item
 tags and purchase entity. Include `bindItemSlot()` to apply the fourth saved choice

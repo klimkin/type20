@@ -14,17 +14,16 @@ export const requireThat = (message: string,test: Test): Program => ({ kind: "re
 export const prerequisite = (message: string,...tests: Test[]): Program => ({ kind: "prerequisite",message,tests });
 export const validate = (message: string,tests: readonly Test[],options: { index?: number; summary?: string; priority?: number } = {}): Program =>
   ({ kind: "validate",message,tests,...options });
-export const required = (field: Selection,message: string,index?: number,...unless: Test[]) =>
-  validate(message,[...unless,present(field.selected)],index === undefined ? {} : { index });
+export const required = (field: Selection,message: string,...unless: Test[]) =>
+  validate(message,[...unless,present(field.selected)]);
 export function distinct(fields: readonly Selection[],name: (pick: Target) => Text,
-  message: (first: number,second: number) => string,options: { start?: number; sequential?: boolean } = {}) {
-  const { start,sequential } = options;
+  message: (first: number,second: number) => string,{ sequential }: { sequential?: boolean } = {}) {
   const rules: Program[] = [];
   fields.forEach((b,j) => fields.slice(0,j).forEach((a,i) => {
     rules.push(validate(message(i,j),[
       ...(sequential ? [] : [absent(a.selected)]),absent(b.selected),
       present(compareText(name(a.chosen),name(b.chosen))),
-    ],start === undefined ? {} : { index: start+rules.length }));
+    ]));
   }));
   return rules;
 }

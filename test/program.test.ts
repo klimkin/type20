@@ -60,7 +60,7 @@ test("a form and its requirements share saved selections and calculated state", 
   };
   const build = (editor: p.Form) => catalog({ name: "Choices",records: [feat({ ...fixture,editor,programs: [
     p.on("summary",[p.choose(p.state.text(),locked,"One target","Two targets")]),
-    p.required(slots[1]!,"Pick another skill",2,locked),
+    p.required(slots[1]!,"Pick another skill",locked),
     ...p.distinct(slots,pick => p.recordId(pick),() => "Duplicate skill"),
     p.prerequisite("Requires training",p.present(p.hasChild(p.hero,"fTraining")),p.atLeast(p.totalLevels,5)),
   ] })] });
@@ -77,6 +77,16 @@ test("a form and its requirements share saved selections and calculated state", 
     .toThrow("Duplicate state binding");
   expect(() => p.state.choice(5)).toThrow("state slot");
   expect(() => p.state.value(0)).toThrow("state slot");
+});
+
+test("selection checks skip indexes reserved by explicit validations", () => {
+  const slots = [p.state.choice(1),p.state.choice(2)];
+  const rules = p.compilePrograms([
+    p.required(slots[0]!,"Pick a skill"),
+    ...p.distinct(slots,pick => p.recordId(pick),() => "Duplicate skill"),
+    p.validate("Requires training",[p.atLeast(p.totalLevels,5)],{ index: 2 }),
+  ]);
+  expect(rules.map(([tag,attrs]) => tag === "evalrule" ? attrs.index ?? 1 : undefined)).toEqual([1,3,2]);
 });
 
 test("procedure inputs and outputs share one declaration per script and scratch variables stay distinct", () => {
