@@ -19,7 +19,9 @@ test("a fixed pool rule generates one ability for duplicate bonuses and a linked
   expect(user.match(/<thing /g)).toHaveLength(2);
   const grid = compile({ ...rally, layout: { kind: "pools", prefix: "Rly" } });
   expect(grid).not.toContain("<checkbox");
-  expect(user).toContain('<panel id="RlyForm" name="Rally reading" entity="RlyEnt">');
+  expect(user).toContain('<panel id="RlyForm" name="Rally" entity="RlyEnt">');
+  expect(user).toContain("Open the wrench to review or edit effects.");
+  expect(user).not.toContain("reading");
   expect(user.match(/compset="Ability"/g)).toHaveLength(1);
   expect(user).toContain("#applybonus[BonMorale,hero.child[Initiative],bonus]");
   expect(user).toContain("hero.child[svWill].field[Penalty].value -= amount * 2");

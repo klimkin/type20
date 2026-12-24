@@ -4,7 +4,7 @@ import { position } from "../compiler/collections";
 import type { PoolPlan } from "./pool-plan";
 
 // Expiry is derived from the saved counts on every evaluation. The adjustment stays on, and restoring
-// a use brings the lasting effects back. A reading without any uses has nothing to spend and never expires.
+// a use brings the lasting effects back. A tracker without any uses has nothing to spend and never expires.
 export function expiry({ state,consumables,policy }: PoolPlan) {
   const ended = local("ended"),issued = local("issued"),payable = local("payable");
   const flags = state.status.text;

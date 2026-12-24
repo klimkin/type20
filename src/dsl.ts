@@ -101,7 +101,7 @@ type Layout =
   | Readonly<{ kind?: "rows"; childPrefix: string; tagPrefix: string; labelPrefix: string }>
   | Readonly<{ kind: "pools"; prefix: string; view?: "effects" | "grants"; reroll?: boolean; tracking?: Tracking; transferLegacy?: boolean }>;
 export function transferLegacyPools(rule: RowDefinition): RowDefinition {
-  if (rule.layout?.kind !== "pools") throw Error("Expected pooled reading");
+  if (rule.layout?.kind !== "pools") throw Error("Expected pooled layout");
   return { ...rule, layout: { ...rule.layout, transferLegacy: true } };
 }
 

@@ -57,7 +57,7 @@ function bindings(plan: PoolPlan): TrackerView {
     buttons: state.layout.buttons("counts",pool.index,n,String(pool.index)),
   }));
   return {
-    name,title: plan.tracking?.title ?? name+" reading",limit: n,initialized,total,totals,rows,
+    name,title: plan.tracking?.title ?? name,limit: n,initialized,total,totals,rows,
     mode: fields.value(),editing: fields.adjustment,
     heading: { id: "heading",kind: "caption",text: "{size 44}{b}"+name } as const,
     edit: { id: "edit",kind: "toggle",bind: fields.adjustment,label: "Edit effects" } as const,
