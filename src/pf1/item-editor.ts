@@ -41,7 +41,7 @@ export type SelectionList = ReturnType<typeof selectionList>;
 export function uniqueSelections({ fields,label,ability }: SelectionList, start?: number) {
   return distinct(fields,pick => textField(ability ? "aAbbr" : "name",pick),
     (a,b) => `${ordinal(b+1)} ${label} should be different from ${ordinal(a+1)} one`,
-    { sequential: ability,reverseFirst: !ability,...(start !== undefined && { start }) });
+    { sequential: ability,...(start !== undefined && { start }) });
 }
 
 export function purchaseEditor(spec: PurchaseForm, list: SelectionList, options: {

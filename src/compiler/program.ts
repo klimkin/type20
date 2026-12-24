@@ -17,14 +17,13 @@ export const validate = (message: string,tests: readonly Test[],options: { index
 export const required = (field: Selection,message: string,index?: number,...unless: Test[]) =>
   validate(message,[...unless,present(field.selected)],index === undefined ? {} : { index });
 export function distinct(fields: readonly Selection[],name: (pick: Target) => Text,
-  message: (first: number,second: number) => string,options: { start?: number; sequential?: boolean; reverseFirst?: boolean } = {}) {
-  const { start,sequential,reverseFirst } = options;
+  message: (first: number,second: number) => string,options: { start?: number; sequential?: boolean } = {}) {
+  const { start,sequential } = options;
   const rules: Program[] = [];
   fields.forEach((b,j) => fields.slice(0,j).forEach((a,i) => {
-    const order = reverseFirst && !rules.length ? [b,a] as const : [a,b] as const;
     rules.push(validate(message(i,j),[
-      ...(sequential ? [absent(b.selected)] : order.map(p => absent(p.selected))),
-      present(compareText(name(order[0].chosen),name(order[1].chosen))),
+      ...(sequential ? [] : [absent(a.selected)]),absent(b.selected),
+      present(compareText(name(a.chosen),name(b.chosen))),
     ],start === undefined ? {} : { index: start+rules.length }));
   }));
   return rules;

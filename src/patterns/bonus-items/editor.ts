@@ -14,19 +14,16 @@ function rankFields(policy: RankPolicy) {
   };
 }
 
-// Preserve the original purchase forms' validation IDs and document order.
 function validations(list: SelectionList,required: string,ranks?: ReturnType<typeof rankFields>) {
-  const chooseSlot = p.required(purchaseSlot,"Choose item slot",2);
-  const choices = uniqueSelections(list,list.ability ? 3 : 9);
-  const pick = p.required(list.fields[0]!,required,list.ability ? 1 : 6);
-  if (!list.ability) return [...choices.slice(1),chooseSlot,pick,...choices.slice(0,1)];
   return [
-    chooseSlot,...choices,
+    p.required(list.fields[0]!,required),
+    p.required(purchaseSlot,"Choose item slot"),
+    ...uniqueSelections(list),
     ...(ranks ? [
       ...ranks.list.fields.map((field,i) =>
-        p.required(field,`Choose ${ordinal(i+1)} skill to add ranks to`,6+i,ranks.disabled,ranks.locked[i]!)),
-      ...uniqueSelections(ranks.list,9),
-    ] : []),pick,
+        p.required(field,`Choose ${ordinal(i+1)} skill to add ranks to`,undefined,ranks.disabled,ranks.locked[i]!)),
+      ...uniqueSelections(ranks.list),
+    ] : []),
   ];
 }
 

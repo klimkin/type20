@@ -5,6 +5,7 @@ import { companion, compile, dataFile } from "type20/herolab";
 import { catalog, conferredChecks } from "type20/pf1";
 import { buildArtifacts } from "../src/cli";
 import { verify } from "../tools/verify-herolab";
+import { parseXml } from "../tools/xml";
 import { checkForms, checkAdjustments, checkStacking } from "../test/simulation/adjustments";
 import { duel, focused, tuned } from "../test/fixtures/adjustments";
 import shapes from "../test/fixtures/forms";
