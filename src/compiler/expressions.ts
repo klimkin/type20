@@ -212,6 +212,7 @@ export const tagged = (group: string,id: string | number) => {
   if (typeof id === "number" && (!Number.isSafeInteger(id) || id < 0)) throw Error("Invalid tag number");
   return filter(() => key(group)+"."+(typeof id === "number" ? String(id) : key(id)));
 };
+export const heroTagged = (group: string, id: string) => filter(() => "hero#"+key(group)+"."+key(id));
 export const without = (group: string,id: string) => filter(() => "!"+key(group)+"."+key(id));
 export const numericFilter = (id: string,test: (value: Numeric) => Test) =>
   filter(s => read(test(expr<number>(() => "fieldval:"+key(id))),s));

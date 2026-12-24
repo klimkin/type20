@@ -31,7 +31,8 @@ For a spell on equipment, supply a fixed daily count and put
 Use `senses.lowLight`, `senses.scent`, `senses.darkvision(60)`,
 `senses.blindsense(30)`, `senses.tremorsense(30)` and
 `energyResistance("cold", 5)` as grants. Ordinary grants on gear and wondrous
-items require the item to be worn.
+items require the item to be worn. Armor and weapon properties grant their
+extras once while any item with that property is equipped.
 
 `gear` supports weight, cost, clothing, merged stacks and situational protection.
 The outfit adds a +5 note to Fortitude against cold weather. The furs contribute

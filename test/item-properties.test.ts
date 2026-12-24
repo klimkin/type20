@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { parseXml } from "../tools/xml";
 import { compile } from "type20/herolab";
 import {
-  above, add, armorProperty, characterLevel, baseAttack, catalog, damageType, extraDamage, forEach, hero, checks, pickOf, records,
+  above, add, armorProperty, characterLevel, baseAttack, catalog, damageType, extraDamage, forEach, hero, checks, pickOf, records, senses,
   skillBonus, weaponBonus, weaponProperty, when, type Host,
 } from "type20/pf1";
 
@@ -62,6 +62,32 @@ test("a property reference stays inside its own record and kind", () => {
   expect(() => weaponProperty({ ...frost, effects: () => [] })).toThrow("Property without effects");
   // @ts-expect-error Armor cannot receive weapon bonuses.
   armorProperty({ ...frost, effects: armor => [add(weaponBonus(armor), 1)] });
+});
+
+test("a property's grants follow the parent equipment state before bootstrapping", () => {
+  for (const make of [armorProperty, weaponProperty]) {
+    const xml = generate(make({ ...frost, grants: [senses.scent, senses.darkvision(30)] }));
+    const doc = parseXml(xml);
+    const power = doc.one("thing", { compset: "ItemPower" });
+    const helper = doc.one("thing", { compset: "Mechanics" });
+    const id = helper.attr("id");
+    expect(power.all("bootstrap")).toHaveLength(0);
+    expect(power.one("eval", { phase: "First", priority: "496" }).text).toContain(
+      "if (parent.field[gIsEquip].value <> 0) then\n  perform hero.assign[Custom." + id + "]\nendif");
+    const grants = helper.all("bootstrap");
+    expect(grants.map(g => g.attr("thing"))).toEqual(["xScent", "raDarkVis"]);
+    for (const grant of grants)
+      expect(grant.one("containerreq", { phase: "First", priority: "500" }).text).toBe("hero#Custom." + id);
+  }
+});
+
+test("two properties guard their grants independently", () => {
+  const doc = parseXml(generate(
+    armorProperty({ ...frost, grants: [senses.scent] }),
+    weaponProperty({ ...frost, id: "ipOther", grants: [senses.blindsense(30)] }),
+  ));
+  const helpers = doc.all("thing").filter(t => t.attr("compset") === "Mechanics");
+  expect(new Set(helpers.map(h => h.attr("id"))).size).toBe(2);
 });
 
 test("the direct and passed-on paths schedule a mixed weapon block independently", () => {

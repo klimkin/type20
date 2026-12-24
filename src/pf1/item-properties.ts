@@ -1,6 +1,7 @@
 import { type Action, type Host } from "../adjustment";
+import { on, assignTag, hero, when } from "../program";
 import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
-import { absent, each, numberField, parent, present, tagValue } from "./expressions";
+import { absent, each, heroTagged, numberField, parent, present, tagValue } from "./expressions";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import { components } from "./components";
 import { recordEffects, type RecordOptions } from "./record-effects";
@@ -31,11 +32,26 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
       if (new Set(uses).size > 1) throw Error("Separate hero effects from item effects: " + spec.id);
       return uses[0] ? { target: each, combine: spread } : undefined;
     } }) });
+  // A power lives inside an item's gizmo. Bootstrap its grants on the hero
+  // once if any parent is equipped, after gIsEquip is calculated at First/495.
+  let companion: CatalogRecord | undefined;
+  if (compiled.grants.length) {
+    const id = "tP" + Bun.SHA256.hash(spec.id, "hex").slice(0, 8);
+    compiled.tags.push(tag("Custom", id));
+    compiled.programs.unshift(on("propertyGrants", [
+      when(present(numberField("gIsEquip", parent)), [assignTag(hero, "Custom", id)]),
+    ]));
+    const condition = { stage: { phase: "First", priority: 500 }, test: heroTagged("Custom", id) };
+    companion = {
+      identity: { id, name: spec.name + " grants" }, component: "Mechanics",
+      grants: compiled.grants.map(grant => ({ ...grant, condition })),
+    };
+  }
   return {
     identity: spec, component: "ItemPower",
     fields: { ...("bonus" in price ? { iPrice: price.bonus } : { iPriceCash: price.gold }), iCL: spec.casterLevel, ...compiled.fields },
     tags: [tag("PowerType", powerType), ...(spec.toggle !== undefined ? [tag("Helper", "Shadow")] : []), ...compiled.tags],
-    programs: compiled.programs, grants: compiled.grants,
+    programs: compiled.programs, ...(companion && { companion }),
   };
 }
 

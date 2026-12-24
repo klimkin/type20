@@ -313,6 +313,10 @@ the weapon, outside a shared `when`. `armorProperty` works the same way and appl
 its effects while the armor is worn. Both accept `toggle` and a price in enhancement
 bonus or gold.
 
+A property grants its extras to the character while at least one item carrying
+it is equipped. Taking off the last item removes the grants. A toggle controls
+the property's effects separately.
+
 To give every weapon +1 per four character levels, use the following effect.
 
 ```ts
