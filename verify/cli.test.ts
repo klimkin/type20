@@ -33,7 +33,7 @@ beforeAll(async () => {
   // Run the real default build with only the source rules linked into its working directory.
   await symlink(resolve("rules"), file("rules"), "junction");
   await $`bun ${resolve("src/cli.ts")} build`.cwd(dir);
-  await $`bun ${resolve("src/cli.ts")} ${resolve("examples/probe.ts")}`.cwd(dir);
+  await $`bun ${resolve("src/cli.ts")} ${resolve("diagnostics/probe.ts")}`.cwd(dir);
   await Bun.write(file("Type20-legacy.user"), compile(legacy));
 });
 

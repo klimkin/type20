@@ -1,7 +1,8 @@
-import { program as p } from "type20/pf1";
+import type { RankFields } from "./editor";
+import { abilityId, type AbilityScore, program as p } from "type20/pf1";
 
 export type GroupNames = {
-  adjectives: Record<string,string>;
+  adjectives: Partial<Record<AbilityScore,string>>;
   groups: Record<string,{ pair: string; trio: string }>;
 };
 const add = (value: p.Text) => p.append(p.state.name,value);
@@ -11,10 +12,10 @@ export const selectedCount = (fields: readonly p.Selection[],group: string,id: s
 
 export function groupedNames(fields: readonly p.Selection[],names: GroupNames): p.Effects {
   const first = fields[0]!;
-  const adjectives = Object.entries(names.adjectives);
+  const adjectives = Object.entries(names.adjectives) as [AbilityScore,string][];
   if (!adjectives.length) throw Error("Missing ability names");
   const single = p.when(p.absent(first.selected),[add("Nothing")],[
-    p.cases(adjectives.map(([id,label]) => [p.present(p.tagValue(first.chosen,"IsAttr",id)),[add(label+" ")]])),
+    p.cases(adjectives.map(([id,label]) => [p.present(p.tagValue(first.chosen,"IsAttr",abilityId(id))),[add(label+" ")]])),
     add(p.displayName(first.chosen)),
   ]);
   function title(n: number): p.Effects {
@@ -43,11 +44,14 @@ export function listNames(fields: readonly p.Selection[]): p.Effects {
   return [p.when(p.present(first.selected),[add(name(first))],[add("Nothing")]),...rest(fields.length)];
 }
 
-export function rankSuffix(enabled: p.Numeric,skills: readonly p.Selection[],step: number) {
-  const show = p.gt(p.state.index,step-1);
-  return p.when(p.present(enabled),[
-    p.when(show,[add(" (")]),
-    ...skills.map((skill,i) => p.when(p.present(skill.selected),[add(i ? p.format(", ",name(skill)) : name(skill))])),
-    p.when(show,[add(")")]),
-  ]);
+export function rankSuffix(ranks: RankFields) {
+  const names = p.local("skillnames","string");
+  return [
+    p.declare(names),p.set(names,""),
+    ranks.forEachSelected(skill => [
+      p.when(p.present(p.length(names)),[p.append(names,", ")]),
+      p.append(names,name(skill)),
+    ]),
+    p.when(p.present(p.length(names)),[add(p.format(" (",names,")"))]),
+  ];
 }

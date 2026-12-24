@@ -3,14 +3,25 @@ import {
   type Control, type Effect, type Filter, type Form, type Row, type Test, type Visibility,
 } from "../program";
 import { magicItemPurchase, purchaseSlot } from "./items";
+import { bodySlots } from "./catalog";
+import { abilityId, type AbilityScore } from "./checks";
+
+const purchaseSlots = { ...bodySlots, armor: "EqpArmor", rune: "EqpPFRun" };
+type PurchaseSlot = keyof typeof purchaseSlots;
+function slotId(slot: PurchaseSlot) {
+  if (!Object.hasOwn(purchaseSlots,slot)) throw Error("Invalid purchase slot: " + slot);
+  return "is" + purchaseSlots[slot];
+}
 
 export type PurchaseForm = {
   id: string; title: string; template: string; panel: string;
-  defaultSlot: string; excludedSlots: readonly string[]; width?: number;
+  defaultSlot: PurchaseSlot; excludedSlots: readonly PurchaseSlot[]; width?: number;
 };
 type SelectionSpec = {
-  count?: number; controlPrefix?: string; initialPick?: string; filter?: Filter;
-} & ({ target: "ability" | "skill" } | { target: "custom"; component: string; label: string });
+  count?: number; controlPrefix?: string; filter?: Filter;
+} & ({ target: "ability"; initialPick?: AbilityScore }
+  | { target: "skill"; initialPick?: string }
+  | { target: "custom"; initialPick?: string; component: string; label: string });
 
 const caption = (id: string,label: string) => ({ id,text: "Select "+label+":",showInvalid: true });
 const ordinal = (n: number) => n+["st","nd","rd"][n-1]!;
@@ -29,7 +40,7 @@ export function selectionList(spec: SelectionSpec) {
     return {
       id: attributeId ? "chAbility"+suffix : prefix+n,kind: "picker",bind,component,
       caption: caption(attributeId ? "chAbi"+suffix+"Nam" : prefix+"Nam"+n,ordinal(n)+" "+label),
-      ...(i === 0 && spec.initialPick && { initial: spec.initialPick }),
+      ...(i === 0 && spec.initialPick && { initial: spec.target === "ability" ? abilityId(spec.initialPick) : spec.initialPick }),
       ...(spec.filter && { filter: spec.filter }),
     };
   });
@@ -52,9 +63,9 @@ export function purchaseEditor(spec: PurchaseForm, list: SelectionList, options:
   const { choices,extra,warning } = options;
   const { ability,controls: targets,fields } = list;
   const location: Control = {
-    id: "chSlot",kind: "picker",bind: purchaseSlot,component: "ItemSlot",initial: spec.defaultSlot,
+    id: "chSlot",kind: "picker",bind: purchaseSlot,component: "ItemSlot",initial: slotId(spec.defaultSlot),
     caption: caption("chSlotNam","item slot"),
-    ...(spec.excludedSlots.length && { filter: matchAll(...spec.excludedSlots.map(id => without("thingid",id))) }),
+    ...(spec.excludedSlots.length && { filter: matchAll(...spec.excludedSlots.map(slot => without("thingid",slotId(slot)))) }),
   };
   const amount: Control = {
     id: "chBonus",bind: state.index,caption: { id: "chBonusNam",text: "Select bonus:",left: -20 },

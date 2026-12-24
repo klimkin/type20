@@ -21,6 +21,7 @@ export type Options = {
   tags?: string[];
   hero?: Hero;
   chosen?: PickState;
+  skills?: Record<string, Fields>;
   catalog?: PickState[];
   random?: (limit: number) => number;
   loading?: boolean;
@@ -46,6 +47,8 @@ export function required<T>(value: T | undefined, name: string): T {
 }
 
 export function location(token: string): [Slot, string] {
+  const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
+  if (skill) return [f => required(f.skills?.[skill[1]!],token),skill[2]!];
   let match = /^(?:(root|eachpick|eachthing|field\[pChosen\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
   if (match) {
     const [,owner,id,index] = match;
@@ -80,6 +83,8 @@ function reference(token: string): Expression {
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
+  const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
+  if (skill) return f => Number(!!f.skills?.[skill[1]!]);
   const selection = /^field\[(pChosen|usrChosen1)\]\.(ischosen|chosen.idstring)$/.exec(token);
   if (selection) return f => {
     const id = f.self[selection[1]!] ?? f.chosen?.fields.id;

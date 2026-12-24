@@ -3,7 +3,7 @@ export * from "../adjustment";
 export * from "./adjustments";
 export { inheritTags,nativeProcedure } from "./native-setup";
 export * from "./forms";
-export { chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";
+export { drawRaces, chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";
 export type * from "./creature";
 export * from "./components";
 export * from "./requirements";

@@ -1,7 +1,7 @@
 import ts from "typescript-eslint";
 export default [
   {
-    files: ["rules/**/*.ts", "examples/**/*.ts"],
+    files: ["rules/**/*.ts", "examples/**/*.ts", "diagnostics/**/*.ts"],
     languageOptions: {
       parser: ts.parser,
       parserOptions: { project: "./tsconfig.json", tsconfigRootDir: import.meta.dirname },

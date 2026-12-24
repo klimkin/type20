@@ -1,3 +1,4 @@
+import type { SaveCheck } from "./checks";
 import { grantStages } from "./timing";
 import {
   absent, applyValue, assignTag, anchor, atLeast, callable, cases, child, damageReduction, declare, each,
@@ -70,7 +71,7 @@ export function featSituations(entries: readonly { skill: NativeRecord<"skill">;
 type Tier = { fromHD: number; amount: number };
 export type Defenses = {
   reduction: { id: string; tiers: readonly Tier[] };
-  saves: Record<string,number>;
+  saves: readonly { target: SaveCheck; amount: number }[];
 };
 export function defenses({ reduction, saves }: Defenses) {
   const { tiers } = reduction;
@@ -82,7 +83,7 @@ export function defenses({ reduction, saves }: Defenses) {
     cases(tiers.slice(1).map((next,i) => [lt(hitDice,next.fromHD),[set(resist,tiers[i]!.amount)]]),
       [set(resist,tiers.at(-1)!.amount)]),
     damageReduction(reduction.id,resist),
-    ...Object.entries(saves).map(([id,n]) => increase(numberField("Bonus",child(id)),n)),
+    ...saves.map(({ target,amount }) => increase(numberField("Bonus",child(target.picks[0])),amount)),
   ]);
 }
 

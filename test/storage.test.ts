@@ -3,7 +3,7 @@ import { companion, compile } from "type20/herolab";
 import { adjustment, counter, counterForm, gizmo, numberText, savedCounters, title } from "type20/pf1";
 import { savedState } from "../src/compiler/saved-state";
 import owner from "../examples/owner-form";
-import storage from "../examples/storage";
+import storage from "../diagnostics/storage";
 
 test("the persistence probe cannot rewrite markers while disabled or loading", () => {
   const xml = compile(storage);

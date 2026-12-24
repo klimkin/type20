@@ -50,7 +50,7 @@ test("a skill amulet can use the public purchase primitives without the bonus it
   });
   const editor = purchaseEditor({
     id: "Tutor", title: "Choose skills", template: "Tutor", panel: "Tutor's amulet",
-    defaultSlot: "isEqpNeck", excludedSlots: [],
+    defaultSlot: "neck", excludedSlots: [],
   },skills,{ choices: [1,2,3] });
   const item: CatalogRecord = customMagicItem({
     identity,editor,fields: { gCost: 500 },tags: [tag("Helper","NoIncr")],

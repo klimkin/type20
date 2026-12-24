@@ -109,7 +109,7 @@ test("a two-save editor uses its own price, target, effect and slot rules", () =
       pricing: { base: 250,extra: 1,offSlot: 0.5,formula: (amount,base) => p.multiply(amount,base) },
       caster: { multiplier: 3,extra: 1 },required: "Choose a save",
       affinityGroup: "Save",affinity: { preferred: { Fortitude: ["shoulders"] } },checkSlot: "wardSlot",
-      form: { id: "Ward",title: "Ward",template: "Saves",panel: "Configure",defaultSlot: "isEqpBack",excludedSlots: [] },
+      form: { id: "Ward",title: "Ward",template: "Saves",panel: "Configure",defaultSlot: "shoulders",excludedSlots: [] },
     }],
   }));
   expect(xml).toContain('id="save2"');

@@ -5,7 +5,7 @@ import { compile } from "type20/herolab";
 import { lower } from "../src/patterns/plan";
 import { drawOnce, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
 import training from "../examples/training";
-import probe from "../examples/probe";
+import probe from "../diagnostics/probe";
 import harrowing from "../rules/harrowing";
 
 const base = { id: "pTrial", source: { name: "Trial & test" }, endWhen: "manual" } as const;

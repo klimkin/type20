@@ -179,8 +179,22 @@ the saved values.
 
 ### Sample native records
 
-[Wild watch](../examples/wild-watch.ts) uses `drawNative` to classify a random
-sample of installed races. Choose `from: "definitions"` for installed things or
+[Wild watch](../examples/wild-watch.ts) uses `drawRaces` to sample installed
+races with the same types, optional sizes and exclusions as `chooseRace`.
+Give each requested type one outcome. The optional `trace` label logs the
+draw index, race ID and name.
+
+```ts
+const encounter = drawRaces({
+  types: ["animal", "magical beast"], count: 3, replacement: false,
+});
+const onAdd = encounter.classify({
+  animal: { target: checks.reflex, effect: luck(1).consumable() },
+  "magical beast": { target: checks.will, effect: luck(1).consumable() },
+});
+```
+
+For other components, use `drawNative`. Choose `from: "definitions"` for installed things or
 `from: "picks"` for instances on the character. The filter and iteration order
 must stay stable while sampling. If the collection is too small, the default
 stops the evaluation before recording a partial result. Use `program.sampleNative`

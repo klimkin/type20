@@ -7,7 +7,7 @@ showed 100 fields. The list ended in prerequisite fields. There were no
 `usrChosen*`, `usrIndex` or `usrArray` fields like those on other component
 sets. The label **User Value** mapped to `abUserVal`.
 
-Run `bun run install --rule examples/storage.ts`. In a disposable portfolio
+Run `bun run install --rule diagnostics/storage.ts`. In a disposable portfolio
 add **Other Adjustments → Type20 Storage**. Enable it, then disable it
 before saving a copy and pressing Ctrl+R. Classic enabled the new pick on
 add even with a zero default. The probe does not write while off or loading.

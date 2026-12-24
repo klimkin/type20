@@ -64,7 +64,7 @@ type Creature = Identity & { alignment: Alignment; size: RaceSize; type: string;
 export type Monster = Creature & {
   role: string; pickName: string; environment: string; organization: string; treasure: string;
   hitDice: number; hp: number; challenge: number; modifiers: StatBlock;
-  feats?: number; casterLevel?: number; bonusLanguages?: number;
+  featCountAdjustment?: number; casterLevel?: number; bonusLanguageCountAdjustment?: number;
   improve?: Record<string,number>; ranksPerHitDie?: readonly string[];
 };
 
@@ -72,9 +72,9 @@ export function monster(spec: Monster): CatalogRecord {
   return {
     identity: spec, component: "Race",
     fields: {
-      pickname: spec.pickName, rHitDice: spec.hitDice, rHPStart: spec.hp, rFeat: spec.feats,
+      pickname: spec.pickName, rHitDice: spec.hitDice, rHPStart: spec.hp, rFeat: spec.featCountAdjustment,
       rEnviron: spec.environment, rOrgan: spec.organization, rTreasure: spec.treasure,
-      rSpCastLev: spec.casterLevel, rCR: spec.challenge, rLangBonus: spec.bonusLanguages,
+      rSpCastLev: spec.casterLevel, rCR: spec.challenge, rLangBonus: spec.bonusLanguageCountAdjustment,
       ...Object.fromEntries(Object.entries(spec.modifiers).map(([key,value]) => ["r"+key,value])),
     },
     tags: [sizeTag(spec.size), tag("HasType",spec.type), tag("RaceRole",spec.role),

@@ -14,6 +14,7 @@
     "install.ts",
     "src",
     "rules",
-    "examples"
+    "examples",
+    "diagnostics"
   ]
 }

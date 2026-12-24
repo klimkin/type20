@@ -1,3 +1,4 @@
+import { definitionCriteria } from "./definition-filter";
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
 import { grantStages, timing } from "./timing";
@@ -28,14 +29,7 @@ function query(from: Collection) {
 }
 
 function definitionFilter(input: DefinitionChoice) {
-  const clauses = [x.tagged("component",identifier(input.component))];
-  for (const [key,tags] of Object.entries(input.groups ?? {})) {
-    if (!tags.length) throw Error("Empty definition filter");
-    const terms = tags.map(tag => x.tagged(identifier(key),identifier(tag)));
-    clauses.push(terms.length === 1 ? terms[0]! : x.grouped(x.matchAny(...terms)));
-  }
-  for (const { group,tag } of input.exclude ?? []) clauses.push(x.without(identifier(group),identifier(tag)));
-  return x.matchAll(...clauses);
+  return x.matchAll(x.tagged("component",identifier(input.component)),...definitionCriteria(input));
 }
 
 export class Context {

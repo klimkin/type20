@@ -33,9 +33,18 @@ const d20Checks = {
 
 const scores = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const;
 export type AbilityScore = typeof scores[number];
+function checkedScore(score: AbilityScore) {
+  if (!scores.includes(score)) throw Error("Invalid ability score: " + score);
+  return score;
+}
+export function abilityId(score: AbilityScore) {
+  return `a${checkedScore(score)}` as const;
+}
 export type ConferredTarget = Check
   | { readonly kind: "concentration" | "overcomeSpellResistance" | "abilities" }
   | { readonly kind: "ability"; readonly score: AbilityScore };
+
+export type SaveCheck = typeof checks["saves" | "fortitude" | "reflex" | "will"];
 
 export const checks = {
   ...d20Checks,
@@ -45,8 +54,7 @@ export const checks = {
   overcomeSpellResistance: { kind: "overcomeSpellResistance" },
   abilities: { kind: "abilities" },
   ability(score: AbilityScore) {
-    if (!scores.includes(score)) throw Error("Invalid ability score: " + score);
-    return { kind: "ability", score } as const;
+    return { kind: "ability", score: checkedScore(score) } as const;
   },
 } as const;
 

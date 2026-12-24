@@ -1,20 +1,28 @@
 import {
-  program as p, purchaseEditor, purchaseSlot, selectionList, uniqueSelections, type PurchaseForm, type SelectionList,
+  abilityId, type AbilityScore, program as p, purchaseEditor, purchaseSlot, selectionList, uniqueSelections,
+  type PurchaseForm, type SelectionList,
 } from "type20/pf1";
 import { ordinal } from "./slots";
 
-type RankPolicy = { attribute: string; every: number; count: number; amount: p.Numeric; mode?: "maximum" | "replace" };
+type RankPolicy = { attribute: AbilityScore; every: number; count: number; amount: p.Numeric; mode?: "maximum" | "replace" };
 
+export type RankFields = ReturnType<typeof rankFields>;
 function rankFields(policy: RankPolicy) {
   if (!Number.isSafeInteger(policy.every) || policy.every < 1) throw Error("Invalid rank interval");
   const list = selectionList({ target: "skill",count: policy.count,controlPrefix: "intSkill" });
+  const enabled = p.tagValue(p.self,"CalcAttr",abilityId(policy.attribute));
+  const thresholds = list.fields.map((_,i) => policy.every*(i+1));
   return {
-    list,disabled: p.absent(p.tagValue(p.self,"CalcAttr",policy.attribute)),
-    locked: list.fields.map((_,i) => p.lt(p.state.index,policy.every*(i+1))),
+    list,disabled: p.absent(enabled),amount: policy.amount,mode: policy.mode,
+    locked: thresholds.map(n => p.lt(p.state.index,n)),
+    forEachSelected(apply: (skill: p.Selection) => p.Effects) {
+      return p.when(p.present(enabled),list.fields.map((skill,i) =>
+        p.when(p.atLeast(p.state.index,thresholds[i]!),[p.when(p.present(skill.selected),apply(skill))])));
+    },
   };
 }
 
-function validations(list: SelectionList,required: string,ranks?: ReturnType<typeof rankFields>) {
+function validations(list: SelectionList,required: string,ranks?: RankFields) {
   return [
     p.required(list.fields[0]!,required),
     p.required(purchaseSlot,"Choose item slot"),
@@ -31,7 +39,7 @@ export type BonusEditor = {
   form: PurchaseForm; layout?: (form: p.Form) => p.Form; required: string;
   count?: number;
 } & (
-  | { target: "ability"; initial: number; choices: readonly number[]; initialPick?: string; ranks?: RankPolicy }
+  | { target: "ability"; initial: number; choices: readonly number[]; initialPick?: AbilityScore; ranks?: RankPolicy }
   | { target: "skill"; min: number; max: number }
   | { target: "custom"; label: string; controlPrefix?: string; component: string; min: number; max: number }
 );
@@ -42,7 +50,7 @@ export function bonusEditor(spec: BonusEditor,list: SelectionList,warning: p.Eff
     warning,...(spec.target === "ability" && { choices: spec.choices }),...(ranks && { extra: ranks }),
   });
   return {
-    skills: ranks?.list.fields ?? [],editor: spec.layout ? spec.layout(form) : form,
+    ranks,editor: spec.layout ? spec.layout(form) : form,
     validations: validations(list,spec.required,ranks),
   };
 }

@@ -87,6 +87,26 @@ The [program tests](../test/program.test.ts) include a two-choice item with line
 
 Use `byLevel` with human-readable levels. For example, the Trollhound’s level 7 values compile to array index 6. The Fey-Touched replacement retains the original's two low-light vision grants.
 
+Use save targets in template defenses, for example
+`saves: [{ target: checks.will, amount: 2 }]`. Use `checks.saves` for all three saves.
+
+#### Scale a stance bonus
+
+The Guarded Stance example uses these options in `stance()`.
+
+```ts
+duration: abilityModifier("CON", { minimum: 1 }),
+bonus: {
+  target: armorClass.against("melee"),
+  effect: dodge(scaling({ base: 1, everyLevels: 6 })),
+},
+```
+
+The duration is the Constitution modifier in rounds, with a minimum of one.
+The bonus starts at +1 and increases by one every six levels. Hero Lab has
+one AC total, so `armorClass.against("melee")` and `armorClass.against("ranged")`
+produce situational notes. Use `armorClass` to raise the total against all attacks.
+
 #### Confer a bonus or penalty on checks
 
 Use a signed bonus and one list of targets. For example, this adjustment
@@ -130,7 +150,7 @@ import { program as p, purchaseEditor, purchaseSlot, selectionList, uniqueSelect
 const skills = selectionList({ target: "skill", count: 2, initialPick: "skSwim" });
 const editor = purchaseEditor({
   id: "Tutor", title: "Choose skills", template: "Tutor", panel: "Tutor's amulet",
-  defaultSlot: "isEqpNeck", excludedSlots: [],
+  defaultSlot: "neck", excludedSlots: [],
 }, skills, { choices: [1, 2, 3] });
 const checks = [p.required(purchaseSlot, "Choose a slot"), ...uniqueSelections(skills)];
 ```
@@ -162,5 +182,10 @@ depends on `type20/pf1`, which exports the underlying item primitives.
 
 `bonusItems` groups editors that share slot names, weights, ring handling and warning text. Each editor specifies its target, bonus choices or range, pricing, caster level, naming and preferred slots. Using the same check procedure ID with the same slot policy shares the procedure. Conflicting policies fail the build.
 
-The bonus-item preset supports one to three targets. It reserves the fourth saved choice for the item slot. The example specifies the bonus kind, pricing formula, naming groups and an optional rank policy that grants one skill selection per two points of Intelligence enhancement. The editor and validation share the rank thresholds. The preset accepts a custom target, effect, price formula and layout. The form ID determines its template, layout, panel and companion entity.
+The bonus-item preset supports one to three targets. It reserves the fourth saved choice for the item slot. The example specifies the bonus kind, pricing formula, naming groups and an optional rank policy that grants one skill selection per two points of Intelligence enhancement. The editor, required selections, rank grants and item name share the same thresholds. Reducing an Intelligence bonus from +6 to +2 leaves only the first skill eligible, even when Hero Lab retains all three selections. The preset accepts a custom target, effect, price formula and layout. The form ID determines its template, layout, panel and companion entity.
+
+Use ability abbreviations such as `"DEX"` for the initial ability, `"INT"`
+for the rank policy and `STR` through `CHA` for adjective keys. Purchase
+forms use slot names such as `"headband"` and can exclude `"armor"` and
+`"rune"`. Procedure names and form IDs stay explicit.
 

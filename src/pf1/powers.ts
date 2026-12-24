@@ -1,12 +1,13 @@
-import { type Action, type NativeRecord } from "../adjustment";
+import { type Action, type Amount, type NativeRecord } from "../adjustment";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   type Requirement, requirement, defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
 } from "./traits";
-import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, dodgeArmor, type ScalingEffect } from "./combat";
+import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
 import type { CheckBonus, ConferredTarget } from "./checks";
 import { present, self, stopIf, tagValue } from "../program";
-export { replaceBaseAttack, dodgeArmor, conditionalArmor } from "./combat";
+import { Context } from "./adjustment-entries";
+export { replaceBaseAttack, armorClass, dodge, scaling, dodgeArmor, conditionalArmor } from "./combat";
 import { societyExcluded } from "./creatures";
 import { components } from "./components";
 import { recordEffects, type Toggle } from "./record-effects";
@@ -43,9 +44,10 @@ export function inheritedTemplate(spec: Identity & {
 
 export function stance(spec: Identity & {
   classId: string; className: string; category: string; categoryName: string; requiresState: string;
-  exclusiveGroup: string; conflict: string; durationAbility: string; activation: string;
+  exclusiveGroup: string; conflict: string; duration: Amount; activation: string;
   display: readonly [string,string];
-} & ({ bonus: ScalingEffect } | { dodge: { base: number; everyLevels: number } })): CatalogRecord {
+  bonus: StanceBonus;
+}): CatalogRecord {
   return {
     identity: spec, component: "CustomSpec", uniqueness: "unique", fields: { actName: spec.activation },
     tags: [
@@ -57,8 +59,7 @@ export function stance(spec: Identity & {
       tag("abDuration","Round","Round","rd"), tag("abRange","Personal","Personal","pers"),
       tag("User","Activation"), tag("AbilType","Extra","Extraordinary Ability","Ex"),
     ],
-    programs: stancePrograms({ ...spec, bonus: "bonus" in spec ? spec.bonus :
-      { ...spec.dodge,apply: amount => [dodgeArmor(amount)] } }),
+    programs: stancePrograms({ ...spec, duration: new Context([],spec.id).number(spec.duration) }),
   };
 }
 

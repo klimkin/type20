@@ -1,32 +1,51 @@
 import { grantStages } from "./timing";
 import {
-  absent, assignTag, attributeBonus, child, collectTags, concentrate, declare, decrease, divide, each, extraDamage,
+  absent, assignTag, child, collectTags, concentrate, declare, decrease, divide, each, extraDamage,
   fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, limit, local,
   lt, matchAll, matchAny, modify, numberField, on, present, removeTag, repeatWhile, selection, set, signed,
   situational, stopIf, subtract, sum, tableText, tagged, tagCount, tagValue, textField, validate, when, without,
   type Effect, type Effects, type Field, type Numeric, type Program, type Target,
 } from "../program";
 import { disabled } from "./traits";
-import type { AbilityScore, CheckBonus, ConferredTarget } from "./checks";
+import { abilityId, type AbilityScore, type CheckBonus, type ConferredTarget } from "./checks";
 
-export type ScalingEffect = {
-  base: number; everyLevels: number; apply: (amount: Numeric) => Effects;
-};
+type Progression = Readonly<{ base: number; everyLevels: number }>;
+export function scaling({ base,everyLevels }: Progression) {
+  if (!Number.isSafeInteger(base)) throw Error("Invalid base bonus");
+  if (!Number.isSafeInteger(everyLevels) || everyLevels < 1) throw Error("Invalid level interval");
+  return { base,everyLevels };
+}
+export const dodge = (progression: Progression) => ({ kind: "dodge",progression } as const);
+type ArmorTarget = { kind: "armorClass"; attack?: "melee" | "ranged" };
+export const armorClass = {
+  kind: "armorClass",
+  against: (attack: "melee" | "ranged"): ArmorTarget => ({ kind: "armorClass",attack }),
+} as const;
+
+export type StanceBonus = { target: ArmorTarget; effect: ReturnType<typeof dodge> }
+  | (Progression & { apply: (amount: Numeric) => Effects });
+
+function stanceEffect(bonus: StanceBonus, value: Numeric): Effects {
+  if ("apply" in bonus) return bonus.apply(value);
+  const { attack } = bonus.target;
+  return [attack ? conditionalArmor(value,`${bonus.effect.kind} vs. ${attack} attacks`) : dodgeArmor(value)];
+}
+
 export function stancePrograms(spec: {
-  bonus: ScalingEffect; durationAbility: string; requiresState: string; exclusiveGroup: string;
+  bonus: StanceBonus; duration: Numeric; requiresState: string; exclusiveGroup: string;
   conflict: string; display: readonly [string,string];
 }) {
   const { bonus,exclusiveGroup,conflict,display } = spec;
-  if (!Number.isInteger(bonus.everyLevels) || bonus.everyLevels < 1) throw Error("Invalid level interval");
+  const { base,everyLevels } = scaling("effect" in bonus ? bonus.effect.progression : bonus);
   const inactive = absent(numberField("abilActive"));
   const value = numberField("abValue");
   return [
     on("scaling",[
-      increase(value,sum(floor(divide(numberField("xTotalLev"),bonus.everyLevels)),bonus.base)),
-      increase(numberField("abDuration"),attributeBonus(spec.durationAbility)),
+      increase(value,sum(floor(divide(numberField("xTotalLev"),everyLevels)),base)),
+      increase(numberField("abDuration"),spec.duration),
     ]),
     on("summary",[set(textField("abSumm"),format(display[0],signed(value),display[1]))]),
-    on("attributes",[disabled,stopIf(absent(tagValue(hero,"Hero",spec.requiresState))),stopIf(inactive),...bonus.apply(value)]),
+    on("attributes",[disabled,stopIf(absent(tagValue(hero,"Hero",spec.requiresState))),stopIf(inactive),...stanceEffect(bonus,value)]),
     on("activation",[stopIf(inactive),assignTag(hero,"Hero",exclusiveGroup)]),
     validate(conflict,[lt(tagCount(hero,"Hero",exclusiveGroup),2),inactive],{ priority: 5000,summary: conflict }),
   ];
@@ -106,7 +125,7 @@ export function checkModifiers({ amount, stacking }: CheckBonus, targets: readon
     effects.push(set(note,format(positive ? "+" : "-",positive ? value : magnitude,
       ` ${stacking.toLowerCase()}${positive ? "" : " penalty"} to ability checks`)));
     if (allAbilities) effects.push(forEachPick("BaseAttr",[annotate(each)]));
-    else for (const score of scores) effects.push(annotate(find("a"+score)));
+    else for (const score of scores) effects.push(annotate(find(abilityId(score))));
   }
   if (effects.length) rules.push(on("checks",[...start,...effects]));
   return { programs: rules, stackingTag: concentration || resistance ? stackingTag : undefined };

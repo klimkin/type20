@@ -1,5 +1,5 @@
 import {
-  bindItemSlot, catalog, customMagicItem, grantSkillRanks, program as p, selectionList, sharedProcedure, whileEquipped,
+  abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, program as p, selectionList, sharedProcedure, whileEquipped,
   type CatalogRecord, type Identity, type ItemAppearance,
 } from "type20/pf1";
 import { bonusEditor, type BonusEditor } from "./editor";
@@ -31,7 +31,7 @@ function limits(spec: CustomItem,fields: p.Selection[]) {
     throw Error("Invalid ability bonus menu");
   const edits = [p.when(p.absent(value),[p.set(value,spec.initial)])];
   if (spec.ranks) {
-    const id = spec.ranks.attribute;
+    const id = abilityId(spec.ranks.attribute);
     edits.push(p.when(p.present(selectedCount(fields,"IsAttr",id)),
       [p.assignTag(p.self,"CalcAttr",id)],[p.removeTag(p.self,"CalcAttr",id)]));
   }
@@ -45,8 +45,7 @@ function prepare(spec: CustomItem,slots: readonly Slot[]) {
 
 function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: ReturnType<typeof itemProcedures>): CatalogRecord {
   const { fields } = list;
-  const { skills,editor,validations } = bonusEditor(spec,list,shared.warning.invoke());
-  const ranks = spec.target === "ability" ? spec.ranks : undefined;
+  const { ranks,editor,validations } = bonusEditor(spec,list,shared.warning.invoke());
   const kind = spec.bonus ?? (spec.target === "ability" ? "enhancement" : "competence");
   const apply: Apply = spec.apply ?? ((target,n) => [p.bonus(kind,target,n)]);
   const { index: value,name,shortName } = p.state;
@@ -56,13 +55,13 @@ function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: Retur
       p.on("display",[
         shared.name.invoke(),...(spec.nameEffects?.(fields) ?? (spec.target === "ability" ? groupedNames(fields,spec.naming) : listNames(fields))),
         p.append(name,p.format(" +",value)),p.set(shortName,name),
-        ...(ranks ? [rankSuffix(p.tagValue(p.self,"CalcAttr",ranks.attribute),skills,ranks.every)] : []),
+        ...(ranks ? rankSuffix(ranks) : []),
       ],{ index: 3 }),
       p.on("level",[
         p.allowEdits,...limits(spec,fields),
         whileEquipped([
           ...fields.map(f => p.when(p.present(f.selected),apply(f.chosen,value))),
-          ...(ranks ? skills.map(f => p.when(p.present(f.selected),[grantSkillRanks(f.chosen,ranks.amount,ranks.mode)])) : []),
+          ...(ranks ? [ranks.forEachSelected(f => [grantSkillRanks(f.chosen,ranks.amount,ranks.mode)])] : []),
         ]),
         ...price(spec,fields,check),
       ],{ index: 2 }),

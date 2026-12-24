@@ -18,7 +18,7 @@ test("requirements call the native Hero Lab checks", () => {
     [atLeast(classLevels("Magus"), 4), "#levelcount[Magus] >= 4"],
     [atLeast(characterLevel, 5), "#totallevelcount[] >= 5"],
     [atLeast(baseAttack, 6), "#BAB[] >= 6"],
-    [atLeast(abilityScore("aDEX"), 13), "#attrvalue[aDEX] >= 13"],
+    [atLeast(abilityScore("DEX"), 13), "#attrvalue[aDEX] >= 13"],
   ];
   for (const [check, code] of cases) {
     const xml = withFeat(prerequisite("Required.", check));

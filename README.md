@@ -57,7 +57,7 @@ bun src/cli.ts examples/training.ts dist/Type20-training.user
 
 ### Run the probe
 
-Run `bun run probe` to build and simulate [Type20 Check](examples/probe.ts) alone. Install it with `bun run install --rule examples/probe.ts`. This replaces `Type20-Check-DSL.user` and preserves the adjustment ID. Remove any old Type20 Fixed, Conferred or Draw test adjustments from saved test portfolios before updating.
+Run `bun run probe` to build and simulate [Type20 Check](diagnostics/probe.ts) alone. Install it with `bun run install --rule diagnostics/probe.ts`. This replaces `Type20-Check-DSL.user` and preserves the adjustment ID. Remove any old Type20 Fixed, Conferred or Draw test adjustments from saved test portfolios before updating.
 
 1. Add **Type20 Check** under **Adjust → Spell Adjustments** on a disposable hero. The probe has two mock cards and never applies modifiers.
 2. Select **Card 1** in the large menu, pick **Key** in the small suit menu and set the counter to **+1**. Set **Card 2** to **Hammer +2**. Switch back and forth to check that each card retains both values. Leave the Source and Duration fields alone. They contain the trace and the probe's saved state.
@@ -140,7 +140,7 @@ export default dataFile("Reminder", [
 ]);
 ```
 
-Export an array of data files and rules for a single combined `.user`. The compiler checks duplicate top-level IDs per element kind. A `dataFile` callback can receive the bundle revision for debug messages, as in [the probe](examples/probe.ts). Use `structureFile` for standalone entities or pass them as the third argument to `dataFile` for an automatic companion. The [Pathfinder tracker](src/pf1/tracker.ts) binds the wrench template to the parent adjustment.
+Export an array of data files and rules for a single combined `.user`. The compiler checks duplicate top-level IDs per element kind. A `dataFile` callback can receive the bundle revision for debug messages, as in [the probe](diagnostics/probe.ts). Use `structureFile` for standalone entities or pass them as the third argument to `dataFile` for an automatic companion. The [Pathfinder tracker](src/pf1/tracker.ts) binds the wrench template to the parent adjustment.
 
 ### Check the XML importer
 
@@ -148,7 +148,7 @@ Run this PowerShell command from the repository root. The verifier converts each
 
 ## Rule authoring constraints
 
-- `drawOnce` prepares the candidate pool at build time. Hero Lab draws without replacement when the adjustment initializes. For pools larger than 79 candidates it samples by ordinal. Use [drawNative](examples/wild-watch.ts) to query installed definitions or character picks at runtime. Use `draw(items, count, { replacement: true })` for repeatable outcomes or `program.samplePick` for a matching pick on the current hero.
+- `drawOnce` prepares the candidate pool at build time. Hero Lab draws without replacement when the adjustment initializes. For pools larger than 79 candidates it samples by ordinal. Use [drawRaces](examples/wild-watch.ts) for installed races and `drawNative` for other installed definitions or character picks at runtime. Use `draw(items, count, { replacement: true })` for repeatable outcomes or `program.samplePick` for a matching pick on the current hero.
 - `byAlignment` gives true neutral no opposite by default. One entry in `neutralOpposition` sets a fixed opposite. Multiple entries give the effects view a choice of buttons. The row and default grants layouts use Duration for that input.
 - All selectors in a rule must share the same ordered conditions and prompt. Exactly one condition must match at initialization.
 - For the row layout, the 30-character `pDuration` field budget allows ten rows. It stores all row flags followed by each row's target and modifier keys. Keep these keys and the Hero Lab IDs stable after release so saved characters remain compatible.

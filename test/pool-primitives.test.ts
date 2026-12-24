@@ -1,7 +1,7 @@
 import wild from "../examples/wild-watch";
 import { expect, test } from "bun:test";
 import { adjustment, effectTarget, program as p, spellAdjustment } from "type20/core";
-import { components, effectPools, draw, morale, where } from "type20/pf1";
+import { checks, components, effectPools, draw, drawRaces, morale, where } from "type20/pf1";
 import { compile } from "type20/herolab";
 import reading from "../rules/harrowing";
 
@@ -136,6 +136,23 @@ test("a custom counter alphabet uses the same representation for scripts and con
   expect(() => inventory.fields.stock.put(1,16)).toThrow("saved value");
   expect(() => inventory.buttons("stock",0,16,"a")).toThrow("limit");
   expect(() => p.counterCodec("011")).toThrow("alphabet");
+});
+
+test("a single race type can draw by size with replacement and no trace", () => {
+  const options = { count: 2, replacement: true };
+  const draw = drawRaces({ ...options, types: ["magical beast"], sizes: ["small","large"] });
+  const row = { target: checks.attack, effect: morale(1).consumable() };
+  const script = compile(spellAdjustment({
+    id: "pTracks", source: { name: "Tracks" }, endWhen: "manual",
+    onAdd: draw.classify({ "magical beast": row }),
+  }));
+  expect(script).toContain('where "HasType.tpMagBeast & (RaceSize.Small11 | RaceSize.Large1) & !component.BaseComp & !Helper.Obsolete"');
+  expect(script).toContain("if (eligible < 1) then");
+  expect(script).not.toContain("eachthing.idstring");
+  expect(() => drawRaces({ ...options, types: [] })).toThrow("distinct race types");
+  expect(() => drawRaces({ ...options, types: ["animal","animal"] })).toThrow("distinct race types");
+  // @ts-expect-error Each requested type must have an outcome.
+  expect(() => draw.classify({ animal: row })).toThrow("Missing race outcome");
 });
 
 test("native drawers visit installed records, respect ownership, and can include repeated picks", () => {

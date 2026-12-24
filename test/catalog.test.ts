@@ -4,11 +4,13 @@ import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
-  conditionalArmor, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
+  abilityModifier, armorClass, dodge, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 
 
 
+import { script } from "./simulation/script";
+import { hero } from "./simulation/expressions";
 import { parseXml } from "../tools/xml";
 
 const fixture = { id: "demo", name: "Demo" };
@@ -21,7 +23,7 @@ test("a different skill item controls its slot policy, price, limits and linked 
     slots: [{ slot: "feet", noun: "Shoes", weight: 2 }],
     items: [{
       ...fixture, target: "skill", min: 2, max: 8, required: "Pick a skill",
-      form: { id: "Shoe", title: "Shoes", panel: "Fit", template: "Skills", defaultSlot: "isEqpFoot", excludedSlots: [] },
+      form: { id: "Shoe", title: "Shoes", panel: "Fit", template: "Skills", defaultSlot: "feet", excludedSlots: [] },
       checkSlot: "testFit", affinity: { preferred: { skClimb: ["feet"] } },
       pricing: { base: 75, extra: 1.2, offSlot: 0.3 }, caster: { multiplier: 1, extra: 3 },
     }],
@@ -76,9 +78,12 @@ test("creature records retain repeated tags, hit dice scaling and level-indexed 
   const xml = generate(subtype, monster({
     ...creature, id: "rHawk", name: "Hawk", role: "Spell", pickName: "Hawk", environment: "Forest",
     organization: "Solitary", treasure: "None", hitDice: 3, hp: 15, challenge: 2, modifiers: { DEX: 4 },
+    featCountAdjustment: -2, bonusLanguageCountAdjustment: 1,
   }), animalCompanion({ ...creature, id: "cPet", name: "Pet", hands: 0, classes: ["cHelpDrd"],
     byLevel: { 1: { DEX: 2 }, 4: { DEX: 4 } }, grants: [innate.advancement("xScent", 3)] }));
   expect(xml).toContain('field="rDEX" value="4"');
+  expect(xml).toContain('field="rFeat" value="-2"');
+  expect(xml).toContain('field="rLangBonus" value="1"');
   expect(xml).toContain('field="anDEX" index="3" value="4"');
   expect(xml).toContain("fieldval:anCompLev >= 3");
   expect(xml.match(/autotag group="Helper"/g)).toHaveLength(2);
@@ -90,10 +95,10 @@ test("creature records retain repeated tags, hit dice scaling and level-indexed 
 test("defense tiers, stance progression and check modifiers use the supplied values", () => {
   const xml = generate(
     inheritedTemplate({ ...fixture, page: 5, challenge: { fromHD: 2, increase: 2 }, summoning: "Test", grants: [],
-      defenses: { reduction: { id: "xDR", tiers: [{ fromHD: 1, amount: 2 }, { fromHD: 8, amount: 4 }] }, saves: { svRef: 1 } } }),
+      defenses: { reduction: { id: "xDR", tiers: [{ fromHD: 1, amount: 2 }, { fromHD: 8, amount: 4 }] }, saves: [{ target: checks.reflex, amount: 1 }] } }),
     stance({ id: "cOther", name: "Other", classId: "cHelpBbn", className: "Barbarian", category: "test",
-      categoryName: "Test", activation: "Act", exclusiveGroup: "Trial", requiresState: "Test", durationAbility: "aSTR",
-      conflict: "One only", dodge: { base: 3, everyLevels: 4 }, display: ["Receive ", " dodge"] }),
+      categoryName: "Test", activation: "Act", exclusiveGroup: "Trial", requiresState: "Test", duration: abilityModifier("STR", { minimum: 2 }),
+      conflict: "One only", bonus: { target: armorClass, effect: dodge(scaling({ base: 3, everyLevels: 4 })) }, display: ["Receive ", " dodge"] }),
     conferredChecks({ id: "pOther", name: "Other", duration: "1 min.", bonus: morale(-3), targets: [checks.saves] }),
   );
   expect(xml).toContain("herofield[tHitDice].value < 8");
@@ -101,6 +106,9 @@ test("defense tiers, stance progression and check modifiers use the supplied val
   expect(xml).not.toContain("MinionSR");
   expect(xml).toContain("round(field[xTotalLev].value / 4,0,-1) + 3");
   expect(xml).toContain("hero.tagcount[Hero.Trial]");
+  expect(xml).toContain("field[abDuration].value += maximum(#attrmod[aSTR],2)");
+  expect(xml).toContain("hero.childfound[ArmorClass].field[tACDodge].value += field[abValue].value");
+  expect(() => scaling({ base: 1, everyLevels: 0 })).toThrow("Invalid level interval");
   expect(xml).toContain("#applypenalty[PenMorale, hero.child[svAll], penalty]");
   expect(xml).not.toContain("tConcCheck");
 });

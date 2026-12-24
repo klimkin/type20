@@ -196,7 +196,7 @@ requirements: [
 | Feat, class ability, race or creature type | `hasFeat(id)`, `hasAbility(id)`, `hasRace(id)`, `hasType(id)` |
 | Ranks in a skill | `atLeast(skillRanks(records.perception), 1)` |
 | Character level or levels in a class | `atLeast(characterLevel, 5)`, `atLeast(classLevels("Magus"), 4)` |
-| Base attack bonus or ability score | `atLeast(baseAttack, 6)`, `atLeast(abilityScore("aDEX"), 13)` |
+| Base attack bonus or ability score | `atLeast(baseAttack, 6)`, `atLeast(abilityScore("DEX"), 13)` |
 
 Class IDs are Hero Lab's class tags, such as `Magus`.
 
@@ -288,7 +288,7 @@ const bonus = floorDivide(sourceClassLevel, 2);
 classAbility({
   id: "cBattleCry", name: "Battle Cry", type: "supernatural", toggle: true,
   value: bonus, showValue: "signed", dc: "charisma",
-  uses: { count: plus(3, abilityModifier("aCHA")), per: "day" },
+  uses: { count: plus(3, abilityModifier("CHA")), per: "day" },
   effects: [add(attackBonus, bonus)],
 })
 ```

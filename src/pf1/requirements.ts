@@ -1,4 +1,5 @@
-import { above, type Amount, type NativeRecord, type Predicate } from "../adjustment";
+import { abilityId, type AbilityScore } from "./checks";
+import { above, maximum, type Amount, type NativeRecord, type Predicate } from "../adjustment";
 
 // Hero Lab macros own these checks. Type20 only names them.
 type Ref = string | NativeRecord;
@@ -14,7 +15,11 @@ export const skillRanks = (skill: NativeRecord<"skill">): Amount => read("skillr
 export const classLevels = (classTag: string): Amount => read("levelcount", classTag);
 export const characterLevel = read("totallevelcount");
 export const baseAttack = read("BAB");
-type Ability = "aSTR" | "aDEX" | "aCON" | "aINT" | "aWIS" | "aCHA";
-export const abilityScore = (id: Ability): Amount => read("attrvalue", id);
+export const abilityScore = (score: AbilityScore): Amount => read("attrvalue", abilityId(score));
 // Ready once Hero Lab has worked out attributes: in the value and uses of an ability.
-export const abilityModifier = (id: Ability): Amount => read("attrmod", id);
+export function abilityModifier(score: AbilityScore, { minimum }: { minimum?: number } = {}): Amount {
+  const id = abilityId(score);
+  if (minimum === 1) return read("attrbonus1", id);
+  const value = read("attrmod", id);
+  return minimum === undefined ? value : maximum(value, minimum);
+}
