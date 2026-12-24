@@ -42,10 +42,12 @@ export function stancePrograms(spec: {
   return [
     on("scaling",[
       increase(value,sum(floor(divide(numberField("xTotalLev"),everyLevels)),base)),
-      increase(numberField("abDuration"),spec.duration),
     ]),
     on("summary",[set(textField("abSumm"),format(display[0],signed(value),display[1]))]),
-    on("attributes",[disabled,stopIf(absent(tagValue(hero,"Hero",spec.requiresState))),stopIf(inactive),...stanceEffect(bonus,value)]),
+    on("attributes",[
+      increase(numberField("abDuration"),spec.duration),
+      disabled,stopIf(absent(tagValue(hero,"Hero",spec.requiresState))),stopIf(inactive),...stanceEffect(bonus,value),
+    ]),
     on("activation",[stopIf(inactive),assignTag(hero,"Hero",exclusiveGroup)]),
     validate(conflict,[lt(tagCount(hero,"Hero",exclusiveGroup),2),inactive],{ priority: 5000,summary: conflict }),
   ];

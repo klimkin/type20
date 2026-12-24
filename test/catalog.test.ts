@@ -106,7 +106,8 @@ test("defense tiers, stance progression and check modifiers use the supplied val
   expect(xml).not.toContain("MinionSR");
   expect(xml).toContain("round(field[xTotalLev].value / 4,0,-1) + 3");
   expect(xml).toContain("hero.tagcount[Hero.Trial]");
-  expect(xml).toContain("field[abDuration].value += maximum(#attrmod[aSTR],2)");
+  const other = parseXml(xml).one("thing", { id: "cOther" });
+  expect(other.one("eval", { phase: "PostAttr" }).text).toContain("field[abDuration].value += maximum(#attrmod[aSTR],2)");
   expect(xml).toContain("hero.childfound[ArmorClass].field[tACDodge].value += field[abValue].value");
   expect(() => scaling({ base: 1, everyLevels: 0 })).toThrow("Invalid level interval");
   expect(xml).toContain("#applypenalty[PenMorale, hero.child[svAll], penalty]");
