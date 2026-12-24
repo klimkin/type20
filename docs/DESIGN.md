@@ -1,0 +1,39 @@
+# Type20 design principles
+
+Type20 has two interfaces. Authors read and write rules in TypeScript.
+Players use those rules inside Hero Lab Classic. Both should use the
+language of the game.
+
+## Authoring
+
+- Use one vocabulary for targets and bonuses across rules, feats and gear.
+  Prefer expressions such as `add(abilityScore("STR"), enhancement(2))`.
+- Use plain functions for ordinary effects. Keep independent declarations
+  easy to rearrange. The [planned ordering model](semantics.md) reserves
+  `sequenceOf` for mechanics that require a particular order.
+- Name the rule and describe both conflicting effects in game terms.
+  Explain why they conflict and offer a correction the author can apply.
+- Show which files a build wrote. Keep installation an explicit step.
+
+## At the table
+
+- Follow Hero Lab's native layout, fonts, spacing and controls. For
+  adjustments, put setup on **Adjust**, detailed choices in the **wrench**
+  and actions taken during a roll on **In-Play**.
+- Show the target, signed modifier and remaining uses together. In
+  [Harrowing](harrowing.md), **Reflex +1** with **2 / 2** means two rolls at +1.
+  Keep spent entries in the editor and hide them from the action list.
+- Distinguish pausing from spending. For a one-roll bonus, checking
+  **Activate** applies it and unchecking spends one use. Pausing the
+  adjustment preserves that use. Confirm a reroll before replacing saved choices.
+
+## Readability and tone
+
+- Pair color with text, a count or a checked state. Keep labels and focus
+  visible, preserve keyboard navigation and check for clipping at narrow
+  widths. Never rely on a tooltip alone for a required action.
+- Write **Type20** consistently. Prefix generated filenames with `Type20-`.
+  Use the brand in player-facing names when it distinguishes a rule from
+  a built-in option, as in [Type20 Beast Shape](beast-shape.md).
+- Use short, direct instructions. Give the next action and the exact
+  amount, such as “Assign 2 more cards.” Keep script details out of play.

@@ -1,0 +1,145 @@
+# Type20 effect semantics
+
+**Status — Planned.** This is the target behavior for ordinary effects
+within one record. See [Authoring adjustments](adjustments.md#calculate-bonuses-from-other-values)
+for today's ordering rules. The examples below include proposed APIs.
+
+## What counts as one record
+
+For dependency analysis, one record is one authored rule. Analyze an
+adjustment together with its Type20-defined abilities and activations,
+including activation instances. Hero Lab gives them separate entries
+and schedules. Check the effects that can run together, including those
+in the selected profile. Analyze shared activations separately for each
+parent that grants them.
+
+For example, if an adjustment raises Stealth and its activation reads
+Stealth to increase Will, report a conflict naming both effects. Separate
+entries do not establish an order. A reference to an installed record by
+ID does not bring that record's effects into the analysis.
+
+## Independent effects
+
+Rearranging sibling mechanical effects must preserve their result.
+If two effects need an order that the compiler cannot infer from these
+rules, the build fails in either order. This applies inside conditions
+and loops too.
+
+| Operations on the same field or tag | Resolution |
+| --- | --- |
+| Additions, including overlapping selections | Apply all contributions under the native stacking rules. |
+| Multiplications | Apply all factors. |
+| Additions and limits | Add first, then apply the limits. |
+| Several limits | Use the highest floor and lowest cap. |
+| Multiplication with addition, a limit or assignment | Conflict. |
+| Assignment or replacement with another change | Conflict. |
+| Reading a value or testing a tag that another effect changes | Conflict unless a final read or explicit sequence applies. |
+
+Check actual operations on potentially shared targets. Adding 1 to all
+weapons and 1 to a selected weapon is valid. Checking for Keen while
+another declaration grants Keen to a potentially matching weapon needs
+an explicit order. Reads include conditions and `forEach` filters.
+
+## Limits and ability scores
+
+Let `stealth` denote the additive Stealth bonus field. With 4 already in
+that field, these effects leave 5 in either order.
+
+```ts
+effects: [capAt(stealth, 5), add(stealth, 3)]
+```
+
+Use `add(stealth, minimum(amount, 5))` to limit just one contribution.
+Reject a fixed floor of 8 with a fixed cap of 5. If calculated bounds
+cross at runtime, apply the floor first and let the cap win.
+
+**Ability scores only accept additive changes.** Use
+`add(abilityScore("STR"), enhancement(2))`. Reject `capAt`, `floorAt`,
+`set` and `multiply` on an ability score, even inside a sequence.
+Hero Lab collects bonuses before it calculates the score. Capping the
+bonus field at 18 cannot enforce a maximum Strength of 18.
+
+## Explicit order
+
+`sequenceOf` is the only way to request an order among ordinary effects.
+Each step sees the preceding steps. Here Will uses the increased Stealth
+bonus, even if the outer cap later reduces that bonus.
+
+```ts
+effects: [
+  capAt(stealth, 5),
+  sequenceOf(add(stealth, 3), add(checks.will, stealth)),
+]
+```
+
+Treat a sequence as one declaration among its siblings. An outside limit
+applies after the sequence. Any other outside change to a value the
+sequence reads or limits conflicts with it. An addition's implicit update
+of its own field does not count as a separate read. Independent additions
+remain compatible.
+
+If Hero Lab cannot honor the order, name the record, the failing step
+and the timing constraint. Describe conflicting effects in game terms,
+such as “adds 1 to Stealth” and “reads Stealth to calculate Will”.
+
+## Conditions
+
+A condition is **stable** if no ordinary effect in the same record can
+change a field or tag it reads. Include changes from the parent and its
+activations, even through overlapping selections. Ignore writes from
+other records when deciding stability.
+
+A stable condition may be tested again at each required Hero Lab stage.
+If the condition can change within the record, test it once for the
+whole guarded sequence. Reject the sequence if its steps must run at
+different stages.
+
+A single guarded effect may change the value it tests.
+
+```ts
+when(below(stealth, 3), set(stealth, 3))
+```
+
+Check the condition once before applying that effect. Reject an unordered
+group if another effect depends on the changed condition or value.
+Use a sequence to express the dependency.
+
+```ts
+when(slashing, sequenceOf(makePiercing, addDamage))
+```
+
+Here `makePiercing` removes the slashing tag. Retesting `slashing` before
+`addDamage` could silently skip the damage.
+
+## Final reads and presentation order
+
+- Ability scores and modifiers read the finalized score regardless of
+  declaration position. Reject an explicit order that requires a score
+  before Hero Lab can finalize it.
+- Notes always display the final available value of the field they read,
+  even inside a sequence. A note cannot capture an intermediate value.
+- Text appended to the same destination appears in declaration order,
+  even when its values become available at different stages. Competing
+  assignments such as two calls to `title` require an explicit sequence.
+
+## Situational effects
+
+Use plain functions. `when` applies an effect automatically when its
+predicate holds. `against` accepts only an `add` and displays a note.
+It never changes the unconditional total.
+
+```ts
+against(coldWeather, add(checks.fortitude, circumstance(2)))
+against(meleeAttacks, add(dodgeBonus, 2))
+```
+
+Use the same form for gear and stances. Gear keeps its explicit
+`supplements` link so an outfit can include the furs in one combined note.
+
+## Scope
+
+The compiler coordinates ordinary effects within one record. It cannot
+order other records or isolate their contributions to a shared field.
+Typed bonuses stored separately can raise the sheet total above a field
+cap. Explicit `call(procedure, step)` and `program.on` blocks keep their
+author-selected timing and fall outside these guarantees.
