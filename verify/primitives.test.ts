@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { test } from "bun:test";
 import * as fc from "fast-check";
 import { hero } from "../test/simulation/expressions";
 import { companion, compile } from "type20/herolab";
@@ -7,9 +8,13 @@ import { parseXml } from "../tools/xml";
 import { script } from "../test/simulation/script";
 import { property } from "./property";
 
-function evaluation(body: p.Effects) {
+function emitted(body: p.Effects) {
   const xml = compile(adjustment({ id:"pGenerated",name:"Generated",programs:[p.on("checks",body)] }));
-  return script(parseXml(xml).one("thing").one("eval").text);
+  return parseXml(xml).one("thing").one("eval").text;
+}
+
+function evaluation(body: p.Effects) {
+  return script(emitted(body));
 }
 
 const counter = fc.constantFrom(10,16,36).chain(radix => {
@@ -33,6 +38,28 @@ property("packed writes preserve the version and neighboring slots",counter,({ra
   evaluate(fields);
   assert.equal(fields.Notes,saved(value));
   assert.equal(fields.abValue,value);
+});
+
+test("every precomputed pool gives the same full draw as the runtime fill loop", () => {
+  for (let size = 1; size <= 79; size++) {
+    const code = emitted(p.sample({size,count:size,replacement:false},i => [p.debug(p.format("",i))]));
+    assert.doesNotMatch(code,/for idx = 0/);
+    const original = code.replace(/^poolstr = ".+$/m,[
+      'poolstr = ""', "for idx = 0 to "+(size-1), "  poolstr = poolstr & chr(48+idx)", "next",
+    ].join("\n"));
+    assert.notEqual(original,code);
+    function run(source: string) {
+      const trace: string[] = [], limits: number[] = [];
+      script(source)({pIsOn:1},{trace,random(limit) {
+        limits.push(limit);
+        return (limits.length * 17) % limit;
+      }});
+      return {trace,limits};
+    }
+    const actual = run(code);
+    assert.equal(actual.trace.length,size);
+    assert.deepEqual(actual,run(original));
+  }
 });
 
 for (const replacement of [false,true]) {

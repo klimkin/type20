@@ -1,10 +1,18 @@
 import { expr, read, local, eq, format, subtract, each, eachThing, focus, gt, lt, absent, type Filter, type Numeric, type Target } from "./expressions";
 import { concentrate, declare, decrease, exitLoop, forEachThing, forEachPick, sequence, stop, increase, set, when, type Effects, type Query } from "./effects";
-import { code, left, length, mid, position, range, right } from "./collections";
+import { character, code, left, length, mid, position, range, right } from "./collections";
 
 export type Sampling = { size: number; count: number; replacement: boolean };
 export const indexBase = 48;
 const random = (limit: Numeric) => expr<number>(s => `random(${read(limit,s)})`);
+
+// Indexes 48 through 126 are printable. The backslash must stay out
+// of script literals, so emit that one character via Hero Lab's chr().
+function initialPool(size: number) {
+  const pool = Array.from({ length:size },(_,i) => String.fromCharCode(indexBase+i)).join("");
+  const [before,after] = pool.split("\\");
+  return after === undefined ? pool : format(before!,character(92),after);
+}
 
 export function sampler({ size,count,replacement }: Sampling) {
   if (!Number.isSafeInteger(size) || size < 1 || !Number.isSafeInteger(count) || count < 1 ||
@@ -19,11 +27,7 @@ export function sampler({ size,count,replacement }: Sampling) {
   }
   const bag = local("poolstr","string"),position = local("rpos"),i = local("idx"),item = local("nitem");
   const declarations = (replacement ? [i,item] : [bag,position,i,item]).map(declare);
-  const fill = replacement ? [] : [
-    set(bag,""),range(i,0,size-1,[
-      set(bag,format(bag,expr<string>(s => `chr(${indexBase}+${read(i,s)})`))),
-    ]),
-  ];
+  const fill = replacement ? [] : [set(bag,initialPool(size))];
   const tail = expr<number>(s => `length(${read(bag,s)})-${read(position,s)}-1`);
   const pick = replacement ? [set(item,random(size))] : [
     set(position,random(length(bag))),

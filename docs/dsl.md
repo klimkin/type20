@@ -119,6 +119,8 @@ opposites in the wrench. That choice applies to the whole reading.
 
 The [core DSL](../src/dsl.ts) maps every card to a row when TypeScript runs.
 The batch holds 54 candidates, a draw size of nine and a replacement policy.
+For draws without replacement from up to 79 fixed candidates, Type20
+prepares the pool string at build time. Larger pools use ordinal sampling.
 Hero Lab chooses the indexes when the reading initializes or the player confirms
 a reroll. Setting `replacement: true` lets one candidate appear multiple times.
 The older `drawOnce(items, count)` shorthand still selects without replacement.

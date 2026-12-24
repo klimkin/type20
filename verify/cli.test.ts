@@ -37,20 +37,20 @@ beforeAll(async () => {
   await Bun.write(file("Type20-legacy.user"), compile(legacy));
 });
 
-test("the CLI builds both pooled documents and the original row layout remains byte compatible", async () => {
-  const originalSha256 = "d84109826d49d4099e69b222e1010c1e1ee1a8b3625460f0751091736b1e8184";
+test("the CLI builds both pooled documents and the legacy row layout with a precomputed pool", async () => {
+  const rowSha256 = "249320ae1c4454c0550aebfc1cd4e55f01c8ad9294505f7a6e7eba22f4ec10d6";
   const bytes = await Bun.file(harrowingPath + ".user").bytes();
   expect(new TextDecoder().decode(bytes)).toBe(compile(harrowing));
   expect(await Bun.file(harrowingPath + ".aug").text()).toBe(compile(companion(harrowing)!));
-  expect(Bun.SHA256.hash(compile(legacy), "hex")).toBe(originalSha256);
+  expect(Bun.SHA256.hash(compile(legacy), "hex")).toBe(rowSha256);
 });
 
-test("the saved P1 reading and editor retain the pre-refactor scripts and bindings", () => {
+test("the saved P1 reading and editor retain their layout and bindings", () => {
   const digest = (xml: string) => Bun.SHA256.hash(xml.split("\n").map(line => line.trim()).filter(Boolean).join("\n"),"hex");
   const manual = { ...original,endWhen: "manual" as const,source: { ...harrowing.source,
     help: harrowing.source.help!.replace("Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on.",
       "Penalties stack until you switch Harrowing off. Spending the last bonus leaves them in place.") } };
-  expect(digest(compile(manual))).toBe("cbe7063f2ada53fc3c07f9218f71e183e4076b7bae3134d76e18bf53e7a6ac6d");
+  expect(digest(compile(manual))).toBe("e9fdde6f27e9e78124c71d233ae9f7fda8c1771ffb7e9690f551317833d2d702");
   expect(compile(harrowing)).toContain('text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
   expect(digest(compile(companion(original)!))).toBe("595b0384b838bb0465d9180bac3a4b74eabcb1685554a3a8deb7b496005bc923");
 });
