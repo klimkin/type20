@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
 import { compile } from "type20/herolab";
-import { add, luck, adjustment, choose, counter, damageType, hero, weaponBonus } from "type20/pf1";
+import { add, luck, adjustment, choose, counter, damageType, forEach, hero, keen, matches, weaponBonus, when } from "type20/pf1";
 import { keenWeapon, slashing } from "../examples/adjustments";
 import { adjustments } from "../test/simulation/adjustments";
-import type { Options, PickState } from "../test/simulation/expressions";
+import { hero as makeHero, type Options, type PickState } from "../test/simulation/expressions";
 import { property } from "./property";
 
 const weapon = choose(hero.weapons), amount = counter({min:1,max:12});
@@ -25,6 +25,28 @@ const inputs = fc.record({
 function addTag(pick: PickState, tag: string) {
   if (!pick.tags.includes(tag)) pick.tags.push(tag);
 }
+
+const tagged = adjustment({ id: "pTagOrder", name: "Tag order", effects: [
+  forEach(hero.weapons, w => {
+    const slashing = matches(w, { type: "weapon", group: "wType", tag: "S" });
+    const sharp = matches(w, { type: "weapon", group: "Helper", tag: "Keen" });
+    return [
+      when(slashing, add(weaponBonus(w), 1)),
+      when(sharp, add(weaponBonus(w), 2)),
+      keen(w), when(sharp, add(weaponBonus(w), 4)),
+      ...damageType(w, "slashing", "replace"), when(slashing, add(weaponBonus(w), 8)),
+    ];
+  }),
+] });
+const applyTags = adjustments(compile(tagged));
+
+property("weapon checks see the tags at their position in the rule", inputs, ({ weapons }) => {
+  const h = makeHero();
+  h.weapons = structuredClone(weapons);
+  applyTags(tagged.id, { pIsOn: 1 }, { hero: h });
+  assert.deepEqual(h.weapons.map(w => w.fields.Bonus), weapons.map(w =>
+    w.fields.Bonus + (w.tags.includes("wType.S") ? 1 : 0) + (w.tags.includes("Helper.Keen") ? 2 : 0) + 4 + 8));
+});
 
 for (const rule of [keenWeapon,addSlash,slashing,lucky]) {
   property(rule.source.name+" changes only the selected weapon as declared",inputs,input => {

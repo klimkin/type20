@@ -283,6 +283,13 @@ to Stealth leaves Will unchanged. A selection or loop may affect any matching
 pick, so the compiler also waits for potentially overlapping changes. Separate
 records have independent schedules.
 
+The same ordering applies to tags. If you give a weapon Keen and then
+test for Keen, the test sees the new tag. This also applies to filters
+in `forEach(where(...))`. For example, suppose a rule grants a Charisma
+bonus to attacks with slashing weapons, then makes a weapon slashing.
+The check must wait for Charisma, but the damage type must change earlier.
+Type20 rejects the rule because the check would see the new damage type.
+
 Put notes last in a rule so Hero Lab can apply all changes to the fields
 they read before it evaluates the notes.
 

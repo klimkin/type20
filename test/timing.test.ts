@@ -3,7 +3,8 @@ import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
-  maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, records, skillBonus, weaponBonus, when, type Action,
+  damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, records, skillBonus,
+  tagIds, appendDescription, weaponBonus, when, where, type Action,
 } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 
@@ -141,4 +142,45 @@ test("damage and ability bonuses keep their order when they share a priority", (
   );
   const script = rule.one("eval", { phase: "PreAttr" }).text;
   expect(script).toMatch(/aDEX[^]*tDamBonus[^]*tDamBonus\]\.value \+= 2[^]*aSTR[^]*tDamBonus/);
+});
+
+const slashing = { type: "weapon", group: "wType", tag: "S" } as const;
+const isKeen = { type: "weapon", group: "Helper", tag: "Keen" } as const;
+
+test("weapon checks follow the tags they read without moving unrelated effects", () => {
+  const rule = evaluations(forEach(hero.weapons, w => [
+    ...damageType(w, "slashing", "replace"),
+    when(matches(w, slashing), add(weaponBonus(w), 1)),
+    add(checks.will, 1),
+  ]));
+  const change = rule.one("eval", { priority: "25000" }).text;
+  expect(change).toMatch(/delete\[wType\.\?\][^]*assign\[wType\.S\][^]*tagis\[wType\.S\][^]*field\[Bonus\]/);
+  expect(rule.one("eval", { priority: "10000" }).text).toContain("svWill");
+
+  const quality = evaluations(forEach(hero.weapons, w => [
+    keen(w), when(matches(w, isKeen), add(weaponBonus(w), 1), add(checks.attack, 1)),
+  ]));
+  expect(quality.one("eval", { priority: "5000" }).text).toMatch(/assign\[Helper.Keen\][^]*tagis\[Helper.Keen\][^]*field\[Bonus\]/);
+  expect(quality.one("eval", { priority: "10000" }).text).toContain("hero.child[Attack]");
+});
+
+test("an earlier tag check cannot silently observe a later change", () => {
+  const check = forEach(hero.weapons, w => [
+    when(matches(w, slashing), add(checks.attack, abilityModifier("CHA"))),
+  ]);
+  expect(() => evaluations(check, forEach(hero.weapons, w => damageType(w, "slashing", "add"))))
+    .toThrow(/pTiming.*extendType.*earlier read.*wType.*PostAttr/);
+  expect(() => evaluations(check, forEach(hero.weapons, w => damageType(w, "piercing", "replace"))))
+    .toThrow(/pTiming.*replaceType.*earlier read.*wType.*PostAttr/);
+  expect(() => evaluations(check, forEach(hero.weapons, w => damageType(w, "piercing", "add"))))
+    .not.toThrow();
+});
+
+test("loop filters and tag lists follow changes to their group", () => {
+  const rule = evaluations(
+    forEach(hero.weapons, w => damageType(w, "slashing", "add")),
+    forEach(where(hero.weapons, slashing), w => [add(weaponBonus(w), 1)]),
+    forEach(hero.weapons, w => [appendDescription(tagIds(w, "wType"))]),
+  );
+  expect(rule.one("eval").text).toMatch(/assign\[wType.S\][^]*where "wType.S"[^]*field\[Bonus\][^]*DescAppend/);
 });

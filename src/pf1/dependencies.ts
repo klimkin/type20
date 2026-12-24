@@ -1,4 +1,4 @@
-import type { Action, Amount, Label, Predicate, Stat, Step } from "../adjustment";
+import type { Action, Amount, Label, PickRef, Predicate, Stat, Step } from "../adjustment";
 import { timing } from "./timing";
 
 // Pathfinder timing.xml: class BAB is finalized at PostLevel 7500,
@@ -16,8 +16,8 @@ function latest(a: Read, b: Read): Read {
   return !a || (b && later(b.step, a.step)) ? b : a;
 }
 
-export function reads(value: Amount | Label | Predicate, onStat?: (stat: Stat) => Read): Read {
-  const read = (part: Amount | Label | Predicate) => reads(part, onStat);
+export function reads(value: Amount | Label | Predicate, onRead?: (access: Access) => Read): Read {
+  const read = (part: Amount | Label | Predicate) => reads(part, onRead);
   if (typeof value !== "object") return;
   switch (value.kind) {
     case "macro": {
@@ -36,7 +36,13 @@ export function reads(value: Amount | Label | Predicate, onStat?: (stat: Stat) =
       if (value.step === "presentation" || value.step === "actorSummary")
         return { step: value.step, source: value.field };
       if (value.field === "aModBonus") return { step: "scoresReady", source: value.field };
-      return onStat?.(value);
+      return onRead?.(fieldAccess(value));
+    case "matches":
+      return onRead?.(tagAccess(value.target, value.filter.group, value.filter.tag));
+    case "tagMax": case "tagIds": case "tagNames":
+      if (value.target.kind === "definition" || value.target.kind === "definitionChoice" ||
+          value.target.kind === "bootstrap") return;
+      return onRead?.(tagAccess(value.target, value.group));
     case "indexed": return latest(read(value.stat), read(value.index));
     case "plus": case "minus": case "times": case "minimum": case "maximum": case "compare":
       return latest(read(value.left), read(value.right));
@@ -56,6 +62,10 @@ export function schedule(step: Step, input: Read, id: string): Step {
     case "naturalArmor":
       if (!later(input.step, "scoresReady")) return input.step;
       break;
+    case "replaceType":
+      // An earlier addition must run before the replacement clears it.
+      if (!later(input.step, "extendType")) return input.step;
+      break;
     case "conditionBonus": case "attributeBonus":
       if (!later(input.step, "afterLevels")) return input.step;
       break;
@@ -63,9 +73,43 @@ export function schedule(step: Step, input: Read, id: string): Step {
   throw Error(`${id}: ${step} runs at ${timing[step].join(" ")} but ${input.source} needs ${timing[input.step].join(" ")} or later`);
 }
 
-// Two independently constructed references can write the same Hero Lab field.
-// A selection or loop can overlap any fixed pick of the same type.
-type Field = Pick<Stat, "target" | "field">;
+// An unknown pick can overlap any fixed pick. A whole-group read,
+// wildcard deletion or computed tag can overlap any tag in the group.
+type Access = { group: string; id?: string; tag?: string };
+
+function pickAccess(target: PickRef, name: string): Access {
+  const type = "from" in target ? target.from.type : target.type;
+  return { group: type + "." + name, ...(target.kind === "fixed" && { id: target.id }) };
+}
+
+function fieldAccess({ target, field }: Pick<Stat, "target" | "field">): Access {
+  return pickAccess(target, field);
+}
+
+function tagAccess(target: PickRef, group: string, tag?: string | Amount): Access {
+  const access = pickAccess(target, "tag." + group);
+  return typeof tag === "string" && tag !== "?" ? { ...access, tag } : access;
+}
+
+function writeTarget(action: Action): Access | undefined {
+  if ("stat" in action) return fieldAccess(action.stat);
+  switch (action.kind) {
+    case "bonus": return fieldAccess(action);
+    case "skillBonus": return pickAccess({ kind: "fixed", type: "skill", id: action.id }, "Bonus");
+    case "mark": case "unmark": return tagAccess(action.target, action.group, action.tag);
+  }
+}
+
+// Store each access under its own key and a summary for all keys.
+// A specific lookup also considers wildcard accesses. A wildcard
+// lookup needs only the summary. Apply this to both pick IDs and tags.
+function lookup(key?: string) {
+  return key === undefined ? ["?"] : [key, "*"];
+}
+function store(key?: string) {
+  return [key ?? "*", "?"];
+}
+
 class Accesses {
   private readonly previous = new Map<string, Read>();
 
@@ -74,27 +118,24 @@ class Accesses {
       this.previous.set(key, latest(this.previous.get(key), input));
   }
 
-  private keys({ target, field }: Field) {
-    const type = "from" in target ? target.from.type : target.type;
-    const group = type + "." + field;
-    const fixed = target.kind === "fixed";
-    return { group, key: group + "." + (fixed ? target.id : "*"), overlaps: fixed ? group + ".*" : group };
+  prior({ group, id, tag }: Access) {
+    let result: Read;
+    for (const pick of lookup(id)) for (const name of lookup(tag))
+      result = latest(result, this.previous.get(group + "." + pick + "." + name));
+    return result;
   }
 
-  prior(stat: Field) {
-    const { key, overlaps } = this.keys(stat);
-    return latest(this.previous.get(key), this.previous.get(overlaps));
-  }
-
-  record(stat: Field, step: Step, kind: "read" | "write") {
-    const { group, key } = this.keys(stat);
-    const access = { step, source: "earlier " + kind + " of " + group };
-    this.previous.set(key, latest(this.previous.get(key), access));
-    this.previous.set(group, latest(this.previous.get(group), access));
+  record({ group, id, tag }: Access, step: Step, kind: "read" | "write") {
+    const source = "earlier " + kind + " of " + group + (tag ? "." + tag : "");
+    const input = { step, source };
+    for (const pick of store(id)) for (const name of store(tag)) {
+      const key = group + "." + pick + "." + name;
+      this.previous.set(key, latest(this.previous.get(key), input));
+    }
   }
 }
 
-export type Inputs = { ready: Read; fields: readonly Stat[] };
+export type Inputs = { ready: Read; fields: readonly Access[] };
 
 export class FieldOrder {
   private readonly reads = new Accesses();
@@ -108,23 +149,29 @@ export class FieldOrder {
   inputs(action: Action, guard: Inputs = { ready: undefined, fields: [] }): Inputs {
     const value = "amount" in action ? action.amount : "label" in action ? action.label :
       action.kind === "when" ? action.test : "tag" in action ? action.tag : undefined;
-    if (value === undefined) return guard;
+    const filters = action.kind === "each" ? action.item.from.filters : undefined;
+    if (value === undefined && !filters?.length) return guard;
     const fields = [...guard.fields];
-    const ready = reads(value, stat => {
-      fields.push(stat);
-      return this.writes.prior(stat);
-    });
-    return { ready: latest(guard.ready, ready), fields };
+    const observe = (access: Access) => {
+      fields.push(access);
+      return this.writes.prior(access);
+    };
+    let ready = guard.ready;
+    if (value !== undefined) ready = latest(ready, reads(value, observe));
+    if (action.kind === "each") {
+      for (const filter of filters ?? [])
+        ready = latest(ready, observe(tagAccess(action.item, filter.group, filter.tag)));
+    }
+    return { ready, fields };
   }
 
   schedule(action: Action, step: Step, input: Inputs, id: string): Step {
-    const stat: Field | undefined = "stat" in action ? action.stat : action.kind === "bonus" ? action :
-      action.kind === "skillBonus" ? { target: { kind: "fixed", type: "skill", id: action.id }, field: "Bonus" } : undefined;
+    const target = writeTarget(action);
     // Only a write must wait for prior reads. Independent readers can run early.
-    const prior = stat && latest(this.writes.prior(stat), this.reads.prior(stat));
+    const prior = target && latest(this.writes.prior(target), this.reads.prior(target));
     const result = schedule(step, latest(input.ready, prior), id);
     for (const field of input.fields) this.reads.record(field, result, "read");
-    if (stat) this.writes.record(stat, result, "write");
+    if (target) this.writes.record(target, result, "write");
     return result;
   }
 }
