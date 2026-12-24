@@ -5,6 +5,8 @@ type Statement = (frame: Frame) => void | "done";
 function collection(line: string): (f: Frame) => PickState[] {
   if (line === "foreach pick in hero from BaseWep") return f => f.hero.weapons;
   if (line === "foreach pick in hero from Spellcast") return f => f.hero.casters;
+  if (line === "foreach pick in hero from BaseAttr")
+    return () => ["aSTR","aDEX","aCON","aINT","aWIS","aCHA"].map(id => ({ fields: { id }, tags: [] }));
   const armor = /^foreach pick in hero from BaseArmor where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
   if (armor) {
     const terms = armor[1]!.split(" & ");
@@ -47,6 +49,14 @@ function statement(line: string): Statement {
         for (let i = tags.length - 1; i >= 0; i--)
           if (id!.endsWith("?") ? tags[i]!.startsWith(id!.slice(0,-1)) : tags[i] === id) tags.splice(i,1);
       }
+    };
+  }
+  const note = /^#situational\[(?:each|hero\.childfound\[(\w+)\]), (\w+), field\[thingname\]\.text\]$/.exec(line);
+  if (note) {
+    const text = expression(note[2]!);
+    return f => {
+      const target = note[1] ?? String(required(f.item?.fields.id,line));
+      f.notes?.push({ target, text: String(text(f)), source: String(f.self.thingname) });
     };
   }
   const bonus = /^#applybonus\[(BonLuck|BonMorale),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),(.+)\]$/.exec(line);

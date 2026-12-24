@@ -26,6 +26,7 @@ export type Options = {
   loading?: boolean;
   trace?: string[];
   bonuses?: { field: string; target: string; amount: number }[];
+  notes?: { target: string; text: string; source: string }[];
   ui?: Fields;
 };
 export type Frame = Options & {

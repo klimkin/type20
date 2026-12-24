@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {
-  animalCompanion, animalTrick, casterLevelManeuvers, catalog, conferredChecks, creatureSubtype,
+  animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
   conditionalArmor, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 
@@ -94,7 +94,7 @@ test("defense tiers, stance progression and check modifiers use the supplied val
     stance({ id: "cOther", name: "Other", classId: "cHelpBbn", className: "Barbarian", category: "test",
       categoryName: "Test", activation: "Act", exclusiveGroup: "Trial", requiresState: "Test", durationAbility: "aSTR",
       conflict: "One only", dodge: { base: 3, everyLevels: 4 }, display: ["Receive ", " dodge"] }),
-    conferredChecks({ id: "pOther", name: "Other", amount: -3, duration: "1 min.", stacking: "Morale", checks: ["saves"] }),
+    conferredChecks({ id: "pOther", name: "Other", duration: "1 min.", bonus: morale(-3), targets: [checks.saves] }),
   );
   expect(xml).toContain("herofield[tHitDice].value < 8");
   expect(xml).toContain("hero.child[svRef].field[Bonus].value += 1");

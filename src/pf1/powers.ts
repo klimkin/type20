@@ -3,7 +3,8 @@ import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   type Requirement, requirement, defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
 } from "./traits";
-import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, dodgeArmor, stackingTag, type ScalingEffect } from "./combat";
+import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, dodgeArmor, type ScalingEffect } from "./combat";
+import type { CheckBonus, ConferredTarget } from "./checks";
 import { present, self, stopIf, tagValue } from "../program";
 export { replaceBaseAttack, dodgeArmor, conditionalArmor } from "./combat";
 import { societyExcluded } from "./creatures";
@@ -72,20 +73,19 @@ export function equipmentOccupancy(spec: Identity & {
   };
 }
 
-const rolls = { attacks: "Attack", saves: "svAll", skills: "AllSkills", initiative: "Initiative" };
 export function conferredChecks(spec: Identity & {
-  duration: string; amount: number; stacking: string; checks: readonly (keyof typeof rolls)[];
-  abilityNote?: string; concentration?: boolean; spellResistance?: boolean;
+  duration: string; bonus: CheckBonus; targets: readonly ConferredTarget[];
 }): CatalogRecord {
-  if (!Number.isSafeInteger(spec.amount) || !spec.amount) throw Error("Expected a signed check modifier");
+  const { amount, stacking } = spec.bonus;
+  const { programs, stackingTag } = checkModifiers(spec.bonus, spec.targets);
   return {
     identity: spec, component: "InPlay",
-    fields: { pDuration: spec.duration, pMinimum: spec.amount, pMaximum: spec.amount },
+    fields: { pDuration: spec.duration, pMinimum: amount, pMaximum: amount },
     tags: [
       tag("OthAdjCat","Class"), tag("Helper","AdjConfer"),
-      ...(spec.concentration || spec.spellResistance ? [tag("Custom", stackingTag(spec.amount, spec.stacking), spec.stacking)] : []),
+      ...(stackingTag ? [tag("Custom", stackingTag, stacking)] : []),
     ],
-    programs: checkModifiers({ ...spec, targets: spec.checks.map(c => rolls[c]) }),
+    programs,
   };
 }
 

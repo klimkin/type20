@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { verificationWorkspace } from "./workspace";
 import { companion, compile, dataFile } from "type20/herolab";
-import { catalog, conferredChecks } from "type20/pf1";
+import { catalog, checks, conferredChecks, luck, morale, type CheckBonus } from "type20/pf1";
 import { buildArtifacts } from "../src/cli";
 import { verify } from "../tools/verify-herolab";
 import { parseXml } from "../tools/xml";
-import { checkForms, checkAdjustments, checkStacking } from "../test/simulation/adjustments";
+import { adjustments, checkForms, checkAdjustments, checkStacking } from "../test/simulation/adjustments";
 import { duel, focused, tuned } from "../test/fixtures/adjustments";
 import shapes from "../test/fixtures/forms";
 import { rally, styles } from "../test/fixtures/documents";
@@ -19,6 +19,26 @@ const dir = verificationWorkspace();
 
 test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", () => {
   checkAdjustments(compile([...examples, duel, focused, tuned]));
+});
+
+test("conferred notes follow the selected abilities and activation state", () => {
+  const apply = adjustments(compile(catalog({ name: "Practice", records: [
+    conferredChecks({ id: "pLift", name: "Lift", duration: "1 min.", bonus: morale(3),
+      targets: [checks.ability("STR"), checks.ability("CON")] }),
+    conferredChecks({ id: "pDaze", name: "Daze", duration: "1 rd.", bonus: luck(-2),
+      targets: [checks.abilities] }),
+  ] })));
+  const notes: { target: string; text: string; source: string }[] = [];
+  const lift = { pIsOn: 1, pAdjust: 3, thingname: "Lift" };
+  apply("pLift", { ...lift, pIsOn: 0 }, { notes });
+  apply("pLift", lift, { notes, tags: ["Helper.SpcDisable"] });
+  expect(notes).toBeEmpty();
+  apply("pLift", lift, { notes });
+  expect(notes).toEqual(["aSTR","aCON"].map(target => ({ target, text: "+3 morale to ability checks", source: "Lift" })));
+  notes.length = 0;
+  apply("pDaze", { pIsOn: 1, pAdjust: -2, thingname: "Daze" }, { notes });
+  expect(notes).toEqual(["aSTR","aDEX","aCON","aINT","aWIS","aCHA"].map(target =>
+    ({ target, text: "-2 luck penalty to ability checks", source: "Daze" })));
 });
 
 const structure = companion(rally)!;

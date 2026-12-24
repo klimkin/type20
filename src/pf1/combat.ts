@@ -4,9 +4,10 @@ import {
   fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, limit, local,
   lt, matchAll, matchAny, modify, numberField, on, present, removeTag, repeatWhile, selection, set, signed,
   situational, stopIf, subtract, sum, tableText, tagged, tagCount, tagValue, textField, validate, when, without,
-  type Effects, type Field, type Numeric, type Program, type Target,
+  type Effect, type Effects, type Field, type Numeric, type Program, type Target,
 } from "../program";
 import { disabled } from "./traits";
+import type { AbilityScore, CheckBonus, ConferredTarget } from "./checks";
 
 export type ScalingEffect = {
   base: number; everyLevels: number; apply: (amount: Numeric) => Effects;
@@ -54,36 +55,61 @@ export const highestOnly = (owner: Target,total: Field<number>,amount: Numeric,t
   repeatWhile(gt(amount,tagCount(owner,"Custom",type)),[
     assignTag(owner,"Custom",type),(change > 0 ? increase : decrease)(total,1),
   ]);
-export const stackingTag = (amount: number,stacking: string) => "t20"+(amount > 0 ? "Bon" : "Pen")+stacking;
-
 const inactive = stopIf(absent(numberField("pIsOn")));
 const adjustment = numberField("pAdjust");
-export function checkModifiers(spec: {
-  amount: number; stacking: string; targets: readonly string[];
-  concentration?: boolean; spellResistance?: boolean; abilityNote?: string;
-}) {
-  const positive = spec.amount > 0;
+
+function checkTargets(targets: readonly ConferredTarget[]) {
+  const picks = new Set<string>(), scores = new Set<AbilityScore>();
+  let concentration = false, resistance = false, allAbilities = false;
+  for (const target of targets) {
+    if ("picks" in target) {
+      if (target.apply || !target.picks.length) throw Error("Expected a check with fixed picks");
+      for (const id of target.picks) picks.add(id);
+      continue;
+    }
+    switch (target.kind) {
+      case "concentration": concentration = true; break;
+      case "overcomeSpellResistance": resistance = true; break;
+      case "abilities": allAbilities = true; break;
+      case "ability": scores.add(target.score); break;
+      default: throw Error("Unknown conferred check target");
+    }
+  }
+  if (picks.has("svAll")) for (const id of ["svFort","svRef","svWill"]) picks.delete(id);
+  return { picks, scores, allAbilities, concentration, resistance };
+}
+
+export function checkModifiers({ amount, stacking }: CheckBonus, targets: readonly ConferredTarget[]) {
+  if (!Number.isSafeInteger(amount) || !amount) throw Error("Expected a signed check modifier");
+  if (!targets.length) throw Error("Expected at least one conferred check target");
+  const { picks, scores, allAbilities, concentration, resistance } = checkTargets(targets);
+  const positive = amount > 0;
   const kind = positive ? "bonus" : "penalty";
-  const field = (positive ? "Bon" : "Pen")+spec.stacking;
-  const value = local(kind), magnitude = local("amount"), note = local("sText","string");
+  const field = (positive ? "Bon" : "Pen")+stacking;
+  const stackingTag = "t20"+field;
+  const value = local(kind);
   const start = [disabled,inactive,declare(value),set(value,adjustment)];
   const highest = (owner: Target,total: Field<number>) =>
-    highestOnly(owner,total,positive ? value : subtract(0,value),stackingTag(spec.amount,spec.stacking),positive ? 1 : -1);
+    highestOnly(owner,total,positive ? value : subtract(0,value),stackingTag,positive ? 1 : -1);
   const rules: Program[] = [];
-  if (spec.spellResistance) rules.push(on("resistanceChecks",[
+  if (resistance) rules.push(on("resistanceChecks",[
     ...start,forEachPick("Spellcast",[highest(each,numberField("cOverSplRs",each))]),
   ],{ index: 2 }));
-  rules.push(on("checks",[
-    ...start,...spec.targets.map(id => modify(kind,field,child(id),value)),
-    ...(spec.concentration ? [highest(hero,heroValue("tConcCheck"))] : []),
-    ...(spec.abilityNote ? [
-      ...(positive ? [] : [declare(magnitude)]),declare(note),
-      ...(positive ? [] : [set(magnitude,subtract(0,value))]),
-      set(note,format(positive ? "+" : "-",positive ? value : magnitude," "+spec.abilityNote)),
-      forEachPick("BaseAttr",[situational(each,note,textField("thingname"))]),
-    ] : []),
-  ]));
-  return rules;
+  const effects: Effect[] = Array.from(picks,id => modify(kind,field,child(id),value));
+  if (concentration) effects.push(highest(hero,heroValue("tConcCheck")));
+  if (allAbilities || scores.size) {
+    const magnitude = local("amount"), note = local("sText","string");
+    const annotate = (target: Target) => situational(target,note,textField("thingname"));
+    if (!positive) effects.push(declare(magnitude));
+    effects.push(declare(note));
+    if (!positive) effects.push(set(magnitude,subtract(0,value)));
+    effects.push(set(note,format(positive ? "+" : "-",positive ? value : magnitude,
+      ` ${stacking.toLowerCase()}${positive ? "" : " penalty"} to ability checks`)));
+    if (allAbilities) effects.push(forEachPick("BaseAttr",[annotate(each)]));
+    else for (const score of scores) effects.push(annotate(find("a"+score)));
+  }
+  if (effects.length) rules.push(on("checks",[...start,...effects]));
+  return { programs: rules, stackingTag: concentration || resistance ? stackingTag : undefined };
 }
 
 export const replaceBaseAttack = (level: Numeric) =>

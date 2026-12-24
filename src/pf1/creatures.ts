@@ -4,6 +4,7 @@ import {
   type HitDiceScaling, type Requirement,
 } from "./traits";
 import type { Alignment } from "./alignment";
+import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
 import { attacks } from "./natural-attacks";
@@ -58,8 +59,7 @@ function sizeTag(size: RaceSize, label = false) {
   return size === "medium" ? tag("RaceSize", "Medium0", label ? "Medium" : undefined)
     : tag("RaceSize", size.id, size.name);
 }
-type Score = "STR" | "DEX" | "CON" | "INT" | "WIS" | "CHA";
-type StatBlock = Partial<Record<Score,number>>;
+type StatBlock = Partial<Record<AbilityScore,number>>;
 type Creature = Identity & { alignment: Alignment; size: RaceSize; type: string; grants: readonly Gift[] };
 export type Monster = Creature & {
   role: string; pickName: string; environment: string; organization: string; treasure: string;

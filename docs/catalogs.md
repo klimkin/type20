@@ -87,6 +87,36 @@ The [program tests](../test/program.test.ts) include a two-choice item with line
 
 Use `byLevel` with human-readable levels. For example, the Trollhound’s level 7 values compile to array index 6. The Fey-Touched replacement retains the original's two low-light vision grants.
 
+#### Confer a bonus or penalty on checks
+
+Use a signed bonus and one list of targets. For example, this adjustment
+grants a morale bonus on Fortitude saves and Strength checks.
+
+```ts
+import { catalog, checks, conferredChecks, morale } from "type20/pf1";
+
+export default catalog({
+  name: "Endurance",
+  records: [
+    conferredChecks({
+      id: "pEndure", name: "Endurance", duration: "1 min.",
+      bonus: morale(2),
+      targets: [checks.fortitude, checks.ability("STR")],
+    }),
+  ],
+});
+```
+
+| Target | Effect while enabled |
+| --- | --- |
+| `checks.attack`, `checks.skills`, `checks.initiative` | Apply the typed modifier to the selected totals. |
+| `checks.saves` or `checks.fortitude`, `checks.reflex`, `checks.will` | Modify all saves or individual saves. |
+| `checks.concentration`, `checks.overcomeSpellResistance` | Modify concentration or checks to overcome spell resistance. Other caster level checks remain manual. |
+| `checks.abilities` | Show a situational note on all six abilities. |
+| `checks.ability("STR")` | Show the note on one ability. Choose `STR`, `DEX`, `CON`, `INT`, `WIS` or `CHA`. |
+
+Ability notes leave the scores unchanged. Apply the modifier when rolling
+the indicated ability check. Repeated targets produce one effect per check.
 
 ### Custom magic items
 

@@ -1,0 +1,46 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import { catalog, checks, conferredChecks, luck, morale, type ConferredTarget } from "type20/pf1";
+
+function generate(...targets: ConferredTarget[]) {
+  return compile(catalog({ name: "Checks", records: [
+    conferredChecks({ id: "pFocus", name: "Focus", duration: "1 min.", bonus: luck(2), targets }),
+  ] }));
+}
+
+test("individual ability checks add notes only to the requested attributes", () => {
+  for (const score of ["STR","DEX","CON","INT","WIS","CHA"] as const) {
+    const xml = generate(checks.ability(score));
+    expect(xml).toContain(`#situational[hero.childfound[a${score}], sText, field[thingname].text]`);
+    expect(xml.match(/#situational/g)).toHaveLength(1);
+    expect(xml).not.toMatch(/BaseAttr|#applybonus|tConcCheck|cOverSplRs|\.field\[aModBonus\]/);
+  }
+});
+
+test("overlapping targets apply once regardless of order", () => {
+  const dex = checks.ability("DEX");
+  expect(generate(dex, checks.abilities, checks.abilities)).toBe(generate(checks.abilities));
+  expect(generate(checks.abilities, dex)).toBe(generate(checks.abilities));
+  expect(generate(dex, checks.ability("DEX"))).toBe(generate(dex));
+  expect(generate(checks.reflex, checks.saves, checks.will)).toBe(generate(checks.saves));
+  expect(generate(checks.attack, checks.attack)).toBe(generate(checks.attack));
+  expect(generate(checks.reflex)).toContain("#applybonus[BonLuck, hero.child[svRef], bonus]");
+});
+
+test("concentration and overcoming spell resistance work independently", () => {
+  const focus = generate(checks.concentration);
+  expect(focus).toContain("herofield[tConcCheck].value += 1");
+  expect(focus).not.toContain("cOverSplRs");
+  const penetration = generate(checks.overcomeSpellResistance);
+  expect(penetration).toContain("eachpick.field[cOverSplRs].value += 1");
+  expect(penetration).not.toMatch(/tConcCheck|phase="PreLevel"/);
+});
+
+test("invalid conferred targets and modifiers fail before emitting a rule", () => {
+  expect(() => generate()).toThrow("target");
+  // @ts-expect-error Only Pathfinder ability scores are valid.
+  expect(() => checks.ability("AC")).toThrow("ability score");
+  expect(() => luck(0)).toThrow();
+  expect(() => morale(1.5)).toThrow();
+  expect(() => luck(-2).persistent()).toThrow("positive magnitude");
+});

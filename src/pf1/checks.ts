@@ -31,10 +31,24 @@ const d20Checks = {
   initiative: { key: "I", label: "Initiative", picks: ["Initiative"] },
 } as const satisfies Record<string, Check>;
 
+const scores = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const;
+export type AbilityScore = typeof scores[number];
+export type ConferredTarget = Check
+  | { readonly kind: "concentration" | "overcomeSpellResistance" | "abilities" }
+  | { readonly kind: "ability"; readonly score: AbilityScore };
+
 export const checks = {
   ...d20Checks,
   anyD20: checkGroup("D","Any d20",...Object.values(d20Checks)),
-} as const satisfies Record<string, Check>;
+  saves: { key: "saves", label: "Saves", picks: ["svAll"] },
+  concentration: { kind: "concentration" },
+  overcomeSpellResistance: { kind: "overcomeSpellResistance" },
+  abilities: { kind: "abilities" },
+  ability(score: AbilityScore) {
+    if (!scores.includes(score)) throw Error("Invalid ability score: " + score);
+    return { kind: "ability", score } as const;
+  },
+} as const;
 
 // Keep the one-character keys stable for saved characters.
 function code(keys: string, n: number) {
@@ -42,14 +56,27 @@ function code(keys: string, n: number) {
   return keys.charAt(n - 1) || keys+"-"+n;
 }
 
-export function luck(n: number) {
-  return modifier({
-    key: code("123456789", n),
-    field: "BonLuck",
+export type CheckBonus = Readonly<{ stacking: string; amount: number }>;
+
+function typedBonus(stacking: string, keys: string, amount: number) {
+  if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier");
+  // Conferred checks accept penalties. A maximum-stacking tracker still needs a positive magnitude.
+  const tracker = () => modifier({
+    key: code(keys, amount),
+    field: "Bon" + stacking,
     operation: "maximum",
-    delta: n,
-    label: `+${n} luck`,
+    delta: amount,
+    label: `+${amount} ${stacking.toLowerCase()}`,
   });
+  return {
+    stacking, amount,
+    consumable: () => tracker().consumable(),
+    persistent: () => tracker().persistent(),
+  };
+}
+
+export function luck(n: number) {
+  return typedBonus("Luck", "123456789", n);
 }
 
 export function penalty(n: number) {
@@ -63,11 +90,5 @@ export function penalty(n: number) {
 }
 
 export function morale(n: number) {
-  return modifier({
-    key: code("LMNOPQRST", n),
-    field: "BonMorale",
-    operation: "maximum",
-    delta: n,
-    label: `+${n} morale`,
-  });
+  return typedBonus("Morale", "LMNOPQRST", n);
 }
