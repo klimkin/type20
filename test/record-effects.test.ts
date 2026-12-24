@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, add, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
-  hero, itemSpell, pickOf, plus, record, records, senses, skillBonus, weaponBonus, weaponProperty, wondrousItem,
+  hero, itemSpell, prerequisite, atLeast, characterLevel,
+  pickOf, plus, record, records, senses, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
 
 type Records = Parameters<typeof catalog>[0]["records"];
@@ -81,4 +82,24 @@ test("equipment spells require a fixed daily count and use their own spell for i
   expect(xml).toContain('group="SpInfo" tag="spLight0"');
   expect(xml).toContain('<assignval field="trkMax" value="3"');
   expect(xml).not.toContain('group="User" tag="Tracker"');
+});
+
+test("equipment and properties accept the same prerequisites as feats", () => {
+  const spec = {
+    id: "ioSwift", name: "Swift",
+    requirements: [prerequisite("Requires level 3", atLeast(characterLevel, 3))],
+  };
+  const effects = [add(checks.attack, 1)];
+  for (const entry of [feat({ ...spec, effects }), gear({ ...spec, cost: 1, weight: 1, effects }),
+    weaponProperty({ ...spec, price: { bonus: 1 }, effects: () => effects })]) {
+    const xml = generate(entry);
+    expect(xml).toContain("Requires level 3");
+  }
+});
+
+test("Hero Lab receives situation scripts before shared requirements", () => {
+  const xml = generate(feat({ ...rush, situations: [{ skill: records.perception, note: "At night" }],
+    requirements: [{ message: "Only elves", raceGroup: "Elf" }],
+  }));
+  expect(xml).toMatch(/<eval [^]*<\/eval>\s*<exprreq /);
 });

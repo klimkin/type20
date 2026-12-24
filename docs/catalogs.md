@@ -22,8 +22,8 @@ references for casting and display. The original usage setting means once per
 ally per day. The example follows the description and grants one use per day.
 
 Feats, class and racial abilities, wondrous items, custom magic items, gear and
-item properties accept `uses`, `grants`, `toggle` and `effects`. Use
-`uses: { count: 2, per: "day" }` for a fixed limit or supply an expression for
+item properties accept `requirements`, `uses`, `grants`, `toggle` and `effects`.
+Use `uses: { count: 2, per: "day" }` for a fixed limit or supply an expression for
 the count. The tracker records uses separately from the activation checkbox.
 For a spell on equipment, supply a fixed daily count and put
 `itemSpell(spell)` in `grants`. An optional second spell supplies the tooltip.

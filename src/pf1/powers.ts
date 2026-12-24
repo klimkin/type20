@@ -2,7 +2,7 @@ import { reads, schedule } from "./dependencies";
 import { type Action, type Amount, type NativeRecord } from "../adjustment";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
-  type Requirement, requirement, defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
+  defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
 } from "./traits";
 import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
 import type { CheckBonus, ConferredTarget } from "./checks";
@@ -14,14 +14,13 @@ import { components } from "./components";
 import { recordEffects, type RecordOptions } from "./record-effects";
 
 export function feat(spec: Identity & RecordOptions & {
-  requirements?: readonly Requirement[];
   situations?: readonly { skill: NativeRecord<"skill">; note: string }[];
 }): CatalogRecord {
   const { programs, tags, fields, grants } = recordEffects(spec, { guards: [stopIf(present(tagValue(self,"Helper","FtDisable")))] });
   return {
     identity: spec, component: "Feat", fields, grants,
     tags: [...(spec.toggle !== undefined || spec.uses ? [tag("Helper","ShowSpec")] : []), ...tags],
-    programs: [...programs, ...(spec.situations?.length ? [featSituations(spec.situations)] : []), ...(spec.requirements ?? []).map(requirement)],
+    programs: [...programs, ...(spec.situations?.length ? [featSituations(spec.situations)] : [])],
   };
 }
 

@@ -55,6 +55,9 @@ function bootstrap({ id, condition, tags, values }: Grant): Bootstrap {
 function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing {
   const { id, name, description, summary, replaces, sources } = r.identity;
   if (!name.trim()) throw Error("Missing record name");
+  // Hero Lab requires evaluations before validation and prerequisites.
+  const order = { run: 0, validate: 1, require: 2, prerequisite: 3 };
+  const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);
   return ["thing", { id: key(id), name, compset: key(r.component),
     ...(description !== undefined && { description }), ...(summary !== undefined && { summary }),
     ...(replaces !== undefined && { replaces: key(replaces) }),
@@ -66,7 +69,7 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
       ["arrayval", { field: key(field), index, value }] as const)),
     ...(sources ?? []).map(s => ["usesource", s] as const),
     ...(r.tags ?? []).map(t => ["tag", t] as const),
-    ...(r.grants ?? []).map(bootstrap), ...compilePrograms([...(r.programs ?? []),...(r.identity.programs ?? [])]),
+    ...(r.grants ?? []).map(bootstrap), ...compilePrograms(programs),
     ...(editor ? [["child", { entity: editor.entity[1].id }] as const] : []),
   ];
 }

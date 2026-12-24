@@ -6,6 +6,7 @@ import { batches } from "../compiler/program";
 import { link, tag, type Link } from "../compiler/records";
 import { WriteOrder } from "./dependencies";
 import { Context } from "./adjustment-entries";
+import { requirement, type Requirement } from "./traits";
 import { timing } from "./timing";
 
 // The checkbox label, or true to show the record's own name.
@@ -23,6 +24,7 @@ export function itemSpell(spell: NativeRecord<"spell">, info = spell): ItemSpell
 }
 
 export type RecordOptions = {
+  requirements?: readonly Requirement[];
   toggle?: Toggle;
   effects?: readonly Action[];
   uses?: { count: Amount; per: keyof typeof periods };
@@ -68,7 +70,7 @@ export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amo
   }
   return {
     fields: { ...active.fields, ...(constant !== undefined && { trkMax: constant }) }, tags, grants: links,
-    programs: [...numbers.programs, ...active.programs],
+    programs: [...numbers.programs, ...active.programs, ...(spec.requirements ?? []).map(requirement)],
   };
 }
 
