@@ -46,6 +46,16 @@ test("nested guards constrain each effect, even when its own amount is constant"
     .toThrow(/pTiming.*conditionBonus.*abilityScore.*PostAttr/);
 });
 
+test("a check reads the flanking bonus between two changes at the same priority", () => {
+  const rule = evaluations(
+    add(flankingBonus, 2),
+    add(checks.will, flankingBonus),
+    add(flankingBonus, 1),
+  );
+  const script = rule.one("eval", { phase: "PreLevel" }).text;
+  expect(script).toMatch(/abValue2\]\.value \+= 2[^]*svWill[^]*pstFlankin[^]*abValue2\]\.value \+= 1/);
+});
+
 test("a cap follows an earlier bonus on the same skill while unrelated caps stay early", () => {
   const stealth = () => skillBonus(pickOf(records.stealth));
   const rule = parseXml(compile(catalog({ name: "Test", records: [

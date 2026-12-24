@@ -48,8 +48,10 @@ export function reads(value: Amount | Label | Predicate, onStat?: (stat: Stat) =
 }
 
 export function schedule(step: Step, input: Read, id: string): Step {
-  // Keep actions at the same phase and priority in the same script.
-  if (!input || !later(input.step, step)) return step === "naturalArmor" ? "checks" : step;
+  if (!input || !later(input.step, step)) {
+    // These bonuses share the checks script unless an input delays them.
+    return step === "naturalArmor" || step === "conditionBonus" ? "checks" : step;
+  }
   switch (step) {
     case "checks": case "damage": case "weaponAttack":
       if (!later(input.step, "afterAttributes")) return input.step;
