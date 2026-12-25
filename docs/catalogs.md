@@ -40,7 +40,7 @@ const trailSigns = feat({
 `prose` removes the shared indentation and joins wrapped lines with a
 space. Leave a blank line between paragraphs. End a line with a backslash
 to force a single line break. Use `**bold**` and `*italics*` for emphasis.
-Keep emphasis markers separate from adjacent digits. `5*3*2` stays literal
+Keep emphasis markers separate from adjacent digits. `5*3*2` and `(5)*(3)*(2)` stay literal
 and `*3*` emphasizes the number. Plain strings pass through unchanged.
 
 The [Bellwater deities](../examples/bellwater/deities.ts) use a paragraph

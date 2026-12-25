@@ -26,6 +26,10 @@ test("prose leaves multiplication and unmatched markers alone", () => {
 });
 
 test("compact multiplication stays literal alongside emphasized numbers", () => {
+  expect(prose`(5)*(3)*(2) and *3*`).toBe("(5)*(3)*(2) and {i}3{/i}");
+  // @ts-expect-error A missing interpolation in a direct build must fail.
+  expect(() => prose`Value ${undefined}`).toThrow("Expected text");
+  expect(() => prose`Value ${NaN}`).toThrow("finite number");
   expect(prose`5*3*2`).toBe("5*3*2");
   expect(prose`*Damage* is 1d6*2*3, or **30** with a *2* bonus.`)
     .toBe("{i}Damage{/i} is 1d6*2*3, or {b}30{/b} with a {i}2{/i} bonus.");
