@@ -1,14 +1,13 @@
 import {
-  abilityScore, add, against, catalog, checks, circumstance, components, enhancement, gear, itemSpell,
-  record, wondrousItem,
+  abilityScore, add, against, catalog, checks, circumstance, equipment, enhancement, gear, itemSpell,
+  spells, wondrousItem,
 } from "type20/pf1";
 
 export const outputName = "Gear";
 
 // The original cape occupies the head slot and references a different spell entry for its tooltip.
-const seeInvisibility = record(components.spells, "spSeeInv2");
 const coldWeather = "cold weather";
-const outfit = record(components.gear, "fClothCold");
+const outfit = equipment.coldWeatherOutfit;
 
 export default catalog({
   name: "Gear",
@@ -17,7 +16,7 @@ export default catalog({
       id: "ioT20Ghost", name: "Ghost cape", slot: "head", casterLevel: 6, school: "divination",
       description: "Cast See Invisibility once per day for 30 minutes.",
       uses: { count: 1, per: "day" },
-      grants: [itemSpell(seeInvisibility, record(components.spells, "spSeeInv3"))],
+      grants: [itemSpell(spells.seeInvisibility, spells.seeInvisibilityLevel3)],
     }),
     wondrousItem({
       id: "ioT20Belt", name: "Belt of strength +2", slot: "waist", cost: 4000, weight: 1,
@@ -30,7 +29,7 @@ export default catalog({
       combinedNote: against(coldWeather, add(checks.fortitude, circumstance(5))),
     }),
     gear({
-      id: "gT20Furs", name: "Furs", replaces: "gFurs",
+      id: "gT20Furs", name: "Furs", replaces: equipment.furs,
       weight: 5, cost: 12, clothing: true, merge: true,
       description: "Supplement a cold weather outfit. The bonus does not stack with Survival.",
       combinedNote: against(coldWeather, add(checks.fortitude, circumstance(2))),

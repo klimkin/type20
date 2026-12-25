@@ -1,14 +1,14 @@
 import {
   ability, activation, add, adjustment, any, hasRecord, checks,
-  prerequisite, records, resource, skillBonus, pickOf,
+  prerequisite, skills, resource, skillBonus, pickOf,
 } from "type20/pf1";
 
 const alert = prerequisite("Requires Perception or Survival.",
-  any(hasRecord(records.perception), hasRecord(records.survival)));
+  any(hasRecord(skills.perception), hasRecord(skills.survival)));
 
 const awareness = ability({
   id: "aT20Aware", name: "Awareness", help: "Gain +1 on Perception checks.",
-  effects: [add(skillBonus(pickOf(records.perception)), 1)],
+  effects: [add(skillBonus(pickOf(skills.perception)), 1)],
 });
 const focus = activation({
   id: "aT20Focus", name: "Focus", help: "Spend a focus use manually for +2 initiative.",

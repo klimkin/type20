@@ -1,4 +1,4 @@
-import { deity, prose } from "type20/pf1";
+import { deity, domains, prose, weapons } from "type20/pf1";
 
 const sources = [{ source: "T20Bell", parent: "UserParent", name: "Bellwater" }];
 
@@ -8,7 +8,7 @@ export const deities = [
     nation: "Bellwater", portfolio: "Tolls, debts, and the weight of a promise",
     symbol: "A scale with a ferry in each pan", sacredAnimal: "Heron",
     worshippers: "Lock keepers, moneylenders, and customs officers",
-    domains: ["cdLaw", "cdGreed", "cdTyranny"], favoredWeapons: ["wLongspear"],
+    domains: [domains.law, domains.greed, domains.tyranny], favoredWeapons: [weapons.longspear],
     description: prose`
       Kell weighs every ship twice, once on arrival and once when it leaves. A captain who
       cannot account for the difference must leave a crew member behind as surety.
@@ -23,7 +23,7 @@ export const deities = [
     nation: "Bellwater", portfolio: "Mutiny, wrecks, and sudden changes of course",
     symbol: "A knotted rope cut through the knot", sacredAnimal: "Gull",
     worshippers: "Wreckers, deserters, and pilots who sell false charts",
-    domains: ["cdChaos", "cdDestruct", "cdTrickery"], favoredWeapons: ["wDagger"],
+    domains: [domains.chaos, domains.destruction, domains.trickery], favoredWeapons: [weapons.dagger],
     description: prose`
       When a debtor calls on Rusk, every mooring in the harbor parts at once.
       The debtor has until the tide turns to find a ship and flee.

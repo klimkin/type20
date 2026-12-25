@@ -154,8 +154,9 @@ Nested collection loops are currently unsupported.
 
 ## Reference installed records
 
-Use [Pathfinder components and records](../src/pf1/components.ts) for known
-IDs. Declare additional installed records with `record(components.skills, "skBluff")`.
+Use [named Pathfinder references](../src/pf1/references.ts) such as
+`weapons.longspear`, `spells.light` and [skills](../src/pf1/components.ts)
+such as `skills.bluff`. For an external record use `record(components.skills, id)`.
 For another component, `component("skill", "BaseSkill")` pairs its Type20
 pick type with a Hero Lab query ID. Check new IDs in the [Editor](editor-inventory.md).
 TypeScript checks declared kinds. The installed game determines whether IDs
@@ -171,7 +172,7 @@ Declare the menu in `inputs`. Use `nameOf(records.perception)` to inspect the
 definition, `hasRecord(records.perception)` to check for a live pick, and
 `pickOf` to address that pick. Guard optional picks with `when`. A typed
 record can also be granted directly, for example `grant(records.scent)`.
-Use `grant(record(components.weapons, "wLongspear"))` for a native weapon.
+Use `grant(weapons.longspear)` for a native weapon.
 The record type lets the compiler [schedule the grant before weapon initialization](property-testing.md#live-calibration).
 
 Use `add(skillBonus(pickOf(records.bluff)), 2)` for a single skill and

@@ -1,4 +1,4 @@
-import { type CatalogRecord, type Identity, tag } from "../compiler/records";
+import { recordId, type RecordRef, type CatalogRecord, type Identity, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
   type Effect } from "../program";
 import type { Action } from "../adjustment";
@@ -83,19 +83,19 @@ const dispositions = { LE: "LawEvil", CE: "ChaotEvil" } satisfies Partial<Record
 export function deity(spec: Identity & {
   portfolio: string; nation: string; symbol: string; worshippers?: string; sacredAnimal?: string;
   alignment: keyof typeof dispositions | { id: string };
-  domains: readonly string[]; favoredWeapons: readonly string[]; category?: string;
+  domains: readonly RecordRef<"domain">[]; favoredWeapons: readonly RecordRef<"weapon">[]; category?: string;
 }): CatalogRecord {
   return {
     identity: spec, component: "Deity", uniqueness: "unique",
     fields: { deiPortfol: spec.portfolio, deiNation: spec.nation, deiSymbol: spec.symbol,
       deiWorship: spec.worshippers, deiSacAnim: spec.sacredAnimal },
-    tags: [...spec.domains.map(d => tag("AllowDom",d)), ...spec.favoredWeapons.map(w => tag("WepProf",w)),
+    tags: [...spec.domains.map(d => tag("AllowDom", recordId(d))), ...spec.favoredWeapons.map(w => tag("WepProf", recordId(w))),
       tag("AlignTemp", typeof spec.alignment === "string" ? dispositions[spec.alignment] : spec.alignment.id),
       ...(spec.category ? [tag("DeityCat",spec.category)] : [])],
   };
 }
 
-export function animalTrick(spec: Identity & { dc: number; requiresFeat: string }): CatalogRecord {
+export function animalTrick(spec: Identity & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord {
   return { identity: spec, component: "AnimTrick", uniqueness: "useronce",
-    fields: { triDC: spec.dc }, tags: [tag("ReqFeat", spec.requiresFeat)] };
+    fields: { triDC: spec.dc }, tags: [tag("ReqFeat", recordId(spec.requiresFeat))] };
 }

@@ -1,3 +1,4 @@
+import { creatureTypes } from "./references";
 import {
   above, chooseDefinition, record, definitionIs, definitionValue, forEach, forEachBootstrap, hasBootstrap,
   idOf, nameOf, tagNames, when, type Action, type Amount, type DefinitionRef, type Label, type Minion, type Predicate,
@@ -50,7 +51,7 @@ export function raceDefinition(id: string) {
   return readRace(record(components.races, id));
 }
 
-const types = { animal: "tpAnimal", "magical beast": "tpMagBeast" };
+const types = { animal: creatureTypes.animal.id, "magical beast": creatureTypes.magicalBeast.id };
 const sizes: Record<Size, string> = {
   diminutive: "Dimin13", tiny: "Tiny12", small: "Small11", medium: "Medium0", large: "Large1", huge: "Huge2",
 };

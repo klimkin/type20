@@ -112,6 +112,13 @@ Use the record itself for a reference. For example, `replaces: outfit`
 and `supplements: outfit` can share one gear reference. A companion's
 `masterHas` requirement accepts the feat returned by `feat(...)`.
 
+Use named references from `type20/pf1` for installed content. A deity
+takes `domains: [domains.law]` and `favoredWeapons: [weapons.dagger]`.
+A creature can use `type: creatureTypes.outsider` and a companion can
+use `classes: [classes.druid]`. For a monster, declare improvements as
+`improve: [{ ability: abilities.regeneration, amount: 2 }]`. A template's
+damage reduction takes an `ability` reference alongside its `tiers`.
+
 ## Share effects across records
 
 This feat and adjustment grant +1 resistance on Fortitude saves, rising to

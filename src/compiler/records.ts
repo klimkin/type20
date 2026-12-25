@@ -5,7 +5,9 @@ import { compilePrograms, compileProcedure, type Program } from "./program";
 import type { Procedure } from "./effects";
 import type { Feature, NativeRecord } from "../adjustment";
 
-export type RecordRef<K extends string = string> = string | NativeRecord<K>;
+// Some installed records can be referenced by ID without a query component.
+export type NamedRef<K extends string> = Readonly<{ kind: "reference"; recordType: K; id: string; name: string }>;
+export type RecordRef<K extends string = string> = string | NativeRecord<K> | NamedRef<K>;
 export function recordId(ref: RecordRef | CatalogRecord) {
   return typeof ref === "string" ? ref : "identity" in ref ? ref.identity.id : ref.id;
 }
@@ -15,7 +17,7 @@ export type Identity = {
   id: string; name: string; description?: string; summary?: string; replaces?: RecordRef;
   sources?: readonly Publication[]; editor?: Form; programs?: readonly Program[];
 };
-export type Link = string | NativeRecord | Feature;
+export type Link = RecordRef | Feature;
 type Value = number | string;
 type Fields = Readonly<Record<string, Value | undefined>>;
 type Tag = { group: string; tag: string; name?: string; abbrev?: string };

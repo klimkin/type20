@@ -2,7 +2,7 @@
 import {
   adjustChannelDC, add, adjustment, choose, counter, damageType, hero, keen,
   above, forEach, knowledge, skillBonus, when, where,
-  annotate, attackCount, attackSeries, extraDamage, hasRecord, join, minus, nameOf, rangedAttack, records, switchedOff, text, title,
+  annotate, attackCount, attackSeries, extraDamage, hasRecord, join, minus, nameOf, rangedAttack, feats, switchedOff, text, title,
   categories, senses, signed,
 } from "type20/pf1";
 
@@ -49,7 +49,7 @@ const first = minus(rangedAttack(weapon), 2);
 export const volley = adjustment({
   id: "pT20Volley", name: "Rapid Shot Preview", category: categories.feats,
   inputs: [weapon],
-  effects: [when(hasRecord(records.rapidShot), when(switchedOff(records.rapidShot),
+  effects: [when(hasRecord(feats.rapidShot), when(switchedOff(feats.rapidShot),
     annotate(weapon, join(" [RS ", signed(first), "/", attackSeries(first, attackCount(weapon), -5), "H]"))))],
 });
 

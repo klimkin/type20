@@ -14,10 +14,10 @@ import { checkPrerequisite } from "./adjustment-entries";
 export const hitDice = heroValue("tHitDice");
 export const disabled = stopIf(present(tagValue(self,"Helper","SpcDisable")));
 export type HitDiceScaling = {
-  armor?: boolean; spellcasting?: boolean; ability?: string;
+  armor?: boolean; spellcasting?: boolean; ability?: RecordRef<"ability">;
   innateSkills?: readonly RecordRef<"skill">[]; spellSource?: string; resistanceBase?: number;
 };
-const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric) => skills.map(id => increase(innateRanks(recordId(id)),amount));
+const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric) => skills.map(skill => increase(innateRanks(recordId(skill)),amount));
 
 export function scaleByHitDice(scale: HitDiceScaling) {
   const rules: Program[] = [];
@@ -33,26 +33,27 @@ export function scaleByHitDice(scale: HitDiceScaling) {
       ...(scale.armor ? [increase(numberField("rAC",each),dice)] : []),
       ...(scale.spellcasting ? [set(numberField("rSpCastLev",each),dice)] : []),exitLoop,
     ]),
-    ...(scale.ability ? [applyValue(scale.ability,dice)] : []),
+    ...(scale.ability ? [applyValue(recordId(scale.ability),dice)] : []),
     ...ranks(scale.innateSkills ?? [],dice),
     ...(scale.spellSource ? [forEachPick("BaseSpell",[set(numberField("sCL",each),dice)],tagged("Subtype",scale.spellSource))] : []),
   ]));
   return rules;
 }
 
-export function racialImprovements(improve: Record<string,number>,skills: readonly RecordRef<"skill">[]) {
+export type Improvement = { ability: RecordRef<"ability">; amount: number };
+export function racialImprovements(improve: readonly Improvement[], skills: readonly RecordRef<"skill">[]) {
   const changes = [
-    ...Object.entries(improve).map(([id,n]) => set(numberField("abImprove",child(id)),n)),
+    ...improve.map(({ ability, amount }) => set(numberField("abImprove",child(recordId(ability))),amount)),
     ...ranks(skills,numberField("rHitDice")),
   ];
   return changes.length ? [on("initialize",changes)] : [];
 }
 
-export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord | RecordRef<"feat"> } | { companion: string } | { raceGroup: string });
+export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord | RecordRef<"feat"> } | { companion: RecordRef<"classAbility"> } | { raceGroup: string });
 export function requirement(req: Requirement): Program {
   if ("test" in req) return checkPrerequisite(req);
   const value = "masterHas" in req ? hasChild(master,recordId(req.masterHas)) : "companion" in req ?
-    tagValue(hero,"CompAvail",req.companion) : tagValue(hero,"RaceGroup",req.raceGroup);
+    tagValue(hero,"CompAvail",recordId(req.companion)) : tagValue(hero,"RaceGroup",req.raceGroup);
   return requireThat(req.message,present(value));
 }
 
@@ -64,7 +65,7 @@ export function companionAdvancement(level: number) {
 
 type Tier = { fromHD: number; amount: number };
 export type Defenses = {
-  reduction: { id: string; tiers: readonly Tier[] };
+  reduction: { ability: RecordRef<"ability">; tiers: readonly Tier[] };
   saves: readonly { target: SaveCheck; amount: number }[];
 };
 export function defenses({ reduction, saves }: Defenses) {
@@ -76,18 +77,18 @@ export function defenses({ reduction, saves }: Defenses) {
     declare(resist),
     cases(tiers.slice(1).map((next,i) => [lt(hitDice,next.fromHD),[set(resist,tiers[i]!.amount)]]),
       [set(resist,tiers.at(-1)!.amount)]),
-    damageReduction(reduction.id,resist),
+    damageReduction(recordId(reduction.ability),resist),
     ...saves.map(({ target,amount }) => increase(numberField("Bonus",child(target.picks[0])),amount)),
   ]);
 }
 
 export type Familiar = {
-  minCasterLevel: number; feat: string; waiveFor: string; resistanceBase: number;
+  minCasterLevel: number; feat: RecordRef<"feat">; waiveFor: RecordRef<"archetype">; resistanceBase: number;
   levelMessage: string; featMessage: string;
 };
 export function improvedFamiliar(spec: Familiar) {
   const familiar = tagValue(hero,"CompIs","cArcFamil");
-  const waived = [absent(familiar),present(tagValue(hero,"CompPower",spec.waiveFor))];
+  const waived = [absent(familiar),present(tagValue(hero,"CompPower",recordId(spec.waiveFor)))];
   const resistance = callable("MinionSR",{ srBonus: "number" });
   return [
     on("companion",[when(present(isMinion),[when(present(familiar),[
@@ -95,6 +96,6 @@ export function improvedFamiliar(spec: Familiar) {
     ])])]),
     on("finish",[resistance.invoke({ srBonus: spec.resistanceBase })]),
     prerequisite(spec.levelMessage,...waived,atLeast(numberField("CompLevBas",anchor),spec.minCasterLevel)),
-    prerequisite(spec.featMessage,...waived,present(tagValue(master,"HasFeat",spec.feat))),
+    prerequisite(spec.featMessage,...waived,present(tagValue(master,"HasFeat",recordId(spec.feat)))),
   ];
 }

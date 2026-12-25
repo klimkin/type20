@@ -16,9 +16,9 @@ export const components = {
   trackers: component("resource", "Tracker"),
 };
 
-export const records = {
-  powerAttack: record(components.feats, "fPowerAtt", "Power Attack"),
-  rapidShot: record(components.feats, "fRapidShot", "Rapid Shot"),
+export const skills = {
+  fly: record(components.skills, "skFly", "Fly"),
+  swim: record(components.skills, "skSwim", "Swim"),
   climb: record(components.skills, "skClimb", "Climb"),
   handleAnimal: record(components.skills, "skHandleAn", "Handle Animal"),
   bluff: record(components.skills, "skBluff", "Bluff"),
@@ -27,6 +27,12 @@ export const records = {
   senseMotive: record(components.skills, "skSenseMot", "Sense Motive"),
   stealth: record(components.skills, "skStealth", "Stealth"),
   survival: record(components.skills, "skSurvival", "Survival"),
+};
+
+export const records = {
+  powerAttack: record(components.feats, "fPowerAtt", "Power Attack"),
+  rapidShot: record(components.feats, "fRapidShot", "Rapid Shot"),
+  ...skills,
   lowLight: record(components.racialAbilities, "raLowLight", "Low-Light Vision"),
   pounce: record(components.racialAbilities, "raPounce", "Pounce"),
   grab: record(components.racialAbilities, "raGrab", "Grab"),

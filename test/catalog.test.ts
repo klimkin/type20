@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {
+  abilities, classes, creatureTypes, domains, feats, skills, spells, weapons,
   add, competence, pickOf, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
   abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
@@ -72,13 +73,14 @@ test("catalog fields, equipment timing and requirements vary independently", () 
     }),
     animalTrick({ id: "tJump", name: "Jump", dc: 12, requiresFeat: "fJump" }),
     deity({ id: "dT", name: "Test", alignment: "LE", symbol: "Y", nation: "T", portfolio: "Life",
-      domains: ["cdLaw"], favoredWeapons: ["wDagger"] }),
+      domains: [domains.law], favoredWeapons: [weapons.dagger] }),
     feat({ id: "fJump", name: "Jump", requirements: [{ message: "Needs elf", raceGroup: "Elf" }] }),
   );
   expect(xml).toContain("#competencebonus[hero.childfound[skPercep], 3]");
   expect(xml).toContain("Helper.ChannelNeg");
   expect(xml).toContain('phase="PostLevel" priority="19000" index="2"');
   expect(xml).toContain('field="triDC" value="12"');
+  expect(xml).toContain('group="AllowDom" tag="cdLaw"');
   expect(xml).toContain('group="WepProf" tag="wDagger"');
   expect(xml).toContain("hero.tagis[RaceGroup.Elf]");
   // @ts-expect-error A racial ability is not a skill pick.
@@ -100,6 +102,25 @@ test("catalog references use the original IDs for replacements, skills and maste
   expect(xml).toContain("#skillinnate[skStealth] += val");
 });
 
+test("installed references keep their Pathfinder kinds and spell levels", () => {
+  const xml = generate(
+    animalTrick({ ...fixture, dc: 12, requiresFeat: feats.improvedOverrun }),
+    creatureSubtype({
+      id: "stLantern", name: "Lantern", requiresType: creatureTypes.outsider,
+      classSkills: [skills.fly], grants: [innate.atWill(spells.light, "stLantern")],
+    }),
+  );
+  expect(xml).toContain('group="ReqFeat" tag="fImpOver"');
+  expect(xml).toContain('group="NeedType" tag="tpOutsider"');
+  expect(xml).toContain('group="ClassSkill" tag="skFly"');
+  expect(xml).toContain('thing="spLight0"');
+  expect(spells.seeInvisibility.id).not.toBe(spells.seeInvisibilityLevel3.id);
+  // @ts-expect-error An at-will spell requires a spell reference.
+  innate.atWill(skills.swim, "stLantern");
+  // @ts-expect-error A domain cannot satisfy a feat requirement.
+  animalTrick({ ...fixture, dc: 12, requiresFeat: domains.law });
+});
+
 test("creature records retain repeated tags, hit dice scaling and level-indexed companion values", () => {
   const subtype = creatureSubtype({ ...fixture, requiresType: "tpAnimal", classSkills: [],
     grants: [innate.attack({ kind: "bite", damage: "1d8", role: "primary", twoHanded: true })],
@@ -109,11 +130,15 @@ test("creature records retain repeated tags, hit dice scaling and level-indexed 
     ...creature, id: "rHawk", name: "Hawk", role: "Spell", pickName: "Hawk", environment: "Forest",
     organization: "Solitary", treasure: "None", hitDice: 3, hp: 15, challenge: 2, modifiers: { DEX: 4 },
     featCountAdjustment: -2, bonusLanguageCountAdjustment: 1,
-  }), animalCompanion({ ...creature, id: "cPet", name: "Pet", hands: 0, classes: ["cHelpDrd"],
+    improve: [{ ability: abilities.regeneration, amount: 2 }], ranksPerHitDie: [skills.fly],
+  }), animalCompanion({ ...creature, id: "cPet", name: "Pet", hands: 0, classes: [classes.druid],
     byLevel: { 1: { DEX: 2 }, 4: { DEX: 4 } }, grants: [innate.advancement("xScent", 3)] }));
   expect(xml).toContain('field="rDEX" value="4"');
   expect(xml).toContain('field="rFeat" value="-2"');
   expect(xml).toContain('field="rLangBonus" value="1"');
+  expect(xml).toContain('group="CompList" tag="cHelpDrd"');
+  expect(xml).toContain("hero.child[xRegen].field[abImprove].value = 2");
+  expect(xml).toContain("#skillinnate[skFly] += field[rHitDice].value");
   expect(xml).toContain('field="anDEX" index="3" value="4"');
   expect(xml).toContain("fieldval:anCompLev >= 3");
   expect(xml.match(/autotag group="Helper"/g)).toHaveLength(2);
@@ -125,7 +150,7 @@ test("creature records retain repeated tags, hit dice scaling and level-indexed 
 test("defense tiers, stance progression and check modifiers use the supplied values", () => {
   const xml = generate(
     inheritedTemplate({ ...fixture, page: 5, challenge: { fromHD: 2, increase: 2 }, summoning: "Test", grants: [],
-      defenses: { reduction: { id: "xDR", tiers: [{ fromHD: 1, amount: 2 }, { fromHD: 8, amount: 4 }] }, saves: [{ target: checks.reflex, amount: 1 }] } }),
+      defenses: { reduction: { ability: "xDR", tiers: [{ fromHD: 1, amount: 2 }, { fromHD: 8, amount: 4 }] }, saves: [{ target: checks.reflex, amount: 1 }] } }),
     stance({ id: "cOther", name: "Other", classId: "cHelpBbn", className: "Barbarian", category: "test",
       categoryName: "Test", activation: "Act", exclusiveGroup: "Trial", requiresState: "Test", duration: abilityModifier("STR", { minimum: 2 }),
       conflict: "One only", bonus: add(dodgeBonus, scaling({ base: 3, everyLevels: 4 })), display: ["Receive ", " dodge"] }),

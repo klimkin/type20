@@ -1,11 +1,14 @@
-import { creatureSubtype, innate, monster, prose, records, type Monster } from "type20/pf1";
+import {
+  abilities, creatureSubtype, creatureTypes, innate, languages, monster, prose, skills, spells,
+  type Monster, type NativeRecord,
+} from "type20/pf1";
 
 const sources = [{ source: "T20Bell" }];
 const subtype = "stT20Skate";
-const signal = (id: string) => innate.atWill(id, subtype);
+const signal = (spell: NativeRecord<"spell">) => innate.atWill(spell, subtype);
 
 const bellskate = creatureSubtype({
-  id: subtype, name: "Bellskate", sources, requiresType: "tpOutsider", societyLegal: false,
+  id: subtype, name: "Bellskate", sources, requiresType: creatureTypes.outsider, societyLegal: false,
   summary: "A flying ray that navigates by the sound of harbor bells.",
   description: prose`
     In Bellwater the tide rises twice. First the river climbs the quay steps. Then a second
@@ -16,31 +19,34 @@ const bellskate = creatureSubtype({
     Ring the bell once and wait for an answer. Two notes mean the ray will guide a boat.
     Three mean someone has already paid it to lead the boat astray.
   `,
-  classSkills: ["skFly", "skSwim", records.perception, records.bluff],
+  classSkills: [skills.fly, skills.swim, skills.perception, skills.bluff],
   grants: [
-    innate.flight(60, "good"), innate.ability(records.lowLight), innate.ability("lAuran"),
-    innate.rated("xDamRdIron", 2), innate.regeneration("acid", 1), innate.ability("xSplRs"),
-    innate.summon("raSummon", 2, 1, "One ferry bellskate at high tide (40%)"),
+    innate.flight(60, "good"), innate.ability(abilities.lowLight), innate.ability(languages.auran),
+    innate.rated(abilities.coldIronDamageReduction, 2), innate.regeneration("acid", 1), innate.ability(abilities.spellResistance),
+    innate.summon(abilities.summon, 2, 1, "One ferry bellskate at high tide (40%)"),
     innate.attack({ kind: "wings", count: 2, damage: "1d3", role: "secondary" }),
     innate.attack({ kind: "sting", damage: "1d4", role: "primary", twoHanded: true }),
-    signal("spLight0"), signal("spMajoIma3"), signal("spAlteSel2"),
-    signal("spCharPer1"), signal("spCommand1"), signal("spSuggest3"), signal("spScare2"),
-    signal("spSeeInv2"), innate.atWill("spSeeAlig1", subtype, true),
+    signal(spells.light), signal(spells.majorImage), signal(spells.alterSelf),
+    signal(spells.charmPerson), signal(spells.command), signal(spells.suggestion), signal(spells.scare),
+    signal(spells.seeInvisibility), innate.atWill(spells.seeAlignment, subtype, true),
   ],
   perHitDie: {
-    armor: true, spellcasting: true, spellSource: subtype, ability: "xRegen",
-    innateSkills: ["skSwim", records.perception], resistanceBase: 6,
+    armor: true, spellcasting: true, spellSource: subtype, ability: abilities.regeneration,
+    innateSkills: [skills.swim, skills.perception], resistanceBase: 6,
   },
 });
 
-const deepwater = { improve: { xDamRdIron: 3 }, ranksPerHitDie: ["skFly"], bonusLanguageCountAdjustment: -1 };
+const deepwater = {
+  improve: [{ ability: abilities.coldIronDamageReduction, amount: 3 }],
+  ranksPerHitDie: [skills.fly], bonusLanguageCountAdjustment: -1,
+};
 type Skate = Pick<Monster, "id" | "name" | "hitDice" | "challenge" | "modifiers" | "grants" | "description">
   & Partial<typeof deepwater>;
 
 function skate({ name, hitDice, grants, ...traits }: Skate) {
   return monster({
     ...traits, name: `Bellskate, ${name}`, pickName: `${name} bellskate`, sources,
-    size: "medium", type: "tpOutsider", role: "Spell", alignment: "N",
+    size: "medium", type: creatureTypes.outsider, role: "Spell", alignment: "N",
     environment: "Tidal rivers and harbors", organization: "Solitary or choir (3–6)", treasure: "None",
     hitDice, hp: Math.floor(hitDice * 5.5), casterLevel: hitDice,
     grants: [innate.ability(subtype), ...grants],
@@ -66,7 +72,7 @@ export const bellskates = [
   }),
   skate({
     id: "rT20Hush", name: "Hush", ...deepwater, hitDice: 8, challenge: 8, modifiers: { DEX: 8, INT: 6 },
-    grants: [innate.poison("raPoiSTR", "sting", 2, 4)],
+    grants: [innate.poison(abilities.strengthPoison, "sting", 2, 4)],
     description: prose`
       **At low tide**\
       A hush bellskate slips into the belfry and wraps its wings around the clapper.
@@ -75,7 +81,7 @@ export const bellskates = [
   }),
   skate({
     id: "rT20Squall", name: "Squall", ...deepwater, hitDice: 9, challenge: 10, modifiers: { STR: 4, WIS: 8, CHA: 6 },
-    grants: [innate.energyDamage("sting", "electricity", "3d6"), innate.ability("raAOoEImEl")],
+    grants: [innate.energyDamage("sting", "electricity", "3d6"), innate.ability(abilities.electricityImmunity)],
     description: "Lightning catches in its spines. A single dive through the bell tower can sound every alarm in town.",
   }),
 ];
