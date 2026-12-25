@@ -10,6 +10,32 @@ bun run build:catalogs
 
 ## Install or upgrade
 
+## Write a description
+
+Use a plain string for short descriptions. For longer text, import
+`prose` from `type20/pf1` and write the description alongside the rule.
+
+```ts
+import { feat, prose } from "type20/pf1";
+
+const trailSigns = feat({
+  id: "fTrailSign",
+  name: "Trail signs",
+  description: prose`
+    A broken twig or a scuff in the dust can reveal
+    which way a traveler went.
+
+    **Example**\
+    Look for *fresh* tracks near the ford.
+  `,
+});
+```
+
+`prose` removes the shared indentation and joins wrapped lines with a
+space. Leave a blank line between paragraphs. End a line with a backslash
+to force a single line break. Use `**bold**` and `*italics*` for emphasis.
+Plain strings pass through unchanged.
+
 ## Equipment and daily uses
 
 Inspect a catalog with `bun src/cli.ts explain examples/gear.ts`.

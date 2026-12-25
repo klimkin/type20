@@ -6,6 +6,7 @@ import { equipmentEffects, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
 
 export { catalog, tag, sharedProcedure, type CatalogRecord, type Identity, type Publication } from "../compiler/records";
+export { prose } from "../compiler/prose";
 export type EquippedEffect =
   | { channel: "positive" | "negative"; extraDice: number }
   | Effect;
