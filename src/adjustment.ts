@@ -79,8 +79,8 @@ export function definitionIs(target: ThingRef, ref: string | NativeRecord): Pred
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
 export const tagNames = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagNames", target, group });
 export const tagMax = (target: PickRef | ThingRef, group: string): Amount => ({ kind: "tagMax", target, group });
-export const appendDescription = (label: Label, target?: PickRef): Action =>
-  ({ kind: "appendDescription", label, ...(target && { target }) });
+export const appendDescription = (label: Label, target?: PickRef | Stat): Action =>
+  ({ kind: "appendDescription", label, ...(target && { target: target.kind === "stat" ? target.target : target }) });
 
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
   return { kind: "choice", from };

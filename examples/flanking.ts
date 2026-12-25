@@ -10,6 +10,6 @@ export default adjustment({
   inputs: [amount, source],
   effects: [
     add(flankingBonus, amount),
-    appendDescription(join("Flanking bonus ", signed(amount), " ", source), flankingBonus.target),
+    appendDescription(join("Flanking bonus ", signed(amount), " ", source), flankingBonus),
   ],
 });

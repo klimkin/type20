@@ -24,7 +24,7 @@ export default catalog({
       school: "transmutation", casterLevel: 8, effects: [add(abilityScore("STR"), enhancement(2))],
     }),
     gear({
-      id: "gT20Cold", name: "Cold weather outfit", replaces: outfit.id,
+      id: "gT20Cold", name: "Cold weather outfit", replaces: outfit,
       weight: 7, cost: 8, clothing: true, merge: true,
       description: "Grants a +5 circumstance bonus on Fortitude saves against cold weather.",
       combinedNote: against(coldWeather, add(checks.fortitude, circumstance(5))),

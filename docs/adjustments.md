@@ -38,7 +38,7 @@ and includes the source in its tooltip. Attacks change only while Flanking is
 checked. Disabling the adjustment restores the usual +2.
 
 `add(flankingBonus, amount)` changes the modifier on Hero Lab's condition.
-`appendDescription(label, flankingBonus.target)` adds the note to that same
+`appendDescription(label, flankingBonus)` adds the note to that same
 condition. You can also target a selected weapon or omit the target to add a
 note to the adjustment itself.
 

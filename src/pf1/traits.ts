@@ -1,3 +1,4 @@
+import { recordId, type CatalogRecord, type RecordRef } from "../compiler/records";
 import type { SaveCheck } from "./checks";
 import { grantStages } from "./timing";
 import {
@@ -14,9 +15,9 @@ export const hitDice = heroValue("tHitDice");
 export const disabled = stopIf(present(tagValue(self,"Helper","SpcDisable")));
 export type HitDiceScaling = {
   armor?: boolean; spellcasting?: boolean; ability?: string;
-  innateSkills?: readonly string[]; spellSource?: string; resistanceBase?: number;
+  innateSkills?: readonly RecordRef<"skill">[]; spellSource?: string; resistanceBase?: number;
 };
-const ranks = (skills: readonly string[],amount: Numeric) => skills.map(id => increase(innateRanks(id),amount));
+const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric) => skills.map(id => increase(innateRanks(recordId(id)),amount));
 
 export function scaleByHitDice(scale: HitDiceScaling) {
   const rules: Program[] = [];
@@ -39,7 +40,7 @@ export function scaleByHitDice(scale: HitDiceScaling) {
   return rules;
 }
 
-export function racialImprovements(improve: Record<string,number>,skills: readonly string[]) {
+export function racialImprovements(improve: Record<string,number>,skills: readonly RecordRef<"skill">[]) {
   const changes = [
     ...Object.entries(improve).map(([id,n]) => set(numberField("abImprove",child(id)),n)),
     ...ranks(skills,numberField("rHitDice")),
@@ -47,10 +48,10 @@ export function racialImprovements(improve: Record<string,number>,skills: readon
   return changes.length ? [on("initialize",changes)] : [];
 }
 
-export type Requirement = Prerequisite | { message: string } & ({ masterHas: string } | { companion: string } | { raceGroup: string });
+export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord | RecordRef<"feat"> } | { companion: string } | { raceGroup: string });
 export function requirement(req: Requirement): Program {
   if ("test" in req) return checkPrerequisite(req);
-  const value = "masterHas" in req ? hasChild(master,req.masterHas) : "companion" in req ?
+  const value = "masterHas" in req ? hasChild(master,recordId(req.masterHas)) : "companion" in req ?
     tagValue(hero,"CompAvail",req.companion) : tagValue(hero,"RaceGroup",req.raceGroup);
   return requireThat(req.message,present(value));
 }

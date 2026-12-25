@@ -16,7 +16,7 @@ const bellskate = creatureSubtype({
     Ring the bell once and wait for an answer. Two notes mean the ray will guide a boat.
     Three mean someone has already paid it to lead the boat astray.
   `,
-  classSkills: ["skFly", "skSwim", "skPercep", "skBluff"],
+  classSkills: ["skFly", "skSwim", records.perception, records.bluff],
   grants: [
     innate.flight(60, "good"), innate.ability(records.lowLight), innate.ability("lAuran"),
     innate.rated("xDamRdIron", 2), innate.regeneration("acid", 1), innate.ability("xSplRs"),
@@ -29,7 +29,7 @@ const bellskate = creatureSubtype({
   ],
   perHitDie: {
     armor: true, spellcasting: true, spellSource: subtype, ability: "xRegen",
-    innateSkills: ["skSwim", records.perception.id], resistanceBase: 6,
+    innateSkills: ["skSwim", records.perception], resistanceBase: 6,
   },
 });
 

@@ -108,6 +108,10 @@ export default catalog({
 
 A catalog groups definitions with different component sets in one file. An item can reference installed picks through typed records. The compiler supplies the equipment check and evaluation timing. Use `sources` for book restrictions and `replaces` to supersede a native record.
 
+Use the record itself for a reference. For example, `replaces: outfit`
+and `supplements: outfit` can share one gear reference. A companion's
+`masterHas` requirement accepts the feat returned by `feat(...)`.
+
 ## Share effects across records
 
 This feat and adjustment grant +1 resistance on Fortitude saves, rising to

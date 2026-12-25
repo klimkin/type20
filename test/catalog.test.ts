@@ -85,6 +85,21 @@ test("catalog fields, equipment timing and requirements vary independently", () 
   wondrousItem({ ...fixture, slot: "neck", cost: 1, effects: [add(skillBonus(pickOf(records.pounce)), competence(1))] });
 });
 
+test("catalog references use the original IDs for replacements, skills and master checks", () => {
+  const bond = feat({ id: "fBond", name: "Bond", replaces: records.powerAttack });
+  const xml = generate(bond, animalCompanion({
+    ...fixture, type: "tpAnimal", size: "medium", alignment: "N", hands: 0,
+    grants: [], classes: [], byLevel: {}, requirements: [{ masterHas: bond, message: "Requires Bond" }],
+  }), creatureSubtype({
+    id: "stScout", name: "Scout", requiresType: "tpAnimal", classSkills: [records.survival],
+    grants: [], perHitDie: { innateSkills: [records.stealth] },
+  }));
+  expect(xml).toContain('replaces="fPowerAtt"');
+  expect(xml).toContain("master.childexists[fBond]");
+  expect(xml).toContain('group="ClassSkill" tag="skSurvival"');
+  expect(xml).toContain("#skillinnate[skStealth] += val");
+});
+
 test("creature records retain repeated tags, hit dice scaling and level-indexed companion values", () => {
   const subtype = creatureSubtype({ ...fixture, requiresType: "tpAnimal", classSkills: [],
     grants: [innate.attack({ kind: "bite", damage: "1d8", role: "primary", twoHanded: true })],

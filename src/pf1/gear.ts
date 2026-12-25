@@ -1,5 +1,5 @@
 import type { Against, NativeRecord } from "../adjustment";
-import { tag, type CatalogRecord, type Identity } from "../compiler/records";
+import { recordId, tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   allowEdits, each, find, forEachPick, format, increase, numberField, on, present,
   removeTag, self, signed, situational, stop, tagged, textField, when, type Effect,
@@ -25,7 +25,7 @@ export function gear(spec: Identity & EquipmentOptions & {
     compiled.analysis.details.push(`Note: ${describeAccess(writeTarget(contribution)!)} +${amount} ${description}${situation}` +
       (supplements ? " (supplements " + supplements.id + ")" : ""));
     const effects: Effect[] = [];
-    if (replaces) effects.push(removeTag(self, "DescInfo", replaces));
+    if (replaces) effects.push(removeTag(self, "DescInfo", recordId(replaces)));
     effects.push(worn);
     // The first matching outfit owns the combined note. Otherwise show this item's own bonus.
     if (supplements) effects.push(forEachPick(supplements.component, [

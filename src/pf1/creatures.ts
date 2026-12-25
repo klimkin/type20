@@ -1,4 +1,4 @@
-import { link, tag, type CatalogRecord, type Identity, type Link } from "../compiler/records";
+import { recordId, type RecordRef, link, tag, type CatalogRecord, type Identity, type Link } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
   type HitDiceScaling, type Requirement,
@@ -43,13 +43,13 @@ export const innate = {
 
 export const societyExcluded = tag("Helper","NoPathSoc","Not Allowed for Pathfinder Society Characters");
 export function creatureSubtype(spec: Identity & {
-  requiresType: string; classSkills: readonly string[]; grants: readonly Gift[];
+  requiresType: string; classSkills: readonly RecordRef<"skill">[]; grants: readonly Gift[];
   societyLegal?: boolean; perHitDie?: HitDiceScaling;
 }): CatalogRecord {
   return {
     identity: spec, component: "Subtype", uniqueness: "unique",
     tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",spec.requiresType),
-      tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
+      tag("SubtypeCls","Kind"), ...spec.classSkills.map(recordId).map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
     grants: spec.grants, programs: spec.perHitDie ? scaleByHitDice(spec.perHitDie) : [],
   };
 }
@@ -65,7 +65,7 @@ export type Monster = Creature & {
   role: string; pickName: string; environment: string; organization: string; treasure: string;
   hitDice: number; hp: number; challenge: number; modifiers: StatBlock;
   featCountAdjustment?: number; casterLevel?: number; bonusLanguageCountAdjustment?: number;
-  improve?: Record<string,number>; ranksPerHitDie?: readonly string[];
+  improve?: Record<string,number>; ranksPerHitDie?: readonly RecordRef<"skill">[];
 };
 
 export function monster(spec: Monster): CatalogRecord {

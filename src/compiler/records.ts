@@ -5,9 +5,14 @@ import { compilePrograms, compileProcedure, type Program } from "./program";
 import type { Procedure } from "./effects";
 import type { Feature, NativeRecord } from "../adjustment";
 
+export type RecordRef<K extends string = string> = string | NativeRecord<K>;
+export function recordId(ref: RecordRef | CatalogRecord) {
+  return typeof ref === "string" ? ref : "identity" in ref ? ref.identity.id : ref.id;
+}
+
 export type Publication = { source: string; name?: string; parent?: string };
 export type Identity = {
-  id: string; name: string; description?: string; summary?: string; replaces?: string;
+  id: string; name: string; description?: string; summary?: string; replaces?: RecordRef;
   sources?: readonly Publication[]; editor?: Form; programs?: readonly Program[];
 };
 export type Link = string | NativeRecord | Feature;
@@ -61,7 +66,7 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
   const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);
   return ["thing", { id: key(id), name, compset: key(r.component),
     ...(description !== undefined && { description }), ...(summary !== undefined && { summary }),
-    ...(replaces !== undefined && { replaces: key(replaces) }),
+    ...(replaces !== undefined && { replaces: key(recordId(replaces)) }),
     ...(r.uniqueness && { uniqueness: r.uniqueness }),
     ...(r.stacking && { stacking: r.stacking }),
     ...(r.transaction !== undefined && { xactspecial: r.transaction }) },

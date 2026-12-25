@@ -13,6 +13,11 @@ import { hasRecord, records, switchedOff } from "type20/pf1";
 import { activation, checks, resource } from "type20/pf1";
 import { appendDescription, floorDivide, join, signed, situational, text, title } from "type20/pf1";
 
+test("a description on a stat goes to the pick that owns it", () => {
+  const weapon = choose(hero.weapons);
+  expect(appendDescription("On the weapon", weaponBonus(weapon))).toEqual(appendDescription("On the weapon", weapon));
+});
+
 test("description notes can target a selected weapon or default to the adjustment", () => {
   const weapon = choose(hero.weapons);
   const rule = adjustment({
