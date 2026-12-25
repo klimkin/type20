@@ -176,6 +176,12 @@ Use `add(skillBonus(pickOf(records.bluff)), 2)` for a single skill and
 `add(checks.knowledge, 2)` for all Knowledge skills. Use the `knowledge`
 filter in `where(hero.skills, knowledge)` to select individual skills.
 
+For fixed skill bonuses and ability DCs, the compiler uses Hero Lab's
+`#skillbonus` and `#dc` macros. They use `childfound`, so a missing pick
+doesn't trigger a lookup error. Keep `when(hasRecord(...), ...)` when the
+whole effect depends on the pick. Choices and loop members use their
+selected fields directly.
+
 ## Grant an ability or a resource
 
 ```ts

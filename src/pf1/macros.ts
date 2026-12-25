@@ -1,5 +1,7 @@
 import { each,macroField,macroValue,type Numeric,type Target,type Text } from "../compiler/expressions";
 import { macro } from "../compiler/effects";
+import type { PickRef } from "../adjustment";
+import { identifier } from "./validation";
 
 export type Bonus = "enhancement" | "competence" | "resistance" | "morale" | "insight" | "dodge" | "luck";
 export const bonus = (kind: Bonus,p: Target,amount: Numeric) => macro(kind+"bonus",[p,{number:amount}]);
@@ -14,6 +16,18 @@ export const applyValue = (id: string,amount: Numeric) => macro("applyvalue",[{s
 export const note = (kind: "situational" | "extradamage",p: Target,label: Text,source: Text) =>
   macro(kind,[p,{text:label},{text:source}],true);
 export const totalLevels = macroValue("totallevelcount");
+export const baseAttackValue = macroValue("BAB");
 export const attributeBonus = (id: string) => macroValue("attrbonus1",id);
 export const innateRanks = (id: string) => macroField("skillinnate",id);
 export const abilityValue = (id: string) => macroField("value",id);
+
+// These Pathfinder macros resolve through childfound. A missing pick is
+// optional, and the macro accepts only a fixed ID, never a chosen pick.
+export function nativeField(target: PickRef, field: string) {
+  if (target.kind !== "fixed") return;
+  const id = identifier(target.id);
+  if (field === "Bonus" && (target.type === "skill" || target.type === "skills"))
+    return macroField("skillbonus", id);
+  if (field === "abDC" && target.type === "ability") return macroField("dc", id);
+  if (field === "abValue2" && target.type === "condition") return macroField("value2", id);
+}

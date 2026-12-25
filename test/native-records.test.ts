@@ -31,7 +31,7 @@ test("typed records distinguish a definition, a pick, a component and a procedur
   expect(xml).toContain('compare(field[pChosen].chosen.idstring,"skPercep")');
   expect(xml).toContain("state.thing[skPercep].field[name].text");
   expect(xml).toContain("if (hero.childlives[skPercep] <> 0) then");
-  expect(xml).toContain("hero.child[skPercep].field[Bonus].value += 1");
+  expect(xml).toContain("#skillbonus[skPercep] += 1");
   expect(xml).toContain('<bootstrap thing="xScent">');
   // @ts-expect-error Skill picks cannot receive weapon bonuses.
   weaponBonus(pickOf(skill));
@@ -70,7 +70,7 @@ test("shared abilities, trackers and validation are emitted in the proper scopes
   expect(xml.match(/<prereq message=/g)).toHaveLength(2);
   expect(xml.match(/validif \(hits1 > 0\)/g)).toHaveLength(2);
   expect(xml).toContain("hero.childlives[skSurvival]");
-  expect(xml).toContain("doneif (root.field[pIsOn].value = 0)\nhero.child[skPercep]");
+  expect(xml).toContain("doneif (root.field[pIsOn].value = 0)\n#skillbonus[skPercep]");
   expect(xml).toContain("doneif (field[abilActive].value = 0)");
   expect(xml).toContain('field="trkMax" value="3"');
   const gate = prerequisite("Requires scent", hasRecord(record(components.abilities, "xScent")));

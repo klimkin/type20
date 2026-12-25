@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
+import { adjustments } from "./simulation/adjustments";
+import { hero as makeHero } from "./simulation/expressions";
 import { add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonus, times, weaponBonus } from "type20/pf1";
 import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multiply, sequenceOf, set } from "type20/pf1";
 import examples, { keenWeapon, slashing } from "../examples/adjustments";
@@ -30,7 +32,7 @@ test("selected equipment and class DCs use independent guarded schedules", () =>
   expect(xml).toContain('phase="First" priority="20000"');
   expect(xml).toContain("doneif (field[pIsOn].value = 0)\ndoneif (field[pChosen].ischosen = 0)\nfield[pChosen].chosen.field[Bonus].value += field[pAdjust].value");
   expect(xml).toContain('group="Adjustment" tag="ClassAbil"');
-  expect(xml).toContain("if (hero.childlives[xChannel] <> 0) then\n  hero.child[xChannel].field[abDC].value += field[pAdjust].value");
+  expect(xml).toContain("if (hero.childlives[xChannel] <> 0) then\n  #dc[xChannel] += field[pAdjust].value");
   expect(xml).toContain('phase="PostAttr" priority="20000"');
   expect(xml).toContain("field[pChosen].chosen.field[abDC].value += field[pAdjust].value");
   expect(() => compile([...examples, keenWeapon])).toThrow("Duplicate thing");
@@ -44,8 +46,8 @@ test("conditional grants share the parent toggle and bind activation inputs loca
   expect(xml).toContain('field="actUserMax" value="8"');
   expect(xml).toContain("root.field[pSource].text");
   expect(xml).toContain("hero.child[Attack].field[Bonus].value += field[actUser].value");
-  expect(xml).toContain("hero.child[skBluff].field[Bonus].value += field[actUser].value");
-  expect(xml).toContain("hero.child[skSenseMot].field[Bonus].value += field[actUser].value");
+  expect(xml).toContain("#skillbonus[skBluff] += field[actUser].value");
+  expect(xml).toContain("#skillbonus[skSenseMot] += field[actUser].value");
   expect(xml).toContain('phase="PreAttr"');
   const shared = compile([duel, { ...duel, id: "pOther" }]);
   expect(shared.match(/<thing id="aDuel"/g)).toHaveLength(1);
@@ -106,10 +108,15 @@ test("a reminder can disappear while the matching ability is active", () => {
   expect(xml).toContain("if (hero.childlives[fPowerAtt] <> 0) then\n  if ((hero.child[fPowerAtt].field[abilActive].value + hero.child[fPowerAtt].field[abilAct2].value) = 0) then");
 });
 
-test("all Knowledge skills have one bonus target independent of the skill filter", () => {
-  const xml = compile(adjustment({ id: "pLore", name: "Lore", effects: [add(checks.knowledge, 3)] }));
-  expect(xml).toContain("hero.child[AllKnow].field[Bonus].value += 3");
+test("fixed skill groups apply their bonuses once without looping over skills", () => {
+  const xml = compile(adjustment({ id: "pLore", name: "Lore", effects: [add(checks.knowledge, 3), add(checks.skills, 1)] }));
+  expect(xml).toContain("#skillbonus[AllKnow] += 3");
+  expect(xml).toContain("#skillbonus[AllSkills] += 1");
   expect(xml).not.toContain("foreach");
+  const h = makeHero();
+  h.sheet = { AllKnow: 2, AllSkills: 4 };
+  adjustments(xml)("pLore", { pIsOn: 1 }, { hero: h });
+  expect(h.sheet).toEqual({ AllKnow: 5, AllSkills: 5 });
 });
 
 test("collection filters constrain both menus and iteration, and cannot escape scope", () => {

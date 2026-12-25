@@ -8,6 +8,7 @@ import { formAttacks, grantNaturalAttack } from "./natural-attacks";
 import { energy, energyResistance, rangedSenses } from "./senses";
 import { movement } from "./race";
 import { components, records } from "./components";
+import { abilityModifier } from "./requirements";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
 
@@ -35,7 +36,7 @@ function physical(id: string, field: string): Stat {
 // Native trample derives DC from racial HD. In a polymorph the caster uses
 // the spell DC, but damage still changes whenever their Strength changes.
 export function spellTrample(id: string, damage: NaturalAttack["damage"]): Feature {
-  const str = physical("aSTR", "aModBonus");
+  const str = abilityModifier("STR");
   return special(id, "Trample", "Move over smaller creatures. Reflex against the spell DC halves damage.",
     join("Trample (", damage, signed(floorDivide(times(str, 3), 2)), ", spell DC)"));
 }

@@ -1,5 +1,6 @@
 import type { Addition, Against } from "../adjustment";
 import { grantStages } from "./timing";
+import { baseAttackValue } from "./macros";
 import {
   absent, assignTag, child, collectTags, concentrate, declare, decrease, divide, each, extraDamage,
   fieldTest, find, floor, focus, forEachPick, format, giveTags, grouped, gt, hero, heroValue, increase, limit, local,
@@ -135,7 +136,7 @@ export function checkModifiers({ amount, type }: CheckBonus, targets: readonly C
 }
 
 export const replaceBaseAttack = (level: Numeric) =>
-  subtract(level,numberField("tManSize",child("Maneuver")),numberField("tAtkBase",child("Attack")));
+  subtract(level,numberField("tManSize",child("Maneuver")),baseAttackValue);
 
 export function casterWeapon(id: string,weapon: string,maneuvers: readonly string[],prefix: string,
   calculate: (level: Numeric) => Numeric = replaceBaseAttack,maxProjectiles?: number) {

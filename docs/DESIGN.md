@@ -14,6 +14,10 @@ language of the game.
 - Name the rule and describe both conflicting effects in game terms.
   Explain why they conflict and offer a correction the author can apply.
 - Show which files a build wrote. Keep installation an explicit step.
+- Prefer Hero Lab macros for fixed targets when their behavior fits the
+  rule. Use direct field access for selections, loop members and required
+  picks where a missing target should report an error. Keep that choice
+  in the compiler.
 
 ## At the table
 

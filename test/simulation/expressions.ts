@@ -64,6 +64,10 @@ export function location(token: string): [Slot, string] {
     }
   }
   if (token === "@text") return [f => f.self, "output"];
+  const value2 = /^#value2\[(\w+)\]$/.exec(token);
+  if (value2) return [f => required(f.hero.abilities[value2[1]!], token), "abValue2"];
+  if ((match = /^#(?:skillbonus|dc)\[(\w+)\]$/.exec(token)))
+    return [f => f.hero.sheet, match[1]!];
   if ((match = /^portal\[(\w+)\]\.(visible|left|top|width)$/.exec(token)))
     return [f => required(f.ui, token), match[1] + "_" + match[2]];
   if ((match = /^(?:root\.)?gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(?:value|text)$/.exec(token))) {

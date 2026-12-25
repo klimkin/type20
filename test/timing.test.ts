@@ -54,7 +54,7 @@ test("a check reads the flanking bonus between two changes at the same priority"
     add(flankingBonus, 1),
   ));
   const script = rule.one("eval", { phase: "PreLevel" }).text;
-  expect(script).toMatch(/abValue2\]\.value \+= 2[^]*svWill[^]*pstFlankin[^]*abValue2\]\.value \+= 1/);
+  expect(script).toMatch(/#value2\[pstFlankin\] \+= 2[^]*svWill[^]*#value2\[pstFlankin\][^]*#value2\[pstFlankin\] \+= 1/);
 });
 
 test("a cap follows an earlier bonus on the same skill while unrelated caps stay early", () => {
@@ -68,7 +68,7 @@ test("a cap follows an earlier bonus on the same skill while unrelated caps stay
   const early = rule.one("eval", { phase: "PreLevel" }).text;
   expect(early).toContain("skPercep");
   expect(early).not.toContain("skStealth");
-  expect(rule.one("eval", { phase: "PostAttr" }).text).toMatch(/#attrmod\[aCHA\][^]*minimum\(hero\.child\[skStealth\]\.field\[Bonus\].value,5\)/);
+  expect(rule.one("eval", { phase: "PostAttr" }).text).toMatch(/#attrmod\[aCHA\][^]*minimum\(#skillbonus\[skStealth\],5\)/);
 });
 
 test("weapon bonuses can scale with level and stay ahead of their cap across loops", () => {
@@ -114,7 +114,7 @@ test("a delayed Will bonus reads Stealth before a subsequent change", () => {
   expect(early).toContain("skPercep");
   expect(early).not.toContain("skStealth");
   expect(rule.one("eval", { phase: "PostAttr" }).text)
-    .toMatch(/svWill[^]*skStealth[^]*#attrmod\[aCHA\][^]*skStealth\]\.field\[Bonus\].value \+= 1/);
+    .toMatch(/svWill[^]*#skillbonus\[skStealth\][^]*#attrmod\[aCHA\][^]*#skillbonus\[skStealth\] \+= 1/);
 });
 
 test("a late guard reads a skill before a loop can change it", () => {

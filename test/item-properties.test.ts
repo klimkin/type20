@@ -50,7 +50,7 @@ test("hero effects on a weapon property apply once and cannot hide inside a weap
 test("an armor property applies while the armor is worn", () => {
   const xml = generate(armorProperty({ id: "ipGrace", name: "Grace", price: { gold: 3750 }, casterLevel: 4,
     effects: () => [add(skillBonus(pickOf(records.perception)), 5)] }));
-  expect(xml).toContain("doneif (parent.field[gIsEquip].value = 0)\nhero.child[skPercep].field[Bonus].value += 5");
+  expect(xml).toContain("doneif (parent.field[gIsEquip].value = 0)\n#skillbonus[skPercep] += 5");
   expect(xml).toContain('field="iPriceCash" value="3750"');
   expect(xml).toContain('group="PowerType" tag="Armor"');
 });

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { add, adjustment, checks, choose, creatureForm, hero, polymorph, senses } from "type20/pf1";
+import { add, adjustment, checks, choose, creatureForm, hero, polymorph, senses, spellTrample } from "type20/pf1";
+import { parseXml } from "../tools/xml";
+import { script } from "./simulation/script";
 import { adjustments } from "./simulation/adjustments";
 import { hero as makeHero } from "./simulation/expressions";
 import shapes from "./fixtures/forms";
@@ -26,6 +28,18 @@ test("a shape can grant independent movement, senses, defenses and named special
     .toThrow("Conflicting special");
 });
 
+test("trample scales with the signed Strength modifier", () => {
+  const rule = adjustment({ id: "pShape", name: "Shape", grants: [spellTrample("xTrample", "1d6")] });
+  const body = parseXml(compile(rule)).one("thing", { id: "xTrample" }).one("eval").text;
+  expect(body).toContain("#attrmod[aSTR]");
+  const run = script(body);
+  for (const [aSTR, bonus] of [[-1, "-2"], [3, "+4"]] as const) {
+    const fields = { livename: "" };
+    run(fields, { modifiers: { aSTR } });
+    expect(fields.livename).toBe("Trample (1d6" + bonus + ", spell DC)");
+  }
+});
+
 test("polymorph sizes ordinary armor from the selected creature form", () => {
   const profiles = [
     creatureForm({ id: "tBat", name: "Bat", size: "tiny", speed: 5 }),
@@ -34,7 +48,9 @@ test("polymorph sizes ordinary armor from the selected creature form", () => {
   const rule = adjustment({ id: "pShift", name: "Shift", profiles, effects: polymorph() });
   const otherSize = profiles[0]!.effects!.find(effect => effect.kind === "heroValue")!;
   expect(() => compile({ ...rule, effects: [otherSize] })).toThrow(/tSize.*assignment conflicts/);
-  const run = adjustments(compile(rule));
+  const xml = compile(rule);
+  expect(xml).toContain("#skillbonus[skDisguise] += 10");
+  const run = adjustments(xml);
   for (const [id, size] of [["tBat", -2], ["tBear", 1]] as const) {
     const h = makeHero();
     h.sheet.tSize = 0;

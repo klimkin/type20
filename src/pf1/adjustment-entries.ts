@@ -6,7 +6,7 @@ import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
 import { identifier,integer } from "./validation";
-import { abilityValue,note,modify } from "./macros";
+import { abilityValue,nativeField,note,modify } from "./macros";
 import type {
   Action, Adjustment, Amount, Collection, Control, DefinitionChoice, Feature, Filter, Grant, Label,
   Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
@@ -178,7 +178,7 @@ export class Context {
   }
 
   stat(stat: Stat) {
-    return x.numberField(identifier(stat.field),this.pick(stat.target));
+    return nativeField(stat.target,stat.field) ?? x.numberField(identifier(stat.field),this.pick(stat.target));
   }
 
   number(value: Amount,argument = false): x.Numeric {
