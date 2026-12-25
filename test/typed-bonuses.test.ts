@@ -1,11 +1,30 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
+import { parseXml } from "../tools/xml";
+import { hero as simulatedHero } from "./simulation/expressions";
+import { script } from "./simulation/script";
 import {
   add, against, capAt, dodgeBonus, keen, set, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, records,
-  skillBonus, weaponBonus, wondrousItem, catalog, type Action, type BonusType,
+  skillBonus, weaponBonus, wondrousItem, catalog, counter, insight, enhancement, type Action, type BonusType,
 } from "type20/pf1";
 
 const generate = (...effects: Action[]) => compile(adjustment({ id: "pTest", name: "Test", effects }));
+
+test("calculated luck and morale use separate bonuses and penalties, other bonuses skip negatives", () => {
+  const n = counter();
+  const xml = compile(adjustment({ id: "pSigned", name: "Signed", inputs: [n], effects: [
+    add(checks.will, morale(n)), add(checks.will, luck(n)), add(checks.will, insight(n)),
+  ] }));
+  const apply = script(parseXml(xml).one("thing").one("eval").text);
+  for (const amount of [-99, -2, 0, 2]) {
+    const h = simulatedHero();
+    apply({ pAdjust: amount, pIsOn: 1 }, { hero: h });
+    expect(h.bonuses.svWill ?? {}).toEqual(amount < 0 ? { PenLuck: amount, PenMorale: amount } :
+      amount > 0 ? { BonLuck: amount, BonMorale: amount, BonInsight: amount } : {});
+  }
+  expect(() => add(checks.will, insight(-1))).toThrow("Unsupported typed penalty");
+  expect(() => add(choose(hero.armor), enhancement(-1))).toThrow("Unsupported typed penalty");
+});
 
 test("typed bonuses go through the native stacking macro", () => {
   const perception = skillBonus(pickOf(records.perception));

@@ -72,7 +72,7 @@ function statement(line: string): Statement {
     };
   }
   // A comma in the value would give Hero Lab an extra macro argument.
-  const bonus = /^#applybonus\[(BonLuck|BonMorale|BonEnhance),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),([^,]+)\]$/.exec(line);
+  const bonus = /^#apply(?:bonus|penalty)\[((?:Bon|Pen)(?:Luck|Morale)|BonEnhance|BonInsight),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),([^,]+)\]$/.exec(line);
   if (bonus) {
     const value = expression(bonus[3]!);
     return f => {
@@ -81,7 +81,8 @@ function statement(line: string): Statement {
       const field = bonus[1]!;
       f.bonuses?.push({field,target,amount});
       const byType = f.hero.bonuses[target] ??= {};
-      byType[field] = Math.max(byType[field] ?? 0,amount);
+      const stack = field.startsWith("Pen") ? Math.min : Math.max;
+      byType[field] = stack(byType[field] ?? 0,amount);
     };
   }
   const declaration = /^var (\w{1,10}) as (number|string)$/.exec(line);

@@ -1,5 +1,5 @@
 import {
-  add as increase, equal, join, plus, sequenceOf, signed, when, where,
+  add as increase, equal, join, maximum, plus, sequenceOf, signed, when, where,
   type Action, type Addition, type Against, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
@@ -70,6 +70,7 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
       throw Error("Expected a bonus target, weapon or armor. This check is unavailable in adjustments.");
     if (typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
       throw Error("Expected an equipment enhancement");
+    if (typeof value.amount === "number" && value.amount < 0) throw Error("Unsupported typed penalty: enhancement");
     return { kind: "bonus", bonusType: value.type, target: stat, field: "BonEnhance", step: "enhancement", amount: value.amount };
   }
   if (typeof value !== "object" || !("type" in value)) return increase(stat, value);
@@ -154,11 +155,14 @@ export function against(situation: string, contribution: Addition): Against {
   situation = situation.trim();
   if (!situation) throw Error("Expected a situation for against");
   const target = contribution.kind === "add" ? contribution.stat.target : contribution.target;
+  const dynamic = contribution.kind === "bonus" && typeof contribution.amount !== "number";
+  const bothSigns = dynamic && (contribution.bonusType === "morale" || contribution.bonusType === "luck");
   const type = contribution.kind === "bonus"
-    ? contribution.bonusType + (contribution.penalty ? " penalty" : " bonus")
+    ? contribution.bonusType + (bothSigns ? " modifier" : contribution.penalty ? " penalty" : " bonus")
     : contribution.stat.field === dodgeBonus.field ? "dodge" : "";
   const description = (type ? type + " " : "") + "vs. ";
-  const label = join(signed(contribution.amount), " " + description + situation);
+  const amount = dynamic && !bothSigns ? maximum(0, contribution.amount) : contribution.amount;
+  const label = join(signed(amount), " " + description + situation);
   return { kind: "situational", target, contribution, description, situation, label };
 }
 

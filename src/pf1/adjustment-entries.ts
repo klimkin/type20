@@ -356,7 +356,15 @@ export class Context {
       }
       case "heroValue": return emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
       case "abilityValue": return emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
-      case "bonus": return emit(action.step,modify(action.penalty ? "penalty" : "bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
+      case "bonus": {
+        const field = identifier(action.field), target = this.pick(action.target), amount = this.number(action.amount);
+        const apply = modify(action.penalty ? "penalty" : "bonus",field,target,amount,true);
+        if (typeof action.amount === "number") return emit(action.step,apply);
+        if (action.bonusType !== "morale" && action.bonusType !== "luck")
+          return emit(action.step,e.when(x.gt(amount,0),[apply]));
+        const penalty = modify("penalty","Pen" + field.slice(3),target,amount,true);
+        return emit(action.step,e.cases([[x.gt(amount,0),[apply]],[x.lt(amount,0),[penalty]]]));
+      }
       default: {
         const dest = this.stat(action.stat),v = this.number(action.amount);
         const op = { add: () => e.increase(dest,v),set: () => e.set(dest,v),multiply: () => e.set(dest,x.multiply(dest,v)),
