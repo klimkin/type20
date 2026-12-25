@@ -1,14 +1,13 @@
-import { add, type Action, type Amount, type Host, type NativeRecord, type Step } from "../adjustment";
+import { add, type Action, type Amount, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Target } from "./expressions";
 import { stopIf } from "../compiler/effects";
 import { batches } from "../compiler/program";
 import { link, tag, type Link } from "../compiler/records";
-import { FieldOrder } from "./dependencies";
+import { resolve, type Slot } from "./resolution";
 import { Analysis } from "./analysis";
 import { Context } from "./adjustment-entries";
 import { requirement, type Requirement } from "./traits";
-import { timing } from "./timing";
 
 // The checkbox label, or true to show the record's own name.
 export type Toggle = string | true;
@@ -55,11 +54,12 @@ export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amo
     ...(uses && constant === undefined ? [raise("trkMax", uses.count)] : []),
   ], { entry: id, name: id + " resource" });
   const effects = analysis.collect(spec.effects ?? []);
-  const numbers = compileActions({ id, effects: values }, analysis, {
+  const order = resolve(analysis);
+  const numbers = compileActions({ id, effects: order(values) }, analysis, {
     guards: options.guards, host: { ref: own, target: self },
     ...(options.sourceLevel !== undefined && { sourceLevel: options.sourceLevel }),
   });
-  const active = compileActions({ ...spec, effects }, analysis, options);
+  const active = compileActions({ ...spec, effects: order(effects) }, analysis, options);
   const tags = [...active.tags];
   const links = grants.map(target => {
     if (typeof target !== "string" && target.kind === "itemSpell") {
@@ -88,7 +88,7 @@ function compileActions(spec: { id: string; toggle?: Toggle; effects?: readonly 
   if (toggle === "") throw Error("Empty toggle label: " + spec.id);
   const context = new Context([], spec.id, undefined, undefined, undefined, analysis);
   if (sourceLevel !== undefined) context.sourceLevel = sourceLevel;
-  const scripts = new Map<Step, Effects[]>();
+  const scripts = new Map<Slot, Effects[]>();
   function compile(action: Action, target = host?.target) {
     context.scripts = new Map();
     if (host && target) context.host = { ref: host.ref, target };
@@ -97,15 +97,7 @@ function compileActions(spec: { id: string; toggle?: Toggle; effects?: readonly 
   }
   for (const action of effects) {
     const other = spread?.(action);
-    // Both paths run the same actions against different picks. Neither can
-    // depend on writes from the other branch.
-    const prior = context.order;
-    if (other) {
-      context.order = new FieldOrder();
-      context.order.merge(prior);
-    }
     const direct = compile(action);
-    context.order = prior;
     const passedOn = other && compile(action, other.target);
     for (const [step, blocks] of direct) {
       const block = other ? other.combine(blocks.flat(), passedOn!.get(step)!.flat()) : blocks.flat();
@@ -119,6 +111,6 @@ function compileActions(spec: { id: string; toggle?: Toggle; effects?: readonly 
   return {
     fields: typeof toggle === "string" ? { actName: toggle } : {},
     tags: toggle !== undefined ? [tag("User", "Activation")] : [],
-    programs: Array.from(scripts, ([step, blocks]) => batches(...timing[step], blocks, checks(timing[step][0]))).flat(),
+    programs: Array.from(scripts, ([step, blocks]) => batches(...step, blocks, checks(step[0]))).flat(),
   };
 }

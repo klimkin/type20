@@ -1,0 +1,162 @@
+import type { Action, Step } from "../adjustment";
+import { Analysis, concurrent, describeAccess, describeEffect, limit, note, ordered, type Effect } from "./analysis";
+import { inputsOf, latest, overlaps, pickAccess, schedule } from "./dependencies";
+import { scriptStep, timing } from "./timing";
+
+export type Slot = [string, number];
+
+function base(action: Action, actor: boolean): Step {
+  if ("stat" in action) return action.stat.step;
+  if ("step" in action) return action.step;
+  switch (action.kind) {
+    case "skillBonus": return "checks";
+    case "appendDescription": return actor ? "actorSummary" : "checks";
+    case "damageNote": case "situational": return action.kind;
+    case "title": case "annotate": return "presentation";
+    case "proficiency": return "equipment";
+    default: throw Error("Expected a single effect");
+  }
+}
+
+function inSequence(effect: Effect) {
+  return effect.parents.some(parent => parent.kind === "ordered");
+}
+
+function dependency(reader: Effect, writer: Effect, explicit: boolean) {
+  const field = writer.target;
+  if (!field) return;
+  const reads = reader.inputs.fields.some(input => overlaps(field, input));
+  // A note's value is always final. Conditions are checked at their own
+  // point in a sequence and cannot be moved across a write to the guard.
+  if (note(reader.action) && reader.inputs.fields.slice(reader.guard.fields.length).some(input => overlaps(field, input))) {
+    reader.before.set(writer, "final " + describeAccess(field));
+  }
+  if (explicit) return;
+  if (reads && field.group.startsWith("attribute.")) reader.before.set(writer, "final " + describeAccess(field));
+  if (!limit(reader.action) || inSequence(reader) || !reader.target) return;
+  const affects = overlaps(reader.target, field);
+  const observed = inSequence(writer) && writer.inputs.fields.some(input => overlaps(input, reader.target!));
+  if (observed || (affects && (!limit(writer.action) || inSequence(writer) ||
+      (reader.action.kind === "capAt" && writer.action.kind === "floorAt"))))
+    reader.before.set(writer, "limit after " + describeEffect(writer));
+}
+
+// A guard around the entire sequence has already been tested. Only a
+// guard local to the note must stay on its own side of a sequence step.
+function guardsNote(reader: Effect, writer: Effect) {
+  const field = writer.target;
+  return field && note(reader.action) && reader.parents.some(block =>
+    !writer.parents.includes(block) && inputsOf(block).fields.some(input => overlaps(field, input)));
+}
+
+function precedences(a: Effect, b: Effect) {
+  if (!concurrent(a,b)) return;
+  const explicit = ordered(a,b);
+  if (explicit && !note(a.action) && !note(b.action)) b.before.set(a, "preceding sequence step");
+  if (explicit && (guardsNote(a,b) || guardsNote(b,a))) b.before.set(a, "sequence condition");
+  if (a.action.kind === "appendDescription" && b.action.kind === "appendDescription") {
+    const left = a.action.target, right = b.action.target;
+    const shared = left && right ? overlaps(pickAccess(left, "DescAppend"), pickAccess(right, "DescAppend"))
+      : !left && !right && a.owner.entry === b.owner.entry;
+    if (shared) b.before.set(a, "description order");
+  }
+  dependency(a,b,explicit);
+  dependency(b,a,explicit);
+}
+
+function stepDescription(effect: Effect) {
+  const path = [...effect.parents, effect.action];
+  return effect.parents.flatMap((block,i) => block.kind === "ordered"
+    ? ["sequence step " + (block.effects.indexOf(path[i+1]!) + 1)] : []).join(", ");
+}
+
+// Adjacent effects in one script share a priority. Across separately
+// emitted entries a dependency needs a strictly later priority.
+export function resolve(analysis: Analysis, actor = false) {
+  if (analysis.invalidBounds.size) throw Error(analysis.id + ": " + [...analysis.invalidBounds].join("\n"));
+  const effects = [...analysis.effects.values()];
+  for (let i = 0; i < effects.length; i++)
+    for (let j = 0; j < i; j++) precedences(effects[j]!, effects[i]!);
+
+  const visiting = new Set<Effect>();
+  const position = new Map<Action, number>();
+  const slots = new Map<string, Slot>();
+  function visit(effect: Effect) {
+    if (position.has(effect.action)) return;
+    const context = [analysis.id, stepDescription(effect), describeEffect(effect)].filter(Boolean).join(" — ");
+    if (visiting.has(effect)) throw Error(context + ": circular dependency");
+    visiting.add(effect);
+    let ready = effect.inputs.ready;
+    for (const [prior, reason] of effect.before) {
+      visit(prior);
+      ready = latest(ready, { step: prior.scheduled!, source: reason });
+    }
+    const step = schedule(base(effect.action, actor), ready, context);
+    effect.scheduled = step;
+    effect.reason = ready?.source ?? "target timing";
+    const nominal = timing[scriptStep(step)];
+    const [phase, priority] = nominal;
+    let actual = priority;
+    for (const prior of effect.before.keys()) {
+      const [p, n] = prior.slot!;
+      if (p !== phase) continue;
+      const separate = prior.owner.entry !== effect.owner.entry || (effect.owner.profile && !prior.owner.profile);
+      actual = Math.max(actual, n + (separate ? 1 : 0));
+    }
+    const key = phase + "/" + actual;
+    if (!slots.has(key)) slots.set(key, actual === priority ? nominal : [phase,actual]);
+    effect.slot = slots.get(key)!;
+    visiting.delete(effect);
+    position.set(effect.action, position.size);
+  }
+  effects.forEach(visit);
+  const stages = new Map<Action, Set<Slot>>();
+  for (const effect of effects) {
+    for (const block of effect.parents) {
+      if (block.kind !== "when" && block.kind !== "each") continue;
+      const slots = stages.get(block) ?? new Set<Slot>();
+      slots.add(effect.slot!);
+      stages.set(block, slots);
+    }
+  }
+  for (const [block, slots] of stages) {
+    if (slots.size > 1 && containsSequence(block) && !analysis.stable(block))
+      throw Error(analysis.id + ": a changing " + (block.kind === "each" ? "filter" : "condition") +
+        " cannot be tested once across " + [...slots].map(slot => slot.join(" ")).join(" and "));
+  }
+
+  // Retain block structure (including pick bindings) when moving a final
+  // read or limit past a sibling. Only stable guards can be split.
+  return (roots: readonly Action[]) => {
+    const selected = new Set(roots);
+    const leaves = effects.filter(e => selected.has(e.parents[0] ?? e.action));
+    leaves.sort((a,b) => position.get(a.action)! - position.get(b.action)!);
+    function rebuild(items: Effect[], depth: number): Action[] {
+      const result: Action[] = [];
+      const seen = new Set<Action>();
+      for (let i = 0; i < items.length;) {
+        const item = items[i]!;
+        const block = item.parents[depth];
+        if (!block || !("effects" in block)) {
+          result.push(item.action);
+          i++;
+          continue;
+        }
+        if (seen.has(block) && !analysis.stable(block))
+          throw Error(analysis.id + ": cannot split a changing condition or filter");
+        seen.add(block);
+        let end = i + 1;
+        while (end < items.length && items[end]!.parents[depth] === block) end++;
+        const actions = rebuild(items.slice(i,end), depth + 1);
+        result.push({ ...block, effects: actions });
+        i = end;
+      }
+      return result;
+    }
+    return rebuild(leaves, 0);
+  };
+}
+
+function containsSequence(action: Action): boolean {
+  return action.kind === "ordered" || ("effects" in action && action.effects.some(containsSequence));
+}

@@ -86,7 +86,7 @@ export function overlaps(a: Access, b: Access) {
     (!a.tag || !b.tag || a.tag === b.tag);
 }
 
-function pickAccess(target: PickRef, name: string): Access {
+export function pickAccess(target: PickRef, name: string): Access {
   const type = "from" in target ? target.from.type : target.type;
   const owner = "from" in target ? target.from.minion?.id ?? target.from.gizmo?.entity : undefined;
   return { group: (owner ? owner + "/" : "") + type + "." + name, ...(target.kind === "fixed" && { id: target.id }) };
@@ -120,84 +120,21 @@ export function writeTarget(action: Action): Access | undefined {
   }
 }
 
-// Store each access under its own key and a summary for all keys.
-// A specific lookup also considers wildcard accesses. A wildcard
-// lookup needs only the summary. Apply this to both pick IDs and tags.
-function lookup(key?: string) {
-  return key === undefined ? ["?"] : [key, "*"];
-}
-function store(key?: string) {
-  return [key ?? "*", "?"];
-}
-
-class Accesses {
-  private readonly previous = new Map<string, Read>();
-
-  merge(branch: Accesses) {
-    for (const [key, input] of branch.previous)
-      this.previous.set(key, latest(this.previous.get(key), input));
-  }
-
-  prior({ group, id, tag }: Access) {
-    let result: Read;
-    for (const pick of lookup(id)) for (const name of lookup(tag))
-      result = latest(result, this.previous.get(group + "." + pick + "." + name));
-    return result;
-  }
-
-  record({ group, id, tag }: Access, step: Step, kind: "read" | "write") {
-    const source = "earlier " + kind + " of " + group + (tag ? "." + tag : "");
-    const input = { step, source };
-    for (const pick of store(id)) for (const name of store(tag)) {
-      const key = group + "." + pick + "." + name;
-      this.previous.set(key, latest(this.previous.get(key), input));
-    }
-  }
-}
-
 export type Inputs = { ready: Read; fields: readonly Access[] };
 
-export function inputsOf(action: Action, guard: Inputs = { ready: undefined, fields: [] },
-  prior?: (access: Access) => Read): Inputs {
+export function inputsOf(action: Action, guard: Inputs = { ready: undefined, fields: [] }): Inputs {
   const value = "amount" in action ? action.amount : "label" in action ? action.label :
     action.kind === "when" ? action.test : "tag" in action ? action.tag : undefined;
   const fields = [...guard.fields];
   const observe = (access: Access) => {
     fields.push(access);
-    return prior?.(access);
+    return undefined;
   };
   let ready = guard.ready;
   if (value !== undefined) ready = latest(ready, reads(value, observe));
   if (action.kind === "each") {
     for (const filter of action.item.from.filters ?? [])
-      ready = latest(ready, observe(tagAccess(action.item, filter.group, filter.tag)));
+      observe(tagAccess(action.item, filter.group, filter.tag));
   }
   return { ready, fields };
-}
-
-export class FieldOrder {
-  reason: string | undefined;
-  private readonly reads = new Accesses();
-  private readonly writes = new Accesses();
-
-  merge(branch: FieldOrder) {
-    this.reads.merge(branch.reads);
-    this.writes.merge(branch.writes);
-  }
-
-  inputs(action: Action, guard?: Inputs): Inputs {
-    return inputsOf(action, guard, access => this.writes.prior(access));
-  }
-
-  schedule(action: Action, step: Step, input: Inputs, id: string): Step {
-    const target = writeTarget(action);
-    // Only a write must wait for prior reads. Independent readers can run early.
-    const prior = target && latest(this.writes.prior(target), this.reads.prior(target));
-    const dependency = latest(input.ready, prior);
-    const result = schedule(step, dependency, id);
-    this.reason = dependency?.source;
-    for (const field of input.fields) this.reads.record(field, result, "read");
-    if (target) this.writes.record(target, result, "write");
-    return result;
-  }
 }

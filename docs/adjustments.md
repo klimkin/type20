@@ -272,33 +272,30 @@ For example, `add(checks.attack, abilityModifier("CHA"))` can wait for Charisma.
 An effect that changes Strength using the final Charisma modifier would have to
 run after scores are calculated and before the same calculation. Type20 rejects
 that combination and identifies the record, input and conflicting stages.
-Apply bonuses to an ability before using its score or modifier in the same
-rule. Hero Lab exposes the final value, so a later change would also affect
-the earlier calculation.
+An ordinary effect that reads a score or modifier sees the finalized value
+even when the rule declares an enhancement later.
 
 Natural armor can use an ability modifier because Hero Lab finishes ability
 scores before it collects armor. Skill ranks become available too late for
 natural armor, so Type20 rejects that combination.
 
-Within a rule, a change to a field waits for earlier reads and writes of that
-field. For example, if Will uses the Stealth bonus plus Charisma, a later +1
-to Stealth leaves Will unchanged. A selection or loop may affect any matching
-pick, so the compiler also waits for potentially overlapping changes. Separate
-records have independent schedules.
+Use `sequenceOf` when one effect must see another effect's result.
+For example, `sequenceOf(add(stealth, 1), add(checks.will, stealth))` uses
+the increased Stealth bonus. Reversing the steps uses the earlier bonus.
 
-The same ordering applies to tags. If you give a weapon Keen and then
+The same sequencing applies to tags. If you give a weapon Keen and then
 test for Keen, the test sees the new tag. This also applies to filters
 in `forEach(where(...))`. For example, suppose a rule grants a Charisma
 bonus to attacks with slashing weapons, then makes a weapon slashing.
 The check must wait for Charisma, but the damage type must change earlier.
 Type20 rejects the rule because the check would see the new damage type.
 
-Put notes last in a rule so Hero Lab can apply all changes to the fields
-they read before it evaluates the notes.
+Notes read the final available field value even inside a sequence.
+Descriptions appended to one destination retain their written order.
 
 `capAt` and `floorAt` bound only the field you pass in. For example,
-`capAt(skillBonus(skill), 5)` caps the additive bonus at that point in the
-rule. Hero Lab stores typed bonuses such as morale separately. They can still
+`capAt(skillBonus(skill), 5)` caps the additive bonus after additions unless
+you order those operations explicitly. Hero Lab stores typed bonuses such as morale separately. They can still
 raise the final check above 5.
 
 These checks apply to DSL actions. Authors of explicit `program.on` blocks

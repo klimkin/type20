@@ -1,0 +1,27 @@
+import * as fc from "fast-check";
+import assert from "node:assert/strict";
+import { compile } from "type20/herolab";
+import { add, adjustment, appendDescription, capAt, checks, floorAt, signed } from "type20/pf1";
+import { adjustments } from "../test/simulation/adjustments";
+import { hero } from "../test/simulation/expressions";
+import { property } from "./property";
+
+const target = checks.will;
+const declarations = [
+  capAt(target, 6), add(target, 3), floorAt(target, -2), add(target, 1),
+  appendDescription(signed(target)), capAt(target, checks.reflex), floorAt(target, checks.fortitude),
+];
+const n = fc.integer({min:-12, max:12});
+const permutation = fc.shuffledSubarray(declarations, {minLength: declarations.length});
+
+property("additions, calculated bounds and final notes are independent of placement",
+  fc.tuple(n, n, n, permutation), ([base, floor, cap, effects]) => {
+    const h = hero();
+    h.sheet = { svWill:base, svRef:cap, svFort:floor };
+    const xml = compile(adjustment({ id:"pBounds", name:"Bounds", effects }));
+    const fields = { pIsOn:1, DescAppend:"" };
+    adjustments(xml)("pBounds",fields,{hero:h});
+    const expected = Math.min(6,cap,Math.max(-2,floor,base+4));
+    assert.equal(h.sheet.svWill, expected);
+    assert.equal(fields.DescAppend, "{br}" + (expected >= 0 ? "+" : "") + expected);
+  });

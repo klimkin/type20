@@ -11,6 +11,8 @@ export type Effect = {
   target: Access | undefined;
   scheduled?: Step;
   reason?: string;
+  slot?: [string, number];
+  before: Map<Effect, string>;
 };
 
 const names: Record<string, string> = {
@@ -94,7 +96,7 @@ function readConflict(reader: Effect, writer: Effect) {
 
 // Only siblings of the same sequence have an explicit order. Effects
 // within one of its steps (such as a when block) still need checking.
-function ordered(a: Effect, b: Effect) {
+export function ordered(a: Effect, b: Effect) {
   let common: Action | undefined;
   for (const [i, parent] of a.parents.entries()) {
     if (parent !== b.parents[i]) break;
@@ -120,6 +122,7 @@ function writeConflict(a: Action, b: Action) {
 export class Analysis {
   readonly effects = new Map<Action, Effect>();
   readonly conflicts = new Set<string>();
+  readonly invalidBounds = new Set<string>();
   readonly details: string[] = [];
 
   constructor(readonly id: string) {}
@@ -140,20 +143,25 @@ export class Analysis {
     return actions.map(original => {
       const inputs = inputsOf(original, guard);
       if ("effects" in original) {
+        if (!original.effects.length) throw Error("Empty effect block");
         const block = { ...original, effects: [] as Action[] };
         block.effects = this.collect(original.effects, owner, [...parents, block], inputs);
         return block;
       }
       const action = { ...original };
       const target = action.kind === "title" ? { group: "title.name", id: owner.entry } : writeTarget(action);
-      const effect: Effect = { action, owner, parents, inputs, guard, target };
+      const effect: Effect = { action, owner, parents, inputs, guard, target, before: new Map() };
       if ("stat" in action && action.stat.step === "attributeBonus" && action.kind !== "add")
         this.conflicts.add(describeEffect(effect) + ". Ability scores only accept additions.");
       for (const prior of this.effects.values()) {
         if (!concurrent(prior, effect) || ordered(prior, effect)) continue;
         const reason = readConflict(prior, effect) ?? readConflict(effect, prior) ??
           (target && prior.target && overlaps(target, prior.target) ? writeConflict(prior.action, action) : undefined);
-        if (reason) this.conflicts.add(describeEffect(prior) + " / " + describeEffect(effect) + " — " + reason);
+        if (reason) {
+          const message = describeEffect(prior) + " / " + describeEffect(effect) + " — " + reason;
+          if (limit(prior.action) && limit(action) && reason.startsWith("fixed floor")) this.invalidBounds.add(message);
+          this.conflicts.add(message);
+        }
       }
       this.effects.set(action, effect);
       return action;

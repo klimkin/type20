@@ -65,10 +65,10 @@ test("a resource read and an active change use the same report", () => {
 
 test("emission records actual timing for each occurrence of a repeated action", () => {
   const addOne = add(skill, 1);
-  const rule = adjustment({ ...base, effects: [addOne, raise, addOne] });
+  const rule = adjustment({ ...base, effects: [addOne, when(below(checks.attack, abilityModifier("CHA")), addOne)] });
   let times: unknown;
   adjustmentEntries(rule, new Set(), new Map(), analysis => {
     times = [...analysis.effects.values()].map(e => e.scheduled);
   });
-  expect(times).toEqual(["checks", "scoresReady", "scoresReady"]);
+  expect(times).toEqual(["checks", "scoresReady"]);
 });
