@@ -57,6 +57,7 @@ export const checks = {
   ...d20Checks,
   anyD20: checkGroup("D","Any d20",...Object.values(d20Checks)),
   saves: check("saves", "Saves", "svAll", "save"),
+  knowledge: check("knowledge", "Knowledge skills", "AllKnow", "skills"),
   concentration: { kind: "concentration" },
   overcomeSpellResistance: { kind: "overcomeSpellResistance" },
   abilities: { kind: "abilities" },

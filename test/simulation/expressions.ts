@@ -79,7 +79,7 @@ export function location(token: string): [Slot, string] {
     const [,child,key] = match;
     return [f => key === "Penalty" ? f.hero.penalties : f.hero.sheet, child!];
   }
-  if ((match = /^(?:herofield\[(\w+)\]\.value|#(?:skillbonus|value)\[(\w+)\])$/.exec(token)))
+  if ((match = /^(?:herofield\[(\w+)\]\.value|#value\[(\w+)\])$/.exec(token)))
     return [f => f.hero.sheet, (match[1] ?? match[2])!];
   if (/^[a-z]\w*$/i.test(token)) return [f => f.locals, token];
   throw Error("Unknown target " + token);

@@ -44,6 +44,8 @@ test("conditional grants share the parent toggle and bind activation inputs loca
   expect(xml).toContain('field="actUserMax" value="8"');
   expect(xml).toContain("root.field[pSource].text");
   expect(xml).toContain("hero.child[Attack].field[Bonus].value += field[actUser].value");
+  expect(xml).toContain("hero.child[skBluff].field[Bonus].value += field[actUser].value");
+  expect(xml).toContain("hero.child[skSenseMot].field[Bonus].value += field[actUser].value");
   expect(xml).toContain('phase="PreAttr"');
   const shared = compile([duel, { ...duel, id: "pOther" }]);
   expect(shared.match(/<thing id="aDuel"/g)).toHaveLength(1);
@@ -102,6 +104,12 @@ test("a reminder can disappear while the matching ability is active", () => {
   const xml = compile(adjustment({ id: "pHint", name: "Hint",
     effects: [when(hasRecord(records.powerAttack), when(switchedOff(records.powerAttack), title("Power Attack is off")))] }));
   expect(xml).toContain("if (hero.childlives[fPowerAtt] <> 0) then\n  if ((hero.child[fPowerAtt].field[abilActive].value + hero.child[fPowerAtt].field[abilAct2].value) = 0) then");
+});
+
+test("all Knowledge skills have one bonus target independent of the skill filter", () => {
+  const xml = compile(adjustment({ id: "pLore", name: "Lore", effects: [add(checks.knowledge, 3)] }));
+  expect(xml).toContain("hero.child[AllKnow].field[Bonus].value += 3");
+  expect(xml).not.toContain("foreach");
 });
 
 test("collection filters constrain both menus and iteration, and cannot escape scope", () => {

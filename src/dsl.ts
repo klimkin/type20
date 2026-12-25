@@ -121,7 +121,3 @@ export function toggleAdjustment({ id, name }: { id: string; name: string }) {
 
 export type ToggleDefinition = ReturnType<typeof toggleAdjustment> & { readonly trace?: boolean };
 export type Definition = RowDefinition | ToggleDefinition | import("./adjustment").Adjustment;
-export * from "./adjustment";
-export * as program from "./program";
-export type { TrackerView, TrackerEditor } from "./patterns/pool-form";
-export { standardTracker } from "./patterns/pool-form";

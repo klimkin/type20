@@ -172,6 +172,10 @@ record can also be granted directly, for example `grant(records.scent)`.
 Use `grant(record(components.weapons, "wLongspear"))` for a native weapon.
 The record type lets the compiler [schedule the grant before weapon initialization](property-testing.md#live-calibration).
 
+Use `add(skillBonus(pickOf(records.bluff)), 2)` for a single skill and
+`add(checks.knowledge, 2)` for all Knowledge skills. Use the `knowledge`
+filter in `where(hero.skills, knowledge)` to select individual skills.
+
 ## Grant an ability or a resource
 
 ```ts

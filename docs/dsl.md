@@ -249,7 +249,8 @@ pool slot. They execute on the ability. Use `program.root` for its parent.
 `onReset` runs on the parent after a successful reroll. Loading, pausing and
 resuming do not spend a use.
 
-For other records and editors, import `program` from `type20/core` or `type20/pf1`.
+Import rule builders and effects such as `add` from `type20/pf1`.
+Low-level programs and tracker editors live in `type20/core`.
 
 | Need | Use |
 | --- | --- |
@@ -327,7 +328,8 @@ actions instead of changing a numeric field.
 ### Use a native component
 
 ```ts
-import { components, effectTarget, program as p } from "type20/pf1";
+import { program as p } from "type20/core";
+import { components, effectTarget } from "type20/pf1";
 
 const armor = effectTarget("W", "Armor", (modifier, stacks) => [
   p.forEachPick(components.armor, [

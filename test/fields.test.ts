@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { adjustment, program as p } from "type20/pf1";
+import { program as p } from "type20/core";
+import { adjustment } from "type20/pf1";
 import { input } from "../src/compiler/form";
 import { compileProcedure } from "../src/compiler/program";
 

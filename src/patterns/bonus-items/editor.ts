@@ -1,5 +1,6 @@
+import { program as p } from "type20/core";
 import {
-  abilityId, type AbilityScore, program as p, purchaseEditor, purchaseSlot, selectionList, uniqueSelections,
+  abilityId, type AbilityScore, purchaseEditor, purchaseSlot, selectionList, uniqueSelections,
   type PurchaseForm, type SelectionList,
 } from "type20/pf1";
 import { ordinal } from "./slots";

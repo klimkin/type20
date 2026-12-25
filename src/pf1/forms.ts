@@ -1,8 +1,8 @@
 import {
   add, equal, floorDivide, forEach, gizmo, inGizmo, join, minus, procedure, record, set, signed, special, times, when, where,
-  sequenceOf, type Action, type Feature, type PolyForm, type Profile, type Stat,
+  pickOf, sequenceOf, type Action, type Feature, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
-import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
+import { hero, ignoreArmorSpeed, senses, shields, skillBonus } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
 import { formAttacks, grantNaturalAttack } from "./natural-attacks";
 import { energy, energyResistance, rangedSenses } from "./senses";
@@ -130,7 +130,7 @@ export function polymorph(): Action[] {
     forEach(where(hero.armor, { type: "armor", group: "thingid", tag: "mNatural", exclude: true }),
       target => [add({ kind: "stat", target, field: "gSizeMod", step: "equipment" },
         minus({ kind: "heroField", id: "tSize" }, { kind: "stat", target, field: "gSize", step: "equipment" }))]),
-    { kind: "skillBonus", id: "skDisguise", amount: 10 },
+    add(skillBonus(pickOf(records.disguise)), 10),
   ];
 }
 

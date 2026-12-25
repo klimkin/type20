@@ -6,7 +6,7 @@ import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
 import { identifier,integer } from "./validation";
-import { abilityValue,skillBonusField,note,modify } from "./macros";
+import { abilityValue,note,modify } from "./macros";
 import type {
   Action, Adjustment, Amount, Collection, Control, DefinitionChoice, Feature, Filter, Grant, Label,
   Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
@@ -356,7 +356,6 @@ export class Context {
       }
       case "heroValue": return emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
       case "abilityValue": return emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
-      case "skillBonus": return emit("checks",e.increase(skillBonusField(identifier(action.id)),this.number(action.amount)));
       case "bonus": return emit(action.step,modify(action.penalty ? "penalty" : "bonus",identifier(action.field),this.pick(action.target),this.number(action.amount),true));
       default: {
         const dest = this.stat(action.stat),v = this.number(action.amount);

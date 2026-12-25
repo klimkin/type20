@@ -3,7 +3,7 @@ import {
   type Action, type Addition, type Against, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
-import { components, records } from "./components";
+import { components } from "./components";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
 export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
@@ -85,13 +85,6 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
   }
   if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
   return { kind: "bonus", bonusType: type, target, field: bonusFields[type], step, amount };
-}
-
-const skills = {
-  bluff: "skBluff", knowledge: "AllKnow", perception: records.perception.id, senseMotive: "skSenseMot", survival: records.survival.id,
-};
-export function boostSkills(amount: Amount, ...targets: (keyof typeof skills)[]): Action[] {
-  return targets.map(key => ({ kind: "skillBonus", id: skills[key], amount }));
 }
 
 export const categories = {

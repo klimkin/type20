@@ -9,7 +9,6 @@ function base(action: Action, actor: boolean): Step {
   if ("stat" in action) return action.stat.step;
   if ("step" in action) return action.step;
   switch (action.kind) {
-    case "skillBonus": return "checks";
     case "appendDescription": return actor ? "actorSummary" : "checks";
     case "damageNote": case "situational": return action.kind;
     case "title": case "annotate": return "presentation";

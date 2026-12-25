@@ -18,7 +18,8 @@ export type Effect = {
 const names: Record<string, string> = {
   aSTR: "Strength", aDEX: "Dexterity", aCON: "Constitution", aINT: "Intelligence",
   aWIS: "Wisdom", aCHA: "Charisma", svWill: "Will", svRef: "Reflex", svFort: "Fortitude",
-  skStealth: "Stealth", skPercep: "Perception", pstFlankin: "Flanking",
+  skStealth: "Stealth", skPercep: "Perception", pstFlankin: "Flanking", AllKnow: "Knowledge skills",
+  skBluff: "Bluff", skSenseMot: "Sense Motive", skDisguise: "Disguise", skHandleAn: "Handle Animal",
 };
 export function describeAccess({ group, id, tag }: Access) {
   if (group.startsWith("attribute.")) return names[group.slice(10)] ?? group;
@@ -49,7 +50,7 @@ export function describeEffect({action, target, owner}: Effect) {
   const amount = "amount" in action ? describeAmount(action.amount) : "";
   let text: string;
   switch (action.kind) {
-    case "add": case "bonus": case "abilityValue": case "skillBonus": text = "adds " + amount + " to " + field; break;
+    case "add": case "bonus": case "abilityValue": text = "adds " + amount + " to " + field; break;
     case "set": case "heroValue": text = "sets " + field + " to " + amount; break;
     case "multiply": text = "multiplies " + field + " by " + amount; break;
     case "capAt": case "floorAt": text = action.kind + "(" + field + ", " + amount + ")"; break;

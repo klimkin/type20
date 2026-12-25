@@ -45,6 +45,7 @@ test("polymorph sizes ordinary armor from the selected creature form", () => {
       hero: h, chosen: { fields: { id, name: id }, tags: ["Custom.pShift", "Custom." + id] },
     });
     expect(h.sheet.tSize).toBe(size);
+    expect(h.sheet.skDisguise).toBe(10);
     expect(h.armor.map(item => item.fields.gSizeMod)).toEqual([size + 1, 0]);
   }
 });

@@ -1,4 +1,5 @@
-import { occupies, program as p, type BodySlot } from "type20/pf1";
+import { program as p } from "type20/core";
+import { occupies, type BodySlot } from "type20/pf1";
 
 export type Affinities = {
   preferred: Record<string, readonly BodySlot[]>;

@@ -1,4 +1,5 @@
-import { adjustment, components, inheritTags, program as p, record } from "type20/pf1";
+import { program as p } from "type20/core";
+import { adjustment, components, inheritTags, record } from "type20/pf1";
 
 const leopard = record(components.races,"rmLeopard");
 

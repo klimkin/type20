@@ -115,7 +115,7 @@ A Crown card affects attacks, all three saves, skills and initiative. Apply it m
 
 | Import | Purpose |
 | --- | --- |
-| `type20/core` | Symbolic selectors, modifiers, lifetimes and row definitions |
+| `type20/core` | Low-level programs, symbolic selectors, modifiers and tracker editors |
 | `type20/pf1` | Pathfinder checks, alignments and modifier types |
 | `type20/bonus-items` | Custom magic item preset and square pricing formula |
 | `type20/herolab` | Compile rules, author native data and structure documents, or combine rules with data |

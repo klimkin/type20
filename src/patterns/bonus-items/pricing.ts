@@ -1,4 +1,4 @@
-import { program as p } from "type20/pf1";
+import { program as p } from "type20/core";
 import type { slotCheck } from "./slots";
 
 export type ItemPricing = {

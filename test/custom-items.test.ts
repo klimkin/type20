@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile, companion } from "type20/herolab";
+import { program as p } from "type20/core";
 import {
-  bindItemSlot, catalog, customMagicItem, grantSkillRanks, hitDice, occupies, program as p, purchaseEditor,
+  bindItemSlot, catalog, customMagicItem, grantSkillRanks, hitDice, occupies, purchaseEditor,
   purchaseSlot, selectionList, senses, sharedProcedure, tag, uniqueSelections, whileEquipped,
   type CatalogRecord, type Identity,
 } from "type20/pf1";

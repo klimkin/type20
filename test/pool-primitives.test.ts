@@ -1,7 +1,7 @@
 import wild from "../examples/wild-watch";
 import { expect, test } from "bun:test";
-import { adjustment, effectTarget, program as p, spellAdjustment } from "type20/core";
-import { checks, components, effectPools, draw, drawRaces, morale, where } from "type20/pf1";
+import { program as p } from "type20/core";
+import { adjustment, checks, components, effectPools, effectTarget, draw, drawRaces, morale, spellAdjustment, where } from "type20/pf1";
 import { compile } from "type20/herolab";
 import reading from "../rules/harrowing";
 

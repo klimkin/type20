@@ -1,5 +1,6 @@
+import { program as p } from "type20/core";
 import {
-  abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, program as p, selectionList, sharedProcedure, whileEquipped,
+  abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, selectionList, sharedProcedure, whileEquipped,
   type CatalogRecord, type Identity, type ItemAppearance,
 } from "type20/pf1";
 import { bonusEditor, type BonusEditor } from "./editor";

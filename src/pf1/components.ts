@@ -19,7 +19,10 @@ export const components = {
 export const records = {
   powerAttack: record(components.feats, "fPowerAtt"),
   rapidShot: record(components.feats, "fRapidShot"),
+  bluff: record(components.skills, "skBluff"),
+  disguise: record(components.skills, "skDisguise"),
   perception: record(components.skills, "skPercep"),
+  senseMotive: record(components.skills, "skSenseMot"),
   stealth: record(components.skills, "skStealth"),
   survival: record(components.skills, "skSurvival"),
   lowLight: record(components.racialAbilities, "raLowLight"),

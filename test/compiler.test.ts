@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { compile } from "type20/herolab";
+import * as core from "type20/core";
+import * as pf1 from "type20/pf1";
 import { lower } from "../src/patterns/plan";
 import { drawOnce, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
 import training from "../examples/training";
@@ -46,8 +48,15 @@ test("the Pathfinder primitives do not import the bonus item pattern", () => {
   }
 });
 
+test("core and Pathfinder provide distinct authoring tools", () => {
+  assert.deepEqual(Object.keys(core).filter(key => Object.hasOwn(pf1,key)), []);
+  assert.equal(typeof pf1.add, "function");
+  assert.equal(typeof core.program.on, "function");
+});
+
 test("the compiler and generic DSL stay independent of game data and rules", () => {
   const files = [
+    "src/core.ts",
     "src/dsl.ts",
     "src/cli.ts",
     ...["src/patterns","src/compiler"].flatMap(dir =>
@@ -59,7 +68,7 @@ test("the compiler and generic DSL stay independent of game data and rules", () 
     assert.doesNotMatch(source, /alignment|bonluck|AdjSpell|AdjConfer|PolyAllow|pIsOn|pDuration|BaseRace/i, file);
     if (file.startsWith("src/patterns/bonus-items/")) {
       for (const [,path] of source.matchAll(/\b(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)["']([^"']+)["']/g))
-        assert.match(path!, /^(?:type20\/pf1|\.\/[\w-]+)$/, file);
+        assert.match(path!, /^(?:type20\/(?:core|pf1)|\.\/[\w-]+)$/, file);
     } else {
       assert.doesNotMatch(source, /pf1\/|\/pf1["']/i, file);
     }

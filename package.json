@@ -27,7 +27,7 @@
     "url": "git+https://github.com/klimkin/type20.git"
   },
   "exports": {
-    "./core": "./src/dsl.ts",
+    "./core": "./src/core.ts",
     "./pf1": "./src/pf1/index.ts",
     "./bonus-items": "./src/patterns/bonus-items/index.ts",
     "./herolab": "./src/herolab.ts"

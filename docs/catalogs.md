@@ -75,10 +75,11 @@ A catalog groups definitions with different component sets in one file. An item 
 
 ## Catalog programs
 
-Import `program` from `type20/pf1` or `type20/core`. A program describes what Hero Lab should do during an evaluation. TypeScript builds it once. Hero Lab reads the current values every time the character changes.
+Import `program` from `type20/core`. A program describes what Hero Lab should do during an evaluation. TypeScript builds it once. Hero Lab reads the current values every time the character changes.
 
 ```ts
-import { adjustment, catalog, feat, program as p } from "type20/pf1";
+import { program as p } from "type20/core";
+import { adjustment, catalog, feat } from "type20/pf1";
 
 const amount = p.select(p.atLeast(p.totalLevels, 8), 2, 1);
 const ward = p.modify("bonus", "BonResist", p.child("svFort"), amount);
@@ -187,11 +188,12 @@ the indicated ability check. Repeated targets produce one effect per check.
 ### Custom magic items
 
 The [bonus item pattern](../src/patterns/bonus-items/index.ts) uses the public
-`type20/pf1` API. Use the same primitives to build a different type of item.
+`type20/pf1` and `type20/core` APIs. Use the same primitives to build a different type of item.
 For example, these selections drive the editor and validation for a skill amulet.
 
 ```ts
-import { program as p, purchaseEditor, purchaseSlot, selectionList, uniqueSelections } from "type20/pf1";
+import { program as p } from "type20/core";
+import { purchaseEditor, purchaseSlot, selectionList, uniqueSelections } from "type20/pf1";
 
 const skills = selectionList({ target: "skill", count: 2, initialPick: "skSwim" });
 const editor = purchaseEditor({
@@ -225,7 +227,7 @@ procedures still require distinct IDs.
 ### Custom item editors
 
 Import `bonusItems` and `squarePrice` from `type20/bonus-items`. The pattern
-depends on `type20/pf1`, which exports the underlying item primitives.
+uses item primitives from `type20/pf1` and `program` from `type20/core`.
 
 `bonusItems` groups editors that share slot names, weights, ring handling and warning text. Each editor specifies its target, bonus choices or range, pricing, caster level, naming and preferred slots. Using the same check procedure ID with the same slot policy shares the procedure. Conflicting policies fail the build.
 

@@ -120,7 +120,6 @@ export function writeTarget(action: Action): Access | undefined {
   switch (action.kind) {
     case "heroValue": return { group: "hero." + action.id };
     case "abilityValue": return { group: "ability.abValue", id: action.id };
-    case "skillBonus": return pickAccess({ kind: "fixed", type: "skill", id: action.id }, "Bonus");
     case "mark": case "unmark": return tagAccess(action.target, action.group, action.tag);
   }
 }

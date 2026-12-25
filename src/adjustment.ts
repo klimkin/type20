@@ -199,7 +199,6 @@ export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "proficiency"; weapons: Collection<"weapon"> }>
   | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; component?: string; effects: readonly Action[] }>
   | Readonly<{ kind: "title"; label: Label }>
-  | Readonly<{ kind: "skillBonus"; id: string; amount: Amount }>
   | Readonly<{ kind: "heroValue" | "abilityValue"; id: string; amount: Amount; step: Step }>
   | Readonly<{ kind: "annotate" | "damageNote" | "situational"; target: PickRef; label: Label }>
   | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>

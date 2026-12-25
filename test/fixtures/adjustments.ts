@@ -1,5 +1,6 @@
 import {
-  abilityDC, activation, add, adjustment, checks, boostSkills, choose, counter, damageBonus, hero, join, signed, text, title, weaponBonus,
+  abilityDC, activation, add, adjustment, checks, choose, counter, damageBonus, hero, join, pickOf,
+  records, signed, skillBonus, text, title, weaponBonus,
 } from "type20/pf1";
 
 const rival = text("Rival");
@@ -9,7 +10,9 @@ export const duel = adjustment({
   grants: [activation({
     id: "aDuel", name: "Duel", amount: bonus,
     effects: [
-      add(checks.attack, bonus), add(damageBonus, bonus), ...boostSkills(bonus, "bluff", "senseMotive"),
+      add(checks.attack, bonus), add(damageBonus, bonus),
+      add(skillBonus(pickOf(records.bluff)), bonus),
+      add(skillBonus(pickOf(records.senseMotive)), bonus),
       title(join("Against ", rival, " ", signed(bonus))),
     ],
   })],

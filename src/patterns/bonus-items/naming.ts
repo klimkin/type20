@@ -1,5 +1,6 @@
 import type { RankFields } from "./editor";
-import { abilityId, type AbilityScore, program as p } from "type20/pf1";
+import { program as p } from "type20/core";
+import { abilityId, type AbilityScore } from "type20/pf1";
 
 export type GroupNames = {
   adjectives: Partial<Record<AbilityScore,string>>;
