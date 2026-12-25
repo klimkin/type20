@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, adjustment, against, checks, catalog, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
+  abilityModifier, add, adjustment, against, checks, catalog, classes, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
   scaling, sourceClassLevel, weaponProperty,
 } from "type20/pf1";
 
@@ -38,7 +38,7 @@ test("situational class bonuses use the granting class level without changing a 
 });
 
 test("a class option appears in the menus of its classes", () => {
-  const xml = generate(classAbility({ id: "cEye", name: "Keen Eye", optionFor: ["cHelpRog", "cHelpInv"],
+  const xml = generate(classAbility({ id: "cEye", name: "Keen Eye", optionFor: [classes.rogue, classes.investigator],
     effects: [add(checks.attack, sourceClassLevel)] }));
   expect(xml).toContain('compset="CustomSpec"');
   expect(xml).toContain('group="SpecSource" tag="cHelpRog"');

@@ -1,6 +1,6 @@
-import { deity, domains, prose, weapons } from "type20/pf1";
+import { deity, domains, prose, userSource, weapons } from "type20/pf1";
 
-const sources = [{ source: "T20Bell", parent: "UserParent", name: "Bellwater" }];
+const sources = [userSource("T20Bell", "Bellwater")];
 
 export const deities = [
   deity({

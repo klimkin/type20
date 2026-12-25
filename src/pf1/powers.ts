@@ -2,7 +2,7 @@ import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { reads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
-import { tag, type CatalogRecord, type Identity } from "../compiler/records";
+import { tag, type CatalogRecord, type Identity, type NamedRef } from "../compiler/records";
 import {
   defenses, type Defenses, type Familiar, improvedFamiliar,
 } from "./traits";
@@ -31,15 +31,23 @@ export function inheritedTemplate(spec: Identity & {
   };
 }
 
+type StanceCategory = {
+  id: string; name: string; requiresState: string; exclusiveGroup: string;
+};
+
+export const ragePower: StanceCategory = {
+  id: "BbnRagePow", name: "Barbarian Rage Power", requiresState: "Raging", exclusiveGroup: "RageStance",
+};
+
 export function stance(spec: Identity & {
-  classId: string; className: string; category: string; categoryName: string; requiresState: string;
-  exclusiveGroup: string; conflict: string; duration: Amount; activation: string;
+  class: NamedRef<"class">; category: StanceCategory;
+  conflict: string; duration: Amount; activation: string;
   display: readonly [string,string];
   bonus: StanceBonus;
 }): CatalogRecord {
   schedule("abilityValue", reads(spec.duration), ruleLabel(spec.id, spec.name));
   const analysis = new Analysis(spec.id, spec.name);
-  analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.requiresState + " and activation");
+  analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.category.requiresState + " and activation");
   const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
   analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(stanceAmount(spec.bonus)));
   return {
@@ -48,22 +56,25 @@ export function stance(spec: Identity & {
       ...["LvNameApp","SbNameApp"].flatMap(group => [
         tag(group,"AppValue",'Append "field[abValue].value"'), tag(group,"SignAppVal","Sign appended value"),
       ]),
-      tag("LvNamePar","IncDurati","Include Duration text"), tag("SpecSource",spec.classId,spec.className),
-      tag("abAction","Move","Move","mv"), tag("abCategory",spec.category,spec.categoryName),
+      tag("LvNamePar","IncDurati","Include Duration text"), tag("SpecSource",spec.class.id,spec.class.name),
+      tag("abAction","Move","Move","mv"), tag("abCategory",spec.category.id,spec.category.name),
       tag("abDuration","Round","Round","rd"), tag("abRange","Personal","Personal","pers"),
       tag("User","Activation"), tag("AbilType","Extra","Extraordinary Ability","Ex"),
     ],
-    programs: stancePrograms({ ...spec, duration: new Context([],spec.id).number(spec.duration) }),
+    programs: stancePrograms({
+      ...spec, requiresState: spec.category.requiresState, exclusiveGroup: spec.category.exclusiveGroup,
+      duration: new Context([],spec.id).number(spec.duration),
+    }),
   };
 }
 
 export function equipmentOccupancy(spec: Identity & {
-  slot: string; occupiedBy: readonly ("secondary" | "double")[];
+  slot: "offHand" | { id: string }; occupiedBy: readonly ("secondary" | "double")[];
 }): CatalogRecord {
   const fields = { secondary: "wIs2nd", double: "wIsDouble" };
   return {
     identity: spec, component: "Mechanics",
-    programs: [clearUnusedTag("Hero", spec.slot, components.weapons.component, components.naturalWeapons.component,
+    programs: [clearUnusedTag("Hero", spec.slot === "offHand" ? "EquipOff" : spec.slot.id, components.weapons.component, components.naturalWeapons.component,
       spec.occupiedBy.map(f => fields[f]))],
   };
 }

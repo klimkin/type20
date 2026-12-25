@@ -1,9 +1,9 @@
 import {
-  abilities, creatureSubtype, creatureTypes, innate, languages, monster, prose, skills, spells,
+  abilities, creatureSubtype, creatureTypes, innate, languages, monster, prose, skills, spells, userSource,
   type Monster, type NativeRecord,
 } from "type20/pf1";
 
-const sources = [{ source: "T20Bell" }];
+const sources = [userSource("T20Bell")];
 const subtype = "stT20Skate";
 const signal = (spell: NativeRecord<"spell">) => innate.atWill(spell, subtype);
 
@@ -28,7 +28,7 @@ const bellskate = creatureSubtype({
     innate.attack({ kind: "sting", damage: "1d4", role: "primary", twoHanded: true }),
     signal(spells.light), signal(spells.majorImage), signal(spells.alterSelf),
     signal(spells.charmPerson), signal(spells.command), signal(spells.suggestion), signal(spells.scare),
-    signal(spells.seeInvisibility), innate.atWill(spells.seeAlignment, subtype, true),
+    signal(spells.seeInvisibility), innate.atWill(spells.seeAlignment, subtype, { sense: true }),
   ],
   perHitDie: {
     armor: true, spellcasting: true, spellSource: subtype, ability: abilities.regeneration,
@@ -46,7 +46,7 @@ type Skate = Pick<Monster, "id" | "name" | "hitDice" | "challenge" | "modifiers"
 function skate({ name, hitDice, grants, ...traits }: Skate) {
   return monster({
     ...traits, name: `Bellskate, ${name}`, pickName: `${name} bellskate`, sources,
-    size: "medium", type: creatureTypes.outsider, role: "Spell", alignment: "N",
+    size: "medium", type: creatureTypes.outsider, role: "spellcaster", alignment: "N",
     environment: "Tidal rivers and harbors", organization: "Solitary or choir (3–6)", treasure: "None",
     hitDice, hp: Math.floor(hitDice * 5.5), casterLevel: hitDice,
     grants: [innate.ability(subtype), ...grants],

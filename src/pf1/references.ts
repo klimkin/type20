@@ -1,17 +1,20 @@
 import { record } from "../adjustment";
-import type { NamedRef } from "../compiler/records";
+import type { NamedRef, Publication } from "../compiler/records";
 import { components, records } from "./components";
 
 function named<K extends string>(recordType: K, id: string, name: string): NamedRef<K> {
   return { kind: "reference", recordType, id, name };
 }
 
+export const pathfinderClass = (id: string, name: string) => named("class", id, name);
 export const classes = {
-  barbarian: named("class", "cHelpBbn", "Barbarian"),
-  druid: named("class", "cHelpDrd", "Druid"),
-  hunter: named("class", "cHelpHnt", "Hunter"),
-  ranger: named("class", "cHelpRgr", "Ranger"),
-  shaman: named("class", "cHelpSha", "Shaman"),
+  barbarian: pathfinderClass("cHelpBbn", "Barbarian"),
+  druid: pathfinderClass("cHelpDrd", "Druid"),
+  hunter: pathfinderClass("cHelpHnt", "Hunter"),
+  investigator: pathfinderClass("cHelpInv", "Investigator"),
+  ranger: pathfinderClass("cHelpRgr", "Ranger"),
+  rogue: pathfinderClass("cHelpRog", "Rogue"),
+  shaman: pathfinderClass("cHelpSha", "Shaman"),
 };
 
 export const creatureTypes = {
@@ -40,7 +43,7 @@ export const equipment = {
 };
 
 export const spells = {
-  alterSelf: record(components.spells, "spAlteSel2", "Alter Self"),
+  alterSelf: { ...record(components.spells, "spAlteSel2", "Alter Self"), polymorphEffect: "AlterSelf" },
   charmPerson: record(components.spells, "spCharPer1", "Charm Person"),
   command: record(components.spells, "spCommand1", "Command"),
   light: record(components.spells, "spLight0", "Light"),
@@ -79,4 +82,16 @@ export const classAbilities = {
 };
 export const archetypes = { firstWorldCaller: named("archetype", "arWizFirstWorldCa", "First World Caller") };
 export const templates = { feyTouched: named("template", "tmFeyTouch", "Fey-Touched") };
+export const raceGroups = { troll: named("raceGroup", "Troll", "Troll") };
 export const languages = { auran: named("language", "lAuran", "Auran") };
+
+export function userSource(source: string, name?: string): Publication {
+  return name === undefined ? { source } : { source, parent: "UserParent", name };
+}
+
+const playerCompanion = (source: string, name: string): Publication => ({ source, parent: "PCHeader", name });
+export const books = {
+  advancedPlayersGuide: { source: "APG" },
+  legacyOfTheFirstWorld: playerCompanion("PCLegaFirW", "Legacy of the First World"),
+  heroesFromTheFringe: playerCompanion("PCHeroFrin", "Heroes from the Fringe"),
+};

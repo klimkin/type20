@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {
-  abilities, classes, creatureTypes, domains, feats, skills, spells, weapons,
+  abilities, books, classes, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
   add, competence, pickOf, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
   abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
@@ -14,6 +14,7 @@ import { script } from "./simulation/script";
 import { hero } from "./simulation/expressions";
 import { parseXml } from "../tools/xml";
 
+const trialCategory = { id: "test", name: "Test", exclusiveGroup: "Trial", requiresState: "Test" };
 const fixture = { id: "demo", name: "Demo" };
 const generate = (...records: Parameters<typeof catalog>[0]["records"]) =>
   compile(catalog({ name: "Fixture", records }));
@@ -102,6 +103,21 @@ test("catalog references use the original IDs for replacements, skills and maste
   expect(xml).toContain("#skillinnate[skStealth] += val");
 });
 
+test("source declarations and alternate forms map to their native records", () => {
+  const xml = generate(creatureSubtype({
+    ...fixture, sources: [userSource("Test", "Test Source"), books.heroesFromTheFringe],
+    requiresType: creatureTypes.animal, classSkills: [],
+    grants: [innate.alternateForm(spells.alterSelf, "a human"), innate.atWill(spells.light, "demo", { sense: true })],
+  }));
+  expect(xml).toContain('source="Test" parent="UserParent" name="Test Source"');
+  expect(xml).toContain('source="PCHeroFrin" parent="PCHeader"');
+  expect(xml).toContain('thing="raChangeSh"');
+  expect(xml).toContain('group="PolyEffect" tag="AlterSelf"');
+  expect(xml).toContain('group="SpInfo" tag="spAlteSel2"');
+  expect(xml).toContain('group="SpecType" tag="Sense"');
+  expect(userSource("Test")).toEqual({ source: "Test" });
+});
+
 test("installed references keep their Pathfinder kinds and spell levels", () => {
   const xml = generate(
     animalTrick({ ...fixture, dc: 12, requiresFeat: feats.improvedOverrun }),
@@ -127,7 +143,7 @@ test("creature records retain repeated tags, hit dice scaling and level-indexed 
     perHitDie: { innateSkills: ["skSwim"], resistanceBase: 5 } });
   const creature = { size: "medium", alignment: "NG", type: "tpAnimal", grants: [innate.regeneration("fire", 1)] } as const;
   const xml = generate(subtype, monster({
-    ...creature, id: "rHawk", name: "Hawk", role: "Spell", pickName: "Hawk", environment: "Forest",
+    ...creature, id: "rHawk", name: "Hawk", role: "spellcaster", pickName: "Hawk", environment: "Forest",
     organization: "Solitary", treasure: "None", hitDice: 3, hp: 15, challenge: 2, modifiers: { DEX: 4 },
     featCountAdjustment: -2, bonusLanguageCountAdjustment: 1,
     improve: [{ ability: abilities.regeneration, amount: 2 }], ranksPerHitDie: [skills.fly],
@@ -151,8 +167,7 @@ test("defense tiers, stance progression and check modifiers use the supplied val
   const xml = generate(
     inheritedTemplate({ ...fixture, page: 5, challenge: { fromHD: 2, increase: 2 }, summoning: "Test", grants: [],
       defenses: { reduction: { ability: "xDR", tiers: [{ fromHD: 1, amount: 2 }, { fromHD: 8, amount: 4 }] }, saves: [{ target: checks.reflex, amount: 1 }] } }),
-    stance({ id: "cOther", name: "Other", classId: "cHelpBbn", className: "Barbarian", category: "test",
-      categoryName: "Test", activation: "Act", exclusiveGroup: "Trial", requiresState: "Test", duration: abilityModifier("STR", { minimum: 2 }),
+    stance({ id: "cOther", name: "Other", class: classes.barbarian, category: trialCategory, activation: "Act", duration: abilityModifier("STR", { minimum: 2 }),
       conflict: "One only", bonus: add(dodgeBonus, scaling({ base: 3, everyLevels: 4 })), display: ["Receive ", " dodge"] }),
     conferredChecks({ id: "pOther", name: "Other", duration: "1 min.", bonus: morale(-3), targets: [checks.saves] }),
   );
@@ -213,10 +228,11 @@ test("bellskate hit points round down and only deepwater variants improve damage
 test("a spell attack can target one maneuver and check off-hand occupancy independently", () => {
   const attack = thrownAttack({ ...fixture, damage: "d4", damageType: "piercing", critical: { minimum: 19, multiplier: 3 } });
   const xml = generate(attack, casterLevelManeuvers({ id: "pForce", name: "Force", attack, prefix: "Force ", maneuvers: ["trip"] as const }),
-    equipmentOccupancy({ id: "mOccupy", name: "Held", slot: "EquipOff", occupiedBy: ["secondary"] }));
+    equipmentOccupancy({ id: "mOccupy", name: "Held", slot: "offHand", occupiedBy: ["secondary"] }));
   expect(xml).toContain('group="wType" tag="P"');
   expect(xml).toContain("hero.child[manTrip].assign[DescInfo.pForce]");
   expect(xml).toContain('group="wCritMin" tag="19"');
+  expect(xml).toContain("Hero.EquipOff");
   expect(xml).toContain("fieldval:wIs2nd <> 0");
   expect(xml).not.toContain("wIsDouble");
   expect(xml).not.toContain("manGrapple");

@@ -7,6 +7,7 @@ import type { Alignment } from "./alignment";
 import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
+import { abilities } from "./references";
 import { attacks } from "./natural-attacks";
 import { energy } from "./senses";
 
@@ -19,7 +20,7 @@ export const innate = {
     link(ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
   flight: (feet: number, maneuver: Maneuver) =>
     link("xFly", [tag("Value", feet), tag("Maneuver", maneuver[0]!.toUpperCase() + maneuver.slice(1))]),
-  atWill: (spell: RecordRef<"spell">, subtype: string, sense = false) => link(spell, [
+  atWill: (spell: RecordRef<"spell">, subtype: string, { sense = false } = {}) => link(spell, [
     tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
   ]),
   attack: (a: NaturalAttack & { role?: "primary" | "secondary"; twoHanded?: boolean }) =>
@@ -37,8 +38,8 @@ export const innate = {
     link("xRegen", amount === undefined ? [] : [tag("Value",amount)], { abText: bypass }),
   skill: (ref: Link, amount: number, condition: string) => link(ref, [], { abText: condition, abValue: amount }),
   advancement: (ref: Link, level: number) => ({ ...link(ref), condition: companionAdvancement(level) }),
-  alternateForm: (ref: Link, effect: string, spell: RecordRef<"spell">, shape: string) =>
-    link(ref, [tag("PolyEffect",effect), tag("SpInfo",recordId(spell))], { abText2: shape }),
+  alternateForm: (spell: { id: string; polymorphEffect: string }, shape: string, ref: Link = abilities.changeShape) =>
+    link(ref, [tag("PolyEffect",spell.polymorphEffect), tag("SpInfo",spell.id)], { abText2: shape }),
 };
 
 export const societyExcluded = tag("Helper","NoPathSoc","Not Allowed for Pathfinder Society Characters");
@@ -61,8 +62,9 @@ function sizeTag(size: RaceSize, label = false) {
 }
 type StatBlock = Partial<Record<AbilityScore,number>>;
 type Creature = Identity & { alignment: Alignment; size: RaceSize; type: RecordRef<"creatureType">; grants: readonly Gift[] };
+const roles = { spellcaster: "Spell", combat: "Combat" };
 export type Monster = Creature & {
-  role: string; pickName: string; environment: string; organization: string; treasure: string;
+  role: keyof typeof roles | { id: string }; pickName: string; environment: string; organization: string; treasure: string;
   hitDice: number; hp: number; challenge: number; modifiers: StatBlock;
   featCountAdjustment?: number; casterLevel?: number; bonusLanguageCountAdjustment?: number;
   improve?: readonly Improvement[]; ranksPerHitDie?: readonly RecordRef<"skill">[];
@@ -77,7 +79,7 @@ export function monster(spec: Monster): CatalogRecord {
       rSpCastLev: spec.casterLevel, rCR: spec.challenge, rLangBonus: spec.bonusLanguageCountAdjustment,
       ...Object.fromEntries(Object.entries(spec.modifiers).map(([key,value]) => ["r"+key,value])),
     },
-    tags: [sizeTag(spec.size), tag("HasType",recordId(spec.type)), tag("RaceRole",spec.role),
+    tags: [sizeTag(spec.size), tag("HasType",recordId(spec.type)), tag("RaceRole",typeof spec.role === "string" ? roles[spec.role] : spec.role.id),
       tag("RaceType","NPC"), ...axes[spec.alignment].map(a => tag("Alignment",a))],
     grants: spec.grants, programs: racialImprovements(spec.improve ?? [], spec.ranksPerHitDie ?? []),
   };

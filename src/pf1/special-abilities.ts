@@ -1,7 +1,7 @@
 import type { Amount } from "../adjustment";
 import { stopIf } from "../compiler/effects";
 import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "./expressions";
-import { tag, type CatalogRecord, type Identity } from "../compiler/records";
+import { recordId, tag, type RecordRef, type CatalogRecord, type Identity } from "../compiler/records";
 import { recordEffects, type RecordOptions } from "./record-effects";
 import { disabled } from "./traits";
 
@@ -43,7 +43,7 @@ export const racialAbility = (spec: SpecialAbility) =>
 
 // Hero Lab sets ShowSpec after it counts levels, so earlier phases compare the level themselves.
 const beforeLevels = new Set(["First", "PreLevel"]);
-export function classAbility({ optionFor, ...spec }: SpecialAbility & { optionFor?: readonly string[] }): CatalogRecord {
+export function classAbility({ optionFor, ...spec }: SpecialAbility & { optionFor?: readonly RecordRef<"class" | "archetype">[] }): CatalogRecord {
   if (optionFor && !optionFor.length) throw Error("Expected a class menu: " + spec.name);
   const source = linked(root, optionFor ? "table" : "varies");
   const sourceLevel = sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
@@ -51,5 +51,5 @@ export function classAbility({ optionFor, ...spec }: SpecialAbility & { optionFo
     ? lt(sourceLevel, tagNumber(self, "ClSpecWhen")) : absent(tagValue(self, "Helper", "ShowSpec")));
   return specialAbility(optionFor ? "CustomSpec" : "ClSpecial", spec,
     { sourceLevel, guards: phase => [disabled, ...(optionFor ? [] : [reached(phase)])] },
-    (optionFor ?? []).map(menu => tag("SpecSource", menu)));
+    (optionFor ?? []).map(menu => tag("SpecSource", recordId(menu))));
 }

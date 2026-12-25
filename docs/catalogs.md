@@ -78,12 +78,12 @@ extras once while any item with that property is equipped.
 The outfit adds a +5 note to Fortitude against cold weather. The furs contribute
 +2 to the first matching worn outfit or show their own note when worn alone.
 For a standalone note, put `against` in `effects`. For one shared note, give
-both items a `combinedNote` and point the supplement at the outfit's original
-ID. The [gear example](../examples/gear.ts) declares the furs this way.
+both items a `combinedNote` and point the supplement at the original outfit
+record. The [gear example](../examples/gear.ts) declares the furs this way.
 
 ```ts
 combinedNote: against("cold weather", add(checks.fortitude, circumstance(2))),
-supplements: record(components.gear, "fClothCold"),
+supplements: equipment.coldWeatherOutfit,
 ```
 
 Both notes must describe the same target, bonus type and situation. Use a
@@ -118,6 +118,18 @@ A creature can use `type: creatureTypes.outsider` and a companion can
 use `classes: [classes.druid]`. For a monster, declare improvements as
 `improve: [{ ability: abilities.regeneration, amount: 2 }]`. A template's
 damage reduction takes an `ability` reference alongside its `tiers`.
+
+For a book restriction use `sources: [books.advancedPlayersGuide]`.
+Define a custom source with `userSource("T20Bell", "Bellwater")`.
+Use `userSource("T20Bell")` where the source is already defined.
+The compiler supplies the parent group.
+
+Use `role: "combat"` or `role: "spellcaster"` for a monster. An innate
+spell can count as a sense with `innate.atWill(spells.seeAlignment,
+subtype, { sense: true })`. Use `innate.alternateForm(spells.alterSelf,
+"a human")` for a fixed shape. The spell supplies its polymorph effect.
+For an off-hand occupancy check, use `slot: "offHand"` with
+`occupiedBy: ["secondary", "double"]`.
 
 ## Share effects across records
 
@@ -198,9 +210,10 @@ Use save targets in template defenses, for example
 
 #### Scale a stance bonus
 
-The Guarded Stance example uses these options in `stance()`. Replace
-the retired `apply` callback with `add(dodgeBonus, amount)`. Wrap it in
-`against` for a note that leaves the displayed Armor Class unchanged.
+Guarded Stance uses `class: classes.barbarian` and `category: ragePower`.
+The category requires rage and prevents simultaneous rage stances.
+In `stance()`, wrap `add(dodgeBonus, amount)` in `against` for a note
+that leaves the displayed Armor Class unchanged.
 
 ```ts
 duration: abilityModifier("CON", { minimum: 1 }),

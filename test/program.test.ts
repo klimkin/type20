@@ -60,9 +60,10 @@ test("one effect works in an equipped item, a feat, a race and an adjustment", (
     wondrousItem({ id: "ioWard",name: "Ward",slot: "neck",cost: 800,equipped: [protect] }),
     feat({ ...fixture,programs }),
     monster({ id: "rWolf",name: "Wolf",alignment: "N",size: "medium",type: "tpAnimal",grants: [],
-      role: "Combat",pickName: "Wolf",environment: "Forest",organization: "Pack",treasure: "None",
+      role: "combat",pickName: "Wolf",environment: "Forest",organization: "Pack",treasure: "None",
       hitDice: 2,hp: 12,challenge: 1,modifiers: {},programs }),
   ] }),adjustment({ id: "pWard",name: "Ward",programs })]);
+  expect(xml).toContain('group="RaceRole" tag="Combat"');
   expect(xml.match(/#applybonus\[BonResist, hero.child\[svFort\], 2\]/g)).toHaveLength(4);
   expect(xml).toContain("if (field[gIsEquip].value <> 0) then\n  #applybonus");
   expect(xml).toContain("doneif (field[pIsOn].value = 0)\n#applybonus");

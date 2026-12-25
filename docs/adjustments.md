@@ -455,7 +455,7 @@ racialAbility({
 })
 
 classAbility({
-  id: "cKeenEye", name: "Keen Eye", type: "extraordinary", optionFor: ["cHelpRog"],
+  id: "cKeenEye", name: "Keen Eye", type: "extraordinary", optionFor: [classes.rogue],
   effects: [add(skillBonus(pickOf(records.perception)), floorDivide(sourceClassLevel, 2))],
 })
 ```

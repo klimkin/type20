@@ -49,11 +49,11 @@ export function racialImprovements(improve: readonly Improvement[], skills: read
   return changes.length ? [on("initialize",changes)] : [];
 }
 
-export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord | RecordRef<"feat"> } | { companion: RecordRef<"classAbility"> } | { raceGroup: string });
+export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord | RecordRef<"feat"> } | { companion: RecordRef<"classAbility"> } | { raceGroup: RecordRef<"raceGroup"> });
 export function requirement(req: Requirement): Program {
   if ("test" in req) return checkPrerequisite(req);
   const value = "masterHas" in req ? hasChild(master,recordId(req.masterHas)) : "companion" in req ?
-    tagValue(hero,"CompAvail",recordId(req.companion)) : tagValue(hero,"RaceGroup",req.raceGroup);
+    tagValue(hero,"CompAvail",recordId(req.companion)) : tagValue(hero,"RaceGroup",recordId(req.raceGroup));
   return requireThat(req.message,present(value));
 }
 
