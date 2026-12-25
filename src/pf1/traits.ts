@@ -2,12 +2,12 @@ import type { SaveCheck } from "./checks";
 import { grantStages } from "./timing";
 import {
   absent, applyValue, assignTag, anchor, atLeast, callable, cases, child, damageReduction, declare, each,
-  exitLoop, fieldTest, find, forEachPick, grouped, hasChild, hero, heroValue, increase, innateRanks,
+  exitLoop, fieldTest, forEachPick, grouped, hasChild, hero, heroValue, increase, innateRanks,
   isMinion, local, lt, master, matchAll, numberField, on, prerequisite, present, requireThat, self, set,
-  situational, spellResistance, stopIf, sum, tagged, tagValue, textField, totalLevels, when, without,
+  spellResistance, stopIf, sum, tagged, tagValue, totalLevels, when, without,
   type Numeric, type Program,
 } from "../program";
-import type { NativeRecord, Prerequisite } from "../adjustment";
+import type { Prerequisite } from "../adjustment";
 import { checkPrerequisite } from "./adjustment-entries";
 
 export const hitDice = heroValue("tHitDice");
@@ -59,13 +59,6 @@ export function companionAdvancement(level: number) {
   if (!Number.isSafeInteger(level) || level < 1) throw Error("Invalid companion level");
   return { stage: grantStages.advancement,
     test: matchAll(grouped(fieldTest("anCompLev",v => atLeast(v,level))),grouped(without("Hero","AltAnimAdv"))) };
-}
-
-export function featSituations(entries: readonly { skill: NativeRecord<"skill">; note: string }[]) {
-  return on("beforeCompanion",[
-    stopIf(present(tagValue(self,"Helper","FtDisable"))),
-    ...entries.map(e => situational(find(e.skill.id),e.note,textField("thingname"))),
-  ],{ before: "Companion Level Calculated" });
 }
 
 type Tier = { fromHD: number; amount: number };

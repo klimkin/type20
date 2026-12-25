@@ -126,7 +126,7 @@ The [program tests](../test/program.test.ts) include a two-choice item with line
 | Declaration | What the compiler handles |
 | --- | --- |
 | `wondrousItem`, `animalTrick` | Gear slots, equipped bonuses, channel dice and feat requirements |
-| `animalCompanion`, `feat` | Level tables, conditional grants, master prerequisites and skill situations before companion level calculation |
+| `animalCompanion`, `feat` | Level tables, conditional grants, master requirements and skill notes via `effects: [situational(...)]` |
 | `inheritedTemplate` | Damage reduction thresholds, saves, familiar and master updates, prerequisite exceptions |
 | `thrownAttack`, `casterLevelManeuvers` | A spell-granted attack, attribute and weapon menus, maneuver adjustments and selected weapon damage |
 | `conferredChecks` | Signed modifiers, concentration checks, situational notes and spell resistance checks after class initialization |

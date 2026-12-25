@@ -3,7 +3,7 @@ import { compile } from "type20/herolab";
 import {
   abilityModifier, add, against, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
   hero, itemSpell, prerequisite, atLeast, characterLevel, naturalArmorBonus, speedBonus, dodgeBonus,
-  pickOf, plus, record, records, senses, skillBonus, weaponBonus, weaponProperty, wondrousItem,
+  pickOf, plus, record, records, senses, situational, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
 
 type Records = Parameters<typeof catalog>[0]["records"];
@@ -110,8 +110,10 @@ test("equipment and properties accept the same prerequisites and defense targets
 });
 
 test("Hero Lab receives situation scripts before shared requirements", () => {
-  const xml = generate(feat({ ...rush, situations: [{ skill: records.perception, note: "At night" }],
+  const xml = generate(feat({ ...rush, effects: [situational(pickOf(records.perception), "At night")],
     requirements: [{ message: "Only elves", raceGroup: "Elf" }],
   }));
+  expect(xml).toContain('<eval phase="Final" priority="25000"');
+  expect(xml).toContain('doneif (tagis[Helper.FtDisable] <> 0)');
   expect(xml).toMatch(/<eval [^]*<\/eval>\s*<exprreq /);
 });

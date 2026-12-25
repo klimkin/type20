@@ -6,7 +6,6 @@ const stages = {
   initialize: { phase: "First" },
   activation: { phase: "First", priority: 300 },
   propertyGrants: { phase: "First", priority: 496 },
-  beforeCompanion: { phase: "First", priority: 497 },
   companion: { phase: "First", priority: 501 },
   prepare: { phase: "PreLevel" },
   equipment: { phase: "PreLevel", priority: 5000 },
