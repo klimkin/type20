@@ -8,10 +8,25 @@ import { describeAccess } from "./analysis";
 import { writeTarget } from "./dependencies";
 import { equipmentEffects, worn, type EquipmentOptions } from "./record-effects";
 
-export function gear(spec: Identity & EquipmentOptions & {
+type Gear = Identity & EquipmentOptions & {
   cost: number; weight: number; clothing?: boolean; merge?: boolean;
   combinedNote?: Against; supplements?: NativeRecord<"gear">;
-}): CatalogRecord {
+};
+
+function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
+  const target = spec.supplements!.id;
+  const matches = records.filter(r => r.component === "Gear" &&
+    (r.identity.replaces ? recordId(r.identity.replaces) : r.identity.id) === target);
+  const base = matches.length === 1 ? matches[0]!.identity as Gear : undefined;
+  const own = spec.combinedNote!, other = base?.combinedNote;
+  const expected = writeTarget(own.contribution)!;
+  const actual = other && writeTarget(other.contribution);
+  if (!other || base?.supplements || base?.uses || other.situation !== own.situation ||
+      other.description !== own.description || actual?.group !== expected.group || actual.id !== expected.id)
+    throw Error(spec.name + " needs one matching combined note on " + target + " in the same catalog");
+}
+
+export function gear(spec: Gear): CatalogRecord {
   const { combinedNote, supplements, uses, replaces } = spec;
   if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + spec.name);
   const compiled = equipmentEffects(spec);
@@ -40,6 +55,7 @@ export function gear(spec: Identity & EquipmentOptions & {
     programs.push(on(supplements ? "supplement" : "scaling", effects));
   }
   return {
+    ...(supplements && { validateCatalog: (records: readonly CatalogRecord[]) => validateSupplement(spec, records) }),
     identity: spec, component: "Gear", analysis: compiled.analysis, ...(spec.merge && { stacking: "merge" }),
     fields: { gCost: spec.cost, gWeight: spec.weight, ...compiled.fields },
     tags: [

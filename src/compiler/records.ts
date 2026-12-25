@@ -33,6 +33,7 @@ export type CatalogRecord = {
   tags?: readonly Tag[]; grants?: readonly Grant[]; programs?: readonly Program[];
   editor?: Form;
   companion?: CatalogRecord;
+  validateCatalog?: (records: readonly CatalogRecord[]) => void;
 };
 
 export function tag(group: string, tag: Value, name?: string, abbrev = name): Tag {
@@ -112,6 +113,7 @@ export function catalog({ name, author, records, procedures = [] }: {
 }) {
   if (!records.length) throw Error("Empty catalog");
   records = records.flatMap(r => r.companion ? [r, r.companion] : [r]);
+  for (const record of records) record.validateCatalog?.(records);
   const forms = records.map(r => {
     if (r.editor && r.identity.editor) throw Error("Conflicting record editors: "+r.identity.id);
     const form = r.editor ?? r.identity.editor;

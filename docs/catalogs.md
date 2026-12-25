@@ -87,7 +87,7 @@ combinedNote: against("cold weather", add(checks.fortitude, circumstance(2))),
 supplements: equipment.coldWeatherOutfit,
 ```
 
-Both notes must describe the same target, bonus type and situation. Use a
+Define both items in the same catalog. Both notes must describe the same target, bonus type and situation. Use a
 fixed target and a positive integer amount. Combined notes and daily uses
 share a tracker, so a record cannot declare both.
 

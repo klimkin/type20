@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, add, against, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
-  hero, itemSpell, prerequisite, atLeast, characterLevel, naturalArmorBonus, speedBonus, dodgeBonus,
+  hero, itemSpell, prerequisite, atLeast, characterLevel, circumstance, naturalArmorBonus, speedBonus, dodgeBonus,
   pickOf, plus, record, skills, senses, situational, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
 
@@ -116,4 +116,20 @@ test("Hero Lab receives situation scripts before shared requirements", () => {
   expect(xml).toContain('<eval phase="Final" priority="25000"');
   expect(xml).toContain('doneif (tagis[Helper.FtDisable] <> 0)');
   expect(xml).toMatch(/<eval [^]*<\/eval>\s*<exprreq /);
+});
+
+test("supplements can only update a matching note in either catalog order", () => {
+  const outfit = record(components.gear, "gCoat");
+  const common = { cost: 2, weight: 1 };
+  const note = against("cold", add(checks.fortitude, 3));
+  const fur = gear({ ...common, id: "gFur", name: "Fur", supplements: outfit, combinedNote: note });
+  const coat = { ...common, id: "gNewCoat", name: "Coat", replaces: outfit };
+  expect(() => generate(fur)).toThrow("matching combined note");
+  for (const base of [gear({ ...coat, uses: { count: 2, per: "day" } }),
+    ...[against("fear", add(checks.fortitude, 2)), against("cold", add(checks.will, 2)),
+      against("cold", add(checks.fortitude, circumstance(2)))].map(combinedNote => gear({ ...coat, combinedNote }))]) {
+    expect(() => generate(base, fur)).toThrow("matching combined note");
+    expect(() => generate(fur, base)).toThrow("matching combined note");
+  }
+  expect(() => generate(fur, gear({ ...coat, combinedNote: note }))).not.toThrow();
 });
