@@ -113,6 +113,9 @@ Here `makePiercing` removes the slashing tag. Retesting `slashing` before
 
 ## Final reads and presentation order
 
+- Equipment reads the size of the selected creature form. For example,
+  `polymorph()` adjusts armor after `creatureForm` sets the hero's size.
+  Two simultaneous size assignments still conflict.
 - Ability scores and modifiers read the finalized score regardless of
   declaration position. Reject an explicit order that requires a score
   before Hero Lab can finalize it.

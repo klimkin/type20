@@ -1,6 +1,6 @@
 import type { Action, Step } from "../adjustment";
 import { Analysis, concurrent, describeAccess, describeEffect, inSequence, limit, note, ordered, type Effect } from "./analysis";
-import { inputsOf, latest, overlaps, pickAccess, schedule } from "./dependencies";
+import { finalValue, inputsOf, latest, overlaps, pickAccess, schedule } from "./dependencies";
 import { scriptStep, timing } from "./timing";
 
 export type Slot = [string, number];
@@ -28,7 +28,7 @@ function dependency(reader: Effect, writer: Effect, explicit: boolean) {
     reader.before.set(writer, "final " + describeAccess(field));
   }
   if (explicit) return;
-  if (reads && field.group.startsWith("attribute.")) reader.before.set(writer, "final " + describeAccess(field));
+  if (reads && finalValue(field)) reader.before.set(writer, "final " + describeAccess(field));
   if (!limit(reader.action) || inSequence(reader) || !reader.target) return;
   const affects = overlaps(reader.target, field);
   const observed = inSequence(writer) && writer.inputs.fields.some(input => overlaps(input, reader.target!));

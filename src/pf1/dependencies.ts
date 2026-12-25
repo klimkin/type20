@@ -81,6 +81,11 @@ export function schedule(step: Step, input: Read, id: string): Step {
 // wildcard deletion or computed tag can overlap any tag in the group.
 export type Access = { group: string; id?: string; tag?: string };
 
+// The selected form establishes size before equipment is adjusted.
+export function finalValue({ group }: Access) {
+  return group === "hero.tSize" || group.startsWith("attribute.");
+}
+
 export function overlaps(a: Access, b: Access) {
   return a.group === b.group && (!a.id || !b.id || a.id === b.id) &&
     (!a.tag || !b.tag || a.tag === b.tag);

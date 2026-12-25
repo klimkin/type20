@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { add, adjustment, checks, choose, creatureForm, hero, senses } from "type20/pf1";
+import { add, adjustment, checks, choose, creatureForm, hero, polymorph, senses } from "type20/pf1";
+import { adjustments } from "./simulation/adjustments";
+import { hero as makeHero } from "./simulation/expressions";
 import shapes from "./fixtures/forms";
 import { styles } from "./fixtures/documents";
 import { join, signed, special } from "type20/pf1";
@@ -22,6 +24,29 @@ test("a shape can grant independent movement, senses, defenses and named special
   expect(xml).toContain('field[livename].text = "Echo " & signed(hero.child[Initiative].field[Bonus].value)');
   expect(() => compile({ ...styles, grants: [echo, special("xEchoTest", "Other", "Other")] }))
     .toThrow("Conflicting special");
+});
+
+test("polymorph sizes ordinary armor from the selected creature form", () => {
+  const profiles = [
+    creatureForm({ id: "tBat", name: "Bat", size: "tiny", speed: 5 }),
+    creatureForm({ id: "tBear", name: "Bear", size: "large", speed: 30 }),
+  ];
+  const rule = adjustment({ id: "pShift", name: "Shift", profiles, effects: polymorph() });
+  const otherSize = profiles[0]!.effects!.find(effect => effect.kind === "heroValue")!;
+  expect(() => compile({ ...rule, effects: [otherSize] })).toThrow(/tSize.*assignment conflicts/);
+  const run = adjustments(compile(rule));
+  for (const [id, size] of [["tBat", -2], ["tBear", 1]] as const) {
+    const h = makeHero();
+    h.sheet.tSize = 0;
+    h.armor = ["EquipType.Armor", "thingid.mNatural"].map(tag => ({
+      tags: [tag], fields: { gSize: -1, gSizeMod: 0, gWeight: 5 },
+    }));
+    run(rule.id, { name: "Shift", pIsOn: 1 }, {
+      hero: h, chosen: { fields: { id, name: id }, tags: ["Custom.pShift", "Custom." + id] },
+    });
+    expect(h.sheet.tSize).toBe(size);
+    expect(h.armor.map(item => item.fields.gSizeMod)).toEqual([size + 1, 0]);
+  }
 });
 
 test("non-spell profiles share selection, conditions and linked grants", () => {

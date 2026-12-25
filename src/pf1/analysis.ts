@@ -1,5 +1,5 @@
 import type { Action, Adjustment, Amount, Predicate, Step } from "../adjustment";
-import { inputsOf, overlaps, writeTarget, type Access, type Inputs } from "./dependencies";
+import { finalValue, inputsOf, overlaps, writeTarget, type Access, type Inputs } from "./dependencies";
 
 type Owner = { name: string; profile?: string; entry: string; native?: boolean };
 export type Effect = {
@@ -100,7 +100,7 @@ export function inSequence(effect: Effect) {
 }
 
 function readConflict(reader: Effect, writer: Effect) {
-  if (!writer.target || writer.target.group.startsWith("attribute.")) return;
+  if (!writer.target || finalValue(writer.target)) return;
   if (limit(writer.action) && !inSequence(writer) && inSequence(reader)) return;
   const fields = note(reader.action) ? reader.guard.fields : reader.inputs.fields;
   const read = fields.find(field => overlaps(field, writer.target!));
