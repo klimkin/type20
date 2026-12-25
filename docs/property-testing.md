@@ -115,3 +115,26 @@ Use the Authoring Kit for script permissions, [field trials](adjustment-storage.
 Only extend the evaluator for a concrete case. Test a new property by temporarily breaking the behavior and checking that it fails. Keep the engine's own formulas out of the compiler when a native tag or macro supplies them.
 
 Unknown-tag warnings and stock character fixtures are deferred until a specific defect warrants them. Installed scripts omit valid tags, and a saved stat block only describes the character as saved. Keep any portfolios local.
+
+### Profiles, script batches and feat menus
+
+On a blank Hero Lab test hero with all saves at +0, a temporary spell
+adjustment offered one profile for +1 Reflex. Its granted ability made
+121 guarded +1 additions to Will. The parent capped Will at 5.
+
+| State | Reflex | Will |
+| --- | --- | --- |
+| Enabled with no profile selected | +0 | +0 |
+| Profile selected | +1 | +5 |
+| Disabled with the profile still selected | +0 | +0 |
+
+The [profile tests](../test/forms.test.ts) check both an ability and an
+activation. The [ordering tests](../test/resolution.test.ts) cover 60, 61
+and 121 additions with the cap on either entry.
+
+A temporary feat on the same hero granted +2 Fortitude and calculated
+daily uses as two plus the selected skill's additive bonus. With no
+selection, Fortitude stayed at +0 and the tracker showed zero uses.
+Choosing Perception at +0 gave +2 Fortitude and two uses per day. The
+[feat tests](../test/feat-menus.test.ts) also use a nonzero skill bonus,
+an empty second menu and a disabled feat.
