@@ -3,3 +3,17 @@ bun = true
 
 [test]
 root = "test"
+
+[lint.categories]
+all = "off"
+
+[[lint.overrides]]
+files = ["rules/**/*.ts", "examples/**/*.ts", "diagnostics/**/*.ts"]
+
+[lint.overrides.rules]
+"typescript/strict-boolean-expressions" = "error"
+"typescript/no-explicit-any" = "error"
+no-restricted-syntax = [
+  "error",
+  { selector = "BinaryExpression[operator=/^(===|!==|==|!=|<|>|<=|>=)$/]", message = "Use DSL predicates. Keep build-time comparisons in helpers outside rules/." },
+]

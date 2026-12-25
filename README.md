@@ -38,7 +38,7 @@ Persistent rows stay enabled while the parent is active. Use `endWhen: "allConsu
 
 ## Build from source
 
-Use Bun 1.4.4 or later. Use trusted inputs only. Bun executes TypeScript rules directly. The tests interpret the generated Hero Lab script subset in TypeScript.
+Use Bun 1.5.0 or later. Use trusted inputs only. Bun executes TypeScript rules directly. The tests interpret the generated Hero Lab script subset in TypeScript.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -47,7 +47,7 @@ bun test
 bun run verify
 ```
 
-The build type-checks the project, lints the rules and examples, and compiles each `rules/*.ts` file except declarations. The default filename is `output/Type20-<name>-DSL.user` or `output/Type20-<name>-DSL.aug`, derived from `source.name`. A module may export `outputName` for a stable filename across releases. Pooled rules generate both files together. The CLI adds `Type20-` once to the filename, including for custom output paths. Removing a rule leaves its previous output in place.
+The build runs `bun run check`, which uses Bun’s built-in type checker for the project and linter for rules, examples and diagnostics. It then compiles each `rules/*.ts` file except declarations. The default filename is `output/Type20-<name>-DSL.user` or `output/Type20-<name>-DSL.aug`, derived from `source.name`. A module may export `outputName` for a stable filename across releases. Pooled rules generate both files together. The CLI adds `Type20-` once to the filename, including for custom output paths. Removing a rule leaves its previous output in place.
 
 The package exports point to TypeScript source. You can compile a single rule directly without a prior build.
 

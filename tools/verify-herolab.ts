@@ -13,7 +13,7 @@ export async function verify(paths: string[]) {
     await Bun.write(join(dir,"tsconfig.json"),JSON.stringify({ extends: "../../tsconfig.json", include: ["*.ts"] }));
     const sources = paths.map((_,i) => join(dir,`source${i}.ts`));
     for (const [i,path] of paths.entries()) await Bun.write(sources[i]!,importModule(path));
-    await Bun.$`bun run tsc -p ${dir}`;
+    await Bun.$`bun check --no-script -p ${dir}`;
     for (const [i,path] of paths.entries()) {
       const [result] = await build(sources[i]!,join(dir,`rebuilt${i}${extname(path)}`));
       const original = readXml(path);
