@@ -3,6 +3,7 @@ import {
   type Action, type Addition, type Against, type Amount, type CheckTarget, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
+import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
 import { components } from "./components";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
@@ -23,16 +24,12 @@ export const dodgeBonus = fixed("armorClass", "ArmorClass", "tACDodge", "checks"
 export const naturalArmorBonus = fixed("armor", "mNatural", "Bonus", "naturalArmor", "natural armor");
 export const speedBonus = fixed("speed", "Speed", "Bonus", "checks");
 
-const maneuvers = {
-  bullRush: "manBullRus", dirtyTrick: "manDirtTri", disarm: "manDisarm", drag: "manDrag", grapple: "manGrapple",
-  overrun: "manOverrun", reposition: "manReposit", steal: "manSteal", sunder: "manSunder", trip: "manTrip",
-};
-function maneuver(id: keyof typeof maneuvers, value: "CMB" | "CMD") {
+function maneuver(id: CombatManeuver, value: "CMB" | "CMD") {
   const name = id.replace(/[A-Z]/g, c => " " + c.toLowerCase());
-  return fixed("maneuver", maneuvers[id], "man" + value, "checks", name + " " + value);
+  return fixed("maneuver", maneuverId(id), "man" + value, "checks", name + " " + value);
 }
-export const maneuverBonus = (id: keyof typeof maneuvers) => maneuver(id, "CMB");
-export const maneuverDefense = (id: keyof typeof maneuvers) => maneuver(id, "CMD");
+export const maneuverBonus = (id: CombatManeuver) => maneuver(id, "CMB");
+export const maneuverDefense = (id: CombatManeuver) => maneuver(id, "CMD");
 
 const fighterGroups = {
   axes: "Axes", bows: "Bows", close: "Close", crossbows: "Crossbows", double: "Double", firearms: "Firearms",
@@ -142,10 +139,9 @@ export function totalOf(stat: Individual): Amount {
 
 type Weapon = PickRef<"weapon">;
 type Armor = PickRef<"armor">;
-type DamageType = "bludgeoning" | "piercing" | "slashing";
 
 export function damageType(target: Weapon, type: DamageType, mode: "add" | "replace"): Action[] {
-  const tag = { bludgeoning: "B", piercing: "P", slashing: "S" }[type];
+  const tag = damageTag(type);
   const group = "wType";
   if (mode === "add") return [{ kind: "mark", target, group, tag, step: "extendType" }];
   return [sequenceOf(

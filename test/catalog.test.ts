@@ -171,9 +171,10 @@ test("bellskate hit points round down and only deepwater variants improve damage
 });
 
 test("a spell attack can target one maneuver and check off-hand occupancy independently", () => {
-  const attack = thrownAttack({ ...fixture, damage: "d4", damageType: "P", critical: { minimum: 19, multiplier: 3 } });
-  const xml = generate(attack, casterLevelManeuvers({ id: "pForce", name: "Force", attack, prefix: "Force ", maneuvers: ["manTrip"] }),
+  const attack = thrownAttack({ ...fixture, damage: "d4", damageType: "piercing", critical: { minimum: 19, multiplier: 3 } });
+  const xml = generate(attack, casterLevelManeuvers({ id: "pForce", name: "Force", attack, prefix: "Force ", maneuvers: ["trip"] as const }),
     equipmentOccupancy({ id: "mOccupy", name: "Held", slot: "EquipOff", occupiedBy: ["secondary"] }));
+  expect(xml).toContain('group="wType" tag="P"');
   expect(xml).toContain("hero.child[manTrip].assign[DescInfo.pForce]");
   expect(xml).toContain('group="wCritMin" tag="19"');
   expect(xml).toContain("fieldval:wIs2nd <> 0");

@@ -11,6 +11,7 @@ import type { CheckBonus, ConferredTarget } from "./checks";
 import { Context } from "./adjustment-entries";
 export { replaceBaseAttack, scaling } from "./combat";
 import { societyExcluded } from "./creatures";
+import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
 import { components } from "./components";
 
 export function inheritedTemplate(spec: Identity & {
@@ -89,26 +90,26 @@ export function conferredChecks(spec: Identity & {
 }
 
 export function thrownAttack(spec: Identity & {
-  damage: string; damageType: "B" | "P" | "S"; critical: { minimum: number; multiplier: number };
+  damage: string; damageType: DamageType; critical: { minimum: number; multiplier: number };
 }) {
   return {
     identity: spec, component: "Weapon",
     fields: { wFixRanDam: spec.damage, wIterGap: 0 },
     tags: [
       ...["GearNoSize","FixSizeDmg","NoOutGear","NoSelect","BucklerOK","Proficient","Helper"].map(t => tag("Helper",t)),
-      tag("wFtrGroup","Thrown"), tag("wType",spec.damageType), tag("wMaxStrBon",0), tag("wMaxStrPen",0),
+      tag("wFtrGroup","Thrown"), tag("wType", damageTag(spec.damageType)), tag("wMaxStrBon",0), tag("wMaxStrPen",0),
       tag("wCritMin",spec.critical.minimum), tag("wCritMult",spec.critical.multiplier), tag("wCategory","RangeThrow"),
     ],
   } as const satisfies CatalogRecord;
 }
 
 export function casterLevelManeuvers(spec: Identity & {
-  attack: ReturnType<typeof thrownAttack>; maneuvers: readonly string[]; prefix: string;
+  attack: ReturnType<typeof thrownAttack>; maneuvers: readonly CombatManeuver[]; prefix: string;
   calculate?: Parameters<typeof casterWeapon>[4]; maxProjectiles?: number;
 }): CatalogRecord {
   return {
     identity: spec, component: "InPlay", fields: { pUsePicks: 1, pUsePicks2: 1 },
     tags: [tag("Helper","AdjSpell"), tag("OthAdjCat","Spell"), tag("Adjust2nd","YourWep"), tag("Adjustment","Attribute")],
-    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers, spec.prefix, spec.calculate, spec.maxProjectiles),
+    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers.map(maneuverId), spec.prefix, spec.calculate, spec.maxProjectiles),
   };
 }

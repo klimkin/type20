@@ -176,6 +176,10 @@ The [program tests](../test/program.test.ts) include a two-choice item with line
 | `conferredChecks` | Signed modifiers, concentration checks, situational notes and spell resistance checks after class initialization |
 | `equipmentOccupancy`, `stance` | Stale equipment tags, level progression, duration and mutually exclusive activations |
 
+Use the same names in catalog attacks and ordinary effects. For example,
+`thrownAttack` takes `damageType: "bludgeoning"` and `casterLevelManeuvers`
+takes `maneuvers: ["grapple", "bullRush", "trip", "disarm"]`.
+
 Use `byLevel` with human-readable levels. For example, the Trollhound’s level 7 values compile to array index 6. The Fey-Touched replacement retains the original's two low-light vision grants.
 
 Use save targets in template defenses, for example
