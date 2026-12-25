@@ -24,7 +24,7 @@ export function checkGroup(key: string,label: string,...members: Check[]): Check
 
 function check<const K extends string, const I extends string>(key: K, label: string, id: I, type: string) {
   return {
-    key, label, picks: [id],
+    key, label, picks: [id], check: true,
     kind: "stat", target: { kind: "fixed", type, id }, field: "Bonus", step: "checks",
   } as const;
 }

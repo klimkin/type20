@@ -1,5 +1,5 @@
 import type { Action, Adjustment, Amount, Predicate, Step } from "../adjustment";
-import { finalValue, inputsOf, overlaps, writeTarget, type Access, type Inputs } from "./dependencies";
+import { finalValue, inputsOf, overlaps, pickAccess, writeTarget, type Access, type Inputs } from "./dependencies";
 
 type Owner = { name: string; profile?: string; entry: string; native?: boolean };
 export type Effect = {
@@ -19,6 +19,7 @@ const names: Record<string, string> = {
   aSTR: "Strength", aDEX: "Dexterity", aCON: "Constitution", aINT: "Intelligence",
   aWIS: "Wisdom", aCHA: "Charisma", svWill: "Will", svRef: "Reflex", svFort: "Fortitude",
   skStealth: "Stealth", skPercep: "Perception", pstFlankin: "Flanking", AllKnow: "Knowledge skills",
+  skSurvival: "Survival", svAll: "all saves", AllSkills: "all skills",
   skBluff: "Bluff", skSenseMot: "Sense Motive", skDisguise: "Disguise", skHandleAn: "Handle Animal",
 };
 export function describeAccess({ group, id, tag }: Access) {
@@ -33,6 +34,9 @@ export function describeAmount(value: Amount): string {
   if (typeof value === "number") return String(value);
   switch (value.kind) {
     case "stat": return describeAccess(writeTarget({ kind: "add", stat: value, amount: 0 })!);
+    case "bonusOf": case "totalOf":
+      return (value.kind === "bonusOf" ? "additive bonus to " : "total for ") +
+        describeAccess(writeTarget({ kind: "add", stat: value.stat, amount: 0 })!);
     case "macro": {
       const label = value.name === "attrmod" ? "modifier" : value.name === "attrbonus1" ? "modifier (minimum 1)" : value.name;
       return value.id ? (names[value.id] ?? value.id) + " " + label : label;
@@ -108,6 +112,32 @@ function readConflict(reader: Effect, writer: Effect) {
   if (read) return "reads " + describeAccess(read) + " while another effect changes it";
 }
 
+// Pathfinder distributes group changes after ordinary adjustment effects.
+// A selected skill could be a Knowledge skill even when its ID is unknown.
+function distributesTo(group: Access, field: Access) {
+  if (group.id === "svAll") return field.group === "save.Bonus" && field.id !== "svAll";
+  if (group.id === "AllSkills") return field.group === "skill.Bonus" || field.id === "AllKnow";
+  return group.id === "AllKnow" && field.group === "skill.Bonus" && (!field.id || field.id.startsWith("skKnow"));
+}
+
+function separateBonus(reader: Effect, writer: Effect) {
+  const change = writer.action;
+  if (!("stat" in change) && change.kind !== "bonus") return;
+  const target = change.kind === "bonus" ? pickAccess(change.target, "Bonus") : writer.target!;
+  if (limit(reader.action)) {
+    const field = reader.target!;
+    if (change.kind === "bonus" && overlaps(target, field))
+      return "A field limit cannot include a separately stored " + change.bonusType + " bonus.";
+    if (distributesTo(target, field))
+      return "Hero Lab applies the group bonus after the individual limit.";
+  }
+  if (change.kind !== "bonus") {
+    const field = reader.inputs.fields.find(input => distributesTo(target, input));
+    if (field) return "The group bonus reaches " + describeAccess(field) +
+      " later. Read the group directly or show the individual total with totalOf.";
+  }
+}
+
 // Only siblings of the same sequence have an explicit order. Effects
 // within one of its steps (such as a when block) still need checking.
 export function ordered(a: Effect, b: Effect) {
@@ -179,7 +209,13 @@ export class Analysis {
       if ("stat" in action && action.stat.step === "attributeBonus" && action.kind !== "add")
         this.conflicts.add(describeEffect(effect) + ". Ability scores only accept additions. Hero Lab calculates the score after bonuses.");
       for (const prior of this.effects.values()) {
-        if (!concurrent(prior, effect) || ordered(prior, effect)) continue;
+        if (!concurrent(prior, effect)) continue;
+        const separate = separateBonus(prior, effect) ?? separateBonus(effect, prior);
+        if (separate) {
+          this.conflicts.add(describeEffect(prior) + " / " + describeEffect(effect) + " — " + separate);
+          continue;
+        }
+        if (ordered(prior, effect)) continue;
         const reason = readConflict(prior, effect) ?? readConflict(effect, prior) ??
           (target && prior.target && overlaps(target, prior.target) ? writeConflict(prior, effect) : undefined);
         if (reason) {

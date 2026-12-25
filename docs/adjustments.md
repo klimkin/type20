@@ -275,6 +275,18 @@ Replace `addTyped("luck", target, n)` with `add(target, luck(n))` and
 
 ## Calculate bonuses from other values
 
+Use `bonusOf` for the current additive field. Use `totalOf` in a title or
+annotation for an individual skill or save including typed bonuses.
+Hero Lab calculates that total too late to feed a bonus to another check.
+
+```ts
+const stealth = skillBonus(pickOf(records.stealth));
+const effects = [
+  sequenceOf(add(stealth, 2), add(checks.will, bonusOf(stealth))),
+  title(join("Stealth ", signed(totalOf(stealth)))),
+];
+```
+
 The compiler checks the inputs to each effect, including nested arithmetic,
 labels and enclosing conditions. It waits for character and class levels and
 base attack in PostLevel, ability scores and modifiers in PostAttr, and skill
@@ -295,7 +307,7 @@ When an effect reads a value or tag another effect changes, the compiler
 checks the parent, its selected profile and its Type20-defined activations
 together. An ambiguous read fails the build. Use `sequenceOf` inside one
 effect list when one effect must see another effect's result.
-For example, `sequenceOf(add(stealth, 1), add(checks.will, stealth))` uses
+For example, `sequenceOf(add(stealth, 1), add(checks.will, bonusOf(stealth)))` uses
 the increased Stealth bonus. Reversing the steps uses the earlier bonus.
 
 The same sequencing applies to tags. If you give a weapon Keen and then
@@ -310,9 +322,9 @@ Descriptions appended to one destination retain their written order.
 
 `capAt` and `floorAt` bound only the field you pass in. For example,
 `capAt(skillBonus(skill), 5)` caps the additive bonus after additions unless
-you order those operations explicitly. Hero Lab stores typed bonuses such
-as morale separately. They can still
-raise the final check above 5.
+you order those operations explicitly. Within a record, combining this limit with
+a typed bonus to that skill or a bonus to all skills fails the build.
+Changes from other records can still raise the total above 5.
 
 These checks apply to DSL actions. Authors of explicit `program.on` blocks
 still choose their own timing.

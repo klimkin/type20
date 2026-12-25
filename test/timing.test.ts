@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
+  bonusOf, abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
   damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, records, skillBonus,
   sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
@@ -82,7 +82,7 @@ test("weapon bonuses can scale with level and stay ahead of their cap across loo
 test("a guard reading a delayed field also delays the effect it controls", () => {
   const rule = evaluations(sequenceOf(
     add(checks.attack, abilityModifier("CHA")),
-    when(atLeast(plus(checks.attack, 1), 4), add(checks.will, 2)),
+    when(atLeast(plus(bonusOf(checks.attack), 1), 4), add(checks.will, 2)),
   ));
   const script = rule.one("eval").text;
   expect(rule.one("eval").attr("phase")).toBe("PostAttr");
@@ -107,7 +107,7 @@ test("natural armor waits for modifiers but runs before armor is collected", () 
 test("a delayed Will bonus reads Stealth before a subsequent change", () => {
   const stealth = () => skillBonus(pickOf(records.stealth));
   const rule = evaluations(
-    sequenceOf(add(checks.will, plus(stealth(), abilityModifier("CHA"))), add(stealth(), 1)),
+    sequenceOf(add(checks.will, plus(bonusOf(stealth()), abilityModifier("CHA"))), add(stealth(), 1)),
     add(skillBonus(pickOf(records.perception)), 2),
   );
   const early = rule.one("eval", { phase: "PreLevel" }).text;
@@ -119,7 +119,7 @@ test("a delayed Will bonus reads Stealth before a subsequent change", () => {
 
 test("a late guard reads a skill before a loop can change it", () => {
   const rule = evaluations(sequenceOf(
-    when(atLeast(skillBonus(pickOf(records.stealth)), 1), add(checks.attack, abilityModifier("CHA"))),
+    when(atLeast(bonusOf(skillBonus(pickOf(records.stealth))), 1), add(checks.attack, abilityModifier("CHA"))),
     forEach(hero.skills, skill => [add(skillBonus(skill), 1)]),
   ));
   expect(rule.one("eval").text).toMatch(/skStealth[^]*#attrmod\[aCHA\][^]*foreach pick/);

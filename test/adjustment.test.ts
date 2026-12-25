@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { adjustments } from "./simulation/adjustments";
 import { hero as makeHero } from "./simulation/expressions";
-import { add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonus, times, weaponBonus } from "type20/pf1";
+import { bonusOf, add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonus, times, weaponBonus } from "type20/pf1";
 import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multiply, sequenceOf, set } from "type20/pf1";
 import examples, { keenWeapon, slashing } from "../examples/adjustments";
 import training from "../examples/training";
@@ -186,7 +186,7 @@ test("input identity distinguishes two menus and composes runtime arithmetic", (
   const n = counter({ min: 1, max: 4 });
   const rule = adjustment({
     id: "pTwo", name: "Assist", inputs: [first, second, n],
-    effects: [add(skillBonus(second), maximum(1, minus(plus(skillBonus(first), times(n, 2)), 3)))],
+    effects: [add(skillBonus(second), maximum(1, minus(plus(bonusOf(skillBonus(first)), times(n, 2)), 3)))],
   });
   const xml = compile(rule);
   expect(xml).toContain('field="pAdjust" value="1"');

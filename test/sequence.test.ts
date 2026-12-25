@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, abilityScore, add, adjustment, atLeast, below, capAt, characterLevel, checks,
+  bonusOf, abilityModifier, abilityScore, add, adjustment, atLeast, below, capAt, characterLevel, checks,
   damageType, forEach, hero, matches, pickOf, records, sequenceOf, set, skillBonus, weaponBonus, when, where,
   type Action,
 } from "type20/pf1";
@@ -16,7 +16,7 @@ const rule = (...effects: Action[]) => adjustment({id:"pOrder",name:"Order",effe
 const evals = (...effects: Action[]) => parseXml(compile(rule(...effects))).one("thing").all("eval");
 
 test("ordered arithmetic reads intermediate values, including a limit before an addition", () => {
-  const read = add(checks.will, skill);
+  const read = add(checks.will, bonusOf(skill));
   const chain = sequenceOf(capAt(skill, 5), read, add(skill, 3));
   const h = makeHero();
   h.sheet.skStealth = 7;
@@ -37,12 +37,12 @@ test("a sequence constrains independent steps and reports the step that misses a
 
 test("a changing guard is evaluated once and a stable guard may span phases", () => {
   const late = add(checks.will, abilityModifier("CHA"));
-  const guarded = when(below(skill, 3), sequenceOf(set(skill, 3), add(checks.will, 1)));
+  const guarded = when(below(bonusOf(skill), 3), sequenceOf(set(skill, 3), add(checks.will, 1)));
   const h = makeHero();
   h.sheet.skStealth = 1;
   adjustments(compile(rule(guarded)))("pOrder",{pIsOn:1},{hero:h});
   expect(h.sheet).toEqual({skStealth:3, svWill:1});
-  expect(() => evals(when(below(skill, 3), sequenceOf(set(skill, 3), late))))
+  expect(() => evals(when(below(bonusOf(skill), 3), sequenceOf(set(skill, 3), late))))
     .toThrow(/changing condition.*PreLevel.*PostAttr/);
   const stable = evals(when(atLeast(characterLevel, 1), sequenceOf(add(skill, 3), late)));
   expect(stable.map(s => s.attr("phase"))).toEqual(["PostLevel","PostAttr"]);

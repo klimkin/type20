@@ -33,7 +33,10 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
     }
     case "classScaling": case "sourceLevel": return { step: "afterLevels", source: "sourceClassLevel" };
     case "heroField": return onRead?.({ group: "hero." + value.id });
+    case "bonusOf": return onRead?.(fieldAccess(value.stat));
+    case "totalOf": return { step: "presentation", source: "totalOf" };
     case "stat":
+      if (value.check) throw Error("A check target is not a number. Use bonusOf for its additive field or totalOf for an individual skill or save.");
       if (value.step === "attributeBonus" || value.field === "aModBonus") {
         if (value.target.kind === "fixed") onRead?.(scoreAccess(value.target.id));
         return { step: "scoresReady", source: value.step === "attributeBonus" ? "abilityScore" : value.field };
@@ -59,6 +62,8 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
 
 export function schedule(step: Step, input: Read, id: string): Step {
   if (!input || !later(input.step, step)) return step;
+  if (input.source === "totalOf")
+    throw Error(id + ": Hero Lab calculates the final total too late for this effect. Use totalOf in a title or annotation.");
   switch (step) {
     case "checks": case "damage": case "weaponAttack":
       if (!later(input.step, "afterAttributes")) return input.step;

@@ -107,8 +107,10 @@ export type Step = "weaponAttack" | "equipment" | "checks" | "difficulty" | "enh
   | "abilityValue" | "beforeForm" | "reach" | "actorSummary"
   | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
+export type CheckTarget = Stat & { readonly check: true };
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
-export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
+export type Amount = number | Counter | (Stat & { readonly check?: never }) | Readonly<{ kind: Binary; left: Amount; right: Amount }>
+  | Readonly<{ kind: "bonusOf" | "totalOf"; stat: CheckTarget }>
   | Readonly<{ kind: "classScaling"; base: number; everyLevels: number }>
   | Readonly<{ kind: "parameter" | "sourceLevel" }>
   | Readonly<{ kind: "savedCount"; editor: SavedCounters; index: number }>

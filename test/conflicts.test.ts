@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, abilityScore, activation, add, adjustment, below, capAt, checks, choose,
+  bonusOf, abilityModifier, abilityScore, activation, add, adjustment, below, capAt, checks, choose,
   damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, records, sequenceOf,
   set, skillBonus, title, weaponBonus, when, where, type Action,
 } from "type20/pf1";
@@ -9,7 +9,7 @@ import {
 const base = { id:"pConflict", name:"Conflict" };
 const skill = skillBonus(pickOf(records.stealth));
 const build = (...effects: Action[]) => compile(adjustment({ ...base, effects }));
-const read = add(checks.will,skill);
+const read = add(checks.will,bonusOf(skill));
 const raise = add(skill,1);
 
 function rejected(a: Action, b: Action, error: RegExp) {
@@ -41,7 +41,7 @@ test("only outside limits can follow a sequence that reads or limits their field
 
 test("a limit needs a shared sequence step boundary with another change", () => {
   const extra = add(checks.reflex, 1);
-  const condition = below(checks.attack, 3);
+  const condition = below(bonusOf(checks.attack), 3);
   const change = sequenceOf(add(skill, 3), extra);
   for (const bound of [capAt(skill, 5), floorAt(skill, 5)]) {
     const limited = sequenceOf(bound, add(checks.will, 1));

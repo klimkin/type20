@@ -1,0 +1,67 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import {
+  activation, add, adjustment, atLeast, bonusOf, capAt, checks, choose, competence, floorAt, hero, join,
+  pickOf, records, resistance, sequenceOf, signed, skillBonus, title, totalOf, when, type Action,
+} from "type20/pf1";
+
+const stealth = skillBonus(pickOf(records.stealth));
+const base = { id: "pCheck", name: "Check" };
+const build = (...effects: Action[]) => compile(adjustment({ ...base, effects }));
+
+test("numbers, conditions and labels require explicit check reads even without tsc", () => {
+  for (const effect of [
+    // @ts-expect-error Bare skills are targets.
+    add(checks.will, stealth),
+    // @ts-expect-error Bare saves are targets.
+    when(atLeast(checks.will, 1), add(stealth, 1)),
+    // @ts-expect-error Notes must specify what to display.
+    title(signed(stealth)),
+  ]) expect(() => build(effect)).toThrow(/bonusOf.*totalOf/);
+  // @ts-expect-error No individual total for all skills.
+  expect(() => totalOf(checks.skills)).toThrow("individual");
+  // @ts-expect-error Concentration has no additive field.
+  expect(() => bonusOf(checks.concentration)).toThrow("target");
+});
+
+test("only explicit additive reads can feed earlier effects", () => {
+  const xml = build(sequenceOf(add(stealth, 3), add(stealth, competence(5)), add(checks.will, bonusOf(stealth))));
+  expect(xml).toContain("hero.child[svWill].field[Bonus].value += #skillbonus[skStealth]");
+  expect(() => build(add(checks.will, totalOf(stealth)))).toThrow(/final total too late/);
+  expect(() => build(when(atLeast(totalOf(checks.reflex), 1), add(stealth, 1)))).toThrow(/too late/);
+});
+
+test("display reads use Hero Lab's final individual skill and save totals", () => {
+  const xml = build(title(join(signed(totalOf(stealth)), " / ", signed(totalOf(checks.will)))),
+    add(stealth, competence(5)), add(checks.saves, 9));
+  expect(xml).toMatch(/phase="Render"[^]*skStealth\].field\[skTotal\][^]*svWill\].field\[svTotal\]/);
+});
+
+test("neither order nor a sequence can make an individual limit include other fields", () => {
+  for (const [bound, change] of [
+    [capAt(checks.will, 5), add(checks.saves, 9)],
+    [floorAt(stealth, 2), add(checks.skills, -3)],
+    [capAt(stealth, 5), add(stealth, competence(9))],
+    [capAt(checks.will, 5), add(checks.will, resistance(9))],
+    [capAt(stealth, 5), add(checks.skills, competence(9))],
+  ] as const) {
+    expect(() => build(bound, change)).toThrow(/limit/);
+    expect(() => build(change, bound)).toThrow(/limit/);
+    expect(() => build(sequenceOf(change, bound))).toThrow(/limit/);
+  }
+  expect(() => build(add(checks.skills, 2), add(stealth, 1), capAt(checks.reflex, 3))).not.toThrow();
+  expect(() => build(add(checks.knowledge, 2), capAt(stealth, 3))).not.toThrow();
+  const selected = choose(hero.skills);
+  expect(() => compile(adjustment({ ...base, inputs: [selected], effects: [
+    add(checks.knowledge, 2), capAt(skillBonus(selected), 3),
+  ] }))).toThrow(/limit/);
+});
+
+test("a group can reach a field after a read, including in an activation", () => {
+  const change = add(checks.skills, 2);
+  const read = when(atLeast(bonusOf(stealth), 1), add(checks.will, 1));
+  expect(() => build(sequenceOf(change, read))).toThrow(/group bonus reaches Stealth later/);
+  expect(() => compile(adjustment({ ...base, effects: [change],
+    grants: [activation({ id: "aBonus", name: "Bonus", effects: [read] })],
+  }))).toThrow(/group bonus reaches Stealth later/);
+});

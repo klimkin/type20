@@ -207,6 +207,12 @@ export class Context {
         const { field,owner } = this.binding(value);
         return x.numberField(field,owner);
       }
+      case "bonusOf": return this.stat(value.stat);
+      case "totalOf": {
+        const target = value.stat.target;
+        const save = target.kind === "fixed" && target.type === "save";
+        return x.numberField(save ? "svTotal" : "skTotal",this.pick(target));
+      }
       case "stat": return value.step === "attributeBonus" && value.target.kind === "fixed"
         ? x.macroValue("attrvalue", identifier(value.target.id)) : this.stat(value);
       case "tagMax": return x.tagMaximum(this.reference(value.target),identifier(value.group));

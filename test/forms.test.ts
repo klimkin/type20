@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { add, adjustment, checks, choose, creatureForm, hero, polymorph, senses, spellTrample } from "type20/pf1";
+import { bonusOf, add, adjustment, checks, choose, creatureForm, hero, polymorph, senses, spellTrample } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 import { script } from "./simulation/script";
 import { adjustments } from "./simulation/adjustments";
@@ -10,7 +10,7 @@ import { styles } from "./fixtures/documents";
 import { join, signed, special } from "type20/pf1";
 
 test("a shape can grant independent movement, senses, defenses and named specials", () => {
-  const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.", join("Echo ", signed(checks.initiative)));
+  const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.", join("Echo ", signed(bonusOf(checks.initiative))));
   const form = creatureForm({
     id: "tEcho", name: "Echo", size: "tiny", speed: 5, movement: { fly: 30 }, maneuver: "poor",
     attacks: [{ kind: "sting", damage: "1d2" }], grants: [echo], ranges: { blindsense: 20 },

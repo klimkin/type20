@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, abilityScore, activation, add, adjustment, appendDescription, capAt, checks,
+  bonusOf, abilityModifier, abilityScore, activation, add, adjustment, appendDescription, capAt, checks,
   enhancement, floorAt, join, pickOf, records, sequenceOf, signed, skillBonus, when, below, type Action,
 } from "type20/pf1";
 import { parseXml } from "../tools/xml";
@@ -10,7 +10,7 @@ import { hero } from "./simulation/expressions";
 
 const label = {id:"pLimit", name:"Limit"};
 const skill = skillBonus(pickOf(records.stealth));
-const note = appendDescription(join("Stealth ",signed(skill)));
+const note = appendDescription(join("Stealth ",signed(bonusOf(skill))));
 const apply = (...effects: Action[]) => {
   const h = hero(), fields = {pIsOn:1, DescAppend:""};
   h.sheet.skStealth = 4;
@@ -20,7 +20,7 @@ const apply = (...effects: Action[]) => {
 };
 
 test("an external cap follows the entire sequence, including its last read", () => {
-  const chain = sequenceOf(add(skill, 3), add(checks.will, skill));
+  const chain = sequenceOf(add(skill, 3), add(checks.will, bonusOf(skill)));
   const cap = capAt(skill, 5);
   for (const actions of [[cap, chain], [chain, cap]])
     expect(apply(...actions).sheet).toEqual({skStealth:5, svWill:7});
@@ -32,20 +32,20 @@ test("a note inside a sequence reads the final field and keeps its position", ()
   const raise = add(skill, abilityModifier("CHA"));
   expect(apply(sequenceOf(note, raise), other).text).toBe("{br}Stealth +7{br}Next");
   expect(apply(note, other, raise, capAt(skill, 5)).text).toBe("{br}Stealth +5{br}Next");
-  expect(apply(note, when(below(checks.will, 1), raise)).text).toBe("{br}Stealth +7");
+  expect(apply(note, when(below(bonusOf(checks.will), 1), raise)).text).toBe("{br}Stealth +7");
 });
 
 test("a note tests its own guard at its sequence step and displays the final value", () => {
   const raise = add(skill, abilityModifier("CHA"));
-  const guarded = when(below(skill, 6), appendDescription("Quiet"));
+  const guarded = when(below(bonusOf(skill), 6), appendDescription("Quiet"));
   expect(apply(sequenceOf(raise, guarded)).text).toBe("");
   expect(apply(sequenceOf(guarded, raise)).text).toBe("{br}Quiet");
-  expect(apply(when(below(skill, 6), sequenceOf(note, add(skill, 3)))).text).toBe("{br}Stealth +7");
+  expect(apply(when(below(bonusOf(skill), 6), sequenceOf(note, add(skill, 3)))).text).toBe("{br}Stealth +7");
 });
 
 test("an outside limit follows a sequenced note's condition but precedes its displayed value", () => {
   const cap = capAt(skill, 5);
-  const guarded = when(below(skill, 6), appendDescription("Quiet"));
+  const guarded = when(below(bonusOf(skill), 6), appendDescription("Quiet"));
   const chain = sequenceOf(add(skill, 3), guarded);
   const display = sequenceOf(add(skill, 3), note);
   for (const effects of [[chain, cap], [cap, chain]]) {
@@ -58,24 +58,24 @@ test("an outside limit follows a sequenced note's condition but precedes its dis
 });
 
 test("a changing guard stays together when a sibling needs one of its steps", () => {
-  const guarded = when(below(skill, 6), sequenceOf(add(skill, 3), add(checks.will, skill)));
+  const guarded = when(below(bonusOf(skill), 6), sequenceOf(add(skill, 3), add(checks.will, bonusOf(skill))));
   for (const effects of [[guarded, note], [note, guarded]]) {
     expect(apply(...effects)).toEqual({ sheet: { skStealth: 7, svWill: 7 }, text: "{br}Stealth +7" });
   }
-  const depends = when(below(skill, 6), sequenceOf(add(skill, 3), appendDescription(signed(checks.will))));
+  const depends = when(below(bonusOf(skill), 6), sequenceOf(add(skill, 3), appendDescription(signed(bonusOf(checks.will)))));
   const will = add(checks.will, 2);
   for (const effects of [[depends, will], [will, depends]]) expect(apply(...effects).text).toBe("{br}+2");
 });
 
 test("a changing guard cannot straddle an outside limit in either order", () => {
-  const guarded = when(below(skill, 6), sequenceOf(add(skill, 3), note));
+  const guarded = when(below(bonusOf(skill), 6), sequenceOf(add(skill, 3), note));
   const cap = capAt(skill, 5);
   for (const effects of [[guarded, cap], [cap, guarded]])
     expect(() => apply(...effects)).toThrow(/changing condition|circular dependency/);
 });
 
 test("a request to display a final value before a conditional append can conflict with its guard", () => {
-  const chain = sequenceOf(when(below(skill, 6), appendDescription("Quiet")), add(skill, 3));
+  const chain = sequenceOf(when(below(bonusOf(skill), 6), appendDescription("Quiet")), add(skill, 3));
   expect(apply(chain, note).text).toBe("{br}Quiet{br}Stealth +7");
   expect(() => apply(note, chain)).toThrow("circular dependency");
 });

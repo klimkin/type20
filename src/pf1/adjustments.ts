@@ -1,6 +1,6 @@
 import {
   add as increase, equal, join, maximum, plus, sequenceOf, signed, when, where,
-  type Action, type Addition, type Against, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
+  type Action, type Addition, type Against, type Amount, type CheckTarget, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
 import { components } from "./components";
@@ -114,8 +114,24 @@ export const abilityDC = (target: PickRef<"ability">): Stat =>
 // the DC of the ability itself has no effect.
 export const adjustChannelDC = (amount: Amount): Action =>
   when({ kind: "exists", id: "xChannel" }, add(fixed("ability", "xChannel", "abDC", "checks"), amount));
-export const skillBonus = (target: PickRef<"skill">): Stat =>
-  ({ kind: "stat", target, field: "Bonus", step: "checks" });
+export const skillBonus = (target: PickRef<"skill">) =>
+  ({ kind: "stat", check: true, target, field: "Bonus", step: "checks" } as const);
+
+export function bonusOf(stat: CheckTarget): Amount {
+  if (!stat.check) throw Error("Expected a check or skill bonus target");
+  return { kind: "bonusOf", stat };
+}
+
+type Individual = ReturnType<typeof skillBonus> | (typeof import("./checks").checks)["will" | "reflex" | "fortitude"];
+
+export function totalOf(stat: Individual): Amount {
+  if (!stat.check) throw Error("Only individual skills and saves have a readable total");
+  const target = stat.target;
+  const type = "from" in target ? target.from.type : target.type;
+  if (type !== "skill" && !(type === "save" && target.kind === "fixed" && target.id !== "svAll"))
+    throw Error("Only individual skills and saves have a readable total");
+  return { kind: "totalOf", stat };
+}
 
 type Weapon = PickRef<"weapon">;
 type Armor = PickRef<"armor">;

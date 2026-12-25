@@ -68,7 +68,7 @@ bonus, even if the outer cap later reduces that bonus.
 ```ts
 effects: [
   capAt(stealth, 5),
-  sequenceOf(add(stealth, 3), add(checks.will, stealth)),
+  sequenceOf(add(stealth, 3), add(checks.will, bonusOf(stealth))),
 ]
 ```
 
@@ -102,7 +102,7 @@ different stages.
 A single guarded effect may change the value it tests.
 
 ```ts
-when(below(stealth, 3), set(stealth, 3))
+when(below(bonusOf(stealth), 3), set(stealth, 3))
 ```
 
 Check the condition once before applying that effect. Reject an unordered
@@ -115,6 +115,23 @@ when(slashing, sequenceOf(makePiercing, addDamage))
 
 Here `makePiercing` removes the slashing tag. Retesting `slashing` before
 `addDamage` could silently skip the damage.
+
+## Targets and values
+
+A check or skill target identifies what to change. A calculation, label
+or condition must explicitly choose what to read.
+
+- `bonusOf(stealth)` reads the additive field at that step. It excludes
+  separately stored bonus types. A sequence orders field changes but
+  never merges types. Hero Lab distributes group changes later, so a
+  record cannot rely on a group change reaching an individual field.
+- `totalOf(stealth)` and `totalOf(checks.will)` read Hero Lab's final skill
+  and save totals. Use them in a title or annotation. They arrive too
+  late to calculate another save, skill or ordinary situational note.
+- A limit applies to the additive field. Type20 rejects an individual
+  limit paired with a group change or a separately stored bonus to that
+  target in the same record, even in a sequence. Other records can still
+  change the total. See the [live results](bonus-verification.md).
 
 ## Final reads and presentation order
 

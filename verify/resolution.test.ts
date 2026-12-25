@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import assert from "node:assert/strict";
 import { compile } from "type20/herolab";
-import { add, adjustment, appendDescription, below, capAt, checks, floorAt, sequenceOf, signed, when } from "type20/pf1";
+import { bonusOf, add, adjustment, appendDescription, below, capAt, checks, floorAt, sequenceOf, signed, when } from "type20/pf1";
 import { adjustments } from "../test/simulation/adjustments";
 import { hero } from "../test/simulation/expressions";
 import { property } from "./property";
@@ -9,7 +9,7 @@ import { property } from "./property";
 const target = checks.will;
 const declarations = [
   capAt(target, 6), add(target, 3), floorAt(target, -2), add(target, 1),
-  appendDescription(signed(target)), capAt(target, checks.reflex), floorAt(target, checks.fortitude),
+  appendDescription(signed(bonusOf(target))), capAt(target, bonusOf(checks.reflex)), floorAt(target, bonusOf(checks.fortitude)),
 ];
 const n = fc.integer({min:-12, max:12});
 const permutation = fc.shuffledSubarray(declarations, {minLength: declarations.length});
@@ -17,7 +17,7 @@ const permutation = fc.shuffledSubarray(declarations, {minLength: declarations.l
 property("moving a cap never changes a note's test inside a sequence",
   fc.tuple(n, n, n, n), ([base, delta, limit, threshold]) => {
     const cap = capAt(target, limit);
-    const chain = sequenceOf(add(target, delta), when(below(target, threshold), appendDescription("Below")));
+    const chain = sequenceOf(add(target, delta), when(below(bonusOf(target), threshold), appendDescription("Below")));
     for (const effects of [[cap, chain], [chain, cap]]) {
       const h = hero(), fields = { pIsOn: 1, DescAppend: "" };
       h.sheet.svWill = base;
@@ -28,7 +28,7 @@ property("moving a cap never changes a note's test inside a sequence",
     }
   });
 
-const ambiguous = [add(checks.attack, 1), add(checks.will, checks.attack), add(checks.reflex, 1)];
+const ambiguous = [add(checks.attack, 1), add(checks.will, bonusOf(checks.attack)), add(checks.reflex, 1)];
 property("changing the order of an ambiguous pair never hides the conflict",
   fc.shuffledSubarray(ambiguous, {minLength:ambiguous.length}), effects => {
     assert.throws(() => compile(adjustment({id:"pAmbig",name:"Ambiguous",effects})), /pAmbig[^]*reads Attack/);

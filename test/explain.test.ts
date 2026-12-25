@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { abilityModifier, add, adjustment, against, atLeast, capAt, characterLevel, checks, sequenceOf, when } from "type20/pf1";
+import { bonusOf, abilityModifier, add, adjustment, against, atLeast, capAt, characterLevel, checks, sequenceOf, when } from "type20/pf1";
 import { explain } from "../src/explain";
 import gear from "../examples/gear";
 
@@ -37,6 +37,6 @@ test("situational bonuses explain the condition without claiming a mechanical ch
 });
 
 test("explain names conflicts even when compilation rejects a rule", () => {
-  const rule = adjustment({id:"pRead", name:"Read", effects:[add(checks.attack, 1), add(checks.will, checks.attack)]});
+  const rule = adjustment({id:"pRead", name:"Read", effects:[add(checks.attack, 1), add(checks.will, bonusOf(checks.attack))]});
   expect(explain(rule)).toMatch(/Conflict: .*Attack.*Will/);
 });

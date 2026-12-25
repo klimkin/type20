@@ -88,7 +88,7 @@ when referring to the declared controls.
 
 ```ts
 const stealth = skillBonus(pickOf(records.stealth));
-sequenceOf(add(stealth, 1), add(checks.will, stealth))
+sequenceOf(add(stealth, 1), add(checks.will, bonusOf(stealth)))
 ```
 
 Here Will uses the increased bonus. Reverse the two steps for the earlier
