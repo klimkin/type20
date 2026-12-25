@@ -80,9 +80,22 @@ export function concurrent(a: Effect, b: Effect) {
 
 function readConflict(reader: Effect, writer: Effect) {
   if (!writer.target || writer.target.group.startsWith("attribute.")) return;
+  if (limit(writer.action) && !writer.parents.some(a => a.kind === "ordered") &&
+      reader.parents.some(a => a.kind === "ordered")) return;
   const fields = note(reader.action) ? reader.guard.fields : reader.inputs.fields;
   const read = fields.find(field => overlaps(field, writer.target!));
   if (read) return "reads " + describeAccess(read) + " while another effect changes it";
+}
+
+// Only siblings of the same sequence have an explicit order. Effects
+// within one of its steps (such as a when block) still need checking.
+function ordered(a: Effect, b: Effect) {
+  let common: Action | undefined;
+  for (const [i, parent] of a.parents.entries()) {
+    if (parent !== b.parents[i]) break;
+    common = parent;
+  }
+  return common?.kind === "ordered";
 }
 
 function writeConflict(a: Action, b: Action) {
@@ -105,6 +118,17 @@ export class Analysis {
 
   constructor(readonly id: string) {}
 
+  stable(block: Action) {
+    const fields = inputsOf(block).fields;
+    if (!fields.length) return true;
+    const children = [...this.effects.values()].filter(e => e.parents.includes(block));
+    for (const effect of this.effects.values()) {
+      const target = effect.target;
+      if (target && fields.some(field => overlaps(field, target)) && children.some(e => concurrent(e, effect))) return false;
+    }
+    return true;
+  }
+
   collect(actions: readonly Action[], owner: Owner = { entry: this.id, name: this.id },
     parents: Action[] = [], guard: Inputs = { ready: undefined, fields: [] }): Action[] {
     return actions.map(original => {
@@ -120,7 +144,7 @@ export class Analysis {
       if ("stat" in action && action.stat.step === "attributeBonus" && action.kind !== "add")
         this.conflicts.add(describeEffect(effect) + ". Ability scores only accept additions.");
       for (const prior of this.effects.values()) {
-        if (!concurrent(prior, effect)) continue;
+        if (!concurrent(prior, effect) || ordered(prior, effect)) continue;
         const reason = readConflict(prior, effect) ?? readConflict(effect, prior) ??
           (target && prior.target && overlaps(target, prior.target) ? writeConflict(prior.action, action) : undefined);
         if (reason) this.conflicts.add(describeEffect(prior) + " / " + describeEffect(effect) + " — " + reason);

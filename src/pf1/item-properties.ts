@@ -16,8 +16,7 @@ function mentions(value: unknown, host: Host): boolean {
   return typeof value === "object" && value !== null && Object.values(value).some(v => mentions(v, host));
 }
 function changes(action: Action): readonly Action[] {
-  return action.kind === "when" || action.kind === "each" || action.kind === "eachBootstrap"
-    ? action.effects.flatMap(changes) : [action];
+  return "effects" in action ? action.effects.flatMap(changes) : [action];
 }
 
 function property<K extends string>(spec: Property<K>, type: K, powerType: string, guards: Effects,

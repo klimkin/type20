@@ -1,5 +1,5 @@
-import { FieldOrder, type Inputs } from "./dependencies";
-import { Analysis, analyzeAdjustment } from "./analysis";
+import { FieldOrder, latest, type Inputs, type Read } from "./dependencies";
+import { Analysis, analyzeAdjustment, note as isNote } from "./analysis";
 import { definitionCriteria } from "./definition-filter";
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
@@ -47,6 +47,7 @@ export class Context {
   host?: { ref: PickRef; target: x.Target };
   sourceLevel?: x.Numeric;
   order = new FieldOrder();
+  private sequence: { after: Read; last: Read } | undefined;
   private sequences = 0;
   private tagChanges = 0;
   private numbers = 0;
@@ -283,25 +284,48 @@ export class Context {
     this.scripts.set(key,lines);
   }
 
-  block(actions: readonly Action[], input: Inputs, wrap: (body: e.Effects) => e.Effect) {
+  block(block: Extract<Action, { effects: readonly Action[] }>, input: Inputs, wrap: (body: e.Effects) => e.Effect) {
+    const actions = block.effects;
     if (!actions.length) throw Error("Empty effect block");
     const outer = this.scripts;
     this.scripts = new Map();
     for (const action of actions) this.action(action, input);
     const inner = this.scripts;
     this.scripts = outer;
+    if (inner.size > 1 && containsSequence(block) && !this.analysis.stable(block)) {
+      throw Error(this.id + ": a changing " + (block.kind === "each" ? "filter" : "condition") +
+        " cannot be tested once across " + [...inner.keys()].map(step => timing[step].join(" ")).join(" and "));
+    }
     for (const [step,blocks] of inner) this.emit(step,wrap(blocks.flat()));
   }
 
   action(action: Action, guard?: Inputs): void {
     const input = this.order.inputs(action, guard);
     const emit = (step: Step, ...body: e.Effect[]) => {
-      const scheduled = this.order.schedule(action, step, input, this.id);
+      const sequence = !isNote(action) && this.sequence;
+      const scheduled = this.order.schedule(action, step,
+        sequence ? { ...input, ready: latest(input.ready, sequence.after) } : input, this.id);
+      if (sequence) sequence.last = latest(sequence.last, { step: scheduled, source: "preceding sequence step" });
       const effect = this.analysis.effects.get(action);
       if (effect) effect.scheduled = scheduled;
       this.emit(scheduled, ...body);
     };
     switch (action.kind) {
+      case "ordered": {
+        const parent = this.sequence;
+        const current = this.sequence = { after: parent?.after, last: parent?.after };
+        for (const [index, step] of action.effects.entries()) {
+          try {
+            this.action(step, input);
+          } catch (error) {
+            throw Error(`${this.id}: sequence step ${index + 1} (${step.kind}) failed. ${(error as Error).message}`, { cause: error });
+          }
+          current.after = current.last;
+        }
+        if (parent) parent.last = latest(parent.last, current.last);
+        this.sequence = parent;
+        return;
+      }
       case "call": return emit(action.step,e.call(identifier(action.procedure.id)));
       case "proficiency": return emit("equipment",
         e.forEachThing(action.weapons,[e.collectTags(x.eachThing,"WepProf")]),e.giveTags(x.hero,"WepProf"));
@@ -315,7 +339,7 @@ export class Context {
         const target = action.target;
         this.bootstrap = action.item;
         const filter = action.component === undefined ? undefined : x.tagged("component",identifier(action.component));
-        this.block(action.effects, input,body => target.kind === "definitionChoice"
+        this.block(action, input,body => target.kind === "definitionChoice"
           ? e.forEachBootstrap(this.reference(target),body,filter)
           : e.forEachThing(identifier(target.component),[e.forEachBootstrap(x.eachThing,body,filter)],x.tagged("thingid",identifier(target.id))));
         this.bootstrap = undefined;
@@ -328,7 +352,7 @@ export class Context {
         this.pick(action.target),this.label(action.label),x.textField("name")));
       case "when": {
         const condition = this.condition(action.test);
-        return this.block(action.effects, input,body => e.when(condition,body));
+        return this.block(action, input,body => e.when(condition,body));
       }
       case "each": {
         if (this.member) throw Error("Nested collection loops are unsupported");
@@ -336,7 +360,7 @@ export class Context {
         if (from.gizmo && (from.minion || from.gizmo !== this.gizmo)) throw Error("Undeclared gizmo");
         this.actor(from.minion);
         this.member = action.item;
-        this.block(action.effects, input,body => e.forEachPick(from,body));
+        this.block(action, input,body => e.forEachPick(from,body));
         this.member = undefined;
         return;
       }
@@ -370,6 +394,10 @@ export class Context {
       ...this.actorSetup,
     ];
   }
+}
+
+function containsSequence(action: Action): boolean {
+  return action.kind === "ordered" || ("effects" in action && action.effects.some(containsSequence));
 }
 
 function selectionGuard(field: string,owner = x.self) {

@@ -150,6 +150,10 @@ export const any = (...terms: Predicate[]): Predicate => ({ kind: "any", terms }
 export function when(test: Predicate, ...effects: Action[]): Action {
   return { kind: "when", test, effects };
 }
+export function sequenceOf(...effects: Action[]): Action {
+  if (!effects.length) throw Error("Expected at least one sequence step");
+  return { kind: "ordered", effects };
+}
 // The projection runs once at build time. Hero Lab iterates over the underlying picks.
 type View<K extends string, T> = Readonly<{ from: Collection<K>; project: (item: Member<K>) => T }>;
 export function view<K extends string, T>(from: Collection<K>, project: (item: Member<K>) => T): View<K, T> {
@@ -181,6 +185,7 @@ export const title = (label: Label): Action => ({ kind: "title", label });
 export const annotate = (target: PickRef, label: Label): Action => ({ kind: "annotate", target, label });
 
 export type Action = NumericAction | PropertyAction
+  | Readonly<{ kind: "ordered"; effects: readonly Action[] }>
   | Readonly<{ kind: "call"; procedure: Procedure; step: Step }>
   | Readonly<{ kind: "appendDescription"; label: Label; target?: PickRef }>
   | Readonly<{ kind: "proficiency"; weapons: Collection<"weapon"> }>
