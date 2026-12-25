@@ -1,5 +1,11 @@
 import { ruleLabel } from "../compiler/identity";
 
+export function requireKind<T extends string | { recordType: string }>(ref: T, expected: string): T {
+  if (typeof ref !== "string" && ref.recordType !== expected)
+    throw Error("Expected a " + expected + " reference, received " + ref.recordType);
+  return ref;
+}
+
 type Rule = { id: string; name: string };
 
 // Single-file builds skip type checking. Only declared keys are valid names.

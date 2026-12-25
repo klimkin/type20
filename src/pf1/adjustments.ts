@@ -109,8 +109,13 @@ export const hero = {
   classAbilities: { ...components.abilities, menu: "ClassAbil" },
 } as const;
 
+function checkedPick<T extends PickRef>(target: T, expected: string): T {
+  const type = "from" in target ? target.from.type : target.type;
+  if (type !== expected) throw Error("Expected a " + expected + " pick, received " + type);
+  return target;
+}
 export const weaponBonus = (target: PickRef<"weapon">): Stat =>
-  ({ kind: "stat", target, field: "Bonus", step: "weaponAttack" });
+  ({ kind: "stat", target: checkedPick(target, "weapon"), field: "Bonus", step: "weaponAttack" });
 export const abilityDC = (target: PickRef<"ability">): Stat =>
   ({ kind: "stat", target, field: "abDC", step: "difficulty" });
 
@@ -119,7 +124,7 @@ export const abilityDC = (target: PickRef<"ability">): Stat =>
 export const adjustChannelDC = (amount: Amount): Action =>
   when({ kind: "exists", id: "xChannel" }, add(fixed("ability", "xChannel", "abDC", "checks", "Channel Energy"), amount));
 export const skillBonus = (target: PickRef<"skill">) =>
-  ({ kind: "stat", check: true, target, field: "Bonus", step: "checks" } as const);
+  ({ kind: "stat", check: true, target: checkedPick(target, "skill"), field: "Bonus", step: "checks" } as const);
 
 export function bonusOf(stat: CheckTarget): Amount {
   if (!stat.check) throw Error("Expected a check or skill bonus target");
@@ -141,6 +146,7 @@ type Weapon = PickRef<"weapon">;
 type Armor = PickRef<"armor">;
 
 export function damageType(target: Weapon, type: DamageType, mode: "add" | "replace"): Action[] {
+  checkedPick(target, "weapon");
   const tag = damageTag(type);
   const group = "wType";
   if (mode === "add") return [{ kind: "mark", target, group, tag, step: "extendType" }];
@@ -152,16 +158,17 @@ export function damageType(target: Weapon, type: DamageType, mode: "add" | "repl
 
 // Hero Lab doubles the threat range and keeps Keen from stacking with Improved Critical.
 export function keen(target: Weapon): Action {
-  return { kind: "mark", target, group: "Helper", tag: "Keen", step: "weaponQuality" };
+  return { kind: "mark", target: checkedPick(target, "weapon"), group: "Helper", tag: "Keen", step: "weaponQuality" };
 }
 
 export function ignoreArmorSpeed(target: Armor): Action[] {
+  checkedPick(target, "armor");
   return ["Slows", "SlowsEx"].map(tag => ({ kind: "unmark", target, group: "ArmorCateg", tag, step: "checks" }));
 }
 
 
 export function extraDamage(target: Weapon, label: Label): Action {
-  return { kind: "damageNote", target, label };
+  return { kind: "damageNote", target: checkedPick(target, "weapon"), label };
 }
 
 export function situational(target: PickRef, label: Label): Action {
@@ -193,9 +200,9 @@ export function switchedOff(ability: { id: string }): Predicate {
 }
 
 export function rangedAttack(target: Weapon): Amount {
-  return { kind: "stat", target, field: "wRanAtk", step: "presentation" };
+  return { kind: "stat", target: checkedPick(target, "weapon"), field: "wRanAtk", step: "presentation" };
 }
 
 export function attackCount(target: Weapon): Amount {
-  return { kind: "indexed", stat: { kind: "stat", target, field: "wNumAttTbl", step: "presentation" }, index: 0 };
+  return { kind: "indexed", stat: { kind: "stat", target: checkedPick(target, "weapon"), field: "wNumAttTbl", step: "presentation" }, index: 0 };
 }

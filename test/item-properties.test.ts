@@ -61,7 +61,7 @@ test("a property reference stays inside its own record and kind", () => {
   expect(() => weaponProperty({ ...frost, effects: () => [add(weaponBonus(escaped!), 1)] })).toThrow("outside its property");
   expect(() => weaponProperty({ ...frost, effects: () => [] })).toThrow("Property without effects");
   // @ts-expect-error Armor cannot receive weapon bonuses.
-  armorProperty({ ...frost, effects: armor => [add(weaponBonus(armor), 1)] });
+  expect(() => armorProperty({ ...frost, effects: armor => [add(weaponBonus(armor), 1)] })).toThrow("weapon pick");
 });
 
 test("a property's grants follow the parent equipment state before bootstrapping", () => {

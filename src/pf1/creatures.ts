@@ -8,7 +8,7 @@ import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
 import { abilities } from "./references";
-import { checkLateGrant, lookup, namedId } from "./validation";
+import { checkLateGrant, lookup, namedId, requireKind } from "./validation";
 import { attacks } from "./natural-attacks";
 import { energy } from "./senses";
 
@@ -24,7 +24,7 @@ export const innate = {
   atWill(spell: RecordRef<"spell">, subtype: string, options: { sense?: boolean } = {}) {
     if (!options || typeof options !== "object" || (options.sense !== undefined && typeof options.sense !== "boolean"))
       throw Error("Expected atWill options such as { sense: true }");
-    return link(spell, [
+    return link(requireKind(spell, "spell"), [
       tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(options.sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
     ]);
   },

@@ -161,7 +161,7 @@ test("collection filters constrain both menus and iteration, and cannot escape s
   expect(() => compile({ ...rule, effects: [loop, ...leaked] })).toThrow("outside");
   expect(() => compile({ ...rule, effects: [forEach(hero.skills, () => [loop])] })).toThrow("Nested");
   // @ts-expect-error Armor filters cannot target a weapon menu.
-  where(hero.armor, melee);
+  expect(() => where(hero.armor, melee)).toThrow("armor filter");
 });
 
 test("keen only assigns the native tag and leaves the threat range to Hero Lab", () => {
@@ -221,5 +221,5 @@ test("input identity distinguishes two menus and composes runtime arithmetic", (
   expect(() => compile({ ...rule, inputs: [counter({ min: 8, max: 1 })] })).toThrow("range");
   expect(() => compile({ ...rule, effects: [add(skillBonus(first), NaN)] })).toThrow("integer");
   // @ts-expect-error Equipment operations cannot target a skill.
-  weaponBonus(first);
+  expect(() => weaponBonus(first)).toThrow("weapon pick");
 });

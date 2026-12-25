@@ -35,15 +35,15 @@ test("typed records distinguish a definition, a pick, a component and a procedur
   expect(xml).toContain("#skillbonus[skPercep] += 1");
   expect(xml).toContain('<bootstrap thing="xScent">');
   // @ts-expect-error Skill picks cannot receive weapon bonuses.
-  weaponBonus(pickOf(skill));
+  expect(() => weaponBonus(pickOf(skill))).toThrow("weapon pick");
   // @ts-expect-error A skill menu cannot resolve to an armor record.
-  definitionIs(menu, record(components.armor, "mNatural"));
+  expect(() => definitionIs(menu, record(components.armor, "mNatural"))).toThrow("skill reference");
   // @ts-expect-error A record is not a query component.
-  chooseDefinition(skill);
+  expect(() => chooseDefinition(skill)).toThrow("component");
   // @ts-expect-error Native definitions cannot run as procedures.
-  call(skill, "checks");
+  expect(() => call(skill, "checks")).toThrow("procedure");
   // @ts-expect-error A procedure is not a reference to a thing.
-  grant(procedure("TestProc"));
+  expect(() => grant(procedure("TestProc"))).toThrow("record to grant");
 });
 
 test("an independent gizmo can bootstrap native records and scope a typed collection", () => {

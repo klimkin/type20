@@ -17,6 +17,8 @@ export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonl
 // The item that carries a property. Each property record owns one.
 export type Host<K extends string = string> = Readonly<{ kind: "host"; type: K }>;
 export function where<K extends string>(from: Collection<K>, ...filters: Filter<NoInfer<K>>[]): Collection<K> {
+  for (const filter of filters) if (filter.type !== from.type)
+    throw Error("Expected a " + from.type + " filter, received " + filter.type);
   return { ...from, filters: [...(from.filters ?? []), ...filters] };
 }
 export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
@@ -32,6 +34,7 @@ export function chooseDefinition<K extends string>(source: Component<K>, filter?
 export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
 export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {
   const { component, type } = typeof source === "string" ? { component: source, type: source } : source;
+  if (!type) throw Error("Expected a query component");
   return { kind: "definitionChoice", component, recordType: type, ...filter };
 }
 export const definitionCount = (query: DefinitionChoice): Label => ({ kind: "definitionCount", query });
@@ -61,7 +64,10 @@ export function inGizmo<K extends string>(owner: Gizmo, source: Component<K>): C
 }
 export type Procedure = Readonly<{ kind: "procedure"; id: string }>;
 export const procedure = (id: string): Procedure => ({ kind: "procedure", id });
-export const call = (procedure: Procedure, step: Step): Action => ({ kind: "call", procedure, step });
+export function call(procedure: Procedure, step: Step): Action {
+  if (procedure.kind !== "procedure") throw Error("Expected a procedure");
+  return { kind: "call", procedure, step };
+}
 export const definitionValue = (target: ThingRef, field: string): Amount => ({ kind: "definitionValue", target, field });
 export const hasBootstrap = (target: ThingRef, ref: string | NativeRecord): Predicate =>
   ({ kind: "hasBootstrap", target, id: typeof ref === "string" ? ref : ref.id });
@@ -74,6 +80,8 @@ export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
 export function definitionIs<K extends string>(target: DefinitionRef<K>, ref: NativeRecord<NoInfer<K>>): Predicate;
 export function definitionIs(target: ThingRef, id: string): Predicate;
 export function definitionIs(target: ThingRef, ref: string | NativeRecord): Predicate {
+  if (typeof ref !== "string" && "recordType" in target && target.recordType !== ref.recordType)
+    throw Error("Expected a " + target.recordType + " reference");
   return { kind: "definitionIs", target, id: typeof ref === "string" ? ref : ref.id };
 }
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
@@ -145,6 +153,8 @@ export const below = comparison("below");
 export const equal = comparison("equal");
 export const atLeast = comparison("atLeast");
 export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoInfer<K>>): Predicate {
+  const type = "from" in target ? target.from.type : target.type;
+  if (filter.type !== type) throw Error("Expected a " + type + " filter, received " + filter.type);
   return { kind: "matches", target, filter };
 }
 export const all = (...terms: Predicate[]): Predicate => ({ kind: "all", terms });
@@ -238,6 +248,7 @@ export type Grant =
   | (Resource & { readonly kind: "resource" });
 
 export function grant(target: string | NativeRecord): Feature {
+  if (typeof target !== "string" && target.kind !== "definition") throw Error("Expected a record to grant");
   return typeof target === "string" ? { kind: "grant", id: target }
     : { kind: "grant", id: target.id, recordType: target.recordType };
 }

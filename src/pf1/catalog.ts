@@ -1,4 +1,4 @@
-import { lookup, namedId } from "./validation";
+import { lookup, namedId, requireKind } from "./validation";
 import { recordId, type RecordRef, type CatalogRecord, type Identity, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
   type Effect } from "../program";
@@ -98,5 +98,5 @@ export function deity(spec: Identity & {
 
 export function animalTrick(spec: Identity & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord {
   return { identity: spec, component: "AnimTrick", uniqueness: "useronce",
-    fields: { triDC: spec.dc }, tags: [tag("ReqFeat", recordId(spec.requiresFeat))] };
+    fields: { triDC: spec.dc }, tags: [tag("ReqFeat", recordId(requireKind(spec.requiresFeat, "feat")))] };
 }

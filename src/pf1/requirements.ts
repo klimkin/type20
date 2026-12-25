@@ -1,3 +1,4 @@
+import { requireKind } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
 import { above, maximum, type Amount, type NativeRecord, type Predicate } from "../adjustment";
 
@@ -12,7 +13,7 @@ export const hasFeat = has("hasfeat");
 export const hasAbility = has("hasability");
 export const hasRace = has("hasrace");
 export const hasType = has("hastype");
-export const skillRanks = (skill: NativeRecord<"skill">): Amount => read("skillranks", skill);
+export const skillRanks = (skill: NativeRecord<"skill">): Amount => read("skillranks", requireKind(skill, "skill"));
 export const classLevels = (classTag: string): Amount => read("levelcount", classTag);
 export const characterLevel = read("totallevelcount");
 export const baseAttack = read("BAB");

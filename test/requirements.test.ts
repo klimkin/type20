@@ -43,5 +43,5 @@ test("requirements reject malformed references and empty messages", () => {
   expect(() => withFeat(prerequisite("Bad", hasFeat("bad]")))).toThrow();
   expect(() => withFeat(prerequisite(" ", hasFeat("fDodge")))).toThrow("Empty prerequisite message");
   // @ts-expect-error A racial ability has no skill ranks.
-  skillRanks(abilities.pounce);
+  expect(() => skillRanks(abilities.pounce)).toThrow("skill reference");
 });

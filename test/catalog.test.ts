@@ -85,7 +85,7 @@ test("catalog fields, equipment timing and requirements vary independently", () 
   expect(xml).toContain('group="WepProf" tag="wDagger"');
   expect(xml).toContain("hero.tagis[RaceGroup.Elf]");
   // @ts-expect-error A racial ability is not a skill pick.
-  wondrousItem({ ...fixture, slot: "neck", cost: 1, effects: [add(skillBonus(pickOf(abilities.pounce)), competence(1))] });
+  expect(() => wondrousItem({ ...fixture, slot: "neck", cost: 1, effects: [add(skillBonus(pickOf(abilities.pounce)), competence(1))] })).toThrow("skill pick");
 });
 
 test("catalog references use the original IDs for replacements, skills and master checks", () => {
@@ -167,9 +167,9 @@ test("installed references keep their Pathfinder kinds and spell levels", () => 
   expect(xml).toContain('group="ClassSkill" tag="skFly"');
   expect(xml).toContain('thing="spLight0"');
   // @ts-expect-error An at-will spell requires a spell reference.
-  innate.atWill(skills.swim, "stLantern");
+  expect(() => innate.atWill(skills.swim, "stLantern")).toThrow("spell reference");
   // @ts-expect-error A domain cannot satisfy a feat requirement.
-  animalTrick({ ...fixture, dc: 12, requiresFeat: domains.law });
+  expect(() => animalTrick({ ...fixture, dc: 12, requiresFeat: domains.law })).toThrow("feat reference");
 });
 
 test("creature records retain repeated tags, hit dice scaling and level-indexed companion values", () => {
