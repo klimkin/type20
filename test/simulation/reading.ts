@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readXml, type Element } from "../../tools/xml";
 import { hero, type Fields, type Options } from "./expressions";
-import { script } from "./script";
+import { schedule } from "./schedule";
 
 export const rolls = ["Attack","svRef","svFort","AllSkills","svWill","Initiative"];
 export const alignments = "LG NG CG LN N CN LE NE CE".split(" ");
@@ -67,16 +67,6 @@ export function session({ alignment = "LG", draw, existing = 0, ...options }: Ru
   }
   const total = (byType: Record<string, number>) => Object.values(byType).reduce((a,b) => a+b,0);
   return { context, totals: () => [Object.values(h.penalties),Object.values(h.bonuses).map(total)] as const };
-}
-
-export function schedule(things: Element[]) {
-  const order = ["First","PreLevel","Render"];
-  return things.flatMap((thing,index) => thing.all("eval").map(event => {
-    const phase = event.attr("phase"), priority = Number(event.attr("priority"));
-    assert(order.includes(phase),phase);
-    const timing = (phase === "PreLevel" ? "Pre-levels" : phase) + "/" + priority;
-    return { index, phase: order.indexOf(phase), priority, evaluate: script(event.text,timing) };
-  })).sort((a,b) => a.phase - b.phase || a.priority - b.priority);
 }
 
 export function rows(things: Element[], probe = false) {

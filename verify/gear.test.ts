@@ -3,6 +3,7 @@ import { compile } from "type20/herolab";
 import gear from "../examples/gear";
 import { hero } from "../test/simulation/expressions";
 import { script } from "../test/simulation/script";
+import { schedule } from "../test/simulation/schedule";
 import { parseXml } from "../tools/xml";
 
 const catalog = parseXml(compile(gear));
@@ -11,17 +12,14 @@ const item = (id: string) => catalog.one("thing", { id });
 test("only worn clothing contributes to the single cold-weather note", () => {
   const coat = item("gT20Cold"), furs = item("gT20Furs");
   const base = Number(coat.one("fieldval", { field: "trkMax" }).attr("value"));
-  const apply = [coat, furs].map(item => {
-    const event = item.one("eval", { phase: "PostLevel" });
-    return { item, priority: Number(event.attr("priority")), run: script(event.text) };
-  }).sort((a,b) => a.priority - b.priority);
+  const apply = schedule([coat, furs]);
   for (const [wearCoat, wearFurs, total] of [[0,0,0],[0,1,2],[1,0,5],[1,1,7]] as const) {
     const h = hero();
     const notes: { target: string; text: string; source: string }[] = [];
     const fields = { name: coat.attr("name"), id: coat.attr("replaces"), trkMax: base, gIsEquip: wearCoat };
     h.equipment.push({ fields: { ...fields, gIsEquip: 0 }, tags: [] }, { fields, tags: [] });
     const furFields = { name: furs.attr("name"), gIsEquip: wearFurs };
-    for (const step of apply) step.run(step.item === coat ? fields : furFields, { hero: h, notes });
+    for (const step of apply) step.evaluate(step.index === 0 ? fields : furFields, { hero: h, notes });
     expect(notes).toEqual(total ? [{
       target: "svFort", text: "+" + total + " circumstance bonus vs. cold weather",
       source: (wearCoat ? coat : furs).attr("name"),

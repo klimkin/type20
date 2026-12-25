@@ -2,15 +2,20 @@ import assert from "node:assert/strict";
 import { parseXml } from "../../tools/xml";
 import { hero, type Fields, type Options } from "./expressions";
 import { script } from "./script";
+import { chronological, schedule, timing } from "./schedule";
 
 export function adjustments(xml: string) {
   const doc = parseXml(xml);
-  const cache = new Map<string, ReturnType<typeof script>[]>();
-  return (id: string, fields: Fields, options: Options = {}) => {
+  const cache = new Map<string, ReturnType<typeof schedule>>();
+  return (id: string, fields: Fields, options: Options = {}, activations: { id: string; fields: Fields }[] = []) => {
     const context = { hero: hero(), tags: [], ...options };
-    if (!cache.has(id)) cache.set(id,doc.one("thing",{id}).all("eval")
-      .map(event => script(event.text,event.attr("phase"))));
-    for (const run of cache.get(id)!) run(fields,context);
+    const ids = [id, ...activations.map(a => a.id)];
+    const key = ids.join("/");
+    if (!cache.has(key)) cache.set(key, schedule(ids.map(id => doc.one("thing", { id }))));
+    for (const { index, evaluate } of cache.get(key)!) {
+      if (index) evaluate(activations[index - 1]!.fields, { ...context, parent: fields });
+      else evaluate(fields, context);
+    }
   };
 }
 
@@ -85,13 +90,9 @@ export function checkForms(xml: string) {
     h.armor.push({ tags: ["EquipType.Shield"],fields: { gWeight: 10 } });
     const fields = { name: thing.attr("name"),pIsOn };
     const grants: Record<string,Record<string,string>[]> = {};
-    const phases = ["First","PreLevel","Render"];
     const events = [...thing.all("eval"),...thing.all("bootstrap").map(b => b.one("containerreq"))];
-    const phase = (i: typeof thing) => phases.indexOf(i.attr("phase"));
-    events.sort((a,b) => phase(a)-phase(b) || Number(a.attr("priority"))-Number(b.attr("priority")));
-    for (const event of events) {
-      assert(phase(event) >= 0);
-      if (event.tag === "eval") script(event.text,event.attr("phase"))(fields,options);
+    for (const { event, label } of events.map(event => ({event,...timing(event)})).sort(chronological)) {
+      if (event.tag === "eval") script(event.text,label)(fields,options);
       else if (event.text.match(/Custom\.\w+/g)?.some(tag => h.tags.includes(tag))) {
         const boot = thing.all("bootstrap").find(b => b.children.includes(event))!;
         (grants[boot.attr("thing")] ??= []).push(Object.fromEntries(boot.all("autotag").map(t => [t.attr("group"),t.attr("tag")])));

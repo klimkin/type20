@@ -17,6 +17,7 @@ export function hero(): Hero {
   return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], abilities: {}, armor: [], casters: [] };
 }
 export type Options = {
+  modifiers?: Record<string, number>;
   parent?: Fields;
   children?: Record<string, Fields>;
   tags?: string[];
@@ -85,6 +86,8 @@ export function location(token: string): [Slot, string] {
 }
 
 function reference(token: string): Expression {
+  const modifier = /^#attrmod\[(a[A-Z]{3})\]$/.exec(token);
+  if (modifier) return f => required(f.modifiers?.[modifier[1]!], token);
   if (token === "isroot") return f => Number(f.parent !== undefined && f.parent !== f.self);
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;

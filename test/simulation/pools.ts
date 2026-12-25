@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { parseXml, readXml } from "../../tools/xml";
 import { compile, companion, type Input } from "type20/herolab";
-import { data, schedule, session, type Run } from "./reading";
+import { data, session, type Run } from "./reading";
+import { schedule } from "./schedule";
 import { script } from "./script";
 import type { Fields } from "./expressions";
 

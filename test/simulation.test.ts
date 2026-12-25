@@ -2,6 +2,42 @@ import { expect, test } from "bun:test";
 import { compareXml, parseXml } from "../tools/xml";
 import { script } from "./simulation/script";
 import type { Fields } from "./simulation/expressions";
+import { hero } from "./simulation/expressions";
+import { adjustments } from "./simulation/adjustments";
+import { schedule } from "./simulation/schedule";
+import { compile } from "type20/herolab";
+import { abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
+
+test("simulation interleaves activation and parent evaluations by phase and priority", () => {
+  const apply = adjustments(`<document>
+    <thing id="parent">
+      <eval phase="PostAttr" priority="5000">field[log].text &amp;= "C"</eval>
+      <eval phase="PreLevel" priority="9000">field[log].text &amp;= "A"</eval>
+    </thing>
+    <thing id="child">
+      <eval phase="PostAttr" priority="1000">root.field[log].text &amp;= field[key].text</eval>
+    </thing>
+  </document>`);
+  const fields = { log: "" };
+  apply("parent", fields, {}, [{ id: "child", fields: { key: "B" } }]);
+  expect(fields.log).toBe("ABC");
+  for (const event of ['phase="Mystery"', 'phase="First" priority="bad"'])
+    expect(() => schedule([parseXml(`<document><eval ${event}/></document>`)])).toThrow("Unsupported simulation schedule");
+});
+
+test("an active child shares the hero and honors its parent's switch", () => {
+  const xml = compile(adjustment({ id: "pTrial", name: "Trial",
+    effects: [add(naturalArmorBonus, abilityModifier("CON"))],
+    grants: [activation({ id: "aTrial", name: "Focus", effects: [add(checks.will, 2)] })],
+  }));
+  const apply = adjustments(xml);
+  for (const pIsOn of [0,1]) for (const abilActive of [0,1]) {
+    const h = hero();
+    apply("pTrial", { pIsOn }, { hero: h, modifiers: { aCON: 3 } }, [{ id: "aTrial", fields: { abilActive } }]);
+    expect(h.sheet.mNatural ?? 0).toBe(pIsOn * 3);
+    expect(h.sheet.svWill ?? 0).toBe(pIsOn * abilActive * 2);
+  }
+});
 
 test("the simulator rejects unknown instructions even in unreachable branches", () => {
   expect(() => script("if (0 = 1) then\nperform mystery[Example]\nendif")).toThrow("Unsupported statement");
