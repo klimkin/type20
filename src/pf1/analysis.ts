@@ -128,7 +128,8 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
   if (!("stat" in change) && change.kind !== "bonus") return;
   const target = change.kind === "bonus" ? pickAccess(change.target, change.additiveField) : writer.target!;
   const operation = reader.action.kind;
-  if (limit(reader.action) || operation === "set" || operation === "multiply") {
+  // Two multipliers scale their own fields. Their factors still need the read checks below.
+  if (limit(reader.action) || operation === "set" || (operation === "multiply" && change.kind !== "multiply")) {
     const field = reader.target!;
     const typed = change.kind === "bonus" && overlaps(target, field);
     const group = distributesTo(target, field);

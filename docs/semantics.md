@@ -97,6 +97,12 @@ The same rule applies when changing a group and adding to one member.
 For example, `sequenceOf(set(checks.saves, 3), add(checks.will, 2))`
 contributes +3 to each save and another +2 to Will.
 
+Two independent multipliers need no sequence. For example,
+`multiply(checks.saves, 2)` doubles the group field and
+`multiply(checks.will, 2)` doubles the Will field. Neither multiplier
+applies twice. A factor that reads a field the other effect changes
+still needs an explicit order.
+
 ```ts
 sequenceOf(set(checks.will, 3), add(checks.saves, 2))
 ```
