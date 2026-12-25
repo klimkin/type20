@@ -4,10 +4,17 @@ import { add, adjustment, fighterGroup, maneuverBonus, maneuverDefense, weaponPr
 
 const generate = (...effects: Action[]) => compile(adjustment({ id: "pTest", name: "Test", effects }));
 
-test("maneuver bonuses separate attack from defense", () => {
-  const xml = generate(add(maneuverBonus("grapple"), 2), add(maneuverDefense("trip"), 4));
-  expect(xml).toContain("hero.child[manGrapple].field[manCMB].value += 2");
-  expect(xml).toContain("hero.child[manTrip].field[manCMD].value += 4");
+test("each combat maneuver reaches its own native attack and defense fields", () => {
+  // Native record IDs are part of the Hero Lab interface.
+  for (const [maneuver, id] of [
+    ["bullRush", "manBullRus"], ["dirtyTrick", "manDirtTri"], ["disarm", "manDisarm"],
+    ["drag", "manDrag"], ["grapple", "manGrapple"], ["overrun", "manOverrun"],
+    ["reposition", "manReposit"], ["steal", "manSteal"], ["sunder", "manSunder"], ["trip", "manTrip"],
+  ] as const) {
+    const xml = generate(add(maneuverBonus(maneuver), 2), add(maneuverDefense(maneuver), 4));
+    expect(xml).toContain("hero.child[" + id + "].field[manCMB].value += 2");
+    expect(xml).toContain("hero.child[" + id + "].field[manCMD].value += 4");
+  }
 });
 
 test("proficiency collects the tags of every matching weapon", () => {

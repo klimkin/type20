@@ -58,7 +58,7 @@ function native(base: Character) {
   const picks = new Map<string, PickState>();
   const options: Options = { hero: h, scores, modifiers, notes: [] };
   for (const key of [...attributes, ...Object.keys(saves), ...Object.keys(skills),
-    "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed"])
+    "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed", "tSpeed"])
     h.sheet[key] = 0;
   for (const id of Object.keys(skills)) {
     // A chosen pick and a fixed skill point at the same field.
@@ -76,6 +76,7 @@ function native(base: Character) {
     h.weapons.push(pick);
     attacks[id] = { attack: weapon.attack, damage: weapon.damage };
   }
+  h.sheet.tSpeed = base.speed ?? 30;
   const supported = new Set([...Object.keys(h.sheet), ...picks.keys()]);
   const additive = (id: string) => h.sheet[id]! + (h.penalties[id] ?? 0);
   const delta = (id: string) => additive(id) + stacked(h.bonuses[id]);
@@ -107,7 +108,7 @@ function native(base: Character) {
     totals.ac = common + dex + natural + delta("tACDodge");
     totals.touch = common + dex + delta("tACDodge");
     totals.flatFooted = common + Math.min(0, dex) + natural;
-    totals.speed = (base.speed ?? 30) + delta("Speed");
+    totals.speed = h.sheet.tSpeed! + delta("Speed");
     totals.Initiative = (base.initiative ?? 0) + dex + delta("Initiative");
     totals.Attack = delta("Attack");
     totals.Damage = delta("Damage");

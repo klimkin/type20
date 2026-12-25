@@ -55,6 +55,17 @@ test("a weapon changing its type cannot lose the rest of a guarded sequence", ()
       add(weaponBonus(w), delayed ? abilityModifier("CHA") : 1));
     return [filtered ? chain : when(matches(w,slashing), chain)];
   });
-  expect(evals(effect(false, false))[0]!.text).toMatch(/tagis[^]*delete[^]*assign[^]*Bonus/);
-  for (const filter of [true,false]) expect(() => evals(effect(true, filter))).toThrow(/cannot be tested once/);
+  for (const filtered of [true, false]) {
+    const h = makeHero();
+    h.weapons = [
+      { fields: { Bonus: 2 }, tags: ["wType.S"] },
+      { fields: { Bonus: 4 }, tags: ["wType.B"] },
+    ];
+    adjustments(compile(rule(effect(false, filtered))))("pOrder", { pIsOn: 1 }, { hero: h });
+    expect(h.weapons).toEqual([
+      { fields: { Bonus: 3 }, tags: ["wType.P"] },
+      { fields: { Bonus: 4 }, tags: ["wType.B"] },
+    ]);
+    expect(() => evals(effect(true, filtered))).toThrow(/cannot be tested once/);
+  }
 });

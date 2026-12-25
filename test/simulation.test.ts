@@ -3,7 +3,7 @@ import { compareXml, parseXml } from "../tools/xml";
 import { script } from "./simulation/script";
 import type { Fields } from "./simulation/expressions";
 import { hero } from "./simulation/expressions";
-import { adjustments } from "./simulation/adjustments";
+import { adjustments, granted } from "./simulation/adjustments";
 import { schedule } from "./simulation/schedule";
 import { compile } from "type20/herolab";
 import { abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
@@ -37,6 +37,24 @@ test("an active child shares the hero and honors its parent's switch", () => {
     expect(h.sheet.mNatural ?? 0).toBe(pIsOn * 3);
     expect(h.sheet.svWill ?? 0).toBe(pIsOn * abilActive * 2);
   }
+});
+
+test("the simulator rejects unsupported grant conditions and misdirected field writes", () => {
+  for (const requirement of ["!hero#Custom.Wolf", "hero#Custom.Wolf & hero#Custom.Bear"])
+    expect(() => granted(requirement, ["Custom.Wolf"])).toThrow("Unsupported grant condition");
+  for (const [target, field] of [["svWill", "abDC"], ["Speed", "abDC"], ["Damage", "tSpeed"], ["Damage", "Bonus"]])
+    expect(() => script(`hero.child[${target}].field[${field}].value += 4`)).toThrow("Unsupported target field");
+});
+
+test("a procedure can return a value without leaking scratch variables or ending its caller", () => {
+  const procedures = new Map([["offer", "var price as number\nvar scratch as number\nscratch = 0.5\nprice += scratch\ndone"]]);
+  const call = script("var price as number\nprice = 2\ncall offer\nfield[gCost].value = price", "", procedures);
+  const fields = { gCost: 0 };
+  call(fields);
+  expect(fields.gCost).toBe(2.5);
+  expect(() => script("call offer\nfield[gCost].value = scratch", "", procedures)({})).toThrow("Missing simulation input");
+  expect(() => script("call unknown", "", procedures)).toThrow("call unknown");
+  expect(() => script("call outer", "", new Map([["outer", "call offer"], ...procedures]))).toThrow("call offer");
 });
 
 test("the simulator rejects unknown instructions even in unreachable branches", () => {

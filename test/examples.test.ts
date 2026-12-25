@@ -21,6 +21,20 @@ for (const group of [skills, ...Object.values(references)]) {
   }
 }
 
+// Inspect syntax so that aliases and destructuring cannot expose internals.
+function checkAccess(source?: string) {
+  const internal = "/^(identity|target|id|field|component)$/";
+  const rules = ["MemberExpression[computed=false][property.name", "MemberExpression[property.value",
+    "ObjectPattern > Property[key.name", "ObjectPattern > Property[key.value"]
+    .map(selector => selector + "=" + internal + "]");
+  const args = source === undefined ? ["examples", "--ignore-pattern=examples/advanced/**"] :
+    ["--stdin", "--stdin-filename=trial.ts"];
+  const result = Bun.spawnSync([process.execPath, "lint",
+    "--rule", "no-restricted-syntax: " + JSON.stringify(["error", ...rules]), ...args],
+    source === undefined ? {} : { stdin: Buffer.from(source) });
+  if (result.exitCode) throw Error(result.stdout.toString() + result.stderr.toString());
+}
+
 function checkVocabulary(source: string, file: string) {
   // Strip comments and types, then keep descriptions out of the syntax checks.
   const code = ts.transformSync(source).replace(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g,
@@ -33,11 +47,11 @@ function checkVocabulary(source: string, file: string) {
         throw Error(`${file}: use a Pathfinder name for ${value}`);
       return '""';
     });
-  expect(code, file).not.toMatch(/\.(?:identity|target|id|field|component)\b/);
   expect(code, file).not.toMatch(/\b(?:classId|className|categoryName|requiresState|exclusiveGroup|parent|editor|storage|storageTrial|programs|setup)\s*:/);
 }
 
 test("ordinary examples use game terms and public Pathfinder builders", () => {
+  checkAccess();
   for (const path of new Bun.Glob("examples/**/*.ts").scanSync()) {
     const file = path.replaceAll("\\", "/");
     const advanced = file.startsWith("examples/advanced/");
@@ -58,10 +72,15 @@ test("the example check distinguishes references from authored IDs and prose", (
   for (const expression of [
     '{ damageType: "B" }', '{ role: "Spell" }', '["manGrapple"]', '["skFly"]', 'innate.atWill("spMajoIma3", subtype)',
     '{ slot: "EquipOff" }', '{ classId: "external" }', '{ parent: "PCHeader" }',
-    'feat.identity.id', 'flankingBonus.target', 'equipment.furs.id',
   ]) {
     expect(() => checkVocabulary("export default " + expression, "trial.ts"), expression).toThrow();
   }
+  for (const source of [
+    "export default feat.identity.id", "export default flankingBonus.target",
+    'export default equipment.furs["id"]', "export const { id } = skills.stealth",
+    "const { id: alias } = skills.fly; export default alias",
+  ]) expect(() => checkAccess(source), source).toThrow("no-restricted-syntax");
+  checkAccess('export default { id: "pWalk", description: "Read .target" }');
   checkVocabulary(`// hero.target
     export default { id: "pT20Walk", name: "Troll", description: "Read the .target property", spell: spells.light };
   `, "trial.ts");

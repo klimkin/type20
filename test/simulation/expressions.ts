@@ -24,12 +24,14 @@ export type Options = {
   classLevel?: number;
   bab?: number;
   ranks?: Record<string, number>;
+  minions?: Record<string, string[]>;
   parent?: Fields;
   children?: Record<string, Fields>;
   tags?: string[];
   hero?: Hero;
   chosen?: PickState;
   menus?: Record<string, Fields>;
+  menuTags?: Record<string, string[]>;
   skills?: Record<string, Fields>;
   catalog?: PickState[];
   onVisit?: () => void;
@@ -47,6 +49,7 @@ export type Frame = Options & {
   tags: string[];
   hero: Hero;
   item?: PickState;
+  focus?: string;
 };
 export type Expression = (frame: Frame) => Value;
 type Slot = (frame: Frame) => Fields;
@@ -62,7 +65,7 @@ export function modifierTarget(owner: string): (f: Frame) => string {
   if (child) return () => child[1]!;
   if (owner === "eachpick") return f => String(required(f.item?.fields.id, owner));
   if (owner === "field[pChosen].chosen") return f => String(required(f.chosen?.fields.id, owner));
-  const menu = /^field\[(pChosen2|usrChosen[12])\]\.chosen$/.exec(owner);
+  const menu = /^field\[(pChosen2|usrChosen[123])\]\.chosen$/.exec(owner);
   if (menu) return f => String(required(f.menus?.[menu[1]!]?.id, owner));
   throw Error("Unknown modifier target " + owner);
 }
@@ -74,7 +77,7 @@ export function location(token: string): [Slot, string] {
     return [f => f.hero.bonuses[id(f)] ??= {}, "ModCirc"];
   }
   if (token === "hero.child[ArmorClass].field[tACDodge].value") return [f => f.hero.sheet, "tACDodge"];
-  const menu = /^field\[(pChosen2|usrChosen[12])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
+  const menu = /^field\[(pChosen2|usrChosen[123])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (menu) return [f => required(f.menus?.[menu[1]!], token), menu[2]!];
   const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (skill) return [f => required(f.skills?.[skill[1]!],token),skill[2]!];
@@ -92,8 +95,9 @@ export function location(token: string): [Slot, string] {
   if (token === "@text") return [f => f.self, "output"];
   const value2 = /^#value2\[(\w+)\]$/.exec(token);
   if (value2) return [f => required(f.hero.abilities[value2[1]!], token), "abValue2"];
-  if ((match = /^#(?:skillbonus|dc)\[(\w+)\]$/.exec(token)))
+  if ((match = /^#skillbonus\[(sk\w+|AllSkills|AllKnow)\]$/.exec(token)))
     return [f => f.hero.sheet, match[1]!];
+  if (token === "#dc[xChannel]") return [f => f.hero.sheet, "xChannel"];
   if ((match = /^portal\[(\w+)\]\.(visible|left|top|width)$/.exec(token)))
     return [f => required(f.ui, token), match[1] + "_" + match[2]];
   if ((match = /^(?:root\.)?gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(?:value|text)$/.exec(token))) {
@@ -107,6 +111,10 @@ export function location(token: string): [Slot, string] {
   }
   if ((match = /^hero\.child\[(\w+)\]\.field\[(Bonus|tDamBonus|abDC|Penalty|tSpeed)\]\.value$/.exec(token))) {
     const [,child,key] = match;
+    // A form sets base speed independently of a bonus to movement.
+    if (key === "tSpeed" && child === "Speed") return [f => f.hero.sheet, "tSpeed"];
+    const field = child === "Damage" ? "tDamBonus" : child === "xChannel" ? "abDC" : "Bonus";
+    if (key !== "Penalty" && key !== field) throw Error("Unsupported target field: " + token);
     return [f => key === "Penalty" ? f.hero.penalties : f.hero.sheet, child!];
   }
   if ((match = /^(?:herofield\[(\w+)\]\.value|#value\[(\w+)\])$/.exec(token)))
@@ -133,9 +141,15 @@ function reference(token: string): Expression {
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
+  const chosenTag = /^field\[(usrChosen[123])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
+  if (chosenTag) return f => Number(!!f.menuTags?.[chosenTag[1]!]?.includes(chosenTag[2]!));
+  const chosenName = /^field\[(usrChosen[123])\]\.chosen\.livename$/.exec(token);
+  if (chosenName) return f => required(f.menus?.[chosenName[1]!]?.livename, token);
+  const focused = /^focus\.tagis\[(\w+\.\w+)\]$/.exec(token);
+  if (focused) return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(focused[1]!));
   const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
   if (skill) return f => Number(!!f.skills?.[skill[1]!]);
-  const selection = /^field\[(pChosen2?|usrChosen[12])\]\.(ischosen|chosen.idstring)$/.exec(token);
+  const selection = /^field\[(pChosen2?|usrChosen[123])\]\.(ischosen|chosen.idstring)$/.exec(token);
   if (selection) return f => {
     const field = selection[1]!;
     const id = f.self[field] ?? (field === "pChosen" ? f.chosen?.fields.id : f.menus?.[field]?.id);
@@ -200,7 +214,7 @@ export function expression(source: string): Expression {
     const token = required(tokens[i++],source);
     if (token === '"') throw Error("Unterminated string in " + source);
     if (token.startsWith('"')) return () => token.slice(1,-1);
-    if (/^\d+$/.test(token)) return () => Number(token);
+    if (/^\d+(?:\.\d+)?$/.test(token)) return () => Number(token);
     if (token === "-") { const arg = atom(); return f => -Number(arg(f)); }
     if (token === "(") { const inner = parse(); close(); return inner; }
     if (tokens[i] !== "(") return reference(token);

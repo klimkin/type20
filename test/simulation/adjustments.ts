@@ -74,6 +74,12 @@ export function checkStacking(xml: string) {
   check(1,["pUnluck",-2],["pUnluck",-2],["pLuckB",3]);
 }
 
+export function granted(requirement: string, tags: readonly string[]) {
+  const tag = /^hero#(Custom\.\w+)$/.exec(requirement.trim());
+  if (!tag) throw Error("Unsupported grant condition: " + requirement);
+  return tags.includes(tag[1]!);
+}
+
 export function checkForms(xml: string) {
   const doc = parseXml(xml);
   function transform(id: string, selection?: string, pIsOn = 1) {
@@ -93,7 +99,7 @@ export function checkForms(xml: string) {
     const events = [...thing.all("eval"),...thing.all("bootstrap").map(b => b.one("containerreq"))];
     for (const { event, label } of events.map(event => ({event,...timing(event)})).sort(chronological)) {
       if (event.tag === "eval") script(event.text,label)(fields,options);
-      else if (event.text.match(/Custom\.\w+/g)?.some(tag => h.tags.includes(tag))) {
+      else if (granted(event.text, h.tags)) {
         const boot = thing.all("bootstrap").find(b => b.children.includes(event))!;
         (grants[boot.attr("thing")] ??= []).push(Object.fromEntries(boot.all("autotag").map(t => [t.attr("group"),t.attr("tag")])));
       }
@@ -106,7 +112,7 @@ export function checkForms(xml: string) {
     assert.equal(state.armor[0]!.fields.gWeight,25);
   }
   const climb = transform("pCustom","tClimb");
-  assert.deepEqual(climb.sheet,{ tSize: 0, Speed: 30, aSTR: 2, mNatural: 2, xClimb: 20 });
+  assert.deepEqual(climb.sheet,{ tSize: 0, tSpeed: 30, aSTR: 2, mNatural: 2, xClimb: 20 });
   const claw = { Value: "2", wMain: "1d3_3" };
   assert.deepEqual(climb.grants.wClaw,[claw]);
   assert.equal(climb.grants.wBite![0]!.wMain,"1d6_5");

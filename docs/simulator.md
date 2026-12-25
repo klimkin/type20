@@ -33,9 +33,10 @@ test("Will includes base, group and morale contributions", () => {
 | While editing | `bun test` | One operation, a compiler rejection, or a small [matrix of legal orders](../test/check-matrix.test.ts). |
 | When changing effects or timing | `bun run verify:sim` | Character results, generated rules and recorded Hero Lab observations, all in memory. |
 | Before merging | `bun run test:all` | Static checks, unit tests and `bun run verify`. Verification includes simulation, tracker scenarios, CLI builds, saved layouts and XML round trips. |
+| When checking historical output | `bun run verify:compat` | Review differences in the selected files, including changes to local variable names. |
 | When relying on new native behavior | Hero Lab on a disposable hero | Check timing, stacking, menus, displayed values and save/reload behavior as relevant. |
 
-Run the full command once when you need all offline checks. There is no
+Run `test:all` once for the regular checks. There is no
 need to run the smaller suites first. For generated failures, [replay the
 shrunk case](property-testing.md#reproduce-a-failure) and keep a small
 regression test at the lowest tier that can reproduce it.
@@ -81,6 +82,23 @@ with and without a +1 weapon bonus per four levels.
 | Level bonus only | +10, 1d8+2 | +10, 1d8+2 |
 | Both | +11, 1d8+3 | +10, 1d8+2 |
 | Belt and Dexterity 14, no level bonus | +9, 1d8+1 | +10, 1d8 |
+
+## Test boundaries
+
+- Calculate expectations from independent examples, game rules or live
+  observations. Give selected items and the hero's collections the same
+  underlying picks so a change to an unselected item is observable.
+- Exercise emitted scripts through their results. Reserve XML assertions
+  for native contracts such as field names, menu bindings and timing.
+  Keep historical output comparisons separate from behavior tests.
+- Use a temporary defect to check that a regression test fails for the
+  right reason. Renaming a compiler temporary should leave it passing.
+
+The [item tests](../test/catalog.test.ts) supply the exported procedure
+bodies to the evaluator. It supports one call level and shares locals
+declared by both caller and procedure. The [tracker tests](../test/simulation/pools.ts)
+derive visibility from the emitted tags and allow clicks only on visible
+controls. These checks do not model Hero Lab's entire editor.
 
 ## Where Hero Lab is still needed
 

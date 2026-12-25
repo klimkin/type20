@@ -52,7 +52,9 @@ for (const rule of [keenWeapon,addSlash,slashing,lucky]) {
   property(rule.source.name+" changes only the selected weapon as declared",inputs,input => {
     const {selected,enabled,amount} = input;
     const actual = structuredClone(input.weapons), expected = structuredClone(input.weapons);
-    const options: Options = {bonuses:[],...(selected !== null && {chosen:actual[selected]})};
+    const hero = makeHero();
+    hero.weapons = actual;
+    const options: Options = {hero,bonuses:[],...(selected !== null && {chosen:actual[selected]})};
     const run = () => apply(rule.id,{pIsOn:Number(enabled),pAdjust:amount},options);
     const calls: Options["bonuses"] = [];
     if (enabled && selected !== null) {
@@ -65,11 +67,11 @@ for (const rule of [keenWeapon,addSlash,slashing,lucky]) {
       }
     }
     run();
-    assert.deepEqual(actual,expected);
+    assert.deepEqual(hero.weapons,expected);
     assert.deepEqual(options.bonuses,calls);
     if (rule === keenWeapon) {
       run();
-      assert.deepEqual(actual,expected);
+      assert.deepEqual(hero.weapons,expected);
     }
   });
 }

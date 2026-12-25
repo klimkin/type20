@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { analyzeAdjustment } from "../src/pf1/analysis";
+import { compile } from "type20/herolab";
 import {
   add, adjustment, bonusOf, capAt, checks, floorAt, morale, multiply, pickOf, records, sequenceOf, set,
   skillBonus, type Action,
@@ -26,8 +26,11 @@ for (const [name, member, group] of [
     cap: capAt(member, 3), floor: floorAt(member, 3), read: add(checks.attack, bonusOf(member)),
   };
   const changes = [add(member, 4), add(member, morale(4)), add(group, 4), add(checks.reflex, 4)];
-  const accepts = (...effects: Action[]) =>
-    analyzeAdjustment(adjustment({ id: "pMatrix", name: "Matrix", effects })).analysis.conflicts.size === 0;
+  function checkBuild(effects: Action[], label: string, accepted: boolean) {
+    const build = () => compile(adjustment({ id: "pMatrix", name: "Matrix", effects }));
+    if (accepted) expect(build, label).not.toThrow();
+    else expect(build, label).toThrow(/Matrix \(pMatrix\)/);
+  }
   for (const [operation, valid] of cases) {
     test(name + " " + operation + " ordering", () => {
       const op = operations[operation];
@@ -36,9 +39,9 @@ for (const [name, member, group] of [
         for (const before of [true, false]) {
           const pair = before ? [op, change] : [change, op];
           const label = ["same field", "typed", "group", "unrelated"][i] + (before ? " before" : " after");
-          expect(accepts(...pair), label).toBe(policy === "any");
-          expect(accepts(sequenceOf(...pair)), "sequence " + label)
-            .toBe(policy !== "never" && (before || policy !== "before"));
+          checkBuild(pair, label, policy === "any");
+          checkBuild([sequenceOf(...pair)], "sequence " + label,
+            policy !== "never" && (before || policy !== "before"));
         }
       }
     });

@@ -12,7 +12,10 @@ export function checkHarrowing(path: string) {
   let tested = 0;
   for (const {alignment,opposite,draw,counts,penalty} of readings()) {
     const f = fresh("3 days");
-    if (alignment === "N") press(f,opposite);
+    if (alignment === "N") {
+      run(f, { alignment });
+      press(f, opposite);
+    }
     const result = run(f,{alignment,draw});
     assert.deepEqual([...String(f.root.Notes).slice(2,20)].map(Number),counts);
     assert.deepEqual(f.actions.map(a => !!a.shown),counts.filter((_,i) => i%3 !== 2).map(Boolean));
@@ -100,6 +103,10 @@ export function checkSpending(path: string) {
   }
   assert(actions.every(a => !a.shown));
   assert.equal(root.pDuration,"");
+  assert.throws(() => press(f,"inc0"), /Hidden button/);
+  assert(f.ui.edit_visible);
+  root.pAdjust = 1;
+  run(f);
   press(f,"inc0");
   assert.deepEqual(run(f),[penalties,zero]);
   assert.match(String(root.abText2),/Remove 1/);
@@ -107,11 +114,19 @@ export function checkSpending(path: string) {
   assert.deepEqual(run(f),[zero,zero]);
   assert.equal(root.Notes,spent);
   const restored = structuredClone(f);
-  restored.root.Notes = spent.slice(0,32)+"1"+spent.slice(33);
-  assert.deepEqual(run(restored,{loading:true}),[penalties,zero]);
-  assert.equal(restored.root.livename,"Harrowing (1/4)");
+  // Reassign one Attack penalty to a use, keeping all nine cards assigned.
+  press(restored, "dec2");
+  run(restored);
+  press(restored, "inc0");
+  run(restored);
+  assert.equal(restored.labels.summary, "9 / 9 assigned");
+  restored.root.pAdjust = 0;
+  assert.deepEqual(run(restored,{loading:true}),[[-1,...penalties.slice(1)],zero]);
+  assert.equal(restored.root.livename,"Harrowing (1/5)");
+  root.pAdjust = 0;
+  run(f);
   assert(restored.actions[0]!.shown);
-  assert.doesNotMatch(restored.labels.row2!,/\{text /);
+  assert.match(restored.labels.row0!, /1 \/ 3$/);
 
   root.pDuration = "8 days";
   root.pIsOn = 0;
@@ -136,7 +151,7 @@ export function checkEditing(path: string) {
   const { fresh,run,press } = pools(path);
   const notes = fresh();
   notes.root.Notes = "Session notes";
-  press(notes,"inc0");
+  assert.deepEqual(run(notes),[zero,zero]);
   press(notes,"Reroll");
   assert.deepEqual(run(notes),[zero,zero]);
   assert.equal(notes.root.Notes,"Session notes");
@@ -176,9 +191,12 @@ export function checkEditing(path: string) {
   assert.deepEqual(run(legacy,{loading:true}),[penalties,attack]);
   assert.match(legacy.labels.row0!,/1 \/ 2  \x95$/);
   assert.equal(legacy.actions[0]!.livename,"Harrowing - Attack +1 (1/2)");
+  legacy.root.pAdjust = 1;
+  run(legacy);
   press(legacy,"dec0");
   assert.deepEqual(run(legacy),[penalties,zero]);
   press(legacy,"inc2");
+  legacy.root.pAdjust = 0;
   assert.deepEqual(run(legacy),[[-3,...penalties.slice(1)],zero]);
   assert.match(legacy.labels.row2!,/-2$/);
   legacy.actions[3]!.abilActive = 1;

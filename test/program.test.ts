@@ -1,4 +1,5 @@
 import { checkGroup, checks, collectionCheck, components, effectPools, luck, programEffect, spellAdjustment } from "type20/pf1";
+import { script } from "./simulation/script";
 import { adjustments } from "./simulation/adjustments";
 import { parseXml } from "../tools/xml";
 import { expect, test } from "bun:test";
@@ -154,7 +155,7 @@ test("numeric identities preserve precedence and never erase dynamic operands", 
   expect(() => generate(p.on("level",[p.set(value,p.multiply(0,p.local("missing")))]))).toThrow("Undeclared");
 });
 
-test("procedure inputs and outputs share one declaration per script and scratch variables stay distinct", () => {
+test("procedure calls exchange parameters and keep scratch variables private", () => {
   const rate = p.procedure("rate",{ units: "number",price: "number",title: "string" },({ units,price,title }) => {
     const raw = p.local("units");
     return [p.declare(raw),p.set(raw,p.multiply(units,3)),p.set(price,p.sum(raw,2)),p.set(title,p.format("Cost ",price))];
@@ -163,9 +164,12 @@ test("procedure inputs and outputs share one declaration per script and scratch 
     p.on("level",[rate.invoke({ units: 2 }),p.set(p.state.cost,rate.parameters.price),
       rate.invoke({ units: 4 }),p.append(p.state.name,rate.parameters.title)]),
   ] })] }));
-  expect(xml.match(/var units as number/g)).toHaveLength(2);
-  expect(xml).toMatch(/var (?!units\b)(\w+) as number\s+\1 = units \* 3\s+price = \1 \+ 2/);
-  expect(xml).toContain("units = 2\ncall rate\nfield[gCost].value = price\nunits = 4\ncall rate");
+  const doc = parseXml(xml);
+  const procedures = new Map(doc.all("procedure").map(p => [p.attr("id"), p.text]));
+  const run = script(doc.one("thing").one("eval").text, "PostLevel", procedures);
+  const fields = { gCost: 0, livename: "Ward " };
+  run(fields);
+  expect(fields).toEqual({ gCost: 8, livename: "Ward Cost 14" });
   expect(() => generate(p.on("level",[p.set(p.state.cost,rate.parameters.price)]))).toThrow("Unbound");
   expect(() => generate(p.on("level",[p.set(p.state.cost,p.local("unused"))]))).toThrow("Undeclared");
   expect(() => generate(p.on("level",[p.assignTag(p.hero,"bad]","x")]))).toThrow("Invalid record ID");

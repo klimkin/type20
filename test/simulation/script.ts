@@ -51,8 +51,23 @@ function statement(line: string): Statement {
     return f => { f.hero.tags.push(...f.tags.filter(t => t.startsWith("Custom."))); };
   if (line === 'perform assignstr["SpInfo." & sref]')
     return f => { f.self.info = "SpInfo." + required(f.locals.sref,line); };
-  if (/^perform delete\[(?:Helper\.(?:AdjSpell|AdjConfer|ShowSpec)|User\.Activation)\]$/.test(line))
+  if (/^perform delete\[Helper\.(?:AdjSpell|AdjConfer)\]$/.test(line))
     return f => { f.self.shown = 0; };
+  const focus = /^perform field\[(usrChosen[123])\]\.chosen\.setfocus$/.exec(line);
+  if (focus) return f => { f.focus = focus[1]!; };
+  const localTag = /^perform (assign|delete)\[((?:CalcAttr|SpecialTab|gType)\.\w+)\]$/.exec(line);
+  if (localTag) return f => {
+    const tag = localTag[2]!, index = f.tags.indexOf(tag);
+    if (localTag[1] === "assign" && index < 0) f.tags.push(tag);
+    if (localTag[1] === "delete" && index >= 0) f.tags.splice(index, 1);
+  };
+  const hide = /^perform delete\[(Helper\.ShowSpec|User\.Activation)\]$/.exec(line);
+  if (hide) return f => {
+    const index = f.tags.indexOf(hide[1]!);
+    if (index !== -1) f.tags.splice(index, 1);
+  };
+  const assign = /^perform hero\.minion\[(\w+)\]\.assign\[(Custom\.\w+)\]$/.exec(line);
+  if (assign) return f => { required(f.minions?.[assign[1]!], line).push(assign[2]!); };
   const description = /^perform delete\[(DescInfo\.\w+)\]$/.exec(line);
   if (description) return f => { f.tags = f.tags.filter(tag => tag !== description[1]); };
   const tag = /^perform (hero|eachpick|field\[pChosen\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
@@ -77,6 +92,8 @@ function statement(line: string): Statement {
       f.notes?.push({ target: target(f), text: String(text(f)), source: String(required(f.self[note[3]!],line)) });
     };
   }
+  const enhance = /^#enhancementbonus\[(field\[usrChosen[123]\]\.chosen),\s*([^,]+)\]$/.exec(line);
+  if (enhance) return statement("#applybonus[BonEnhance," + enhance[1] + "," + enhance[2] + "]");
   // A comma in the value would give Hero Lab an extra macro argument.
   const bonus = /^#apply(bonus|penalty)\[(\w+),\s*([^,]+),\s*([^,]+)\]$/.exec(line);
   if (bonus) {
@@ -97,7 +114,7 @@ function statement(line: string): Statement {
     };
   }
   const declaration = /^var (\w{1,10}) as (number|string)$/.exec(line);
-  if (declaration) return f => { f.locals[declaration[1]!] = declaration[2] === "number" ? 0 : ""; };
+  if (declaration) return f => { f.locals[declaration[1]!] ??= declaration[2] === "number" ? 0 : ""; };
   const set = /^(\S+) (=|\+=|-=|&=) (.+)$/.exec(line);
   if (set) {
     const [owner,key] = location(set[1]!), value = expression(set[3]!);
@@ -114,7 +131,20 @@ function statement(line: string): Statement {
   throw Error("Unsupported statement: " + line);
 }
 
-export function script(source: string, timing = "") {
+// A procedure shares only locals declared by both it and the calling script.
+// Keep each call's scratch space private and reject unknown or nested calls.
+function procedure(source: string): Statement {
+  const body = parse(source, new Map());
+  const parameters = [...source.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)].map(m => m[1]!);
+  return frame => {
+    const shared = parameters.filter(name => Object.hasOwn(frame.locals, name));
+    const locals = Object.fromEntries(shared.map(name => [name, frame.locals[name]!]));
+    body({ ...frame, locals });
+    for (const name of shared) frame.locals[name] = locals[name]!;
+  };
+}
+
+function parse(source: string, procedures: ReadonlyMap<string, string>): Statement {
   const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~") && s !== "trustme");
   let cursor = 0;
   function block(end?: string): Statement {
@@ -172,6 +202,8 @@ export function script(source: string, timing = "") {
             if (result === "break") break;
           }
         });
+      } else if (line.startsWith("call ")) {
+        steps.push(procedure(required(procedures.get(line.slice(5)), line)));
       } else steps.push(statement(line));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
@@ -184,6 +216,11 @@ export function script(source: string, timing = "") {
   }
   const run = block();
   if (cursor !== lines.length) throw Error("Unexpected " + lines[cursor]);
+  return run;
+}
+
+export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map()) {
+  const run = parse(source, procedures);
   return (self: Fields, options: Options = {}) => {
     const result = run({ ...options, timing, self, locals: {}, tags: options.tags ?? [], hero: options.hero ?? hero() });
     if (result === "break") throw Error("break outside a loop");

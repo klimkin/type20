@@ -26,13 +26,16 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   const position = script(template.one("position").text,"Position");
   const height = Number(/height = (\d+)/.exec(layout.one("position").text)![1]);
   const labels = new Map<string,ReturnType<typeof script>>();
-  const buttons = new Map<string,ReturnType<typeof script>>();
+  const buttons = new Map<string, { id: string; trigger: ReturnType<typeof script> }>();
   for (const portal of template.all("portal")) {
     const id = portal.attr("id");
     for (const label of portal.all("label").flatMap(l => l.all("labeltext")))
       labels.set(id,script(label.text,"Label"));
-    for (const action of portal.all("action"))
-      buttons.set(/^(inc|dec)/.test(id) ? id : action.attr("buttontext"),script(action.one("trigger").text,"Trigger"));
+    for (const action of portal.all("action")) {
+      const label = /^(inc|dec)/.test(id) ? id : action.attr("buttontext");
+      if (label === "Reroll") assert(action.attr("confirm").trim());
+      buttons.set(label, { id, trigger: script(action.one("trigger").text, "Trigger") });
+    }
   }
   const cells = [...labels.keys()].filter(k => k.startsWith("row")).sort((a,b) => Number(a.slice(3))-Number(b.slice(3)));
   const instances = master.all("bootstrap").map(boot => {
@@ -42,27 +45,30 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
     return { abilActive:0, abValue2:Number(value("abValue2")), actName:value("actName") };
   }).sort((a,b) => a.abValue2 - b.abValue2);
   instances.forEach((a,i) => assert.equal(a.abValue2,i+1));
+  const initialTags = ability.all("tag").map(t => t.attr("group") + "." + t.attr("tag"));
   const jobs = schedule([master,...instances.map(() => ability)]);
   function fresh(pDuration = ""): Tracker {
     return { root:{ pDuration,pIsOn:1,pAdjust:0,pMode:0,Notes:"",abUserVal:0 },
       actions:structuredClone(instances),ui:{},labels:{} };
   }
-  function press({root}: Tracker, label: string) {
-    const trigger = buttons.get(label);
-    assert(trigger,"Missing button " + label);
-    trigger(root,{parent:root});
+  function press({root,ui}: Tracker, label: string) {
+    const button = buttons.get(label);
+    assert(button, "Missing button " + label);
+    assert(ui[button.id + "_visible"], "Hidden button " + label);
+    button.trigger(root, {parent:root});
   }
   function run({root,actions,ui,labels:captions}: Tracker, options: Run = {}) {
     const {context,totals} = session({...options,parent:root});
-    for (const action of actions) {
-      action.shown = Number(!!root.pIsOn);
-      if (!root.pIsOn) action.abilActive = 0;
-    }
+    const tags = actions.map(() => [...initialTags]);
     for (const {index,evaluate} of jobs) {
-      if (index && !root.pIsOn) continue;
-      evaluate(index ? actions[index-1]! : root,context);
+      if (!index) evaluate(root, context);
+      else if (root.pIsOn) evaluate(actions[index-1]!, { ...context, tags: tags[index-1]! });
     }
-    for (const a of actions) {
+    for (const [i,a] of actions.entries()) {
+      if (!root.pIsOn) a.abilActive = 0;
+      const active = tags[i]!.includes("User.Activation");
+      assert.equal(active, tags[i]!.includes("Helper.ShowSpec"), "Incomplete activation tags");
+      a.shown = Number(!!root.pIsOn && active);
       if (!a.shown) continue;
       const title = String(a.livename), match = /\((\d+)\/(\d+)\)$/.exec(title);
       const minimum = prepaid && a.abilActive ? 0 : 1;

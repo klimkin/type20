@@ -3,6 +3,9 @@ import { compile } from "type20/herolab";
 import {
   adjustment, appendDescription, choose, chooseRaceActor, forEach, nameOf, raceActor, when,
 } from "type20/pf1";
+import { parseXml } from "../tools/xml";
+import { granted } from "./simulation/adjustments";
+import { script } from "./simulation/script";
 import probe from "../diagnostics/race-actor";
 
 test("a fixed race binds only to its minion and an editable one has no race dependency", () => {
@@ -24,18 +27,18 @@ test("a fixed race binds only to its minion and an editable one has no race depe
 
 test("the adjustment picker drives one actor and cleans only its specified movement values", () => {
   const xml = compile(probe[2]!);
-  expect(xml.match(/<minion /g)).toHaveLength(1);
-  expect(xml.match(/<bootstrap /g)).toHaveLength(3);
-  expect(xml).toContain('phase="First" priority="1"');
-  expect(xml).toContain('phase="First" priority="3"');
-  for (const id of ["rmLeopard", "rmDiTiger", "rmEagle"]) {
-    const line = xml.split(`compare(field[pChosen].chosen.idstring,"${id}")`)[1]?.split("endif")[0];
-    const tag = line?.match(/hero\.minion\[mT20Pick\]\.assign\[Custom\.(\w+)\]/)?.[1];
-    expect(tag).toBeDefined();
-    const race = xml.split(`<bootstrap thing="${id}">`)[1]?.split("</bootstrap>")[0];
-    expect(race).toContain('phase="First" priority="2"');
-    expect(race).toContain("hero#Custom." + tag);
+  const thing = parseXml(xml).one("thing");
+  const actor = thing.one("minion", { id: "mT20Pick" });
+  const select = script(thing.one("eval", { phase: "First", priority: "1" }).text);
+  const races = actor.all("bootstrap");
+  expect(races).toHaveLength(3);
+  for (const id of ["", "rmLeopard", "rmDiTiger", "rmEagle"]) {
+    const tags: string[] = [];
+    select({ pChosen: id }, { minions: { mT20Pick: tags } });
+    const active = races.filter(r => granted(r.one("containerreq", { phase: "First", priority: "2" }).text, tags));
+    expect(active.map(r => r.attr("thing"))).toEqual(id ? [id] : []);
   }
+  expect(thing.one("eval", { phase: "First", priority: "3" })).toBeDefined();
   for (const id of ["xClimb", "xFly"]) {
     expect(xml).toContain(`if (field[pChosen].chosen.isbootstrap[${id}] = 0) then\n` +
       `  perform hero.minion[mT20Pick].childfound[${id}].delete[Value.?]`);

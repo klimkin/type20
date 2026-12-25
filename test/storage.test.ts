@@ -2,6 +2,10 @@ import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
 import { adjustment, counter, counterForm, gizmo, numberText, savedCounters, title } from "type20/pf1";
 import { savedState } from "../src/compiler/saved-state";
+import { parseXml } from "../tools/xml";
+import { adjustments } from "./simulation/adjustments";
+import { script } from "./simulation/script";
+import type { Fields } from "./simulation/expressions";
 import owner from "../examples/advanced/owner-form";
 import storage from "../diagnostics/storage";
 
@@ -22,10 +26,34 @@ test("saved counters allocate distinct slots and reject foreign bindings", () =>
   const { editor, count } = savedCounters("Camp", "Rations", "Water");
   const rule = adjustment({ id: "pCamp", name: "Supplies", editor, effects: [title(numberText(count("Water")))] });
   const xml = compile(rule);
-  expect(xml).toContain('field[Notes].text = "C100"');
-  expect(xml).toContain('compare(left(field[Notes].text,2),"C1")');
-  expect(xml).toContain("asc(mid(field[Notes].text,3,1))");
-  expect(xml.match(/<action /g)).toHaveLength(4);
+  const template = parseXml(xml).one("template");
+  const portal = (id: string) => template.one("portal", { id });
+  const apply = adjustments(xml);
+  const press = (fields: Fields, id: string) => {
+    const action = portal(id).one("action");
+    expect(action.attr("buttontext")).toBe(id.startsWith("inc") ? "+" : "-");
+    script(action.one("trigger").text, "Trigger")(fields, { parent: fields });
+    apply(rule.id, fields);
+  };
+  const labels = [0, 1].map(i => script(portal("val" + i).one("label").one("labeltext").text, "Label"));
+  expect([0, 1].map(i => portal("name" + i).one("label").attr("text"))).toEqual(["Rations", "Water"]);
+  for (const [button, saved, rations, water] of [
+    ["inc0", "C133", "3", "3"], ["dec0", "C113", "1", "3"],
+    ["inc1", "C124", "2", "4"], ["dec1", "C122", "2", "2"],
+  ] as const) {
+    const fields: Fields = { pIsOn: 1, Notes: "C123" };
+    press(fields, button);
+    expect(fields.Notes).toBe(saved);
+    expect(fields.livename).toBe(water);
+    expect(labels.map(label => { label(fields); return fields.output; })).toEqual([rations, water]);
+  }
+  for (const Notes of ["", "Session notes", "X123", "C1x3", "C12", "C1234", "C199"]) {
+    const fields: Fields = { pIsOn: 1, Notes };
+    apply(rule.id, fields);
+    expect(fields.Notes).toBe(Notes || "C100");
+    press(fields, "inc1");
+    expect(fields.Notes).toBe(Notes || "C101");
+  }
   expect(xml).not.toContain("<bootstrap");
   expect(() => compile({ ...rule, editor: { ...editor } })).toThrow("Undeclared");
   expect(() => savedState(63)).toThrow("layout");

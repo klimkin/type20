@@ -1,17 +1,34 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { activations, add, adjustment, checks } from "type20/pf1";
+import { hero } from "./simulation/expressions";
+import { adjustments } from "./simulation/adjustments";
+import { parseXml } from "../tools/xml";
 import probe from "../diagnostics/instances";
 
 test("one ability accepts independently gated parameterized bootstraps", () => {
   const xml = compile(probe);
-  expect(xml.match(/<thing id="aT20Multi"/g)).toHaveLength(1);
-  expect(xml.match(/<bootstrap thing="aT20Multi"/g)).toHaveLength(3);
-  expect(xml.match(/fieldval:pIsOn <> 0/g)).toHaveLength(3);
-  expect(xml).toContain("hero.child[Initiative].field[Bonus].value += field[abValue2].value");
-  for (const n of [1, 2, 4]) {
-    expect(xml).toContain(`<assignval field="abValue2" value="${n}"/>`);
-    expect(xml).toContain(`<assignval field="actName" value="Initiative +${n}"/>`);
+  const doc = parseXml(xml);
+  const ability = doc.one("thing", { compset: "Ability" });
+  const actions = doc.one("thing", { id: probe.id }).all("bootstrap").map(boot => {
+    expect(boot.attr("thing")).toBe(ability.attr("id"));
+    expect(boot.one("containerreq").text).toBe("fieldval:pIsOn <> 0");
+    const get = (field: string) => boot.one("assignval", { field }).attr("value");
+    return { id: ability.attr("id"), fields: {
+      actName: get("actName"), abValue2: Number(get("abValue2")), abilActive: 0,
+    } };
+  });
+  expect(actions).toHaveLength(3);
+  const apply = adjustments(xml);
+  // Observed on a disposable hero in docs/adjustment-storage.md.
+  for (const [label, expected] of [["+2", 2], ["+4", 6], ["+2", 4], ["+1", 5]] as const) {
+    const action = actions.find(a => a.fields.actName === "Initiative " + label)!;
+    action.fields.abilActive = 1 - action.fields.abilActive;
+    for (const pIsOn of [0, 1]) {
+      const h = hero();
+      apply(probe.id, { pIsOn }, { hero: h }, actions);
+      expect(h.sheet.Initiative ?? 0).toBe(pIsOn ? expected : 0);
+    }
   }
 });
 
