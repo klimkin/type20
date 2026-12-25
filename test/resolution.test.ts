@@ -43,6 +43,43 @@ test("a note tests its own guard at its sequence step and displays the final val
   expect(apply(when(below(skill, 6), sequenceOf(note, add(skill, 3)))).text).toBe("{br}Stealth +7");
 });
 
+test("an outside limit follows a sequenced note's condition but precedes its displayed value", () => {
+  const cap = capAt(skill, 5);
+  const guarded = when(below(skill, 6), appendDescription("Quiet"));
+  const chain = sequenceOf(add(skill, 3), guarded);
+  const display = sequenceOf(add(skill, 3), note);
+  for (const effects of [[chain, cap], [cap, chain]]) {
+    const result = apply(...effects);
+    expect(result.sheet.skStealth).toBe(5);
+    expect(result.text).toBe("");
+  }
+  for (const effects of [[display, cap], [cap, display]])
+    expect(apply(...effects).text).toBe("{br}Stealth +5");
+});
+
+test("a changing guard stays together when a sibling needs one of its steps", () => {
+  const guarded = when(below(skill, 6), sequenceOf(add(skill, 3), add(checks.will, skill)));
+  for (const effects of [[guarded, note], [note, guarded]]) {
+    expect(apply(...effects)).toEqual({ sheet: { skStealth: 7, svWill: 7 }, text: "{br}Stealth +7" });
+  }
+  const depends = when(below(skill, 6), sequenceOf(add(skill, 3), appendDescription(signed(checks.will))));
+  const will = add(checks.will, 2);
+  for (const effects of [[depends, will], [will, depends]]) expect(apply(...effects).text).toBe("{br}+2");
+});
+
+test("a changing guard cannot straddle an outside limit in either order", () => {
+  const guarded = when(below(skill, 6), sequenceOf(add(skill, 3), note));
+  const cap = capAt(skill, 5);
+  for (const effects of [[guarded, cap], [cap, guarded]])
+    expect(() => apply(...effects)).toThrow(/changing condition|circular dependency/);
+});
+
+test("a request to display a final value before a conditional append can conflict with its guard", () => {
+  const chain = sequenceOf(when(below(skill, 6), appendDescription("Quiet")), add(skill, 3));
+  expect(apply(chain, note).text).toBe("{br}Quiet{br}Stealth +7");
+  expect(() => apply(note, chain)).toThrow("circular dependency");
+});
+
 test("separate references to one description preserve the order of appended text", () => {
   const effects = [
     appendDescription(signed(abilityModifier("CHA")), pickOf(records.stealth)),

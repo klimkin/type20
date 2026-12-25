@@ -126,9 +126,14 @@ Here `makePiercing` removes the slashing tag. Retesting `slashing` before
   before Hero Lab can finalize it.
 - Notes always display the final available value of the field they read,
   even inside a sequence. A note cannot capture an intermediate value.
+  Its own `when` condition is tested at its step, before an outside
+  limit. If that test and the final display would require splitting a
+  changing guard, the build fails in either order.
 - Text appended to the same destination appears in declaration order,
   even when its values become available at different stages. Competing
   assignments such as two calls to `title` require an explicit sequence.
+  Swapping two appends requests a different display order. The compiler
+  rejects a display order that would violate a dependency.
 
 ## Situational effects
 

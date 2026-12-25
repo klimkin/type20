@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import assert from "node:assert/strict";
 import { compile } from "type20/herolab";
-import { add, adjustment, appendDescription, capAt, checks, floorAt, signed } from "type20/pf1";
+import { add, adjustment, appendDescription, below, capAt, checks, floorAt, sequenceOf, signed, when } from "type20/pf1";
 import { adjustments } from "../test/simulation/adjustments";
 import { hero } from "../test/simulation/expressions";
 import { property } from "./property";
@@ -13,6 +13,20 @@ const declarations = [
 ];
 const n = fc.integer({min:-12, max:12});
 const permutation = fc.shuffledSubarray(declarations, {minLength: declarations.length});
+
+property("moving a cap never changes a note's test inside a sequence",
+  fc.tuple(n, n, n, n), ([base, delta, limit, threshold]) => {
+    const cap = capAt(target, limit);
+    const chain = sequenceOf(add(target, delta), when(below(target, threshold), appendDescription("Below")));
+    for (const effects of [[cap, chain], [chain, cap]]) {
+      const h = hero(), fields = { pIsOn: 1, DescAppend: "" };
+      h.sheet.svWill = base;
+      const xml = compile(adjustment({ id: "pLimit", name: "Limit", effects }));
+      adjustments(xml)("pLimit", fields, { hero: h });
+      assert.equal(fields.DescAppend, base + delta < threshold ? "{br}Below" : "");
+      assert.equal(h.sheet.svWill, Math.min(limit, base + delta));
+    }
+  });
 
 const ambiguous = [add(checks.attack, 1), add(checks.will, checks.attack), add(checks.reflex, 1)];
 property("changing the order of an ambiguous pair never hides the conflict",
