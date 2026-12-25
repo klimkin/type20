@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
-import { ragePower, skills } from "type20/pf1";
+import { ragePower, senses, skills } from "type20/pf1";
 import * as references from "../src/pf1/references";
 
 const ts = new Bun.Transpiler({ loader: "ts" });
@@ -9,6 +9,7 @@ const ts = new Bun.Transpiler({ loader: "ts" });
 // Derive the reserved literals from the same vocabulary that authors import.
 // An author can still assign local IDs and reference unlisted external records.
 const nativeIds = new Set([
+  senses.darkvision(60).id, senses.blindsense(30).id, senses.tremorsense(30).id,
   "EquipOff", "AlterSelf", "UserParent", ragePower.id, ragePower.requiresState, ragePower.exclusiveGroup,
 ]);
 for (const group of [skills, ...Object.values(references)]) {
@@ -27,6 +28,7 @@ function checkAccess(source?: string) {
   const rules = ["MemberExpression[computed=false][property.name", "MemberExpression[property.value",
     "ObjectPattern > Property[key.name", "ObjectPattern > Property[key.value"]
     .map(selector => selector + "=" + internal + "]");
+  rules.push("MemberExpression[computed=true] > TemplateLiteral[expressions.length=0] > TemplateElement[value.raw=" + internal + "]");
   const args = source === undefined ? ["examples", "--ignore-pattern=examples/advanced/**"] :
     ["--stdin", "--stdin-filename=trial.ts"];
   const result = Bun.spawnSync([process.execPath, "lint",
@@ -40,8 +42,9 @@ function checkVocabulary(source: string, file: string) {
   const code = ts.transformSync(source).replace(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g,
     (_, _quote, value: string, offset: number, js: string) => {
       const property = js.slice(0, offset).match(/(\w+):\s*$/)?.[1];
-      if (property === "id" || property === "name" || property === "description" || property === "summary") return '""';
-      if (nativeIds.has(value) || /^man[A-Z]\w+$/.test(value) ||
+      const reference = property === "id" && /\b(?:slot|size|role|alignment):\s*\{\s*id:\s*$/.test(js.slice(0, offset));
+      if ((property === "id" && !reference) || property === "name" || property === "description" || property === "summary") return '""';
+      if (reference || nativeIds.has(value) || /^man[A-Z]\w+$/.test(value) ||
           (property === "damageType" && /^[BPS]$/.test(value)) ||
           (property === "role" && /^(Spell|Combat)$/.test(value)))
         throw Error(`${file}: use a Pathfinder name for ${value}`);
@@ -71,13 +74,14 @@ test("ordinary examples use game terms and public Pathfinder builders", () => {
 test("the example check distinguishes references from authored IDs and prose", () => {
   for (const expression of [
     '{ damageType: "B" }', '{ role: "Spell" }', '["manGrapple"]', '["skFly"]', 'innate.atWill("spMajoIma3", subtype)',
+    '{ slot: { id: "EquipOff" } }', '{ role: { id: "Spell" } }', 'innate.rated("raDarkVis", 60)',
     '{ slot: "EquipOff" }', '{ classId: "external" }', '{ parent: "PCHeader" }',
   ]) {
     expect(() => checkVocabulary("export default " + expression, "trial.ts"), expression).toThrow();
   }
   for (const source of [
     "export default feat.identity.id", "export default flankingBonus.target",
-    'export default equipment.furs["id"]', "export const { id } = skills.stealth",
+    'export default skills.fly[`id`]', 'export default equipment.furs["id"]', "export const { id } = skills.stealth",
     "const { id: alias } = skills.fly; export default alias",
   ]) expect(() => checkAccess(source), source).toThrow("no-restricted-syntax");
   checkAccess('export default { id: "pWalk", description: "Read .target" }');
