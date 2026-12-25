@@ -19,6 +19,9 @@
     "fast-check": "5.0.1",
     "saxes": "6.0.0"
   },
+  "overrides": {
+    "undici-types": "8.14.1"
+  },
   "private": true,
   "repository": {
     "type": "git",
