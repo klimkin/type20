@@ -1,0 +1,68 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { posix } from "node:path";
+import { ragePower, skills } from "type20/pf1";
+import * as references from "../src/pf1/references";
+
+const ts = new Bun.Transpiler({ loader: "ts" });
+
+// Derive the reserved literals from the same vocabulary that authors import.
+// An author can still assign local IDs and reference unlisted external records.
+const nativeIds = new Set([
+  "EquipOff", "AlterSelf", "UserParent", ragePower.id, ragePower.requiresState, ragePower.exclusiveGroup,
+]);
+for (const group of [skills, ...Object.values(references)]) {
+  if (typeof group === "function") continue;
+  for (const ref of Object.values(group)) {
+    if ("source" in ref) {
+      nativeIds.add(ref.source);
+      if (ref.parent) nativeIds.add(ref.parent);
+    } else if (!("name" in ref) || ref.name !== ref.id) nativeIds.add(ref.id);
+  }
+}
+
+function checkVocabulary(source: string, file: string) {
+  // Strip comments and types, then keep descriptions out of the syntax checks.
+  const code = ts.transformSync(source).replace(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g,
+    (_, _quote, value: string, offset: number, js: string) => {
+      const property = js.slice(0, offset).match(/(\w+):\s*$/)?.[1];
+      if (property === "id" || property === "name" || property === "description" || property === "summary") return '""';
+      if (nativeIds.has(value) || /^man[A-Z]\w+$/.test(value) ||
+          (property === "damageType" && /^[BPS]$/.test(value)) ||
+          (property === "role" && /^(Spell|Combat)$/.test(value)))
+        throw Error(`${file}: use a Pathfinder name for ${value}`);
+      return '""';
+    });
+  expect(code, file).not.toMatch(/\.(?:identity|target|id|field|component)\b/);
+  expect(code, file).not.toMatch(/\b(?:classId|className|categoryName|requiresState|exclusiveGroup|parent|editor|storage|storageTrial|programs|setup)\s*:/);
+}
+
+test("ordinary examples use game terms and public Pathfinder builders", () => {
+  for (const path of new Bun.Glob("examples/**/*.ts").scanSync()) {
+    const file = path.replaceAll("\\", "/");
+    const advanced = file.startsWith("examples/advanced/");
+    const source = readFileSync(file, "utf8");
+    expect(source, file).not.toMatch(/type20\/herolab|dataFile|<thing|#apply|field\[|hero\.child|\.user|\.aug|Bun\.|node:/);
+    if (!advanced) checkVocabulary(source, file);
+    for (const { path: specifier } of ts.scanImports(source)) {
+      if (specifier === "type20/pf1" || specifier === "type20/bonus-items") continue;
+      if (advanced && specifier === "type20/core") continue;
+      const target = posix.join(posix.dirname(file), specifier);
+      expect(specifier.startsWith(".") && target.startsWith("examples/") &&
+        (advanced || !target.startsWith("examples/advanced/")), `${file} imports ${specifier}`).toBe(true);
+    }
+  }
+});
+
+test("the example check distinguishes references from authored IDs and prose", () => {
+  for (const expression of [
+    '{ damageType: "B" }', '{ role: "Spell" }', '["manGrapple"]', '["skFly"]', 'innate.atWill("spMajoIma3", subtype)',
+    '{ slot: "EquipOff" }', '{ classId: "external" }', '{ parent: "PCHeader" }',
+    'feat.identity.id', 'flankingBonus.target', 'equipment.furs.id',
+  ]) {
+    expect(() => checkVocabulary("export default " + expression, "trial.ts"), expression).toThrow();
+  }
+  checkVocabulary(`// hero.target
+    export default { id: "pT20Walk", name: "Troll", description: "Read the .target property", spell: spells.light };
+  `, "trial.ts");
+});

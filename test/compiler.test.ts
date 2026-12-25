@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { posix } from "node:path";
 import { compile } from "type20/herolab";
 import * as core from "type20/core";
 import * as pf1 from "type20/pf1";
@@ -31,24 +30,6 @@ test("a bundle shares one build marker and guards generated IDs and visibility t
   assert.throws(() => compile([training, { ...training, id: "pOther", layout }]), /Duplicate Custom tag/);
   const reference = { name: 'bad"name', level: 3, school: "Divination" };
   assert.throws(() => compile({ ...training, source: { name: "Test", reference } }), /Unsafe/);
-});
-
-test("examples use public builders and keep editor and storage details in advanced examples", () => {
-  const ts = new Bun.Transpiler({ loader: "ts" });
-  for (const path of new Bun.Glob("examples/**/*.ts").scanSync()) {
-    const file = path.replaceAll("\\", "/");
-    const advanced = file.startsWith("examples/advanced/");
-    const source = readFileSync(file, "utf8");
-    assert.doesNotMatch(source, /type20\/herolab|dataFile|<thing|#apply|field\[|hero\.child|\.user|\.aug|Bun\.|node:/, file);
-    if (!advanced) assert.doesNotMatch(source, /\b(?:editor|storage|storageTrial|programs|setup)\s*:/, file);
-    for (const { path: specifier } of ts.scanImports(source)) {
-      if (specifier === "type20/pf1" || specifier === "type20/bonus-items") continue;
-      if (advanced && specifier === "type20/core") continue;
-      const target = posix.join(posix.dirname(file), specifier);
-      assert.ok(specifier.startsWith(".") && target.startsWith("examples/") &&
-        (advanced || !target.startsWith("examples/advanced/")), `${file} imports ${specifier}`);
-    }
-  }
 });
 
 test("shared code, including PF1, has no Harrowing data or rule imports", () => {

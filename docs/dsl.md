@@ -46,6 +46,12 @@ A trial that checks whether two menus survive a reload belongs in
 [diagnostics](../diagnostics/feat-menus.ts). Keep automated replays in
 [`verify/`](../verify/). The default build includes only [`rules/`](../rules/).
 
+In ordinary examples, pass the record or stat itself to the builder.
+Use [named references](catalogs.md#author-a-record) such as `skills.fly`
+or `classes.barbarian`. Keep your own record IDs stable. The
+[example tests](../test/examples.test.ts) check for native IDs, access to
+internal properties and imports from the compiler or advanced examples.
+
 ## Choose a builder
 
 | What you want to build | Start with |
