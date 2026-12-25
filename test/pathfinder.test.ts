@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pathfinder, stacked } from "./simulation/pathfinder";
+import { pathfinder, stacked, type Character } from "./simulation/pathfinder";
 
 test("stacking selects the greatest contribution of each type and the worst typed penalty", () => {
   const one = { BonLuck: 4, PenLuck: -2, BonMorale: 2 };
@@ -20,9 +20,28 @@ test("the unmodified hero includes base scores, ranks and signed modifiers exact
   });
 });
 
+test("weapons apply independent signed attack and damage modifiers once", () => {
+  const result = pathfinder()({
+    scores: { aSTR: 7, aDEX: 16 },
+    weapons: {
+      sword: { attack: 8, damage: 1, attackAbility: "aSTR", damageAbility: "aSTR" },
+      finesse: { attack: 8, damage: 1, attackAbility: "aDEX", damageAbility: "aSTR" },
+      crossbow: { attack: 8, damage: 1, attackAbility: "aDEX", damageAbility: null },
+    },
+  });
+  expect(result.weapons).toEqual({
+    sword: { attack: 6, damage: -1 },
+    finesse: { attack: 11, damage: -1 },
+    crossbow: { attack: 11, damage: 1 },
+  });
+  expect(result.totals).toMatchObject({ Attack: 0, Damage: 0 });
+});
+
 test("the same hero template can be reused without keeping mutable pick state", () => {
   const run = pathfinder();
-  const base = { weapons: { bow: { attack: 4, damage: 2, tags: ["wType.P"] } } };
+  const base: Character = { weapons: {
+    bow: { attack: 4, damage: 2, attackAbility: "aDEX", damageAbility: null, tags: ["wType.P"] },
+  } };
   const first = run(base);
   first.hero.weapons[0]!.tags.push("Helper.Keen");
   first.weapons.bow!.attack++;

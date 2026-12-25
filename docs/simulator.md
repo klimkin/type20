@@ -48,8 +48,12 @@ regression test at the lowest tier that can reproduce it.
   [character scenarios](../verify/sheet.test.ts) for examples.
 - Scores default to 10. Save bases exclude the ability modifier. Skill
   bases exclude ranks and any linked ability modifier. Supply the skill's
-  ability and Knowledge membership when applicable. Weapon baselines
-  include their usual attack and damage before the tested bonuses.
+  ability and Knowledge membership when applicable.
+- Give each weapon its base attack and damage modifiers **before** ability
+  modifiers and tested bonuses. Set `attackAbility` and `damageAbility`
+  independently. Each contributes its full final modifier once. Use
+  `null` for no contribution. The simulator does not infer weapon rules
+  from IDs or model two-handed multipliers or special damage caps.
 - Scripts run in phase and priority order. The model takes snapshots for
   scores, natural armor and weapon inheritance. It distributes group
   changes and combines typed contributions before rendering. Compare
@@ -61,6 +65,20 @@ regression test at the lowest tier that can reproduce it.
   That calculation uses the DSL operations and starting values without
   reading XML or calling compiler scheduling or stacking code. Check
   expected results independently so a compiler bug cannot define success.
+
+## Weapon calibration
+
+On a level 8 fighter with all scores at 10, Hero Lab Classic 8.9h and
+Pathfinder 14.19 showed +8 to hit and 1d8 damage for both weapons.
+The [sheet tests](../verify/sheet.test.ts) replay the +2 Strength belt
+with and without a +1 weapon bonus per four levels.
+
+| Fighter | Longsword (Strength for both) | Longbow (Dexterity to hit) |
+| --- | --- | --- |
+| Belt only | +9, 1d8+1 | +8, 1d8 |
+| Level bonus only | +10, 1d8+2 | +10, 1d8+2 |
+| Both | +11, 1d8+3 | +10, 1d8+2 |
+| Belt and Dexterity 14, no level bonus | +9, 1d8+1 | +10, 1d8 |
 
 ## Where Hero Lab is still needed
 

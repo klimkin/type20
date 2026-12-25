@@ -106,16 +106,20 @@ property("a final modifier can follow a score change but cannot precede it in a 
   });
 
 property("scores, AC and weapon changes follow phase boundaries and switches",
-  fc.record({ cha: score, con: score, enabled: fc.boolean(), attack: n, damage: n }),
-  ({ cha, con, enabled, attack, damage }) => {
+  fc.record({ cha: score, con: score, str: score, enabled: fc.boolean(), attack: n, damage: n }),
+  ({ cha, con, str, enabled, attack, damage }) => {
     const on = Number(enabled);
-    const result = runCombat({ scores: { aCHA: cha, aCON: con }, weapons: { sword: { attack, damage } } },
-      { id: identity.id, fields: { pIsOn: on } });
+    const result = runCombat({ scores: { aCHA: cha, aCON: con, aSTR: str }, weapons: {
+      sword: { attack, damage, attackAbility: "aSTR", damageAbility: "aSTR" },
+    } }, { id: identity.id, fields: { pIsOn: on } });
+    const strength = Math.floor((str - 10) / 2);
     const natural = on * Math.max(0, Math.floor((con - 10) / 2));
     const expectedAttack = on * Math.floor((cha + 2 - 10) / 2);
     assert.equal(result.scores.aCHA, cha + 2 * on);
     assert.equal(result.totals.ac, 10 + natural + 2 * on);
     assert.equal(result.totals.touch, 10 + 2 * on);
     assert.equal(result.totals.flatFooted, 10 + natural);
-    assert.deepEqual(result.weapons.sword, { attack: attack + expectedAttack + 2 * on, damage: damage + 3 * on });
+    assert.deepEqual(result.weapons.sword, {
+      attack: attack + strength + expectedAttack + 2 * on, damage: damage + strength + 3 * on,
+    });
   });

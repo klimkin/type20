@@ -8,7 +8,7 @@ import {
 import trials from "../diagnostics/bonus-totals";
 import gear from "../examples/gear";
 import feats from "../examples/feat-menus";
-import { pathfinder } from "../test/simulation/pathfinder";
+import { pathfinder, type Character } from "../test/simulation/pathfinder";
 
 const rule = (...effects: Action[]) => adjustment({ id: "pTest", name: "Test", effects });
 const pick = { id: "pTest" };
@@ -56,6 +56,32 @@ test("the score and modifier seen by another rule reflect the worn belt, without
   }
 });
 
+test("a Strength belt changes melee attacks and damage alongside level bonuses", () => {
+  const run = pathfinder(compile(gear), compile(rule(
+    forEach(hero.weapons, w => [add(weaponBonus(w), floorDivide(characterLevel, 4))]),
+  )));
+  const fighter: Character = { level: 8, weapons: {
+    sword: { attack: 8, damage: 0, attackAbility: "aSTR", damageAbility: "aSTR" },
+    bow: { attack: 8, damage: 0, attackAbility: "aDEX", damageAbility: null },
+  } };
+  // Observed first attacks and damage modifiers in Hero Lab, see docs/simulator.md.
+  for (const [gIsEquip, pIsOn, aDEX, swordAttack, swordDamage, bowAttack, bowDamage] of [
+    [0, 0, 10,  8, 0,  8, 0],
+    [0, 1, 10, 10, 2, 10, 2],
+    [1, 1, 10, 11, 3, 10, 2],
+    [1, 0, 14,  9, 1, 10, 0],
+    [1, 0, 10,  9, 1,  8, 0],
+    [0, 0, 10,  8, 0,  8, 0],
+  ] as const) {
+    const belt = { id: "ioT20Belt", fields: { gIsEquip } };
+    const result = run({ ...fighter, scores: { aDEX } }, belt, { ...pick, fields: { pIsOn } });
+    expect(result.weapons).toEqual({
+      sword: { attack: swordAttack, damage: swordDamage },
+      bow: { attack: bowAttack, damage: bowDamage },
+    });
+  }
+});
+
 test("worn gear finds the replaced outfit and combines notes without altering Fortitude", () => {
   const run = pathfinder(compile(gear));
   const furs = { id: "gT20Furs", fields: { gIsEquip: 1 } };
@@ -80,8 +106,9 @@ test("weapon inheritance combines global and per-weapon changes once", () => {
     add(checks.attack, abilityModifier("CHA")), add(damageBonus, 1),
     forEach(hero.weapons, w => [add(weaponBonus(w), floorDivide(characterLevel, 4))]),
   )), compile(feats));
-  const base = { level: 8, scores: { aCHA: 16 }, weapons: {
-    bow: { attack: 4, damage: 1 }, sword: { attack: 5, damage: 2 },
+  const base: Character = { level: 8, scores: { aCHA: 16 }, weapons: {
+    bow: { attack: 4, damage: 1, attackAbility: "aDEX", damageAbility: null },
+    sword: { attack: 5, damage: 2, attackAbility: "aSTR", damageAbility: "aSTR" },
   } };
   const training = { id: "fT20WTrain", menus: ["bow"] };
   expect(run(base, pick, training).weapons).toEqual({

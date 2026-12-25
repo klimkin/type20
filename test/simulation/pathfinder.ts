@@ -2,17 +2,23 @@ import { parseXml, type Element } from "../../tools/xml";
 import { hero, required, type Fields, type Options, type PickState } from "./expressions";
 import { chronological, point, schedule } from "./schedule";
 
-// Base numbers exclude the modifiers calculated here. Skills supply their
-// governing score explicitly. Weapons supply their own baseline attack and damage.
+// Base numbers exclude the modifiers calculated here.
 const attributes = ["aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA"] as const;
 type Attribute = typeof attributes[number];
 const saves = { svFort: "aCON", svRef: "aDEX", svWill: "aWIS" } as const;
 type Skill = { base: number; ability?: Attribute; knowledge?: boolean; ranks?: number };
+type Weapon = {
+  attack: number;
+  damage: number;
+  attackAbility: Attribute | null;
+  damageAbility: Attribute | null;
+  tags?: string[];
+};
 export type Character = {
   scores?: Partial<Record<Attribute, number>>;
   saves?: Partial<Record<keyof typeof saves, number>>;
   skills?: Record<string, Skill>;
-  weapons?: Record<string, { attack: number; damage: number; tags?: string[] }>;
+  weapons?: Record<string, Weapon>;
   level?: number;
   bab?: number;
   initiative?: number;
@@ -77,10 +83,13 @@ function native(base: Character) {
     for (const group of groups) h.sheet[id]! += additive(group);
     totals[id] = initial + additive(id) + stacked(h.bonuses[id], ...groups.map(group => h.bonuses[group]));
   }
-  function inherit(key: "attack" | "damage", global: string) {
+  function inherit(key: "attack" | "damage") {
+    const global = key === "attack" ? "Attack" : "Damage";
     for (const { fields } of h.weapons) {
       const id = String(fields.id);
-      attacks[id]![key] += Number(fields.Bonus) + additive(global) + stacked(h.bonuses[id], h.bonuses[global]);
+      const ability = weapons[id]![`${key}Ability`];
+      const modifier = ability === null ? 0 : required(modifiers[ability], id + " " + key + " ability");
+      attacks[id]![key] += modifier + Number(fields.Bonus) + additive(global) + stacked(h.bonuses[id], h.bonuses[global]);
     }
   }
   let natural = 0;
@@ -125,8 +134,8 @@ function native(base: Character) {
     at("PostAttr", 11000, () => {
       options.ranks = Object.fromEntries(Object.entries(skills).map(([id, skill]) => [id, skill.ranks ?? 0]));
     }),
-    at("PostAttr", 15000, () => inherit("damage", "Damage")),
-    at("PostAttr", 21000, () => inherit("attack", "Attack")),
+    at("PostAttr", 15000, () => inherit("damage")),
+    at("PostAttr", 21000, () => inherit("attack")),
     at("Render", -1, finish),
   ];
   return { h, options, scores, modifiers, totals, attacks, picks, events };

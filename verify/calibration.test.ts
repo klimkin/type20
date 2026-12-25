@@ -7,10 +7,11 @@ const apply = pathfinder(compile(calibration));
 
 // Inputs and observed results from the disposable hero in docs/property-testing.md.
 function trial(mode: number) {
+  const melee = { attack: 0, damage: 0, attackAbility: "aSTR", damageAbility: "aSTR" } as const;
   const { hero, totals } = apply({ weapons: {
-    wLongsword: { attack: 0, damage: 0, tags: ["wType.S"] },
-    wRapier: { attack: 0, damage: 0, tags: ["wType.P"] },
-    wMornStar: { attack: 0, damage: 0, tags: ["wType.B","wType.P"] },
+    wLongsword: { ...melee, tags: ["wType.S"] },
+    wRapier: { ...melee, tags: ["wType.P"] },
+    wMornStar: { ...melee, tags: ["wType.B","wType.P"] },
   } }, { id: calibration.id, fields: { pAdjust: mode } });
   return { tags: hero.weapons.map(w => w.tags), initiative: totals.Initiative };
 }
