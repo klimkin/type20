@@ -18,7 +18,7 @@ function rejected(a: Action, b: Action, error: RegExp) {
 }
 
 test("diagnostics describe both declarations, including nested conditions and selection filters", () => {
-  rejected(raise,read,/pConflict[^]*(?=.*Stealth)(?=.*Will).*sequenceOf/);
+  rejected(raise,read,/Conflict[^]*(?=.*Stealth)(?=.*Will).*sequenceOf/);
   rejected(set(skill, 2),raise,/assignment/);
   rejected(multiply(skill, 2),raise,/multiplication/);
   rejected(multiply(skill, 2),capAt(skill, 4),/multiplication/);
@@ -77,6 +77,6 @@ test("parent and activation cannot silently observe different bonuses", () => {
   for (const [parent, child] of [[change,read], [read,change]] as const) {
     expect(() => compile(adjustment({ ...base, effects:[parent],
       grants:[activation({id:"aScout", name:"Scout", effects:[child]})],
-    }))).toThrow(/pConflict[^]*activation Scout.*Stealth.*separate groups/);
+    }))).toThrow(/Conflict[^]*activation Scout.*Stealth.*separate groups/);
   }
 });

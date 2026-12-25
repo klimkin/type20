@@ -36,7 +36,7 @@ test("typed bonuses wait for modifiers and reject changes to already finalized s
   expect(rule.one("eval", { phase: "PostAttr" }).text)
     .toContain("#applybonus[BonMorale,hero.child[Attack],#attrmod[aCHA]]");
   expect(() => evaluations(add(abilityScore("STR"), bonus)))
-    .toThrow(/pTiming.*attributeBonus.*attrmod.*PostAttr/);
+    .toThrow(/Timing.*ability score bonuses.*ability modifier/);
 });
 
 test("nested guards constrain each effect, even when its own amount is constant", () => {
@@ -44,7 +44,7 @@ test("nested guards constrain each effect, even when its own amount is constant"
     forEach(hero.skills, skill => [add(skillBonus(skill), 1)])));
   expect(rule.one("eval").attr("phase")).toBe("PostAttr");
   expect(() => evaluations(when(atLeast(abilityScore("WIS"), 12), add(flankingBonus, 1))))
-    .toThrow(/pTiming.*conditionBonus.*abilityScore.*PostAttr/);
+    .toThrow(/Timing.*condition bonuses.*ability score/);
 });
 
 test("a check reads the flanking bonus between two changes at the same priority", () => {
@@ -101,7 +101,7 @@ test("natural armor waits for modifiers but runs before armor is collected", () 
   expect(Number(armor.attr("priority"))).toBeLessThan(5000);
   expect(armor.text).toContain("#attrmod[aCON]");
   expect(() => evaluations(add(naturalArmorBonus, skillRanks(records.stealth))))
-    .toThrow(/pTiming.*naturalArmor.*skillranks/);
+    .toThrow(/Timing.*natural armor.*skill ranks/);
 });
 
 test("a delayed Will bonus reads Stealth before a subsequent change", () => {
@@ -131,7 +131,7 @@ test("independent reads stay early but a write cannot miss the armor deadline", 
   expect(rule.one("eval", { phase: "PreLevel" }).text).toContain("svRef");
   expect(rule.one("eval", { phase: "PostAttr" }).text).toContain("svWill");
   expect(() => evaluations(sequenceOf(readArmor, add(naturalArmorBonus, 1))))
-    .toThrow(/pTiming.*step 2.*naturalArmor.*PostAttr/);
+    .toThrow(/Timing.*step 2.*natural armor.*preceding sequence step/);
 });
 
 test("damage and ability bonuses keep their order when they share a priority", () => {
@@ -148,8 +148,8 @@ test("a final score or modifier cannot read past a later change to that ability"
   const strength = abilityScore("STR");
   for (const value of [strength, abilityModifier("STR"), abilityModifier("STR", { minimum: 1 })]) {
     const use = add(checks.attack, value);
-    expect(() => evaluations(sequenceOf(use, add(strength, 2)))).toThrow(/pTiming.*step 2.*attributeBonus/);
-    expect(() => evaluations(sequenceOf(use, add(strength, morale(2))))).toThrow(/pTiming.*step 2.*attributeBonus/);
+    expect(() => evaluations(sequenceOf(use, add(strength, 2)))).toThrow(/Timing.*step 2.*ability score bonuses/);
+    expect(() => evaluations(sequenceOf(use, add(strength, morale(2))))).toThrow(/Timing.*step 2.*ability score bonuses/);
     expect(() => evaluations(add(strength, 2), use, add(abilityScore("DEX"), 1))).not.toThrow();
   }
 });
@@ -178,9 +178,9 @@ test("an earlier tag check cannot silently observe a later change", () => {
     when(matches(w, slashing), add(checks.attack, abilityModifier("CHA"))),
   ]);
   expect(() => evaluations(sequenceOf(check, forEach(hero.weapons, w => damageType(w, "slashing", "add")))))
-    .toThrow(/pTiming.*step 2.*extendType.*PostAttr/);
+    .toThrow(/Timing.*step 2.*damage type additions.*preceding sequence step/);
   expect(() => evaluations(sequenceOf(check, forEach(hero.weapons, w => damageType(w, "piercing", "replace")))))
-    .toThrow(/pTiming.*step 2.*replaceType.*PostAttr/);
+    .toThrow(/Timing.*step 2.*damage type replacements.*preceding sequence step/);
   expect(() => evaluations(check, forEach(hero.weapons, w => damageType(w, "piercing", "add"))))
     .not.toThrow();
 });

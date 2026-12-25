@@ -60,10 +60,15 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
   }
 }
 
+export class TimingError extends Error {
+  constructor(message: string, readonly detail: string) {
+    super(message);
+  }
+}
+
 export function schedule(step: Step, input: Read, id: string): Step {
   if (!input || !later(input.step, step)) return step;
-  if (input.source === "totalOf")
-    throw Error(id + ": Hero Lab calculates the final total too late for this effect. Use totalOf in a title or annotation.");
+
   switch (step) {
     case "checks": case "damage": case "weaponAttack":
       if (!later(input.step, "afterAttributes")) return input.step;
@@ -79,7 +84,23 @@ export function schedule(step: Step, input: Read, id: string): Step {
       if (!later(input.step, "afterLevels")) return input.step;
       break;
   }
-  throw Error(`${id}: ${step} runs at ${timing[step].join(" ")} but ${input.source} needs ${timing[input.step].join(" ")} or later`);
+  const detail = `${step} at ${timing[step].join("/")} requires ${input.source} at ${timing[input.step].join("/")}`;
+  if (input.source === "totalOf")
+    throw new TimingError(id + ". Hero Lab calculates the final total too late for this effect. Use totalOf in a title or annotation.", detail);
+  const targets: Partial<Record<Step, string>> = {
+    attributeBonus: "ability score bonuses", conditionBonus: "condition bonuses",
+    naturalArmor: "natural armor", replaceType: "damage type replacements", extendType: "damage type additions",
+    checks: "check bonuses", damage: "damage bonuses", weaponAttack: "weapon bonuses",
+    abilityValue: "ability values", enhancement: "equipment enhancements",
+  };
+  const sources: Record<string, string> = {
+    abilityScore: "the final ability score", attrvalue: "the final ability score", attrmod: "the ability modifier",
+    attrbonus1: "the ability modifier", skillranks: "skill ranks", BAB: "base attack bonus",
+    levelcount: "class level", totallevelcount: "character level", sourceClassLevel: "class level",
+    "preceding sequence step": "the preceding sequence step",
+  };
+  const source = sources[input.source] ?? "the required value";
+  throw new TimingError(`${id}. Hero Lab must apply ${targets[step] ?? "this change"} before it can resolve ${source}.`, detail);
 }
 
 // An unknown pick can overlap any fixed pick. A whole-group read,

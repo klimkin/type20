@@ -32,11 +32,16 @@ function explainAnalysis(report: Analysis) {
     const { action, parents, inputs, scheduled, reason } = effect;
     const path = parents.map((block,i) => context(block,parents[i+1] ?? action));
     lines.push("  " + [...path, describeEffect(effect)].join(" → "));
+    if (effect.target) lines.push("    Target " + [effect.target.id, effect.target.group, effect.target.tag].filter(Boolean).join(" "));
     const fields = new Set(inputs.fields.map(describeAccess));
     if (inputs.ready) fields.add(inputs.ready.source + " available at " + timing[inputs.ready.step].join("/"));
     if (fields.size) lines.push("    Reads " + [...fields].join(", "));
-    if (action.kind === "bonus") lines.push("    Native " + (action.bonusType ?? action.field) + (action.penalty ? " penalty" : " bonus") +
-      " stacking (" + action.field + ")");
+    if (action.kind === "bonus") {
+      const signed = typeof action.amount !== "number" && (action.bonusType === "morale" || action.bonusType === "luck");
+      const fields = signed ? action.field + " / Pen" + action.field.slice(3) : action.field;
+      lines.push("    Native " + action.bonusType + (signed ? " modifier" : action.penalty ? " penalty" : " bonus") +
+        " stacking (" + fields + ")");
+    }
     if (action.kind === "add") lines.push("    Additive contribution");
     if (effect.owner.native) lines.push("    Uses the native equipment macro");
     else if (scheduled) lines.push("    " + (effect.slot ?? timing[scheduled]).join("/") + " — " + reason);

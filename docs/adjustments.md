@@ -242,9 +242,26 @@ ID in the others. An activation using parent fields requires a compatible parent
 
 ## Add a typed bonus
 
-Pass a number to `add` for an additive change. Pass a typed modifier to let Hero Lab
-combine bonuses of the same type. The same check targets work in adjustments,
-record effects, conferred checks and spell trackers.
+Pass a number to `add` for an additive change. Pass a typed modifier to let
+Hero Lab combine bonuses of the same type.
+
+| Builder | Supported checks | Modifiers |
+| --- | --- | --- |
+| Adjustments and ordinary record effects | Attack, initiative, individual or all saves, all skills, Knowledge skills and individual skills via `skillBonus` | Plain amounts and applicable typed bonuses |
+| `conferredChecks` | Fixed `checks` targets including `anyD20`, plus concentration, overcoming spell resistance and ability checks | Fixed, nonzero integer luck or morale |
+| Spell tracker rows and pools | Fixed `checks` targets including `anyD20`, plus custom tracker targets | Positive luck or morale, `penalty(n)` with a positive magnitude, or tracker programs |
+| `stance` | Dodge to Armor Class, optionally limited to a situation | Fixed amounts or `scaling` |
+
+`checks.anyD20` covers attacks, initiative, the three saves and skills.
+It does not include concentration or ability checks. For an adjustment
+that changes several checks, add each target separately.
+
+Luck and morale accept either sign in ordinary effects. A calculated
+value below zero applies a penalty, a positive value applies a bonus
+and zero has no effect. Their literal constructors require a nonzero
+integer. Other typed bonuses reject negative literals and contribute
+nothing when a calculated value is negative. Use a plain negative
+amount for an additive penalty.
 
 ```ts
 effects: [

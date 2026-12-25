@@ -13,15 +13,15 @@ export function gear(spec: Identity & EquipmentOptions & {
   combinedNote?: Against; supplements?: NativeRecord<"gear">;
 }): CatalogRecord {
   const { combinedNote, supplements, uses, replaces } = spec;
-  if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + spec.id);
+  if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + spec.name);
   const compiled = equipmentEffects(spec);
   const programs = [...compiled.programs];
   if (combinedNote) {
     const { target, contribution, description, situation } = combinedNote;
     const { amount } = contribution;
     if (target.kind !== "fixed" || typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0)
-      throw Error("Combined notes require a fixed target and positive integer bonus: " + spec.id);
-    if (uses) throw Error("Combined notes and daily uses share a tracker: " + spec.id);
+      throw Error("Combined notes require a fixed target and positive integer bonus: " + spec.name);
+    if (uses) throw Error("Combined notes and daily uses share a tracker: " + spec.name);
     compiled.analysis.details.push(`Note: ${describeAccess(writeTarget(contribution)!)} +${amount} ${description}${situation}` +
       (supplements ? " (supplements " + supplements.id + ")" : ""));
     const effects: Effect[] = [];

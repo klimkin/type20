@@ -31,7 +31,7 @@ property("moving a cap never changes a note's test inside a sequence",
 const ambiguous = [add(checks.attack, 1), add(checks.will, bonusOf(checks.attack)), add(checks.reflex, 1)];
 property("changing the order of an ambiguous pair never hides the conflict",
   fc.shuffledSubarray(ambiguous, {minLength:ambiguous.length}), effects => {
-    assert.throws(() => compile(adjustment({id:"pAmbig",name:"Ambiguous",effects})), /pAmbig[^]*reads Attack/);
+    assert.throws(() => compile(adjustment({id:"pAmbig",name:"Ambiguous",effects})), /Ambiguous[^]*reads Attack/);
   });
 
 property("additions, calculated bounds and final notes are independent of placement",

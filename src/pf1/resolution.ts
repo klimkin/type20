@@ -103,7 +103,7 @@ export function resolve(analysis: Analysis, actor = false) {
       const block = effect.parents[i]!;
       const members = guards.get(block);
       if (!members) continue;
-      if (visiting.has(block)) throw Error(analysis.id + ": cannot split a changing condition or filter");
+      if (visiting.has(block)) throw Error(analysis.name + ": cannot split a changing condition or filter");
       visiting.add(block);
       for (const member of members) for (const prior of member.before.keys())
         if (!members.has(prior)) visit(prior, depth);
@@ -111,7 +111,8 @@ export function resolve(analysis: Analysis, actor = false) {
       visiting.delete(block);
       return;
     }
-    const context = [analysis.id, stepDescription(effect), describeEffect(effect)].filter(Boolean).join(" — ");
+    const context = [analysis.name, stepDescription(effect), describeEffect(effect, analysis.name)]
+      .filter(Boolean).join(" — ");
     if (visiting.has(effect.action)) throw Error(context + ": circular dependency");
     visiting.add(effect.action);
     let ready = effect.inputs.ready;
@@ -141,8 +142,8 @@ export function resolve(analysis: Analysis, actor = false) {
   for (const [block, members] of guards) {
     const slots = new Set([...members].map(member => member.slot!));
     if (slots.size > 1 && containsSequence(block))
-      throw Error(analysis.id + ": a changing " + (block.kind === "each" ? "filter" : "condition") +
-        " cannot be tested once across " + [...slots].map(slot => slot.join(" ")).join(" and "));
+      throw Error(analysis.name + ": a changing " + (block.kind === "each" ? "filter" : "condition") +
+        " cannot be tested once across different stages of character calculation");
   }
 
   // Retain block structure (including pick bindings) when moving a final
@@ -163,7 +164,7 @@ export function resolve(analysis: Analysis, actor = false) {
           continue;
         }
         if (seen.has(block) && guards.has(block))
-          throw Error(analysis.id + ": cannot split a changing condition or filter");
+          throw Error(analysis.name + ": cannot split a changing condition or filter");
         seen.add(block);
         let end = i + 1;
         while (end < items.length && items[end]!.parents[depth] === block) end++;

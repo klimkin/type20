@@ -32,7 +32,7 @@ test("a sequence constrains independent steps and reports the step that misses a
   expect(steps).toHaveLength(1);
   expect(steps[0]!.text).toMatch(/attrmod[^]*svWill[^]*svRef/);
   expect(() => evals(sequenceOf(late, add(abilityScore("STR"), 1))))
-    .toThrow(/pOrder.*step 2.*attributeBonus.*PostAttr/);
+    .toThrow(/Order.*step 2.*ability score bonuses.*preceding sequence step/);
 });
 
 test("a changing guard is evaluated once and a stable guard may span phases", () => {
@@ -43,7 +43,7 @@ test("a changing guard is evaluated once and a stable guard may span phases", ()
   adjustments(compile(rule(guarded)))("pOrder",{pIsOn:1},{hero:h});
   expect(h.sheet).toEqual({skStealth:3, svWill:1});
   expect(() => evals(when(below(bonusOf(skill), 3), sequenceOf(set(skill, 3), late))))
-    .toThrow(/changing condition.*PreLevel.*PostAttr/);
+    .toThrow(/changing condition.*different stages/);
   const stable = evals(when(atLeast(characterLevel, 1), sequenceOf(add(skill, 3), late)));
   expect(stable.map(s => s.attr("phase"))).toEqual(["PostLevel","PostAttr"]);
   for (const s of stable) expect(s.text).toContain("#totallevelcount");

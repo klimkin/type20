@@ -38,7 +38,7 @@ test("hero effects on a weapon property apply once and cannot hide inside a weap
   expect(xml).toContain("perform eachpick.assign[wType.S]");
   expect(() => weaponProperty({ ...frost, effects: weapon => [
     when(above(baseAttack, 5), ...damageType(weapon, "slashing", "add")),
-  ] })).toThrow(/extendType.*BAB/);
+  ] })).toThrow(/damage type additions.*base attack bonus/);
   expect(() => weaponProperty({ ...frost, effects: weapon => [
     when(above(baseAttack, 5), add(checks.initiative, 2), add(weaponBonus(weapon), 1)),
   ] })).toThrow("Separate hero effects");

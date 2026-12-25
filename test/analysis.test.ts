@@ -18,7 +18,7 @@ const conflicts = (...effects: Action[]) => report(adjustment({ ...base, effects
 test("activation and ability reads are analyzed with each granting parent", () => {
   for (const child of [activation, ability]) {
     const grants = [child({ id: "aFocus", name: "Focus", effects: [read] })];
-    expect(report(adjustment({ ...base, grants, effects: [raise] })).join()).toMatch(/pScan.*Focus.*Stealth/);
+    expect(report(adjustment({ ...base, grants, effects: [raise] })).join()).toMatch(/Scan.*Focus.*Stealth/);
     expect(report(adjustment({ ...base, grants, effects: [add(checks.attack, 1)] }))).toEqual([]);
   }
 });

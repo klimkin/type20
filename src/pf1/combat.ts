@@ -17,10 +17,10 @@ export function scaling({ base,everyLevels }: Progression) {
   if (!Number.isSafeInteger(everyLevels) || everyLevels < 1) throw Error("Invalid level interval");
   return { kind: "classScaling", base, everyLevels } as const;
 }
-export type StanceBonus = Addition | Against | (Progression & { apply: (amount: Numeric) => Effects });
+export type StanceBonus = Addition | Against;
 
 export function stanceAmount(bonus: StanceBonus) {
-  if ("apply" in bonus) return scaling(bonus);
+  if ("apply" in bonus) throw Error("Use add(dodgeBonus, amount) or against for a situational stance");
   const effect = bonus.kind === "situational" ? bonus.contribution : bonus;
   if (effect.kind !== "add" || effect.stat.field !== "tACDodge") throw Error("Expected a dodge bonus for this stance");
   if (typeof effect.amount !== "number" && effect.amount.kind !== "classScaling")
@@ -29,7 +29,6 @@ export function stanceAmount(bonus: StanceBonus) {
 }
 
 function stanceEffect(bonus: StanceBonus, value: Numeric): Effects {
-  if ("apply" in bonus) return bonus.apply(value);
   return [bonus.kind === "situational" ? conditionalArmor(value, bonus.description + bonus.situation) : dodgeArmor(value)];
 }
 

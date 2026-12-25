@@ -100,7 +100,7 @@ test("final ability inputs are valid before or after an enhancement", () => {
 });
 
 test("fixed contradictory bounds are errors and calculated caps win", () => {
-  expect(() => apply(capAt(skill, 5), floorAt(skill, 8))).toThrow(/pLimit[^]*fixed floor 8 exceeds cap 5/);
+  expect(() => apply(capAt(skill, 5), floorAt(skill, 8))).toThrow(/Limit[^]*fixed floor 8 exceeds cap 5/);
   expect(apply(capAt(skill, abilityModifier("CHA")), floorAt(skill, 8)).sheet.skStealth).toBe(3);
 });
 

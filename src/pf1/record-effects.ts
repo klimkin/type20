@@ -33,31 +33,31 @@ export type RecordOptions = {
 export type EquipmentOptions = Omit<RecordOptions, "grants"> & { grants?: readonly (Link | ItemSpell)[] };
 
 export const worn = stopIf(absent(numberField("gIsEquip")));
-export function equipmentEffects(spec: EquipmentOptions & { id: string }, nativeSkills: readonly Action[] = []) {
+export function equipmentEffects(spec: EquipmentOptions & { name: string; id: string }, nativeSkills: readonly Action[] = []) {
   return recordEffects(spec, { equipped: true, guards: [worn], nativeSkills });
 }
 
 // Numbers and trackers stay visible while an activation is switched off.
-export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amount }, options: Options) {
+export function recordEffects(spec: EquipmentOptions & { name: string; id: string; value?: Amount }, options: Options) {
   const { id, uses, value, grants = [] } = spec;
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
   if (constant !== undefined && (!Number.isSafeInteger(constant) || constant < 1))
-    throw Error("Expected a positive use count: " + id);
+    throw Error("Expected a positive use count: " + spec.name);
   const own: Host = { kind: "host", type: "ability" };
   const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field, step: "abilityValue" }, amount);
-  const analysis = new Analysis(id);
+  const analysis = new Analysis(id, spec.name);
   if (options.equipped) analysis.details.push("Condition: equipped");
   if (spec.toggle !== undefined) analysis.details.push("Effects require activation");
   if (uses) analysis.details.push("Uses per " + uses.per + ": " + (constant ?? "calculated"));
   const values = analysis.collect([
     ...(value !== undefined ? [raise("abValue", value)] : []),
     ...(uses && constant === undefined ? [raise("trkMax", uses.count)] : []),
-  ], { entry: id, name: id + " resource" });
+  ], { entry: id, name: spec.name + " resource" });
   const effects = analysis.collect(spec.effects ?? []);
   if (options.nativeSkills?.length)
     analysis.collect(options.nativeSkills, { entry: id, name: "Equipped skill", native: true });
   const order = resolve(analysis);
-  const numbers = compileActions({ id, effects: order(values) }, analysis, {
+  const numbers = compileActions({ id, name: spec.name, effects: order(values) }, analysis, {
     guards: options.guards, host: { ref: own, target: self },
     ...(options.sourceLevel !== undefined && { sourceLevel: options.sourceLevel }),
   });
@@ -66,7 +66,7 @@ export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amo
   const links = grants.map(target => {
     if (typeof target !== "string" && target.kind === "itemSpell") {
       if (!options.equipped || uses?.per !== "day" || constant === undefined)
-        throw Error("An item spell requires a fixed daily use count: " + id);
+        throw Error("An item spell requires a fixed daily use count: " + spec.name);
       tags.push(tag("SpInfo", target.info.id));
       return link(target.spell, [tag("Helper", "ItemSpell"), tag("Usage", periods[uses.per])], { trkMax: constant });
     }
@@ -83,11 +83,11 @@ export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amo
   };
 }
 
-function compileActions(spec: { id: string; toggle?: Toggle; effects?: readonly Action[] }, analysis: Analysis,
+function compileActions(spec: { name: string; id: string; toggle?: Toggle; effects?: readonly Action[] }, analysis: Analysis,
   { guards, sourceLevel, host, spread }: Options) {
   const { toggle, effects = [] } = spec;
-  if (toggle !== undefined && !effects.length) throw Error("Toggle without effects: " + spec.id);
-  if (toggle === "") throw Error("Empty toggle label: " + spec.id);
+  if (toggle !== undefined && !effects.length) throw Error("Toggle without effects: " + spec.name);
+  if (toggle === "") throw Error("Empty toggle label: " + spec.name);
   const context = new Context([], spec.id, undefined, undefined, undefined, analysis);
   if (sourceLevel !== undefined) context.sourceLevel = sourceLevel;
   const scripts = new Map<Slot, Effects[]>();

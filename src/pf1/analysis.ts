@@ -20,14 +20,24 @@ const names: Record<string, string> = {
   aWIS: "Wisdom", aCHA: "Charisma", svWill: "Will", svRef: "Reflex", svFort: "Fortitude",
   skStealth: "Stealth", skPercep: "Perception", pstFlankin: "Flanking", AllKnow: "Knowledge skills",
   skSurvival: "Survival", svAll: "all saves", AllSkills: "all skills",
+  ArmorClass: "Armor Class", mNatural: "natural armor", skClimb: "Climb",
   skBluff: "Bluff", skSenseMot: "Sense Motive", skDisguise: "Disguise", skHandleAn: "Handle Animal",
 };
 export function describeAccess({ group, id, tag }: Access) {
   if (group.startsWith("attribute.")) return names[group.slice(10)] ?? group;
   const [type, field] = group.split(".");
   const target = id ? names[id] ?? id : type;
-  if (field === "tag") return target + " " + group.split(".").slice(2).join(".") + "." + (tag ?? "*");
-  return field === "Bonus" ? String(target) : target + " " + field;
+  if (field === "tag") {
+    const property = group.split(".")[2];
+    if (property === "wType") return target + " " + ({ S: "slashing", B: "bludgeoning", P: "piercing" }[tag ?? ""] ?? "damage type");
+    return target + " " + (tag ?? "properties");
+  }
+  if (field === "tSize") return "creature size";
+  if (field === "trkMax") return "daily uses";
+  if (field === "tACDodge") return "dodge bonus to Armor Class";
+  if (field === "abDC") return target + " DC";
+  if (field === "manCMB" || field === "manCMD") return target + " " + field.slice(3);
+  return String(target);
 }
 
 export function describeAmount(value: Amount): string {
@@ -38,7 +48,9 @@ export function describeAmount(value: Amount): string {
       return (value.kind === "bonusOf" ? "additive bonus to " : "total for ") +
         describeAccess(writeTarget({ kind: "add", stat: value.stat, amount: 0 })!);
     case "macro": {
-      const label = value.name === "attrmod" ? "modifier" : value.name === "attrbonus1" ? "modifier (minimum 1)" : value.name;
+      const label = ({ attrmod: "modifier", attrbonus1: "modifier (minimum 1)", attrvalue: "score",
+        totallevelcount: "character level", levelcount: "level", BAB: "base attack bonus", skillranks: "ranks",
+      } as Record<string, string>)[value.name] ?? value.name;
       return value.id ? (names[value.id] ?? value.id) + " " + label : label;
     }
     case "plus": case "minus": case "times": case "minimum": case "maximum":
@@ -49,12 +61,13 @@ export function describeAmount(value: Amount): string {
   }
 }
 
-export function describeEffect({action, target, owner}: Effect) {
+export function describeEffect({action, target, owner}: Effect, omitOwner?: string) {
   const field = target ? describeAccess(target) : "";
   const amount = "amount" in action ? describeAmount(action.amount) : "";
   let text: string;
   switch (action.kind) {
-    case "add": case "bonus": case "abilityValue": text = "adds " + amount + " to " + field; break;
+    case "bonus": text = "adds " + amount + " " + action.bonusType + " to " + field; break;
+    case "add": case "abilityValue": text = "adds " + amount + " to " + field; break;
     case "set": case "heroValue": text = "sets " + field + " to " + amount; break;
     case "multiply": text = "multiplies " + field + " by " + amount; break;
     case "capAt": case "floorAt": text = action.kind + "(" + field + ", " + amount + ")"; break;
@@ -72,7 +85,7 @@ export function describeEffect({action, target, owner}: Effect) {
     case "title": text = "sets the title" + (typeof action.label === "string" ? " to " + action.label : ""); break;
     default: text = action.kind;
   }
-  return owner.name + " " + text;
+  return owner.name === omitOwner ? text : owner.name + " " + text;
 }
 
 export const limit = (a: Action): a is Action & {kind: "floorAt" | "capAt"; amount: Amount} =>
@@ -175,11 +188,11 @@ export class Analysis {
   readonly conflicts = new Set<string>();
   readonly details: string[] = [];
 
-  constructor(readonly id: string) {}
+  constructor(readonly id: string, readonly name = id) {}
 
   validate() {
     if (this.conflicts.size)
-      throw Error(this.id + " has conflicting effects\n" + [...this.conflicts].join("\n"));
+      throw Error(this.name + " has conflicting effects\n" + [...this.conflicts].join("\n"));
   }
 
   stable(block: Action) {
@@ -193,7 +206,7 @@ export class Analysis {
     return true;
   }
 
-  collect(actions: readonly Action[], owner: Owner = { entry: this.id, name: this.id },
+  collect(actions: readonly Action[], owner: Owner = { entry: this.id, name: this.name },
     parents: Action[] = [], guard: Inputs = { ready: undefined, fields: [] }): Action[] {
     return actions.map(original => {
       const inputs = inputsOf(original, guard);
@@ -235,13 +248,13 @@ export class Analysis {
 }
 
 export function analyzeAdjustment(input: Adjustment) {
-  const analysis = new Analysis(input.id);
+  const analysis = new Analysis(input.id, input.source.name);
   const effects = analysis.collect(input.effects);
   const profiles = input.profiles?.map(profile => ({ ...profile, effects: analysis.collect(profile.effects ?? [],
     { name: profile.name, profile: profile.id, entry: input.id }) }));
   const grants = input.grants.map(grant => {
     if (!("effects" in grant)) return grant;
-    const owner = { entry: grant.id, name: grant.kind + " " + grant.name + " (" + grant.id + ")" };
+    const owner = { entry: grant.id, name: grant.kind + " " + grant.name };
     const effects = analysis.collect(grant.effects, owner);
     // All instances use this same program. Two suffice to check interactions.
     if (grant.kind === "activation" && (grant.instances?.length ?? 0) > 1)

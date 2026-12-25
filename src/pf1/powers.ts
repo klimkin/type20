@@ -46,13 +46,11 @@ export function stance(spec: Identity & {
   display: readonly [string,string];
   bonus: StanceBonus;
 }): CatalogRecord {
-  schedule("abilityValue", reads(spec.duration), spec.id);
-  const analysis = new Analysis(spec.id);
+  schedule("abilityValue", reads(spec.duration), spec.name);
+  const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.requiresState + " and activation");
-  if (!("apply" in spec.bonus)) {
-    const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
-    analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(stanceAmount(spec.bonus)));
-  }
+  const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
+  analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(stanceAmount(spec.bonus)));
   return {
     identity: spec, component: "CustomSpec", analysis, uniqueness: "unique", fields: { actName: spec.activation },
     tags: [
@@ -84,7 +82,7 @@ export function conferredChecks(spec: Identity & {
 }): CatalogRecord {
   const { amount } = spec.bonus;
   const { programs, stackingTag, stacking } = checkModifiers(spec.bonus, spec.targets);
-  const analysis = new Analysis(spec.id);
+  const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push(`${stacking} ${amount} on ` + spec.targets.map(t => "label" in t ? t.label :
     t.kind === "ability" ? t.score + " checks" : t.kind).join(", "));
   if (stackingTag) analysis.details.push("Type20 tracks the highest contribution on untyped totals");

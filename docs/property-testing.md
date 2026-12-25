@@ -20,7 +20,7 @@ for an ambiguous pair. Verify changes to native timing in Hero Lab.
 
 ## Reproduce a failure
 
-The [property runner](../verify/property.ts) uses fast-check with seed `20261223` and 1,000 cases per property. A failure includes the seed, shrink path and counterexample. Run just the failing test with the reported values. This PowerShell example replays a case from a temporary defect in Keen.
+The [property runner](../verify/property.ts) uses fast-check with seed `20261223` and 1,000 cases per property. Five adjustment properties, six compiler and storage properties, three ordering properties and two tracker properties give 16,000 cases by default. A failure includes the seed, shrink path and counterexample. Run just the failing test with the reported values. This PowerShell example replays a case from a temporary defect in Keen.
 
 ```powershell
 $env:FC_SEED = "20261223"

@@ -166,7 +166,7 @@ Run this PowerShell command from the repository root. The verifier converts each
 | Command | Coverage |
 | --- | --- |
 | `bun test` or `bun run test` | Fast unit tests in `test/`, including compiler output and simulator primitives |
-| `bun run verify` | Offline CLI builds, XML round trips, rule simulations and [10,000 generated cases](docs/property-testing.md) |
+| `bun run verify` | Offline builds, saved layouts, XML round trips, simulations and [16,000 generated cases by default](docs/property-testing.md) |
 | `bun run test:all` | Type checking, linting, unit tests and offline verification |
 
 Both verification commands build in temporary directories and clean them up afterward. You can run them alongside a build without changing the files in `output/`.

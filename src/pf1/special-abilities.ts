@@ -26,7 +26,7 @@ export const sourceClassLevel: Amount = { kind: "sourceLevel" };
 function specialAbility(component: string, spec: SpecialAbility, options: Options, marks: CatalogRecord["tags"] = []): CatalogRecord {
   const { fields, tags, programs, grants, analysis } = recordEffects(spec, options);
   const { dc, value, showValue } = spec;
-  if (showValue && value === undefined) throw Error("No value to show: " + spec.id);
+  if (showValue && value === undefined) throw Error("No value to show: " + spec.name);
   return {
     identity: spec, component, programs, fields, grants, analysis,
     tags: [
@@ -44,7 +44,7 @@ export const racialAbility = (spec: SpecialAbility) =>
 // Hero Lab sets ShowSpec after it counts levels, so earlier phases compare the level themselves.
 const beforeLevels = new Set(["First", "PreLevel"]);
 export function classAbility({ optionFor, ...spec }: SpecialAbility & { optionFor?: readonly string[] }): CatalogRecord {
-  if (optionFor && !optionFor.length) throw Error("Expected a class menu: " + spec.id);
+  if (optionFor && !optionFor.length) throw Error("Expected a class menu: " + spec.name);
   const source = linked(root, optionFor ? "table" : "varies");
   const sourceLevel = sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
   const reached = (phase: string) => stopIf(beforeLevels.has(phase)

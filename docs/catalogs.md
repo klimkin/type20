@@ -139,7 +139,9 @@ Use save targets in template defenses, for example
 
 #### Scale a stance bonus
 
-The Guarded Stance example uses these options in `stance()`.
+The Guarded Stance example uses these options in `stance()`. Replace
+the retired `apply` callback with `add(dodgeBonus, amount)`. Wrap it in
+`against` for a note that leaves the displayed Armor Class unchanged.
 
 ```ts
 duration: abilityModifier("CON", { minimum: 1 }),

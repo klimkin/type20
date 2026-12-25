@@ -24,11 +24,11 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   const host: Host<K> = { kind: "host", type };
   const { effects: build, price, ...record } = spec;
   const effects = build?.(host) ?? [];
-  if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.id);
+  if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.name);
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
     ...(spread && { spread: (action: Action) => {
       const uses = changes(action).map(change => mentions(change, host));
-      if (new Set(uses).size > 1) throw Error("Separate hero effects from item effects: " + spec.id);
+      if (new Set(uses).size > 1) throw Error("Separate hero effects from item effects: " + spec.name);
       return uses[0] ? { target: each, combine: spread } : undefined;
     } }) });
   // A power lives inside an item's gizmo. Bootstrap its grants on the hero

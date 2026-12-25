@@ -31,7 +31,7 @@ export function customMagicItem({
 }: Omit<CatalogRecord,"component" | "transaction" | "editor" | "grants"> & EquipmentOptions & {
   editor: Form; appearance?: ItemAppearance;
 }): CatalogRecord {
-  const compiled = equipmentEffects({ id: record.identity.id, ...record, grants: grants ?? [] });
+  const compiled = equipmentEffects({ id: record.identity.id, name: record.identity.name, ...record, grants: grants ?? [] });
   return {
     ...record,component: appearance.component,transaction: 2, analysis: compiled.analysis,
     fields: { ...record.fields, ...compiled.fields },

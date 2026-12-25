@@ -1,4 +1,4 @@
-import { inputsOf, schedule } from "./dependencies";
+import { inputsOf, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
 import { resolve, type Slot } from "./resolution";
 import { definitionCriteria } from "./definition-filter";
@@ -445,7 +445,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
   const outer = ctx.scripts;
   for (const profile of rule.profiles) {
     const id = identifier(profile.id);
-    if (!profile.effects?.length && !profile.grants?.length) throw Error("Empty profile: " + id);
+    if (!profile.effects?.length && !profile.grants?.length) throw Error("Empty profile: " + profile.name);
     tags.set(id, [
       ["tag", { group: "Custom", tag: rule.id, name: rule.source.name }],
       ["tag", { group: "Custom", tag: id, name: profile.name }],
@@ -560,7 +560,15 @@ export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shar
     report(analysis);
     return [];
   }
-  const order = resolve(analysis, !!source.minion);
+  let order: ReturnType<typeof resolve>;
+  try {
+    order = resolve(analysis, !!source.minion);
+  } catch (error) {
+    if (!report || !(error instanceof TimingError)) throw error;
+    analysis.details.push(error.message, error.detail);
+    report(analysis);
+    return [];
+  }
   const rule: Adjustment = {
     ...source, effects: order(source.effects),
     ...(source.profiles && { profiles: source.profiles.map(p => ({ ...p, effects: order(p.effects ?? []) })) }),
