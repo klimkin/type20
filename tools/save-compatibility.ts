@@ -1,0 +1,124 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { companion, compile, type Input } from "../src/herolab";
+import { savedState } from "../src/compiler/saved-state";
+import { lower } from "../src/patterns/plan";
+import { poolPlan } from "../src/pf1/pool-plan";
+import { parseXml, type Element } from "./xml";
+
+// Keep one entry per persisted identity or slot. Labels, script priorities
+// and default amounts can change without reinterpreting an existing save.
+type Layout = Record<string, string>;
+export type Snapshot = Record<string, Layout>;
+
+function controls(thing: Element, layout: Layout) {
+  const id = thing.attr("id");
+  layout[id] = thing.attr("compset");
+  const fields = new Map(thing.all("fieldval").map(f => [f.attr("field"), f.attr("value")]));
+  for (const script of thing.all("eval")) {
+    // Definition menus must initialize their criteria at run time.
+    for (const [, field, value] of script.text.matchAll(/^field\[(pUsePicks2?|pCandExpr2?)\]\.(?:text|value) = (.+)$/gm))
+      fields.set(field!, value!);
+  }
+  for (const tag of thing.all("tag")) {
+    const group = tag.attr("group");
+    if (group !== "Adjustment" && group !== "Adjust2nd") continue;
+    const suffix = group === "Adjustment" ? "" : "2";
+    const mode = fields.get("pUsePicks" + suffix) ?? "native";
+    const filter = fields.get("pCandExpr" + suffix) ?? "";
+    layout[id + "/menu " + (suffix || "1")] = [tag.attr("tag"), mode, filter].join(" ").trim();
+  }
+  // Two menus can have the same candidates. Retain which one is
+  // used for each operation so swapping their bindings is visible.
+  if (layout[id + "/menu 1"] && layout[id + "/menu 1"] === layout[id + "/menu 2"]) {
+    const uses = thing.all("eval").flatMap(script => script.text.split("\n"))
+      .filter(line => /field\[pChosen2?\]\.chosen\b/.test(line)).map(line => line.trim());
+    layout[id + "/menu roles"] = uses.sort().join(" | ");
+  }
+  for (const [min, max] of [["pMinimum","pMaximum"], ["actUserMin","actUserMax"]] as const)
+    if (fields.has(min) || fields.has(max)) layout[id + "/" + min] = fields.get(min) + ".." + fields.get(max);
+  for (const child of thing.all("child")) layout[id + "/child"] = child.attr("entity");
+  const instances = thing.all("bootstrap").flatMap(b => b.all("assignval")
+    .filter(a => a.attr("field") === "abValue2").map(a => b.attr("thing") + "=" + a.attr("value")));
+  if (instances.length) layout[id + "/activations"] = instances.join(" ");
+}
+
+function definitions(xml: string, layout: Layout) {
+  const root = parseXml(xml);
+  for (const thing of root.all("thing")) controls(thing, layout);
+  for (const entity of root.all("entity")) layout["entity/" + entity.attr("id")] = entity.attr("form");
+  for (const parent of root.children) for (const portal of parent.all("portal")) {
+    for (const menu of portal.children) {
+      if (!menu.tag.startsWith("menu_") && menu.tag !== "incrementer") continue;
+      const { field, component, usepicks } = menu.attributes;
+      const criteria = menu.all("candidate").map(c => c.text);
+      const options = menu.all("choice").map(c => c.attr("value"));
+      layout[parent.attr("id") + "/" + portal.attr("id")] =
+        [field, menu.tag, component, usepicks, ...criteria, ...options].filter(Boolean).join(" ");
+    }
+  }
+}
+
+export function saveLayout(input: Input): Layout {
+  const layout: Layout = {};
+  definitions(compile(input), layout);
+  const extra = companion(input);
+  if (extra) definitions(compile(extra), layout);
+
+  // Generated scripts do not retain the names of the packed cells.
+  // Read the same allocation and key tables the compiler uses.
+  for (const rule of "kind" in input ? [input] : input) {
+    if (rule.kind === "adjustment" && rule.editor && "labels" in rule.editor) {
+      const { backing, empty } = savedState(rule.editor.labels.length).layout;
+      layout[rule.id + "/counters"] = JSON.stringify([backing.id, empty, ...rule.editor.labels]);
+    }
+    if (rule.kind !== "rows") continue;
+    const plan = lower(rule);
+    layout[rule.id + "/keys"] = [plan.n, ...plan.checks.map(c => plan.targetCode(c.key) + "=" + c.key).sort(),
+      ...plan.mods.map(m => plan.modifierCode(m.key) + "=" + m.key).sort()].join(" ");
+    if (!plan.prefix) continue;
+    const { state, pools } = poolPlan(plan);
+    const { backing, empty } = state.layout;
+    const offsets = [state.counts, state.status, state.spent].map(cell => cell.start + ":" + cell.count);
+    layout[rule.id + "/storage"] = [backing.id, empty, state.codec.alphabet, state.statuses, ...offsets].join(" ");
+    layout[rule.id + "/pools"] = pools.map(p => p.key + ":" + p.slot).join(" ");
+  }
+  return layout;
+}
+
+export function incompatibilities(previous: Snapshot, next: Snapshot) {
+  const errors: string[] = [];
+  for (const [file, layout] of Object.entries(previous)) {
+    if (!Object.hasOwn(next, file)) {
+      errors.push(file + " is missing");
+      continue;
+    }
+    for (const [slot, expected] of Object.entries(layout)) {
+      const actual = next[file]![slot];
+      if (actual !== expected)
+        errors.push(`${file} ${slot}: expected ${expected}, found ${actual ?? "missing"}`);
+    }
+  }
+  return errors;
+}
+
+export async function currentSnapshot(): Promise<Snapshot> {
+  const snapshot: Snapshot = {};
+  for (const path of [...new Bun.Glob("{examples,rules}/**/*.ts").scanSync()].sort()) {
+    const { default: rule }: { default?: Input } = await import(pathToFileURL(resolve(path)).href);
+    if (rule) snapshot[path.replaceAll("\\", "/")] = saveLayout(rule);
+  }
+  return snapshot;
+}
+
+export const baseline = new URL("../verify/fixtures/save-layouts.json", import.meta.url);
+if (import.meta.main) {
+  const next = await currentSnapshot();
+  if (Bun.argv[2] === "--write") {
+    await Bun.write(baseline, JSON.stringify(next, null, 2) + "\n");
+  } else {
+    const errors = incompatibilities(await Bun.file(baseline).json(), next);
+    if (errors.length) throw Error("Saved character compatibility failed\n" + errors.join("\n"));
+    console.log("Saved character layouts verified");
+  }
+}

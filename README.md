@@ -171,4 +171,18 @@ Run this PowerShell command from the repository root. The verifier converts each
 
 Both verification commands build in temporary directories and clean them up afterward. You can run them alongside a build without changing the files in `output/`.
 
+### Saved character compatibility
+
+`bun run verify` compares every rule and example with the [saved layouts](verify/fixtures/save-layouts.json)
+generated from `0f0a05d`. Run `bun tools/save-compatibility.ts` for this check alone.
+It checks record IDs, selection order and criteria, purchase controls, counter
+ranges, activation slots and packed tracker layouts. A renamed source or changed
+filter also requires review. New records may be added freely.
+
+Keep the baseline until a release is ready. After reviewing changes and planning
+any needed migration, run `bun tools/save-compatibility.ts --write` and review
+the resulting diff before committing it. This check compares definitions. It
+cannot migrate portfolios or infer changes in the meaning of arbitrary scripts.
+See the [live menu and bonus checks](docs/bonus-verification.md).
+
 The Bun tests cover compiler validation, linked structures, combined documents and byte compatibility of the original row layout. The [TypeScript simulator](test/simulation/reading.ts) simulates both layouts across 648 combinations of alignment, opposition and first card. It also checks pool spending, expiry, pause, legacy state conversion and an independent fixed rule. A manual Hero Lab save and reload on a separate Test portfolio preserved all seven spent uses and both permanent penalties. The automated suite runs without Hero Lab.
