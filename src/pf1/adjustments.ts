@@ -75,26 +75,29 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
     if (typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
       throw Error("Expected an equipment enhancement");
     if (typeof value.amount === "number" && value.amount < 0) throw Error("Unsupported typed penalty: enhancement");
-    return { kind: "bonus", bonusType: value.type, target: stat, field: "BonEnhance", step: "enhancement", amount: value.amount };
+    return { kind: "bonus", bonusType: value.type, target: stat, field: "BonEnhance", additiveField: "Bonus",
+      step: "enhancement", amount: value.amount };
   }
   if (typeof value !== "object" || !("type" in value)) return increase(stat, value);
   const { type, amount } = value;
   if (!Object.hasOwn(bonusFields, type) && !Object.hasOwn(onlyOn, type))
     throw Error("Unknown bonus type: " + type);
   const { target, field, step } = stat;
+  const bonus = { kind: "bonus", bonusType: type, target, additiveField: field, step, amount } as const;
   if (typeof amount === "number" && amount < 0) {
     if (type !== "morale" && type !== "luck") throw Error("Unsupported typed penalty: " + type);
     if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
-    return { kind: "bonus", bonusType: type, penalty: true, target, field: "Pen" + bonusFields[type].slice(3), step, amount };
+    return { ...bonus, penalty: true, field: "Pen" + bonusFields[type].slice(3) };
   }
   const kind = target.kind === "choice" || target.kind === "member" ? target.from.type : target.type;
   if (type === "resistance" || type === "deflection") {
     const [expected, native] = onlyOn[type];
     if (kind !== expected) throw Error(`A ${type} bonus does not apply to ${kind}`);
-    return { kind: "bonus", bonusType: type, target, field: native, step, amount };
+    // Resistance and deflection always apply to the save or AC as a whole.
+    return { ...bonus, field: native, additiveField: "Bonus" };
   }
   if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
-  return { kind: "bonus", bonusType: type, target, field: bonusFields[type], step, amount };
+  return { ...bonus, field: bonusFields[type] };
 }
 
 export const categories = {

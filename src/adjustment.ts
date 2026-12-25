@@ -187,7 +187,9 @@ export const title = (label: Label): Action => ({ kind: "title", label });
 export const annotate = (target: PickRef, label: Label): Action => ({ kind: "annotate", target, label });
 
 type TypedAddition = Readonly<{
-  kind: "bonus"; bonusType: string; penalty?: boolean; target: PickRef; field: string; step: Step; amount: Amount;
+  kind: "bonus"; bonusType: string; penalty?: boolean; target: PickRef; step: Step; amount: Amount;
+  // A typed contribution is stored separately from the field that limits can change.
+  field: string; additiveField: string;
 }>;
 export type Addition = (NumericAction & { kind: "add" }) | TypedAddition;
 export type Against = Readonly<{

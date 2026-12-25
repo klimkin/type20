@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  activation, add, adjustment, atLeast, bonusOf, capAt, checks, choose, competence, floorAt, hero, join,
+  activation, add, adjustment, armorClassBonus, atLeast, bonusOf, capAt, checks, choose, competence,
+  damageBonus, deflection, dodgeBonus, floorAt, hero, join, morale,
   pickOf, records, resistance, sequenceOf, signed, skillBonus, title, totalOf, when, type Action,
 } from "type20/pf1";
 
@@ -43,6 +44,7 @@ test("neither order nor a sequence can make an individual limit include other fi
     [floorAt(stealth, 2), add(checks.skills, -3)],
     [capAt(stealth, 5), add(stealth, competence(9))],
     [capAt(checks.will, 5), add(checks.will, resistance(9))],
+    [capAt(armorClassBonus, 5), add(dodgeBonus, deflection(9))],
     [capAt(stealth, 5), add(checks.skills, competence(9))],
   ] as const) {
     expect(() => build(bound, change)).toThrow(/limit/);
@@ -55,6 +57,18 @@ test("neither order nor a sequence can make an individual limit include other fi
   expect(() => compile(adjustment({ ...base, inputs: [selected], effects: [
     add(checks.knowledge, 2), capAt(skillBonus(selected), 3),
   ] }))).toThrow(/limit/);
+});
+
+test("damage limits cannot include separately stored bonuses or penalties", () => {
+  for (const limit of [capAt(damageBonus, 5), floorAt(damageBonus, 1)]) {
+    for (const change of [add(damageBonus, morale(9)), add(damageBonus, morale(-2)), add(damageBonus, competence(3))]) {
+      for (const pair of [[limit, change], [change, limit]]) {
+        expect(() => build(...pair)).toThrow(/Damage.*limit cannot include a separately stored/);
+        expect(() => build(sequenceOf(...pair))).toThrow(/Damage.*limit cannot include a separately stored/);
+      }
+    }
+  }
+  expect(() => build(capAt(damageBonus, 5), add(damageBonus, 9), add(checks.attack, morale(2)))).not.toThrow();
 });
 
 test("a group can reach a field after a read, including in an activation", () => {

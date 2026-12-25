@@ -125,11 +125,11 @@ function distributesTo(group: Access, field: Access) {
 function separateBonus(reader: Effect, writer: Effect) {
   const change = writer.action;
   if (!("stat" in change) && change.kind !== "bonus") return;
-  const target = change.kind === "bonus" ? pickAccess(change.target, "Bonus") : writer.target!;
+  const target = change.kind === "bonus" ? pickAccess(change.target, change.additiveField) : writer.target!;
   if (limit(reader.action)) {
     const field = reader.target!;
     if (change.kind === "bonus" && overlaps(target, field))
-      return "A field limit cannot include a separately stored " + change.bonusType + " bonus.";
+      return "A field limit cannot include a separately stored " + change.bonusType + (change.penalty ? " penalty." : " bonus.");
     if (distributesTo(target, field))
       return "Hero Lab applies the group bonus after the individual limit.";
   }
