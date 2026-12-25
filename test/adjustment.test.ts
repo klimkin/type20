@@ -190,6 +190,8 @@ test("input identity distinguishes two menus and composes runtime arithmetic", (
   });
   const xml = compile(rule);
   expect(xml).toContain('field="pAdjust" value="1"');
+  expect(xml).toContain('field="pUsePicks" value="1"');
+  expect(xml).toContain('field="pUsePicks2" value="1"');
   expect(xml).toContain("doneif (field[pChosen2].ischosen = 0)");
   expect(xml).toContain("field[pChosen2].chosen.field[Bonus].value += maximum(1,((field[pChosen].chosen.field[Bonus].value + (field[pAdjust].value * 2)) - 3))");
   expect(() => compile({ ...rule, inputs: [first, n] })).toThrow("Undeclared");

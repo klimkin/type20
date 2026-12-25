@@ -93,6 +93,10 @@ export class Context {
           this.tags.push(["tag", { group, tag: id, name: input.from.type }]);
         } else {
           if (!input.from.menu) throw Error("Collection has no selection menu");
+          // The native skill and class ability menus otherwise select a
+          // definition, which cannot receive changes on this character.
+          if (input.from.menu === "Skill" || input.from.menu === "ClassAbil")
+            this.fields.push(["fieldval", { field: "pUsePicks" + suffix, value: 1 }]);
           this.tags.push(["tag", { group, tag: identifier(input.from.menu) }]);
         }
         this.guards.push(selectionGuard(field));
