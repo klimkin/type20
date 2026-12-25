@@ -355,6 +355,8 @@ a typed bonus to that skill or a bonus to all skills fails the build.
 The reverse also fails. For example, a cap on all saves cannot limit
 a separate +9 to Will.
 Changes from other records can still raise the total above 5.
+See [related targets that remain independent](semantics.md#related-targets-that-remain-independent)
+for AC and dodge, maneuvers, and bonuses to one weapon.
 
 These checks apply to DSL actions. Authors of explicit `program.on` blocks
 still choose their own timing.

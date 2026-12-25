@@ -164,6 +164,23 @@ or condition must explicitly choose what to read.
   Knowledge skills. Other records can still change the total.
   See the [live results](bonus-verification.md).
 
+### Related targets that remain independent
+
+Type20 checks operations on the fields a rule names. It does not trace
+every contribution Hero Lab combines into a sheet total. The following
+pairs can appear together in one rule without a sequence.
+
+| A limit on | Leaves this separate change untouched |
+| --- | --- |
+| `armorClassBonus` | A dodge bonus from `dodgeBonus` |
+| `checks.attack` | A maneuver bonus such as `maneuverBonus("trip")` |
+| `checks.attack` or `damageBonus` | A bonus to one weapon from `weaponBonus(weapon)` |
+
+For example, `capAt(armorClassBonus, 5)` and `add(dodgeBonus, 9)` leave
+the full +9 dodge bonus in place. To limit that contribution, apply the
+limit to `dodgeBonus` itself. Reading, setting or multiplying one of these
+fields also leaves the other field independent.
+
 ## Final reads and presentation order
 
 - Equipment reads the size of the selected creature form. For example,
