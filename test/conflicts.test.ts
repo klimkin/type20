@@ -1,0 +1,59 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import {
+  abilityModifier, abilityScore, activation, add, adjustment, capAt, checks,
+  damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, records, sequenceOf,
+  set, skillBonus, title, weaponBonus, when, where, type Action,
+} from "type20/pf1";
+
+const base = { id:"pConflict", name:"Conflict" };
+const skill = skillBonus(pickOf(records.stealth));
+const build = (...effects: Action[]) => compile(adjustment({ ...base, effects }));
+const read = add(checks.will,skill);
+const raise = add(skill,1);
+
+function rejected(a: Action, b: Action, error: RegExp) {
+  expect(() => build(a, b)).toThrow(error);
+  expect(() => build(b, a)).toThrow(error);
+}
+
+test("diagnostics describe both declarations, including nested conditions and selection filters", () => {
+  rejected(raise,read,/pConflict[^]*(?=.*Stealth)(?=.*Will).*sequenceOf/);
+  rejected(set(skill, 2),raise,/assignment/);
+  rejected(multiply(skill, 2),raise,/multiplication/);
+  rejected(multiply(skill, 2),capAt(skill, 4),/multiplication/);
+  rejected(title("Fallback"),title("Override"),/sets the title.*sets the title/);
+  const sharp = {type:"weapon", group:"Helper", tag:"Keen"} as const;
+  const change = forEach(hero.weapons, w => [keen(w)]);
+  rejected(change, forEach(where(hero.weapons, sharp), w => [add(weaponBonus(w),1)]), /Keen.*sequenceOf/);
+  rejected(change, forEach(hero.weapons,w => [when(matches(w,sharp),raise)]), /Keen.*sequenceOf/);
+  rejected(forEach(hero.weapons,w => damageType(w,"piercing","replace")),
+    forEach(hero.weapons,w => damageType(w,"slashing","replace")),/removal conflicts/);
+});
+
+test("only outside limits can follow a sequence that reads or limits their field", () => {
+  const chain = sequenceOf(capAt(skill, 7), add(checks.attack, 1));
+  rejected(chain, raise,/outside change/);
+  rejected(sequenceOf(read, add(checks.attack,1)), raise,/reads Stealth/);
+  expect(() => build(chain, capAt(skill, 4))).not.toThrow();
+  expect(() => build(multiply(skill,2), multiply(skill,3))).not.toThrow();
+});
+
+test("all six abilities reject operations on the score that would modify its bonus field", () => {
+  for (const key of ["STR","DEX","CON","INT","WIS","CHA"] as const) {
+    const stat = abilityScore(key);
+    for (const op of [capAt,floorAt,set,multiply]) {
+      expect(() => build(op(stat, 2))).toThrow("Ability scores only accept additions");
+      expect(() => build(sequenceOf(add(stat, 1), op(stat, 2)))).toThrow("Ability scores only accept additions");
+    }
+  }
+});
+
+test("parent and activation cannot silently observe different bonuses", () => {
+  const change = add(skill, abilityModifier("CHA"));
+  for (const [parent, child] of [[change,read], [read,change]] as const) {
+    expect(() => compile(adjustment({ ...base, effects:[parent],
+      grants:[activation({id:"aScout", name:"Scout", effects:[child]})],
+    }))).toThrow(/pConflict[^]*activation Scout.*Stealth.*separate groups/);
+  }
+});

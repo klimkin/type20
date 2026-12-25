@@ -28,7 +28,7 @@ test("reports distinguish native stacking, conditional notes and opaque programs
   expect(explain(shared).match(/activation Focus/g)).toHaveLength(2);
 });
 
-test("reports expose ambiguous reads before enforcing the migration", () => {
+test("explain names conflicts even when compilation rejects a rule", () => {
   const rule = adjustment({id:"pRead", name:"Read", effects:[add(checks.attack, 1), add(checks.will, checks.attack)]});
   expect(explain(rule)).toMatch(/Conflict: .*Attack.*Will/);
 });

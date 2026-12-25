@@ -64,8 +64,7 @@ export function wondrousItem(spec: Identity & EquipmentOptions & {
     }
     return !skill;
   });
-  const effects = equipmentEffects({ ...spec, effects: actions });
-  effects.analysis.collect(nativeSkills, { entry: spec.id, name: "Equipped skill" });
+  const effects = equipmentEffects({ ...spec, effects: actions }, nativeSkills);
   return {
     identity: spec, component: "Wondrous", grants: effects.grants, analysis: effects.analysis,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },

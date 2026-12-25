@@ -14,6 +14,12 @@ const declarations = [
 const n = fc.integer({min:-12, max:12});
 const permutation = fc.shuffledSubarray(declarations, {minLength: declarations.length});
 
+const ambiguous = [add(checks.attack, 1), add(checks.will, checks.attack), add(checks.reflex, 1)];
+property("changing the order of an ambiguous pair never hides the conflict",
+  fc.shuffledSubarray(ambiguous, {minLength:ambiguous.length}), effects => {
+    assert.throws(() => compile(adjustment({id:"pAmbig",name:"Ambiguous",effects})), /pAmbig[^]*reads Attack/);
+  });
+
 property("additions, calculated bounds and final notes are independent of placement",
   fc.tuple(n, n, n, permutation), ([base, floor, cap, effects]) => {
     const h = hero();

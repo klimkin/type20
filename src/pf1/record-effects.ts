@@ -15,7 +15,7 @@ type Bound = { ref: Host; target: Target };
 type Spread = { target: Target; combine: (direct: Effects, passedOn: Effects) => Effects };
 // Some native checks are not ready in every phase.
 type Guards = Effects | ((phase: string) => Effects);
-type Options = { guards: Guards; equipped?: boolean; sourceLevel?: Numeric; host?: Bound; spread?: (action: Action) => Spread | undefined };
+type Options = { guards: Guards; equipped?: boolean; nativeSkills?: readonly Action[]; sourceLevel?: Numeric; host?: Bound; spread?: (action: Action) => Spread | undefined };
 
 const periods = { day: "Day", roundsPerDay: "DayRound" };
 type ItemSpell = { kind: "itemSpell"; spell: NativeRecord<"spell">; info: NativeRecord<"spell"> };
@@ -33,8 +33,8 @@ export type RecordOptions = {
 export type EquipmentOptions = Omit<RecordOptions, "grants"> & { grants?: readonly (Link | ItemSpell)[] };
 
 export const worn = stopIf(absent(numberField("gIsEquip")));
-export function equipmentEffects(spec: EquipmentOptions & { id: string }) {
-  return recordEffects(spec, { equipped: true, guards: [worn] });
+export function equipmentEffects(spec: EquipmentOptions & { id: string }, nativeSkills: readonly Action[] = []) {
+  return recordEffects(spec, { equipped: true, guards: [worn], nativeSkills });
 }
 
 // Numbers and trackers stay visible while an activation is switched off.
@@ -54,6 +54,8 @@ export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amo
     ...(uses && constant === undefined ? [raise("trkMax", uses.count)] : []),
   ], { entry: id, name: id + " resource" });
   const effects = analysis.collect(spec.effects ?? []);
+  if (options.nativeSkills?.length)
+    analysis.collect(options.nativeSkills, { entry: id, name: "Equipped skill", native: true });
   const order = resolve(analysis);
   const numbers = compileActions({ id, effects: order(values) }, analysis, {
     guards: options.guards, host: { ref: own, target: self },

@@ -59,8 +59,8 @@ test("single guarded changes, final reads and compatible operations are safe", (
 });
 
 test("a resource read and an active change use the same report", () => {
-  const record = feat({ id: "fTrial", name: "Trial", uses: {count: skill, per:"day"}, effects:[raise] });
-  expect([...record.analysis!.conflicts].join()).toMatch(/resource.*Stealth/);
+  expect(() => feat({ id: "fTrial", name: "Trial", uses: {count: skill, per:"day"}, effects:[raise] }))
+    .toThrow(/resource.*Stealth/);
 });
 
 test("emission records actual timing for each occurrence of a repeated action", () => {

@@ -536,6 +536,10 @@ export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shar
   validateIdentity(input);
   if (input.editor && (input.gizmo || input.polyForm || input.storageTrial)) throw Error("Conflicting adjustment editors");
   const { rule: source, analysis } = analyzeAdjustment(input.storageTrial ? storageTrial(input) : input);
+  if (report && analysis.conflicts.size) {
+    report(analysis);
+    return [];
+  }
   const order = resolve(analysis, !!source.minion);
   const rule: Adjustment = {
     ...source, effects: order(source.effects),

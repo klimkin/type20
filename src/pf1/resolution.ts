@@ -1,5 +1,5 @@
 import type { Action, Step } from "../adjustment";
-import { Analysis, concurrent, describeAccess, describeEffect, limit, note, ordered, type Effect } from "./analysis";
+import { Analysis, concurrent, describeAccess, describeEffect, inSequence, limit, note, ordered, type Effect } from "./analysis";
 import { inputsOf, latest, overlaps, pickAccess, schedule } from "./dependencies";
 import { scriptStep, timing } from "./timing";
 
@@ -16,10 +16,6 @@ function base(action: Action, actor: boolean): Step {
     case "proficiency": return "equipment";
     default: throw Error("Expected a single effect");
   }
-}
-
-function inSequence(effect: Effect) {
-  return effect.parents.some(parent => parent.kind === "ordered");
 }
 
 function dependency(reader: Effect, writer: Effect, explicit: boolean) {
@@ -73,7 +69,7 @@ function stepDescription(effect: Effect) {
 // Adjacent effects in one script share a priority. Across separately
 // emitted entries a dependency needs a strictly later priority.
 export function resolve(analysis: Analysis, actor = false) {
-  if (analysis.invalidBounds.size) throw Error(analysis.id + ": " + [...analysis.invalidBounds].join("\n"));
+  analysis.validate();
   const effects = [...analysis.effects.values()];
   for (let i = 0; i < effects.length; i++)
     for (let j = 0; j < i; j++) precedences(effects[j]!, effects[i]!);

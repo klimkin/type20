@@ -38,7 +38,8 @@ function explainAnalysis(report: Analysis) {
     if (action.kind === "bonus") lines.push("    Native " + (action.bonusType ?? action.field) + (action.penalty ? " penalty" : " bonus") +
       " stacking (" + action.field + ")");
     if (action.kind === "add") lines.push("    Additive contribution");
-    if (scheduled) lines.push("    " + (effect.slot ?? timing[scheduled]).join("/") + " — " + reason);
+    if (effect.owner.native) lines.push("    Uses the native equipment macro");
+    else if (scheduled) lines.push("    " + (effect.slot ?? timing[scheduled]).join("/") + " — " + reason);
   }
   for (const conflict of report.conflicts) lines.push("  Conflict: " + conflict);
   return lines;

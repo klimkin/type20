@@ -1,7 +1,7 @@
 import type { Action, Adjustment, Amount, Predicate, Step } from "../adjustment";
 import { inputsOf, overlaps, writeTarget, type Access, type Inputs } from "./dependencies";
 
-type Owner = { name: string; profile?: string; entry: string };
+type Owner = { name: string; profile?: string; entry: string; native?: boolean };
 export type Effect = {
   action: Action;
   owner: Owner;
@@ -85,10 +85,13 @@ export function concurrent(a: Effect, b: Effect) {
   return true;
 }
 
+export function inSequence(effect: Effect) {
+  return effect.parents.some(a => a.kind === "ordered");
+}
+
 function readConflict(reader: Effect, writer: Effect) {
   if (!writer.target || writer.target.group.startsWith("attribute.")) return;
-  if (limit(writer.action) && !writer.parents.some(a => a.kind === "ordered") &&
-      reader.parents.some(a => a.kind === "ordered")) return;
+  if (limit(writer.action) && !inSequence(writer) && inSequence(reader)) return;
   const fields = note(reader.action) ? reader.guard.fields : reader.inputs.fields;
   const read = fields.find(field => overlaps(field, writer.target!));
   if (read) return "reads " + describeAccess(read) + " while another effect changes it";
@@ -105,7 +108,13 @@ export function ordered(a: Effect, b: Effect) {
   return common?.kind === "ordered";
 }
 
-function writeConflict(a: Action, b: Action) {
+function writeConflict(first: Effect, second: Effect) {
+  const a = first.action, b = second.action;
+  if (inSequence(first) !== inSequence(second)) {
+    const [inside, outside] = inSequence(first) ? [a, b] : [b, a];
+    if (limit(outside)) return;
+    if (limit(inside)) return "an outside change conflicts with a limit inside a sequence";
+  }
   if (assigned(a) || assigned(b)) return "assignment conflicts with another change";
   if (a.kind === "multiply" || b.kind === "multiply")
     return a.kind !== b.kind ? "multiplication conflicts with another change" : undefined;
@@ -122,10 +131,14 @@ function writeConflict(a: Action, b: Action) {
 export class Analysis {
   readonly effects = new Map<Action, Effect>();
   readonly conflicts = new Set<string>();
-  readonly invalidBounds = new Set<string>();
   readonly details: string[] = [];
 
   constructor(readonly id: string) {}
+
+  validate() {
+    if (this.conflicts.size)
+      throw Error(this.id + " has conflicting effects\n" + [...this.conflicts].join("\n"));
+  }
 
   stable(block: Action) {
     const fields = inputsOf(block).fields;
@@ -152,15 +165,18 @@ export class Analysis {
       const target = action.kind === "title" ? { group: "title.name", id: owner.entry } : writeTarget(action);
       const effect: Effect = { action, owner, parents, inputs, guard, target, before: new Map() };
       if ("stat" in action && action.stat.step === "attributeBonus" && action.kind !== "add")
-        this.conflicts.add(describeEffect(effect) + ". Ability scores only accept additions.");
+        this.conflicts.add(describeEffect(effect) + ". Ability scores only accept additions. Hero Lab calculates the score after bonuses.");
       for (const prior of this.effects.values()) {
         if (!concurrent(prior, effect) || ordered(prior, effect)) continue;
         const reason = readConflict(prior, effect) ?? readConflict(effect, prior) ??
-          (target && prior.target && overlaps(target, prior.target) ? writeConflict(prior.action, action) : undefined);
+          (target && prior.target && overlaps(target, prior.target) ? writeConflict(prior, effect) : undefined);
         if (reason) {
           const message = describeEffect(prior) + " / " + describeEffect(effect) + " — " + reason;
-          if (limit(prior.action) && limit(action) && reason.startsWith("fixed floor")) this.invalidBounds.add(message);
-          this.conflicts.add(message);
+          const advice = limit(prior.action) && limit(effect.action) ? "Choose compatible bounds." :
+            prior.owner !== effect.owner
+            ? "These effects run in separate groups. Remove the dependency or move both into one group."
+            : "Use sequenceOf to specify the intended order.";
+          this.conflicts.add(message + ". " + advice);
         }
       }
       this.effects.set(action, effect);
