@@ -109,6 +109,10 @@ test("unchecked catalog names fail while explicit native IDs remain available", 
     grants: [], pickName: "Owl", environment: "Forest", organization: "Solitary", treasure: "None",
     hitDice: 1, hp: 4, challenge: 1, modifiers: {},
   } as const;
+  const named = { ability: abilities.regeneration, amount: 2 }, external = { ability: "xRegen", amount: 3 };
+  for (const improve of [[named, external], [external, named]]) {
+    expect(() => monster({ ...creature, role: "combat", improve })).toThrow(/Owl.*Duplicate improvement.*xRegen/);
+  }
   for (const role of ["Spell", "Combat", "constructor", "__proto__"]) {
     // @ts-expect-error A direct build accepts unchecked TypeScript.
     expect(() => generate(monster({ ...creature, role }))).toThrow("Unknown monster role: " + role);

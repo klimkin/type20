@@ -82,6 +82,12 @@ export type Monster = Creature & {
 };
 
 export function monster(spec: Monster): CatalogRecord {
+  const improved = new Set<string>();
+  for (const { ability } of spec.improve ?? []) {
+    const id = recordId(ability).toLowerCase();
+    if (improved.has(id)) throw Error(spec.name + " (" + spec.id + ") — Duplicate improvement for " + recordId(ability));
+    improved.add(id);
+  }
   return {
     identity: spec, component: "Race",
     fields: {
