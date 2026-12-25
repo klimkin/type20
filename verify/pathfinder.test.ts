@@ -8,7 +8,7 @@ import {
   totalOf, weaponBonus, when, type Action,
 } from "type20/pf1";
 import { pathfinder } from "../test/simulation/pathfinder";
-import { reference } from "../test/simulation/reference";
+import { contributions, sequence, type Trial } from "../test/simulation/reference";
 import { property } from "./property";
 import { bonuses } from "../diagnostics/stacking";
 
@@ -19,27 +19,22 @@ const control = counter();
 const stealth = skillBonus(pickOf(records.stealth));
 const targets = { will: checks.will, saves: checks.saves, reflex: checks.reflex, stealth, skills: checks.skills };
 
-// The expected side consumes public actions and starting values only. The
-// simulator sees compiled XML, record switches and native character fields.
-function compare(effects: Action[], data: { will: number; stealth: number; value: number }) {
+function compare(effects: Action[], data: Trial, active: ReturnType<typeof contributions>) {
   const { will, stealth: base, value } = data;
   const label = title(join(signed(totalOf(checks.will)), "/", signed(totalOf(stealth))));
   const rule = adjustment({ ...identity, inputs: [control], effects: [...effects, label] });
   const run = pathfinder(compile(rule));
   for (const enabled of [true, false]) {
-    const expected = reference(effects, {
-      checks: { svWill: { base: will }, svRef: { base: 0 }, svFort: { base: 0 }, skStealth: { base } },
-      counter: value, enabled,
-    });
+    const expected = enabled ? active : contributions(data, []);
     const result = run({ saves: { svWill: will }, skills: { skStealth: { base } } },
       { id: identity.id, fields: { pAdjust: value, pIsOn: Number(enabled) } });
-    for (const target of Object.keys(expected.totals)) {
-      assert.equal(result.hero.sheet[target], expected.fields[target], target + " additive field");
-      assert.equal(result.totals[target], expected.totals[target], target + " final total");
+    for (const [target, { field, total }] of Object.entries(expected)) {
+      assert.equal(result.hero.sheet[target], field, target + " additive field");
+      assert.equal(result.totals[target], total, target + " final total");
     }
     const sign = (v: number) => v >= 0 ? "+" + v : String(v);
     assert.equal(result.entries[identity.id]!.livename, enabled
-      ? sign(expected.totals.svWill!) + "/" + sign(expected.totals.skStealth!) : undefined);
+      ? sign(expected.svWill.total) + "/" + sign(expected.skStealth.total) : undefined);
   }
 }
 
@@ -51,13 +46,14 @@ const contribution = fc.record({
 
 property("shuffled contributions match independent save and skill totals",
   fc.tuple(input, fc.array(contribution, { minLength: 1, maxLength: 7 })), ([data, parts]) => {
+    const expected = contributions(data, parts);
     const effects = parts.map(({ target, type, offset, threshold }) => {
       const value = plus(control, offset);
       const action = add(targets[target], type === "plain" ? value : bonuses[type](value));
       return threshold === null ? action : when(atLeast(control, threshold), action);
     });
-    compare(effects, data);
-    if (effects.length > 1) compare(effects.reverse(), data);
+    compare(effects, data, expected);
+    if (effects.length > 1) compare(effects.reverse(), data, expected);
   });
 
 const operation = fc.record({
@@ -66,6 +62,7 @@ const operation = fc.record({
 });
 property("ordered arithmetic, reads and conditions match direct evaluation",
   fc.tuple(input, fc.array(operation, { minLength: 2, maxLength: 8 })), ([data, parts]) => {
+    const expected = sequence(data, parts);
     const steps = parts.map(({kind, amount, threshold}) => {
       switch (kind) {
         case "add": return add(stealth, plus(control, amount));
@@ -77,7 +74,7 @@ property("ordered arithmetic, reads and conditions match direct evaluation",
         case "conditional": return when(atLeast(bonusOf(stealth), threshold), add(checks.reflex, amount));
       }
     });
-    compare([sequenceOf(...steps)], data);
+    compare([sequenceOf(...steps)], data, expected);
   });
 
 // This rule is invariant across trials. Parse it once and vary only the hero.

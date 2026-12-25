@@ -1,105 +1,53 @@
-import type { Action, Amount, PickRef, Predicate } from "type20/pf1";
-
-// Independent arithmetic for accepted skill and save rules. No XML, native
-// field names for bonus types, compiler analysis, scheduling or simulator calls.
-type Check = { base: number; knowledge?: boolean };
-type Trial = {
-  checks: Record<string, Check>;
-  counter?: number;
-  enabled?: boolean;
+// Work from the generated scenario, before the DSL constructs any actions.
+export type Trial = { will: number; stealth: number; value: number };
+type Contribution = {
+  target: "will" | "reflex" | "saves" | "skills" | "stealth";
+  type: string;
+  threshold: number | null;
+  offset: number;
 };
-type Contribution = { target: string; type: string; value: number };
+type Operation = {
+  kind: "add" | "set" | "multiply" | "cap" | "floor" | "copy" | "conditional";
+  amount: number;
+  threshold: number;
+};
 
-export function reference(effects: readonly Action[], trial: Trial) {
-  const direct = new Map<string, number>();
-  const contributions: Contribution[] = [];
-  const groups = ["svAll", "AllSkills", "AllKnow"];
-  function id(pick: PickRef) {
-    if (pick.kind !== "fixed" || !(groups.includes(pick.id) || Object.hasOwn(trial.checks, pick.id)))
-      throw Error("Reference requires a fixed save or skill in the trial");
-    return pick.id;
-  }
-  const current = (target: string) => direct.get(target) ?? 0;
-  function amount(n: Amount): number {
-    if (typeof n === "number") return n;
-    switch (n.kind) {
-      case "counter":
-        if (trial.counter === undefined) throw Error("Missing reference counter");
-        return trial.counter;
-      case "bonusOf": return current(id(n.stat.target));
-      case "plus": return amount(n.left) + amount(n.right);
-      case "minus": return amount(n.left) - amount(n.right);
-      case "times": return amount(n.left) * amount(n.right);
-      case "quotient": return Math.floor(amount(n.value) / n.divisor);
-      case "minimum": return Math.min(amount(n.left), amount(n.right));
-      case "maximum": return Math.max(amount(n.left), amount(n.right));
-      default: throw Error("Unsupported reference amount: " + n.kind);
+export function contributions({ will, stealth, value }: Trial, parts: readonly Contribution[]) {
+  function check(base: number, ...targets: Contribution["target"][]) {
+    const active = parts.filter(p => targets.includes(p.target) && (p.threshold === null || value >= p.threshold));
+    const amounts = (type: string) => active.filter(p => p.type === type).map(p => value + p.offset);
+    const field = amounts("plain").reduce((sum, n) => sum + n, 0);
+    let total = base + field;
+    for (const type of new Set(active.map(p => p.type))) {
+      if (type === "plain") continue;
+      const values = amounts(type);
+      if (type === "circumstance") total += values.reduce((sum, n) => sum + Math.max(0, n), 0);
+      else total += Math.max(0, ...values);
+      if (type === "luck" || type === "morale") total += Math.min(0, ...values);
     }
+    return { field, total };
   }
-  function condition(p: Predicate): boolean {
-    if (p.kind === "all") return p.terms.every(condition);
-    if (p.kind === "any") return p.terms.some(condition);
-    if (p.kind !== "compare") throw Error("Unsupported reference test: " + p.kind);
-    const a = amount(p.left), b = amount(p.right);
-    switch (p.op) {
-      case "above": return a > b;
-      case "below": return a < b;
-      case "equal": return a === b;
-      case "atLeast": return a >= b;
+  return {
+    svWill: check(will, "will", "saves"), svRef: check(0, "reflex", "saves"),
+    svFort: check(0, "saves"), skStealth: check(stealth, "stealth", "skills"),
+  };
+}
+
+export function sequence({ will, stealth, value }: Trial, steps: readonly Operation[]) {
+  let bonus = 0, copied = 0, reflex = 0;
+  for (const { kind, amount, threshold } of steps) {
+    switch (kind) {
+      case "add": bonus += value + amount; break;
+      case "set": bonus = amount; break;
+      case "multiply": bonus = bonus * amount + 0; break; // Normalize negative zero.
+      case "cap": bonus = Math.min(bonus, Math.max(value, amount)); break;
+      case "floor": bonus = Math.max(bonus, Math.min(value, amount)); break;
+      case "copy": copied += Math.floor(bonus / 2); break;
+      case "conditional": if (bonus >= threshold) reflex += amount; break;
     }
   }
-  function apply(action: Action) {
-    if (action.kind === "ordered") return action.effects.forEach(apply);
-    if (action.kind === "when") {
-      if (condition(action.test)) block(action.effects);
-      return;
-    }
-    if (action.kind === "bonus") {
-      const value = amount(action.amount), type = action.bonusType;
-      if (value > 0 || type === "luck" || type === "morale")
-        contributions.push({ target: id(action.target), type, value });
-      return;
-    }
-    if (!("stat" in action)) throw Error("Unsupported reference effect: " + action.kind);
-    const key = id(action.stat.target), n = amount(action.amount), before = current(key);
-    switch (action.kind) {
-      case "add": direct.set(key, before + n); break;
-      case "set": direct.set(key, n); break;
-      case "multiply": direct.set(key, before * n); break;
-      case "capAt": direct.set(key, Math.min(before, n)); break;
-      case "floorAt": direct.set(key, Math.max(before, n)); break;
-    }
-  }
-  function block(actions: readonly Action[]) {
-    // Standalone bounds apply after all contributions, including those
-    // outside their guard. Explicit sequence steps run immediately.
-    const floors: Action[] = [], caps: Action[] = [];
-    function visit(action: Action) {
-      if (action.kind === "floorAt") floors.push(action);
-      else if (action.kind === "capAt") caps.push(action);
-      else if (action.kind === "when") {
-        if (condition(action.test)) action.effects.forEach(visit);
-      } else apply(action);
-    }
-    actions.forEach(visit);
-    floors.forEach(apply);
-    caps.forEach(apply);
-  }
-  if (trial.enabled !== false) block(effects);
-  const totals: Record<string, number> = {};
-  const fields: Record<string, number> = {};
-  for (const [key, check] of Object.entries(trial.checks)) {
-    const sources = [key, key.startsWith("sv") ? "svAll" : "AllSkills"];
-    if (check.knowledge) sources.push("AllKnow");
-    const included = contributions.filter(c => sources.includes(c.target));
-    let typed = 0;
-    for (const type of new Set(included.map(c => c.type))) {
-      const values = included.filter(c => c.type === type).map(c => c.value);
-      typed += type === "circumstance" ? values.reduce((a, b) => a + b, 0)
-        : Math.max(0, ...values) + Math.min(0, ...values);
-    }
-    fields[key] = sources.reduce((sum, source) => sum + current(source), 0);
-    totals[key] = check.base + fields[key] + typed;
-  }
-  return { fields, totals };
+  return {
+    svWill: { field: copied, total: will + copied }, svRef: { field: reflex, total: reflex },
+    svFort: { field: 0, total: 0 }, skStealth: { field: bonus, total: stealth + bonus },
+  };
 }

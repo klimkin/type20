@@ -63,10 +63,10 @@ regression test at the lowest tier that can reproduce it.
   speed and unarmored AC, and `weapons` for attack and damage by weapon.
   `totals.Attack` and `totals.Damage` are general modifiers.
 - The [generated comparisons](../verify/pathfinder.test.ts) also evaluate
-  fixed skill and save actions [directly](../test/simulation/reference.ts).
-  That calculation uses the DSL operations and starting values without
-  reading XML or calling compiler scheduling or stacking code. Check
-  expected results independently so a compiler bug cannot define success.
+  [generated scenarios](../test/simulation/reference.ts) before constructing
+  DSL actions. Expected fields and totals come from the starting character,
+  contributions and ordered operations. This catches errors in the builders
+  as well as script generation.
 
 ## Weapon calibration
 
