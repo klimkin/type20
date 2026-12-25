@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonus, times, weaponBonus } from "type20/pf1";
-import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multiply, set } from "type20/pf1";
+import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multiply, sequenceOf, set } from "type20/pf1";
 import examples, { keenWeapon, slashing } from "../examples/adjustments";
 import training from "../examples/training";
 import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
@@ -156,7 +156,7 @@ test("armor effects and numeric operations preserve ordering within their evalua
   const xml = compile(adjustment({
     id: "pFitted", name: "Fitted", inputs: [armor, skill],
     effects: [...ignoreArmorSpeed(armor), add(armor, enhancement(2)),
-      set(stat, 3), multiply(stat, 2), floorAt(stat, 4), capAt(stat, 5)],
+      sequenceOf(set(stat, 3), multiply(stat, 2), floorAt(stat, 4), capAt(stat, 5))],
   }));
   expect(xml).toContain("delete[ArmorCateg.SlowsEx]");
   expect(xml).toContain("#applybonus[BonEnhance,field[pChosen].chosen,2]");

@@ -4,7 +4,7 @@ import {
   abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
   damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, records, skillBonus,
-  tagIds, appendDescription, weaponBonus, when, where, type Action,
+  sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
 } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 
@@ -48,11 +48,11 @@ test("nested guards constrain each effect, even when its own amount is constant"
 });
 
 test("a check reads the flanking bonus between two changes at the same priority", () => {
-  const rule = evaluations(
+  const rule = evaluations(sequenceOf(
     add(flankingBonus, 2),
     add(checks.will, flankingBonus),
     add(flankingBonus, 1),
-  );
+  ));
   const script = rule.one("eval", { phase: "PreLevel" }).text;
   expect(script).toMatch(/abValue2\]\.value \+= 2[^]*svWill[^]*pstFlankin[^]*abValue2\]\.value \+= 1/);
 });
@@ -80,10 +80,10 @@ test("weapon bonuses can scale with level and stay ahead of their cap across loo
 });
 
 test("a guard reading a delayed field also delays the effect it controls", () => {
-  const rule = evaluations(
+  const rule = evaluations(sequenceOf(
     add(checks.attack, abilityModifier("CHA")),
     when(atLeast(plus(checks.attack, 1), 4), add(checks.will, 2)),
-  );
+  ));
   const script = rule.one("eval").text;
   expect(rule.one("eval").attr("phase")).toBe("PostAttr");
   expect(script).toMatch(/#attrmod\[aCHA\][^]*if \([^]*hero\.child\[Attack\][^]*hero\.child\[svWill\]/);
@@ -107,8 +107,8 @@ test("natural armor waits for modifiers but runs before armor is collected", () 
 test("a delayed Will bonus reads Stealth before a subsequent change", () => {
   const stealth = () => skillBonus(pickOf(records.stealth));
   const rule = evaluations(
-    add(checks.will, plus(stealth(), abilityModifier("CHA"))),
-    add(stealth(), 1), add(skillBonus(pickOf(records.perception)), 2),
+    sequenceOf(add(checks.will, plus(stealth(), abilityModifier("CHA"))), add(stealth(), 1)),
+    add(skillBonus(pickOf(records.perception)), 2),
   );
   const early = rule.one("eval", { phase: "PreLevel" }).text;
   expect(early).toContain("skPercep");
@@ -118,10 +118,10 @@ test("a delayed Will bonus reads Stealth before a subsequent change", () => {
 });
 
 test("a late guard reads a skill before a loop can change it", () => {
-  const rule = evaluations(
+  const rule = evaluations(sequenceOf(
     when(atLeast(skillBonus(pickOf(records.stealth)), 1), add(checks.attack, abilityModifier("CHA"))),
     forEach(hero.skills, skill => [add(skillBonus(skill), 1)]),
-  );
+  ));
   expect(rule.one("eval").text).toMatch(/skStealth[^]*#attrmod\[aCHA\][^]*foreach pick/);
 });
 
@@ -130,16 +130,16 @@ test("independent reads stay early but a write cannot miss the armor deadline", 
   const rule = evaluations(readArmor, add(checks.reflex, naturalArmorBonus));
   expect(rule.one("eval", { phase: "PreLevel" }).text).toContain("svRef");
   expect(rule.one("eval", { phase: "PostAttr" }).text).toContain("svWill");
-  expect(() => evaluations(readArmor, add(naturalArmorBonus, 1)))
-    .toThrow(/pTiming.*naturalArmor.*earlier read/);
+  expect(() => evaluations(sequenceOf(readArmor, add(naturalArmorBonus, 1))))
+    .toThrow(/pTiming.*step 2.*naturalArmor.*PostAttr/);
 });
 
 test("damage and ability bonuses keep their order when they share a priority", () => {
-  const rule = evaluations(
+  const rule = evaluations(sequenceOf(
     add(abilityScore("DEX"), damageBonus),
     add(damageBonus, 2),
     add(abilityScore("STR"), damageBonus),
-  );
+  ));
   const script = rule.one("eval", { phase: "PreAttr" }).text;
   expect(script).toMatch(/aDEX[^]*tDamBonus[^]*tDamBonus\]\.value \+= 2[^]*aSTR[^]*tDamBonus/);
 });
@@ -148,8 +148,8 @@ test("a final score or modifier cannot read past a later change to that ability"
   const strength = abilityScore("STR");
   for (const value of [strength, abilityModifier("STR"), abilityModifier("STR", { minimum: 1 })]) {
     const use = add(checks.attack, value);
-    expect(() => evaluations(use, add(strength, 2))).toThrow(/pTiming.*earlier read.*aSTR/);
-    expect(() => evaluations(use, add(strength, morale(2)))).toThrow(/pTiming.*earlier read.*aSTR/);
+    expect(() => evaluations(sequenceOf(use, add(strength, 2)))).toThrow(/pTiming.*step 2.*attributeBonus/);
+    expect(() => evaluations(sequenceOf(use, add(strength, morale(2))))).toThrow(/pTiming.*step 2.*attributeBonus/);
     expect(() => evaluations(add(strength, 2), use, add(abilityScore("DEX"), 1))).not.toThrow();
   }
 });
@@ -159,8 +159,7 @@ const isKeen = { type: "weapon", group: "Helper", tag: "Keen" } as const;
 
 test("weapon checks follow the tags they read without moving unrelated effects", () => {
   const rule = evaluations(forEach(hero.weapons, w => [
-    ...damageType(w, "slashing", "replace"),
-    when(matches(w, slashing), add(weaponBonus(w), 1)),
+    sequenceOf(...damageType(w, "slashing", "replace"), when(matches(w, slashing), add(weaponBonus(w), 1))),
     add(checks.will, 1),
   ]));
   const change = rule.one("eval", { priority: "25000" }).text;
@@ -168,7 +167,7 @@ test("weapon checks follow the tags they read without moving unrelated effects",
   expect(rule.one("eval", { priority: "10000" }).text).toContain("svWill");
 
   const quality = evaluations(forEach(hero.weapons, w => [
-    keen(w), when(matches(w, isKeen), add(weaponBonus(w), 1), add(checks.attack, 1)),
+    sequenceOf(keen(w), when(matches(w, isKeen), add(weaponBonus(w), 1), add(checks.attack, 1))),
   ]));
   expect(quality.one("eval", { priority: "5000" }).text).toMatch(/assign\[Helper.Keen\][^]*tagis\[Helper.Keen\][^]*field\[Bonus\]/);
   expect(quality.one("eval", { priority: "10000" }).text).toContain("hero.child[Attack]");
@@ -178,18 +177,20 @@ test("an earlier tag check cannot silently observe a later change", () => {
   const check = forEach(hero.weapons, w => [
     when(matches(w, slashing), add(checks.attack, abilityModifier("CHA"))),
   ]);
-  expect(() => evaluations(check, forEach(hero.weapons, w => damageType(w, "slashing", "add"))))
-    .toThrow(/pTiming.*extendType.*earlier read.*wType.*PostAttr/);
-  expect(() => evaluations(check, forEach(hero.weapons, w => damageType(w, "piercing", "replace"))))
-    .toThrow(/pTiming.*replaceType.*earlier read.*wType.*PostAttr/);
+  expect(() => evaluations(sequenceOf(check, forEach(hero.weapons, w => damageType(w, "slashing", "add")))))
+    .toThrow(/pTiming.*step 2.*extendType.*PostAttr/);
+  expect(() => evaluations(sequenceOf(check, forEach(hero.weapons, w => damageType(w, "piercing", "replace")))))
+    .toThrow(/pTiming.*step 2.*replaceType.*PostAttr/);
   expect(() => evaluations(check, forEach(hero.weapons, w => damageType(w, "piercing", "add"))))
     .not.toThrow();
 });
 
 test("loop filters and tag lists follow changes to their group", () => {
   const rule = evaluations(
-    forEach(hero.weapons, w => damageType(w, "slashing", "add")),
-    forEach(where(hero.weapons, slashing), w => [add(weaponBonus(w), 1)]),
+    sequenceOf(
+      forEach(hero.weapons, w => damageType(w, "slashing", "add")),
+      forEach(where(hero.weapons, slashing), w => [add(weaponBonus(w), 1)]),
+    ),
     forEach(hero.weapons, w => [appendDescription(tagIds(w, "wType"))]),
   );
   expect(rule.one("eval").text).toMatch(/assign\[wType.S\][^]*where "wType.S"[^]*field\[Bonus\][^]*DescAppend/);

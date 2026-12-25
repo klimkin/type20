@@ -1,6 +1,6 @@
 import {
   add, equal, floorDivide, forEach, gizmo, inGizmo, join, minus, procedure, record, set, signed, special, times, when, where,
-  type Action, type Feature, type PolyForm, type Profile, type Stat,
+  sequenceOf, type Action, type Feature, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, senses, shields } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
@@ -61,8 +61,10 @@ export function creatureForm(form: CreatureForm): Profile {
   if (form.maneuver) {
     const target = { kind: "fixed", type: "movement", id: "xFly" } as const;
     const tag = form.maneuver[0]!.toUpperCase() + form.maneuver.slice(1);
-    effects.push({ kind: "unmark", target, group: "Maneuver", tag: "?", step: "gear" },
-      { kind: "mark", target, group: "Maneuver", tag, step: "gear" });
+    effects.push(sequenceOf(
+      { kind: "unmark", target, group: "Maneuver", tag: "?", step: "gear" },
+      { kind: "mark", target, group: "Maneuver", tag, step: "gear" },
+    ));
   }
   const grants: Feature[] = [...form.grants ?? [], ...(form.senses ?? []).map(sense => senses[sense])];
   for (const power of form.powers ?? []) grants.push({ kind: "grant", id: native[power] });
@@ -140,9 +142,14 @@ export function meldArmor(): Action[] {
     { type: "armor", group: "thingid", tag: "mNatural", exclude: true },
     { type: "armor", group: "Ability", tag: "iWild", exclude: true });
   const armor = { type: "armor", group: "EquipType", tag: "Armor" } as const;
-  return [armor, shields].map(filter => forEach(where(equipment, filter), target => [
-    { kind: "mark", target, group: "Helper", tag: "PolyMelded", step: "equipment" },
-    ...ignoreArmorSpeed(target),
-    set({ kind: "stat", target, field: "gWeight", step: "weight" }, 0),
-  ]));
+  const groups = [armor, shields].map(filter => where(equipment, filter));
+  return [
+    ...groups.map(group => forEach(group, target => [
+      { kind: "mark", target, group: "Helper", tag: "PolyMelded", step: "equipment" },
+      ...ignoreArmorSpeed(target),
+    ])),
+    sequenceOf(...groups.map(group => forEach(group, target => [
+      set({ kind: "stat", target, field: "gWeight", step: "weight" }, 0),
+    ]))),
+  ];
 }

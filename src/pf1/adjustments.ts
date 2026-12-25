@@ -1,5 +1,5 @@
 import {
-  add as increase, equal, plus, when, where,
+  add as increase, equal, plus, sequenceOf, when, where,
   type Action, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
@@ -125,10 +125,11 @@ type DamageType = "bludgeoning" | "piercing" | "slashing";
 export function damageType(target: Weapon, type: DamageType, mode: "add" | "replace"): Action[] {
   const tag = { bludgeoning: "B", piercing: "P", slashing: "S" }[type];
   const group = "wType";
-  const effects: Action[] = [];
-  if (mode === "replace") effects.push({ kind: "unmark", target, group, tag: "?", step: "replaceType" });
-  effects.push({ kind: "mark", target, group, tag, step: mode === "replace" ? "replaceType" : "extendType" });
-  return effects;
+  if (mode === "add") return [{ kind: "mark", target, group, tag, step: "extendType" }];
+  return [sequenceOf(
+    { kind: "unmark", target, group, tag: "?", step: "replaceType" },
+    { kind: "mark", target, group, tag, step: "replaceType" },
+  )];
 }
 
 // Hero Lab doubles the threat range and keeps Keen from stacking with Improved Critical.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
 import { compile } from "type20/herolab";
-import { add, luck, adjustment, choose, counter, damageType, forEach, hero, keen, matches, weaponBonus, when } from "type20/pf1";
+import { add, luck, adjustment, choose, counter, damageType, forEach, hero, keen, matches, sequenceOf, weaponBonus, when } from "type20/pf1";
 import { keenWeapon, slashing } from "../examples/adjustments";
 import { adjustments } from "../test/simulation/adjustments";
 import { hero as makeHero, type Options, type PickState } from "../test/simulation/expressions";
@@ -30,12 +30,12 @@ const tagged = adjustment({ id: "pTagOrder", name: "Tag order", effects: [
   forEach(hero.weapons, w => {
     const slashing = matches(w, { type: "weapon", group: "wType", tag: "S" });
     const sharp = matches(w, { type: "weapon", group: "Helper", tag: "Keen" });
-    return [
+    return [sequenceOf(
       when(slashing, add(weaponBonus(w), 1)),
       when(sharp, add(weaponBonus(w), 2)),
       keen(w), when(sharp, add(weaponBonus(w), 4)),
       ...damageType(w, "slashing", "replace"), when(slashing, add(weaponBonus(w), 8)),
-    ];
+    )];
   }),
 ] });
 const applyTags = adjustments(compile(tagged));

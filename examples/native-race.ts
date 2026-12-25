@@ -1,6 +1,6 @@
 import {
   adjustment, appendDescription, forEach, hero, join, numberText, raceDefinition,
-  title, when, type Profile,
+  sequenceOf, title, when, type Profile,
 } from "type20/pf1";
 
 function inspect(key: string, id: string, name: string): Profile {
@@ -8,8 +8,10 @@ function inspect(key: string, id: string, name: string): Profile {
   return {
     id: "t20R" + key, name,
     effects: [
-      title(join("Race ", race.id)),
-      when(race.hasPounce, title(join("Pounce ", race.id))),
+      sequenceOf(
+        title(join("Race ", race.id)),
+        when(race.hasPounce, title(join("Pounce ", race.id))),
+      ),
       forEach(hero.naturalAttacks, attack => [
         appendDescription(join("Hero attack - ", attack.summary)),
       ]),
