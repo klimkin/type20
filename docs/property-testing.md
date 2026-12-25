@@ -5,6 +5,19 @@ Use `bun test` while editing a rule. Run `bun run verify` to exercise compiled r
 For [character simulation](simulator.md) alone, run `bun run verify:sim`.
 See the [command reference](commands.md#checks) for the complete test suites.
 
+## What to test
+
+1. Test boundaries. Include empty inputs, adjacent values and the first
+   case beyond each storage, menu or script limit.
+2. Exercise each supported entry point. Run invalid examples through the
+   direct CLI as well as the type checker when either can accept them.
+3. Test removals. Check that a retired export is gone and that an old
+   option cannot silently change or drop a rule.
+4. Test composition. Combine features that share a value, control or
+   schedule. For example, swap two menus used by an activation, or cap
+   a bonus large enough to span multiple scripts. Check the character's
+   result against an independent expectation.
+
 ## Execution order
 
 The [simulation scheduler](../test/simulation/schedule.ts) interleaves
