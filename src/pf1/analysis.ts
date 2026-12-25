@@ -10,6 +10,7 @@ export type Effect = {
   inputs: Inputs;
   target: Access | undefined;
   scheduled?: Step;
+  reason?: string;
 };
 
 const names: Record<string, string> = {
@@ -29,7 +30,10 @@ export function describeAmount(value: Amount): string {
   if (typeof value === "number") return String(value);
   switch (value.kind) {
     case "stat": return describeAccess(writeTarget({ kind: "add", stat: value, amount: 0 })!);
-    case "macro": return value.id ? (names[value.id] ?? value.id) + " " + value.name : value.name;
+    case "macro": {
+      const label = value.name === "attrmod" ? "modifier" : value.name === "attrbonus1" ? "modifier (minimum 1)" : value.name;
+      return value.id ? (names[value.id] ?? value.id) + " " + label : label;
+    }
     case "plus": case "minus": case "times": case "minimum": case "maximum":
       return value.kind + "(" + describeAmount(value.left) + ", " + describeAmount(value.right) + ")";
     case "quotient": return "floor(" + describeAmount(value.value) + " / " + value.divisor + ")";
@@ -48,6 +52,7 @@ export function describeEffect({action, target, owner}: Effect) {
     case "capAt": case "floorAt": text = action.kind + "(" + field + ", " + amount + ")"; break;
     case "mark": case "unmark": text = (action.kind === "mark" ? "adds " : "removes ") + field; break;
     case "call": text = "calls " + action.procedure.id + " (opaque)"; break;
+    case "title": text = "sets the title" + (typeof action.label === "string" ? " to " + action.label : ""); break;
     default: text = action.kind;
   }
   return owner.name + " " + text;
@@ -115,6 +120,7 @@ function writeConflict(a: Action, b: Action) {
 export class Analysis {
   readonly effects = new Map<Action, Effect>();
   readonly conflicts = new Set<string>();
+  readonly details: string[] = [];
 
   constructor(readonly id: string) {}
 
@@ -162,7 +168,7 @@ export function analyzeAdjustment(input: Adjustment) {
     { name: profile.name, profile: profile.id, entry: input.id }) }));
   const grants = input.grants.map(grant => {
     if (!("effects" in grant)) return grant;
-    const owner = { entry: grant.id, name: grant.name + " (" + grant.id + ")" };
+    const owner = { entry: grant.id, name: grant.kind + " " + grant.name + " (" + grant.id + ")" };
     const effects = analysis.collect(grant.effects, owner);
     // All instances use this same program. Two suffice to check interactions.
     if (grant.kind === "activation" && (grant.instances?.length ?? 0) > 1)

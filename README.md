@@ -53,6 +53,11 @@ The package exports point to TypeScript source. You can compile a single rule di
 bun src/cli.ts examples/training.ts dist/Type20-training.user
 ```
 
+Run `bun src/cli.ts explain examples/gear.ts` (or `type20 explain examples/gear.ts`)
+to inspect dependencies and scheduled effects without writing files.
+The report describes the compiled rule. Hero Lab determines character
+values at runtime. Explicit scripts are marked as opaque.
+
 ## Install into Hero Lab Classic
 
 ### Run the probe

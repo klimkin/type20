@@ -1,4 +1,5 @@
 import { reads, schedule } from "./dependencies";
+import { Analysis, describeAmount } from "./analysis";
 import { type Action, type Amount, type NativeRecord } from "../adjustment";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
@@ -48,8 +49,15 @@ export function stance(spec: Identity & {
   bonus: StanceBonus;
 }): CatalogRecord {
   schedule("abilityValue", reads(spec.duration), spec.id);
+  const analysis = new Analysis(spec.id);
+  analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.requiresState + " and activation");
+  if ("effect" in spec.bonus) {
+    const { target, effect } = spec.bonus;
+    analysis.details.push("Dodge to AC " + (target.attack ? "(note vs. " + target.attack + " attacks)" : "(applied)") +
+      `, base ${effect.progression.base} plus 1 per ${effect.progression.everyLevels} levels`);
+  }
   return {
-    identity: spec, component: "CustomSpec", uniqueness: "unique", fields: { actName: spec.activation },
+    identity: spec, component: "CustomSpec", analysis, uniqueness: "unique", fields: { actName: spec.activation },
     tags: [
       ...["LvNameApp","SbNameApp"].flatMap(group => [
         tag(group,"AppValue",'Append "field[abValue].value"'), tag(group,"SignAppVal","Sign appended value"),
@@ -79,8 +87,12 @@ export function conferredChecks(spec: Identity & {
 }): CatalogRecord {
   const { amount } = spec.bonus;
   const { programs, stackingTag, stacking } = checkModifiers(spec.bonus, spec.targets);
+  const analysis = new Analysis(spec.id);
+  analysis.details.push(`${stacking} ${amount} on ` + spec.targets.map(t => "label" in t ? t.label :
+    t.kind === "ability" ? t.score + " checks" : t.kind).join(", "));
+  if (stackingTag) analysis.details.push("Type20 tracks the highest contribution on untyped totals");
   return {
-    identity: spec, component: "InPlay",
+    identity: spec, component: "InPlay", analysis,
     fields: { pDuration: spec.duration, pMinimum: amount, pMaximum: amount },
     tags: [
       tag("OthAdjCat","Class"), tag("Helper","AdjConfer"),

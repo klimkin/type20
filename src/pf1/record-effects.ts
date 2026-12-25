@@ -47,6 +47,9 @@ export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amo
   const own: Host = { kind: "host", type: "ability" };
   const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field, step: "abilityValue" }, amount);
   const analysis = new Analysis(id);
+  if (options.equipped) analysis.details.push("Condition: equipped");
+  if (spec.toggle !== undefined) analysis.details.push("Effects require activation");
+  if (uses) analysis.details.push("Uses per " + uses.per + ": " + (constant ?? "calculated"));
   const values = analysis.collect([
     ...(value !== undefined ? [raise("abValue", value)] : []),
     ...(uses && constant === undefined ? [raise("trkMax", uses.count)] : []),

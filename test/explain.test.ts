@@ -1,0 +1,34 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import { abilityModifier, add, adjustment, atLeast, capAt, characterLevel, checks, sequenceOf, when } from "type20/pf1";
+import { explain } from "../src/explain";
+import gear from "../examples/gear";
+
+import study from "../examples/field-study";
+import shared from "../examples/shared-abilities";
+import { parseXml } from "../tools/xml";
+
+test("reports use the stages chosen for real effects and include their reasons", () => {
+  const rule = adjustment({ id: "pFocus", name: "Battle focus", effects: [
+    when(atLeast(characterLevel, 3), sequenceOf(add(checks.attack, abilityModifier("CHA")), capAt(checks.attack, 5))),
+  ]});
+  const report = explain(rule);
+  expect(report).toBe(explain(rule));
+  const evaluation = parseXml(compile(rule)).one("thing").one("eval");
+  expect(report).toContain(evaluation.attr("phase") + "/" + evaluation.attr("priority"));
+  expect(report).toMatch(/when totallevelcount atLeast 3.*sequence step 1\/2.*Charisma modifier/);
+  expect(report).toMatch(/sequence step 2\/2.*capAt/);
+});
+
+test("reports distinguish native stacking, conditional notes and opaque programs", () => {
+  expect(explain(gear)).toMatch(/equipped[^]*Strength[^]*Native enhancement bonus stacking[^]*PreAttr\/10000/);
+  expect(explain(gear)).toContain("supplements fClothCold");
+
+  expect(explain(study)).toContain("opaque");
+  expect(explain(shared).match(/activation Focus/g)).toHaveLength(2);
+});
+
+test("reports expose ambiguous reads before enforcing the migration", () => {
+  const rule = adjustment({id:"pRead", name:"Read", effects:[add(checks.attack, 1), add(checks.will, checks.attack)]});
+  expect(explain(rule)).toMatch(/Conflict: .*Attack.*Will/);
+});

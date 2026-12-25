@@ -18,6 +18,13 @@ const dir = verificationWorkspace();
 const file = (name: string) => join(dir, name);
 const output = (name: string) => join(dir, "output", name);
 const harrowingPath = output("Type20-Harrowing-DSL");
+
+test("explain reads a rule without building artifacts", async () => {
+  const before = [...new Bun.Glob("**/*").scanSync({ cwd: dir })].sort();
+  const result = await $`bun ${resolve("src/cli.ts")} explain ${resolve("examples/gear.ts")}`.cwd(dir).quiet();
+  expect(result.text()).toContain("Native enhancement bonus stacking");
+  expect([...new Bun.Glob("**/*").scanSync({ cwd: dir })].sort()).toEqual(before);
+});
 const original = { ...harrowing, id: "pTsH9Rows", layout: { ...harrowing.layout, kind: "pools", prefix: "TsH" } } as const;
 const legacy = {
   ...original,

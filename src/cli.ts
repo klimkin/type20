@@ -46,4 +46,15 @@ export async function build(input?: string, output?: string) {
   return (await buildArtifacts(input, output)).map(file => file.path);
 }
 
-if (import.meta.main) await build(Bun.argv[2], Bun.argv[3]);
+export async function explainFile(source: string) {
+  const { explain } = await import("./explain");
+  const { default: rule } = await import(pathToFileURL(resolve(source)).href);
+  return explain(rule);
+}
+
+if (import.meta.main) {
+  if (Bun.argv[2] === "explain") {
+    if (!Bun.argv[3] || Bun.argv[4]) throw Error("Usage: type20 explain <rule.ts>");
+    console.log(await explainFile(Bun.argv[3]));
+  } else await build(Bun.argv[2], Bun.argv[3]);
+}

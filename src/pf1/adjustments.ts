@@ -67,7 +67,7 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ac
   if (stat.kind !== "stat") {
     if (typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
       throw Error("Expected an equipment enhancement");
-    return { kind: "bonus", target: stat, field: "BonEnhance", step: "enhancement", amount: value.amount };
+    return { kind: "bonus", bonusType: value.type, target: stat, field: "BonEnhance", step: "enhancement", amount: value.amount };
   }
   if (typeof value !== "object" || !("type" in value)) return increase(stat, value);
   const { type, amount } = value;
@@ -75,16 +75,16 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ac
   if (typeof amount === "number" && amount < 0) {
     if (type !== "morale" && type !== "luck") throw Error("Unsupported typed penalty: " + type);
     if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
-    return { kind: "bonus", penalty: true, target, field: "Pen" + bonusFields[type].slice(3), step, amount };
+    return { kind: "bonus", bonusType: type, penalty: true, target, field: "Pen" + bonusFields[type].slice(3), step, amount };
   }
   const kind = target.kind === "choice" || target.kind === "member" ? target.from.type : target.type;
   if (type === "resistance" || type === "deflection") {
     const [expected, native] = onlyOn[type];
     if (kind !== expected) throw Error(`A ${type} bonus does not apply to ${kind}`);
-    return { kind: "bonus", target, field: native, step, amount };
+    return { kind: "bonus", bonusType: type, target, field: native, step, amount };
   }
   if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
-  return { kind: "bonus", target, field: bonusFields[type], step, amount };
+  return { kind: "bonus", bonusType: type, target, field: bonusFields[type], step, amount };
 }
 
 const skills = {

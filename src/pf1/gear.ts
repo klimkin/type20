@@ -20,6 +20,8 @@ export function gear(spec: Identity & EquipmentOptions & {
   const programs = [...compiled.programs];
   if (protection) {
     const { save, against, bonus, supplements } = protection;
+    compiled.analysis.details.push(`Note: ${save.label} +${bonus.amount} circumstance vs. ${against}` +
+      (supplements ? " (supplements " + supplements.id + ")" : ""));
     if (uses) throw Error("Gear protection and daily uses share a tracker: " + spec.id);
     if (!against.trim() || !Number.isSafeInteger(bonus.amount) || bonus.amount <= 0)
       throw Error("Expected a positive situational bonus and a condition: " + spec.id);

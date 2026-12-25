@@ -196,7 +196,7 @@ export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "annotate" | "damageNote" | "situational"; target: PickRef; label: Label }>
   | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>
   | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>
-  | Readonly<{ kind: "bonus"; penalty?: boolean; target: PickRef; field: string; step: Step; amount: Amount }>;
+  | Readonly<{ kind: "bonus"; bonusType?: string; penalty?: boolean; target: PickRef; field: string; step: Step; amount: Amount }>;
 
 export function set(stat: Stat, amount: Amount): Action { return { kind: "set", stat, amount }; }
 export function multiply(stat: Stat, amount: Amount): Action { return { kind: "multiply", stat, amount }; }

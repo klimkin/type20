@@ -176,6 +176,7 @@ export function inputsOf(action: Action, guard: Inputs = { ready: undefined, fie
 }
 
 export class FieldOrder {
+  reason: string | undefined;
   private readonly reads = new Accesses();
   private readonly writes = new Accesses();
 
@@ -192,7 +193,9 @@ export class FieldOrder {
     const target = writeTarget(action);
     // Only a write must wait for prior reads. Independent readers can run early.
     const prior = target && latest(this.writes.prior(target), this.reads.prior(target));
-    const result = schedule(step, latest(input.ready, prior), id);
+    const dependency = latest(input.ready, prior);
+    const result = schedule(step, dependency, id);
+    this.reason = dependency?.source;
     for (const field of input.fields) this.reads.record(field, result, "read");
     if (target) this.writes.record(target, result, "write");
     return result;

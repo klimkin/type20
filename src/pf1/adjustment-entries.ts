@@ -307,7 +307,10 @@ export class Context {
         sequence ? { ...input, ready: latest(input.ready, sequence.after) } : input, this.id);
       if (sequence) sequence.last = latest(sequence.last, { step: scheduled, source: "preceding sequence step" });
       const effect = this.analysis.effects.get(action);
-      if (effect) effect.scheduled = scheduled;
+      if (effect) {
+        effect.scheduled = scheduled;
+        effect.reason = this.order.reason ?? "target timing";
+      }
       this.emit(scheduled, ...body);
     };
     switch (action.kind) {
