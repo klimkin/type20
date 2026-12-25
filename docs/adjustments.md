@@ -175,6 +175,8 @@ definition, `hasRecord(skills.perception)` to check for a live pick, and
 record can also be granted directly, for example `grant(abilities.scent)`.
 Use `grant(weapons.longspear)` for a native weapon.
 The record type lets the compiler [schedule the grant before weapon initialization](property-testing.md#live-calibration).
+Equipment, item properties and companion advancement cannot conditionally
+grant a weapon. Hero Lab initializes weapons before those conditions are ready.
 
 Use `add(skillBonus(pickOf(skills.bluff)), 2)` for a single skill and
 `add(checks.knowledge, 2)` for all Knowledge skills. Use the `knowledge`

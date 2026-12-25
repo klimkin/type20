@@ -1,4 +1,4 @@
-import { lookup } from "./validation";
+import { checkLateGrant, lookup } from "./validation";
 import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
@@ -79,6 +79,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
       tags.push(tag("SpInfo", target.info.id));
       return link(target.spell, [tag("Helper", "ItemSpell"), tag("Usage", period)], { trkMax: constant });
     }
+    if (options.equipped || options.host) checkLateGrant(target, "equipment status");
     if (!options.equipped) return link(target, [tag("thing", "skipprereq")]);
     return { ...link(target), condition: { stage: { phase: "First", priority: 500 }, test: fieldTest("gIsEquip", present) } };
   });

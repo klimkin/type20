@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
+  armorProperty, gear, innate, weapons, weaponProperty, wondrousItem,
   ability, activation, add, adjustment, appendDescription, call, chooseDefinition, component, components,
   counter, definitionIs, equal, forEach, gizmo, grant, hasRecord, checks, inGizmo, nameOf, pickOf, prerequisite,
   procedure, record, resource, skillBonus, weaponBonus, when,
@@ -91,4 +92,14 @@ test("reusing a child cannot silently change its parent bindings", () => {
   const rule = adjustment({ id: "pOne", name: "One", grants: [shared] });
   expect(() => compile([rule, { ...rule, id: "pTwo", inputs: [chooseDefinition(components.armor)] }]))
     .toThrow("Conflicting definition");
+});
+
+test("conditional grants cannot introduce weapons after initialization", () => {
+  for (const target of [weapons.longspear, grant(weapons.longspear)]) {
+    const spec = { id: "iLance", name: "Lance", grants: [target], cost: 1, weight: 1,
+      price: { gold: 1 }, casterLevel: 1 };
+    for (const build of [() => gear(spec), () => wondrousItem({ ...spec, slot: "hands" }),
+      () => armorProperty(spec), () => weaponProperty(spec), () => innate.advancement(target, 2)])
+      expect(build).toThrow("weapons initialize before");
+  }
 });

@@ -8,7 +8,7 @@ import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
 import { abilities } from "./references";
-import { lookup, namedId } from "./validation";
+import { checkLateGrant, lookup, namedId } from "./validation";
 import { attacks } from "./natural-attacks";
 import { energy } from "./senses";
 
@@ -42,7 +42,10 @@ export const innate = {
   regeneration: (bypass: string, amount?: number) =>
     link("xRegen", amount === undefined ? [] : [tag("Value",amount)], { abText: bypass }),
   skill: (ref: Link, amount: number, condition: string) => link(ref, [], { abText: condition, abValue: amount }),
-  advancement: (ref: Link, level: number) => ({ ...link(ref), condition: companionAdvancement(level) }),
+  advancement(ref: Link, level: number) {
+    checkLateGrant(ref, "companion advancement");
+    return { ...link(ref), condition: companionAdvancement(level) };
+  },
   alternateForm(spell: { id: string; polymorphEffect: string }, shape: string, ref: Link = abilities.changeShape) {
     if (!spell?.polymorphEffect) throw Error("Expected a spell with a polymorph effect for alternateForm");
     return link(ref, [tag("PolyEffect",spell.polymorphEffect), tag("SpInfo",spell.id)], { abText2: shape });

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile, companion } from "type20/herolab";
 import { program as p } from "type20/core";
 import {
-  bindItemSlot, catalog, customMagicItem, grantSkillRanks, hitDice, occupies, purchaseEditor,
+  weapons, bindItemSlot, catalog, customMagicItem, grantSkillRanks, hitDice, occupies, purchaseEditor,
   purchaseSlot, selectionList, senses, sharedProcedure, tag, uniqueSelections, whileEquipped,
   type CatalogRecord, type Identity,
 } from "type20/pf1";
@@ -53,6 +53,8 @@ test("a skill amulet can use the public purchase primitives without the bonus it
     id: "Tutor", title: "Choose skills", template: "Tutor", panel: "Tutor's amulet",
     defaultSlot: "neck", excludedSlots: [],
   },skills,{ choices: [1,2,3] });
+  expect(() => customMagicItem({ identity, editor, grants: [weapons.longspear] }))
+    .toThrow("weapons initialize before");
   const tracked = customMagicItem({ identity, editor, fields: { trkMax: 3 } });
   expect(tracked.fields?.trkMax).toBe(3);
   const item: CatalogRecord = customMagicItem({

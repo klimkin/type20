@@ -18,6 +18,13 @@ export function namedId<T extends Record<string, string>>(
   return lookup(names, value, kind, rule);
 }
 
+// Weapon initialization can run at First/495. Equipment status and
+// companion advancement are not known early enough for a bootstrap.
+export function checkLateGrant(ref: import("../compiler/records").Link, condition: string) {
+  if (typeof ref !== "string" && ref.recordType === "weapon")
+    throw Error("Cannot grant " + ref.id + " because weapons initialize before " + condition + " is known");
+}
+
 export function identifier(value: string) {
   if (typeof value !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value)) throw Error("Invalid identifier: " + value);
   return value;
