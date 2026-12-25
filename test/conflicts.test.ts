@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, abilityScore, activation, add, adjustment, capAt, checks,
+  abilityModifier, abilityScore, activation, add, adjustment, below, capAt, checks, choose,
   damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, records, sequenceOf,
   set, skillBonus, title, weaponBonus, when, where, type Action,
 } from "type20/pf1";
@@ -37,6 +37,29 @@ test("only outside limits can follow a sequence that reads or limits their field
   rejected(sequenceOf(read, add(checks.attack,1)), raise,/reads Stealth/);
   expect(() => build(chain, capAt(skill, 4))).not.toThrow();
   expect(() => build(multiply(skill,2), multiply(skill,3))).not.toThrow();
+});
+
+test("a limit needs a shared sequence step boundary with another change", () => {
+  const extra = add(checks.reflex, 1);
+  const condition = below(checks.attack, 3);
+  const change = sequenceOf(add(skill, 3), extra);
+  for (const bound of [capAt(skill, 5), floorAt(skill, 5)]) {
+    const limited = sequenceOf(bound, add(checks.will, 1));
+    rejected(limited, change, /outside change.*sequenceOf/);
+    for (const effects of [[bound, raise], [raise, bound]]) {
+      expect(() => build(sequenceOf(when(condition, ...effects), extra))).toThrow(/outside change.*sequenceOf/);
+    }
+    expect(() => build(sequenceOf(limited, change))).not.toThrow();
+    expect(() => build(sequenceOf(when(condition, sequenceOf(bound, raise)), extra))).not.toThrow();
+  }
+});
+
+test("two weapon choices can refer to one weapon and need ordered replacements", () => {
+  const left = choose(hero.weapons), right = choose(hero.weapons);
+  const replacements = [...damageType(left, "slashing", "replace"), ...damageType(right, "piercing", "replace")];
+  const weapons = (effects: Action[]) => compile(adjustment({ ...base, inputs: [left, right], effects }));
+  expect(() => weapons(replacements)).toThrow(/removal conflicts/);
+  expect(() => weapons([sequenceOf(...replacements)])).not.toThrow();
 });
 
 test("all six abilities reject operations on the score that would modify its bonus field", () => {

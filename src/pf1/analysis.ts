@@ -120,11 +120,12 @@ export function ordered(a: Effect, b: Effect) {
 
 function writeConflict(first: Effect, second: Effect) {
   const a = first.action, b = second.action;
-  if (inSequence(first) !== inSequence(second)) {
-    const [inside, outside] = inSequence(first) ? [a, b] : [b, a];
-    if (limit(outside)) return;
-    if (limit(inside)) return "an outside change conflicts with a limit inside a sequence";
-  }
+  // Pairs ordered by different steps of a shared sequence were already
+  // excluded. Only a standalone limit can follow an entire sequence.
+  const left = inSequence(first), right = inSequence(second);
+  if (left !== right && limit(left ? b : a)) return;
+  if ((left && limit(a)) || (right && limit(b)))
+    return "an outside change conflicts with a limit inside a sequence";
   if (assigned(a) || assigned(b)) return "assignment conflicts with another change";
   if (a.kind === "multiply" || b.kind === "multiply")
     return a.kind !== b.kind ? "multiplication conflicts with another change" : undefined;
@@ -182,7 +183,8 @@ export class Analysis {
           (target && prior.target && overlaps(target, prior.target) ? writeConflict(prior, effect) : undefined);
         if (reason) {
           const message = describeEffect(prior) + " / " + describeEffect(effect) + " — " + reason;
-          const advice = limit(prior.action) && limit(effect.action) ? "Choose compatible bounds." :
+          const bounds = limit(prior.action) && limit(effect.action) && !inSequence(prior) && !inSequence(effect);
+          const advice = bounds ? "Choose compatible bounds." :
             prior.owner !== effect.owner
             ? "These effects run in separate groups. Remove the dependency or move both into one group."
             : "Use sequenceOf to specify the intended order.";

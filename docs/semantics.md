@@ -78,6 +78,11 @@ sequence reads or limits conflicts with it. An addition's implicit update
 of its own field does not count as a separate read. Independent additions
 remain compatible.
 
+Two separate sequences do not order each other. If one limits Stealth
+and the other adds to it, put both operations in distinct steps of one
+sequence or move the limit outside both. The same rule applies to
+siblings inside a single `when` step.
+
 If Hero Lab cannot honor the order, name the record, the failing step
 and the timing constraint. Describe conflicting effects in game terms,
 such as “adds 1 to Stealth” and “reads Stealth to calculate Will”.
