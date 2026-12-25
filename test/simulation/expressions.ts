@@ -61,7 +61,7 @@ export function modifierTarget(owner: string): (f: Frame) => string {
   if (child) return () => child[1]!;
   if (owner === "eachpick") return f => String(required(f.item?.fields.id, owner));
   if (owner === "field[pChosen].chosen") return f => String(required(f.chosen?.fields.id, owner));
-  const menu = /^field\[(usrChosen[12])\]\.chosen$/.exec(owner);
+  const menu = /^field\[(pChosen2|usrChosen[12])\]\.chosen$/.exec(owner);
   if (menu) return f => String(required(f.menus?.[menu[1]!]?.id, owner));
   throw Error("Unknown modifier target " + owner);
 }
@@ -73,7 +73,7 @@ export function location(token: string): [Slot, string] {
     return [f => f.hero.bonuses[id(f)] ??= {}, "ModCirc"];
   }
   if (token === "hero.child[ArmorClass].field[tACDodge].value") return [f => f.hero.sheet, "tACDodge"];
-  const menu = /^field\[(usrChosen[12])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
+  const menu = /^field\[(pChosen2|usrChosen[12])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (menu) return [f => required(f.menus?.[menu[1]!], token), menu[2]!];
   const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (skill) return [f => required(f.skills?.[skill[1]!],token),skill[2]!];
@@ -133,7 +133,7 @@ function reference(token: string): Expression {
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
   const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
   if (skill) return f => Number(!!f.skills?.[skill[1]!]);
-  const selection = /^field\[(pChosen|usrChosen[12])\]\.(ischosen|chosen.idstring)$/.exec(token);
+  const selection = /^field\[(pChosen2?|usrChosen[12])\]\.(ischosen|chosen.idstring)$/.exec(token);
   if (selection) return f => {
     const field = selection[1]!;
     const id = f.self[field] ?? (field === "pChosen" ? f.chosen?.fields.id : f.menus?.[field]?.id);

@@ -35,9 +35,9 @@ pick context error. Selecting the hero's own skill instead let one
 adjustment raise Unarmed strike from +0 to +2 and Appraise from +7 to +10.
 Discard the trial portfolio and remove its temporary data file.
 
-## Stacking
+## Stacking and menus
 
-Build [the adjustment](../verify/stacking.ts) with
+Build [the two adjustments](../verify/stacking.ts) with
 `bun src/cli.ts verify/stacking.ts dist/Stacking.user`. Load
 `dist/Type20-Stacking.user` temporarily. On a new hero with no levels
 and all scores at 10, add **Type20 Stacking** under Other Adjustments.
@@ -83,4 +83,10 @@ and the final displayed modifiers for each blade.
 | 21–22, morale or enhancement | +1 / +3 | −2 / +3 |
 | 23, Strength 6 with luck and morale penalties | −2 / −2 | −8 / −4 |
 
+At mode 24, add **Type20 Select**. With no choice or only Longsword,
+both blades and Stealth stay at baseline. Choosing Stealth as well
+gives +5 Stealth, +1 to hit and 1d8+5 with the longsword, and −2 to
+hit and 1d6+2 with the rapier. Switch to Rapier to move the extra +3
+to that weapon. Choose Perception to see +3 Perception and +2 Stealth.
+Disabling **Type20 Select** restores the baseline skills and attacks.
 Close without saving, remove the trial file and reload Pathfinder.

@@ -29,7 +29,6 @@ export type Entry = {
   fields?: Fields;
   tags?: string[];
   parent?: string;
-  chosen?: string;
   menus?: string[];
 };
 
@@ -172,11 +171,17 @@ export function pathfinder(...documents: string[]) {
       const tags = [...entry.tags ?? []];
       if (thing.attr("compset") === "Gear" || thing.attr("compset") === "Wondrous")
         h.equipment.push({ fields, tags });
-      const menus = Object.fromEntries((entry.menus ?? []).map((key, i) => ["usrChosen" + (i + 1), pick(key).fields]));
+      const adjustment = thing.attr("compset") === "InPlay";
+      if (entry.menus && entry.menus.length > 2) throw Error("Too many menu choices for " + id);
+      const [first, second] = entry.menus ?? [];
+      const chosen = adjustment && first ? pick(first) : undefined;
+      const menus: Record<string, Fields> = {};
+      if (!adjustment && first) menus.usrChosen1 = pick(first).fields;
+      if (second) menus[adjustment ? "pChosen2" : "usrChosen2"] = pick(second).fields;
       if (!programs.has(id)) programs.set(id, schedule([thing]));
       for (const job of programs.get(id)!) events.push({ ...job, run: () => job.evaluate(fields, {
         ...options, tags, menus,
-        ...(entry.chosen && { chosen: pick(entry.chosen) }),
+        ...(chosen && { chosen }),
         ...(entry.parent && { parent: required(instances[entry.parent], entry.parent) }),
       }) });
     }

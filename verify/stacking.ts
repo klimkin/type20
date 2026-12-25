@@ -1,5 +1,5 @@
 import {
-  abilityModifier, abilityScore, add, adjustment, alchemical, armorClassBonus, checks, circumstance,
+  abilityModifier, abilityScore, add, adjustment, alchemical, armorClassBonus, checks, choose, circumstance,
   competence, components, counter, damageBonus, deflection, dodgeBonus, enhancement, equal, forEach,
   grant, hero, insight, luck, morale, naturalArmorBonus, pickOf, profane, record, records, resistance,
   sacred, skillBonus, speedBonus, trait, weaponBonus, when, type Amount, type BonusType,
@@ -58,4 +58,14 @@ export const stacking = adjustment({
   ],
 });
 
-export default [stacking];
+const weapon = choose(hero.weapons);
+const skill = choose(hero.skills);
+export const selection = adjustment({
+  id: "pT20Select", name: "Type20 Select", inputs: [weapon, skill],
+  effects: [
+    add(weaponBonus(weapon), circumstance(3)), add(skillBonus(skill), circumstance(3)),
+    add(stealth, circumstance(2)), forEach(hero.weapons, w => [add(weaponBonus(w), circumstance(2))]),
+  ],
+});
+
+export default [stacking, selection];

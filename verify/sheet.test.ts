@@ -146,7 +146,7 @@ test("fixed, chosen and feat references share one skill, including its final tot
     add(skillBonus(selected), 1), title(signed(totalOf(skillBonus(selected)))),
   ] });
   const run = pathfinder(compile(adjust), compile(feats));
-  const result = run(heroBase, { ...pick, chosen: "skStealth" }, { id: "fT20STrain", menus: ["skStealth"] });
+  const result = run(heroBase, { ...pick, menus: ["skStealth"] }, { id: "fT20STrain", menus: ["skStealth"] });
   expect(result.totals.skStealth).toBe(3);
   expect(result.entries.pTest!.livename).toBe("+3");
 });

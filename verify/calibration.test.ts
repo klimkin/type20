@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { pathfinder } from "../test/simulation/pathfinder";
 import calibration from "./calibration";
-import probes, { stacking } from "./stacking";
+import probes, { selection, stacking } from "./stacking";
 
 const apply = pathfinder(compile(calibration));
 
@@ -34,7 +34,7 @@ const simulate = pathfinder(compile(probes));
 const blade = { attack: -4, damage: 0, attackAbility: "aSTR", damageAbility: "aSTR" } as const;
 const base = {
   weapons: { wLongsword: blade, wRapier: blade },
-  skills: { skStealth: { base: 0, ability: "aDEX" } },
+  skills: { skStealth: { base: 0, ability: "aDEX" }, skPercep: { base: 0, ability: "aWIS" } },
 } as const;
 const mode = (pAdjust: number) => ({ id: stacking.id, fields: { pAdjust } });
 
@@ -67,4 +67,19 @@ test("global and per-weapon bonuses combine independently for attack and damage"
   ] as const) expect(simulate(base, mode(n)).weapons).toEqual({
     wLongsword: { attack, damage }, wRapier: { attack, damage },
   });
+});
+
+test("two adjustment menus gate every effect and share the fixed and iterated targets", () => {
+  function selected(menus: string[], pIsOn = 1) {
+    const { totals, weapons } = simulate(base, mode(24), { id: selection.id, menus, fields: { pIsOn } });
+    const { wLongsword: sword, wRapier: rapier } = weapons;
+    return [totals.skStealth, totals.skPercep, sword!.attack, sword!.damage, rapier!.attack, rapier!.damage];
+  }
+  const unchanged = [0, 0, -4, 0, -4, 0];
+  expect(selected([])).toEqual(unchanged);
+  expect(selected(["wLongsword"])).toEqual(unchanged);
+  expect(selected(["wLongsword", "skStealth"])).toEqual([5, 0, 1, 5, -2, 2]);
+  expect(selected(["wRapier", "skStealth"])).toEqual([5, 0, -2, 2, 1, 5]);
+  expect(selected(["wRapier", "skPercep"])).toEqual([2, 3, -2, 2, 1, 5]);
+  expect(selected(["wRapier", "skPercep"], 0)).toEqual(unchanged);
 });

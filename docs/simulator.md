@@ -44,7 +44,9 @@ regression test at the lowest tier that can reproduce it.
 
 - Compile once when only the character varies. Each run starts fresh.
   Supply one entry per participating ID, including both a parent and its
-  activation. Supply choices, tags and switches explicitly. See the
+  activation. Supply choices in input order with `menus` for both
+  adjustments and feats, for example `menus: ["wRapier", "skStealth"]`.
+  Supply tags and switches explicitly. See the
   [character scenarios](../verify/sheet.test.ts) for examples.
 - Scores default to 10. Save bases exclude the ability modifier. Skill
   bases exclude ranks and any linked ability modifier. Supply the skill's
@@ -88,7 +90,7 @@ open portfolios. Unsupported instructions, unknown phases and explicit
 before/after constraints fail simulation. Matching totals alone cannot
 establish the precise native timing of a tie or a new stacking exception.
 
-Use the recorded [skill and save](bonus-verification.md) and
+Use the recorded [stacking and menu](bonus-verification.md#stacking-and-menus) and
 [weapon and initiative](property-testing.md#live-calibration) trials as
 examples. For a new native interaction, record the starting character,
 switches, observed values and versions. Add an offline replay when the
