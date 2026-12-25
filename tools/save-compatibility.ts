@@ -11,7 +11,31 @@ import { parseXml, type Element } from "./xml";
 type Layout = Record<string, string>;
 export type Snapshot = Record<string, Layout>;
 
-function controls(thing: Element, layout: Layout) {
+function menuRoles(thing: Element, records: Map<string, Element>) {
+  const children = thing.all("bootstrap").map(b => records.get(b.attr("thing")));
+  const roles = new Map<string, string[]>();
+  for (const owner of new Set([thing, ...children])) {
+    if (!owner) continue;
+    for (const script of owner.all("eval")) for (const line of script.text.split("\n")) {
+      const slots: string[] = [];
+      const operation = line.trim().replace(/(root\.)?field\[(pChosen2?|usrChosen[12])\]\.chosen\b/g,
+        (match, root, field) => {
+          if (!!root !== (owner !== thing)) return match;
+          slots.push(field);
+          return "choice";
+        });
+      if (!slots.length) continue;
+      // Compare the slot used for each operation, ignoring changes in magnitude.
+      const role = owner.attr("id") + " " + operation.replace(/([+-]= )-?\d+$/, "$1#");
+      const bindings = roles.get(role) ?? [];
+      bindings.push(slots.join(","));
+      roles.set(role, bindings);
+    }
+  }
+  return [...roles].map(([role, slots]) => role + " " + slots.join("/")).sort().join(" | ");
+}
+
+function controls(thing: Element, layout: Layout, records: Map<string, Element>) {
   const id = thing.attr("id");
   layout[id] = thing.attr("compset");
   const fields = new Map(thing.all("fieldval").map(f => [f.attr("field"), f.attr("value")]));
@@ -37,9 +61,7 @@ function controls(thing: Element, layout: Layout) {
   // Two menus can have the same candidates. Retain which one is
   // used for each operation so swapping their bindings is visible.
   if (layout[id + "/menu 1"] && layout[id + "/menu 1"] === layout[id + "/menu 2"]) {
-    const uses = thing.all("eval").flatMap(script => script.text.split("\n"))
-      .filter(line => /field\[(?:pChosen2?|usrChosen[12])\]\.chosen\b/.test(line)).map(line => line.trim());
-    layout[id + "/menu roles"] = uses.sort().join(" | ");
+    layout[id + "/menu roles"] = menuRoles(thing, records);
   }
   for (const [min, max] of [["pMinimum","pMaximum"], ["actUserMin","actUserMax"]] as const)
     if (fields.has(min) || fields.has(max)) layout[id + "/" + min] = fields.get(min) + ".." + fields.get(max);
@@ -51,7 +73,8 @@ function controls(thing: Element, layout: Layout) {
 
 function definitions(xml: string, layout: Layout) {
   const root = parseXml(xml);
-  for (const thing of root.all("thing")) controls(thing, layout);
+  const records = new Map(root.all("thing").map(t => [t.attr("id"), t]));
+  for (const thing of records.values()) controls(thing, layout, records);
   for (const entity of root.all("entity")) layout["entity/" + entity.attr("id")] = entity.attr("form");
   for (const parent of root.children) for (const portal of parent.all("portal")) {
     for (const menu of portal.children) {

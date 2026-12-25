@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  add, adjustment, bonusOf, catalog, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck,
+  ability, activation, add, adjustment, bonusOf, catalog, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck,
   savedCounters, skillBonus, spellAdjustment, where, type Action, type Choice, type Control,
 } from "type20/pf1";
 import { incompatibilities, saveLayout } from "../tools/save-compatibility";
@@ -40,6 +40,18 @@ test("two identical skill menus preserve which one supplies the value", () => {
   const second = saveLayout(adjustment({ ...root, inputs: [b, a], effects }));
   expect(changes(first, second)).toContain("menu roles");
   expect(changes(featSlots([a, b], effects), featSlots([b, a], effects))).toContain("menu roles");
+});
+
+test("identical menus retain their roles in abilities and activations", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  for (const grant of [ability, activation]) {
+    const layout = (inputs: Choice[], amount = 1) => saveLayout(adjustment({
+      ...root, inputs, grants: [grant({ id: "aScout", name: "Scout",
+        effects: [add(skillBonus(a), amount), add(skillBonus(b), 5)] })],
+    }));
+    expect(changes(layout([a, b]), layout([b, a]))).toContain("menu roles");
+    expect(changes(layout([a, b]), layout([a, b], 2))).toBe("");
+  }
 });
 
 test("saved cells retain their meaning even when the storage length stays the same", () => {
