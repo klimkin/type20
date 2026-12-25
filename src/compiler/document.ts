@@ -75,6 +75,7 @@ function render([tag, attrs, ...parts]: Element, indent: string, multiline = fal
   let start = indent + "<" + tag;
   for (const [key, value] of Object.entries(attrs)) {
     if (!/^[a-z]+$/.test(key)) throw new Error(`Invalid attribute: ${key}`);
+    if (typeof value !== "string" && !Number.isFinite(value)) throw Error(`Invalid value for ${tag}.${key}`);
     start += ` ${key}="${escapeXml(String(value))}"`;
   }
   if (!parts.length) return start + "/>";

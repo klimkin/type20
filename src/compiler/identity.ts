@@ -3,7 +3,7 @@ export function requireValid(condition: boolean, message: string) {
 }
 
 export function id(value: string) {
-  requireValid(/^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value), `Invalid Hero Lab ID: ${value}`);
+  requireValid(typeof value === "string" && /^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value), `Invalid Hero Lab ID: ${value}`);
 }
 
 export function literal(value: string) {

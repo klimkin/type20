@@ -7,6 +7,14 @@ import training from "../examples/training";
 
 const structure = companion(rally)!;
 
+test("missing XML attributes cannot become literal undefined values", () => {
+  const file = dataFile("Trial", [
+    // @ts-expect-error Simulate a missing value in an unchecked build.
+    ["thing", { id: "fTrial", name: undefined, compset: "Feat" }],
+  ]);
+  expect(() => compile(file)).toThrow("Invalid value for thing.name");
+});
+
 test("a fixed pool rule generates one ability for duplicate bonuses and a linked editor", () => {
   const aug = compile(structure);
   const user = compile(rally);

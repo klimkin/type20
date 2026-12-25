@@ -8,6 +8,7 @@ import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
 import { abilities } from "./references";
+import { lookup, namedId } from "./validation";
 import { attacks } from "./natural-attacks";
 import { energy } from "./senses";
 
@@ -20,26 +21,32 @@ export const innate = {
     link(ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
   flight: (feet: number, maneuver: Maneuver) =>
     link("xFly", [tag("Value", feet), tag("Maneuver", maneuver[0]!.toUpperCase() + maneuver.slice(1))]),
-  atWill: (spell: RecordRef<"spell">, subtype: string, { sense = false } = {}) => link(spell, [
-    tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
-  ]),
+  atWill(spell: RecordRef<"spell">, subtype: string, options: { sense?: boolean } = {}) {
+    if (!options || typeof options !== "object" || (options.sense !== undefined && typeof options.sense !== "boolean"))
+      throw Error("Expected atWill options such as { sense: true }");
+    return link(spell, [
+      tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(options.sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
+    ]);
+  },
   attack: (a: NaturalAttack & { role?: "primary" | "secondary"; twoHanded?: boolean }) =>
-    link(attacks[a.kind], [
+    link(lookup(attacks, a.kind, "natural attack"), [
       ...(a.count !== undefined ? [tag("Value",a.count)] : []), tag("wMain",a.damage),
-      ...(a.role ? [tag("Helper", a.role === "primary" ? "NatPrimary" : "NatOverSec")] : []),
+      ...(a.role !== undefined ? [tag("Helper", lookup({ primary: "NatPrimary", secondary: "NatOverSec" }, a.role, "attack role"))] : []),
       ...(a.twoHanded ? [tag("Helper","NatTwoHand")] : []),
     ]),
-  onHit: (ref: Link, target: Attack) => link(ref, [tag("Target",attacks[target])]),
+  onHit: (ref: Link, target: Attack) => link(ref, [tag("Target",lookup(attacks, target, "natural attack"))]),
   energyDamage: (target: Attack, type: Energy, dice: NaturalAttack["damage"]) =>
-    link("raEnerDam", [tag("Target",attacks[target]), tag("BloodEner",energy[type]), tag("wMain",dice)]),
+    link("raEnerDam", [tag("Target",lookup(attacks, target, "natural attack")), tag("BloodEner",lookup(energy, type, "energy type")), tag("wMain",dice)]),
   poison: (ref: Link, target: Attack, value: number, duration: number) =>
-    link(ref, [tag("Target",attacks[target])], { abValue: value, abDuration: duration }),
+    link(ref, [tag("Target",lookup(attacks, target, "natural attack"))], { abValue: value, abDuration: duration }),
   regeneration: (bypass: string, amount?: number) =>
     link("xRegen", amount === undefined ? [] : [tag("Value",amount)], { abText: bypass }),
   skill: (ref: Link, amount: number, condition: string) => link(ref, [], { abText: condition, abValue: amount }),
   advancement: (ref: Link, level: number) => ({ ...link(ref), condition: companionAdvancement(level) }),
-  alternateForm: (spell: { id: string; polymorphEffect: string }, shape: string, ref: Link = abilities.changeShape) =>
-    link(ref, [tag("PolyEffect",spell.polymorphEffect), tag("SpInfo",spell.id)], { abText2: shape }),
+  alternateForm(spell: { id: string; polymorphEffect: string }, shape: string, ref: Link = abilities.changeShape) {
+    if (!spell?.polymorphEffect) throw Error("Expected a spell with a polymorph effect for alternateForm");
+    return link(ref, [tag("PolyEffect",spell.polymorphEffect), tag("SpInfo",spell.id)], { abText2: shape });
+  },
 };
 
 export const societyExcluded = tag("Helper","NoPathSoc","Not Allowed for Pathfinder Society Characters");
@@ -56,9 +63,10 @@ export function creatureSubtype(spec: Identity & {
 }
 
 type RaceSize = "medium" | { id: string; name?: string };
-function sizeTag(size: RaceSize, label = false) {
-  return size === "medium" ? tag("RaceSize", "Medium0", label ? "Medium" : undefined)
-    : tag("RaceSize", size.id, size.name);
+function sizeTag(spec: Creature, label = false) {
+  const size = namedId({ medium: "Medium0" }, spec.size, "creature size", spec);
+  const name = typeof spec.size === "string" ? (label ? "Medium" : undefined) : spec.size.name;
+  return tag("RaceSize", size, name);
 }
 type StatBlock = Partial<Record<AbilityScore,number>>;
 type Creature = Identity & { alignment: Alignment; size: RaceSize; type: RecordRef<"creatureType">; grants: readonly Gift[] };
@@ -79,8 +87,8 @@ export function monster(spec: Monster): CatalogRecord {
       rSpCastLev: spec.casterLevel, rCR: spec.challenge, rLangBonus: spec.bonusLanguageCountAdjustment,
       ...Object.fromEntries(Object.entries(spec.modifiers).map(([key,value]) => ["r"+key,value])),
     },
-    tags: [sizeTag(spec.size), tag("HasType",recordId(spec.type)), tag("RaceRole",typeof spec.role === "string" ? roles[spec.role] : spec.role.id),
-      tag("RaceType","NPC"), ...axes[spec.alignment].map(a => tag("Alignment",a))],
+    tags: [sizeTag(spec), tag("HasType",recordId(spec.type)), tag("RaceRole",namedId(roles, spec.role, "monster role", spec)),
+      tag("RaceType","NPC"), ...lookup(axes, spec.alignment, "alignment", spec).map(a => tag("Alignment",a))],
     grants: spec.grants, programs: racialImprovements(spec.improve ?? [], spec.ranksPerHitDie ?? []),
   };
 }
@@ -101,9 +109,9 @@ export function animalCompanion(spec: Creature & {
   return {
     identity: spec, component: "AnimalComp", fields: { rNumHands: spec.hands }, tables,
     tags: [
-      ...axes[spec.alignment].map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),
+      ...lookup(axes, spec.alignment, "alignment", spec).map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),
       tag("HasType",recordId(spec.type),recordId(spec.type) === "tpMagBeast" ? "Magical Beast" : undefined),
-      sizeTag(spec.size, true),
+      sizeTag(spec, true),
       ...(spec.quadruped ? [tag("Helper","Quadruped","Quadruped"), tag("SlotSet","selMISQuad","Quadruped")] : []),
       ...spec.classes.map(ref => tag("CompList",recordId(ref))),
     ],

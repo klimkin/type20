@@ -103,6 +103,38 @@ test("catalog references use the original IDs for replacements, skills and maste
   expect(xml).toContain("#skillinnate[skStealth] += val");
 });
 
+test("unchecked catalog names fail while explicit native IDs remain available", () => {
+  const creature = {
+    id: "rOwl", name: "Owl", alignment: "N", size: "medium", type: creatureTypes.animal,
+    grants: [], pickName: "Owl", environment: "Forest", organization: "Solitary", treasure: "None",
+    hitDice: 1, hp: 4, challenge: 1, modifiers: {},
+  } as const;
+  for (const role of ["Spell", "Combat", "constructor", "__proto__"]) {
+    // @ts-expect-error A direct build accepts unchecked TypeScript.
+    expect(() => generate(monster({ ...creature, role }))).toThrow("Unknown monster role: " + role);
+  }
+  const held = { ...fixture, occupiedBy: ["secondary"] } as const;
+  // @ts-expect-error A native slot string is not a named slot.
+  expect(() => generate(equipmentOccupancy({ ...held, slot: "EquipOff" }))).toThrow("Unknown equipment slot: EquipOff");
+  // @ts-expect-error Use the Pathfinder name for the occupancy condition.
+  expect(() => generate(equipmentOccupancy({ ...held, slot: "offHand", occupiedBy: ["wIs2nd"] })))
+    .toThrow("Unknown occupancy condition: wIs2nd");
+  // @ts-expect-error Named sizes are lowercase.
+  expect(() => generate(monster({ ...creature, role: "combat", size: "Medium0" }))).toThrow("Unknown creature size");
+  // @ts-expect-error A plain spell lacks an alternate form effect.
+  expect(() => innate.alternateForm(spells.light, "an owl")).toThrow("polymorph effect");
+  // @ts-expect-error The old boolean option silently omitted the sense.
+  expect(() => innate.atWill(spells.light, "demo", true)).toThrow("sense");
+  // @ts-expect-error Unknown slots must fail even with type checking disabled.
+  expect(() => generate(wondrousItem({ ...fixture, slot: "EqpHand" }))).toThrow("Unknown body slot: EqpHand");
+  // @ts-expect-error The usage period is named day in the DSL.
+  expect(() => generate(feat({ ...fixture, uses: { count: 1, per: "Day" } }))).toThrow("Unknown usage period: Day");
+  const xml = generate(monster({ ...creature, role: { id: "Spell" }, size: { id: "Medium0" } }),
+    equipmentOccupancy({ ...held, slot: { id: "EquipOff" } }));
+  expect(xml).toContain('group="RaceRole" tag="Spell"');
+  expect(xml).toContain("Hero.EquipOff");
+});
+
 test("source declarations and alternate forms map to their native records", () => {
   const xml = generate(creatureSubtype({
     ...fixture, sources: [userSource("Test", "Test Source"), books.heroesFromTheFringe],

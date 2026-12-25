@@ -1,7 +1,7 @@
 import { literal } from "./identity";
 
 export function key(id: string) {
-  if (!/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
+  if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
   return id;
 }
 

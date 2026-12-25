@@ -1,3 +1,4 @@
+import { lookup } from "./validation";
 import type { Amount } from "../adjustment";
 import { stopIf } from "../compiler/effects";
 import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "./expressions";
@@ -30,10 +31,10 @@ function specialAbility(component: string, spec: SpecialAbility, options: Option
   return {
     identity: spec, component, programs, fields, grants, analysis,
     tags: [
-      ...(spec.type ? [tag("AbilType", types[spec.type])] : []),
-      ...[spec.kind ?? []].flat().map(kind => tag("SpecType", kinds[kind])), ...marks, ...tags,
-      ...(dc ? [tag("StandardDC", saves[dc])] : []),
-      ...(showValue ? [tag("LvNameApp", shown[showValue])] : []),
+      ...(spec.type !== undefined ? [tag("AbilType", lookup(types, spec.type, "ability type", spec))] : []),
+      ...[spec.kind ?? []].flat().map(kind => tag("SpecType", lookup(kinds, kind, "ability kind", spec))), ...marks, ...tags,
+      ...(dc !== undefined ? [tag("StandardDC", lookup(saves, dc, "DC ability", spec))] : []),
+      ...(showValue !== undefined ? [tag("LvNameApp", lookup(shown, showValue, "display format", spec))] : []),
     ],
   };
 }

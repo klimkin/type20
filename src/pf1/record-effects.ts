@@ -1,3 +1,4 @@
+import { lookup } from "./validation";
 import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
@@ -46,6 +47,7 @@ export function recordEffects(spec: EffectSpec, options: Options) {
 
 function compileRecord(spec: EffectSpec, options: Options) {
   const { id, uses, value, grants = [] } = spec;
+  const period = uses && lookup(periods, uses.per, "usage period");
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
   if (constant !== undefined && (!Number.isSafeInteger(constant) || constant < 1))
     throw Error("Expected a positive use count: " + spec.name);
@@ -72,17 +74,17 @@ function compileRecord(spec: EffectSpec, options: Options) {
   const tags = [...active.tags];
   const links = grants.map(target => {
     if (typeof target !== "string" && target.kind === "itemSpell") {
-      if (!options.equipped || uses?.per !== "day" || constant === undefined)
+      if (!options.equipped || period !== periods.day || constant === undefined)
         throw Error("An item spell requires a fixed daily use count: " + spec.name);
       tags.push(tag("SpInfo", target.info.id));
-      return link(target.spell, [tag("Helper", "ItemSpell"), tag("Usage", periods[uses.per])], { trkMax: constant });
+      return link(target.spell, [tag("Helper", "ItemSpell"), tag("Usage", period)], { trkMax: constant });
     }
     if (!options.equipped) return link(target, [tag("thing", "skipprereq")]);
     return { ...link(target), condition: { stage: { phase: "First", priority: 500 }, test: fieldTest("gIsEquip", present) } };
   });
-  if (uses) {
+  if (period) {
     if (!tags.some(t => t.group === "SpInfo")) tags.push(tag("User", "Tracker"));
-    tags.push(tag("Usage", periods[uses.per]));
+    tags.push(tag("Usage", period));
   }
   return {
     analysis, fields: { ...active.fields, ...(constant !== undefined && { trkMax: constant }) }, tags, grants: links,

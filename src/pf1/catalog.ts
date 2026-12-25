@@ -1,3 +1,4 @@
+import { lookup, namedId } from "./validation";
 import { recordId, type RecordRef, type CatalogRecord, type Identity, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
   type Effect } from "../program";
@@ -70,9 +71,9 @@ export function wondrousItem(spec: Identity & EquipmentOptions & {
     identity: spec, component: "Wondrous", grants: effects.grants, analysis: effects.analysis,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
     tags: [
-      tag("Hero", bodySlots[spec.slot], names[spec.slot]), tag("gType", "Wonder", "Wondrous Item", "Wonder"),
+      tag("Hero", lookup(bodySlots, spec.slot, "body slot", spec), names[spec.slot]), tag("gType", "Wonder", "Wondrous Item", "Wonder"),
       tag("Helper", "EquipMag", "EquipMag"),
-      ...(spec.school ? [schools[spec.school]] : []), ...(spec.uses ? [tag("Helper","ShowSpec"), tag("Helper","EquipAvail")] : []), ...effects.tags,
+      ...(spec.school !== undefined ? [lookup(schools, spec.school, "school", spec)] : []), ...(spec.uses ? [tag("Helper","ShowSpec"), tag("Helper","EquipAvail")] : []), ...effects.tags,
     ],
     programs: [...equippedEffects(equipped), ...effects.programs],
   };
@@ -90,7 +91,7 @@ export function deity(spec: Identity & {
     fields: { deiPortfol: spec.portfolio, deiNation: spec.nation, deiSymbol: spec.symbol,
       deiWorship: spec.worshippers, deiSacAnim: spec.sacredAnimal },
     tags: [...spec.domains.map(d => tag("AllowDom", recordId(d))), ...spec.favoredWeapons.map(w => tag("WepProf", recordId(w))),
-      tag("AlignTemp", typeof spec.alignment === "string" ? dispositions[spec.alignment] : spec.alignment.id),
+      tag("AlignTemp", namedId(dispositions, spec.alignment, "deity alignment", spec)),
       ...(spec.category ? [tag("DeityCat",spec.category)] : [])],
   };
 }

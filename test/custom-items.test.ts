@@ -99,6 +99,10 @@ test("selection lists check their capacity and provide one validation per pair",
   for (const count of [0,1.5,4])
     expect(() => selectionList({ target: "ability",count })).toThrow("one to three");
   expect(() => tag("Invalid group","OK")).toThrow();
+  // @ts-expect-error A missing mapping must not become the literal tag "undefined".
+  expect(() => tag("Hero", undefined)).toThrow("Invalid tag");
+  // @ts-expect-error Reject a missing group before regex coercion.
+  expect(() => tag(undefined, "OK")).toThrow("Invalid record ID");
   expect(() => tag("Helper","invalid tag")).toThrow("Invalid tag");
 });
 

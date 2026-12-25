@@ -1,5 +1,6 @@
 import { $ } from "bun";
 import { beforeAll, expect, test } from "bun:test";
+import { pathToFileURL } from "node:url";
 import { symlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { verificationWorkspace } from "./workspace";
@@ -19,6 +20,21 @@ const dir = verificationWorkspace();
 const file = (name: string) => join(dir, name);
 const output = (name: string) => join(dir, "output", name);
 const harrowingPath = output("Type20-Harrowing-DSL");
+
+test("a single-file build rejects old catalog names before writing a file", async () => {
+  const source = file("old-role.ts");
+  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
+  await Bun.write(source, `import { catalog, monster } from ${JSON.stringify(pf1)};
+    export default catalog({ name: "Trial", records: [monster({
+      id: "rOwl", name: "Owl", role: "Spell", alignment: "N", size: "medium",
+      type: "tpAnimal", grants: [], pickName: "Owl", environment: "Forest",
+      organization: "Solitary", treasure: "None", hitDice: 1, hp: 4, challenge: 1, modifiers: {},
+    })] });`);
+  const result = await $`bun ${resolve("src/cli.ts")} ${source} ${file("old-role.user")}`.quiet().nothrow();
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain("Owl (rOwl) — Unknown monster role: Spell");
+  expect(await Bun.file(file("Type20-old-role.user")).exists()).toBe(false);
+});
 
 test("explain reads a rule without building artifacts", async () => {
   const before = [...new Bun.Glob("**/*").scanSync({ cwd: dir })].sort();

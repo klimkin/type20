@@ -12,6 +12,7 @@ import { Context } from "./adjustment-entries";
 export { replaceBaseAttack, scaling } from "./combat";
 import { societyExcluded } from "./creatures";
 import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
+import { lookup, namedId } from "./validation";
 import { components } from "./components";
 
 export function inheritedTemplate(spec: Identity & {
@@ -45,7 +46,11 @@ export function stance(spec: Identity & {
   display: readonly [string,string];
   bonus: StanceBonus;
 }): CatalogRecord {
-  schedule("abilityValue", reads(spec.duration), ruleLabel(spec.id, spec.name));
+  const label = ruleLabel(spec.id, spec.name);
+  if (spec.class?.recordType !== "class") throw Error(label + " — Expected a class reference");
+  if (!spec.category?.id || !spec.category.requiresState || !spec.category.exclusiveGroup)
+    throw Error(label + " — Expected a stance category such as ragePower");
+  schedule("abilityValue", reads(spec.duration), label);
   const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.category.requiresState + " and activation");
   const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
@@ -71,11 +76,12 @@ export function stance(spec: Identity & {
 export function equipmentOccupancy(spec: Identity & {
   slot: "offHand" | { id: string }; occupiedBy: readonly ("secondary" | "double")[];
 }): CatalogRecord {
+  const slot = namedId({ offHand: "EquipOff" }, spec.slot, "equipment slot", spec);
   const fields = { secondary: "wIs2nd", double: "wIsDouble" };
   return {
     identity: spec, component: "Mechanics",
-    programs: [clearUnusedTag("Hero", spec.slot === "offHand" ? "EquipOff" : spec.slot.id, components.weapons.component, components.naturalWeapons.component,
-      spec.occupiedBy.map(f => fields[f]))],
+    programs: [clearUnusedTag("Hero", slot, components.weapons.component, components.naturalWeapons.component,
+      spec.occupiedBy.map(f => lookup(fields, f, "occupancy condition", spec)))],
   };
 }
 

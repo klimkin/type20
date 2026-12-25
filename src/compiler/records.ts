@@ -36,6 +36,7 @@ export type CatalogRecord = {
 };
 
 export function tag(group: string, tag: Value, name?: string, abbrev = name): Tag {
+  if (typeof tag !== "string" && !Number.isSafeInteger(tag)) throw Error("Invalid tag for " + group);
   if (!/^\w{1,20}$/.test(String(tag))) throw Error("Invalid tag: " + tag);
   return { group: key(group), tag: String(tag), ...(name === undefined ? {} : { name, abbrev: abbrev ?? name }) };
 }

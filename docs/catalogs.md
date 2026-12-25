@@ -125,8 +125,12 @@ Define a custom source with `userSource("T20Bell", "Bellwater")`.
 Use `userSource("T20Bell")` where the source is already defined.
 The compiler supplies the parent group.
 
-Use `role: "combat"` or `role: "spellcaster"` for a monster. An innate
-spell can count as a sense with `innate.atWill(spells.seeAlignment,
+Use `role: "combat"` or `role: "spellcaster"` for a monster. A direct
+build rejects unrecognized names such as `role: "Spell"`. Where the
+builder accepts a native tag, pass an explicit ID such as
+`role: { id: "Spell" }`. Hero Lab resolves that ID when loading the file.
+
+An innate spell can count as a sense with `innate.atWill(spells.seeAlignment,
 subtype, { sense: true })`. Use `innate.alternateForm(spells.alterSelf,
 "a human")` for a fixed shape. The spell supplies its polymorph effect.
 For an off-hand occupancy check, use `slot: "offHand"` with
