@@ -343,6 +343,8 @@ Descriptions appended to one destination retain their written order.
 `set` and `multiply` affect only the additive bonus on their target.
 Use [`sequenceOf`](semantics.md#separately-stored-bonuses) to put either
 operation before any group or typed bonus that also affects that target.
+When setting or multiplying a group, put the operation before any
+bonus to an individual member too.
 For example, `sequenceOf(set(checks.will, 3), add(checks.saves, 2))`
 contributes +5 to Will.
 
@@ -350,6 +352,8 @@ contributes +5 to Will.
 `capAt(skillBonus(skill), 5)` caps the additive bonus after additions unless
 you order those operations explicitly. Within a record, combining this limit with
 a typed bonus to that skill or a bonus to all skills fails the build.
+The reverse also fails. For example, a cap on all saves cannot limit
+a separate +9 to Will.
 Changes from other records can still raise the total above 5.
 
 These checks apply to DSL actions. Authors of explicit `program.on` blocks

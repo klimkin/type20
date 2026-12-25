@@ -131,13 +131,15 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
     const field = reader.target!;
     const typed = change.kind === "bonus" && overlaps(target, field);
     const group = distributesTo(target, field);
+    const member = distributesTo(field, target);
     if (limit(reader.action)) {
       if (typed)
         return "A field limit cannot include a separately stored " + change.bonusType + (change.penalty ? " penalty." : " bonus.");
       if (group) return "Hero Lab applies the group bonus after the individual limit.";
-    } else if ((typed || group) && firstStep !== reader) {
+      if (member) return "A group limit cannot constrain a separate bonus to " + describeAccess(target) + ".";
+    } else if ((typed || group || member) && firstStep !== reader) {
       const reason = operation === "set" ? "set cannot overwrite " : "multiply cannot scale ";
-      const contribution = group ? "a group bonus" : "a separately stored modifier";
+      const contribution = group ? "a group bonus" : member ? "a bonus to " + describeAccess(target) : "a separately stored modifier";
       const advice = reader.owner === writer.owner ? "Use" : "Move both effects into one group and use";
       return reason + contribution + ". " + advice + " sequenceOf with " + operation + " first.";
     }

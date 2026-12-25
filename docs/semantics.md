@@ -93,6 +93,9 @@ such as “adds 1 to Stealth” and “reads Stealth to calculate Will”.
 a contribution Hero Lab stores separately. If a group bonus or a typed
 modifier also affects that target, put `set` or `multiply` before that
 contribution in a shared `sequenceOf`. Without that order the build fails.
+The same rule applies when changing a group and adding to one member.
+For example, `sequenceOf(set(checks.saves, 3), add(checks.will, 2))`
+contributes +3 to each save and another +2 to Will.
 
 ```ts
 sequenceOf(set(checks.will, 3), add(checks.saves, 2))
@@ -149,15 +152,17 @@ or condition must explicitly choose what to read.
   must explicitly read the field **before** that modifier in `sequenceOf`.
   A later or unordered read fails because it would omit the modifier.
   A note always reads the final value, so moving it earlier cannot help.
-  Hero Lab distributes group changes later, so a
-  record cannot rely on a group change reaching an individual field.
+  Hero Lab distributes group changes later, so a record cannot rely on
+  a group change reaching an individual field.
 - `totalOf(stealth)` and `totalOf(checks.will)` read Hero Lab's final skill
   and save totals. Use them in a title or annotation. They arrive too
   late to calculate another save, skill or ordinary situational note.
-- A limit applies to the additive field. Type20 rejects an individual
-  limit paired with a group change or a separately stored bonus to that
-  target in the same record, even in a sequence. Other records can still
-  change the total. See the [live results](bonus-verification.md).
+- A limit applies to the additive field. Within a record, Type20 rejects
+  a limit paired with a separately stored bonus to that target. It also
+  rejects a limit on a group paired with a change to a member, or the
+  reverse, even in a sequence. This covers all saves, all skills and
+  Knowledge skills. Other records can still change the total.
+  See the [live results](bonus-verification.md).
 
 ## Final reads and presentation order
 

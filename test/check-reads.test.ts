@@ -88,6 +88,28 @@ test("neither order nor a sequence can make an individual limit include other fi
   ] }))).toThrow(/limit/);
 });
 
+test("group limits cannot constrain a separate member field, even with an explicit order", () => {
+  for (const [group, member] of [
+    [checks.saves, add(checks.will, 9)],
+    [checks.saves, add(checks.reflex, morale(9))],
+    [checks.skills, add(stealth, 9)],
+    [checks.skills, add(checks.knowledge, 9)],
+  ] as const) {
+    for (const bound of [capAt(group, 5), floorAt(group, 1)]) {
+      for (const pair of [[bound, member], [member, bound]]) {
+        expect(() => build(...pair)).toThrow(/group limit/);
+        expect(() => build(sequenceOf(...pair))).toThrow(/group limit/);
+      }
+    }
+  }
+  const chosen = choose(hero.skills);
+  expect(() => compile(adjustment({ ...base, inputs: [chosen],
+    effects: [capAt(checks.knowledge, 5), add(skillBonus(chosen), 9)],
+  }))).toThrow(/group limit/);
+  expect(() => build(capAt(checks.knowledge, 5), add(stealth, 9))).not.toThrow();
+  expect(() => build(capAt(checks.saves, 5), add(checks.saves, 9))).not.toThrow();
+});
+
 test("damage limits cannot include separately stored bonuses or penalties", () => {
   for (const limit of [capAt(damageBonus, 5), floorAt(damageBonus, 1)]) {
     for (const change of [add(damageBonus, morale(9)), add(damageBonus, morale(-2)), add(damageBonus, competence(3))]) {
@@ -106,6 +128,9 @@ for (const [name, operation] of [["set", set], ["multiply", multiply]] as const)
       [checks.will, add(checks.will, morale(2))],
       [checks.will, add(checks.saves, 2)],
       [checks.will, add(checks.saves, resistance(2))],
+      [checks.saves, add(checks.will, 9)],
+      [checks.skills, add(stealth, competence(2))],
+      [checks.skills, add(checks.knowledge, 2)],
       [stealth, add(checks.skills, 2)],
       [damageBonus, add(damageBonus, morale(-2))],
     ] as const) {
