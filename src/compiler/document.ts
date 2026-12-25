@@ -65,8 +65,15 @@ export function structureFile(name: string, entries: readonly Entity[]) {
   return { kind: "structure", source: { name }, entries } as const;
 }
 
+function xmlText(value: string) {
+  // XML 1.0 permits tab, LF and CR, but no other C0 controls or lone surrogates.
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/u.test(value))
+    throw Error("Invalid XML character in Hero Lab document");
+  return value;
+}
+
 export const escapeXml = (s: string) =>
-  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
+  xmlText(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
     .replaceAll("\r", "&#13;").replaceAll("\n", "&#10;").replaceAll("\t", "&#9;");
 
 type Element = readonly [string, Record<string, Value>, ...(Element | string | undefined)[]];
@@ -82,7 +89,7 @@ function render([tag, attrs, ...parts]: Element, indent: string, multiline = fal
   const content = parts.map((part, index) => {
     if (typeof part === "string" && multiline && tag === "containerreq") return escapeXml(part);
     if (typeof part === "string" && multiline && tag === "eval") part = "\n"+part+"\n";
-    if (typeof part === "string") return "<![CDATA[" + part.replaceAll("]]>", "]]]]><![CDATA[>") + "]]>";
+    if (typeof part === "string") return "<![CDATA[" + xmlText(part).replaceAll("]]>", "]]]]><![CDATA[>") + "]]>";
     if (!part) throw new Error(`Missing child of ${tag}`);
     if (typeof parts[index - 1] === "string") return render(part, "");
     return "\n" + render(part, indent + "  ",multiline);

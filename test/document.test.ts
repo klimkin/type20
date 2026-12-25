@@ -111,3 +111,17 @@ test("a permanent aura needs no activation, usage slot or child ability", () => 
   expect(compile(aura)).toContain("#applybonus[BonMorale,hero.child[svWill],bonus]");
   expect(() => compile({ ...aura,endWhen: "allConsumed" })).toThrow("Expiry");
 });
+
+test("XML attributes and script text reject forbidden characters before serialization", () => {
+  for (const value of ["\0", "\f", "\u001f", "\ud800", "\ufffe"]) {
+    expect(() => compile(dataFile("Trial", [
+      ["thing", { id: "fTrial", name: "A" + value, compset: "Feat" }],
+    ]))).toThrow("Invalid XML character");
+    expect(() => compile(dataFile("Trial", [
+      ["procedure", { id: "tTrial" }, "text" + value],
+    ]))).toThrow("Invalid XML character");
+  }
+  expect(compile(dataFile("Trial", [
+    ["thing", { id: "fTrial", name: "🌙\tMoon\r\n", compset: "Feat" }],
+  ]))).toContain("🌙&#9;Moon&#13;&#10;");
+});
