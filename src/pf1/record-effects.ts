@@ -4,7 +4,6 @@ import { add, type Action, type Amount, type Choice, type Host, type NativeRecor
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Selection, type Target } from "./expressions";
 import { stopIf } from "../compiler/effects";
-import { batches } from "../compiler/program";
 import { link, tag, type Link } from "../compiler/records";
 import { resolve, type Slot } from "./resolution";
 import { Analysis } from "./analysis";
@@ -71,6 +70,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
     ...(options.sourceLevel !== undefined && { sourceLevel: options.sourceLevel }),
   });
   const active = compileActions({ ...spec, effects: order(effects) }, analysis, options);
+  analysis.finishBatches();
   const tags = [...active.tags];
   const links = grants.map(target => {
     if (typeof target !== "string" && target.kind === "itemSpell") {
@@ -127,6 +127,6 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
   return {
     fields: typeof toggle === "string" ? { actName: toggle } : {},
     tags: toggle !== undefined ? [tag("User", "Activation")] : [],
-    programs: Array.from(scripts, ([step, blocks]) => batches(...step, blocks, checks(step[0]))).flat(),
+    programs: Array.from(scripts, ([step, blocks]) => analysis.batches.emit(...step, blocks, checks(step[0]))).flat(),
   };
 }

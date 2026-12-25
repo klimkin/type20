@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  bonusOf, abilityModifier, abilityScore, activation, add, adjustment, appendDescription, capAt, checks,
+  ability, equal, bonusOf, abilityModifier, abilityScore, activation, add, adjustment, appendDescription, capAt, checks,
   enhancement, floorAt, join, pickOf, skills, sequenceOf, signed, skillBonus, when, below, type Action,
 } from "type20/pf1";
+import { pathfinder } from "./simulation/pathfinder";
 import { parseXml } from "../tools/xml";
 import { adjustments } from "./simulation/adjustments";
 import { hero } from "./simulation/expressions";
@@ -113,5 +114,20 @@ test("a parent note and cap wait for a separately scheduled activation", () => {
     h.sheet.skStealth = 4;
     run(label.id, fields, {hero:h}, [{id:"aBonus",fields:{abilActive}}]);
     expect(fields.DescAppend).toBe(abilActive ? "{br}Stealth +5" : "{br}Stealth +4");
+  }
+});
+
+test("an inter-entry limit follows every batch of additions", () => {
+  for (const n of [60, 61, 121]) for (const parentAdds of [true, false]) {
+    const adds = Array.from({ length: n }, () => when(equal(1, 1), add(checks.will, 1)));
+    const limits = [capAt(checks.will, 5)];
+    const xml = compile(adjustment({ ...label, effects: parentAdds ? adds : limits,
+      grants: [ability({ id: "aTrial", name: "Trial", effects: parentAdds ? limits : adds })],
+    }));
+    const things = parseXml(xml).all("thing");
+    const [parent, child] = things.map(t => t.all("eval").map(e => Number(e.attr("priority"))));
+    const [before, after] = parentAdds ? [parent!, child!] : [child!, parent!];
+    expect(Math.max(...before)).toBeLessThan(Math.min(...after));
+    expect(pathfinder(xml)({}, { id: label.id }, { id: "aTrial", parent: label.id }).totals.svWill).toBe(5);
   }
 });

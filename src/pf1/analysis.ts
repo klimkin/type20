@@ -1,3 +1,4 @@
+import { BatchSchedule } from "../compiler/program";
 import { ruleLabel } from "../compiler/identity";
 import type { Action, Adjustment, Amount, Predicate, Step } from "../adjustment";
 import { finalValue, inputsOf, overlaps, pickAccess, writeTarget, type Access, type Inputs } from "./dependencies";
@@ -224,6 +225,17 @@ function writeConflict(first: Effect, second: Effect) {
 // Clone action nodes only. Pick, input and loop bindings depend on identity.
 export class Analysis {
   readonly effects = new Map<Action, Effect>();
+  readonly batches = new BatchSchedule();
+
+  finishBatches() {
+    const moved = this.batches.finish();
+    if (!moved.size) return;
+    for (const effect of this.effects.values()) {
+      if (!effect.slot) continue;
+      const priority = moved.get(effect.slot.join("/"));
+      if (priority !== undefined) effect.slot = [effect.slot[0], priority];
+    }
+  }
   readonly conflicts = new Set<string>();
   readonly details: string[] = [];
 

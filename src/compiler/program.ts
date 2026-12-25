@@ -99,3 +99,35 @@ export function batches(phase: string,priority: number,blocks: Effects[],guards:
   if (batch.length) flush();
   return programs;
 }
+
+// A logical priority can expand to several scripts. Parallel entries may
+// share a start, but the next logical priority must follow the longest run.
+export class BatchSchedule {
+  private readonly groups = new Map<string, Map<number, Schedule[][]>>();
+
+  emit(phase: string, priority: number, blocks: Effects[], guards: Effects) {
+    const programs = batches(phase, priority, blocks, guards);
+    const groups = this.groups.get(phase) ?? new Map<number, Schedule[][]>();
+    const runs = groups.get(priority) ?? [];
+    runs.push(programs.flatMap(p => p.kind === "run" ? [p.stage] : []));
+    groups.set(priority, runs);
+    this.groups.set(phase, groups);
+    return programs;
+  }
+
+  finish() {
+    const moved = new Map<string, number>();
+    for (const [phase, groups] of this.groups) {
+      let next = -Infinity;
+      for (const [priority, runs] of [...groups].sort(([a], [b]) => a - b)) {
+        const start = Math.max(next, priority);
+        if (start !== priority) moved.set(phase + "/" + priority, start);
+        for (const stages of runs) {
+          stages.forEach((stage, i) => { stage.priority = start + i; });
+          next = Math.max(next, start + stages.length);
+        }
+      }
+    }
+    return moved;
+  }
+}

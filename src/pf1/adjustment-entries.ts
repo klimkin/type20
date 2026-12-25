@@ -20,7 +20,7 @@ import * as x from "./expressions";
 import * as e from "../compiler/effects";
 import { polyFormSetup } from "./native-setup";
 import { same } from "../compiler/collections";
-import { compilePrograms, batches, guarded, scheduled, prerequisite, type Program } from "../compiler/program";
+import { compilePrograms, guarded, scheduled, prerequisite, type Program } from "../compiler/program";
 import { isDeepStrictEqual } from "node:util";
 
 function tagName(filter: Filter) {
@@ -119,7 +119,7 @@ export class Context {
   }
 
   // Each instance owns its activation state and can still read the parent's controls.
-  ability(grant: Extract<Grant, { kind: "activation" | "ability" }>): Thing {
+  ability(grant: Extract<Grant, { kind: "activation" | "ability" }>): () => Thing {
     if (!grant.effects.length) throw Error("Empty " + grant.kind);
     const child = new Context([], grant.id, this, this.minion, undefined, this.analysis);
     child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }]);
@@ -140,9 +140,10 @@ export class Context {
       child.bindings.set(n,{ field: "actUser",owner: x.self });
     }
     grant.effects.forEach(action => child.action(action));
-    return ["thing", { id: grant.id, name: grant.name, compset: "Ability",
+    const programs = child.programs();
+    return () => ["thing", { id: grant.id, name: grant.name, compset: "Ability",
       ...(grant.help ? { description: grant.help } : {}) },
-      ...child.fields, ...child.tags, ...compilePrograms(child.programs()), ...requirements(grant.requirements)];
+      ...child.fields, ...child.tags, ...compilePrograms(programs), ...requirements(grant.requirements)];
   }
 
   actor(minion?: Minion) {
@@ -394,7 +395,7 @@ export class Context {
 
   programs() {
     return [
-      ...Array.from(this.scripts,([step,blocks]) => batches(...step,blocks,this.guards)).flat(),
+      ...Array.from(this.scripts,([step,blocks]) => this.analysis.batches.emit(...step,blocks,this.guards)).flat(),
       ...(this.menuSetup.length ? [scheduled("PreLevel",11000,this.menuSetup)] : []),
       ...this.actorSetup,
     ];
@@ -647,10 +648,15 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   }
   const category = rule.category ?? (rule.placement === "spell" ? "Spell" : undefined);
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
-  for (const grant of rule.grants) {
+  const programs = ctx.programs();
+  const abilities = rule.grants.map(grant =>
+    grant.kind === "activation" || grant.kind === "ability" ? ctx.ability(grant) : undefined);
+  analysis.finishBatches();
+  for (const [index, grant] of rule.grants.entries()) {
     if (grant.kind === "activation" && grant.instances) grants.push(...instances(grant.id, grant.instances));
     else grants.push(bootstrap(grant));
-    if (grant.kind === "activation" || grant.kind === "ability") define(ctx.ability(grant));
+    const ability = abilities[index];
+    if (ability) define(ability());
     if (grant.kind === "resource") {
       if (grant.daily <= 0) throw Error("Expected positive daily uses");
       define(["thing", { id: grant.id, name: grant.name, compset: "Tracker",
@@ -660,7 +666,6 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
         ...requirements(grant.requirements)]);
     }
   }
-  const programs = ctx.programs();
   if (rule.editor && "labels" in rule.editor)
     programs.push(scheduled("First",50,[e.allowEdits,savedState(rule.editor.labels.length).layout.init]));
   nativeForm(rule,ctx,programs);
