@@ -8,6 +8,7 @@ import { formAttacks, grantNaturalAttack } from "./natural-attacks";
 import { energy, energyResistance, rangedSenses } from "./senses";
 import { movement } from "./race";
 import { components, records } from "./components";
+import { abilityNames } from "./checks";
 import { abilityModifier } from "./requirements";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
@@ -29,8 +30,8 @@ export type CreatureForm = Readonly<{
   strength?: number; dexterity?: number; constitution?: number; naturalArmor?: number;
 }>;
 
-function physical(id: string, field: string): Stat {
-  return { kind: "stat", target: { kind: "fixed", type: "physical", id }, field, step: "form" };
+function physical(id: string, field: string, displayName = id): Stat {
+  return { kind: "stat", target: { kind: "fixed", type: "physical", id, displayName }, field, step: "form" };
 }
 
 // Native trample derives DC from racial HD. In a polymorph the caster uses
@@ -44,23 +45,24 @@ export function spellTrample(id: string, damage: NaturalAttack["damage"]): Featu
 export function creatureForm(form: CreatureForm): Profile {
   if (form.speed < 0) throw Error("Negative movement speed");
   const effects: Action[] = [
-    { kind: "heroValue", id: "tSize", amount: sizes[form.size], step: "form" },
+    { kind: "heroValue", id: "tSize", displayName: "creature size", amount: sizes[form.size], step: "form" },
     set(physical("Speed", "tSpeed"), form.speed),
   ];
-  if (form.reach !== undefined) effects.push({ kind: "heroValue", id: "tReach", amount: form.reach, step: "reach" });
-  for (const [id, change] of [
-    ["aSTR", form.strength], ["aDEX", form.dexterity], ["aCON", form.constitution], ["mNatural", form.naturalArmor],
+  if (form.reach !== undefined) effects.push({ kind: "heroValue", id: "tReach", displayName: "reach", amount: form.reach, step: "reach" });
+  for (const [id, change, name] of [
+    ["aSTR", form.strength, abilityNames.STR], ["aDEX", form.dexterity, abilityNames.DEX],
+    ["aCON", form.constitution, abilityNames.CON], ["mNatural", form.naturalArmor, "natural armor"],
   ] as const) {
-    if (change !== undefined && change !== 0) effects.push(add(physical(id, change < 0 ? "Penalty" : "Bonus"), change));
+    if (change !== undefined && change !== 0) effects.push(add(physical(id, change < 0 ? "Penalty" : "Bonus", name), change));
   }
   for (const mode of Object.keys(movement) as (keyof typeof movement)[]) {
     const amount = form.movement?.[mode];
     if (amount === undefined) continue;
     if (amount < 0) throw Error("Negative movement speed");
-    effects.push({ kind: "abilityValue", id: movement[mode], amount, step: "form" });
+    effects.push({ kind: "abilityValue", id: movement[mode], displayName: mode + " speed", amount, step: "form" });
   }
   if (form.maneuver) {
-    const target = { kind: "fixed", type: "movement", id: "xFly" } as const;
+    const target = { kind: "fixed", type: "movement", id: "xFly", displayName: "flight" } as const;
     const tag = form.maneuver[0]!.toUpperCase() + form.maneuver.slice(1);
     effects.push(sequenceOf(
       { kind: "unmark", target, group: "Maneuver", tag: "?", step: "gear" },
@@ -130,7 +132,7 @@ export function polymorph(): Action[] {
     // Suppressed armor should not trigger a wrong-size warning as the body changes.
     forEach(where(hero.armor, { type: "armor", group: "thingid", tag: "mNatural", exclude: true }),
       target => [add({ kind: "stat", target, field: "gSizeMod", step: "equipment" },
-        minus({ kind: "heroField", id: "tSize" }, { kind: "stat", target, field: "gSize", step: "equipment" }))]),
+        minus({ kind: "heroField", id: "tSize", displayName: "creature size" }, { kind: "stat", target, field: "gSize", step: "equipment" }))]),
     add(skillBonus(pickOf(records.disguise)), 10),
   ];
 }

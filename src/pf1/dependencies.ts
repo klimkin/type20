@@ -25,20 +25,20 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
         case "levelcount": case "totallevelcount": case "BAB":
           return { step: "afterLevels", source: value.name };
         case "attrmod": case "attrbonus1": case "attrvalue":
-          if (value.id) onRead?.(scoreAccess(value.id));
+          if (value.id) onRead?.(scoreAccess(value.id, value.displayName));
           return { step: "scoresReady", source: value.name };
         case "skillranks": return { step: "afterAttributes", source: value.name };
       }
       return;
     }
     case "classScaling": case "sourceLevel": return { step: "afterLevels", source: "sourceClassLevel" };
-    case "heroField": return onRead?.({ group: "hero." + value.id });
+    case "heroField": return onRead?.({ group: "hero." + value.id, displayName: value.displayName ?? value.id });
     case "bonusOf": return onRead?.(fieldAccess(value.stat));
     case "totalOf": return { step: "presentation", source: "totalOf" };
     case "stat":
       if (value.check) throw Error("A check target is not a number. Use bonusOf for its additive field or totalOf for an individual skill or save.");
       if (value.step === "attributeBonus" || value.field === "aModBonus") {
-        if (value.target.kind === "fixed") onRead?.(scoreAccess(value.target.id));
+        if (value.target.kind === "fixed") onRead?.(scoreAccess(value.target.id, value.target.displayName));
         return { step: "scoresReady", source: value.step === "attributeBonus" ? "abilityScore" : value.field };
       }
       if (value.step === "presentation" || value.step === "actorSummary")
@@ -61,8 +61,8 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
 }
 
 export class TimingError extends Error {
-  constructor(message: string, readonly detail: string) {
-    super(message);
+  constructor(message: string, readonly detail: string, step: Step, input: Step) {
+    super(`${message} [${timing[step].join(" ")} → ${timing[input].join(" ")}]`);
   }
 }
 
@@ -86,10 +86,10 @@ export function schedule(step: Step, input: Read, id: string): Step {
   }
   const detail = `${step} at ${timing[step].join("/")} requires ${input.source} at ${timing[input.step].join("/")}`;
   if (input.source === "totalOf")
-    throw new TimingError(id + ". Hero Lab calculates the final total too late for this effect. Use totalOf in a title or annotation.", detail);
+    throw new TimingError(id + ". Hero Lab calculates the final total too late for this effect. Use totalOf in a title or annotation.", detail, step, input.step);
   const targets: Partial<Record<Step, string>> = {
     attributeBonus: "ability score bonuses", conditionBonus: "condition bonuses",
-    naturalArmor: "natural armor", replaceType: "damage type replacements", extendType: "damage type additions",
+    replaceType: "damage type replacements", extendType: "damage type additions",
     checks: "check bonuses", damage: "damage bonuses", weaponAttack: "weapon bonuses",
     abilityValue: "ability values", enhancement: "equipment enhancements",
   };
@@ -100,12 +100,16 @@ export function schedule(step: Step, input: Read, id: string): Step {
     "preceding sequence step": "the preceding sequence step",
   };
   const source = sources[input.source] ?? "the required value";
-  throw new TimingError(`${id}. Hero Lab must apply ${targets[step] ?? "this change"} before it can resolve ${source}.`, detail);
+  const deadline = step === "naturalArmor" ? "Natural armor is calculated" :
+    "Hero Lab must apply " + (targets[step] ?? "this change");
+  const available = input.source === "skillranks" ? "are known" : "is available";
+  const reason = `${deadline} before ${source} ${available}.`;
+  throw new TimingError(`${id}. ${reason}`, detail, step, input.step);
 }
 
 // An unknown pick can overlap any fixed pick. A whole-group read,
 // wildcard deletion or computed tag can overlap any tag in the group.
-export type Access = { group: string; id?: string; tag?: string };
+export type Access = { group: string; displayName?: string; id?: string; tag?: string };
 
 // The selected form establishes size before equipment is adjusted.
 export function finalValue({ group }: Access) {
@@ -120,16 +124,20 @@ export function overlaps(a: Access, b: Access) {
 export function pickAccess(target: PickRef, name: string): Access {
   const type = "from" in target ? target.from.type : target.type;
   const owner = "from" in target ? target.from.minion?.id ?? target.from.gizmo?.entity : undefined;
-  return { group: (owner ? owner + "/" : "") + type + "." + name, ...(target.kind === "fixed" && { id: target.id }) };
+  const displayName = target.kind === "fixed" ? target.displayName ?? target.id :
+    target.kind === "choice" ? "the chosen " + type : target.kind === "member" ? "each " + type : "the " + type;
+  return { group: (owner ? owner + "/" : "") + type + "." + name, displayName,
+    ...(target.kind === "fixed" && { id: target.id }) };
 }
 
-function fieldAccess({ target, field }: Pick<Stat, "target" | "field">): Access {
-  return pickAccess(target, field);
+function fieldAccess({ target, field, displayName }: Pick<Stat, "target" | "field" | "displayName">): Access {
+  const access = pickAccess(target, field);
+  return displayName ? { ...access, displayName } : access;
 }
 
 // Hero Lab includes every bonus type in the final score and modifier.
-function scoreAccess(id: string): Access {
-  return { group: "attribute." + id };
+function scoreAccess(id: string, displayName = id): Access {
+  return { group: "attribute." + id, displayName };
 }
 
 function tagAccess(target: PickRef, group: string, tag?: string | Amount): Access {
@@ -140,12 +148,12 @@ function tagAccess(target: PickRef, group: string, tag?: string | Amount): Acces
 export function writeTarget(action: Action): Access | undefined {
   const stat = "stat" in action ? action.stat : action.kind === "bonus" ? action : undefined;
   if (stat) {
-    if (stat.step === "attributeBonus" && stat.target.kind === "fixed") return scoreAccess(stat.target.id);
+    if (stat.step === "attributeBonus" && stat.target.kind === "fixed") return scoreAccess(stat.target.id, stat.target.displayName);
     return fieldAccess(stat);
   }
   switch (action.kind) {
-    case "heroValue": return { group: "hero." + action.id };
-    case "abilityValue": return { group: "ability.abValue", id: action.id };
+    case "heroValue": return { group: "hero." + action.id, displayName: action.displayName ?? action.id };
+    case "abilityValue": return { group: "ability.abValue", id: action.id, displayName: action.displayName ?? action.id };
     case "mark": case "unmark": return tagAccess(action.target, action.group, action.tag);
   }
 }

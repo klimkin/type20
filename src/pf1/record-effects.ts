@@ -1,3 +1,4 @@
+import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Target } from "./expressions";
@@ -38,13 +39,19 @@ export function equipmentEffects(spec: EquipmentOptions & { name: string; id: st
 }
 
 // Numbers and trackers stay visible while an activation is switched off.
-export function recordEffects(spec: EquipmentOptions & { name: string; id: string; value?: Amount }, options: Options) {
+type EffectSpec = EquipmentOptions & { name: string; id: string; value?: Amount };
+export function recordEffects(spec: EffectSpec, options: Options) {
+  return withRuleContext(ruleLabel(spec.id, spec.name), () => compileRecord(spec, options));
+}
+
+function compileRecord(spec: EffectSpec, options: Options) {
   const { id, uses, value, grants = [] } = spec;
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
   if (constant !== undefined && (!Number.isSafeInteger(constant) || constant < 1))
     throw Error("Expected a positive use count: " + spec.name);
   const own: Host = { kind: "host", type: "ability" };
-  const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field, step: "abilityValue" }, amount);
+  const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field,
+    displayName: field === "trkMax" ? "daily uses" : "ability value", step: "abilityValue" }, amount);
   const analysis = new Analysis(id, spec.name);
   if (options.equipped) analysis.details.push("Condition: equipped");
   if (spec.toggle !== undefined) analysis.details.push("Effects require activation");

@@ -12,7 +12,7 @@ export type Collection<K extends string = string> = Component<K> & Readonly<{
 export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
 export type Filter<K extends string = string> = Readonly<{ type: K; group: string; tag: string; exclude?: boolean }>;
 type Member<K extends string = string> = Readonly<{ kind: "member"; from: Collection<K> }>;
-export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonly<{ kind: "fixed"; type: K; id: string }>
+export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonly<{ kind: "fixed"; type: K; id: string; displayName?: string }>
   | Host<K>;
 // The item that carries a property. Each property record owns one.
 export type Host<K extends string = string> = Readonly<{ kind: "host"; type: K }>;
@@ -43,12 +43,12 @@ type Bootstrap = Readonly<{ kind: "bootstrap" }>;
 export type DefinitionRef<K extends string = string> = DefinitionChoice<K> | NativeRecord<K>;
 export type ThingRef = Bootstrap | DefinitionRef;
 export type NativeRecord<K extends string = string> =
-  Readonly<{ kind: "definition"; id: string; recordType: K; component: string }>;
-export function record<K extends string>(source: Component<K>, id: string): NativeRecord<K> {
-  return { kind: "definition", recordType: source.type, component: source.component, id };
+  Readonly<{ kind: "definition"; id: string; displayName?: string; recordType: K; component: string }>;
+export function record<K extends string>(source: Component<K>, id: string, displayName?: string): NativeRecord<K> {
+  return { kind: "definition", recordType: source.type, component: source.component, id, ...(displayName && { displayName }) };
 }
 export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {
-  return { kind: "fixed", type: ref.recordType, id: ref.id };
+  return { kind: "fixed", type: ref.recordType, id: ref.id, ...(ref.displayName && { displayName: ref.displayName }) };
 }
 export const hasRecord = (ref: NativeRecord): Predicate => ({ kind: "exists", id: ref.id });
 
@@ -106,7 +106,7 @@ export type Step = "weaponAttack" | "equipment" | "checks" | "difficulty" | "enh
   | "afterLevels" | "scoresReady" | "naturalArmor" | "afterAttributes" | "attributeBonus" | "conditionBonus"
   | "abilityValue" | "beforeForm" | "reach" | "actorSummary"
   | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
-export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
+export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step; displayName?: string }>;
 export type CheckTarget = Stat & { readonly check: true };
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | (Stat & { readonly check?: never }) | Readonly<{ kind: Binary; left: Amount; right: Amount }>
@@ -116,8 +116,8 @@ export type Amount = number | Counter | (Stat & { readonly check?: never }) | Re
   | Readonly<{ kind: "savedCount"; editor: SavedCounters; index: number }>
   | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>
-  | Readonly<{ kind: "heroField"; id: string }>
-  | Readonly<{ kind: "macro"; name: string; id?: string }>
+  | Readonly<{ kind: "heroField"; id: string; displayName?: string }>
+  | Readonly<{ kind: "macro"; name: string; id?: string; displayName?: string }>
   | Readonly<{ kind: "indexed"; stat: Stat; index: Amount }>
   | Readonly<{ kind: "quotient"; value: Amount; divisor: number }>;
 export function floorDivide(value: Amount, divisor: number): Amount { return { kind: "quotient", value, divisor }; }
@@ -201,7 +201,7 @@ export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "proficiency"; weapons: Collection<"weapon"> }>
   | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; component?: string; effects: readonly Action[] }>
   | Readonly<{ kind: "title"; label: Label }>
-  | Readonly<{ kind: "heroValue" | "abilityValue"; id: string; amount: Amount; step: Step }>
+  | Readonly<{ kind: "heroValue" | "abilityValue"; id: string; displayName?: string; amount: Amount; step: Step }>
   | Readonly<{ kind: "annotate" | "damageNote" | "situational"; target: PickRef; label: Label }>
   | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>
   | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>

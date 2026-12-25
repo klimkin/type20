@@ -10,25 +10,29 @@ export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as con
 export const knowledge = { type: "skill", group: "Helper", tag: "SkCatKnow" } as const;
 export { senses, energyResistance } from "./senses";
 
-function fixed(type: string, id: string, field: string, step: Stat["step"]): Stat {
-  return { kind: "stat", target: { kind: "fixed", type, id }, field, step };
+function fixed(type: string, id: string, field: string, step: Stat["step"], displayName = id): Stat {
+  return { kind: "stat", target: { kind: "fixed", type, id, displayName }, field, step };
 }
 export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
 // The native Flanking condition applies this modifier only while active.
-export const flankingBonus = fixed("condition", "pstFlankin", "abValue2", "conditionBonus");
+export const flankingBonus = fixed("condition", "pstFlankin", "abValue2", "conditionBonus", "Flanking");
 
-export const armorClassBonus = fixed("armorClass", "ArmorClass", "Bonus", "checks");
+export const armorClassBonus = fixed("armorClass", "ArmorClass", "Bonus", "checks", "Armor Class");
 
-export const dodgeBonus = fixed("armorClass", "ArmorClass", "tACDodge", "checks");
-export const naturalArmorBonus = fixed("armor", "mNatural", "Bonus", "naturalArmor");
+export const dodgeBonus = fixed("armorClass", "ArmorClass", "tACDodge", "checks", "dodge bonus to AC");
+export const naturalArmorBonus = fixed("armor", "mNatural", "Bonus", "naturalArmor", "natural armor");
 export const speedBonus = fixed("speed", "Speed", "Bonus", "checks");
 
 const maneuvers = {
   bullRush: "manBullRus", dirtyTrick: "manDirtTri", disarm: "manDisarm", drag: "manDrag", grapple: "manGrapple",
   overrun: "manOverrun", reposition: "manReposit", steal: "manSteal", sunder: "manSunder", trip: "manTrip",
 };
-export const maneuverBonus = (id: keyof typeof maneuvers): Stat => fixed("maneuver", maneuvers[id], "manCMB", "checks");
-export const maneuverDefense = (id: keyof typeof maneuvers): Stat => fixed("maneuver", maneuvers[id], "manCMD", "checks");
+function maneuver(id: keyof typeof maneuvers, value: "CMB" | "CMD") {
+  const name = id.replace(/[A-Z]/g, c => " " + c.toLowerCase());
+  return fixed("maneuver", maneuvers[id], "man" + value, "checks", name + " " + value);
+}
+export const maneuverBonus = (id: keyof typeof maneuvers) => maneuver(id, "CMB");
+export const maneuverDefense = (id: keyof typeof maneuvers) => maneuver(id, "CMD");
 
 const fighterGroups = {
   axes: "Axes", bows: "Bows", close: "Close", crossbows: "Crossbows", double: "Double", firearms: "Firearms",
@@ -113,7 +117,7 @@ export const abilityDC = (target: PickRef<"ability">): Stat =>
 // Every channeling class ability displays the DC of one shared resource, so raising
 // the DC of the ability itself has no effect.
 export const adjustChannelDC = (amount: Amount): Action =>
-  when({ kind: "exists", id: "xChannel" }, add(fixed("ability", "xChannel", "abDC", "checks"), amount));
+  when({ kind: "exists", id: "xChannel" }, add(fixed("ability", "xChannel", "abDC", "checks", "Channel Energy"), amount));
 export const skillBonus = (target: PickRef<"skill">) =>
   ({ kind: "stat", check: true, target, field: "Bonus", step: "checks" } as const);
 

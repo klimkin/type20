@@ -12,7 +12,7 @@ import type {
   Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
 } from "../adjustment";
 import { reserve, type Bootstrap, type Thing, type ThingPart } from "../compiler/document";
-import { validateIdentity } from "../compiler/identity";
+import { ruleLabel, validateIdentity, withRuleContext } from "../compiler/identity";
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
 import { savedState } from "../compiler/saved-state";
@@ -552,6 +552,11 @@ function requirements(checks: readonly Prerequisite[] = []): ThingPart[] {
 
 // Rewriting markers on load would hide fields that Classic failed to save.
 export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shared: Map<string, Thing>,
+  report?: (analysis: Analysis) => void): Thing[] {
+  return withRuleContext(ruleLabel(input.id, input.source.name), () => buildAdjustment(input, reserved, shared, report));
+}
+
+function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<string, Thing>,
   report?: (analysis: Analysis) => void): Thing[] {
   validateIdentity(input);
   if (input.editor && (input.gizmo || input.polyForm || input.storageTrial)) throw Error("Conflicting adjustment editors");

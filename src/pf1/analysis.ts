@@ -1,3 +1,4 @@
+import { ruleLabel } from "../compiler/identity";
 import type { Action, Adjustment, Amount, Predicate, Step } from "../adjustment";
 import { finalValue, inputsOf, overlaps, pickAccess, writeTarget, type Access, type Inputs } from "./dependencies";
 
@@ -15,28 +16,15 @@ export type Effect = {
   before: Map<Effect, string>;
 };
 
-const names: Record<string, string> = {
-  aSTR: "Strength", aDEX: "Dexterity", aCON: "Constitution", aINT: "Intelligence",
-  aWIS: "Wisdom", aCHA: "Charisma", svWill: "Will", svRef: "Reflex", svFort: "Fortitude",
-  skStealth: "Stealth", skPercep: "Perception", pstFlankin: "Flanking", AllKnow: "Knowledge skills",
-  skSurvival: "Survival", svAll: "all saves", AllSkills: "all skills",
-  ArmorClass: "Armor Class", mNatural: "natural armor", skClimb: "Climb",
-  skBluff: "Bluff", skSenseMot: "Sense Motive", skDisguise: "Disguise", skHandleAn: "Handle Animal",
-};
-export function describeAccess({ group, id, tag }: Access) {
-  if (group.startsWith("attribute.")) return names[group.slice(10)] ?? group;
+export function describeAccess({ group, id, tag, displayName }: Access) {
   const [type, field] = group.split(".");
-  const target = id ? names[id] ?? id : type;
+  const target = displayName ?? id ?? type;
   if (field === "tag") {
     const property = group.split(".")[2];
     if (property === "wType") return target + " " + ({ S: "slashing", B: "bludgeoning", P: "piercing" }[tag ?? ""] ?? "damage type");
     return target + " " + (tag ?? "properties");
   }
-  if (field === "tSize") return "creature size";
-  if (field === "trkMax") return "daily uses";
-  if (field === "tACDodge") return "dodge bonus to Armor Class";
   if (field === "abDC") return target + " DC";
-  if (field === "manCMB" || field === "manCMD") return target + " " + field.slice(3);
   return String(target);
 }
 
@@ -51,8 +39,9 @@ export function describeAmount(value: Amount): string {
       const label = ({ attrmod: "modifier", attrbonus1: "modifier (minimum 1)", attrvalue: "score",
         totallevelcount: "character level", levelcount: "level", BAB: "base attack bonus", skillranks: "ranks",
       } as Record<string, string>)[value.name] ?? value.name;
-      return value.id ? (names[value.id] ?? value.id) + " " + label : label;
+      return value.id ? (value.displayName ?? value.id) + " " + label : label;
     }
+    case "heroField": return value.displayName ?? value.id;
     case "plus": case "minus": case "times": case "minimum": case "maximum":
       return value.kind + "(" + describeAmount(value.left) + ", " + describeAmount(value.right) + ")";
     case "classScaling": return `base ${value.base} plus 1 per ${value.everyLevels} levels`;
@@ -190,9 +179,11 @@ export class Analysis {
 
   constructor(readonly id: string, readonly name = id) {}
 
+  get label() { return ruleLabel(this.id, this.name); }
+
   validate() {
     if (this.conflicts.size)
-      throw Error(this.name + " has conflicting effects\n" + [...this.conflicts].join("\n"));
+      throw Error(this.label + " has conflicting effects\n" + [...this.conflicts].join("\n"));
   }
 
   stable(block: Action) {

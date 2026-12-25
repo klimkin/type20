@@ -22,10 +22,10 @@ export function checkGroup(key: string,label: string,...members: Check[]): Check
   ]);
 }
 
-function check<const K extends string, const I extends string>(key: K, label: string, id: I, type: string) {
+function check<const K extends string, const I extends string>(key: K, label: string, id: I, type: string, displayName = label) {
   return {
     key, label, picks: [id], check: true,
-    kind: "stat", target: { kind: "fixed", type, id }, field: "Bonus", step: "checks",
+    kind: "stat", target: { kind: "fixed", type, id, displayName }, field: "Bonus", step: "checks",
   } as const;
 }
 
@@ -33,15 +33,17 @@ const d20Checks = {
   attack: check("A", "Attack", "Attack", "attack"),
   reflex: check("R", "Reflex", "svRef", "save"),
   fortitude: check("F", "Fortitude", "svFort", "save"),
-  skills: check("S", "Skills", "AllSkills", "skills"),
+  skills: check("S", "Skills", "AllSkills", "skills", "all skills"),
   will: check("W", "Will", "svWill", "save"),
   initiative: check("I", "Initiative", "Initiative", "initiative"),
 } as const satisfies Record<string, Check>;
 
-const scores = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const;
-export type AbilityScore = typeof scores[number];
+export const abilityNames = {
+  STR: "Strength", DEX: "Dexterity", CON: "Constitution", INT: "Intelligence", WIS: "Wisdom", CHA: "Charisma",
+} as const;
+export type AbilityScore = keyof typeof abilityNames;
 function checkedScore(score: AbilityScore) {
-  if (!scores.includes(score)) throw Error("Invalid ability score: " + score);
+  if (!Object.hasOwn(abilityNames, score)) throw Error("Invalid ability score: " + score);
   return score;
 }
 export function abilityId(score: AbilityScore) {
@@ -56,7 +58,7 @@ export type SaveCheck = typeof checks["saves" | "fortitude" | "reflex" | "will"]
 export const checks = {
   ...d20Checks,
   anyD20: checkGroup("D","Any d20",...Object.values(d20Checks)),
-  saves: check("saves", "Saves", "svAll", "save"),
+  saves: check("saves", "Saves", "svAll", "save", "all saves"),
   knowledge: check("knowledge", "Knowledge skills", "AllKnow", "skills"),
   concentration: { kind: "concentration" },
   overcomeSpellResistance: { kind: "overcomeSpellResistance" },

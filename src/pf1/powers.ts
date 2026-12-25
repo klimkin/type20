@@ -1,3 +1,4 @@
+import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { reads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import { type Action, type Amount } from "../adjustment";
@@ -46,7 +47,7 @@ export function stance(spec: Identity & {
   display: readonly [string,string];
   bonus: StanceBonus;
 }): CatalogRecord {
-  schedule("abilityValue", reads(spec.duration), spec.name);
+  schedule("abilityValue", reads(spec.duration), ruleLabel(spec.id, spec.name));
   const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.requiresState + " and activation");
   const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
@@ -81,7 +82,8 @@ export function conferredChecks(spec: Identity & {
   duration: string; bonus: CheckBonus; targets: readonly ConferredTarget[];
 }): CatalogRecord {
   const { amount } = spec.bonus;
-  const { programs, stackingTag, stacking } = checkModifiers(spec.bonus, spec.targets);
+  const { programs, stackingTag, stacking } = withRuleContext(ruleLabel(spec.id, spec.name),
+    () => checkModifiers(spec.bonus, spec.targets));
   const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push(`${stacking} ${amount} on ` + spec.targets.map(t => "label" in t ? t.label :
     t.kind === "ability" ? t.score + " checks" : t.kind).join(", "));

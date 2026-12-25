@@ -1,3 +1,4 @@
+import { ruleLabel } from "./compiler/identity";
 import type { Action, Predicate } from "./adjustment";
 import type { CatalogRecord } from "./compiler/records";
 import type { Input } from "./herolab";
@@ -52,7 +53,7 @@ function explainAnalysis(report: Analysis) {
 
 function explainRecord(record: CatalogRecord) {
   const { name, id, programs } = record.identity;
-  const lines = [name + " (" + id + ")"];
+  const lines = [ruleLabel(id, name)];
   if (record.analysis instanceof Analysis) lines.push(...explainAnalysis(record.analysis));
   for (const grant of record.grants ?? []) lines.push("  Grants " + grant.id);
   const stages = new Set([...record.programs ?? [], ...programs ?? []].flatMap(p =>
@@ -73,7 +74,7 @@ export function explain(input: Input): string {
       for (const record of rule.records) lines.push(...explainRecord(record));
       continue;
     }
-    lines.push(rule.source.name + ("id" in rule ? " (" + rule.id + ")" : ""));
+    lines.push("id" in rule ? ruleLabel(rule.id, rule.source.name) : rule.source.name);
     if (rule.kind === "adjustment") {
       lines.push("  Condition: adjustment enabled");
       adjustmentEntries(rule, new Set(), new Map(), report => lines.push(...explainAnalysis(report)));

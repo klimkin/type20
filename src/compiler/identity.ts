@@ -15,3 +15,16 @@ export function validateIdentity(definition: { id: string; source: { name: strin
   id(definition.id);
   literal(definition.source.name);
 }
+
+export function ruleLabel(id: string, name?: string) {
+  return name?.trim() && name !== id ? `${name} (${id})` : id;
+}
+
+export function withRuleContext<T>(label: string, build: () => T): T {
+  try {
+    return build();
+  } catch (error) {
+    if (!(error instanceof Error) || error.message.startsWith(label)) throw error;
+    throw new Error(label + " — " + error.message, { cause: error });
+  }
+}

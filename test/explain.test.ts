@@ -1,25 +1,56 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { bonusOf, abilityModifier, add, adjustment, against, atLeast, capAt, characterLevel, checks, sequenceOf, when } from "type20/pf1";
+import {
+  abilityModifier, abilityScore, add, adjustment, against, atLeast, bonusOf, capAt, characterLevel, checks,
+  choose, components, dodgeBonus, hero, naturalArmorBonus, pickOf, record, records, sequenceOf, set,
+  skillBonus, skillRanks, weaponBonus, when,
+} from "type20/pf1";
 import { explain } from "../src/explain";
 import gear from "../examples/gear";
 
 import study from "../examples/field-study";
 import shared from "../examples/shared-abilities";
 import { parseXml } from "../tools/xml";
-import { abilityScore, pickOf, records, skillBonus } from "type20/pf1";
 
-test("author errors use game names and explain retains Hero Lab timings and IDs", () => {
-  const identity = { id: "pT20X", name: "Woodcraft" };
+const identity = { id: "pT20X", name: "Night Hunter" };
+
+test("conflicts name the rule, ID and targets consistently with explain", () => {
   const survival = skillBonus(pickOf(records.survival));
   const rule = adjustment({ ...identity, effects: [add(survival, 1), add(checks.will, bonusOf(survival))] });
-  expect(() => compile(rule)).toThrow(/Woodcraft[^]*Survival.*Will/);
-  expect(() => compile(rule)).not.toThrow(/pT20X|skSurvival/);
-  expect(explain(rule)).toMatch(/pT20X[^]*skSurvival/);
-  const timed = adjustment({ ...identity, effects: [add(abilityScore("STR"), abilityModifier("CHA"))] });
-  expect(() => compile(timed)).toThrow(/Woodcraft.*Charisma modifier.*Strength/);
-  expect(() => compile(timed)).not.toThrow(/PreAttr|PostAttr|attrmod|pT20X/);
-  expect(explain(timed)).toMatch(/PreAttr\/10000.*attrmod.*PostAttr\/1000/);
+  expect(() => compile(rule)).toThrow(/^Night Hunter \(pT20X\)[^]*adds 1 to Survival.*Will/);
+  expect(() => compile(rule)).not.toThrow(/skSurvival|svWill/);
+  expect(explain(rule)).toMatch(/^Night Hunter \(pT20X\)[^]*Conflict: .*Survival.*Will/);
+});
+
+test("timing diagnostics give the game reason before the two Hero Lab stages", () => {
+  const timed = adjustment({ ...identity, effects: [add(naturalArmorBonus, skillRanks(records.survival))] });
+  const reason = "Natural armor is calculated before skill ranks are known. [PreLevel 10000 → PostAttr 12000]";
+  expect(() => compile(timed)).toThrow(/^Night Hunter \(pT20X\).*Survival ranks.*natural armor/);
+  expect(() => compile(timed)).toThrow(reason);
+  expect(explain(timed)).toContain(reason);
+  const scores = adjustment({ ...identity, effects: [add(abilityScore("STR"), abilityModifier("CHA"))] });
+  expect(() => compile(scores)).toThrow(/Charisma modifier.*Strength.*\[PreAttr 10000 → PostAttr 1000\]$/);
+  expect(explain(scores)).toMatch(/PreAttr\/10000.*attrmod.*PostAttr\/1000/);
+});
+
+test("chosen weapons and distinct AC targets have player-facing names", () => {
+  const weapon = choose(hero.weapons);
+  const target = weaponBonus(weapon);
+  const rule = adjustment({ ...identity, inputs: [weapon], effects: [
+    add(target, 1), set(target, 2), add(dodgeBonus, 1), set(dodgeBonus, 3),
+  ] });
+  expect(() => compile(rule)).toThrow(/the chosen weapon[^]*dodge bonus to AC/);
+  expect(explain(rule)).toMatch(/the chosen weapon[^]*dodge bonus to AC/);
+});
+
+test("a custom record supplies its own name or falls back to the ID", () => {
+  for (const name of [undefined, "Tracking"]) {
+    const skill = skillBonus(pickOf(record(components.skills, "skCustom", name)));
+    const rule = adjustment({ ...identity, effects: [add(skill, 1), set(skill, 2)] });
+    const expected = "adds 1 to " + (name ?? "skCustom");
+    expect(() => compile(rule)).toThrow(expected);
+    expect(explain(rule)).toContain(expected);
+  }
 });
 
 test("reports use the stages chosen for real effects and include their reasons", () => {
