@@ -166,10 +166,14 @@ Run this PowerShell command from the repository root. The verifier converts each
 | Command | Coverage |
 | --- | --- |
 | `bun test` or `bun run test` | Fast unit tests in `test/`, including compiler output and simulator primitives |
-| `bun run verify` | Offline builds, saved layouts, XML round trips, simulations and [16,000 generated cases by default](docs/property-testing.md) |
+| `bun run verify:sim` | Focused [character simulation](docs/simulator.md), live reference cases and 12,000 generated cases by default |
+| `bun run verify` | Includes the simulation suite, offline builds, saved layouts, XML round trips and [20,000 generated cases in total](docs/property-testing.md) |
 | `bun run test:all` | Type checking, linting, unit tests and offline verification |
 
-Both verification commands build in temporary directories and clean them up afterward. You can run them alongside a build without changing the files in `output/`.
+Use `bun test` while editing, then `bun run verify:sim` when changing
+effects or scheduling. Run `bun run test:all` before publishing. It runs
+each offline tier once. Simulation runs in memory. Verification builds use
+temporary directories and leave `output/` untouched.
 
 ### Saved character compatibility
 

@@ -5,6 +5,7 @@ Use `bun test` while editing a rule. Run `bun run verify` to exercise compiled r
 | Command | What runs |
 | --- | --- |
 | `bun test` | Unit tests for the compiler, DSL and simulator primitives |
+| `bun run verify:sim` | In-memory [character simulation](simulator.md), recorded trials and 12,000 generated cases |
 | `bun run verify` | Offline CLI builds, XML round trips, simulation and properties |
 | `bun run test:all` | Static checks, unit tests and offline verification |
 
@@ -20,7 +21,13 @@ for an ambiguous pair. Verify changes to native timing in Hero Lab.
 
 ## Reproduce a failure
 
-The [property runner](../verify/property.ts) uses fast-check with seed `20261223` and 1,000 cases per property. Five adjustment properties, six compiler and storage properties, three ordering properties and two tracker properties give 16,000 cases by default. A failure includes the seed, shrink path and counterexample. Run just the failing test with the reported values. This PowerShell example replays a case from a temporary defect in Keen.
+The [property runner](../verify/property.ts) uses fast-check with seed `20261223` and 1,000 cases per property.
+The focused suite exercises five adjustment properties, four character
+properties and three ordering properties. Full verification adds six
+compiler and storage properties and two tracker properties for 20,000
+cases in total. A failure includes the seed, shrink path and counterexample.
+Run just the failing test with the reported values. This PowerShell example
+replays a case from a temporary defect in Keen.
 
 ```powershell
 $env:FC_SEED = "20261223"
@@ -51,6 +58,7 @@ The tests compile real DSL rules and execute their emitted scripts with the [Typ
 
 | Fixture | Generated inputs and expected behavior |
 | --- | --- |
+| [Character calculations](../verify/pathfinder.test.ts) | Compare save and skill fields, totals and rendered titles with an independent evaluation of generated rules. Exercise both orders of score changes and modifier reads, and verify weapon and AC changes on enabled and disabled heroes. |
 | [Packed counters](../verify/primitives.test.ts) | Vary slot, neighbors, value and radix. Read back the new digit and preserve the version, flag and every other digit. |
 | [Sampling](../verify/primitives.test.ts) | Replay the same random choices against an array of indexes. Remove drawn indexes only for draws without replacement. Include full decks and draws longer than a deck with replacement. |
 | [Compiler optimizations](../verify/primitives.test.ts) | Compare field updates with the original arithmetic and compare full draws with the old pool loop for every size from 1 through 79. |
