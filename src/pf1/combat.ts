@@ -54,10 +54,10 @@ export function stancePrograms(spec: {
   ];
 }
 
-export const dodgeArmor = (amount: Numeric) => increase(numberField("tACDodge",find("ArmorClass")),amount);
+const dodgeArmor = (amount: Numeric) => increase(numberField("tACDodge",find("ArmorClass")),amount);
 
 // Armor Class has one total, so a bonus against some attacks only is listed as a situational note.
-export const conditionalArmor = (amount: Numeric,condition: string) =>
+const conditionalArmor = (amount: Numeric,condition: string) =>
   situational(find("ArmorClass"),format(signed(amount)," "+condition),textField("thingname"));
 
 export function clearUnusedTag(group: string,flag: string,component: string,exclude: string,fields: readonly string[]) {

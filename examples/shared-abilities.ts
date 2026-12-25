@@ -18,6 +18,6 @@ const uses = resource({ id: "tT20Focus", name: "Focus uses", daily: 3 });
 
 export const outputName = "Shared-Abilities";
 export default [
-  adjustment({ id: "pT20Scout", name: "Type20 Scout", prerequisites: [alert], grants: [awareness, focus, uses] }),
-  adjustment({ id: "pT20Watch", name: "Type20 Watch", prerequisites: [alert], grants: [focus, uses] }),
+  adjustment({ id: "pT20Scout", name: "Type20 Scout", requirements: [alert], grants: [awareness, focus, uses] }),
+  adjustment({ id: "pT20Watch", name: "Type20 Watch", requirements: [alert], grants: [focus, uses] }),
 ];

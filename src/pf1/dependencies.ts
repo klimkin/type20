@@ -51,7 +51,7 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
     case "plus": case "minus": case "times": case "minimum": case "maximum": case "compare":
       return latest(read(value.left), read(value.right));
     case "quotient": case "signed": case "numberText": return read(value.value);
-    case "sequence": return latest(read(value.first), read(value.count));
+    case "attackSeries": return latest(read(value.first), read(value.count));
     case "join": return value.parts.map(read).reduce(latest, undefined);
     case "any": case "all": return value.terms.map(read).reduce(latest, undefined);
   }

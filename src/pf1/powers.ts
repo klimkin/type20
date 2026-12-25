@@ -9,7 +9,7 @@ import { clearUnusedTag, stanceAmount, stancePrograms, casterWeapon, checkModifi
 import type { CheckBonus, ConferredTarget } from "./checks";
 import { present, self, stopIf, tagValue } from "../program";
 import { Context } from "./adjustment-entries";
-export { replaceBaseAttack, scaling, dodgeArmor, conditionalArmor } from "./combat";
+export { replaceBaseAttack, scaling } from "./combat";
 import { societyExcluded } from "./creatures";
 import { components } from "./components";
 import { recordEffects, type RecordOptions } from "./record-effects";

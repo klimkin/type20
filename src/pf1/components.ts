@@ -5,6 +5,7 @@ export const components = {
   adjustments: component("adjustment", "BaseInPlay"),
   races: component("race", "BaseRace"),
   abilities: component("ability", "Ability"),
+  feats: component("feat", "Feat"),
   racialAbilities: component("ability", "RaceAbil"),
   weapons: component("weapon", "BaseWep"),
   naturalWeapons: component("weapon", "BaseNatWep"),
@@ -16,6 +17,8 @@ export const components = {
 };
 
 export const records = {
+  powerAttack: record(components.feats, "fPowerAtt"),
+  rapidShot: record(components.feats, "fRapidShot"),
   perception: record(components.skills, "skPercep"),
   stealth: record(components.skills, "skStealth"),
   survival: record(components.skills, "skSurvival"),

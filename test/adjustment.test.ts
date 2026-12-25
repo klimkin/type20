@@ -7,7 +7,7 @@ import training from "../examples/training";
 import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
 import { study, volley, elemental, nightSight } from "../examples/adjustments";
 import { duel, focused, tuned } from "./fixtures/adjustments";
-import { feats, switchedOff } from "type20/pf1";
+import { hasRecord, records, switchedOff } from "type20/pf1";
 import { activation, checks, resource } from "type20/pf1";
 import { appendDescription, floorDivide, join, signed, situational, text, title } from "type20/pf1";
 
@@ -100,7 +100,7 @@ test("Rapid Shot previews the extra attack and descending remaining attacks only
 
 test("a reminder can disappear while the matching ability is active", () => {
   const xml = compile(adjustment({ id: "pHint", name: "Hint",
-    effects: [when(feats.powerAttack, when(switchedOff(feats.powerAttack), title("Power Attack is off")))] }));
+    effects: [when(hasRecord(records.powerAttack), when(switchedOff(records.powerAttack), title("Power Attack is off")))] }));
   expect(xml).toContain("if (hero.childlives[fPowerAtt] <> 0) then\n  if ((hero.child[fPowerAtt].field[abilActive].value + hero.child[fPowerAtt].field[abilAct2].value) = 0) then");
 });
 

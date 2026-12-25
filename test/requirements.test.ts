@@ -35,7 +35,7 @@ test("requirements combine and work alongside the existing kinds on feats and ad
   expect(xml).toContain("validif (hits1 > 0)");
   expect(xml).toContain("validif (hits1 = 2)");
   expect(xml).toContain('<exprreq message="Troll.">');
-  const rule = adjustment({ id: "pTest", name: "Test", prerequisites: [either], grants: [{ kind: "grant", id: "xScent" }] });
+  const rule = adjustment({ id: "pTest", name: "Test", requirements: [either], grants: [{ kind: "grant", id: "xScent" }] });
   expect(compile(rule)).toContain("if (#hasfeat[fPointBlnk] > 0) then");
 });
 

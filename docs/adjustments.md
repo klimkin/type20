@@ -195,12 +195,12 @@ declared on the parent. Declare a counter in just one place. The native daily
 tracker is manual. Checking the ability does not spend a use automatically.
 
 Use `ability({ id, name, effects })` for a passive effect. Declare a reusable
-`prerequisite(message, predicate)` in the `prerequisites` array of an
+`prerequisite(message, predicate)` in the `requirements` array of an
 adjustment, ability, activation or resource. These are Hero Lab validation
 messages. Use `when` to condition effects. Validation can use hero predicates
 including `all` and `any`, independently of adjustment controls.
 
-Feats and animal companions accept the same prerequisites in `requirements`.
+Feats, gear and animal companions also accept these checks in `requirements`.
 [Requirements](../src/pf1/requirements.ts) name Hero Lab's own checks. Hero Lab
 evaluates them and marks a failed prerequisite.
 
@@ -441,6 +441,6 @@ during and after activation.
 | Channel Energy DC | Compare the In-Play DC of cleric Channel Positive Energy before and after a +3 adjustment. |
 | Low-Light Vision | Toggle it on a human and check the senses line with all forms disabled. |
 | Knowledge Skill Bonus | Compare a Knowledge skill with a non-Knowledge skill. |
-| Rapid Shot Preview | Check the attack sequence on a ranged weapon with the feat. The preview disappears while the feat is active. |
+| Rapid Shot Preview | `hasRecord(records.rapidShot)` checks for the feat. `attackSeries(first, count, -5)` formats the attacks. The preview disappears while the feat is active. |
 | Type20 Beast Shape I | Choose Cat, Leopard. Check bite and claws, then disable and confirm restoration. |
 | Type20 Beast Shape II–IV | Compare Leopard's grab at II and rake at III. Check Ankheg at IV. |

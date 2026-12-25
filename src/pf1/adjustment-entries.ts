@@ -134,7 +134,7 @@ export class Context {
     grant.effects.forEach(action => child.action(action));
     return ["thing", { id: grant.id, name: grant.name, compset: "Ability",
       ...(grant.help ? { description: grant.help } : {}) },
-      ...child.fields, ...child.tags, ...compilePrograms(child.programs()), ...requirements(grant.prerequisites)];
+      ...child.fields, ...child.tags, ...compilePrograms(child.programs()), ...requirements(grant.requirements)];
   }
 
   actor(minion?: Minion) {
@@ -245,7 +245,7 @@ export class Context {
       case "join":
         if (!value.parts.length) throw Error("Empty label");
         return x.format(...value.parts.map(p => this.label(p)));
-      case "sequence": {
+      case "attackSeries": {
         const id = ++this.sequences,index = x.local("ix"+id),term = x.local("term"+id);
         const first = this.number(value.first),count = this.number(value.count);
         return e.calculated<string>("seq"+id,"string",dest => [
@@ -529,8 +529,8 @@ export function checkPrerequisite({ message,test }: Prerequisite): Program {
   return prerequisite(message,new Context([],"").condition(test));
 }
 
-function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] {
-  return compilePrograms(prerequisites.map(checkPrerequisite));
+function requirements(checks: readonly Prerequisite[] = []): ThingPart[] {
+  return compilePrograms(checks.map(checkPrerequisite));
 }
 
 // Rewriting markers on load would hide fields that Classic failed to save.
@@ -619,7 +619,7 @@ export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shar
         ...(grant.help ? { description: grant.help } : {}) },
         ["fieldval", { field: "trkMax", value: integer(grant.daily) }],
         ["tag", { group: "Usage", tag: "Day" }], ["tag", { group: "User", tag: "Tracker" }],
-        ...requirements(grant.prerequisites)]);
+        ...requirements(grant.requirements)]);
     }
   }
   const programs = ctx.programs();
@@ -632,5 +632,5 @@ export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shar
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,
     ...(rule.profiles || rule.minion ? { uniqueness: "useronce" } : {}),
-  }, ...ctx.fields, ...ctx.tags, ...grants, ...scripts, ...requirements(rule.prerequisites), ...attached], ...children];
+  }, ...ctx.fields, ...ctx.tags, ...grants, ...scripts, ...requirements(rule.requirements), ...attached], ...children];
 }

@@ -164,11 +164,6 @@ export function against(situation: string, contribution: Addition): Against {
   return { kind: "situational", target, contribution, description, situation, label };
 }
 
-export const feats = {
-  rapidShot: { kind: "exists", id: "fRapidShot" },
-  powerAttack: { kind: "exists", id: "fPowerAtt" },
-} as const;
-
 // Read this only after checking that the hero has the ability.
 // Some abilities offer two ways to activate, as Rapid Shot does with its mythic version.
 export function switchedOff(ability: { id: string }): Predicate {

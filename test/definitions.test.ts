@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  adjustment, appendDescription, definition, definitionValue, forEach, forEachBootstrap,
+  adjustment, appendDescription, components, definitionValue, forEach, forEachBootstrap, record,
   hasBootstrap, hero, idOf, join, nameOf, signed, tagIds, tagMax, title, when, type Label,
 } from "type20/pf1";
 import probe from "../examples/native-race";
@@ -28,7 +28,7 @@ test("profile selectors read native races without granting the race or its power
 });
 
 test("a non-race definition can supply a title, condition and child descriptions", () => {
-  const weapon = definition("wBite", "BaseWep");
+  const weapon = record(components.weapons, "wBite");
   const xml = compile(adjustment({
     id: "pTestRead", name: "Weapon lookup",
     effects: [
@@ -44,7 +44,7 @@ test("a non-race definition can supply a title, condition and child descriptions
 });
 
 test("tag reads keep the definition and the hero's own picks separate", () => {
-  const armor = definition("mNatural", "BaseArmor");
+  const armor = record(components.armor, "mNatural");
   const xml = compile(adjustment({
     id: "pReadArmor", name: "Armor tags",
     effects: [
@@ -61,8 +61,8 @@ test("tag reads keep the definition and the hero's own picks separate", () => {
 
 test("native lookups reject invalid identifiers and escaped loop variables", () => {
   const render = (label: Label) => compile(adjustment({ id: "pRead", name: "Read", effects: [appendDescription(label)] }));
-  const weapon = definition("wBite", "BaseWep");
-  expect(() => render(idOf(definition("bad]", "BaseWep")))).toThrow("Invalid identifier");
+  const weapon = record(components.weapons, "wBite");
+  expect(() => render(idOf(record(components.weapons, "bad]")))).toThrow("Invalid identifier");
   expect(() => render(signed(definitionValue(weapon, "a.b")))).toThrow("Invalid identifier");
   expect(() => render(tagIds(weapon, "Value.?"))).toThrow("Invalid identifier");
   expect(() => render(signed(tagMax(weapon, "Value.?")))).toThrow("Invalid identifier");

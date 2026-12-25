@@ -146,6 +146,8 @@ bonus: against("melee attacks", add(dodgeBonus, scaling({ base: 1, everyLevels: 
 ```
 
 The duration is the Constitution modifier in rounds, with a minimum of one.
+Use `scaling` for a base plus 1 every N class levels and `sourceClassLevel`
+for other class ability formulas, such as `floorDivide(sourceClassLevel, 2)`.
 The bonus starts at +1 and increases by one every six levels. Hero Lab has
 one AC total. `against` displays the dodge bonus as a note while the stance
 is active and the barbarian is raging. Use `bonus: add(dodgeBonus, 2)` for

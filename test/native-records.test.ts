@@ -74,7 +74,7 @@ test("shared abilities, trackers and validation are emitted in the proper scopes
   expect(xml).toContain("doneif (field[abilActive].value = 0)");
   expect(xml).toContain('field="trkMax" value="3"');
   const gate = prerequisite("Requires scent", hasRecord(record(components.abilities, "xScent")));
-  const common = { name: "Test", prerequisites: [gate] };
+  const common = { name: "Test", requirements: [gate] };
   const shared = ability({ ...common, id: "aCheck", effects: [add(checks.initiative, 2)] });
   const pool = resource({ ...common, id: "tCheck", daily: 1 });
   const one = adjustment({ id: "pFirst", name: "First", grants: [shared, pool] });
@@ -82,7 +82,7 @@ test("shared abilities, trackers and validation are emitted in the proper scopes
   expect(both.match(/validif \(hero.childlives\[xScent\] <> 0\)/g)).toHaveLength(2);
   expect(() => compile([one, { ...one, id: "pSecond", grants: [{ ...pool, daily: 2 }] }]))
     .toThrow("Conflicting definition");
-  expect(() => compile({ ...one, prerequisites: [prerequisite("Invalid", equal(counter(), 1))] }))
+  expect(() => compile({ ...one, requirements: [prerequisite("Invalid", equal(counter(), 1))] }))
     .toThrow("Undeclared adjustment input");
 });
 

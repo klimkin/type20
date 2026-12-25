@@ -44,7 +44,6 @@ export type DefinitionRef<K extends string = string> = DefinitionChoice<K> | Nat
 export type ThingRef = Bootstrap | DefinitionRef;
 export type NativeRecord<K extends string = string> =
   Readonly<{ kind: "definition"; id: string; recordType: K; component: string }>;
-export const definition = (id: string, componentId: string) => record(component(componentId, componentId), id);
 export function record<K extends string>(source: Component<K>, id: string): NativeRecord<K> {
   return { kind: "definition", recordType: source.type, component: source.component, id };
 }
@@ -175,13 +174,13 @@ export type Label = string | TextInput | Readonly<{ kind: "signed" | "numberText
   | Readonly<{ kind: "tagIds" | "tagNames"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "name"; target: PickRef | ThingRef }>
   | Readonly<{ kind: "join"; parts: readonly Label[] }>
-  | Readonly<{ kind: "sequence"; first: Amount; count: Amount; increment: number }>;
+  | Readonly<{ kind: "attackSeries"; first: Amount; count: Amount; increment: number }>;
 export const signed = (value: Amount): Label => ({ kind: "signed", value });
 export const numberText = (value: Amount): Label => ({ kind: "numberText", value });
 export const nameOf = (target: PickRef | ThingRef): Label => ({ kind: "name", target });
 export const join = (...parts: Label[]): Label => ({ kind: "join", parts });
-export const sequence = (first: Amount, count: Amount, increment: number): Label =>
-  ({ kind: "sequence", first, count, increment });
+export const attackSeries = (first: Amount, count: Amount, increment: number): Label =>
+  ({ kind: "attackSeries", first, count, increment });
 export const title = (label: Label): Action => ({ kind: "title", label });
 export const annotate = (target: PickRef, label: Label): Action => ({ kind: "annotate", target, label });
 
@@ -221,7 +220,7 @@ type Reusable = Readonly<{
   id: string;
   name: string;
   help?: string;
-  prerequisites?: readonly Prerequisite[];
+  requirements?: readonly Prerequisite[];
 }>;
 export type Ability = Reusable & Readonly<{ effects: readonly Action[] }>;
 export type Resource = Reusable & Readonly<{ daily: number }>;
@@ -278,7 +277,7 @@ type Spec = Readonly<{
   minion?: Minion;
   polyForm?: PolyForm;
   gizmo?: Gizmo;
-  prerequisites?: readonly Prerequisite[];
+  requirements?: readonly Prerequisite[];
   inputs?: readonly Control[];
   effects?: readonly Action[];
   grants?: readonly Grant[];
