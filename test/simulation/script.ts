@@ -72,16 +72,21 @@ function statement(line: string): Statement {
     };
   }
   // A comma in the value would give Hero Lab an extra macro argument.
-  const bonus = /^#apply(?:bonus|penalty)\[((?:Bon|Pen)(?:Luck|Morale)|BonEnhance|BonInsight),(?:hero\.child\[(\w+)\]|field\[pChosen\]\.chosen),([^,]+)\]$/.exec(line);
+  const bonus = /^#apply(bonus|penalty)\[(\w+),\s*(hero\.child\[(\w+)\]|field\[(pChosen|usrChosen[12])\]\.chosen|eachpick),\s*([^,]+)\]$/.exec(line);
   if (bonus) {
-    const value = expression(bonus[3]!);
+    const [,operation,field,owner,id,menu,amountText] = bonus;
+    const penalty = operation === "penalty";
+    const supported = penalty ? /^Pen(Luck|Morale)$/ :
+      /^(Bon(Luck|Morale|Enhance|Insight|Alch|Comp|Profane|Sacred|Trait)|ModCirc|svResist|tACDeflect)$/;
+    if (!field || !supported.test(field)) throw Error("Unsupported modifier: " + line);
+    const value = expression(amountText!);
     return f => {
-      const target = bonus[2] ?? String(required(f.chosen?.fields.id,line));
+      const pick = owner === "eachpick" ? f.item?.fields : menu === "pChosen" ? f.chosen?.fields : f.menus?.[menu!];
+      const target = id ?? String(required(pick?.id,line));
       const amount = Number(value(f));
-      const field = bonus[1]!;
       f.bonuses?.push({field,target,amount});
       const byType = f.hero.bonuses[target] ??= {};
-      const stack = field.startsWith("Pen") ? Math.min : Math.max;
+      const stack = penalty ? Math.min : Math.max;
       byType[field] = stack(byType[field] ?? 0,amount);
     };
   }

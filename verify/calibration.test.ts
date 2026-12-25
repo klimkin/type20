@@ -1,22 +1,18 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { adjustments } from "../test/simulation/adjustments";
-import { rolls, session } from "../test/simulation/reading";
+import { pathfinder } from "../test/simulation/pathfinder";
 import calibration from "./calibration";
 
-const apply = adjustments(compile(calibration));
+const apply = pathfinder(compile(calibration));
 
 // Inputs and observed results from the disposable hero in docs/property-testing.md.
 function trial(mode: number) {
-  const { context, totals } = session({});
-  const weapons = [
-    { fields: { id: "wLongsword" }, tags: ["wType.S"] },
-    { fields: { id: "wRapier" }, tags: ["wType.P"] },
-    { fields: { id: "wMornStar" }, tags: ["wType.B","wType.P"] },
-  ];
-  context.hero.weapons = weapons;
-  apply(calibration.id,{pAdjust:mode,pIsOn:1},context);
-  return { tags: weapons.map(w => w.tags), initiative: totals()[1][rolls.indexOf("Initiative")] };
+  const { hero, totals } = apply({ weapons: {
+    wLongsword: { attack: 0, damage: 0, tags: ["wType.S"] },
+    wRapier: { attack: 0, damage: 0, tags: ["wType.P"] },
+    wMornStar: { attack: 0, damage: 0, tags: ["wType.B","wType.P"] },
+  } }, { id: calibration.id, fields: { pAdjust: mode } });
+  return { tags: hero.weapons.map(w => w.tags), initiative: totals.Initiative };
 }
 
 test("calibration applies Keen to each weapon and preserves existing types", () => {

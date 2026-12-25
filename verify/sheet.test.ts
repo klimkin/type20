@@ -1,0 +1,127 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import {
+  abilityModifier, abilityScore, activation, add, adjustment, armorClassBonus, baseAttack, characterLevel, checks,
+  choose, damageBonus, deflection, dodgeBonus, enhancement, floorDivide, forEach, hero, luck, morale, naturalArmorBonus,
+  records, signed, skillBonus, skillRanks, speedBonus, title, totalOf, weaponBonus, type Action,
+} from "type20/pf1";
+import trials from "../diagnostics/bonus-totals";
+import gear from "../examples/gear";
+import feats from "../examples/feat-menus";
+import { pathfinder } from "../test/simulation/pathfinder";
+
+const rule = (...effects: Action[]) => adjustment({ id: "pTest", name: "Test", effects });
+const pick = { id: "pTest" };
+const heroBase = { skills: { skStealth: { base: 0 } } };
+
+test("rendered fields and totals match all four Hero Lab observations in bonus-verification.md", () => {
+  const simulate = pathfinder(compile(trials));
+  const observed = [
+    [2, 2, 2, 2], [9, 9, 11, 11], [9, 14, 11, 15], [9, 14, 11, 13],
+  ] as const;
+  for (const [i, expected] of observed.entries()) {
+    const { hero, totals, entries } = simulate(heroBase, ...trials.slice(0, i + 1).map(({ id }) => ({ id })));
+    expect([hero.sheet.skStealth, totals.skStealth, hero.sheet.svWill, totals.svWill]).toEqual([...expected]);
+    const [a, b, c, d] = expected;
+    expect(entries.pT20Totals!.livename).toBe(`Stealth +${a}/+${b} Will +${c}/+${d}`);
+  }
+});
+
+test("all saves and Knowledge groups distribute once, keeping base values out of the bonus field", () => {
+  const run = pathfinder(compile(rule(add(checks.saves, 2), add(checks.will, morale(4)),
+    add(checks.knowledge, 2), add(checks.skills, 1))));
+  const result = run({ saves: { svWill: 3 }, skills: {
+    skStealth: { base: 0 }, skKnowArc: { knowledge: true, base: 1, ranks: 3, ability: "aINT" },
+  }, scores: { aINT: 14 } }, pick);
+  expect(result.hero.sheet.svWill).toBe(2);
+  expect(result.totals).toMatchObject({ svWill: 9, svRef: 2, svFort: 2, skStealth: 1, skKnowArc: 9 });
+});
+
+test("the score and modifier seen by another rule reflect the worn belt, without accumulating on rerun", () => {
+  const run = pathfinder(compile(gear), compile(rule(
+    add(checks.attack, abilityModifier("STR")), add(damageBonus, abilityScore("STR")),
+    add(abilityScore("STR"), enhancement(1)))));
+  for (const gIsEquip of [0, 1, 0]) {
+    const result = run({ scores: { aSTR: 16 } }, pick, { id: "ioT20Belt", fields: { gIsEquip } });
+    expect(result.scores.aSTR).toBe(17 + gIsEquip);
+    expect(result.totals.Attack).toBe(3 + gIsEquip);
+    expect(result.totals.Damage).toBe(17 + gIsEquip);
+  }
+});
+
+test("worn gear finds the replaced outfit and combines notes without altering Fortitude", () => {
+  const run = pathfinder(compile(gear));
+  const furs = { id: "gT20Furs", fields: { gIsEquip: 1 } };
+  for (const gIsEquip of [1, 0]) {
+    const result = run({}, furs, { id: "gT20Cold", fields: { gIsEquip } });
+    expect(result.notes.map(note => note.text)).toEqual([`+${gIsEquip ? 7 : 2} circumstance bonus vs. cold weather`]);
+    expect(result.totals.svFort).toBe(0);
+  }
+});
+
+test("natural armor misses touch, dodge misses flat-footed, and deflection affects all three", () => {
+  const run = pathfinder(compile(rule(add(naturalArmorBonus, abilityModifier("CON")),
+    add(dodgeBonus, 2), add(armorClassBonus, deflection(1)), add(speedBonus, 10))));
+  expect(run({ scores: { aCON: 18, aDEX: 14 } }, pick).totals)
+    .toMatchObject({ ac: 19, touch: 15, flatFooted: 15, speed: 40 });
+  expect(run({ scores: { aCON: 14, aDEX: 8 } }, pick).totals)
+    .toMatchObject({ ac: 14, touch: 12, flatFooted: 12 });
+});
+
+test("weapon inheritance combines global and per-weapon changes once", () => {
+  const run = pathfinder(compile(rule(
+    add(checks.attack, abilityModifier("CHA")), add(damageBonus, 1),
+    forEach(hero.weapons, w => [add(weaponBonus(w), floorDivide(characterLevel, 4))]),
+  )), compile(feats));
+  const base = { level: 8, scores: { aCHA: 16 }, weapons: {
+    bow: { attack: 4, damage: 1 }, sword: { attack: 5, damage: 2 },
+  } };
+  const training = { id: "fT20WTrain", menus: ["bow"] };
+  expect(run(base, pick, training).weapons).toEqual({
+    bow: { attack: 10, damage: 5 }, sword: { attack: 10, damage: 5 },
+  });
+  for (const entry of [{ ...training, tags: ["Helper.FtDisable"] }, { id: training.id }])
+    expect(run(base, pick, entry).weapons.bow).toEqual({ attack: 9, damage: 4 });
+});
+
+test("fixed, chosen and feat references share one skill, including its final total", () => {
+  const selected = choose(hero.skills);
+  const adjust = adjustment({ ...pick, name: "Practice", inputs: [selected], effects: [
+    add(skillBonus(selected), 1), title(signed(totalOf(skillBonus(selected)))),
+  ] });
+  const run = pathfinder(compile(adjust), compile(feats));
+  const result = run(heroBase, { ...pick, chosen: "skStealth" }, { id: "fT20STrain", menus: ["skStealth"] });
+  expect(result.totals.skStealth).toBe(3);
+  expect(result.entries.pTest!.livename).toBe("+3");
+});
+
+test("the activation and its parent share one schedule and respect both switches", () => {
+  const adjust = adjustment({ ...pick, name: "Focus", effects: [add(checks.saves, 2)], grants: [
+    activation({ id: "aFocus", name: "Resist", effects: [add(checks.will, luck(3))] }),
+  ] });
+  const run = pathfinder(compile(adjust));
+  for (const pIsOn of [0, 1]) for (const abilActive of [0, 1]) {
+    const result = run({}, { id: "aFocus", parent: pick.id, fields: { abilActive } }, { ...pick, fields: { pIsOn } });
+    expect(result.totals.svWill).toBe(pIsOn * (2 + 3 * abilActive));
+  }
+});
+
+test("early reads and unknown targets cannot pass as zero", () => {
+  const read = compile(rule(title(signed(totalOf(checks.will)))));
+  expect(() => pathfinder(read.replace("svTotal", "skTotal"))({}, pick)).toThrow("skTotal");
+  const xml = compile(rule(add(checks.will, abilityModifier("CHA"))));
+  expect(() => pathfinder(xml.replace('phase="PostAttr"', 'phase="PreAttr"'))({}, pick)).toThrow("#attrmod");
+  const levels = pathfinder(compile(rule(add(checks.attack, baseAttack), add(checks.will, skillRanks(records.stealth)))));
+  expect(levels({ ...heroBase, bab: 6 }, pick).totals.Attack).toBe(6);
+  expect(() => levels(heroBase, pick)).toThrow("#BAB");
+  expect(() => pathfinder(compile(trials))({}, { id: "pT20Train" })).toThrow("skStealth");
+  expect(() => pathfinder(xml)({}, { id: "absent" })).toThrow("absent");
+});
+
+test("a delayed write cannot retroactively change a collected defense", () => {
+  const xml = compile(rule(add(naturalArmorBonus, abilityModifier("CON"))));
+  const base = { scores: { aCON: 16 } };
+  expect(pathfinder(xml)(base, pick).totals.ac).toBe(13);
+  const late = xml.replace('priority="1000"', 'priority="6000"');
+  expect(pathfinder(late)(base, pick).totals.ac).toBe(10);
+});

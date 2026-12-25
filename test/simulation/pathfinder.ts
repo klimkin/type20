@@ -1,0 +1,176 @@
+import { parseXml, type Element } from "../../tools/xml";
+import { hero, required, type Fields, type Options, type PickState } from "./expressions";
+import { chronological, point, schedule } from "./schedule";
+
+// Base numbers exclude the modifiers calculated here. Skills supply their
+// governing score explicitly. Weapons supply their own baseline attack and damage.
+const attributes = ["aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA"] as const;
+type Attribute = typeof attributes[number];
+const saves = { svFort: "aCON", svRef: "aDEX", svWill: "aWIS" } as const;
+type Skill = { base: number; ability?: Attribute; knowledge?: boolean; ranks?: number };
+export type Character = {
+  scores?: Partial<Record<Attribute, number>>;
+  saves?: Partial<Record<keyof typeof saves, number>>;
+  skills?: Record<string, Skill>;
+  weapons?: Record<string, { attack: number; damage: number; tags?: string[] }>;
+  level?: number;
+  bab?: number;
+  initiative?: number;
+  speed?: number;
+};
+export type Entry = {
+  id: string;
+  fields?: Fields;
+  tags?: string[];
+  parent?: string;
+  chosen?: string;
+  menus?: string[];
+};
+
+// Combine overlapping sources by type, including bonuses inherited from a
+// group. A typed penalty has its own field and competes with other penalties.
+export function stacked(...sources: (Record<string, number> | undefined)[]) {
+  const best = new Map<string, number>();
+  for (const source of sources) {
+    if (!source) continue;
+    for (const [key, n] of Object.entries(source)) {
+      const select = key.startsWith("Pen") ? Math.min : Math.max;
+      best.set(key, select(best.get(key) ?? 0, n));
+    }
+  }
+  return [...best.values()].reduce((sum, n) => sum + n, 0);
+}
+
+function native(base: Character) {
+  const h = hero();
+  const skills = base.skills ?? {};
+  const weapons = base.weapons ?? {};
+  const scores: Record<string, number> = {};
+  const modifiers: Record<string, number> = {};
+  const totals: Record<string, number> = {};
+  const attacks: Record<string, { attack: number; damage: number }> = {};
+  const picks = new Map<string, PickState>();
+  const options: Options = { hero: h, scores, modifiers, notes: [] };
+  for (const key of [...attributes, ...Object.keys(saves), ...Object.keys(skills),
+    "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed"])
+    h.sheet[key] = 0;
+  for (const id of Object.keys(skills)) {
+    // A chosen pick and a fixed skill point at the same field.
+    const fields: Fields = {
+      id,
+      get Bonus() { return h.sheet[id]!; },
+      set Bonus(n: number) { h.sheet[id] = n; },
+      get skTotal() { return required(totals[id], id + " total"); },
+    };
+    picks.set(id, { fields, tags: [] });
+  }
+  for (const [id, weapon] of Object.entries(weapons)) {
+    const pick = { fields: { id, Bonus: 0 }, tags: [...weapon.tags ?? []] };
+    picks.set(id, pick);
+    h.weapons.push(pick);
+    attacks[id] = { attack: weapon.attack, damage: weapon.damage };
+  }
+  const supported = new Set([...Object.keys(h.sheet), ...picks.keys()]);
+  const additive = (id: string) => h.sheet[id]! + (h.penalties[id] ?? 0);
+  const delta = (id: string) => additive(id) + stacked(h.bonuses[id]);
+  function distribute(id: string, initial: number, ...groups: string[]) {
+    for (const group of groups) h.sheet[id]! += additive(group);
+    totals[id] = initial + additive(id) + stacked(h.bonuses[id], ...groups.map(group => h.bonuses[group]));
+  }
+  function inherit(key: "attack" | "damage", global: string) {
+    for (const { fields } of h.weapons) {
+      const id = String(fields.id);
+      attacks[id]![key] += Number(fields.Bonus) + additive(global) + stacked(h.bonuses[id], h.bonuses[global]);
+    }
+  }
+  let natural = 0;
+  function finish() {
+    for (const key of [...Object.keys(h.sheet), ...Object.keys(h.penalties), ...Object.keys(h.bonuses)])
+      if (!supported.has(key)) throw Error("Unsupported Pathfinder target: " + key);
+    for (const [key, attribute] of Object.entries(saves))
+      distribute(key, (base.saves?.[key as keyof typeof saves] ?? 0) + modifiers[attribute]!, "svAll");
+    for (const [key, skill] of Object.entries(skills)) {
+      const value = skill.base + (skill.ranks ?? 0) + (skill.ability ? modifiers[skill.ability]! : 0);
+      distribute(key, value, "AllSkills", ...skill.knowledge ? ["AllKnow"] : []);
+    }
+    const dex = modifiers.aDEX!;
+    const common = 10 + delta("ArmorClass");
+    totals.ac = common + dex + natural + delta("tACDodge");
+    totals.touch = common + dex + delta("tACDodge");
+    totals.flatFooted = common + Math.min(0, dex) + natural;
+    totals.speed = (base.speed ?? 30) + delta("Speed");
+    totals.Initiative = (base.initiative ?? 0) + dex + delta("Initiative");
+    totals.Attack = delta("Attack");
+    totals.Damage = delta("Damage");
+    options.checkTotal = (id, field) => {
+      const checks = field === "svTotal" ? saves : skills;
+      return Object.hasOwn(checks, id) ? totals[id] : undefined;
+    };
+  }
+  // These are observation boundaries, independent of the compiler's schedule.
+  // Do not expose finalized values to earlier scripts, even as zero.
+  const at = (phase: string, priority: number, run: () => void) => ({ ...point(phase, priority), run });
+  const events = [
+    at("PostLevel", 7500, () => {
+      if (base.level !== undefined) options.level = base.level;
+      if (base.bab !== undefined) options.bab = base.bab;
+    }),
+    at("Attributes", 100002, () => {
+      for (const id of attributes) {
+        scores[id] = (base.scores?.[id] ?? 10) + delta(id);
+        modifiers[id] = Math.floor((scores[id]! - 10) / 2);
+      }
+    }),
+    at("PostAttr", 5000, () => { natural = delta("mNatural"); }),
+    at("PostAttr", 11000, () => {
+      options.ranks = Object.fromEntries(Object.entries(skills).map(([id, skill]) => [id, skill.ranks ?? 0]));
+    }),
+    at("PostAttr", 15000, () => inherit("damage", "Damage")),
+    at("PostAttr", 21000, () => inherit("attack", "Attack")),
+    at("Render", -1, finish),
+  ];
+  return { h, options, scores, modifiers, totals, attacks, picks, events };
+}
+
+// Decode only the records under test. Reuse parsed scripts across trials,
+// never the mutable picks or the hero. Parents and children share one timeline.
+export function pathfinder(...documents: string[]) {
+  const records = new Map<string, Element>();
+  const programs = new Map<string, ReturnType<typeof schedule>>();
+  for (const xml of documents) for (const thing of parseXml(xml).all("thing")) {
+    const id = thing.attr("id");
+    if (records.has(id)) throw Error("Duplicate simulation record: " + id);
+    records.set(id, thing);
+  }
+  return (base: Character, ...entries: Entry[]) => {
+    const { h, options, scores, modifiers, totals, attacks, picks, events } = native(base);
+    const instances: Record<string, Fields> = {};
+    const pick = (id: string) => required(picks.get(id), "pick " + id);
+    for (const entry of entries) {
+      const { id } = entry;
+      const thing = required(records.get(id), "record " + id);
+      if (Object.hasOwn(instances, id)) throw Error("Duplicate simulation entry: " + id);
+      const name = thing.attr("name");
+      const fields: Fields = { id: thing.attributes.replaces ?? id, name, thingname: name,
+        pIsOn: 1, abilActive: 0, gIsEquip: 0 };
+      for (const field of thing.all("fieldval")) {
+        const value = field.attr("value");
+        fields[field.attr("field")] = /^-?\d+$/.test(value) ? Number(value) : value;
+      }
+      Object.assign(fields, entry.fields);
+      instances[id] = fields;
+      const tags = [...entry.tags ?? []];
+      if (thing.attr("compset") === "Gear" || thing.attr("compset") === "Wondrous")
+        h.equipment.push({ fields, tags });
+      const menus = Object.fromEntries((entry.menus ?? []).map((key, i) => ["usrChosen" + (i + 1), pick(key).fields]));
+      if (!programs.has(id)) programs.set(id, schedule([thing]));
+      for (const job of programs.get(id)!) events.push({ ...job, run: () => job.evaluate(fields, {
+        ...options, tags, menus,
+        ...(entry.chosen && { chosen: pick(entry.chosen) }),
+        ...(entry.parent && { parent: required(instances[entry.parent], entry.parent) }),
+      }) });
+    }
+    for (const event of events.sort(chronological)) event.run();
+    return { hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+  };
+}

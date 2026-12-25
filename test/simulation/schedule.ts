@@ -4,13 +4,18 @@ import { script } from "./script";
 // Keep the oracle independent of the compiler's stage table.
 const phases = ["First", "PreLevel", "PostLevel", "PreAttr", "Attributes", "PostAttr", "Final", "Render"];
 
-export function timing(event: Element) {
-  const name = event.attr("phase");
+export function point(name: string, priority: number) {
   const phase = phases.indexOf(name);
-  const priority = Number(event.attributes.priority ?? 0);
-  if (phase < 0 || !Number.isSafeInteger(priority) || event.all("before").length || event.all("after").length)
+  if (phase < 0 || !Number.isSafeInteger(priority))
     throw Error("Unsupported simulation schedule for " + name + "/" + priority);
   return { phase, priority, label: (name === "PreLevel" ? "Pre-levels" : name) + "/" + priority };
+}
+
+export function timing(event: Element) {
+  const name = event.attr("phase");
+  if (event.all("before").length || event.all("after").length)
+    throw Error("Unsupported simulation schedule for " + name + "/" + event.attributes.priority);
+  return point(name, Number(event.attributes.priority ?? 0));
 }
 
 type Time = ReturnType<typeof timing>;

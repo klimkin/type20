@@ -18,6 +18,11 @@ export function hero(): Hero {
 }
 export type Options = {
   modifiers?: Record<string, number>;
+  scores?: Record<string, number>;
+  checkTotal?: (id: string, field: string) => number | undefined;
+  level?: number;
+  bab?: number;
+  ranks?: Record<string, number>;
   parent?: Fields;
   children?: Record<string, Fields>;
   tags?: string[];
@@ -51,6 +56,7 @@ export function required<T>(value: T | undefined, name: string): T {
 }
 
 export function location(token: string): [Slot, string] {
+  if (token === "hero.child[ArmorClass].field[tACDodge].value") return [f => f.hero.sheet, "tACDodge"];
   const menu = /^field\[(usrChosen[12])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (menu) return [f => required(f.menus?.[menu[1]!], token), menu[2]!];
   const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
@@ -93,8 +99,18 @@ export function location(token: string): [Slot, string] {
 }
 
 function reference(token: string): Expression {
-  const modifier = /^#attrmod\[(a[A-Z]{3})\]$/.exec(token);
-  if (modifier) return f => required(f.modifiers?.[modifier[1]!], token);
+  const score = /^#(attrvalue|attrmod|attrbonus1)\[(a[A-Z]{3})\]$/.exec(token);
+  if (score) return f => {
+    const values = score[1] === "attrvalue" ? f.scores : f.modifiers;
+    const value = required(values?.[score[2]!], token);
+    return score[1] === "attrbonus1" ? Math.max(1, value) : value;
+  };
+  if (token === "#totallevelcount[]") return f => required(f.level, token);
+  if (token === "#BAB[]") return f => required(f.bab, token);
+  const ranks = /^#skillranks\[(\w+)\]$/.exec(token);
+  if (ranks) return f => required(f.ranks?.[ranks[1]!], token);
+  const total = /^hero\.child\[(\w+)\]\.field\[(skTotal|svTotal)\]\.value$/.exec(token);
+  if (total) return f => required(f.checkTotal?.(total[1]!, total[2]!), token);
   if (token === "isroot") return f => Number(f.parent !== undefined && f.parent !== f.self);
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;
@@ -157,7 +173,7 @@ function call(name: string, args: Expression[]): Expression {
 }
 
 export function expression(source: string): Expression {
-  const tokens = source.match(/"[^"]*"|[\w#@.]+(?:\[[\w.]+\][\w.]*)*|<>|<=|>=|\S/g) ?? [];
+  const tokens = source.match(/"[^"]*"|[\w#@.]+(?:\[[\w.]*\][\w.]*)*|<>|<=|>=|\S/g) ?? [];
   let i = 0;
   function close() {
     if (tokens[i++] !== ")") throw Error("Expected ')' in " + source);

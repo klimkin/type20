@@ -1,8 +1,15 @@
 # Checking skill and save reads in Hero Lab
 
-Use a disposable Pathfinder hero with Stealth and Will at +0. Add four
-separate adjustments in order. Read the additive fields and the character
-sheet totals in the first adjustment's title during rendering.
+Run `bun test ./verify/sheet.test.ts` to replay these observations offline.
+For a live comparison, build the [four adjustments](../diagnostics/bonus-totals.ts)
+with `bun src/cli.ts diagnostics/bonus-totals.ts`. Load
+`output/Type20-Bonus-Totals.user` temporarily in Hero Lab Pathfinder.
+
+Use a disposable hero with Stealth and Will at +0. Enable **Type20 totals**,
+**Type20 group bonuses**, **Type20 competence** and **Type20 morale** in
+order. Leave the morale counter at −2. At each step compare the first
+adjustment's title (field/total) with the sheet and the row below. Close
+without saving, remove the temporary data file and reload Pathfinder.
 
 | Enabled through | Stealth field | Stealth total | Will field | Will total |
 | --- | ---: | ---: | ---: | ---: |
