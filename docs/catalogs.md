@@ -6,9 +6,15 @@ bun run build:catalogs
 
 | Generated file | Contents |
 | --- | --- |
+| `output/Type20-Bellwater.user` | Kell, Rusk, the Bellskate subtype and five NPC races |
 | `output/Type20-Gear.user` | Ghost cape, a Strength belt, furs and a cold weather outfit |
 
 ## Install or upgrade
+
+**Existing portfolios** may refer to the eight records in the retired setting
+example or an older combined catalog. Bellwater uses new IDs. Back up those
+portfolios and their data files before upgrading. Keep the original files
+with portfolios that still depend on them.
 
 ## Write a description
 
@@ -35,6 +41,9 @@ const trailSigns = feat({
 space. Leave a blank line between paragraphs. End a line with a backslash
 to force a single line break. Use `**bold**` and `*italics*` for emphasis.
 Plain strings pass through unchanged.
+
+The [Bellwater deities](../examples/bellwater/deities.ts) use a paragraph
+for each legend and a bold heading for the ritual at each shrine.
 
 ## Equipment and daily uses
 
@@ -224,6 +233,23 @@ export default catalog({
 
 Ability notes leave the scores unchanged. Apply the modifier when rolling
 the indicated ability check. Repeated targets produce one effect per check.
+
+### Bellwater
+
+The [deities](../examples/bellwater/deities.ts) share a source but have
+different domains, alignments and favored weapons. Enable **Bellwater** in
+Hero Lab to use the catalog.
+
+The [bellskates](../examples/bellwater/bellskates.ts) share a subtype that
+grants flight, natural attacks and spells. The `skate` helper builds each
+NPC with `monster` and rounds its average d10 hit points down at build time.
+The subtype’s `perHitDie` block scales abilities in Hero Lab.
+
+The Keel, Hush and Squall variants share the `deepwater` options. They improve
+damage reduction, add ranks in Fly and reduce the number of bonus languages
+by one with `bonusLanguageCountAdjustment: -1`.
+
+The builders cover the patterns exercised here. A deity accepts the verified LE and CE aliases or an explicit native alignment tag ID. A creature size accepts `"medium"` or a native size tag such as `{ id: "Medium0" }`. Type20 checks the format of references used in scripts. Hero Lab resolves records from installed data.
 
 ### Custom magic items
 

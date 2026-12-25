@@ -1,0 +1,81 @@
+import { creatureSubtype, innate, monster, prose, records, type Monster } from "type20/pf1";
+
+const sources = [{ source: "T20Bell" }];
+const subtype = "stT20Skate";
+const signal = (id: string) => innate.atWill(id, subtype);
+
+const bellskate = creatureSubtype({
+  id: subtype, name: "Bellskate", sources, requiresType: "tpOutsider", societyLegal: false,
+  summary: "A flying ray that navigates by the sound of harbor bells.",
+  description: prose`
+    In Bellwater the tide rises twice. First the river climbs the quay steps. Then a second
+    current sweeps over the rooftops, carrying broad, translucent rays from a distant sea.
+    Each ray has a hollow bronze spine that rings in sympathy with a single bell on shore.
+
+    **Finding a pilot**\
+    Ring the bell once and wait for an answer. Two notes mean the ray will guide a boat.
+    Three mean someone has already paid it to lead the boat astray.
+  `,
+  classSkills: ["skFly", "skSwim", "skPercep", "skBluff"],
+  grants: [
+    innate.flight(60, "good"), innate.ability(records.lowLight), innate.ability("lAuran"),
+    innate.rated("xDamRdIron", 2), innate.regeneration("acid", 1), innate.ability("xSplRs"),
+    innate.summon("raSummon", 2, 1, "One ferry bellskate at high tide (40%)"),
+    innate.attack({ kind: "wings", count: 2, damage: "1d3", role: "secondary" }),
+    innate.attack({ kind: "sting", damage: "1d4", role: "primary", twoHanded: true }),
+    signal("spLight0"), signal("spMajoIma3"), signal("spAlteSel2"),
+    signal("spCharPer1"), signal("spCommand1"), signal("spSuggest3"), signal("spScare2"),
+    signal("spSeeInv2"), innate.atWill("spSeeAlig1", subtype, true),
+  ],
+  perHitDie: {
+    armor: true, spellcasting: true, spellSource: subtype, ability: "xRegen",
+    innateSkills: ["skSwim", records.perception.id], resistanceBase: 6,
+  },
+});
+
+const deepwater = { improve: { xDamRdIron: 3 }, ranksPerHitDie: ["skFly"], bonusLanguageCountAdjustment: -1 };
+type Skate = Pick<Monster, "id" | "name" | "hitDice" | "challenge" | "modifiers" | "grants" | "description">
+  & Partial<typeof deepwater>;
+
+function skate({ name, hitDice, grants, ...traits }: Skate) {
+  return monster({
+    ...traits, name: `Bellskate, ${name}`, pickName: `${name} bellskate`, sources,
+    size: "medium", type: "tpOutsider", role: "Spell", alignment: "N",
+    environment: "Tidal rivers and harbors", organization: "Solitary or choir (3–6)", treasure: "None",
+    hitDice, hp: Math.floor(hitDice * 5.5), casterLevel: hitDice,
+    grants: [innate.ability(subtype), ...grants],
+  });
+}
+
+export const bellskates = [
+  bellskate,
+  skate({
+    id: "rT20Ferry", name: "Ferry", hitDice: 3, challenge: 3, modifiers: { DEX: 6, WIS: 4 },
+    grants: [innate.energyDamage("sting", "cold", "1d4")],
+    description: "Frost traces a safe channel on the water beneath this ray. The marks melt as the boat passes.",
+  }),
+  skate({
+    id: "rT20Buoy", name: "Buoy", hitDice: 4, challenge: 4, modifiers: { CON: 6, CHA: 4 },
+    grants: [innate.energyDamage("sting", "fire", "1d6")],
+    description: "A buoy bellskate basks on a chimney all day. At dusk its glowing tail marks a submerged wreck.",
+  }),
+  skate({
+    id: "rT20Keel", name: "Keel", ...deepwater, hitDice: 5, challenge: 6, modifiers: { STR: 6, CON: 4 },
+    grants: [innate.energyDamage("sting", "acid", "1d8")],
+    description: "Shipwrights hire these rays to strip barnacles. An unpaid ray strips the copper sheathing too.",
+  }),
+  skate({
+    id: "rT20Hush", name: "Hush", ...deepwater, hitDice: 8, challenge: 8, modifiers: { DEX: 8, INT: 6 },
+    grants: [innate.poison("raPoiSTR", "sting", 2, 4)],
+    description: prose`
+      **At low tide**\
+      A hush bellskate slips into the belfry and wraps its wings around the clapper.
+      Its venom leaves the bell keeper too weak to pull the rope.
+    `,
+  }),
+  skate({
+    id: "rT20Squall", name: "Squall", ...deepwater, hitDice: 9, challenge: 10, modifiers: { STR: 4, WIS: 8, CHA: 6 },
+    grants: [innate.energyDamage("sting", "electricity", "3d6"), innate.ability("raAOoEImEl")],
+    description: "Lightning catches in its spines. A single dive through the bell tower can sound every alarm in town.",
+  }),
+];

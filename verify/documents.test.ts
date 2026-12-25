@@ -14,7 +14,7 @@ import { rally, styles } from "../test/fixtures/documents";
 import examples from "../examples/adjustments";
 import flanking from "../examples/flanking";
 
-
+import bellwater from "../examples/bellwater";
 
 
 const dir = verificationWorkspace();

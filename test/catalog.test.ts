@@ -8,7 +8,7 @@ import {
   abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 
-
+import bellwater from "../examples/bellwater";
 
 import { script } from "./simulation/script";
 import { hero } from "./simulation/expressions";
@@ -17,6 +17,20 @@ import { parseXml } from "../tools/xml";
 const fixture = { id: "demo", name: "Demo" };
 const generate = (...records: Parameters<typeof catalog>[0]["records"]) =>
   compile(catalog({ name: "Fixture", records }));
+
+test("Bellwater deities keep distinct alignments, favored weapons and domains", () => {
+  const document = parseXml(compile(bellwater));
+  for (const [id, alignment, weapon, domains] of [
+    ["deiT20Kell", "LawEvil", "wLongspear", ["cdLaw", "cdGreed", "cdTyranny"]],
+    ["deiT20Rusk", "ChaotEvil", "wDagger", ["cdChaos", "cdDestruct", "cdTrickery"]],
+  ] as const) {
+    const deity = document.one("thing", { id, compset: "Deity" });
+    expect(deity.one("tag", { group: "AlignTemp" }).attr("tag")).toBe(alignment);
+    expect(deity.one("tag", { group: "WepProf" }).attr("tag")).toBe(weapon);
+    const allowed = deity.all("tag").filter(t => t.attr("group") === "AllowDom");
+    expect(allowed.map(t => t.attr("tag"))).toEqual([...domains]);
+  }
+});
 
 test("a different skill item controls its slot policy, price, limits and linked editor", () => {
   const spec = {
@@ -114,6 +128,47 @@ test("defense tiers, stance progression and check modifiers use the supplied val
   expect(() => scaling({ base: 1, everyLevels: 0 })).toThrow("Invalid level interval");
   expect(xml).toContain("#applypenalty[PenMorale, hero.child[svAll], penalty]");
   expect(xml).not.toContain("tConcCheck");
+});
+
+test("bellskates share spell scaling but each sting has its own damage or poison", () => {
+  const document = parseXml(compile(bellwater));
+  const subtype = document.one("thing", { id: "stT20Skate" });
+  const scaling = subtype.one("eval", { phase: "First" }).text;
+  expect(scaling).toContain("eachpick.field[sCL].value = val");
+  expect(scaling).toContain("#applyvalue[xRegen, val]");
+  expect(subtype.one("bootstrap", { thing: "spSeeAlig1" }).one("autotag", { group: "SpecType" }).attr("tag")).toBe("Sense");
+  for (const [id, energy, dice] of [
+    ["rT20Ferry", "Cold", "1d4"], ["rT20Buoy", "Fire", "1d6"],
+    ["rT20Keel", "Acid", "1d8"], ["rT20Squall", "Elec", "3d6"],
+  ] as const) {
+    const damage = document.one("thing", { id }).one("bootstrap", { thing: "raEnerDam" });
+    expect(damage.one("autotag", { group: "Target" }).attr("tag")).toBe("wSting");
+    expect(damage.one("autotag", { group: "BloodEner" }).attr("tag")).toBe(energy);
+    expect(damage.one("autotag", { group: "wMain" }).attr("tag")).toBe(dice);
+  }
+  const poison = document.one("thing", { id: "rT20Hush" }).one("bootstrap", { thing: "raPoiSTR" });
+  expect(poison.one("autotag", { group: "Target" }).attr("tag")).toBe("wSting");
+  expect(poison.one("assignval", { field: "abDuration" }).attr("value")).toBe("4");
+});
+
+test("bellskate hit points round down and only deepwater variants improve damage reduction and Fly", () => {
+  const document = parseXml(compile(bellwater));
+  for (const [id, dice, hp, deep] of [
+    ["rT20Ferry", 3, 16, false], ["rT20Buoy", 4, 22, false], ["rT20Keel", 5, 27, true],
+    ["rT20Hush", 8, 44, true], ["rT20Squall", 9, 49, true],
+  ] as const) {
+    const race = document.one("thing", { id, compset: "Race" });
+    const value = (field: string) => Number(race.one("fieldval", { field }).attr("value"));
+    expect(value("rHitDice")).toBe(dice);
+    expect(value("rSpCastLev")).toBe(dice);
+    expect(value("rHPStart")).toBe(hp);
+    if (deep) {
+      const effect = race.one("eval", { phase: "First" }).text;
+      expect(effect).toContain("hero.child[xDamRdIron].field[abImprove].value = 3");
+      expect(effect).toContain("#skillinnate[skFly] += field[rHitDice].value");
+      expect(value("rLangBonus")).toBe(-1);
+    } else expect(race.all("eval")).toHaveLength(0);
+  }
 });
 
 test("a spell attack can target one maneuver and check off-hand occupancy independently", () => {

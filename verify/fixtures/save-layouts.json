@@ -14,6 +14,16 @@
     "pT20Volley/menu 1": "YourWep native",
     "pT20Night": "InPlay"
   },
+  "examples/bellwater/index.ts": {
+    "deiT20Kell": "Deity",
+    "deiT20Rusk": "Deity",
+    "stT20Skate": "Subtype",
+    "rT20Ferry": "Race",
+    "rT20Buoy": "Race",
+    "rT20Keel": "Race",
+    "rT20Hush": "Race",
+    "rT20Squall": "Race"
+  },
   "examples/feat-menus.ts": {
     "fT20WTrain": "Feat",
     "fT20WTrain/menu 1": "Hero component.BaseWep",
