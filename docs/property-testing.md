@@ -8,6 +8,16 @@ Use `bun test` while editing a rule. Run `bun run verify` to exercise compiled r
 | `bun run verify` | Offline CLI builds, XML round trips, simulation and properties |
 | `bun run test:all` | Static checks, unit tests and offline verification |
 
+## Execution order
+
+The [simulation scheduler](../test/simulation/schedule.ts) interleaves
+supported parent and activation evaluations by Hero Lab phase and
+priority. Unknown phases and explicit before/after constraints fail
+simulation. The [resolution properties](../verify/resolution.test.ts)
+shuffle declarations and check the resulting field and note against
+an independent calculation. They also check rejection in either order
+for an ambiguous pair. Verify changes to native timing in Hero Lab.
+
 ## Reproduce a failure
 
 The [property runner](../verify/property.ts) uses fast-check with seed `20261223` and 1,000 cases per property. A failure includes the seed, shrink path and counterexample. Run just the failing test with the reported values. This PowerShell example replays a case from a temporary defect in Keen.

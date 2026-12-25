@@ -1,8 +1,8 @@
 # Type20 effect semantics
 
-**Status — Planned.** This is the target behavior for ordinary effects
-within one record. See [Authoring adjustments](adjustments.md#calculate-bonuses-from-other-values)
-for today's ordering rules. The examples below include proposed APIs.
+These rules govern ordinary effects within one authored record.
+See [Authoring adjustments](adjustments.md#calculate-bonuses-from-other-values)
+for the available targets and [the DSL guide](dsl.md) for examples.
 
 ## What counts as one record
 
@@ -122,7 +122,7 @@ Here `makePiercing` removes the slashing tag. Retesting `slashing` before
   even when its values become available at different stages. Competing
   assignments such as two calls to `title` require an explicit sequence.
 
-## Situational effects
+## Situational effects (planned)
 
 Use plain functions. `when` applies an effect automatically when its
 predicate holds. `against` accepts only an `add` and displays a note.

@@ -12,6 +12,11 @@ bun run build:catalogs
 
 ## Equipment and daily uses
 
+Inspect a catalog with `bun src/cli.ts explain examples/gear.ts`.
+The same [effect semantics](semantics.md) apply to ordinary effects on
+items and feats. A calculated daily count participates in dependency
+checks even when the item's effects are toggled off.
+
 Build [Gear](../examples/gear.ts) alone with `bun src/cli.ts examples/gear.ts`.
 It replaces two stock clothing records. Loading it alongside `HR fix (furs).user`
 would install competing replacements. The cape has its own ID, so loading

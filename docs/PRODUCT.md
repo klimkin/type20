@@ -23,7 +23,7 @@ a roll. Type20 lets authors declare the rule once and test its effects.
    and optional [catalogs](catalogs.md). Leave character management, dice
    rolling and the game database to Hero Lab.
 4. Make independent effects safe to rearrange. Authors specify order only
-   when it changes the game mechanic. The [planned semantics](semantics.md)
+   when it changes the game mechanic. The [effect semantics](semantics.md)
    define which combinations the compiler can resolve safely.
 
 ## How to judge a change

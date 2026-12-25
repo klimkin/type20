@@ -84,7 +84,8 @@ The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
 Some PF1 helpers return several effects. Spread them into the enclosing list.
 For example, `effects: [...ignoreArmorSpeed(shield), add(shield, enhancement(amount))]`.
 The compiler chooses timings for each property and keeps the surrounding conditions
-in every affected evaluation. Effects at the same step retain their declaration order.
+in every affected evaluation. Use [explicit sequences](semantics.md#explicit-order)
+when a mechanic depends on the result of another effect.
 
 ## Installed definitions
 
@@ -279,7 +280,10 @@ Natural armor can use an ability modifier because Hero Lab finishes ability
 scores before it collects armor. Skill ranks become available too late for
 natural armor, so Type20 rejects that combination.
 
-Use `sequenceOf` when one effect must see another effect's result.
+When an effect reads a value or tag another effect changes, the compiler
+checks the parent, its selected profile and its Type20-defined activations
+together. An ambiguous read fails the build. Use `sequenceOf` inside one
+effect list when one effect must see another effect's result.
 For example, `sequenceOf(add(stealth, 1), add(checks.will, stealth))` uses
 the increased Stealth bonus. Reversing the steps uses the earlier bonus.
 
@@ -295,7 +299,8 @@ Descriptions appended to one destination retain their written order.
 
 `capAt` and `floorAt` bound only the field you pass in. For example,
 `capAt(skillBonus(skill), 5)` caps the additive bonus after additions unless
-you order those operations explicitly. Hero Lab stores typed bonuses such as morale separately. They can still
+you order those operations explicitly. Hero Lab stores typed bonuses such
+as morale separately. They can still
 raise the final check above 5.
 
 These checks apply to DSL actions. Authors of explicit `program.on` blocks

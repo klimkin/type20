@@ -9,7 +9,7 @@ language of the game.
 - Use one vocabulary for targets and bonuses across rules, feats and gear.
   Prefer expressions such as `add(abilityScore("STR"), enhancement(2))`.
 - Use plain functions for ordinary effects. Keep independent declarations
-  easy to rearrange. The [planned ordering model](semantics.md) reserves
+  easy to rearrange. The [ordering model](semantics.md) reserves
   `sequenceOf` for mechanics that require a particular order.
 - Name the rule and describe both conflicting effects in game terms.
   Explain why they conflict and offer a correction the author can apply.

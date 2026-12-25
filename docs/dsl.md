@@ -1,11 +1,121 @@
 # How the Type20 DSL works
 
-For runtime selections, effects on objects, In-Play abilities and form catalogs, see
-[Authoring adjustments](adjustments.md). For expressions, effects, form bindings and procedures shared by
-different record types, see [Catalog programs](catalogs.md#catalog-programs).
-This guide follows the draw and pool model used by Harrowing.
+Type20 is a declarative language embedded in TypeScript. Write a Pathfinder
+1e rule in game terms. Type20 turns it into Hero Lab Classic scripts and
+controls in a `.user` file and, when needed, a companion `.aug` file.
 
-In [Harrowing](../rules/harrowing.ts), how many times does this callback run?
+## Start with one effect
+
+```ts
+import { abilityModifier, abilityScore, add, adjustment, checks, enhancement } from "type20/pf1";
+
+export default adjustment({
+  id: "pT20Focus",
+  name: "Battle focus",
+  effects: [
+    add(checks.attack, abilityModifier("CHA")),
+    add(abilityScore("CHA"), enhancement(2)),
+  ],
+});
+```
+
+The first effect adds the Charisma modifier to attack. The second gives
+Charisma a +2 enhancement bonus. In either order, the compiler schedules
+the enhancement before Hero Lab calculates ability scores. The attack
+bonus waits until Hero Lab knows the resulting modifier.
+
+**At build time**, TypeScript constructs descriptions. Functions such as
+`abilityModifier` return expressions. Use `plus`, `minimum` and `floorDivide`
+to combine them. Ordinary TypeScript arithmetic and `if` operate on values
+already known while building the rule.
+
+**At play time**, Hero Lab evaluates those expressions using the hero's
+current scores, equipment, selections and switches. A Charisma modifier
+can change each time the character sheet updates.
+
+## Choose a builder
+
+| What you want to build | Start with |
+| --- | --- |
+| A switch, selection or counter that affects the sheet | [`adjustment`](adjustments.md) |
+| An adjustment with its own In-Play controls | [`activation` and `resource`](adjustments.md#grant-an-ability-or-a-resource) |
+| A feat, ability, item or gear record | [`catalog` and record builders](catalogs.md) |
+| A weapon or armor property | [`weaponProperty` or `armorProperty`](adjustments.md#write-a-weapon-or-armor-property) |
+| A persistent draw with spendable effects | [`spellAdjustment` and `effectPools`](#stateful-rules) |
+| A form selected from installed creatures | [Beast Shape](beast-shape.md) |
+
+Record builders share `effects`, `requirements`, `uses`, `grants` and
+`toggle` where applicable. Declare the equipment bonus once. The builder
+supplies the equipped check. See [Gear](../examples/gear.ts) for examples.
+
+## Select targets and conditions
+
+A target names what changes. A predicate describes when it changes.
+A selection lets the player choose a target. A collection applies the
+same declaration to each eligible pick.
+
+```ts
+import { add, adjustment, choose, counter, forEach, hero, melee, weaponBonus, when, above, where } from "type20/pf1";
+
+const weapon = choose(hero.weapons);
+const amount = counter({ min: 0, max: 5 });
+export default adjustment({
+  id: "pT20Train",
+  name: "Weapon training",
+  inputs: [weapon, amount],
+  effects: [
+    when(above(amount, 0), add(weaponBonus(weapon), amount)),
+    forEach(where(hero.weapons, melee), w => [add(weaponBonus(w), 1)]),
+  ],
+});
+```
+
+A selected melee weapon receives both additions. TypeScript calls the
+`forEach` callback once to describe the operation. Hero Lab iterates
+over the actual weapons. Reuse the same `weapon` and `amount` objects
+when referring to the declared controls.
+
+## Resolve bonuses and dependencies
+
+- `add(checks.will, 2)` increases an additive field. A typed contribution
+  such as `morale(2)` uses Hero Lab's corresponding stacking behavior.
+  Some totals need [specialized handling](catalogs.md#confer-a-bonus-or-penalty-on-checks).
+- `minimum(amount, 5)` limits one amount. `capAt(stealth, 5)` limits the
+  additive Stealth bonus field after additions. Typed bonuses can still
+  raise the final check. Ability scores only support additive changes.
+- Independent mechanical declarations can appear in any order. When Will
+  reads a field that the same rule changes, choose which value Will sees.
+
+```ts
+const stealth = skillBonus(pickOf(records.stealth));
+sequenceOf(add(stealth, 1), add(checks.will, stealth))
+```
+
+Here Will uses the increased bonus. Reverse the two steps for the earlier
+value. Without the sequence the build reports both conflicting effects.
+The same check covers tags, conditions, filters and an adjustment's
+activations. Hero Lab may still make an explicit order impossible.
+
+Notes read final available field values. Text appended to one destination
+keeps its presentation order. See [Effect semantics](semantics.md) for
+sequence boundaries, stable conditions, limits and record scope.
+
+## Inspect a rule
+
+```sh
+bun src/cli.ts explain examples/gear.ts
+bun src/cli.ts explain examples/shared-abilities.ts
+```
+
+The report lists contributions, dependencies and the stages chosen by
+the compiler. Use it to find a conflicting read or a missed deadline.
+It cannot predict a character's final totals or inspect opaque procedures.
+Run [verification](property-testing.md) to check observable behavior.
+
+## Stateful rules
+
+Some rules create choices that must survive a save and reload. In
+[Harrowing](../rules/harrowing.ts), how often does this callback run?
 
 ```ts
 draw(deck, 9, { replacement: false }).map(({ target, alignment }) => ({
@@ -14,27 +124,11 @@ draw(deck, 9, { replacement: false }).map(({ target, alignment }) => ({
 }))
 ```
 
-**54 times at build time.** TypeScript describes the effect of every possible card.
-Later, when a player adds Harrowing to a hero, Hero Lab draws nine distinct cards
-and uses the effects for that hero's alignment.
+**54 times at build time.** Each of six suits pairs with nine alignments.
+Hero Lab later draws nine distinct cards for one reading and applies the
+outcomes for the hero's alignment.
 
-Type20 is a declarative domain-specific language (DSL) embedded in TypeScript.
-You use ordinary TypeScript to construct a description of a game rule. The
-compiler turns that description into scripts and controls that Hero Lab runs.
-
-```text
-Build time    TypeScript rule → rule definition → Type20 compiler
-                                                      │
-                                          .user and optional .aug
-                                                      ↓
-Hero Lab      Hero's alignment + player choices → reading → sheet effects
-```
-
-When writing a rule, ask **who knows the answer, and when?** The six suits and
-nine alignments are known at build time. The hero's alignment, the cards drawn
-and the bonuses already spent belong to a particular reading in Hero Lab.
-
-## Start with one effect
+### Targets, modifiers and lifetimes
 
 A row pairs a **target** with an **effect**. This row gives one use of a +2
 luck bonus on a Reflex save.
@@ -202,6 +296,14 @@ must stay stable while sampling. If the collection is too small, the default
 stops the evaluation before recording a partial result. Use `program.sampleNative`
 for a custom callback and an optional `insufficient` action list.
 
+## Advanced programs
+
+Use the ordinary effects API for game rules. The lower-level `program`
+API is for implementing reusable library behavior and custom controls.
+Explicit `program.on` blocks and `call(procedure, step)` choose their own
+timing. The compiler cannot infer their reads and writes. See
+[Catalog programs](catalogs.md#catalog-programs).
+
 ### Share an evaluation
 
 An adjustment can combine declarative actions with `programs`. Both share
@@ -266,7 +368,8 @@ The [Hero Lab entry point](../src/herolab.ts) routes definitions to the
 | Change the draw size or the outcomes of Harrowing | [Spell rule](../rules/harrowing.ts) |
 | Define a Pathfinder check, bonus type or alignment relationship | [Pathfinder checks](../src/pf1/checks.ts) and [alignment selectors](../src/pf1/alignment.ts) |
 | Express a new kind of selection, lifetime or batch shared by rules | [Core DSL](../src/dsl.ts) |
-| Validate combinations and prepare the possible outcomes | [Rule plan](../src/patterns/plan.ts) |
+| Check ordinary effect conflicts and scheduling | [Analysis](../src/pf1/analysis.ts) and [resolution](../src/pf1/resolution.ts) |
+| Validate tracker combinations and prepare the possible outcomes | [Rule plan](../src/patterns/plan.ts) |
 | Generate Hero Lab scripts, storage or controls | [Programs](../src/compiler/program.ts), [tracker storage](../src/patterns/tracker-store.ts) and [editor](../src/patterns/pool-form.ts) |
 
 Before adding a primitive, try expressing the mechanic with the existing
