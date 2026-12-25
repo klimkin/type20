@@ -10,6 +10,9 @@ export function poolPlan(plan: Plan) {
   }
   const { cost = 1,spendOn = "deactivate",concurrency = "exclusive",disabled = "pause",canActivate } = plan.tracking?.policy ?? {};
   if (!Number.isSafeInteger(cost) || cost < 1 || cost > n) throw Error("Invalid activation cost");
+  if (spendOn !== "activate" && spendOn !== "deactivate") throw Error("Unknown spending policy: " + spendOn);
+  if (concurrency !== "exclusive" && concurrency !== "independent") throw Error("Unknown concurrency policy: " + concurrency);
+  if (disabled !== "pause" && disabled !== "release") throw Error("Unknown disabled policy: " + disabled);
   const policy = { cost,prepaid: spendOn === "activate",exclusive: concurrency === "exclusive",pause: disabled === "pause",canActivate };
   const instructions = cost === 1 && !policy.prepaid ? "Activate for one roll. Uncheck to spend one use." :
     (policy.prepaid ? "Check" : "Uncheck")+" to spend "+cost+(cost === 1 ? " use." : " uses.");

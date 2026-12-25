@@ -4,6 +4,7 @@ import {
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
 import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
+import { lookup } from "./validation";
 import { components } from "./components";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
@@ -37,7 +38,7 @@ const fighterGroups = {
   polearms: "PoleArms", spears: "Spears", thrown: "Thrown",
 };
 export const fighterGroup = (id: keyof typeof fighterGroups): Filter<"weapon"> =>
-  ({ type: "weapon", group: "wFtrGroup", tag: fighterGroups[id] });
+  ({ type: "weapon", group: "wFtrGroup", tag: lookup(fighterGroups, id, "fighter group") });
 // Every weapon that matches all filters, including weapons from other data files.
 export const weaponProficiency = (...filters: [Filter<"weapon">, ...Filter<"weapon">[]]): Action =>
   ({ kind: "proficiency", weapons: where(components.weapons, ...filters) });
@@ -150,6 +151,7 @@ export function damageType(target: Weapon, type: DamageType, mode: "add" | "repl
   const tag = damageTag(type);
   const group = "wType";
   if (mode === "add") return [{ kind: "mark", target, group, tag, step: "extendType" }];
+  if (mode !== "replace") throw Error("Expected damage type mode add or replace");
   return [sequenceOf(
     { kind: "unmark", target, group, tag: "?", step: "replaceType" },
     { kind: "mark", target, group, tag, step: "replaceType" },

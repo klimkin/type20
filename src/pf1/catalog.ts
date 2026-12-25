@@ -19,7 +19,7 @@ function equippedEffects(effects: readonly EquippedEffect[]) {
   for (const effect of effects) {
     if ("channel" in effect) {
       late.push(forEachPick("Ability",[increase(numberField("abValue2",each),effect.extraDice)],
-        tagged("Helper",effect.channel === "positive" ? "ChannelPos" : "ChannelNeg")));
+        tagged("Helper",lookup({ positive: "ChannelPos", negative: "ChannelNeg" }, effect.channel, "channel"))));
     } else early.push(effect);
   }
   return [

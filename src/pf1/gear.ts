@@ -27,6 +27,7 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
 }
 
 export function gear(spec: Gear): CatalogRecord {
+  if ("protection" in spec) throw Error(spec.name + " — Retired protection option. Use against in effects or combinedNote.");
   const { combinedNote, supplements, uses, replaces } = spec;
   if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + spec.name);
   const compiled = equipmentEffects(spec);

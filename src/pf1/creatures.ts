@@ -20,7 +20,9 @@ export const innate = {
   summon: (ref: Link, level: number, daily: number, options: string) =>
     link(ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
   flight: (feet: number, maneuver: Maneuver) =>
-    link("xFly", [tag("Value", feet), tag("Maneuver", maneuver[0]!.toUpperCase() + maneuver.slice(1))]),
+    link("xFly", [tag("Value", feet), tag("Maneuver", lookup({
+        clumsy: "Clumsy", poor: "Poor", average: "Average", good: "Good", perfect: "Perfect",
+      }, maneuver, "flight maneuverability"))]),
   atWill(spell: RecordRef<"spell">, subtype: string, options: { sense?: boolean } = {}) {
     if (!options || typeof options !== "object" || (options.sense !== undefined && typeof options.sense !== "boolean"))
       throw Error("Expected atWill options such as { sense: true }");

@@ -131,3 +131,33 @@ test("prepaid wards charge once and expire after the last activation", () =>
   checkWards(file("Type20-wards"), file("Type20-expire")));
 test("base-36 reserves survive reload", () => checkReserve(file("Type20-reserve")));
 test("native draws skip undersized catalogs and sample without replacement", () => checkNativeDraw(file("Type20-wild.user")));
+
+test("direct builds refuse retired options and ambiguous fallbacks without replacing output", async () => {
+  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
+  const source = file("invalid.ts");
+  const out = file("Type20-invalid.user");
+  await Bun.write(out, "previous build");
+  for (const [expression, error] of [
+    ['gear({...base, protection: { save: checks.will }})', "Retired protection"],
+    ['wondrousItem({...base, slot: "neck", inputs: [choose(hero.skills)]})', "support inputs"],
+    ['wondrousItem({...base, slot: "neck", equipped: [{channel:"Positive",extraDice:1}]})', "Unknown channel"],
+    ['adjustment({...base, inputs:[w], effects:damageType(w,"piercing","Add")})', "mode add or replace"],
+    ['adjustment({...base, inputs:[w], effects:damageType(w,"piercing")})', "mode add or replace"],
+    ['animalTrick({...base, dc:12, requiresFeat:domains.law})', "feat reference"],
+    ['tracker({concurrency:"exclusvie"})', "Unknown concurrency"],
+    ['tracker({disabled:"Pause"})', "Unknown disabled"],
+    ['tracker({spendOn:"start"})', "Unknown spending"],
+  ] as const) {
+    await Bun.write(source, `import {gear, checks, adjustment, wondrousItem, damageType, choose, hero,
+      domains, animalTrick, spellAdjustment, effectPools, luck, catalog} from ${JSON.stringify(pf1)};
+      const base = { id:"pTest", name:"Test", cost:1, weight:1 }, w = choose(hero.weapons);
+      const tracker = policy => spellAdjustment({ id:base.id, source:{name:base.name}, endWhen:"manual",
+        layout:effectPools("Tst",{policy}), onAdd:[{target:checks.will,effect:luck(1).consumable()}] });
+      const rule = ${expression};
+      export default rule.identity ? catalog({name:"Test", records:[rule]}) : rule;`);
+    const result = await $`bun ${resolve("src/cli.ts")} ${source} ${out}`.cwd(dir).quiet().nothrow();
+    expect(result.exitCode, expression).not.toBe(0);
+    expect(result.stderr.toString(), expression).toContain(error);
+    expect(await Bun.file(out).text()).toBe("previous build");
+  }
+}, 15000);
