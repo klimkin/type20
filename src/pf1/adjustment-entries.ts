@@ -31,6 +31,10 @@ function query(from: Collection) {
   return (from.filters ?? []).map(filter => (filter.exclude ? "!" : "") + tagName(filter)).join(" & ");
 }
 
+export function pickCriteria(from: Collection) {
+  return ["component." + identifier(from.component), query(from)].filter(Boolean).join(" & ");
+}
+
 function definitionFilter(input: DefinitionChoice) {
   return x.matchAll(x.tagged("component",identifier(input.component)),...definitionCriteria(input));
 }
@@ -87,7 +91,7 @@ export class Context {
             e.set(x.textField("pCandExpr"+suffix),x.read(definitionFilter(input),new x.Scope())));
           this.tags.push(["tag", { group, tag: id, name: input.component }]);
         } else if (input.from.filters?.length) {
-          const value = "component." + identifier(input.from.component) + " & " + query(input.from);
+          const value = pickCriteria(input.from);
           this.fields.push(["fieldval", { field: "pCandExpr" + suffix, value }],
             ["fieldval", { field: "pUsePicks" + suffix, value: 1 }]);
           this.tags.push(["tag", { group, tag: id, name: input.from.type }]);
@@ -147,9 +151,10 @@ export class Context {
     return x.minion(identifier(minion.id));
   }
 
+  inputOwner: "adjustment" | "feat" = "adjustment";
   binding(input: Control) {
     const binding = this.bindings.get(input);
-    if (!binding) throw Error("Undeclared adjustment input");
+    if (!binding) throw Error("Undeclared " + this.inputOwner + " input");
     return binding;
   }
 

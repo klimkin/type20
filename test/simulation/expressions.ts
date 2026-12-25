@@ -23,6 +23,7 @@ export type Options = {
   tags?: string[];
   hero?: Hero;
   chosen?: PickState;
+  menus?: Record<string, Fields>;
   skills?: Record<string, Fields>;
   catalog?: PickState[];
   onVisit?: () => void;
@@ -50,6 +51,8 @@ export function required<T>(value: T | undefined, name: string): T {
 }
 
 export function location(token: string): [Slot, string] {
+  const menu = /^field\[(usrChosen[12])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
+  if (menu) return [f => required(f.menus?.[menu[1]!], token), menu[2]!];
   const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (skill) return [f => required(f.skills?.[skill[1]!],token),skill[2]!];
   let match = /^(?:(root|eachpick|eachthing|field\[pChosen\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
@@ -98,9 +101,10 @@ function reference(token: string): Expression {
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
   const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
   if (skill) return f => Number(!!f.skills?.[skill[1]!]);
-  const selection = /^field\[(pChosen|usrChosen1)\]\.(ischosen|chosen.idstring)$/.exec(token);
+  const selection = /^field\[(pChosen|usrChosen[12])\]\.(ischosen|chosen.idstring)$/.exec(token);
   if (selection) return f => {
-    const id = f.self[selection[1]!] ?? f.chosen?.fields.id;
+    const field = selection[1]!;
+    const id = f.self[field] ?? (field === "pChosen" ? f.chosen?.fields.id : f.menus?.[field]?.id);
     return selection[2] === "ischosen" ? Number(!!id) : required(id,token);
   };
   const live = /^hero\.childlives\[(\w+)\]$/.exec(token);

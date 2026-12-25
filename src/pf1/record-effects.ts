@@ -1,7 +1,7 @@
 import { ruleLabel, withRuleContext } from "../compiler/identity";
-import { add, type Action, type Amount, type Host, type NativeRecord } from "../adjustment";
+import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
-import { absent, fieldTest, numberField, present, self, type Numeric, type Target } from "./expressions";
+import { absent, fieldTest, numberField, present, self, type Numeric, type Selection, type Target } from "./expressions";
 import { stopIf } from "../compiler/effects";
 import { batches } from "../compiler/program";
 import { link, tag, type Link } from "../compiler/records";
@@ -16,7 +16,7 @@ type Bound = { ref: Host; target: Target };
 type Spread = { target: Target; combine: (direct: Effects, passedOn: Effects) => Effects };
 // Some native checks are not ready in every phase.
 type Guards = Effects | ((phase: string) => Effects);
-type Options = { guards: Guards; equipped?: boolean; nativeSkills?: readonly Action[]; sourceLevel?: Numeric; host?: Bound; spread?: (action: Action) => Spread | undefined };
+type Options = { guards: Guards; choices?: ReadonlyMap<Choice, Selection>; equipped?: boolean; nativeSkills?: readonly Action[]; sourceLevel?: Numeric; host?: Bound; spread?: (action: Action) => Spread | undefined };
 
 const periods = { day: "Day", roundsPerDay: "DayRound" };
 type ItemSpell = { kind: "itemSpell"; spell: NativeRecord<"spell">; info: NativeRecord<"spell"> };
@@ -91,11 +91,15 @@ function compileRecord(spec: EffectSpec, options: Options) {
 }
 
 function compileActions(spec: { name: string; id: string; toggle?: Toggle; effects?: readonly Action[] }, analysis: Analysis,
-  { guards, sourceLevel, host, spread }: Options) {
+  { guards, choices, sourceLevel, host, spread }: Options) {
   const { toggle, effects = [] } = spec;
   if (toggle !== undefined && !effects.length) throw Error("Toggle without effects: " + spec.name);
   if (toggle === "") throw Error("Empty toggle label: " + spec.name);
   const context = new Context([], spec.id, undefined, undefined, undefined, analysis);
+  if (choices) {
+    context.inputOwner = "feat";
+    for (const [input, slot] of choices) context.bindings.set(input, { field: slot.id, owner: self });
+  }
   if (sourceLevel !== undefined) context.sourceLevel = sourceLevel;
   const scripts = new Map<Slot, Effects[]>();
   function compile(action: Action, target = host?.target) {
@@ -115,6 +119,7 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
   }
   const checks = (phase: string) => [
     ...(typeof guards === "function" ? guards(phase) : guards),
+    ...(choices ? Array.from(choices.values(), slot => stopIf(absent(slot.selected))) : []),
     ...(toggle !== undefined ? [stopIf(absent(numberField("abilActive")))] : []),
   ];
   return {

@@ -30,10 +30,10 @@ test("passive effects need no checkbox and item effects require wearing the item
   expect(item).not.toContain("actName");
 });
 
-test("records reject empty toggles and adjustment controls", () => {
+test("feats reject empty toggles and undeclared inputs", () => {
   expect(() => feat({ ...rush, toggle: true })).toThrow("Toggle without effects");
   expect(() => feat({ ...rush, toggle: "", effects: [add(checks.attack, 1)] })).toThrow("Empty toggle label");
-  expect(() => feat({ ...rush, effects: [add(weaponBonus(choose(hero.weapons)), 1)] })).toThrow("Undeclared adjustment input");
+  expect(() => feat({ ...rush, effects: [add(weaponBonus(choose(hero.weapons)), 1)] })).toThrow("Undeclared feat input");
 });
 
 test("combined gear notes require a fixed contribution and a free tracker", () => {

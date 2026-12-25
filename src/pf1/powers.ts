@@ -1,28 +1,17 @@
 import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { reads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
-import { type Action, type Amount } from "../adjustment";
+import type { Amount } from "../adjustment";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   defenses, type Defenses, type Familiar, improvedFamiliar,
 } from "./traits";
 import { clearUnusedTag, stanceAmount, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
 import type { CheckBonus, ConferredTarget } from "./checks";
-import { present, self, stopIf, tagValue } from "../program";
 import { Context } from "./adjustment-entries";
 export { replaceBaseAttack, scaling } from "./combat";
 import { societyExcluded } from "./creatures";
 import { components } from "./components";
-import { recordEffects, type RecordOptions } from "./record-effects";
-
-export function feat(spec: Identity & RecordOptions): CatalogRecord {
-  const { programs, tags, fields, grants, analysis } = recordEffects(spec, { guards: [stopIf(present(tagValue(self,"Helper","FtDisable")))] });
-  return {
-    identity: spec, component: "Feat", fields, grants, analysis,
-    tags: [...(spec.toggle !== undefined || spec.uses ? [tag("Helper","ShowSpec")] : []), ...tags],
-    programs,
-  };
-}
 
 export function inheritedTemplate(spec: Identity & {
   page: number; summoning: string; challenge: { fromHD: number; increase: number };

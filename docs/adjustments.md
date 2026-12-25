@@ -360,7 +360,25 @@ feat({
 })
 ```
 
-These records have no menus or counters, so effects cannot use `choose` or `counter`.
+A feat accepts up to two `choose(...)` menus in `inputs`. Each menu selects
+something on the current hero. Reuse the same choice in `effects`.
+
+```ts
+const skill = choose(hero.skills)
+feat({
+  id: "fPractice", name: "Practice",
+  inputs: [skill],
+  effects: [add(skillBonus(skill), 2)],
+})
+```
+
+If either menu is empty or the feat is disabled, Hero Lab skips all its
+effects. Menu order determines where Hero Lab saves each choice, so keep
+that order stable after publishing. Feats do not accept counters.
+Wondrous items accept neither menus nor counters through `inputs`.
+
+See the [independent weapon and skill feats](../examples/feat-menus.ts)
+and the [two-menu trial](../diagnostics/feat-menus.ts).
 
 ## Write a weapon or armor property
 

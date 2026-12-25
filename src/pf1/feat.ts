@@ -1,0 +1,33 @@
+import type { Choice } from "../adjustment";
+import { ruleLabel, withRuleContext } from "../compiler/identity";
+import { type CatalogRecord, type Identity, tag } from "../compiler/records";
+import { present, self, stopIf, tagValue, type Selection } from "../program";
+import { pickCriteria } from "./adjustment-entries";
+import { recordEffects, type RecordOptions } from "./record-effects";
+import { state } from "./state";
+
+export function feat(spec: Identity & RecordOptions & { inputs?: readonly Choice[] }): CatalogRecord {
+  return withRuleContext(ruleLabel(spec.id, spec.name), () => {
+    const choices = new Map<Choice, Selection>();
+    const candidates: Record<string, string> = {};
+    const sources = [];
+    for (const input of spec.inputs ?? []) {
+      if (input.kind !== "choice") throw Error("Feat inputs only accept choose(...) menus");
+      if (input.from.minion || input.from.gizmo) throw Error("Pick menus require the current hero");
+      if (choices.has(input)) throw Error("Duplicate feat input");
+      const slot = choices.size + 1;
+      if (slot > 2) throw Error("Only two selections fit on a feat");
+      choices.set(input, state.choice(slot));
+      candidates["usrCandid" + slot] = pickCriteria(input.from);
+      sources.push(tag("ChooseSrc" + slot, "Hero"));
+    }
+    const { programs, tags, fields, grants, analysis } = recordEffects(spec, {
+      guards: [stopIf(present(tagValue(self, "Helper", "FtDisable")))], choices,
+    });
+    return {
+      identity: spec, component: "Feat", fields: { ...fields, ...candidates }, grants, analysis,
+      tags: [...(spec.toggle !== undefined || spec.uses ? [tag("Helper", "ShowSpec")] : []), ...tags, ...sources],
+      programs,
+    };
+  });
+}

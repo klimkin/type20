@@ -14,6 +14,7 @@ export * from "./catalog";
 export * from "./creatures";
 export { hitDice } from "./traits";
 export * from "./powers";
+export { feat } from "./feat";
 export { occupies, grantSkillRanks, purchaseSlot, bindItemSlot, customMagicItem, type ItemAppearance } from "./items";
 export * from "./item-editor";
 export { programEffect, effectPools, effectTarget, drawNative, draw, drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
