@@ -1,6 +1,6 @@
 # Native PolyForm adjustments
 
-Use [the PolyForm probe](../examples/poly-form.ts) to attach Pathfinder's
+Use [the PolyForm probe](../diagnostics/poly-form.ts) to attach Pathfinder's
 existing transformation editor to a Type20 adjustment. Its race choice,
 allowed abilities, spell bonuses and weapon dice come from the installed
 Pathfinder data. The probe adds no dashboard character and needs no
@@ -29,7 +29,7 @@ minion or separate input controls.
 
 ## Live regression check
 
-1. Run `bun run install --rule examples/poly-form.ts`. Save work and use
+1. Run `bun run install --rule diagnostics/poly-form.ts`. Save work and use
    **Ctrl+R** to reload Pathfinder. This installs **Type20-PolyForm-Probe.user**
    separately from [the production rule](beast-shape.md). Both use the same
    native adapter. The probe has separate IDs for side-by-side comparisons.

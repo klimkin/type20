@@ -1,10 +1,10 @@
-import study from "../examples/field-study";
+import study from "../examples/advanced/field-study";
 import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
 import {
   adjustment, appendDescription, beastShape, counter, forEach, polyForm, raceActor, components, procedure, record, gizmo,
 } from "type20/pf1";
-import probe from "../examples/poly-form";
+import probe from "../diagnostics/poly-form";
 
 test("native form tiers inherit Pathfinder permissions and run all three procedures even while off", () => {
   expect(probe).toHaveLength(4);

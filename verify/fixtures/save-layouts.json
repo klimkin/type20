@@ -30,7 +30,7 @@
     "fT20STrain": "Feat",
     "fT20STrain/menu 1": "Hero component.BaseSkill"
   },
-  "examples/field-study.ts": {
+  "examples/advanced/field-study.ts": {
     "pT20StudyR": "InPlay"
   },
   "examples/flanking.ts": {
@@ -43,12 +43,12 @@
     "gT20Cold": "Gear",
     "gT20Furs": "Gear"
   },
-  "examples/instances.ts": {
+  "diagnostics/instances.ts": {
     "pT20Multi": "InPlay",
     "pT20Multi/activations": "aT20Multi=1 aT20Multi=2 aT20Multi=4",
     "aT20Multi": "Ability"
   },
-  "examples/native-race.ts": {
+  "diagnostics/native-race.ts": {
     "pT20Native": "InPlay",
     "pT20Native/menu 1": "pT20Native 0 component.SelectHelp & Custom.pT20Native",
     "t20RTiger": "SelectHelp",
@@ -57,14 +57,14 @@
     "t20RCat": "SelectHelp",
     "t20RShark": "SelectHelp"
   },
-  "examples/owner-form.ts": {
+  "examples/advanced/owner-form.ts": {
     "pT20Owner": "InPlay",
     "pT20Owner/pMinimum": "0..9",
     "pT20Owner/child": "T20OwEnt",
     "T20OwBody/value": "pAdjust incrementer",
     "entity/T20OwEnt": "T20OwForm"
   },
-  "examples/poly-form.ts": {
+  "diagnostics/poly-form.ts": {
     "pT20Poly1": "InPlay",
     "pT20Poly1/child": "PolyForm",
     "pT20Poly2": "InPlay",
@@ -74,17 +74,17 @@
     "pT20Poly4": "InPlay",
     "pT20Poly4/child": "PolyForm"
   },
-  "examples/race-actor.ts": {
+  "diagnostics/race-actor.ts": {
     "pT20Actor": "InPlay",
     "pT20Free": "InPlay",
     "pT20Pick": "InPlay",
     "pT20Pick/menu 1": "pT20Pick 0 \"component.BaseRace & (thingid.rmLeopard | thingid.rmDiTiger | thingid.rmEagle)\""
   },
-  "examples/race-menu.ts": {
+  "diagnostics/race-menu.ts": {
     "pT20Browse": "InPlay",
     "pT20Browse/menu 1": "pT20Browse 0 \"component.BaseRace & (HasType.tpAnimal | HasType.tpMagBeast) & (RaceSize.Small11 | RaceSize.Medium0 | RaceSize.Large1) & !component.BaseComp & !Helper.Obsolete\""
   },
-  "examples/reserve.ts": {
+  "examples/advanced/reserve.ts": {
     "pT20Res": "InPlay",
     "pT20Res/pMinimum": "0..1",
     "pT20Res/child": "T20WaEnt",
@@ -121,7 +121,7 @@
     "pT20Wards/storage": "Notes P100RR00 0123456789 RAP 2:2 4:2 6:2",
     "pT20Wards/pools": "FM:0 RM:1"
   },
-  "examples/watch-editor.ts": {
+  "examples/advanced/watch-editor.ts": {
     "pT20Shift": "InPlay",
     "pT20Shift/pMinimum": "0..1",
     "pT20Shift/child": "T20ShEnt",

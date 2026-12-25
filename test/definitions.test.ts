@@ -4,7 +4,7 @@ import {
   adjustment, appendDescription, components, definitionValue, forEach, forEachBootstrap, record,
   hasBootstrap, hero, idOf, join, nameOf, signed, tagIds, tagMax, title, when, type Label,
 } from "type20/pf1";
-import probe from "../examples/native-race";
+import probe from "../diagnostics/native-race";
 
 test("profile selectors read native races without granting the race or its powers", () => {
   const xml = compile(probe);

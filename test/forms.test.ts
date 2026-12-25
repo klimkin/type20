@@ -143,7 +143,7 @@ test("custom profiles share senses and specialize attack dice by form", () => {
   expect(xml).toContain("!thingid.mNatural & !Ability.iWild");
 });
 
-import shift from "../examples/watch-editor";
+import shift from "../examples/advanced/watch-editor";
 
 test("a tracker can replace the entire form while retaining its controls and binding", () => {
   const xml = compile(shift);

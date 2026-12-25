@@ -10,7 +10,7 @@ import {
 import { pathfinder } from "../test/simulation/pathfinder";
 import { reference } from "../test/simulation/reference";
 import { property } from "./property";
-import { bonuses } from "./stacking";
+import { bonuses } from "../diagnostics/stacking";
 
 const n = fc.integer({ min: -10, max: 10 });
 const input = fc.record({ will: n, stealth: n, value: n });

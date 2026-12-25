@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { activations, add, adjustment, checks } from "type20/pf1";
-import probe from "../examples/instances";
+import probe from "../diagnostics/instances";
 
 test("one ability accepts independently gated parameterized bootstraps", () => {
   const xml = compile(probe);

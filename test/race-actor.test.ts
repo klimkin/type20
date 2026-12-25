@@ -3,7 +3,7 @@ import { compile } from "type20/herolab";
 import {
   adjustment, appendDescription, choose, chooseRaceActor, forEach, nameOf, raceActor, when,
 } from "type20/pf1";
-import probe from "../examples/race-actor";
+import probe from "../diagnostics/race-actor";
 
 test("a fixed race binds only to its minion and an editable one has no race dependency", () => {
   const fixed = compile(probe[0]!);

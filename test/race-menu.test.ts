@@ -4,7 +4,7 @@ import {
   adjustment, appendDescription, chooseDefinition, chooseRace, definitionCount, definitionIs,
   forEachBootstrap, nameOf, title, when,
 } from "type20/pf1";
-import probe from "../examples/race-menu";
+import probe from "../diagnostics/race-menu";
 
 test("the race browser queries native definitions even before activation or selection", () => {
   const xml = compile(probe);

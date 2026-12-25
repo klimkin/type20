@@ -59,7 +59,8 @@ untouched. See [property testing](property-testing.md) for seeds and run counts.
 from `0f0a05d` plus the feat menu examples from `f449563`. It also runs under
 `bun run verify`. The baseline covers record IDs, adjustment and feat menu
 order and criteria, purchase controls, counter ranges, activation slots and
-packed tracker layouts. Renaming a tracked source file or changing a filter
+packed tracker layouts. It scans rules, examples (including advanced ones)
+and diagnostics. Renaming a tracked source file or changing a filter
 requires review. New records may be added freely.
 
 Keep the baseline until a release is ready. After reviewing changes and

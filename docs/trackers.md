@@ -56,7 +56,7 @@ consumables granted has no last use to spend.
 | `P2` pools | Base-36 counters for 10–35 grants. |
 
 The batch size determines the default counter encoding and version.
-[Watch reserve](../examples/reserve.ts) uses base-36 counters for twelve
+[Watch reserve](../examples/advanced/reserve.ts) uses base-36 counters for twelve
 uses and overrides the version label with `W1`.
 
 A pool prefix must be unique and contain one to five Hero Lab ID characters,

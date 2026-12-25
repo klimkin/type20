@@ -41,8 +41,8 @@ Discard the trial portfolio and remove its temporary data file.
 
 ## Stacking and menus
 
-Build [the two adjustments](../verify/stacking.ts) with
-`bun src/cli.ts verify/stacking.ts dist/Stacking.user`. Load
+Build [the two adjustments](../diagnostics/stacking.ts) with
+`bun src/cli.ts diagnostics/stacking.ts dist/Stacking.user`. Load
 `dist/Type20-Stacking.user` temporarily. On a new hero with no levels
 and all scores at 10, add **Type20 Stacking** under Other Adjustments.
 It supplies two weapons and raises Charisma to 16. Move the counter

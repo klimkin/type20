@@ -110,7 +110,7 @@ export function incompatibilities(previous: Snapshot, next: Snapshot) {
 
 export async function currentSnapshot(): Promise<Snapshot> {
   const snapshot: Snapshot = {};
-  for (const path of [...new Bun.Glob("{examples,rules}/**/*.ts").scanSync()].sort()) {
+  for (const path of [...new Bun.Glob("{diagnostics,examples,rules}/**/*.ts").scanSync()].sort()) {
     const { default: rule }: { default?: Input } = await import(pathToFileURL(resolve(path)).href);
     if (rule) snapshot[path.replaceAll("\\", "/")] = saveLayout(rule);
   }

@@ -8,7 +8,7 @@ import {
 import { explain } from "../src/explain";
 import gear from "../examples/gear";
 
-import study from "../examples/field-study";
+import study from "../examples/advanced/field-study";
 import shared from "../examples/shared-abilities";
 import { parseXml } from "../tools/xml";
 

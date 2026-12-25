@@ -80,7 +80,7 @@ provide independent expected results for the [calibration tests](../verify/calib
 
 These observations come from Hero Lab Classic 8.9h with Pathfinder 14.19. The [offline examples](../verify/calibration.test.ts) check the emitted weapon tags and initiative totals. Hero Lab itself calculates displayed critical ranges.
 
-Build the [calibration adjustment](../verify/calibration.ts) with `bun src/cli.ts verify/calibration.ts dist/Calibration.user`. Load `dist/Type20-Calibration.user` temporarily alongside the [adjustment examples](adjustments.md#try-the-examples). On an unsaved hero, add **Type20 Calibration** under **Adjust → Other Adjustments**. Check the Weapons tab and initiative as you change the counter. Close without saving and remove only the temporary calibration file.
+Build the [calibration adjustment](../diagnostics/calibration.ts) with `bun src/cli.ts diagnostics/calibration.ts dist/Calibration.user`. Load `dist/Type20-Calibration.user` temporarily alongside the [adjustment examples](adjustments.md#try-the-examples). On an unsaved hero, add **Type20 Calibration** under **Adjust → Other Adjustments**. Check the Weapons tab and initiative as you change the counter. Close without saving and remove only the temporary calibration file.
 
 | Mode | Input | Observed result |
 | --- | --- | --- |

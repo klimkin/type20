@@ -108,7 +108,7 @@ beforeAll(async () => {
   await Bun.write(file("Type20-drill.aug"), compile(companion(drill)!));
   await Bun.write(file("Type20-rows.user"), compile([training, { ...gift, placement: "conferred" }]));
   await build("examples/wild-watch.ts", file("wild.user"));
-  await build("examples/reserve.ts", file("reserve.user"));
+  await build("examples/advanced/reserve.ts", file("reserve.user"));
   await build("examples/wards.ts", file("wards.user"));
   const expiring = spellAdjustment({
     id: "pExpire",source: { name: "Expiring wards" },endWhen: "allConsumed",

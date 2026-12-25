@@ -2,7 +2,7 @@
 
 ## Browse installed races
 
-The [Race Browser](../examples/race-menu.ts) uses Hero Lab's own definitions.
+The [Race Browser](../diagnostics/race-menu.ts) uses Hero Lab's own definitions.
 A new race can appear after Pathfinder reloads if it matches the query and
 Hero Lab makes it available. The menu needs no Type20 catalog entry.
 
@@ -20,7 +20,7 @@ doesn't require the named race to be installed. The underlying `chooseDefinition
 works for other components. Its query accepts any tag within each group,
 requires every supplied group, and rejects any excluded tag.
 
-1. Run `bun run install --rule examples/race-menu.ts` to install the native probe.
+1. Run `bun run install --rule diagnostics/race-menu.ts` to install the native probe.
 2. Save before pressing Ctrl+R. On a disposable human add **Adjust → Spell
    Adjustments → Race Browser**. Pick a creature while the adjustment is off.
 3. Enable it and click **?**. **Matching definitions** counts a separate traversal
@@ -40,7 +40,7 @@ opens portfolio or stock archives, and missing values stay unknown.
 
 ## Read an evaluated creature
 
-The [Race Actor probe](../examples/race-actor.ts) adds a
+The [Race Actor probe](../diagnostics/race-actor.ts) adds a
 [Hero Lab minion](https://hlkitwiki.wolflair.com/index.php?title=Minions_and_Masters).
 This gives the creature its own race, weapons, abilities and evaluation cycle
 while the caster keeps their own picks. The actor appears in the dashboard
@@ -48,7 +48,7 @@ when the adjustment is added. Unchecking the adjustment hides its readout.
 The actor stays in the portfolio and keeps its race across save and reload.
 It can also produce its own validation messages.
 
-1. Run `bun run install --rule examples/race-actor.ts`. The bundled examples
+1. Run `bun run install --rule diagnostics/race-actor.ts`. The bundled examples
    require Leopard, Dire Tiger and Eagle. Save your work and reload Pathfinder.
 2. On a disposable human add **Adjust → Spell Adjustments → Race Actor - Leopard**.
    Check it and click **?** to see the fixed actor's results.
@@ -102,13 +102,13 @@ conditional attack such as rake still needs a separate eligibility check.
 
 ## Compare five fixed definitions
 
-The [Native Race Probe](../examples/native-race.ts) reads an installed race while
+The [Native Race Probe](../diagnostics/native-race.ts) reads an installed race while
 the test character stays human. Its menu stores a display name, a stable selection
 key and a native race ID.
 
 ## Run the probe
 
-1. Run `bun run install --rule examples/native-race.ts`. The example uses Pathfinder
+1. Run `bun run install --rule diagnostics/native-race.ts`. The example uses Pathfinder
    Bestiary and Bestiary 3 race IDs. Check availability before using it on another
    installation. A missing definition can cause a script error.
 2. Save before reloading Pathfinder with Ctrl+R. On a disposable human add

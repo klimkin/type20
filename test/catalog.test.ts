@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {

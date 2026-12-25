@@ -30,7 +30,7 @@ Do not overwrite unrelated Notes. Keep calculated labels in transient fields.
 
 ## 3. Repeated activations
 
-Run `bun run install --rule examples/instances.ts` and add **Type20 Instances**.
+Run `bun run install --rule diagnostics/instances.ts` and add **Type20 Instances**.
 The same non-unique ability has three conditional bootstraps. Each sets
 `actName` and `abValue2` using `assignval`. On Test the labels were +1, +2
 and +4. Starting at zero, checking +2, checking +4, unchecking +2 and checking

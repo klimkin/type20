@@ -33,6 +33,19 @@ already known while building the rule.
 current scores, equipment, selections and switches. A Charisma modifier
 can change each time the character sheet updates.
 
+## Where to find examples
+
+| Directory | Purpose | Start here |
+| --- | --- | --- |
+| [`examples/`](../examples/) | Declare Pathfinder rules with public builders, conditions and effects. | [Feat menus](../examples/feat-menus.ts), [gear](../examples/gear.ts) or [spell trackers](../examples/wards.ts) |
+| [`diagnostics/`](../diagnostics/) | Investigate Hero Lab behavior on a disposable character. | [Native forms](poly-form.md), [activation instances](adjustment-storage.md#3-repeated-activations) or [bonus stacking](bonus-verification.md#stacking-and-menus) |
+
+Place a new file according to what it teaches. For example, a feat that
+grants a bonus to a chosen skill belongs in [examples](../examples/feat-menus.ts).
+A trial that checks whether two menus survive a reload belongs in
+[diagnostics](../diagnostics/feat-menus.ts). Keep automated replays in
+[`verify/`](../verify/). The default build includes only [`rules/`](../rules/).
+
 ## Choose a builder
 
 | What you want to build | Start with |
@@ -281,8 +294,8 @@ the cost and the last paid activation has finished. This is worked out from the
 saved counts each time, so the adjustment stays on and restored uses bring its
 lasting effects back. A reading that has no uses at all does not end.
 
-[Watch reserve](../examples/reserve.ts) counts twelve uses with a versioned
-base-36 counter. [Watch shift](../examples/watch-editor.ts) reuses the rule
+[Watch reserve](../examples/advanced/reserve.ts) counts twelve uses with a versioned
+base-36 counter. [Watch shift](../examples/advanced/watch-editor.ts) reuses the rule
 with a compact editor. A `TrackerEditor` receives the bound captions, buttons,
 choices and totals. Use `program.place` to position them, or start with
 `standardTracker(view)` for the two-section editor. The editor does not own
@@ -323,7 +336,7 @@ timing. The compiler cannot infer their reads and writes. See
 
 An adjustment can combine declarative actions with `programs`. Both share
 the adjustment guards and script index allocation. Use `setup` for work that
-must run even while the adjustment is disabled. [Wildlife study](../examples/field-study.ts)
+must run even while the adjustment is disabled. [Wildlife study](../examples/advanced/field-study.ts)
 inherits the native type of a leopard during setup and adds its name only while
 enabled. The [survey test](../test/program.test.ts) combines a counter with a
 runtime enumeration of skills.

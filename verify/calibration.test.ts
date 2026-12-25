@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { pathfinder } from "../test/simulation/pathfinder";
-import calibration from "./calibration";
-import probes, { selection, stacking } from "./stacking";
+import calibration from "../diagnostics/calibration";
+import probes, { selection, stacking } from "../diagnostics/stacking";
 
 const apply = pathfinder(compile(calibration));
 
