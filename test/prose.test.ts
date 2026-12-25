@@ -25,6 +25,13 @@ test("prose leaves multiplication and unmatched markers alone", () => {
   expect(prose``).toBe("");
 });
 
+test("compact multiplication stays literal alongside emphasized numbers", () => {
+  expect(prose`5*3*2`).toBe("5*3*2");
+  expect(prose`*Damage* is 1d6*2*3, or **30** with a *2* bonus.`)
+    .toBe("{i}Damage{/i} is 1d6*2*3, or {b}30{/b} with a {i}2{/i} bonus.");
+  expect(prose`${5}*${3}*${2} and 2**3**4`).toBe("5*3*2 and 2**3**4");
+});
+
 test("catalog descriptions escape XML once and plain strings keep their original meaning", () => {
   const xml = compile(catalog({ name: "Test", records: [
     feat({ id: "fTrail", name: "Trail", description: prose`**Look** for <tracks> & "signs".` }),

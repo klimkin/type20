@@ -11,8 +11,8 @@ export function prose(parts: TemplateStringsArray, ...values: (string | number)[
     return "\\n\\n";
   });
 
-  // Match paired markers touching text, leaving arithmetic like "2 * 3" alone.
-  return wrapped.replace(/(?<!\*)(\*\*|\*)(?![\s*])([^*]+?)(?<!\s)\1(?!\*)/g, (_, marker, body) => {
+  // Digits outside a marker pair indicate multiplication. Numbers inside can still be emphasized.
+  return wrapped.replace(/(?<![\d*])(\*\*|\*)(?![\s*])([^*]+?)(?<!\s)\1(?![\d*])/g, (_, marker, body) => {
     const tag = marker === "**" ? "b" : "i";
     return `{${tag}}${body}{/${tag}}`;
   });
