@@ -144,9 +144,12 @@ Here `makePiercing` removes the slashing tag. Retesting `slashing` before
 A check or skill target identifies what to change. A calculation, label
 or condition must explicitly choose what to read.
 
-- `bonusOf(stealth)` reads the additive field at that step. It excludes
-  separately stored bonus types. A sequence orders field changes but
-  never merges types. Hero Lab distributes group changes later, so a
+- `bonusOf(stealth)` reads the additive field at that step. If the same
+  record grants a typed modifier to Stealth, a calculation or condition
+  must explicitly read the field **before** that modifier in `sequenceOf`.
+  A later or unordered read fails because it would omit the modifier.
+  A note always reads the final value, so moving it earlier cannot help.
+  Hero Lab distributes group changes later, so a
   record cannot rely on a group change reaching an individual field.
 - `totalOf(stealth)` and `totalOf(checks.will)` read Hero Lab's final skill
   and save totals. Use them in a title or annotation. They arrive too

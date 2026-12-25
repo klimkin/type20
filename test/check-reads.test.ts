@@ -28,10 +28,37 @@ test("numbers, conditions and labels require explicit check reads even without t
 });
 
 test("only explicit additive reads can feed earlier effects", () => {
-  const xml = build(sequenceOf(add(stealth, 3), add(stealth, competence(5)), add(checks.will, bonusOf(stealth))));
+  const xml = build(sequenceOf(add(stealth, 3), add(checks.will, bonusOf(stealth)), add(stealth, competence(5))));
   expect(xml).toContain("hero.child[svWill].field[Bonus].value += #skillbonus[skStealth]");
   expect(() => build(add(checks.will, totalOf(stealth)))).toThrow(/final total too late/);
   expect(() => build(when(atLeast(totalOf(checks.reflex), 1), add(stealth, 1)))).toThrow(/too late/);
+});
+
+test("a calculation or condition must read the additive field before a separate typed change", () => {
+  const moraleWill = add(checks.will, morale(4));
+  for (const [change, read] of [
+    [moraleWill, add(checks.reflex, bonusOf(checks.will))],
+    [moraleWill, when(atLeast(bonusOf(checks.will), 4), add(stealth, 1))],
+    [add(checks.saves, resistance(2)), add(stealth, bonusOf(checks.will))],
+    [add(stealth, competence(5)), add(checks.will, bonusOf(stealth))],
+    [add(damageBonus, morale(-2)), add(checks.attack, damageBonus)],
+  ] as const) {
+    expect(() => build(read, change)).toThrow(/additive field/);
+    expect(() => build(change, read)).toThrow(/additive field/);
+    expect(() => build(sequenceOf(change, read))).toThrow(/additive field/);
+    expect(() => build(sequenceOf(read, change))).not.toThrow();
+  }
+  expect(() => build(moraleWill, add(stealth, bonusOf(checks.reflex)))).not.toThrow();
+  expect(() => build(sequenceOf(add(stealth, 3), add(stealth, competence(5)), add(checks.will, bonusOf(stealth)))))
+    .toThrow(/Stealth.*additive field.*competence/);
+});
+
+test("a final label cannot read around a typed bonus by moving earlier", () => {
+  const change = add(checks.will, morale(4));
+  const label = title(signed(bonusOf(checks.will)));
+  expect(() => build(sequenceOf(label, change))).toThrow(/Will.*additive field.*morale/);
+  expect(() => build(sequenceOf(change, label))).toThrow(/Will.*additive field.*morale/);
+  expect(() => build(change, title(signed(totalOf(checks.will))))).not.toThrow();
 });
 
 test("display reads use Hero Lab's final individual skill and save totals", () => {

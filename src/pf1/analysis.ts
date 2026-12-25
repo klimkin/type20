@@ -142,7 +142,19 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
       return reason + contribution + ". " + advice + " sequenceOf with " + operation + " first.";
     }
   }
-  if (change.kind !== "bonus") {
+  if (change.kind === "bonus") {
+    // A sequence can put the read before the modifier. Note values are
+    // always final, even when their guard runs in an earlier step.
+    if (firstStep === reader && !note(reader.action)) return;
+    const fields = firstStep === reader ? reader.inputs.fields.slice(reader.guard.fields.length) : reader.inputs.fields;
+    const field = fields.find(input => overlaps(target, input) || distributesTo(target, input));
+    if (field) {
+      const advice = (field.group === "skill.Bonus" || (field.group === "save.Bonus" && field.id !== "svAll"))
+        ? " Use totalOf in a title or annotation to show the final total." : "";
+      return "The additive field for " + describeAccess(field) + " excludes the separately stored " +
+        change.bonusType + " modifier." + advice;
+    }
+  } else {
     const field = reader.inputs.fields.find(input => distributesTo(target, input));
     if (field) return "The group bonus reaches " + describeAccess(field) +
       " later. Read the group directly or show the individual total with totalOf.";

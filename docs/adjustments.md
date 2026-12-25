@@ -295,6 +295,9 @@ Replace `addTyped("luck", target, n)` with `add(target, luck(n))` and
 Use `bonusOf` for the current additive field. Use `totalOf` in a title or
 annotation for an individual skill or save including typed bonuses.
 Hero Lab calculates that total too late to feed a bonus to another check.
+If the same rule adds a typed bonus, `bonusOf` cannot include it.
+Use `sequenceOf` to read the field before the typed bonus if you need
+the earlier value. Later or unordered reads fail the build.
 
 ```ts
 const stealth = skillBonus(pickOf(records.stealth));
