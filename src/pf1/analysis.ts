@@ -122,16 +122,23 @@ function distributesTo(group: Access, field: Access) {
   return group.id === "AllKnow" && field.group === "skill.Bonus" && (!field.id || field.id.startsWith("skKnow"));
 }
 
-function separateBonus(reader: Effect, writer: Effect) {
+function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undefined) {
   const change = writer.action;
   if (!("stat" in change) && change.kind !== "bonus") return;
   const target = change.kind === "bonus" ? pickAccess(change.target, change.additiveField) : writer.target!;
-  if (limit(reader.action)) {
+  if (limit(reader.action) || reader.action.kind === "set") {
     const field = reader.target!;
-    if (change.kind === "bonus" && overlaps(target, field))
-      return "A field limit cannot include a separately stored " + change.bonusType + (change.penalty ? " penalty." : " bonus.");
-    if (distributesTo(target, field))
-      return "Hero Lab applies the group bonus after the individual limit.";
+    const typed = change.kind === "bonus" && overlaps(target, field);
+    const group = distributesTo(target, field);
+    if (limit(reader.action)) {
+      if (typed)
+        return "A field limit cannot include a separately stored " + change.bonusType + (change.penalty ? " penalty." : " bonus.");
+      if (group) return "Hero Lab applies the group bonus after the individual limit.";
+    } else if ((typed || group) && firstStep !== reader) {
+      const advice = reader.owner === writer.owner ? "Use sequenceOf with set first." :
+        "Move both effects into one group and use sequenceOf with set first.";
+      return "set cannot overwrite " + (group ? "a group bonus" : "a separately stored modifier") + ". " + advice;
+    }
   }
   if (change.kind !== "bonus") {
     const field = reader.inputs.fields.find(input => distributesTo(target, input));
@@ -214,12 +221,13 @@ export class Analysis {
         this.conflicts.add(describeEffect(effect) + ". Ability scores only accept additions. Hero Lab calculates the score after bonuses.");
       for (const prior of this.effects.values()) {
         if (!concurrent(prior, effect)) continue;
-        const separate = separateBonus(prior, effect) ?? separateBonus(effect, prior);
+        const firstStep = ordered(prior, effect) ? prior : undefined;
+        const separate = separateBonus(prior, effect, firstStep) ?? separateBonus(effect, prior, firstStep);
         if (separate) {
           this.conflicts.add(describeEffect(prior) + " / " + describeEffect(effect) + " — " + separate);
           continue;
         }
-        if (ordered(prior, effect)) continue;
+        if (firstStep) continue;
         const reason = readConflict(prior, effect) ?? readConflict(effect, prior) ??
           (target && prior.target && overlaps(target, prior.target) ? writeConflict(prior, effect) : undefined);
         if (reason) {

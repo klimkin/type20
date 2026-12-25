@@ -3,8 +3,10 @@ import { compile } from "type20/herolab";
 import {
   activation, add, adjustment, armorClassBonus, atLeast, bonusOf, capAt, checks, choose, competence,
   damageBonus, deflection, dodgeBonus, floorAt, hero, join, morale,
-  pickOf, records, resistance, sequenceOf, signed, skillBonus, title, totalOf, when, type Action,
+  pickOf, records, resistance, sequenceOf, set, signed, skillBonus, title, totalOf, when, type Action,
 } from "type20/pf1";
+import { adjustments } from "./simulation/adjustments";
+import { hero as simulatedHero } from "./simulation/expressions";
 
 const stealth = skillBonus(pickOf(records.stealth));
 const base = { id: "pCheck", name: "Check" };
@@ -69,6 +71,50 @@ test("damage limits cannot include separately stored bonuses or penalties", () =
     }
   }
   expect(() => build(capAt(damageBonus, 5), add(damageBonus, 9), add(checks.attack, morale(2)))).not.toThrow();
+});
+
+test("set must explicitly precede a contribution stored in another field", () => {
+  for (const [assign, change] of [
+    [set(checks.will, 3), add(checks.saves, 2)],
+    [set(checks.will, 3), add(checks.will, morale(2))],
+    [set(checks.will, 3), add(checks.saves, resistance(2))],
+    [set(stealth, 3), add(checks.skills, 2)],
+    [set(damageBonus, 3), add(damageBonus, morale(-2))],
+  ] as const) {
+    expect(() => build(assign, change)).toThrow(/sequenceOf.*set first/);
+    expect(() => build(change, assign)).toThrow(/sequenceOf.*set first/);
+    expect(() => build(sequenceOf(change, assign))).toThrow(/set cannot overwrite/);
+    expect(() => build(sequenceOf(assign, change))).not.toThrow();
+  }
+  expect(() => build(set(checks.will, 3), add(checks.reflex, morale(2)))).not.toThrow();
+  expect(() => build(set(stealth, 3), add(checks.knowledge, 2))).not.toThrow();
+});
+
+test("only distinct steps of the same sequence establish that set comes first", () => {
+  const assign = set(checks.will, 3), group = add(checks.saves, 2);
+  const guard = atLeast(1, 1);
+  expect(() => build(sequenceOf(when(guard, assign, group), add(stealth, 1)))).toThrow(/set first/);
+  expect(() => build(sequenceOf(assign, add(stealth, 1)), sequenceOf(group, add(stealth, 2)))).toThrow(/set first/);
+  expect(() => build(sequenceOf(when(guard, assign), group))).not.toThrow();
+  expect(() => compile(adjustment({ ...base, effects: [assign],
+    grants: [activation({ id: "aBrave", name: "Brave", effects: [group] })],
+  }))).toThrow(/Move both effects into one group.*set first/);
+});
+
+test("set replaces a prior addition only when both write the same additive field", () => {
+  const assign = set(checks.will, 3), raise = add(checks.will, 2);
+  function run(...steps: Action[]) {
+    const hero = simulatedHero();
+    hero.sheet = { svWill: 1, svAll: 0 };
+    adjustments(build(sequenceOf(...steps)))(base.id, { pIsOn: 1 }, { hero });
+    return hero;
+  }
+  expect(run(raise, assign).sheet.svWill).toBe(3);
+  expect(run(assign, raise).sheet.svWill).toBe(5);
+  expect(run(assign, add(checks.saves, 2)).sheet).toEqual({ svWill: 3, svAll: 2 });
+  const typed = run(assign, add(checks.will, morale(2)));
+  expect(typed.sheet.svWill).toBe(3);
+  expect(typed.bonuses.svWill).toEqual({ BonMorale: 2 });
 });
 
 test("a group can reach a field after a read, including in an activation", () => {

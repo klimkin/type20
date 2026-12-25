@@ -87,6 +87,21 @@ If Hero Lab cannot honor the order, name the record, the failing step
 and the timing constraint. Describe conflicting effects in game terms,
 such as “adds 1 to Stealth” and “reads Stealth to calculate Will”.
 
+### Assignments and separately stored bonuses
+
+`set` replaces only the additive field it targets. If a group bonus or a
+typed modifier also affects that target, put `set` first in a shared
+`sequenceOf`. Without that order the build fails. A later `set` cannot
+erase a contribution Hero Lab stores separately.
+
+```ts
+sequenceOf(set(checks.will, 3), add(checks.saves, 2))
+```
+
+These effects contribute +5 to Will. Reversing the steps fails the build.
+With `add(checks.will, 2)` instead, both steps write the same field, so
+either sequence works. Adding first leaves +3 and setting first leaves +5.
+
 ## Conditions
 
 A condition is **stable** if no ordinary effect in the same record can
