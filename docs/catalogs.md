@@ -73,28 +73,37 @@ export default catalog({
 
 A catalog groups definitions with different component sets in one file. An item can reference installed picks through typed records. The compiler supplies the equipment check and evaluation timing. Use `sources` for book restrictions and `replaces` to supersede a native record.
 
-## Catalog programs
+## Share effects across records
 
-Import `program` from `type20/core`. A program describes what Hero Lab should do during an evaluation. TypeScript builds it once. Hero Lab reads the current values every time the character changes.
+This feat and adjustment grant +1 resistance on Fortitude saves, rising to
++2 at level 8. Only the higher resistance bonus applies. The compiler waits
+for the hero's level before testing the condition and supplies each record's
+own enable checks.
 
 ```ts
-import { program as p } from "type20/core";
-import { adjustment, catalog, feat } from "type20/pf1";
+import { add, adjustment, atLeast, catalog, characterLevel, checks, feat, resistance, when } from "type20/pf1";
 
-const amount = p.select(p.atLeast(p.totalLevels, 8), 2, 1);
-const ward = p.modify("bonus", "BonResist", p.child("svFort"), amount);
-const programs = [p.on("checks", [ward])];
+const effects = [
+  add(checks.fortitude, resistance(1)),
+  when(atLeast(characterLevel, 8), add(checks.fortitude, resistance(2))),
+];
 
 const training = feat({
-  id: "fTraining", name: "Training", requirements: [], programs,
+  id: "fTraining", name: "Training", requirements: [], effects,
 });
 export default [
   catalog({ name: "Training", records: [training] }),
-  adjustment({ id: "pWard", name: "Ward", programs }),
+  adjustment({ id: "pWard", name: "Ward", effects }),
 ];
 ```
 
-An adjustment inherits its activation and input guards. A feat or race can run the same program directly. Put the effect in a wondrous item's `equipped` array to apply it only while worn.
+## Catalog programs
+
+Import `program` from `type20/core` for infrastructure such as custom
+editors and shared procedures. With `p.on` the author chooses the stage.
+The compiler cannot infer when a program's inputs are ready. An adjustment's
+`programs` inherit its activation and input checks. Programs attached directly
+to a feat or race run as written. Use ordinary `effects` for game mechanics.
 
 | Building block | How to use it |
 | --- | --- |
@@ -151,15 +160,17 @@ bonus: against("melee attacks", add(dodgeBonus, scaling({ base: 1, everyLevels: 
 The duration is the Constitution modifier in rounds, with a minimum of one.
 Use `scaling` for a base plus 1 every N class levels and `sourceClassLevel`
 for other class ability formulas, such as `floorDivide(sourceClassLevel, 2)`.
-The bonus starts at +1 and increases by one every six levels. Hero Lab has
-one AC total. `against` displays the dodge bonus as a note while the stance
-is active and the barbarian is raging. Use `bonus: add(dodgeBonus, 2)` for
+The bonus starts at +1 and increases by one every six levels. Hero Lab
+cannot tell whether an incoming attack is melee. `against` displays the dodge
+bonus as a note while the stance is active and the barbarian is raging.
+Use `bonus: add(dodgeBonus, 2)` for
 a stance that raises AC against all attacks.
 
 #### Confer a bonus or penalty on checks
 
-Use a signed bonus and one list of targets. For example, this adjustment
-grants a morale bonus on Fortitude saves and Strength checks.
+Use a fixed, nonzero integer with `luck` or `morale` and one list of targets.
+A negative amount gives a penalty. This adjustment grants a morale bonus
+on Fortitude saves and shows a note for Strength checks.
 
 ```ts
 import { catalog, checks, conferredChecks, morale } from "type20/pf1";
@@ -178,7 +189,8 @@ export default catalog({
 
 | Target | Effect while enabled |
 | --- | --- |
-| `checks.attack`, `checks.skills`, `checks.initiative` | Apply the typed modifier to the selected totals. |
+| `checks.attack`, `checks.skills`, `checks.knowledge`, `checks.initiative` | Modify attacks, all skills, Knowledge skills or initiative. |
+| `checks.anyD20` | Modify attacks, saves, skills and initiative. Handle other d20 checks manually. |
 | `checks.saves` or `checks.fortitude`, `checks.reflex`, `checks.will` | Modify all saves or individual saves. |
 | `checks.concentration`, `checks.overcomeSpellResistance` | Modify concentration or checks to overcome spell resistance. Other caster level checks remain manual. |
 | `checks.abilities` | Show a situational note on all six abilities. |

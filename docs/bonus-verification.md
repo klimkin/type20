@@ -1,6 +1,10 @@
-# Checking skill and save reads in Hero Lab
+# Checking bonuses and menus in Hero Lab
 
-Run `bun test ./verify/sheet.test.ts` to replay these observations offline.
+Run `bun run verify:sim` to replay the recorded numerical results offline.
+Checking which choices survive a portfolio reload still requires Hero Lab.
+
+## Skill and save reads
+
 For a live comparison, build the [four adjustments](../diagnostics/bonus-totals.ts)
 with `bun src/cli.ts diagnostics/bonus-totals.ts`. Load
 `output/Type20-Bonus-Totals.user` temporarily in Hero Lab Pathfinder.

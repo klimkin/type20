@@ -48,6 +48,10 @@ Record builders share `effects`, `requirements`, `uses`, `grants` and
 `toggle` where applicable. Declare the equipment bonus once. The builder
 supplies the equipped check. See [Gear](../examples/gear.ts) for examples.
 
+A [feat](adjustments.md#put-effects-on-a-feat-or-an-item) accepts up to two
+`choose` menus in `inputs`. Its effects wait until the feat is enabled and
+every declared menu has a selection. Counters are available on adjustments.
+
 ## Select targets and conditions
 
 A target names what changes. A predicate describes when it changes.
@@ -77,12 +81,17 @@ when referring to the declared controls.
 
 ## Resolve bonuses and dependencies
 
-- `add(checks.will, 2)` increases an additive field. A typed contribution
-  such as `morale(2)` uses Hero Lab's corresponding stacking behavior.
-  Some totals need [specialized handling](catalogs.md#confer-a-bonus-or-penalty-on-checks).
+- `add(checks.will, 2)` increases an additive field. Typed contributions
+  use separate fields. Two circumstance bonuses of +3 and +2 stack to +5.
+  Two morale bonuses of those amounts give +3.
 - `minimum(amount, 5)` limits one amount. `capAt(stealth, 5)` limits the
-  additive Stealth bonus field after additions. Typed bonuses can still
-  raise the final check. Ability scores only support additive changes.
+  additive Stealth bonus field after additions. The compiler rejects a cap
+  combined with a separately stored typed or group bonus to Stealth in
+  the same record. Other records can still raise the total.
+- `bonusOf(stealth)` reads the additive field at the scheduled stage.
+  `totalOf(stealth)` reads the displayed skill total at render time.
+  Use final skill and save totals for display. They arrive too late to
+  calculate another bonus.
 - Independent mechanical declarations can appear in any order. When Will
   reads a field that the same rule changes, choose which value Will sees.
 
@@ -354,7 +363,7 @@ cannot read finalized text.
 
 ### Save compatibility
 
-The current reading uses a versioned `P1` layout. The 18 grant counts, 12
+Harrowing uses a versioned `P1` layout. The 18 grant counts, 12
 activation flags and 12 spent counts occupy 44 characters including the version.
 Changing field order or pool ordering requires a migration. The default storage
 uses Notes with a verified 64-character capacity. An entity with its own saved
@@ -373,7 +382,8 @@ The [Hero Lab entry point](../src/herolab.ts) routes definitions to the
 | Change | Start here |
 | --- | --- |
 | Change the draw size or the outcomes of Harrowing | [Spell rule](../rules/harrowing.ts) |
-| Define a Pathfinder check, bonus type or alignment relationship | [Pathfinder checks](../src/pf1/checks.ts) and [alignment selectors](../src/pf1/alignment.ts) |
+| Define a Pathfinder check or alignment relationship | [Pathfinder checks](../src/pf1/checks.ts) and [alignment selectors](../src/pf1/alignment.ts) |
+| Add a bonus type to ordinary effects | [Targets and bonuses](../src/pf1/adjustments.ts) and [script generation](../src/pf1/adjustment-entries.ts) |
 | Express a new kind of selection, lifetime or batch shared by rules | [Core DSL](../src/dsl.ts) |
 | Check ordinary effect conflicts and scheduling | [Analysis](../src/pf1/analysis.ts) and [resolution](../src/pf1/resolution.ts) |
 | Validate tracker combinations and prepare the possible outcomes | [Rule plan](../src/patterns/plan.ts) |
@@ -387,5 +397,5 @@ If the DSL lacks a capability, review the compiler and [tests](../test/) with
 the rule in mind. Describe the new mechanic in the DSL, implement its Hero Lab
 behavior in the compiler, and demonstrate it with a second example or test.
 Check that existing rules still work and keep released IDs and keys stable
-for saved characters. The [authoring constraints](../README.md#rule-authoring-constraints)
+for saved characters. The [tracker reference](trackers.md)
 cover the current limits.

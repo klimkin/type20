@@ -82,8 +82,10 @@ The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
 | Describe a situational bonus | `against("traps", add(checks.reflex, circumstance(2)))` |
 | Add a free-text sheet note | `situational(skill, "On ice")` |
 
-Some PF1 helpers return several effects. Spread them into the enclosing list.
-For example, `effects: [...ignoreArmorSpeed(shield), add(shield, enhancement(amount))]`.
+Some helpers return a list of effects. Use it directly, as in
+`effects: damageType(weapon, "slashing", "replace")`, or spread it into a
+larger list, as in `effects: [...ignoreArmorSpeed(shield), add(shield, enhancement(amount))]`.
+The replacement already sequences removal of the old types before adding the new one.
 The compiler chooses timings for each property and keeps the surrounding conditions
 in every affected evaluation. Use [explicit sequences](semantics.md#explicit-order)
 when a mechanic depends on the result of another effect.
@@ -176,7 +178,7 @@ Use `add(skillBonus(pickOf(records.bluff)), 2)` for a single skill and
 `add(checks.knowledge, 2)` for all Knowledge skills. Use the `knowledge`
 filter in `where(hero.skills, knowledge)` to select individual skills.
 
-For fixed skill bonuses and ability DCs, the compiler uses Hero Lab's
+For additive changes to fixed skills and ability DCs, the compiler uses Hero Lab's
 `#skillbonus` and `#dc` macros. They use `childfound`, so a missing pick
 doesn't trigger a lookup error. Keep `when(hasRecord(...), ...)` when the
 whole effect depends on the pick. Choices and loop members use their
@@ -516,8 +518,10 @@ shows which fields and linked abilities can be read from installed definitions.
 
 ## Verify a change
 
-`bun test` checks compiler output. Run `bun run verify` for simulated effects
-or `bun run test:all` to include both suites and static checks.
+`bun test` checks compiler output. Run `bun run verify:sim` for simulated
+effects, including [recorded stacking and menu cases](bonus-verification.md#stacking-and-menus).
+`bun run verify` adds offline builds and compatibility checks.
+`bun run test:all` includes both suites and static checks.
 The simulator executes a subset of the generated scripts. It does not validate the
 Classic UI, installed game data, macro implementation or saved portfolios.
 

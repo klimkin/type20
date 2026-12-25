@@ -36,7 +36,8 @@ The same non-unique ability has three conditional bootstraps. Each sets
 and +4. Starting at zero, checking +2, checking +4, unchecking +2 and checking
 +1 gave initiative 2, 6, 4 and 5 respectively. Each checkbox remained
 independent. Use the parameter as the instance key, never the table order.
-Harrowing also needs a single active roll limit across these instances.
+Harrowing uses the tracker's default policy to allow only one active roll
+across its instances.
 
 ## 4. Saved counters
 
@@ -64,7 +65,7 @@ Source remain user-editable. Changing the pool order requires a migration.
 
 ## 6. Harrowing in Classic
 
-The regular build has one InPlay thing, one Ability thing and twelve
+The Harrowing build has one InPlay thing, one Ability thing and twelve
 conditional bootstraps. The 18 editor counters are controls. The full
 Miscellaneous section had no counters or Edit effects entry after reload.
 Other Adjustments decreased from 406 to 387 on the test installation.
@@ -81,3 +82,15 @@ button. Manual Reflex −1 changed the save from zero to −1 and disabling
 the adjustment restored zero. On a separate empty reading True Neutral
 waited for an opposite. LG gave seven uses and two penalties in that
 trial. Confirming Reroll produced a new reading of nine uses.
+
+In a separate save and reload trial, the Test portfolio retained all
+seven spent uses and two penalties. The [current rule](harrowing.md#pause-end-or-replace-the-reading)
+stops applying penalties when the last bonus is spent.
+
+Harrowing stays under Spell Adjustments because it is a spell. Hero Lab
+also supports [conferred adjustments](https://forums.wolflair.com/threads/spell-and-conferred-ability-adjustments-id-appreciate-help-from-the-community.11561/)
+for non-spell effects. The conferred row test uses
+[`Helper.AdjConfer` on the parent](https://forums.wolflair.com/threads/druid-wildshape-templates.10750/page-2)
+and [automatic tags on the bootstrapped rows](https://hlkitwiki.wolflair.com/index.php?title=Bootstrap_Element_%28Data%29)
+to change which table shows the entries on the current hero. Effects
+stay on that hero.

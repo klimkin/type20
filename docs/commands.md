@@ -1,0 +1,68 @@
+# Commands and outputs
+
+Run commands from the repository root with Bun 1.5.0 or later.
+Bun executes imported TypeScript modules, including during `explain`.
+
+## Build and install
+
+| Command | Result |
+| --- | --- |
+| `bun install --frozen-lockfile --ignore-scripts` | Install project dependencies using the locked versions. |
+| `bun run check` | Type-check the project and lint rules, examples and diagnostics. |
+| `bun run build` | Run `check` and compile `rules/*.ts`, excluding declaration files. |
+| `bun run build:catalogs` | Run `check` and build the four [catalog examples](catalogs.md). |
+| `bun src/cli.ts <source.ts> [output]` | Compile one module directly. Run `bun run check` separately for project type checks and lint. |
+| `bun src/cli.ts explain <source.ts>` | Report effects, conditions, dependencies and timing without writing generated files. Explicit scripts are opaque. |
+| `bun run install [--rule <source.ts>] [directory]` | Check, build and [install](install.md) one module or all default rules. |
+| `bun run probe` | Build and simulate the [reload diagnostic](probe.md) alone. |
+
+The `type20` binary points to `src/cli.ts`. Where it is on the path,
+`type20 explain <source.ts>` works the same way.
+
+## Files
+
+Each module has one default export. The CLI uses the first source name in
+a bundle, replacing runs of characters outside letters, digits, underscores
+and hyphens with a hyphen. The default path is `output/Type20-<name>-DSL.user`
+or `.aug` for a structure. Export a string named `outputName` to replace
+`<name>-DSL` with a stable filename stem.
+
+An explicit output path overrides that default for one module. The CLI puts
+`Type20-` at the start of the filename exactly once. A companion structure
+uses the same stem and the `.aug` extension. Builds leave older files in place.
+
+## Package exports
+
+| Import | Purpose |
+| --- | --- |
+| `type20/core` | Low-level programs, symbolic selectors, modifiers and tracker editors |
+| `type20/pf1` | Pathfinder record builders, checks, selectors and effects |
+| `type20/bonus-items` | Custom magic item preset and square pricing formula |
+| `type20/herolab` | Compile rules, author native data and structure documents, or combine rules with data |
+
+## Checks
+
+| Command | Coverage |
+| --- | --- |
+| `bun test` or `bun run test` | Fast unit tests in `test/`, including compiler output and simulator primitives |
+| `bun run verify:sim` | Focused [character simulation](simulator.md), recorded Hero Lab cases and 12,000 generated cases by default |
+| `bun run verify` | Includes the simulation suite, offline builds, saved layouts, XML round trips and [20,000 generated cases in total](property-testing.md) |
+| `bun run test:all` | Type checking, linting, unit tests and offline verification |
+
+`test:all` runs each offline tier once, including a separate type check for
+tests. Verification builds use temporary directories and leave `output/`
+untouched. See [property testing](property-testing.md) for seeds and run counts.
+
+## Saved character compatibility
+
+`bun tools/save-compatibility.ts` checks the [saved layouts](../verify/fixtures/save-layouts.json)
+from `0f0a05d` plus the feat menu examples from `f449563`. It also runs under
+`bun run verify`. The baseline covers record IDs, adjustment and feat menu
+order and criteria, purchase controls, counter ranges, activation slots and
+packed tracker layouts. Renaming a tracked source file or changing a filter
+requires review. New records may be added freely.
+
+Keep the baseline until a release is ready. After reviewing changes and
+planning any migration, run `bun tools/save-compatibility.ts --write` and
+review the diff. This check cannot migrate portfolios or detect changes
+in the meaning of arbitrary scripts. See the [live menu checks](bonus-verification.md#selection-compatibility).

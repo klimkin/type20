@@ -2,12 +2,8 @@
 
 Use `bun test` while editing a rule. Run `bun run verify` to exercise compiled rules against generated inputs and fixed scenarios. Both suites run locally with Bun and TypeScript. Hero Lab is needed only for live trials and comparisons with installed files.
 
-| Command | What runs |
-| --- | --- |
-| `bun test` | Unit tests for the compiler, DSL and simulator primitives |
-| `bun run verify:sim` | In-memory [character simulation](simulator.md), recorded trials and 12,000 generated cases |
-| `bun run verify` | Offline CLI builds, XML round trips, simulation and properties |
-| `bun run test:all` | Static checks, unit tests and offline verification |
+For [character simulation](simulator.md) alone, run `bun run verify:sim`.
+See the [command reference](commands.md#checks) for the complete test suites.
 
 ## Execution order
 
@@ -66,15 +62,21 @@ The tests compile real DSL rules and execute their emitted scripts with the [Typ
 | [Compilation](../verify/primitives.test.ts) | Compile a generated pooled rule or bundle twice. Compare both the data and companion documents byte for byte. |
 | [Keen](../verify/adjustments.test.ts) | Only the selected weapon gains `Helper.Keen`. Applying it twice leaves the same state. Disabled or unselected adjustments do nothing. |
 | [Damage types](../verify/adjustments.test.ts) | Adding slashing preserves existing types. Replacing leaves only slashing. Preserve other tags, fields and weapons in both cases. |
+| [Weapon tag order](../verify/adjustments.test.ts) | Check slashing and Keen before and after a change in a sequence. Each check sees the tags at its own step. |
 | [Typed luck](../verify/adjustments.test.ts) | Check the exact field, selected weapon ID and amount sent to `#applybonus`, including the absence of calls when disabled or unselected. |
 | [Harrowing](../verify/trackers.test.ts) | Generate nine distinct cards and sequences of activation, spending, toggling, simulated reloads, restoring a checkpoint and confirmed rerolls. Check grants, spending, visibility, active effects and penalties after every action. |
 | [Ward practice](../verify/trackers.test.ts) | Track two independent wards. Activation pays two charges. Finishing, pausing and reloading spend none. |
 
-The generated Harrowing sequences use a lawful good hero. Both [row](../test/simulation/rows.ts) and [pool](../test/simulation/harrowing.ts) fixtures also run all 648 fixed combinations of alignment, opposition and first card. Fixed checks cover spending the last bonus, restoring a use and [expiry when separate wards each have one charge left](../test/simulation/trackers.ts). The [previous save and reopen trial](../README.md#verification) covers real portfolio persistence. A simulated reload only exercises the scripts' loading path.
+The generated Harrowing sequences use a lawful good hero. Both [row](../test/simulation/rows.ts) and [pool](../test/simulation/harrowing.ts) fixtures also run all 648 fixed combinations of alignment, opposition and first card. Fixed checks cover spending the last bonus, restoring a use and [expiry when separate wards each have one charge left](../test/simulation/trackers.ts). The [save and reopen trials](adjustment-storage.md#6-harrowing-in-classic) cover real portfolio persistence. A simulated reload only exercises the scripts' loading path.
 
-The former `criticalRange` rule could turn an 18–20 range into 19–20. A check that a bonus never makes a weapon worse would miss an omitted assignment. During rollout, temporary defects triggered counterexamples for all ten properties. The Keen test caught a missing assignment, a wrong target and a missing enable guard separately.
+The former `criticalRange` rule could turn an 18–20 range into 19–20. A check that a bonus never makes a weapon worse would miss an omitted assignment. Temporary defects triggered counterexamples for all ten properties in the initial rollout. The Keen test caught a missing assignment, a wrong target and a missing enable guard separately.
 
 ## Live calibration
+
+Generated cases can miss an incorrect assumption shared by the compiler
+and simulator. For example, both once kept only the largest circumstance
+bonus. [Stacking and menu trials](bonus-verification.md#stacking-and-menus)
+provide independent expected results for the [calibration tests](../verify/calibration.test.ts).
 
 These observations come from Hero Lab Classic 8.9h with Pathfinder 14.19. The [offline examples](../verify/calibration.test.ts) check the emitted weapon tags and initiative totals. Hero Lab itself calculates displayed critical ranges.
 

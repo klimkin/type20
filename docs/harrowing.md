@@ -1,6 +1,7 @@
 # Harrowing
 
-**Already have a reading saved in an older version?** Follow [Upgrading](#upgrading) first to preserve the draw and spent uses.
+**Using the old `pTsH9Rows` adjustment?** Follow [Upgrading](#upgrading)
+first to keep your effect counts and spent uses.
 
 Run `bun run install --rule rules/harrowing.ts` to build and install both `Type20-Harrowing-DSL.user` and `Type20-Harrowing-DSL.aug`. Keep the files together. The installer renames matching copies of `Harrowing-DSL.user` and `Harrowing-DSL.aug` so Hero Lab loads each definition once. If an older file differs, review it and move it outside the data directory before upgrading.
 
@@ -10,11 +11,11 @@ The numbered trials have been retired. If upgrading another installation, remove
 
 1. Choose the recipient’s alignment on **Background**, then add **Harrowing** under **Adjust → Spell Adjustments**. Hero Lab draws nine distinct cards from a 54-card deck. For True Neutral, open the wrench and select **LG**, **LE**, **CG** or **CE** as the opposite to start the draw.
 2. Use the checkbox on **Adjust** to switch the spell on or off. **Harrowing (6/8)** means six of eight one-use bonuses remain. When those run out, the title shows **Harrowing (0/8) - Ended** and the penalties stop. **Duration** is free for your notes.
-3. Open the **wrench** to see the reading. Each bonus shows remaining uses divided by the original count. **Reflex +1** with **2 / 2** gives two separate rolls at +1. **Reflex +2** with **1 / 1** gives one roll at +2. Each permanent effect shows its combined modifier once.
+3. Open the **wrench** to see the reading. Each bonus shows remaining uses divided by the original count. **Reflex +1** with **2 / 2** gives two separate rolls at +1. **Reflex +2** with **1 / 1** gives one roll at +2. Each ongoing penalty shows its combined modifier once.
 
 ## Enter a paper reading
 
-If alignment is missing, the wrench opens directly on the paper counters. For an existing draw, open the wrench and check **Edit effects**. The top section has twelve bonus counters. The bottom section has six permanent penalty counters. Each counter counts cards. For example, set **Reflex −1** to **2** for a total penalty of −2.
+If alignment is missing, the wrench opens directly on the paper counters. For an existing draw, open the wrench and check **Edit effects**. The top section has twelve bonus counters. The bottom section has six penalty counters. Each counter counts cards. For example, set **Reflex −1** to **2** for a total penalty of −2.
 
 Replace the generated counts with your paper results, including zeros. You can also enter counts without choosing an alignment. Aim for **9 / 9 assigned** across both sections. A message tells you how many to add or remove. Spending pauses during an invalid edit, and enabled penalties continue to apply. Each bonus count must cover all uses already spent. Uncheck **Edit effects** to return to the compact reading.
 
@@ -35,7 +36,7 @@ On **In-Play → Activated Abilities**, check **Activate** for one pool before t
 
 Only one bonus can apply at a time. The In-Play checkbox marks the current roll. In the wrench, a dot and a green highlight mark that same bonus. Exhausted bonuses stay visible in gray with zero remaining. Unchecking the spell dims the whole reading.
 
-Matching alignment gives +2 luck, the opposite gives a permanent −1, and other cards give +1 luck. Only the highest applicable luck bonus applies. Penalties stack, including any overlapping Crown penalty.
+Matching alignment gives +2 luck, the opposite gives an ongoing −1, and other cards give +1 luck. Only the highest applicable luck bonus applies. Penalties stack, including any overlapping Crown penalty.
 
 ## Pause, end or replace the reading
 

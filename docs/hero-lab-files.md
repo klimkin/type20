@@ -120,7 +120,7 @@ The Authoring Kit documents only the Debug Output window for `debug`. Open it wi
 
 ### `output/herolab.log`
 
-Confirmed. This is Type20's log, not Hero Lab's. The Type20 Check probe writes its state to the **Source** field on the character sheet. [`tools/herolab-log.mjs`](../tools/herolab-log.mjs) reads that field and appends each change as a line of JSON. See [verify a live reload](../README.md#verify-a-live-reload) for how to run it.
+Confirmed. Type20 creates this log. The Type20 Check probe writes its state to the **Source** field on the character sheet. [`tools/herolab-log.mjs`](../tools/herolab-log.mjs) reads that field and appends each change as a line of JSON. See [verify a live reload](probe.md#verify-a-live-reload) for how to run it.
 
 It records only this probe's load flags and checkbox state. It is not a general trace of a rule.
 

@@ -48,8 +48,8 @@ as a verified subset of the installed containers.
 | Adjustments and activated effects | InPlay, Ability, Tracker, SelectHelp | Typed adjustments, choices, conditions, activation, resources and profiles exist. Keep explicit choices for custom data. |
 | Polymorph and race data | PolyForm, PolymoHelp, BaseRace, BaseNatWep, RaceSpec | Use the [native form adapter](poly-form.md) for spells with built-in procedures. Read definitions for discovery and evaluated gizmo picks for dice. |
 | Spells | Spell, BaseSpell, Spell School, Metamagic | Type20 can refer to existing spells. Authoring a spellbook entry needs distinct caster-list, level and school support. Creating an adjustment alone does not teach a spell. |
-| Equipment | Armor, Weapon, Gear, Item Power | Existing adjustments can modify equipment. Add typed item definitions and configurable powers to cover authoring new gear. |
-| Feats, traits and classes | Feat, Trait, Class, Class Level, Class Special | Prioritize shared prerequisites, level gates and grants. A class requires related records, progression and UI. |
+| Equipment | Armor, Weapon, Gear, Item Power | Define [gear, wondrous items and custom magic items](catalogs.md) or [weapon and armor properties](adjustments.md#write-a-weapon-or-armor-property). |
+| Feats, traits and classes | Feat, Trait, Class, Class Level, Class Special | [Feats](adjustments.md#put-effects-on-a-feat-or-an-item) support two menus. Feats and class abilities share requirements, grants and daily uses. A full class also needs progression and related records. |
 | Custom dialogs | Entity, panel, layout, template, portal | Use existing entities when their controls fit. The Harrowing editor demonstrates a custom one. |
 | Campaign systems | Army, kingdom, rooms and teams | Treat these as distinct containers and relationships. Verify the owning context before reusing character effects. |
 | Changes to existing content | Hidden, Preclude, Extend Thing, Procedure | A reusable procedure call differs from defining a new procedure. Keep changes to native records explicit and scoped. |
