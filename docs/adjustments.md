@@ -499,7 +499,13 @@ adjustment({
 ```
 
 The PF1 `creatureForm` helper expands physical changes, movement, senses and
-natural weapons into a profile. `meldArmor()` marks ordinary armor and shields as
+natural weapons into a profile. Hero Lab stores a negative `naturalArmor`
+as a separate penalty. Change the value on the form to replace the penalty.
+Use `add(naturalArmorBonus, 1)` to offset it by 1. A rule that sets,
+multiplies, limits or reads the bonus alone would miss the penalty, so
+Type20 rejects that combination.
+
+`meldArmor()` marks ordinary armor and shields as
 melded for Hero Lab, clears their weight and speed reduction and preserves natural and
 Wild armor. [Beast Shape](beast-shape.md)
 uses the native wrench and Pathfinder's eligibility rules. The [native race probe](native-race.md)

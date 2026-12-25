@@ -123,28 +123,41 @@ function distributesTo(group: Access, field: Access) {
   return group.id === "AllKnow" && field.group === "skill.Bonus" && (!field.id || field.id.startsWith("skKnow"));
 }
 
+// Preserve the actual write target for scheduling, but check whether a
+// different field on the same pick can account for this contribution.
+function separateModifier(action: Action) {
+  if (action.kind === "bonus") return {
+    target: pickAccess(action.target, action.additiveField),
+    name: action.bonusType + (action.penalty ? " penalty" : " bonus"),
+  };
+  if (action.kind === "add" && action.stat.field === "Penalty")
+    return { target: pickAccess(action.stat.target, "Bonus"), name: "penalty" };
+}
+
 function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undefined) {
   const change = writer.action;
   if (!("stat" in change) && change.kind !== "bonus") return;
-  const target = change.kind === "bonus" ? pickAccess(change.target, change.additiveField) : writer.target!;
+  const modifier = separateModifier(change);
+  const target = modifier?.target ?? writer.target!;
   const operation = reader.action.kind;
   // Group and member assignments operate on separate fields. Only
   // contributions need ordering here. Reads are still checked below.
   const contribution = change.kind === "add" || change.kind === "bonus";
   if (limit(reader.action) || (contribution && (operation === "set" || operation === "multiply"))) {
     const field = reader.target!;
-    const typed = change.kind === "bonus" && overlaps(target, field);
+    const separate = modifier && overlaps(target, field);
     const group = distributesTo(target, field);
     const member = distributesTo(field, target);
     if (limit(reader.action)) {
-      if (typed)
-        return "A field limit cannot include a separately stored " + change.bonusType + (change.penalty ? " penalty." : " bonus.");
+      if (separate) return "A field limit cannot include a separately stored " + modifier.name + ".";
       if (group) return "Hero Lab applies the group bonus after the individual limit.";
       if (member) return "A group limit cannot constrain a separate bonus to " + describeAccess(target) + ".";
-    } else if (typed || group || member) {
+    } else if (separate || group || member) {
+      if (separate && change.kind === "add" && firstStep !== reader)
+        return operation + " cannot change a separately stored penalty. Adjust the penalty at its source.";
       const advice = (reader.owner === writer.owner ? "Use" : "Move both effects into one group and use") +
         " sequenceOf with " + operation + " first";
-      if (typed && change.step === "enhancement" && reader.action.stat.step === "weaponAttack") {
+      if (separate && change.kind === "bonus" && change.step === "enhancement" && reader.action.stat.step === "weaponAttack") {
         const amount = typeof change.amount === "number" ? change.amount : "amount";
         const stages = timing.enhancement.join(" ") + " → " + timing.weaponAttack.join(" ");
         return "Hero Lab applies equipment enhancements before weapon bonuses. " +
@@ -158,7 +171,7 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
       }
     }
   }
-  if (change.kind === "bonus") {
+  if (modifier) {
     // A sequence can put the read before the modifier. Note values are
     // always final, even when their guard runs in an earlier step.
     if (firstStep === reader && !note(reader.action)) return;
@@ -168,7 +181,7 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
       const advice = (field.group === "skill.Bonus" || (field.group === "save.Bonus" && field.id !== "svAll"))
         ? " Use totalOf in a title or annotation to show the final total." : "";
       return "The additive field for " + describeAccess(field) + " excludes the separately stored " +
-        change.bonusType + " modifier." + advice;
+        modifier.name + "." + advice;
     }
   } else {
     const field = reader.inputs.fields.find(input => distributesTo(target, input));

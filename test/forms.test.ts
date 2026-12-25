@@ -7,7 +7,7 @@ import { adjustments } from "./simulation/adjustments";
 import { hero as makeHero } from "./simulation/expressions";
 import shapes from "./fixtures/forms";
 import { styles } from "./fixtures/documents";
-import { join, naturalArmorBonus, set, signed, special } from "type20/pf1";
+import { capAt, floorAt, join, multiply, naturalArmorBonus, set, signed, special } from "type20/pf1";
 
 test("a rule cannot overwrite the natural armor granted by its selected form", () => {
   const bear = creatureForm({ id: "tBear", name: "Bear", size: "large", speed: 30, naturalArmor: 4 });
@@ -21,6 +21,25 @@ test("a rule cannot overwrite the natural armor granted by its selected form", (
     hero: h, chosen: { fields: { id: bear.id, name: bear.name }, tags: ["Custom.pShift", "Custom.tBear"] },
   });
   expect(h.sheet.mNatural).toBe(5);
+});
+
+test("a form penalty stays separate from the additive natural armor field", () => {
+  const form = creatureForm({ id: "tFrail", name: "Frail", size: "small", speed: 20, naturalArmor: -2 });
+  const base = { id: "pShift", name: "Shift", profiles: [form] };
+  for (const operation of [set, multiply, floorAt, capAt]) {
+    const rule = adjustment({ ...base, effects: [operation(naturalArmorBonus, 1)] });
+    expect(() => compile(rule)).toThrow(/Frail.*natural armor.*separately stored penalty/);
+  }
+  expect(() => compile(adjustment({ ...base, effects: [add(checks.will, naturalArmorBonus)] })))
+    .toThrow(/additive field for natural armor.*penalty/);
+
+  const run = adjustments(compile(adjustment({ ...base, effects: [add(naturalArmorBonus, 1)] })));
+  const h = makeHero();
+  run(base.id, { name: base.name, pIsOn: 1 }, {
+    hero: h, chosen: { fields: { id: form.id, name: form.name }, tags: ["Custom.pShift", "Custom.tFrail"] },
+  });
+  expect(h.sheet.mNatural).toBe(1);
+  expect(h.penalties.mNatural).toBe(-2);
 });
 
 test("a shape can grant independent movement, senses, defenses and named specials", () => {
