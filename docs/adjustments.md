@@ -243,7 +243,10 @@ ID in the others. An activation using parent fields requires a compatible parent
 ## Add a typed bonus
 
 Pass a number to `add` for an additive change. Pass a typed modifier to let
-Hero Lab combine bonuses of the same type.
+Hero Lab combine bonuses of the same type. Two circumstance bonuses of
++3 and +2 give +5, even if one applies to all saves and the other to
+Will. Two morale bonuses of those amounts give +3. Both types use
+separate fields, so `bonusOf` excludes them.
 
 | Builder | Supported checks | Modifiers |
 | --- | --- | --- |

@@ -45,7 +45,7 @@ export const fighterGroup = (id: keyof typeof fighterGroups): Filter<"weapon"> =
 export const weaponProficiency = (...filters: [Filter<"weapon">, ...Filter<"weapon">[]]): Action =>
   ({ kind: "proficiency", weapons: where(components.weapons, ...filters) });
 
-// Hero Lab keeps the highest bonus of each type.
+// Each type has a separate field, including additive circumstance modifiers.
 const bonusFields = {
   alchemical: "BonAlch", circumstance: "ModCirc", competence: "BonComp", enhancement: "BonEnhance", insight: "BonInsight",
   luck: "BonLuck", morale: "BonMorale", profane: "BonProfane", sacred: "BonSacred", trait: "BonTrait",

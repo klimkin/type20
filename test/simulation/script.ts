@@ -1,4 +1,4 @@
-import { expression, hero, location, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
+import { expression, hero, location, modifierTarget, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
 type Statement = (frame: Frame) => void | "done" | "break";
 
@@ -77,17 +77,17 @@ function statement(line: string): Statement {
     };
   }
   // A comma in the value would give Hero Lab an extra macro argument.
-  const bonus = /^#apply(bonus|penalty)\[(\w+),\s*(hero\.child\[(\w+)\]|field\[(pChosen|usrChosen[12])\]\.chosen|eachpick),\s*([^,]+)\]$/.exec(line);
+  const bonus = /^#apply(bonus|penalty)\[(\w+),\s*([^,]+),\s*([^,]+)\]$/.exec(line);
   if (bonus) {
-    const [,operation,field,owner,id,menu,amountText] = bonus;
+    const [,operation,field,owner,amountText] = bonus;
+    const id = modifierTarget(owner!);
     const penalty = operation === "penalty";
     const supported = penalty ? /^Pen(Luck|Morale)$/ :
       /^(Bon(Luck|Morale|Enhance|Insight|Alch|Comp|Profane|Sacred|Trait)|ModCirc|svResist|tACDeflect)$/;
     if (!field || !supported.test(field)) throw Error("Unsupported modifier: " + line);
     const value = macroArgument(amountText!);
     return f => {
-      const pick = owner === "eachpick" ? f.item?.fields : menu === "pChosen" ? f.chosen?.fields : f.menus?.[menu!];
-      const target = id ?? String(required(pick?.id,line));
+      const target = id(f);
       const amount = Number(value(f));
       f.bonuses?.push({field,target,amount});
       const byType = f.hero.bonuses[target] ??= {};

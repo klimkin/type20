@@ -373,7 +373,10 @@ export class Context {
       case "abilityValue": return emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
       case "bonus": {
         const field = identifier(action.field), target = this.pick(action.target), amount = this.number(action.amount);
-        const apply = modify(action.penalty ? "penalty" : "bonus",field,target,amount,true);
+        // #applybonus keeps only the highest value written to the pick.
+        const apply = action.bonusType === "circumstance"
+          ? e.increase(x.numberField(field,target),amount)
+          : modify(action.penalty ? "penalty" : "bonus",field,target,amount,true);
         if (typeof action.amount === "number") return emit(action.step,apply);
         if (action.bonusType !== "morale" && action.bonusType !== "luck")
           return emit(action.step,e.when(x.gt(amount,0),[apply]));

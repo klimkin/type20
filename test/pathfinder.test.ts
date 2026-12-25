@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { pathfinder, stacked, type Character } from "./simulation/pathfinder";
 
-test("stacking selects the greatest contribution of each type and the worst typed penalty", () => {
+test("stacking sums circumstances and selects the best luck and worst luck penalty", () => {
   const one = { BonLuck: 4, PenLuck: -2, BonMorale: 2 };
   const two = { BonLuck: 3, PenLuck: -3, BonComp: 5 };
   expect(stacked(one, two)).toBe(8);
   expect(stacked(two, one)).toBe(8);
+  expect(stacked({ ...one, ModCirc: 3 }, { ...two, ModCirc: 2 })).toBe(13);
   expect(stacked()).toBe(0);
 });
 

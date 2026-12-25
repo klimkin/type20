@@ -55,7 +55,23 @@ export function required<T>(value: T | undefined, name: string): T {
   return value;
 }
 
+// A fixed pick, a menu and a loop can all refer to the same modifier field.
+export function modifierTarget(owner: string): (f: Frame) => string {
+  const child = /^hero\.child\[(\w+)\]$/.exec(owner);
+  if (child) return () => child[1]!;
+  if (owner === "eachpick") return f => String(required(f.item?.fields.id, owner));
+  if (owner === "field[pChosen].chosen") return f => String(required(f.chosen?.fields.id, owner));
+  const menu = /^field\[(usrChosen[12])\]\.chosen$/.exec(owner);
+  if (menu) return f => String(required(f.menus?.[menu[1]!]?.id, owner));
+  throw Error("Unknown modifier target " + owner);
+}
+
 export function location(token: string): [Slot, string] {
+  const circumstance = /^(.+)\.field\[ModCirc\]\.value$/.exec(token);
+  if (circumstance) {
+    const id = modifierTarget(circumstance[1]!);
+    return [f => f.hero.bonuses[id(f)] ??= {}, "ModCirc"];
+  }
   if (token === "hero.child[ArmorClass].field[tACDodge].value") return [f => f.hero.sheet, "tACDodge"];
   const menu = /^field\[(usrChosen[12])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (menu) return [f => required(f.menus?.[menu[1]!], token), menu[2]!];

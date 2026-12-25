@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import * as fc from "fast-check";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, abilityScore, add, adjustment, atLeast, bonusOf, capAt, checks, competence, counter,
-  damageBonus, dodgeBonus, enhancement, floorAt, floorDivide, forEach, hero, join, luck, maximum, minimum,
-  morale, multiply, naturalArmorBonus, pickOf, plus, records, sequenceOf, set, signed, skillBonus, title,
+  abilityModifier, abilityScore, add, adjustment, atLeast, bonusOf, capAt, checks, counter,
+  damageBonus, dodgeBonus, enhancement, floorAt, floorDivide, forEach, hero, join, maximum, minimum,
+  multiply, naturalArmorBonus, pickOf, plus, records, sequenceOf, set, signed, skillBonus, title,
   totalOf, weaponBonus, when, type Action,
 } from "type20/pf1";
 import { pathfinder } from "../test/simulation/pathfinder";
 import { reference } from "../test/simulation/reference";
 import { property } from "./property";
+import { bonuses } from "./stacking";
 
 const n = fc.integer({ min: -10, max: 10 });
 const input = fc.record({ will: n, stealth: n, value: n });
@@ -44,7 +45,7 @@ function compare(effects: Action[], data: { will: number; stealth: number; value
 
 const contribution = fc.record({
   target: fc.constantFrom("will", "reflex", "saves", "skills", "stealth"),
-  type: fc.constantFrom("plain", "luck", "morale", "competence"),
+  type: fc.constantFrom("plain", ...Object.keys(bonuses) as (keyof typeof bonuses)[]),
   offset: n, threshold: fc.option(n),
 });
 
@@ -52,8 +53,7 @@ property("shuffled contributions match independent save and skill totals",
   fc.tuple(input, fc.array(contribution, { minLength: 1, maxLength: 7 })), ([data, parts]) => {
     const effects = parts.map(({ target, type, offset, threshold }) => {
       const value = plus(control, offset);
-      const action = add(targets[target], { plain: value, luck: luck(value), morale: morale(value),
-        competence: competence(value) }[type]);
+      const action = add(targets[target], type === "plain" ? value : bonuses[type](value));
       return threshold === null ? action : when(atLeast(control, threshold), action);
     });
     compare(effects, data);

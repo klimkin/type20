@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, activation, add, adjustment, armorClassBonus, baseAttack, characterLevel, checks,
-  choose, damageBonus, deflection, dodgeBonus, enhancement, floorDivide, forEach, hero, insight, luck, morale, naturalArmorBonus,
-  records, signed, skillBonus, skillRanks, speedBonus, title, totalOf, weaponBonus, type Action,
+  choose, circumstance, counter, damageBonus, deflection, dodgeBonus, enhancement, floorDivide, forEach, hero, insight, luck,
+  morale, naturalArmorBonus, pickOf, records, signed, skillBonus, skillRanks, speedBonus, title, totalOf, weaponBonus, type Action,
 } from "type20/pf1";
 import trials from "../diagnostics/bonus-totals";
 import gear from "../examples/gear";
@@ -35,6 +35,28 @@ test("all saves and Knowledge groups distribute once, keeping base values out of
   }, scores: { aINT: 14 } }, pick);
   expect(result.hero.sheet.svWill).toBe(2);
   expect(result.totals).toMatchObject({ svWill: 9, svRef: 2, svFort: 2, skStealth: 1, skKnowArc: 9 });
+});
+
+test("circumstance bonuses stack on one pick and across groups while morale keeps its maximum", () => {
+  const stealth = skillBonus(pickOf(records.stealth));
+  const amount = counter({ min: -2, max: 3, initial: 2 });
+  const run = pathfinder(compile([
+    rule(add(checks.will, circumstance(3)), add(stealth, circumstance(3)),
+      add(checks.initiative, morale(3)), title(signed(totalOf(checks.will)))),
+    adjustment({ id: "pSecond", name: "Second", inputs: [amount], effects: [
+      add(checks.will, circumstance(2)), add(checks.skills, circumstance(amount)), add(checks.initiative, morale(2)),
+    ] }),
+    adjustment({ id: "pGroup", name: "Group", effects: [add(checks.saves, circumstance(1))] }),
+  ]));
+  const second = { id: "pSecond" }, group = { id: "pGroup" };
+  for (const entries of [[pick, second], [second, pick]]) {
+    const result = run(heroBase, ...entries);
+    expect(result.totals).toMatchObject({ svWill: 5, skStealth: 5, Initiative: 3 });
+    expect(result.hero.sheet).toMatchObject({ svWill: 0, skStealth: 0 });
+    expect(result.entries.pTest!.livename).toBe("+5");
+  }
+  expect(run(heroBase, pick, second, group).totals).toMatchObject({ svWill: 6, svFort: 1, svRef: 1 });
+  expect(run(heroBase, pick, { ...second, fields: { pAdjust: -1 } }).totals.skStealth).toBe(3);
 });
 
 test("Charisma grants insight to Will and a signed morale modifier to attack", () => {

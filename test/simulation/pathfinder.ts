@@ -36,15 +36,16 @@ export type Entry = {
 // Combine overlapping sources by type, including bonuses inherited from a
 // group. A typed penalty has its own field and competes with other penalties.
 export function stacked(...sources: (Record<string, number> | undefined)[]) {
-  const best = new Map<string, number>();
+  const combined = new Map<string, number>();
   for (const source of sources) {
     if (!source) continue;
     for (const [key, n] of Object.entries(source)) {
       const select = key.startsWith("Pen") ? Math.min : Math.max;
-      best.set(key, select(best.get(key) ?? 0, n));
+      const previous = combined.get(key) ?? 0;
+      combined.set(key, key === "ModCirc" ? previous + n : select(previous, n));
     }
   }
-  return [...best.values()].reduce((sum, n) => sum + n, 0);
+  return [...combined.values()].reduce((sum, n) => sum + n, 0);
 }
 
 function native(base: Character) {

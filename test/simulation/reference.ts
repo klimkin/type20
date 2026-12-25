@@ -95,7 +95,8 @@ export function reference(effects: readonly Action[], trial: Trial) {
     let typed = 0;
     for (const type of new Set(included.map(c => c.type))) {
       const values = included.filter(c => c.type === type).map(c => c.value);
-      typed += Math.max(0, ...values) + Math.min(0, ...values);
+      typed += type === "circumstance" ? values.reduce((a, b) => a + b, 0)
+        : Math.max(0, ...values) + Math.min(0, ...values);
     }
     fields[key] = sources.reduce((sum, source) => sum + current(source), 0);
     totals[key] = check.base + fields[key] + typed;

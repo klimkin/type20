@@ -10,7 +10,7 @@ const text = [
 ];
 const values = [
   "abDuration","abilActive","abilAct2","abDC","abImprove","abUserVal","abValue","abValue2","actUser",
-  "Bonus","Penalty","CompLevBas","cOverSplRs","cTotalLev","gCost","gIsEquip","gWeight","iCL",
+  "Bonus","Penalty","ModCirc","CompLevBas","cOverSplRs","cTotalLev","gCost","gIsEquip","gWeight","iCL",
   "pAdjust","pIsOn","pMode","pUsePicks","pUsePicks2","rAC","rHitDice","rSpCastLev","sCL",
   "skItem","tACDodge","tAtkBase","tManSize","trkUsed","usrIndex","wRanAtk","wSizeMod",
   "xEffectLev","xExtraLev","xTotalLev",

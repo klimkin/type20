@@ -26,13 +26,20 @@ test("calculated luck and morale use separate bonuses and penalties, other bonus
   expect(() => add(choose(hero.armor), enhancement(-1))).toThrow("Unsupported typed penalty");
 });
 
-test("typed bonuses go through the native stacking macro", () => {
+test("circumstance bonuses add to their own field, leaving the plain bonus separate", () => {
   const perception = skillBonus(pickOf(records.perception));
+  const xml = generate(add(perception, circumstance(2)));
+  expect(xml).toContain("hero.child[skPercep].field[ModCirc].value += 2");
+  expect(xml).not.toContain("#applybonus");
+  expect(() => generate(add(checks.will, circumstance(3)), capAt(checks.will, 2)))
+    .toThrow("separately stored circumstance bonus");
+});
+
+test("non-stacking typed bonuses go through the native stacking macro", () => {
   const cases: [BonusType, Action, string][] = [
     ["sacred", add(checks.saves, sacred(2)), "#applybonus[BonSacred,hero.child[svAll],2]"],
     ["profane", add(checks.attack, profane(1)), "#applybonus[BonProfane,hero.child[Attack],1]"],
     ["trait", add(checks.initiative, trait(2)), "#applybonus[BonTrait,hero.child[Initiative],2]"],
-    ["circumstance", add(perception, circumstance(2)), "#applybonus[ModCirc,hero.child[skPercep],2]"],
     ["morale", add(damageBonus, morale(1)), "#applybonus[BonMorale,hero.child[Damage],1]"],
     ["resistance", add(checks.will, resistance(3)), "#applybonus[svResist,hero.child[svWill],3]"],
     ["deflection", add(armorClassBonus, deflection(1)), "#applybonus[tACDeflect,hero.child[ArmorClass],1]"],
