@@ -1,3 +1,4 @@
+import { ruleLabel } from "./identity";
 import { compileForm, type Form } from "./form";
 import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
@@ -65,6 +66,8 @@ function bootstrap({ id, condition, tags, values }: Grant): Bootstrap {
 function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing {
   const { id, name, description, summary, replaces, sources } = r.identity;
   if (!name.trim()) throw Error("Missing record name");
+  if (Object.hasOwn(r.identity, "replaces") && replaces == null)
+    throw Error(ruleLabel(id, name) + " — Missing replacement target. Check the reference or omit replaces to create a new record.");
   // Hero Lab requires evaluations before validation and prerequisites.
   const order = { run: 0, validate: 1, require: 2, prerequisite: 3 };
   const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);

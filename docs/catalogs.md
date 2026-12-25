@@ -115,6 +115,8 @@ A catalog groups definitions with different component sets in one file. An item 
 Use the record itself for a reference. For example, `replaces: outfit`
 and `supplements: outfit` can share one gear reference. A companion's
 `masterHas` requirement accepts the feat returned by `feat(...)`.
+Omit `replaces` to create a new record. If you supply `replaces` and
+the lookup returns `undefined` or `null`, even a direct build fails.
 
 Use named references from `type20/pf1` for installed content. A deity
 takes `domains: [domains.law]` and `favoredWeapons: [weapons.dagger]`.

@@ -138,6 +138,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
   const out = file("Type20-invalid.user");
   await Bun.write(out, "previous build");
   for (const [expression, error] of [
+    ['feat({...base, replaces:feats.dodge})', "Test (pTest) — Missing replacement target"],
     ['gear({...base, protection: { save: checks.will }})', "Retired protection"],
     ['wondrousItem({...base, slot: "neck", inputs: [choose(hero.skills)]})', "support inputs"],
     ['wondrousItem({...base, slot: "neck", equipped: [{channel:"Positive",extraDice:1}]})', "Unknown channel"],
@@ -149,7 +150,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     ['tracker({spendOn:"start"})', "Unknown spending"],
   ] as const) {
     await Bun.write(source, `import {gear, checks, adjustment, wondrousItem, damageType, choose, hero,
-      domains, animalTrick, spellAdjustment, effectPools, luck, catalog} from ${JSON.stringify(pf1)};
+      domains, animalTrick, spellAdjustment, effectPools, luck, catalog, feat, feats} from ${JSON.stringify(pf1)};
       const base = { id:"pTest", name:"Test", cost:1, weight:1 }, w = choose(hero.weapons);
       const tracker = policy => spellAdjustment({ id:base.id, source:{name:base.name}, endWhen:"manual",
         layout:effectPools("Tst",{policy}), onAdd:[{target:checks.will,effect:luck(1).consumable()}] });

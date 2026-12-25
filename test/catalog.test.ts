@@ -88,6 +88,18 @@ test("catalog fields, equipment timing and requirements vary independently", () 
   expect(() => wondrousItem({ ...fixture, slot: "neck", cost: 1, effects: [add(skillBonus(pickOf(abilities.pounce)), competence(1))] })).toThrow("skill pick");
 });
 
+test("omitting replaces creates a record but an unresolved replacement fails", () => {
+  const spec = { id: "fStudy", name: "Study" };
+  expect(generate(feat(spec))).not.toContain("replaces=");
+  expect(generate(feat({ ...spec, replaces: "fExternal" }))).toContain('replaces="fExternal"');
+  for (const replaces of [undefined, null]) {
+    // @ts-expect-error Direct builds may pass an unresolved reference.
+    expect(() => generate(feat({ ...spec, replaces }))).toThrow("Study (fStudy) — Missing replacement target");
+    // @ts-expect-error The same check applies to items.
+    expect(() => generate(wondrousItem({ ...spec, slot: "neck", replaces }))).toThrow("Missing replacement target");
+  }
+});
+
 test("catalog references use the original IDs for replacements, skills and master checks", () => {
   const bond = feat({ id: "fBond", name: "Bond", replaces: feats.powerAttack });
   const xml = generate(bond, animalCompanion({
