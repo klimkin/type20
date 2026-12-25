@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { bonusOf, add, adjustment, checks, choose, creatureForm, hero, polymorph, senses, spellTrample } from "type20/pf1";
+import { ability, activation, bonusOf, add, adjustment, checks, choose, creatureForm, hero, polymorph, senses, spellTrample } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 import { script } from "./simulation/script";
 import { adjustments } from "./simulation/adjustments";
@@ -153,4 +153,20 @@ test("a tracker can replace the entire form while retaining its controls and bin
   expect(xml).toContain("portal[dec0].left = 235");
   expect(xml).toContain('field[Notes].text = "P20R0"');
   expect(xml).not.toMatch(/Edit effects|One-use bonuses|portal\[edit\]/);
+});
+
+test("a child bonus requires an enabled parent with a selected profile", () => {
+  const form = { id: "tBird", name: "Bird", effects: [add(checks.reflex, 1)] };
+  for (const grant of [ability, activation]) {
+    const child = grant({ id: "aBird", name: "Alert", effects: [add(checks.will, 3)] });
+    const apply = adjustments(compile(adjustment({ id: "pWing", name: "Wing", profiles: [form], grants: [child] })));
+    for (const pIsOn of [0, 1]) for (const selected of [false, true]) {
+      const h = makeHero();
+      const chosen = { fields: { id: form.id, name: form.name }, tags: ["Custom.pWing", "Custom.tBird"] };
+      apply("pWing", { pIsOn, name: "Wing" }, { hero: h, ...(selected && { chosen }) },
+        [{ id: child.id, fields: { abilActive: 1 } }]);
+      expect(h.sheet.svWill ?? 0).toBe(pIsOn && selected ? 3 : 0);
+      expect(h.sheet.svRef ?? 0).toBe(pIsOn && selected ? 1 : 0);
+    }
+  }
 });

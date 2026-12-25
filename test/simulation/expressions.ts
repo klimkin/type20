@@ -152,10 +152,11 @@ function reference(token: string): Expression {
   if (focused) return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(focused[1]!));
   const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
   if (skill) return f => Number(!!f.skills?.[skill[1]!]);
-  const selection = /^field\[(pChosen2?|usrChosen[123])\]\.(ischosen|chosen.idstring)$/.exec(token);
+  const selection = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.(ischosen|chosen.idstring)$/.exec(token);
   if (selection) return f => {
     const field = selection[1]!;
-    const id = f.self[field] ?? (field === "pChosen" ? f.chosen?.fields.id : f.menus?.[field]?.id);
+    const owner = token.startsWith("root.") ? required(f.parent, token) : f.self;
+    const id = owner[field] ?? (field === "pChosen" ? f.chosen?.fields.id : f.menus?.[field]?.id);
     return selection[2] === "ischosen" ? Number(!!id) : required(id,token);
   };
   const live = /^hero\.childlives\[(\w+)\]$/.exec(token);

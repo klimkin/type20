@@ -119,9 +119,10 @@ export class Context {
   }
 
   // Each instance owns its activation state and can still read the parent's controls.
-  ability(grant: Extract<Grant, { kind: "activation" | "ability" }>): () => Thing {
+  ability(grant: Extract<Grant, { kind: "activation" | "ability" }>, requiresProfile: boolean): () => Thing {
     if (!grant.effects.length) throw Error("Empty " + grant.kind);
     const child = new Context([], grant.id, this, this.minion, undefined, this.analysis);
+    if (requiresProfile) child.guards.push(selectionGuard("pChosen", x.root));
     child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }]);
     if (grant.kind === "activation") {
       child.guards.unshift(e.stopIf(x.absent(x.numberField("abilActive"))));
@@ -650,7 +651,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
   const programs = ctx.programs();
   const abilities = rule.grants.map(grant =>
-    grant.kind === "activation" || grant.kind === "ability" ? ctx.ability(grant) : undefined);
+    grant.kind === "activation" || grant.kind === "ability" ? ctx.ability(grant, !!rule.profiles) : undefined);
   analysis.finishBatches();
   for (const [index, grant] of rule.grants.entries()) {
     if (grant.kind === "activation" && grant.instances) grants.push(...instances(grant.id, grant.instances));
