@@ -96,6 +96,11 @@ value. Without the sequence the build reports both conflicting effects.
 The same check covers tags, conditions, filters and an adjustment's
 activations. Hero Lab may still make an explicit order impossible.
 
+Use `when` for a condition Hero Lab can evaluate. When the player must
+judge the situation, use `against("traps", add(checks.reflex, 2))`.
+The player sees a +2 note on Reflex and the save stays unchanged.
+Only `add` can go inside `against`.
+
 Notes read final available field values. Text appended to one destination
 keeps its presentation order. See [Effect semantics](semantics.md) for
 sequence boundaries, stable conditions, limits and record scope.

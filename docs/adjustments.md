@@ -79,7 +79,8 @@ The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
 | Keep the existing types | `damageType(weapon, "piercing", "add")` |
 | Check both conditions | `all(above(amount, 0), matches(shield, shields))` |
 | Compute the title | `title(join(nameOf(weapon), " ", signed(amount)))` |
-| Add a sheet note | `situational(skill, "On ice")` |
+| Describe a situational bonus | `against("traps", add(checks.reflex, circumstance(2)))` |
+| Add a free-text sheet note | `situational(skill, "On ice")` |
 
 Some PF1 helpers return several effects. Spread them into the enclosing list.
 For example, `effects: [...ignoreArmorSpeed(shield), add(shield, enhancement(amount))]`.

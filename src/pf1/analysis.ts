@@ -38,6 +38,7 @@ export function describeAmount(value: Amount): string {
     }
     case "plus": case "minus": case "times": case "minimum": case "maximum":
       return value.kind + "(" + describeAmount(value.left) + ", " + describeAmount(value.right) + ")";
+    case "classScaling": return `base ${value.base} plus 1 per ${value.everyLevels} levels`;
     case "quotient": return "floor(" + describeAmount(value.value) + " / " + value.divisor + ")";
     default: return value.kind;
   }
@@ -54,6 +55,15 @@ export function describeEffect({action, target, owner}: Effect) {
     case "capAt": case "floorAt": text = action.kind + "(" + field + ", " + amount + ")"; break;
     case "mark": case "unmark": text = (action.kind === "mark" ? "adds " : "removes ") + field; break;
     case "call": text = "calls " + action.procedure.id + " (opaque)"; break;
+    case "situational": {
+      text = "shows a note";
+      if ("contribution" in action) {
+        const { contribution, description, situation } = action;
+        text += " on " + describeAccess(writeTarget(contribution)!) + " for " + describeAmount(contribution.amount) +
+          " " + description + situation;
+      }
+      break;
+    }
     case "title": text = "sets the title" + (typeof action.label === "string" ? " to " + action.label : ""); break;
     default: text = action.kind;
   }

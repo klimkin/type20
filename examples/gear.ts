@@ -1,5 +1,5 @@
 import {
-  abilityScore, add, catalog, checks, circumstance, components, enhancement, gear, itemSpell,
+  abilityScore, add, against, catalog, checks, circumstance, components, enhancement, gear, itemSpell,
   record, wondrousItem,
 } from "type20/pf1";
 
@@ -7,7 +7,7 @@ export const outputName = "Gear";
 
 // The original cape occupies the head slot and references a different spell entry for its tooltip.
 const seeInvisibility = record(components.spells, "spSeeInv2");
-const coldWeather = { save: checks.fortitude, against: "cold weather" };
+const coldWeather = "cold weather";
 const outfit = record(components.gear, "fClothCold");
 
 export default catalog({
@@ -27,13 +27,14 @@ export default catalog({
       id: "gT20Cold", name: "Cold weather outfit", replaces: outfit.id,
       weight: 7, cost: 8, clothing: true, merge: true,
       description: "Grants a +5 circumstance bonus on Fortitude saves against cold weather.",
-      protection: { ...coldWeather, bonus: circumstance(5) },
+      combinedNote: against(coldWeather, add(checks.fortitude, circumstance(5))),
     }),
     gear({
       id: "gT20Furs", name: "Furs", replaces: "gFurs",
       weight: 5, cost: 12, clothing: true, merge: true,
       description: "Supplement a cold weather outfit. The bonus does not stack with Survival.",
-      protection: { ...coldWeather, bonus: circumstance(2), supplements: outfit },
+      combinedNote: against(coldWeather, add(checks.fortitude, circumstance(2))),
+      supplements: outfit,
     }),
   ],
 });

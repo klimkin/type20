@@ -122,19 +122,22 @@ Here `makePiercing` removes the slashing tag. Retesting `slashing` before
   even when its values become available at different stages. Competing
   assignments such as two calls to `title` require an explicit sequence.
 
-## Situational effects (planned)
+## Situational effects
 
 Use plain functions. `when` applies an effect automatically when its
 predicate holds. `against` accepts only an `add` and displays a note.
 It never changes the unconditional total.
 
 ```ts
+const coldWeather = "cold weather";
+const meleeAttacks = "melee attacks";
 against(coldWeather, add(checks.fortitude, circumstance(2)))
 against(meleeAttacks, add(dodgeBonus, 2))
 ```
 
-Use the same form for gear and stances. Gear keeps its explicit
-`supplements` link so an outfit can include the furs in one combined note.
+Use the same form for gear and stances. For [combined gear notes](catalogs.md),
+`supplements` names the other item explicitly. This link is specific to
+that note and gives no general ordering guarantee between records.
 
 ## Scope
 

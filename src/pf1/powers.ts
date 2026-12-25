@@ -5,11 +5,11 @@ import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   defenses, type Defenses, featSituations, type Familiar, improvedFamiliar,
 } from "./traits";
-import { clearUnusedTag, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
+import { clearUnusedTag, stanceAmount, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
 import type { CheckBonus, ConferredTarget } from "./checks";
 import { present, self, stopIf, tagValue } from "../program";
 import { Context } from "./adjustment-entries";
-export { replaceBaseAttack, armorClass, dodge, scaling, dodgeArmor, conditionalArmor } from "./combat";
+export { replaceBaseAttack, scaling, dodgeArmor, conditionalArmor } from "./combat";
 import { societyExcluded } from "./creatures";
 import { components } from "./components";
 import { recordEffects, type RecordOptions } from "./record-effects";
@@ -51,10 +51,9 @@ export function stance(spec: Identity & {
   schedule("abilityValue", reads(spec.duration), spec.id);
   const analysis = new Analysis(spec.id);
   analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.requiresState + " and activation");
-  if ("effect" in spec.bonus) {
-    const { target, effect } = spec.bonus;
-    analysis.details.push("Dodge to AC " + (target.attack ? "(note vs. " + target.attack + " attacks)" : "(applied)") +
-      `, base ${effect.progression.base} plus 1 per ${effect.progression.everyLevels} levels`);
+  if (!("apply" in spec.bonus)) {
+    const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
+    analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(stanceAmount(spec.bonus)));
   }
   return {
     identity: spec, component: "CustomSpec", analysis, uniqueness: "unique", fields: { actName: spec.activation },

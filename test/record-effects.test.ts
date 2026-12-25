@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
+  abilityModifier, add, against, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
   hero, itemSpell, prerequisite, atLeast, characterLevel, naturalArmorBonus, speedBonus, dodgeBonus,
   pickOf, plus, record, records, senses, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
@@ -34,6 +34,15 @@ test("records reject empty toggles and adjustment controls", () => {
   expect(() => feat({ ...rush, toggle: true })).toThrow("Toggle without effects");
   expect(() => feat({ ...rush, toggle: "", effects: [add(checks.attack, 1)] })).toThrow("Empty toggle label");
   expect(() => feat({ ...rush, effects: [add(weaponBonus(choose(hero.weapons)), 1)] })).toThrow("Undeclared adjustment input");
+});
+
+test("combined gear notes require a fixed contribution and a free tracker", () => {
+  const spec = { id: "gCoat", name: "Coat", cost: 1, weight: 1 };
+  const combinedNote = against("cold", add(checks.fortitude, 2));
+  expect(() => gear({ ...spec, supplements: record(components.gear, "gLayer") })).toThrow("needs a combined note");
+  expect(() => gear({ ...spec, combinedNote, uses: { count: 1, per: "day" } })).toThrow("share a tracker");
+  expect(() => gear({ ...spec, combinedNote: against("cold", add(checks.fortitude, abilityModifier("CHA"))) }))
+    .toThrow("positive integer");
 });
 
 test("daily uses and grants work on feats, gear, wondrous items and properties", () => {

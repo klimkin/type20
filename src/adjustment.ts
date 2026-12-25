@@ -110,6 +110,7 @@ export type Step = "weaponAttack" | "equipment" | "checks" | "difficulty" | "enh
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step }>;
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | Stat | Readonly<{ kind: Binary; left: Amount; right: Amount }>
+  | Readonly<{ kind: "classScaling"; base: number; everyLevels: number }>
   | Readonly<{ kind: "parameter" | "sourceLevel" }>
   | Readonly<{ kind: "savedCount"; editor: SavedCounters; index: number }>
   | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
@@ -184,6 +185,14 @@ export const sequence = (first: Amount, count: Amount, increment: number): Label
 export const title = (label: Label): Action => ({ kind: "title", label });
 export const annotate = (target: PickRef, label: Label): Action => ({ kind: "annotate", target, label });
 
+type TypedAddition = Readonly<{
+  kind: "bonus"; bonusType: string; penalty?: boolean; target: PickRef; field: string; step: Step; amount: Amount;
+}>;
+export type Addition = (NumericAction & { kind: "add" }) | TypedAddition;
+export type Against = Readonly<{
+  kind: "situational"; target: PickRef; label: Label; contribution: Addition; description: string; situation: string;
+}>;
+
 export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "ordered"; effects: readonly Action[] }>
   | Readonly<{ kind: "call"; procedure: Procedure; step: Step }>
@@ -196,13 +205,13 @@ export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "annotate" | "damageNote" | "situational"; target: PickRef; label: Label }>
   | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>
   | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>
-  | Readonly<{ kind: "bonus"; bonusType?: string; penalty?: boolean; target: PickRef; field: string; step: Step; amount: Amount }>;
+  | TypedAddition | Against;
 
 export function set(stat: Stat, amount: Amount): Action { return { kind: "set", stat, amount }; }
 export function multiply(stat: Stat, amount: Amount): Action { return { kind: "multiply", stat, amount }; }
 export function floorAt(stat: Stat, amount: Amount): Action { return { kind: "floorAt", stat, amount }; }
 export function capAt(stat: Stat, amount: Amount): Action { return { kind: "capAt", stat, amount }; }
-export function add(stat: Stat, amount: Amount): Action {
+export function add(stat: Stat, amount: Amount): NumericAction & { kind: "add" } {
   return { kind: "add", stat, amount };
 }
 

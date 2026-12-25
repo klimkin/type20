@@ -1,6 +1,6 @@
 import {
-  add as increase, equal, plus, sequenceOf, when, where,
-  type Action, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
+  add as increase, equal, join, plus, sequenceOf, signed, when, where,
+  type Action, type Addition, type Against, type Amount, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
 import { components, records } from "./components";
@@ -61,9 +61,9 @@ export const insight = typed("insight");
 export const alchemical = typed("alchemical");
 export const trait = typed("trait");
 
-export function add(stat: Stat, value: Amount | TypedBonus): Action;
-export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Action;
-export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Action {
+export function add(stat: Stat, value: Amount | TypedBonus): Addition;
+export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Addition;
+export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Addition {
   if (stat.kind !== "stat") {
     if (typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
       throw Error("Expected an equipment enhancement");
@@ -148,6 +148,20 @@ export function extraDamage(target: Weapon, label: Label): Action {
 
 export function situational(target: PickRef, label: Label): Action {
   return { kind: "situational", target, label };
+}
+
+export function against(situation: string, contribution: Addition): Against {
+  if (contribution.kind !== "add" && contribution.kind !== "bonus")
+    throw Error("against accepts only add");
+  situation = situation.trim();
+  if (!situation) throw Error("Expected a situation for against");
+  const target = contribution.kind === "add" ? contribution.stat.target : contribution.target;
+  const type = contribution.kind === "bonus"
+    ? contribution.bonusType + (contribution.penalty ? " penalty" : " bonus")
+    : contribution.stat.field === dodgeBonus.field ? "dodge" : "";
+  const description = (type ? type + " " : "") + "vs. ";
+  const label = join(signed(contribution.amount), " " + description + situation);
+  return { kind: "situational", target, contribution, description, situation, label };
 }
 
 export const feats = {

@@ -5,7 +5,7 @@ import { bonusItems } from "type20/bonus-items";
 import {
   add, competence, pickOf, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
-  abilityModifier, armorClass, dodge, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
+  abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 
 
@@ -100,7 +100,7 @@ test("defense tiers, stance progression and check modifiers use the supplied val
       defenses: { reduction: { id: "xDR", tiers: [{ fromHD: 1, amount: 2 }, { fromHD: 8, amount: 4 }] }, saves: [{ target: checks.reflex, amount: 1 }] } }),
     stance({ id: "cOther", name: "Other", classId: "cHelpBbn", className: "Barbarian", category: "test",
       categoryName: "Test", activation: "Act", exclusiveGroup: "Trial", requiresState: "Test", duration: abilityModifier("STR", { minimum: 2 }),
-      conflict: "One only", bonus: { target: armorClass, effect: dodge(scaling({ base: 3, everyLevels: 4 })) }, display: ["Receive ", " dodge"] }),
+      conflict: "One only", bonus: add(dodgeBonus, scaling({ base: 3, everyLevels: 4 })), display: ["Receive ", " dodge"] }),
     conferredChecks({ id: "pOther", name: "Other", duration: "1 min.", bonus: morale(-3), targets: [checks.saves] }),
   );
   expect(xml).toContain("herofield[tHitDice].value < 8");

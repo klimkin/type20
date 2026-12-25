@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { abilityModifier, add, adjustment, atLeast, capAt, characterLevel, checks, sequenceOf, when } from "type20/pf1";
+import { abilityModifier, add, adjustment, against, atLeast, capAt, characterLevel, checks, sequenceOf, when } from "type20/pf1";
 import { explain } from "../src/explain";
 import gear from "../examples/gear";
 
@@ -26,6 +26,14 @@ test("reports distinguish native stacking, conditional notes and opaque programs
 
   expect(explain(study)).toContain("opaque");
   expect(explain(shared).match(/activation Focus/g)).toHaveLength(2);
+});
+
+test("situational bonuses explain the condition without claiming a mechanical change", () => {
+  const report = explain(adjustment({ id: "pAlert", name: "Alert", effects: [
+    against("traps", add(checks.reflex, 2)),
+  ] }));
+  expect(report).toContain("shows a note on Reflex for 2 vs. traps");
+  expect(report).not.toContain("Additive contribution");
 });
 
 test("explain names conflicts even when compilation rejects a rule", () => {

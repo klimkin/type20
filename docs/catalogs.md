@@ -42,8 +42,18 @@ extras once while any item with that property is equipped.
 `gear` supports weight, cost, clothing, merged stacks and situational protection.
 The outfit adds a +5 note to Fortitude against cold weather. The furs contribute
 +2 to the first matching worn outfit or show their own note when worn alone.
-Use `supplements` with a matching protection item. Protection uses the same
-tracker as daily uses, so a record cannot declare both.
+For a standalone note, put `against` in `effects`. For one shared note, give
+both items a `combinedNote` and point the supplement at the outfit's original
+ID. The [gear example](../examples/gear.ts) declares the furs this way.
+
+```ts
+combinedNote: against("cold weather", add(checks.fortitude, circumstance(2))),
+supplements: record(components.gear, "fClothCold"),
+```
+
+Both notes must describe the same target, bonus type and situation. Use a
+fixed target and a positive integer amount. Combined notes and daily uses
+share a tracker, so a record cannot declare both.
 
 ## Author a record
 
@@ -132,16 +142,14 @@ The Guarded Stance example uses these options in `stance()`.
 
 ```ts
 duration: abilityModifier("CON", { minimum: 1 }),
-bonus: {
-  target: armorClass.against("melee"),
-  effect: dodge(scaling({ base: 1, everyLevels: 6 })),
-},
+bonus: against("melee attacks", add(dodgeBonus, scaling({ base: 1, everyLevels: 6 }))),
 ```
 
 The duration is the Constitution modifier in rounds, with a minimum of one.
 The bonus starts at +1 and increases by one every six levels. Hero Lab has
-one AC total, so `armorClass.against("melee")` and `armorClass.against("ranged")`
-produce situational notes. Use `armorClass` to raise the total against all attacks.
+one AC total. `against` displays the dodge bonus as a note while the stance
+is active and the barbarian is raging. Use `bonus: add(dodgeBonus, 2)` for
+a stance that raises AC against all attacks.
 
 #### Confer a bonus or penalty on checks
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  add, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, records,
+  add, against, capAt, dodgeBonus, keen, set, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, records,
   skillBonus, weaponBonus, wondrousItem, catalog, type Action, type BonusType,
 } from "type20/pf1";
 
@@ -28,6 +28,18 @@ test("typed bonuses reach a chosen weapon and reject values that have no such ty
   expect(() => add(checks.attack, resistance(1))).toThrow("does not apply to attack");
   expect(() => add(checks.saves, deflection(1))).toThrow("does not apply to save");
   expect(() => add({ ...checks.attack, field: "abDC" }, morale(1))).toThrow("no bonus types");
+});
+
+test("against describes only additions and leaves unconditional totals alone", () => {
+  const xml = generate(against("giants", add(dodgeBonus, 2)), against("fear", add(checks.will, morale(-1))));
+  expect(xml).toContain('#situational[hero.child[ArmorClass],signed(2) & " dodge vs. giants"');
+  expect(xml).toContain('#situational[hero.child[svWill],signed(-1) & " morale penalty vs. fear"');
+  expect(xml).not.toMatch(/#apply|tACDodge/);
+  expect(() => against(" ", add(checks.will, 2))).toThrow("Expected a situation");
+  for (const action of [capAt(checks.will, 5), set(checks.attack, 2), keen(choose(hero.weapons))]) {
+    // @ts-expect-error Non-additive effects must also fail for untyped callers.
+    expect(() => against("fear", action)).toThrow("only add");
+  }
 });
 
 test("an item can belong to any school of magic", () => {

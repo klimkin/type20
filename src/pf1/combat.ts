@@ -1,3 +1,4 @@
+import type { Addition, Against } from "../adjustment";
 import { grantStages } from "./timing";
 import {
   absent, assignTag, child, collectTags, concentrate, declare, decrease, divide, each, extraDamage,
@@ -13,22 +14,22 @@ type Progression = Readonly<{ base: number; everyLevels: number }>;
 export function scaling({ base,everyLevels }: Progression) {
   if (!Number.isSafeInteger(base)) throw Error("Invalid base bonus");
   if (!Number.isSafeInteger(everyLevels) || everyLevels < 1) throw Error("Invalid level interval");
-  return { base,everyLevels };
+  return { kind: "classScaling", base, everyLevels } as const;
 }
-export const dodge = (progression: Progression) => ({ kind: "dodge",progression } as const);
-type ArmorTarget = { kind: "armorClass"; attack?: "melee" | "ranged" };
-export const armorClass = {
-  kind: "armorClass",
-  against: (attack: "melee" | "ranged"): ArmorTarget => ({ kind: "armorClass",attack }),
-} as const;
+export type StanceBonus = Addition | Against | (Progression & { apply: (amount: Numeric) => Effects });
 
-export type StanceBonus = { target: ArmorTarget; effect: ReturnType<typeof dodge> }
-  | (Progression & { apply: (amount: Numeric) => Effects });
+export function stanceAmount(bonus: StanceBonus) {
+  if ("apply" in bonus) return scaling(bonus);
+  const effect = bonus.kind === "situational" ? bonus.contribution : bonus;
+  if (effect.kind !== "add" || effect.stat.field !== "tACDodge") throw Error("Expected a dodge bonus for this stance");
+  if (typeof effect.amount !== "number" && effect.amount.kind !== "classScaling")
+    throw Error("Stance bonus requires a fixed amount or scaling");
+  return effect.amount;
+}
 
 function stanceEffect(bonus: StanceBonus, value: Numeric): Effects {
   if ("apply" in bonus) return bonus.apply(value);
-  const { attack } = bonus.target;
-  return [attack ? conditionalArmor(value,`${bonus.effect.kind} vs. ${attack} attacks`) : dodgeArmor(value)];
+  return [bonus.kind === "situational" ? conditionalArmor(value, bonus.description + bonus.situation) : dodgeArmor(value)];
 }
 
 export function stancePrograms(spec: {
@@ -36,12 +37,12 @@ export function stancePrograms(spec: {
   conflict: string; display: readonly [string,string];
 }) {
   const { bonus,exclusiveGroup,conflict,display } = spec;
-  const { base,everyLevels } = scaling("effect" in bonus ? bonus.effect.progression : bonus);
+  const amount = stanceAmount(bonus);
   const inactive = absent(numberField("abilActive"));
   const value = numberField("abValue");
   return [
     on("scaling",[
-      increase(value,sum(floor(divide(numberField("xTotalLev"),everyLevels)),base)),
+      increase(value, typeof amount === "number" ? amount : sum(floor(divide(numberField("xTotalLev"),amount.everyLevels)),amount.base)),
     ]),
     on("summary",[set(textField("abSumm"),format(display[0],signed(value),display[1]))]),
     on("attributes",[

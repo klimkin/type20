@@ -1,13 +1,14 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import gear from "../examples/gear";
+import { abilityModifier, add, against, catalog, checks, circumstance, gear } from "type20/pf1";
+import gearExample from "../examples/gear";
 import { hero } from "../test/simulation/expressions";
 import { script } from "../test/simulation/script";
 import { schedule } from "../test/simulation/schedule";
 import { parseXml } from "../tools/xml";
 
-const catalog = parseXml(compile(gear));
-const item = (id: string) => catalog.one("thing", { id });
+const document = parseXml(compile(gearExample));
+const item = (id: string) => document.one("thing", { id });
 
 test("only worn clothing contributes to the single cold-weather note", () => {
   const coat = item("gT20Cold"), furs = item("gT20Furs");
@@ -24,6 +25,22 @@ test("only worn clothing contributes to the single cold-weather note", () => {
       target: "svFort", text: "+" + total + " circumstance bonus vs. cold weather",
       source: (wearCoat ? coat : furs).attr("name"),
     }] : []);
+  }
+});
+
+test("ordinary situational gear shows the current modifier without changing the save", () => {
+  const rule = gear({ id: "gFocus", name: "Charm", cost: 1, weight: 1,
+    effects: [against("fear", add(checks.will, circumstance(abilityModifier("CHA"))))] });
+  const xml = parseXml(compile(catalog({ name: "Ward", records: [rule] })));
+  const steps = schedule([xml.one("thing")]);
+  for (const gIsEquip of [0, 1]) for (const aCHA of [1, 4]) {
+    const h = hero();
+    const notes: { target: string; text: string; source: string }[] = [];
+    for (const step of steps) step.evaluate({ name: "Charm", gIsEquip }, { hero: h, notes, modifiers: { aCHA } });
+    expect(notes).toEqual(gIsEquip ? [{
+      target: "svWill", text: "+" + aCHA + " circumstance bonus vs. fear", source: "Charm",
+    }] : []);
+    expect(h).toEqual(hero());
   }
 });
 

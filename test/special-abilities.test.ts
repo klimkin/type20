@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, adjustment, checks, catalog, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
-  sourceClassLevel, weaponProperty,
+  abilityModifier, add, adjustment, against, checks, catalog, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
+  scaling, sourceClassLevel, weaponProperty,
 } from "type20/pf1";
 
 const generate = (...entries: Parameters<typeof catalog>[0]["records"]) => compile(catalog({ name: "Test", records: entries }));
@@ -26,6 +26,15 @@ test("a class ability waits for its level and scales with the granting class", (
   expect(xml).toContain("doneif (tagis[Helper.ShowSpec] = 0)");
   expect(xml).toContain(`round((${level}) / 2,0,-1)`);
   expect(xml).toMatch(/<bootstrap thing="fDodge">\s*<autotag group="thing" tag="skipprereq"/);
+});
+
+test("situational class bonuses use the granting class level without changing a total", () => {
+  const bonus = against("traps", add(checks.reflex, scaling({ base: 1, everyLevels: 4 })));
+  const xml = generate(classAbility({ id: "cWary", name: "Wary", effects: [bonus] }));
+  expect(xml).toContain(`round((${level}) / 4,0,-1) + 1`);
+  expect(xml).toContain('#situational[hero.child[svRef],signed(num1) & " vs. traps"');
+  expect(xml).not.toContain("field[Bonus]");
+  expect(() => racialAbility({ id: "raWary", name: "Wary", effects: [bonus] })).toThrow("outside a class ability");
 });
 
 test("a class option appears in the menus of its classes", () => {

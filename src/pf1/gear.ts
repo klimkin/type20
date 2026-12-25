@@ -1,42 +1,41 @@
-import type { NativeRecord } from "../adjustment";
+import type { Against, NativeRecord } from "../adjustment";
 import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   allowEdits, each, find, forEachPick, format, increase, numberField, on, present,
   removeTag, self, signed, situational, stop, tagged, textField, when, type Effect,
 } from "../program";
-import type { SaveCheck } from "./checks";
+import { describeAccess } from "./analysis";
+import { writeTarget } from "./dependencies";
 import { equipmentEffects, worn, type EquipmentOptions } from "./record-effects";
 
-type Protection = {
-  save: SaveCheck; against: string; bonus: { type: "circumstance"; amount: number };
-  supplements?: NativeRecord<"gear">;
-};
-
 export function gear(spec: Identity & EquipmentOptions & {
-  cost: number; weight: number; clothing?: boolean; merge?: boolean; protection?: Protection;
+  cost: number; weight: number; clothing?: boolean; merge?: boolean;
+  combinedNote?: Against; supplements?: NativeRecord<"gear">;
 }): CatalogRecord {
-  const { protection, uses, replaces } = spec;
+  const { combinedNote, supplements, uses, replaces } = spec;
+  if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + spec.id);
   const compiled = equipmentEffects(spec);
   const programs = [...compiled.programs];
-  if (protection) {
-    const { save, against, bonus, supplements } = protection;
-    compiled.analysis.details.push(`Note: ${save.label} +${bonus.amount} circumstance vs. ${against}` +
+  if (combinedNote) {
+    const { target, contribution, description, situation } = combinedNote;
+    const { amount } = contribution;
+    if (target.kind !== "fixed" || typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0)
+      throw Error("Combined notes require a fixed target and positive integer bonus: " + spec.id);
+    if (uses) throw Error("Combined notes and daily uses share a tracker: " + spec.id);
+    compiled.analysis.details.push(`Note: ${describeAccess(writeTarget(contribution)!)} +${amount} ${description}${situation}` +
       (supplements ? " (supplements " + supplements.id + ")" : ""));
-    if (uses) throw Error("Gear protection and daily uses share a tracker: " + spec.id);
-    if (!against.trim() || !Number.isSafeInteger(bonus.amount) || bonus.amount <= 0)
-      throw Error("Expected a positive situational bonus and a condition: " + spec.id);
     const effects: Effect[] = [];
     if (replaces) effects.push(removeTag(self, "DescInfo", replaces));
     effects.push(worn);
     // The first matching outfit owns the combined note. Otherwise show this item's own bonus.
     if (supplements) effects.push(forEachPick(supplements.component, [
       when(present(numberField("gIsEquip", each)), [
-        allowEdits, increase(numberField("trkMax", each), bonus.amount), stop,
+        allowEdits, increase(numberField("trkMax", each), amount), stop,
       ]),
     ], tagged("thingid", supplements.id)));
-    else compiled.fields.trkMax = bonus.amount;
-    effects.push(situational(find(save.picks[0]),
-      format(signed(supplements ? bonus.amount : numberField("trkMax")), " circumstance bonus vs. ", against),
+    else compiled.fields.trkMax = amount;
+    effects.push(situational(find(target.id),
+      format(signed(supplements ? amount : numberField("trkMax")), " " + description, situation),
       textField("name")));
     programs.push(on(supplements ? "supplement" : "scaling", effects));
   }

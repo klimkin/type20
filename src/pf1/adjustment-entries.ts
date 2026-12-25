@@ -193,6 +193,9 @@ export class Context {
       case "parameter":
         if (!this.parameterized) throw Error("Unbound activation parameter");
         return x.numberField("abValue2");
+      case "classScaling":
+        if (this.sourceLevel === undefined) throw Error("Scaling outside a class ability");
+        return materialize(x.parens(x.sum(x.floor(x.divide(x.parens(this.sourceLevel), value.everyLevels)), value.base)));
       case "sourceLevel":
         if (this.sourceLevel === undefined) throw Error("Source class level outside a class ability");
         return materialize(x.parens(this.sourceLevel));

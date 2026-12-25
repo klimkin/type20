@@ -31,7 +31,7 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
       }
       return;
     }
-    case "sourceLevel": return { step: "afterLevels", source: "sourceClassLevel" };
+    case "classScaling": case "sourceLevel": return { step: "afterLevels", source: "sourceClassLevel" };
     case "heroField": return onRead?.({ group: "hero." + value.id });
     case "stat":
       if (value.step === "attributeBonus" || value.field === "aModBonus") {

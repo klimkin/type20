@@ -63,7 +63,7 @@ function statement(line: string): Statement {
       }
     };
   }
-  const note = /^#situational\[(?:each|hero\.childfound\[(\w+)\]), ([^,]+), field\[(thingname|name)\]\.text\]$/.exec(line);
+  const note = /^#situational\[(?:each|hero\.child(?:found)?\[(\w+)\]), ?([^,]+), ?field\[(thingname|name)\]\.text\]$/.exec(line);
   if (note) {
     const text = expression(note[2]!);
     return f => {
