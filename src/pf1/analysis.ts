@@ -1,6 +1,7 @@
 import { ruleLabel } from "../compiler/identity";
 import type { Action, Adjustment, Amount, Predicate, Step } from "../adjustment";
 import { finalValue, inputsOf, overlaps, pickAccess, writeTarget, type Access, type Inputs } from "./dependencies";
+import { timing } from "./timing";
 
 type Owner = { name: string; profile?: string; entry: string; native?: boolean };
 export type Effect = {
@@ -137,11 +138,21 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
         return "A field limit cannot include a separately stored " + change.bonusType + (change.penalty ? " penalty." : " bonus.");
       if (group) return "Hero Lab applies the group bonus after the individual limit.";
       if (member) return "A group limit cannot constrain a separate bonus to " + describeAccess(target) + ".";
-    } else if ((typed || group || member) && firstStep !== reader) {
-      const reason = operation === "set" ? "set cannot overwrite " : "multiply cannot scale ";
-      const contribution = group ? "a group bonus" : member ? "a bonus to " + describeAccess(target) : "a separately stored modifier";
-      const advice = reader.owner === writer.owner ? "Use" : "Move both effects into one group and use";
-      return reason + contribution + ". " + advice + " sequenceOf with " + operation + " first.";
+    } else if (typed || group || member) {
+      const advice = (reader.owner === writer.owner ? "Use" : "Move both effects into one group and use") +
+        " sequenceOf with " + operation + " first";
+      if (typed && change.step === "enhancement" && reader.action.stat.step === "weaponAttack") {
+        const amount = typeof change.amount === "number" ? change.amount : "amount";
+        const stages = timing.enhancement.join(" ") + " → " + timing.weaponAttack.join(" ");
+        return "Hero Lab applies equipment enhancements before weapon bonuses. " +
+          `${advice}, then add(weaponBonus(weapon), enhancement(${amount})). [${stages}]`;
+      }
+      if (firstStep !== reader) {
+        const reason = operation === "set" ? "set cannot overwrite " : "multiply cannot scale ";
+        const contribution = group ? "a group bonus" :
+          member ? "a bonus to " + describeAccess(target) : "a separately stored modifier";
+        return reason + contribution + ". " + advice + ".";
+      }
     }
   }
   if (change.kind === "bonus") {

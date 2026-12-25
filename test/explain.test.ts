@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, against, atLeast, bonusOf, capAt, characterLevel, checks,
-  choose, components, dodgeBonus, hero, naturalArmorBonus, pickOf, record, records, sequenceOf, set,
+  choose, components, dodgeBonus, enhancement, hero, multiply, naturalArmorBonus, pickOf, record, records, sequenceOf, set,
   skillBonus, skillRanks, weaponBonus, when,
 } from "type20/pf1";
 import { explain } from "../src/explain";
@@ -41,6 +41,24 @@ test("chosen weapons and distinct AC targets have player-facing names", () => {
   ] });
   expect(() => compile(rule)).toThrow(/the chosen weapon[^]*dodge bonus to AC/);
   expect(explain(rule)).toMatch(/the chosen weapon[^]*dodge bonus to AC/);
+});
+
+test("weapon enhancement conflicts suggest a sequence that can actually run", () => {
+  const weapon = choose(hero.weapons);
+  const base = { ...identity, inputs: [weapon] };
+  for (const [operation, amount] of [[multiply, 1], [set, 3]] as const) {
+    const first = operation(weaponBonus(weapon), 2);
+    const early = add(weapon, enhancement(amount));
+    const fix = "add(weaponBonus(weapon), enhancement(" + amount + "))";
+    for (const effects of [[first, early], [early, first], [sequenceOf(early, first)], [sequenceOf(first, early)]]) {
+      const rule = adjustment({ ...base, effects });
+      expect(() => compile(rule)).toThrow(fix);
+      expect(explain(rule)).toContain(fix);
+    }
+    const corrected = sequenceOf(first, add(weaponBonus(weapon), enhancement(amount)));
+    const xml = compile(adjustment({ ...base, effects: [corrected] }));
+    expect(xml).toMatch(/field\[Bonus\]\.value = .*\n#applybonus\[BonEnhance/);
+  }
 });
 
 test("a custom record supplies its own name or falls back to the ID", () => {

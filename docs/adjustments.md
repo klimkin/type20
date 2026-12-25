@@ -348,6 +348,17 @@ bonus to an individual member too.
 For example, `sequenceOf(set(checks.will, 3), add(checks.saves, 2))`
 contributes +5 to Will.
 
+Hero Lab applies `add(weapon, enhancement(1))` before ordinary weapon
+bonuses. To apply an enhancement after `multiply` or `set`, target the
+weapon bonus in both steps.
+
+```ts
+sequenceOf(
+  multiply(weaponBonus(weapon), 2),
+  add(weaponBonus(weapon), enhancement(1)),
+)
+```
+
 `capAt` and `floorAt` bound only the field you pass in. For example,
 `capAt(skillBonus(skill), 5)` caps the additive bonus after additions unless
 you order those operations explicitly. Within a record, combining this limit with
