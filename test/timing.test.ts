@@ -6,6 +6,7 @@ import {
   damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, records, skillBonus,
   sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
 } from "type20/pf1";
+import { pathfinder } from "./simulation/pathfinder";
 import { parseXml } from "../tools/xml";
 
 function evaluations(...effects: Action[]) {
@@ -32,10 +33,14 @@ test("a bonus waits for its latest input without delaying unrelated effects", ()
 
 test("typed bonuses wait for modifiers and reject changes to already finalized scores", () => {
   const bonus = morale(abilityModifier("CHA"));
-  const rule = evaluations(add(checks.attack, bonus));
-  const script = rule.one("eval", { phase: "PostAttr" }).text;
-  expect(script).toContain("macroArg = #attrmod[aCHA]\n  #applybonus[BonMorale,hero.child[Attack],macroArg]");
-  expect(script).toContain("macroArg2 = #attrmod[aCHA]\n  #applypenalty[PenMorale,hero.child[Attack],macroArg2]");
+  const rule = adjustment({ id: "pMorale", name: "Morale", effects: [add(checks.attack, bonus)] });
+  const apply = pathfinder(compile(rule));
+  for (const [aCHA, expected] of [[8, -1], [10, 0], [16, 3]] as const) {
+    const blade = { attack: 5, damage: 2, attackAbility: null, damageAbility: null };
+    const result = apply({ scores: { aCHA }, weapons: { blade } }, { id: rule.id });
+    expect(result.totals.Attack).toBe(expected);
+    expect(result.weapons.blade).toEqual({ attack: 5 + expected, damage: 2 });
+  }
   expect(() => evaluations(add(abilityScore("STR"), bonus)))
     .toThrow(/Timing.*ability score bonuses.*ability modifier/);
 });

@@ -57,7 +57,7 @@ The tests compile real DSL rules and execute their emitted scripts with the [Typ
 | [Character calculations](../verify/pathfinder.test.ts) | Compare save and skill fields, totals and rendered titles with an independent evaluation of generated rules. Exercise both orders of score changes and modifier reads, and verify weapon and AC changes on enabled and disabled heroes. |
 | [Packed counters](../verify/primitives.test.ts) | Vary slot, neighbors, value and radix. Read back the new digit and preserve the version, flag and every other digit. |
 | [Sampling](../verify/primitives.test.ts) | Replay the same random choices against an array of indexes. Remove drawn indexes only for draws without replacement. Include full decks and draws longer than a deck with replacement. |
-| [Compiler optimizations](../verify/primitives.test.ts) | Compare field updates with the original arithmetic and compare full draws with the old pool loop for every size from 1 through 79. |
+| [Compiler optimizations](../verify/primitives.test.ts) | Compare field updates with the original arithmetic and check full draws against the reverse order of every deck from 1 through 79. |
 | [Collection searches](../test/simulation/trackers.ts) | Compare Wild Watch with a full scan, including the trace, random bounds and resulting reading. Count visits independently. |
 | [Compilation](../verify/primitives.test.ts) | Compile a generated pooled rule or bundle twice. Compare both the data and companion documents byte for byte. |
 | [Keen](../verify/adjustments.test.ts) | Only the selected weapon gains `Helper.Keen`. Applying it twice leaves the same state. Disabled or unselected adjustments do nothing. |

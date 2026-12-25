@@ -114,10 +114,7 @@ test("independent ten-row sample, escaping and positive additive effect", () => 
   );
   assert.equal(xml.match(/<bootstrap /g)?.length, 10);
   assert.match(xml, /Trial &amp; test/);
-  assert.match(xml, /poolstr = "0123456789:;"/);
-  assert.doesNotMatch(xml, /for idx = 0 to 11/);
   assert.match(xml, /hero.child\[Example\].field\[TestBonus\].value \+= 7/);
-  assert.match(xml, /random\(length\(poolstr\)\)/);
 });
 
 test("mixed fixed rows and symbolic guards select independent lifetimes", () => {

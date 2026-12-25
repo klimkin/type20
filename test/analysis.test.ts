@@ -5,7 +5,8 @@ import {
   signed, skillBonus, weaponBonus, when, where, type Action, type Adjustment,
 } from "type20/pf1";
 import { analyzeAdjustment } from "../src/pf1/analysis";
-import { adjustmentEntries } from "../src/pf1/adjustment-entries";
+import { compile } from "type20/herolab";
+import { pathfinder } from "./simulation/pathfinder";
 
 const skill = skillBonus(pickOf(records.stealth));
 const read = add(checks.will, bonusOf(skill));
@@ -63,12 +64,12 @@ test("a resource read and an active change use the same report", () => {
     .toThrow(/resource.*Stealth/);
 });
 
-test("emission records actual timing for each occurrence of a repeated action", () => {
+test("a reused action applies once unconditionally and again when Charisma permits", () => {
   const addOne = add(skill, 1);
   const rule = adjustment({ ...base, effects: [addOne, when(below(bonusOf(checks.attack), abilityModifier("CHA")), addOne)] });
-  let times: unknown;
-  adjustmentEntries(rule, new Set(), new Map(), analysis => {
-    times = [...analysis.effects.values()].map(e => e.scheduled);
-  });
-  expect(times).toEqual(["checks", "scoresReady"]);
+  const run = pathfinder(compile(rule));
+  for (const [aCHA, expected] of [[10, 1], [12, 2]] as const) {
+    const result = run({ scores: { aCHA }, skills: { skStealth: { base: 0 } } }, { id: rule.id });
+    expect(result.totals.skStealth).toBe(expected);
+  }
 });

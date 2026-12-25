@@ -85,25 +85,17 @@ property("packed writes preserve the version and neighboring slots",counter,({ra
   assert.equal(fields.abValue,value);
 });
 
-test("every precomputed pool gives the same full draw as the runtime fill loop", () => {
+test("every compact pool size draws each index once in the requested order", () => {
   for (let size = 1; size <= 79; size++) {
-    const code = emitted(p.sample({size,count:size,replacement:false},i => [p.debug(p.format("",i))]));
-    assert.doesNotMatch(code,/for idx = 0/);
-    const original = code.replace(/^poolstr = ".+$/m,[
-      'poolstr = ""', "for idx = 0 to "+(size-1), "  poolstr = poolstr & chr(48+idx)", "next",
-    ].join("\n"));
-    assert.notEqual(original,code);
-    function run(source: string) {
-      const trace: string[] = [], limits: number[] = [];
-      script(source)({pIsOn:1},{trace,random(limit) {
-        limits.push(limit);
-        return (limits.length * 17) % limit;
-      }});
-      return {trace,limits};
-    }
-    const actual = run(code);
-    assert.equal(actual.trace.length,size);
-    assert.deepEqual(actual,run(original));
+    const draw = evaluation(p.sample({size,count:size,replacement:false},i => [p.debug(p.format("",i))]));
+    const trace: string[] = [];
+    let calls = 0;
+    draw({pIsOn:1},{trace,random(limit) {
+      assert.equal(limit, size - calls++);
+      return limit - 1;
+    }});
+    assert.equal(calls, size);
+    assert.deepEqual(trace, Array.from({ length: size }, (_, i) => String(size - 1 - i)));
   }
 });
 

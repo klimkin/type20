@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { adjustments } from "./simulation/adjustments";
-import { hero as makeHero } from "./simulation/expressions";
+import { hero as makeHero, type Options } from "./simulation/expressions";
 import { bonusOf, add, adjustment, choose, counter, hero, maximum, minus, plus, skillBonus, times, weaponBonus } from "type20/pf1";
 import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multiply, sequenceOf, set } from "type20/pf1";
 import examples, { keenWeapon, slashing } from "../examples/adjustments";
@@ -15,7 +15,13 @@ import { appendDescription, floorDivide, join, signed, situational, text, title 
 
 test("a description on a stat goes to the pick that owns it", () => {
   const weapon = choose(hero.weapons);
-  expect(appendDescription("On the weapon", weaponBonus(weapon))).toEqual(appendDescription("On the weapon", weapon));
+  const rule = adjustment({ id: "pNote", name: "Note", inputs: [weapon],
+    effects: [appendDescription("On the weapon", weaponBonus(weapon))] });
+  const chosen = { fields: { id: "blade", DescAppend: "Old" }, tags: [] };
+  const fields = { pIsOn: 1, DescAppend: "" };
+  adjustments(compile(rule))(rule.id, fields, { chosen });
+  expect(chosen.fields.DescAppend).toBe("Old{br}On the weapon");
+  expect(fields.DescAppend).toBe("");
 });
 
 test("description notes can target a selected weapon or default to the adjustment", () => {
@@ -89,22 +95,31 @@ test("text inputs and calculated labels stay distinct from sheet mechanics", () 
   const rule = adjustment({ id: "pScout", name: "Scout", inputs: [skill, n, note],
     effects: [situational(skill, label)] });
   expect(compile(rule)).toContain("Against &quot;giants&quot; &amp; allies");
-  expect(compile(rule)).toContain("num1 = round(field[pAdjust].value / 2,0,-1)");
-  expect(compile(rule)).toContain('#situational[field[pChosen].chosen,field[pSource].text & " " & signed(num1),field[name].text]');
+  const apply = adjustments(compile(rule));
+  for (const [pAdjust, text] of [[5, "Giants +2"], [-3, "Giants -2"]] as const) {
+    const notes: NonNullable<Options["notes"]> = [];
+    const chosen = { fields: { id: "skStealth", Bonus: 4 }, tags: [] };
+    apply(rule.id, { pIsOn: 1, pSource: "Giants", name: "Scout", pAdjust }, { notes, chosen });
+    expect(notes).toEqual([{ target: "skStealth", text, source: "Scout" }]);
+    expect(chosen.fields.Bonus).toBe(4);
+  }
   expect(() => compile({ ...rule, effects: [title('bad"literal')] })).toThrow("Unsafe");
   expect(() => compile({ ...rule, inputs: [text(), note, text()] })).toThrow("two text");
   expect(() => compile({ ...rule, effects: [title(signed(floorDivide(n, 0)))] })).toThrow("positive");
 });
 
 test("Rapid Shot previews the extra attack and descending remaining attacks only with the feat", () => {
-  const xml = compile(volley);
-  expect(xml).toContain("if (hero.childlives[fRapidShot] <> 0) then");
-  expect(xml).toContain("while (ix1 < field[pChosen].chosen.field[wNumAttTbl].arrayvalue[0])");
-  expect(xml).toContain("term1 = (field[pChosen].chosen.field[wRanAtk].value - 2)");
-  expect(xml).toMatch(/seq1 &= signed\(term1\)\n +term1 \+= -5/);
-  expect(xml).toContain("num1 = (field[pChosen].chosen.field[wRanAtk].value - 2)");
-  expect(xml).toContain('field[livename].text &= " [RS " & signed(num1) & "/" & seq1');
-  expect(xml).toContain("if ((hero.child[fRapidShot].field[abilActive].value + hero.child[fRapidShot].field[abilAct2].value) = 0) then");
+  const apply = adjustments(compile(volley));
+  for (const [attack, count, preview] of [[12, 3, "+10/+10/+5/+0"], [7, 2, "+5/+5/+0"], [1, 1, "-1/-1"]] as const) {
+    for (const state of ["missing", "off", "abilActive", "abilAct2"]) {
+      const hero = makeHero();
+      hero.abilities.fRapidShot = { abilActive: 0, abilAct2: 0, [state]: 1 };
+      const chosen = { fields: { id: "bow", livename: "Bow", wRanAtk: attack, "wNumAttTbl[0]": count }, tags: [] };
+      apply(volley.id, { pIsOn: 1 }, { hero, chosen, tags: state === "missing" ? [] : ["fRapidShot"] });
+      expect(chosen.fields.livename).toBe(state === "off" ? "Bow [RS " + preview + "H]" : "Bow");
+      expect(chosen.fields.wRanAtk).toBe(attack);
+    }
+  }
 });
 
 test("a reminder can disappear while the matching ability is active", () => {

@@ -16,9 +16,6 @@ import flanking from "../examples/flanking";
 
 import bellwater from "../examples/bellwater";
 
-import gear from "../examples/gear";
-import shared from "../examples/shared-abilities";
-
 const dir = verificationWorkspace();
 
 test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", () => {

@@ -21,6 +21,7 @@ export type Options = {
   scores?: Record<string, number>;
   checkTotal?: (id: string, field: string) => number | undefined;
   level?: number;
+  classLevel?: number;
   bab?: number;
   ranks?: Record<string, number>;
   parent?: Fields;
@@ -121,6 +122,7 @@ function reference(token: string): Expression {
     const value = required(values?.[score[2]!], token);
     return score[1] === "attrbonus1" ? Math.max(1, value) : value;
   };
+  if (token === "root.linkage[varies].field[cTotalLev].value") return f => required(f.classLevel, token);
   if (token === "#totallevelcount[]") return f => required(f.level, token);
   if (token === "#BAB[]") return f => required(f.bab, token);
   const ranks = /^#skillranks\[(\w+)\]$/.exec(token);

@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { adjustments } from "./simulation/adjustments";
+import { hero, type Options } from "./simulation/expressions";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, add, adjustment, against, checks, catalog, classes, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
@@ -31,9 +33,15 @@ test("a class ability waits for its level and scales with the granting class", (
 test("situational class bonuses use the granting class level without changing a total", () => {
   const bonus = against("traps", add(checks.reflex, scaling({ base: 1, everyLevels: 4 })));
   const xml = generate(classAbility({ id: "cWary", name: "Wary", effects: [bonus] }));
-  expect(xml).toContain(`round((${level}) / 4,0,-1) + 1`);
-  expect(xml).toContain('#situational[hero.child[svRef],signed(num1) & " vs. traps"');
-  expect(xml).not.toContain("field[Bonus]");
+  const run = adjustments(xml);
+  for (const [classLevel, extra, amount] of [[3, 0, 1], [4, 0, 2], [7, 1, 3]] as const) {
+    const notes: NonNullable<Options["notes"]> = [];
+    const h = hero();
+    run("cWary", { name: "Wary", xExtraLev: extra, xEffectLev: 0 },
+      { hero: h, notes, classLevel, level: 12, tags: ["Helper.ShowSpec"] });
+    expect(notes).toEqual([{ target: "svRef", text: "+" + amount + " vs. traps", source: "Wary" }]);
+    expect(h).toEqual(hero());
+  }
   expect(() => racialAbility({ id: "raWary", name: "Wary", effects: [bonus] })).toThrow("outside a class ability");
 });
 

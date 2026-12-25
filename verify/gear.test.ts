@@ -56,6 +56,7 @@ test("a worn strength belt competes with existing enhancement bonuses", () => {
 
 test("the cape and its granted spell share the same once-per-day limit", () => {
   const cape = item("ioT20Ghost"), spell = cape.one("bootstrap", { thing: "spSeeInv2" });
+  expect(cape.one("tag", { group: "SpInfo" }).attr("tag")).toBe("spSeeInv3");
   expect(cape.one("fieldval", { field: "trkMax" }).attr("value")).toBe("1");
   expect(spell.one("assignval", { field: "trkMax" }).attr("value")).toBe("1");
   expect(cape.one("tag", { group: "Usage" }).attr("tag")).toBe("Day");

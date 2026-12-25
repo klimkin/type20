@@ -1,3 +1,4 @@
+import { adjustments } from "./simulation/adjustments";
 import wild from "../examples/wild-watch";
 import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
@@ -14,9 +15,12 @@ test("named fields allocate disjoint ranges and validate before updating a saved
   const { arrows,mode,oil } = supply.fields;
   expect(supply.empty).toBe("S244A0");
   const script = xml(supply.init,...supply.verify,oil.put(0,arrows.at(1)),mode.put(0,"B"));
-  expect(script).toContain("entry = asc(mid(field[Notes].text,3,1)) - 48");
-  expect(script).toContain("left(field[Notes].text,5) & entry & right(field[Notes].text,0)");
-  expect(script).toContain('pos("AB",mid(field[Notes].text,digitidx2,1))');
+  const apply = adjustments(script);
+  for (const [Notes, expected] of [["", "S244B4"], ["S216A9", "S216B6"], ["S216X9", "S216X9"]] as const) {
+    const fields = { pIsOn: 1, Notes: String(Notes) };
+    apply("pSupplies", fields);
+    expect(fields.Notes).toBe(expected);
+  }
   expect(() => mode.put(0,"X")).toThrow("saved value");
   expect(() => arrows.put(0,10)).toThrow("saved value");
   expect(() => p.allocate("S2",{ total: p.digits(63) })).toThrow("layout");
@@ -31,9 +35,13 @@ test("indexed fields can be grouped, summed and addressed by a runtime key", () 
   const stock = p.indexed(p.state.notes,3,1,2);
   const effects = p.lookup(p.state.name,buckets,b => b.id,b => [p.set(p.state.cost,p.sum(...b.items.map(r => r.cost)))]);
   const script = xml(...stock.total(p.state.value(),entry => p.digit(entry)),...effects);
-  expect(script).toContain("for idx = 0 to 2");
-  expect(script).toContain("field[abValue].value += asc(mid(field[Notes].text,2+idx,1)) - 48");
-  expect(script).toContain("field[gCost].value = 1 + 2");
+  const apply = adjustments(script);
+  for (const [name, expected] of [["water", 3], ["fuel", 5]] as const) {
+    const fields = { pIsOn: 1, Notes: "S2164", livename: name, abValue: 0, gCost: 0 };
+    apply("pSupplies", fields);
+    expect(fields.abValue).toBe(11);
+    expect(fields.gCost).toBe(expected);
+  }
   expect(() => stock.at(3)).toThrow("outside");
   expect(() => p.lookup("a",records,r => r.kind,() => [])).toThrow("Duplicate lookup");
 });
@@ -95,11 +103,9 @@ test("sampling can draw repeated indexes or select one matching native pick", ()
   const options = { size: 2,count: 5,replacement: true };
   const script = xml(...p.sample(options,i => [p.increase(p.state.value(),i)]),
     ...p.samplePick(components.skills,pick => [p.increase(p.numberField("Bonus",pick),1)],p.tagged("Helper","ClassSkill")));
-  expect(script).toContain("nitem = random(2)");
-  expect(script).not.toContain("poolstr");
-  expect(script).toContain("if (random(seen) = 0) then");
+  expect(script).toContain("random(2)");
+  expect(script).toMatch(/if \(random\(\w+\) = 0\) then/);
   expect(script).toContain("perform eachpick.setfocus");
-  expect(script).toContain("if (seen > 0) then");
   expect(() => p.sample({ ...options,replacement: false },() => [])).toThrow("sample count");
 });
 

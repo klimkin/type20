@@ -68,12 +68,13 @@ function statement(line: string): Statement {
       }
     };
   }
-  const note = /^#situational\[(?:each|hero\.child(?:found)?\[(\w+)\]), ?([^,]+), ?field\[(thingname|name)\]\.text\]$/.exec(line);
+  const note = /^#situational\[([^,]+), ?([^,]+), ?field\[(thingname|name)\]\.text\]$/.exec(line);
   if (note) {
+    const owner = note[1]!;
+    const target = modifierTarget(owner === "each" ? "eachpick" : owner.replace(/^hero\.childfound\[/, "hero.child["));
     const text = macroArgument(note[2]!);
     return f => {
-      const target = note[1] ?? String(required(f.item?.fields.id,line));
-      f.notes?.push({ target, text: String(text(f)), source: String(required(f.self[note[3]!],line)) });
+      f.notes?.push({ target: target(f), text: String(text(f)), source: String(required(f.self[note[3]!],line)) });
     };
   }
   // A comma in the value would give Hero Lab an extra macro argument.

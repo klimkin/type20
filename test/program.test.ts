@@ -1,4 +1,6 @@
 import { checkGroup, checks, collectionCheck, components, effectPools, luck, programEffect, spellAdjustment } from "type20/pf1";
+import { adjustments } from "./simulation/adjustments";
+import { parseXml } from "../tools/xml";
 import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
 import { adjustment, counter, title, signed, catalog, feat, monster, wondrousItem } from "type20/pf1";
@@ -16,13 +18,17 @@ test("nested expressions preserve precedence and materialize conditional values 
   const cost = p.state.cost;
   const xml = generate(p.on("level",[
     p.set(cost,p.sum(charge,4)),
-    p.set(p.state.name,p.format("Price ",p.divide(cost,p.multiply(3,4))," modifier ",p.signed(index))),
+    p.set(p.state.name,p.format("Price ",p.divide(cost,p.multiply(2,2))," modifier ",p.signed(index))),
   ]));
-  expect(xml).toContain("var result as number\nif (field[usrIndex].value > 1) then");
-  expect(xml).toContain("result = (field[usrIndex].value + 2) * (8 - (field[usrIndex].value - 1))");
-  expect(xml).toContain("field[gCost].value = result + 4");
-  expect(xml).toContain("part = field[gCost].value / (3 * 4)");
-  expect(xml).toContain('"Price " & part & " modifier " & signed(field[usrIndex].value)');
+  const run = adjustments(xml);
+  for (const [usrIndex, gCost, livename] of [
+    [1, 4, "Price 1 modifier +1"], [2, 32, "Price 8 modifier +2"],
+    [6, 28, "Price 7 modifier +6"],
+  ] as const) {
+    const fields = { usrIndex, gCost: 0, livename: "" };
+    run(fixture.id, fields);
+    expect(fields).toMatchObject({ gCost, livename });
+  }
   expect(() => p.divide(index,0)).toThrow("zero");
   expect(() => generate(p.on("level",[p.set(cost,NaN)]))).toThrow("constant");
   expect(() => generate(p.on("display",[p.set(p.state.name,'bad"')]))).toThrow("Unsafe");
@@ -38,19 +44,19 @@ test("macro arguments use typed locals for commas and preserve simple arguments"
     ]),
     p.spellResistance(existing),
   ]));
-  expect(xml).toContain([
-    "if (field[usrIndex].value <> 0) then",
-    "  var macroArg2 as number",
-    "  macroArg2 = round(macroArg / 2,0,-1)",
-    "  #luckbonus[hero.child[svFort], macroArg2]",
-    "  var macroArg3 as string",
-    '  macroArg3 = left("frost",macroArg)',
-    "  var macroArg4 as string",
-    '  macroArg4 = "ice, cold"',
-    "  #extradamage[focus, macroArg3, macroArg4]",
-    "endif",
-    "#applysr[macroArg]",
-  ].join("\n"));
+  const body = parseXml(xml).one("thing").one("eval").text;
+  // Each comma-containing argument must reach the macro as one typed local.
+  const locals = [...body.matchAll(/var (\w+) as (number|string)/g)].map(([, id, type]) => [id, type] as const);
+  const types = new Map(locals);
+  expect(types.size).toBe(locals.length);
+  const amount = /#luckbonus\[hero.child\[svFort\],\s*(\w+)\]/.exec(body)?.[1];
+  const extra = /#extradamage\[focus,\s*(\w+),\s*(\w+)\]/.exec(body);
+  expect(types.get(amount)).toBe("number");
+  expect(amount).not.toBe("macroArg");
+  expect(types.get(extra?.[1])).toBe("string");
+  expect(types.get(extra?.[2])).toBe("string");
+  expect(extra?.[1]).not.toBe(extra?.[2]);
+  expect(body).toContain("#applysr[macroArg]");
 });
 
 test("one effect works in an equipped item, a feat, a race and an adjustment", () => {
@@ -121,10 +127,9 @@ test("local elimination respects bindings, nested uses and procedure parameters"
     p.declare(unused),p.declare(used),p.declare(written),
     p.when(p.present(p.state.index),[p.set(written,used)]),
   ]));
-  expect(xml).not.toContain("var score as number");
-  expect(xml).toContain("var score2 as number");
-  expect(xml).toContain("var saved as number");
-  expect(xml).toContain("saved = score2");
+  const locals = [...xml.matchAll(/var (\w+) as number/g)].map(m => m[1]);
+  expect(locals).toHaveLength(2);
+  expect(new Set(locals).size).toBe(2);
   expect(() => generate(p.on("level",[p.declare(unused),p.declare(unused)]))).toThrow("Repeated declaration");
   const proc = p.procedure("reserve",{ shared: "number" },() => [p.stop]);
   const doc = compile(catalog({name:"Reserve",procedures:[proc.definition],records:[
@@ -140,9 +145,12 @@ test("numeric identities preserve precedence and never erase dynamic operands", 
     p.set(p.state.weight,p.subtract(10,p.divide(p.sum(value,2),1),0)),
     p.set(p.state.value(),p.multiply(0,p.select(p.present(value),1,2))),
   ]));
-  expect(xml).toContain("field[gCost].value = 3 * (field[usrIndex].value + 2)");
-  expect(xml).toContain("field[gWeight].value = 10 - (field[usrIndex].value + 2)");
-  expect(xml).toContain("field[abValue].value = 0 * result");
+  const run = adjustments(xml);
+  for (const [usrIndex, gCost, gWeight] of [[0, 6, 8], [5, 21, 3], [-3, -3, 11]] as const) {
+    const fields = { usrIndex, gCost: 0, gWeight: 0, abValue: 7 };
+    run(fixture.id, fields);
+    expect(fields).toMatchObject({ gCost, gWeight, abValue: 0 });
+  }
   expect(() => generate(p.on("level",[p.set(value,p.multiply(0,p.local("missing")))]))).toThrow("Undeclared");
 });
 
@@ -156,7 +164,7 @@ test("procedure inputs and outputs share one declaration per script and scratch 
       rate.invoke({ units: 4 }),p.append(p.state.name,rate.parameters.title)]),
   ] })] }));
   expect(xml.match(/var units as number/g)).toHaveLength(2);
-  expect(xml).toContain("var units2 as number\nunits2 = units * 3\nprice = units2 + 2");
+  expect(xml).toMatch(/var (?!units\b)(\w+) as number\s+\1 = units \* 3\s+price = \1 \+ 2/);
   expect(xml).toContain("units = 2\ncall rate\nfield[gCost].value = price\nunits = 4\ncall rate");
   expect(() => generate(p.on("level",[p.set(p.state.cost,rate.parameters.price)]))).toThrow("Unbound");
   expect(() => generate(p.on("level",[p.set(p.state.cost,p.local("unused"))]))).toThrow("Undeclared");

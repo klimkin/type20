@@ -48,9 +48,13 @@ uses the same stem and the `.aug` extension. Builds leave older files in place.
 | `bun run verify:sim` | Focused [character simulation](simulator.md), recorded Hero Lab cases and 12,000 generated cases by default |
 | `bun run verify` | Includes the simulation suite, offline builds, saved layouts, XML round trips and [20,000 generated cases in total](property-testing.md) |
 | `bun run test:all` | Type checking, linting, unit tests and offline verification |
+| `bun run verify:compat` | Historical output hashes for selected catalogs, examples and tracker formats |
 
-`test:all` runs each offline tier once, including a separate type check for
-tests. Verification builds use temporary directories and leave `output/`
+`test:all` runs the behavioral and integration suites and type-checks the
+tests. Run `verify:compat` separately to check historical output. A local
+variable rename can change these hashes without changing behavior. Inspect
+the generated diff before accepting a new baseline. Saved layout checks
+always run under `verify`. Verification builds use temporary directories and leave `output/`
 untouched. See [property testing](property-testing.md) for seeds and run counts.
 
 ## Saved character compatibility

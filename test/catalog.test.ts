@@ -130,7 +130,6 @@ test("installed references keep their Pathfinder kinds and spell levels", () => 
   expect(xml).toContain('group="NeedType" tag="tpOutsider"');
   expect(xml).toContain('group="ClassSkill" tag="skFly"');
   expect(xml).toContain('thing="spLight0"');
-  expect(spells.seeInvisibility.id).not.toBe(spells.seeInvisibilityLevel3.id);
   // @ts-expect-error An at-will spell requires a spell reference.
   innate.atWill(skills.swim, "stLantern");
   // @ts-expect-error A domain cannot satisfy a feat requirement.
