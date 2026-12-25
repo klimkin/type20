@@ -47,6 +47,14 @@ test("the simulator rejects unknown instructions even in unreachable branches", 
   expect(() => script("field[x].value = field[y].value")({})).toThrow("field[y]");
 });
 
+test("the simulator rejects nested macro arguments even in inactive branches", () => {
+  for (const line of [
+    "#applybonus[BonInsight,hero.child[svWill],#attrmod[aCHA]]",
+    "#applypenalty[PenMorale,hero.child[Attack],1 + #attrmod[aCHA]]",
+    "#situational[hero.child[svWill],signed(#BAB[]),field[name].text]",
+  ]) expect(() => script("if (0 = 1) then\n" + line + "\nendif")).toThrow("Nested macro");
+});
+
 test("one script can run repeatedly with independent locals and a nested early exit", () => {
   const evaluate = script([
     "var total as number",

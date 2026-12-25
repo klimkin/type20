@@ -74,9 +74,9 @@ type Argument = Target | { symbol: string } | { number: Numeric } | { text: Text
 function macroArgument(arg: Argument,s: Scope) {
   if ("target" in arg) return read(arg,s);
   if ("symbol" in arg) return key(arg.symbol);
-  // Hero Lab splits macro arguments even at commas inside function calls.
+  // Hero Lab splits arguments at embedded commas and cannot expand nested macros.
   const code = read("number" in arg ? arg.number : arg.text,s);
-  if (!code.includes(",")) return code;
+  if (!code.includes(",") && !/#\w+\[/.test(code)) return code;
   return s.temporary("macroArg","number" in arg ? "number" : "string",name => name+" = "+code);
 }
 export const macro = (name: string,args: Argument[],compact = false) =>

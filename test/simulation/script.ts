@@ -29,6 +29,11 @@ function collection(line: string): (f: Frame) => Iterable<PickState> {
   throw Error("Unsupported collection: " + line);
 }
 
+function macroArgument(text: string) {
+  if (/#\w+\[/.test(text)) throw Error("Nested macro in Hero Lab argument: " + text);
+  return expression(text);
+}
+
 function statement(line: string): Statement {
   if (line === "done") return () => "done";
   if (line === "break") return () => "break";
@@ -65,7 +70,7 @@ function statement(line: string): Statement {
   }
   const note = /^#situational\[(?:each|hero\.child(?:found)?\[(\w+)\]), ?([^,]+), ?field\[(thingname|name)\]\.text\]$/.exec(line);
   if (note) {
-    const text = expression(note[2]!);
+    const text = macroArgument(note[2]!);
     return f => {
       const target = note[1] ?? String(required(f.item?.fields.id,line));
       f.notes?.push({ target, text: String(text(f)), source: String(required(f.self[note[3]!],line)) });
@@ -79,7 +84,7 @@ function statement(line: string): Statement {
     const supported = penalty ? /^Pen(Luck|Morale)$/ :
       /^(Bon(Luck|Morale|Enhance|Insight|Alch|Comp|Profane|Sacred|Trait)|ModCirc|svResist|tACDeflect)$/;
     if (!field || !supported.test(field)) throw Error("Unsupported modifier: " + line);
-    const value = expression(amountText!);
+    const value = macroArgument(amountText!);
     return f => {
       const pick = owner === "eachpick" ? f.item?.fields : menu === "pChosen" ? f.chosen?.fields : f.menus?.[menu!];
       const target = id ?? String(required(pick?.id,line));

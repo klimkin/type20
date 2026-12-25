@@ -33,8 +33,9 @@ test("a bonus waits for its latest input without delaying unrelated effects", ()
 test("typed bonuses wait for modifiers and reject changes to already finalized scores", () => {
   const bonus = morale(abilityModifier("CHA"));
   const rule = evaluations(add(checks.attack, bonus));
-  expect(rule.one("eval", { phase: "PostAttr" }).text)
-    .toContain("#applybonus[BonMorale,hero.child[Attack],#attrmod[aCHA]]");
+  const script = rule.one("eval", { phase: "PostAttr" }).text;
+  expect(script).toContain("macroArg = #attrmod[aCHA]\n  #applybonus[BonMorale,hero.child[Attack],macroArg]");
+  expect(script).toContain("macroArg2 = #attrmod[aCHA]\n  #applypenalty[PenMorale,hero.child[Attack],macroArg2]");
   expect(() => evaluations(add(abilityScore("STR"), bonus)))
     .toThrow(/Timing.*ability score bonuses.*ability modifier/);
 });

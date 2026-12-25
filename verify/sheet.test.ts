@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, activation, add, adjustment, armorClassBonus, baseAttack, characterLevel, checks,
-  choose, damageBonus, deflection, dodgeBonus, enhancement, floorDivide, forEach, hero, luck, morale, naturalArmorBonus,
+  choose, damageBonus, deflection, dodgeBonus, enhancement, floorDivide, forEach, hero, insight, luck, morale, naturalArmorBonus,
   records, signed, skillBonus, skillRanks, speedBonus, title, totalOf, weaponBonus, type Action,
 } from "type20/pf1";
 import trials from "../diagnostics/bonus-totals";
@@ -35,6 +35,13 @@ test("all saves and Knowledge groups distribute once, keeping base values out of
   }, scores: { aINT: 14 } }, pick);
   expect(result.hero.sheet.svWill).toBe(2);
   expect(result.totals).toMatchObject({ svWill: 9, svRef: 2, svFort: 2, skStealth: 1, skKnowArc: 9 });
+});
+
+test("Charisma grants insight to Will and a signed morale modifier to attack", () => {
+  const cha = abilityModifier("CHA");
+  const run = pathfinder(compile(rule(add(checks.will, insight(cha)), add(checks.attack, morale(cha)))));
+  for (const [aCHA, svWill, Attack] of [[16, 3, 3], [10, 0, 0], [6, 0, -2]] as const)
+    expect(run({ scores: { aCHA } }, pick).totals).toMatchObject({ svWill, Attack });
 });
 
 test("the score and modifier seen by another rule reflect the worn belt, without accumulating on rerun", () => {
