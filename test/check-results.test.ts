@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   add, adjustment, atLeast, bonusOf, capAt, checks, counter, floorAt, floorDivide, luck,
-  maximum, minimum, minus, morale, multiply, pickOf, plus, records, sequenceOf, set,
+  maximum, minimum, minus, morale, multiply, pickOf, plus, skills, sequenceOf, set,
   skillBonus, times, when, type Action,
 } from "type20/pf1";
 import { pathfinder } from "./simulation/pathfinder";
 
-const stealth = skillBonus(pickOf(records.stealth));
+const stealth = skillBonus(pickOf(skills.stealth));
 const n = counter();
 function trial(...effects: Action[]) {
   const rule = adjustment({ id: "pTrial", name: "Trial", inputs: [n], effects });

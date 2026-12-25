@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   bonusOf, abilityModifier, abilityScore, activation, add, adjustment, below, capAt, checks, choose,
-  damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, records, sequenceOf,
+  damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, skills, sequenceOf,
   set, skillBonus, title, weaponBonus, when, where, type Action,
 } from "type20/pf1";
 
 const base = { id:"pConflict", name:"Conflict" };
-const skill = skillBonus(pickOf(records.stealth));
+const skill = skillBonus(pickOf(skills.stealth));
 const build = (...effects: Action[]) => compile(adjustment({ ...base, effects }));
 const read = add(checks.will,bonusOf(skill));
 const raise = add(skill,1);

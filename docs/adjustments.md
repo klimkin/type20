@@ -154,9 +154,10 @@ Nested collection loops are currently unsupported.
 
 ## Reference installed records
 
-Use [named Pathfinder references](../src/pf1/references.ts) such as
-`weapons.longspear`, `spells.light` and [skills](../src/pf1/components.ts)
-such as `skills.bluff`. For an external record use `record(components.skills, id)`.
+Import references by kind from `type20/pf1`. Use [skills](../src/pf1/components.ts)
+such as `skills.bluff` and [other Pathfinder references](../src/pf1/references.ts)
+such as `feats.powerAttack`, `abilities.scent`, `weapons.longspear` and
+`spells.light`. For an unlisted skill use `record(components.skills, id)`.
 For another component, `component("skill", "BaseSkill")` pairs its Type20
 pick type with a Hero Lab query ID. Check new IDs in the [Editor](editor-inventory.md).
 TypeScript checks declared kinds. The installed game determines whether IDs
@@ -164,18 +165,18 @@ exist and whether a given record belongs to the declared component.
 
 ```ts
 const skill = chooseDefinition(components.skills);
-const selected = definitionIs(skill, records.perception);
-const bonus = skillBonus(pickOf(records.perception));
+const selected = definitionIs(skill, skills.perception);
+const bonus = skillBonus(pickOf(skills.perception));
 ```
 
-Declare the menu in `inputs`. Use `nameOf(records.perception)` to inspect the
-definition, `hasRecord(records.perception)` to check for a live pick, and
+Declare the menu in `inputs`. Use `nameOf(skills.perception)` to inspect the
+definition, `hasRecord(skills.perception)` to check for a live pick, and
 `pickOf` to address that pick. Guard optional picks with `when`. A typed
-record can also be granted directly, for example `grant(records.scent)`.
+record can also be granted directly, for example `grant(abilities.scent)`.
 Use `grant(weapons.longspear)` for a native weapon.
 The record type lets the compiler [schedule the grant before weapon initialization](property-testing.md#live-calibration).
 
-Use `add(skillBonus(pickOf(records.bluff)), 2)` for a single skill and
+Use `add(skillBonus(pickOf(skills.bluff)), 2)` for a single skill and
 `add(checks.knowledge, 2)` for all Knowledge skills. Use the `knowledge`
 filter in `where(hero.skills, knowledge)` to select individual skills.
 
@@ -219,7 +220,7 @@ evaluates them and marks a failed prerequisite.
 
 ```ts
 requirements: [
-  prerequisite("Perception 1 rank required.", atLeast(skillRanks(records.perception), 1)),
+  prerequisite("Perception 1 rank required.", atLeast(skillRanks(skills.perception), 1)),
   prerequisite("Point-Blank Shot or 5th level required.",
     any(hasFeat("fPointBlnk"), atLeast(characterLevel, 5))),
 ]
@@ -228,7 +229,7 @@ requirements: [
 | Requirement | Expression |
 | --- | --- |
 | Feat, class ability, race or creature type | `hasFeat(id)`, `hasAbility(id)`, `hasRace(id)`, `hasType(id)` |
-| Ranks in a skill | `atLeast(skillRanks(records.perception), 1)` |
+| Ranks in a skill | `atLeast(skillRanks(skills.perception), 1)` |
 | Character level or levels in a class | `atLeast(characterLevel, 5)`, `atLeast(classLevels("Magus"), 4)` |
 | Base attack bonus or ability score | `atLeast(baseAttack, 6)`, `atLeast(abilityScore("DEX"), 13)` |
 
@@ -306,7 +307,7 @@ Use `sequenceOf` to read the field before the typed bonus if you need
 the earlier value. Later or unordered reads fail the build.
 
 ```ts
-const stealth = skillBonus(pickOf(records.stealth));
+const stealth = skillBonus(pickOf(skills.stealth));
 const effects = [
   sequenceOf(add(stealth, 2), add(checks.will, bonusOf(stealth))),
   title(join("Stealth ", signed(totalOf(stealth)))),
@@ -451,12 +452,12 @@ Hero Lab applies this weapon bonus to both attacks and damage. Use
 racialAbility({
   id: "raTideborn", name: "Tideborn", type: "extraordinary", kind: "skill",
   toggle: "Under water",
-  effects: [add(skillBonus(pickOf(records.stealth)), 4)],
+  effects: [add(skillBonus(pickOf(skills.stealth)), 4)],
 })
 
 classAbility({
   id: "cKeenEye", name: "Keen Eye", type: "extraordinary", optionFor: [classes.rogue],
-  effects: [add(skillBonus(pickOf(records.perception)), floorDivide(sourceClassLevel, 2))],
+  effects: [add(skillBonus(pickOf(skills.perception)), floorDivide(sourceClassLevel, 2))],
 })
 ```
 
@@ -538,6 +539,6 @@ during and after activation.
 | Channel Energy DC | Compare the In-Play DC of cleric Channel Positive Energy before and after a +3 adjustment. |
 | Low-Light Vision | Toggle it on a human and check the senses line with all forms disabled. |
 | Knowledge Skill Bonus | Compare a Knowledge skill with a non-Knowledge skill. |
-| Rapid Shot Preview | `hasRecord(records.rapidShot)` checks for the feat. `attackSeries(first, count, -5)` formats the attacks. The preview disappears while the feat is active. |
+| Rapid Shot Preview | `hasRecord(feats.rapidShot)` checks for the feat. `attackSeries(first, count, -5)` formats the attacks. The preview disappears while the feat is active. |
 | Type20 Beast Shape I | Choose Cat, Leopard. Check bite and claws, then disable and confirm restoration. |
 | Type20 Beast Shape II–IV | Compare Leopard's grab at II and rake at III. Check Ankheg at IV. |

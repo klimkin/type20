@@ -3,7 +3,7 @@ import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, activation, add, adjustment, armorClassBonus, baseAttack, characterLevel, checks,
   choose, circumstance, counter, damageBonus, deflection, dodgeBonus, enhancement, floorDivide, forEach, hero, insight, luck,
-  morale, naturalArmorBonus, pickOf, records, signed, skillBonus, skillRanks, speedBonus, title, totalOf, weaponBonus, type Action,
+  morale, naturalArmorBonus, pickOf, skills, signed, skillBonus, skillRanks, speedBonus, title, totalOf, weaponBonus, type Action,
 } from "type20/pf1";
 import trials from "../diagnostics/bonus-totals";
 import gear from "../examples/gear";
@@ -38,7 +38,7 @@ test("all saves and Knowledge groups distribute once, keeping base values out of
 });
 
 test("circumstance bonuses stack on one pick and across groups while morale keeps its maximum", () => {
-  const stealth = skillBonus(pickOf(records.stealth));
+  const stealth = skillBonus(pickOf(skills.stealth));
   const amount = counter({ min: -2, max: 3, initial: 2 });
   const run = pathfinder(compile([
     rule(add(checks.will, circumstance(3)), add(stealth, circumstance(3)),
@@ -167,7 +167,7 @@ test("early reads and unknown targets cannot pass as zero", () => {
   expect(() => pathfinder(read.replace("svTotal", "skTotal"))({}, pick)).toThrow("skTotal");
   const xml = compile(rule(add(checks.will, abilityModifier("CHA"))));
   expect(() => pathfinder(xml.replace('phase="PostAttr"', 'phase="PreAttr"'))({}, pick)).toThrow("#attrmod");
-  const levels = pathfinder(compile(rule(add(checks.attack, baseAttack), add(checks.will, skillRanks(records.stealth)))));
+  const levels = pathfinder(compile(rule(add(checks.attack, baseAttack), add(checks.will, skillRanks(skills.stealth)))));
   expect(levels({ ...heroBase, bab: 6 }, pick).totals.Attack).toBe(6);
   expect(() => levels(heroBase, pick)).toThrow("#BAB");
   expect(() => pathfinder(compile(trials))({}, { id: "pT20Train" })).toThrow("skStealth");

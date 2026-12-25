@@ -7,13 +7,14 @@ import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
 import { formAttacks, grantNaturalAttack } from "./natural-attacks";
 import { energy, energyResistance, rangedSenses } from "./senses";
 import { movement } from "./race";
-import { components, records } from "./components";
+import { components, skills } from "./components";
+import { abilities } from "./references";
 import { abilityNames } from "./checks";
 import { abilityModifier } from "./requirements";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
 
-const native = { grab: records.grab.id, trip: "raTrip", pounce: records.pounce.id, ferocity: "raFerocity", web: "raWeb" };
+const native = { grab: abilities.grab.id, trip: abilities.trip.id, pounce: abilities.pounce.id, ferocity: "raFerocity", web: "raWeb" };
 
 export type CreatureForm = Readonly<{
   id: string; name: string; help?: string; size: Size;
@@ -137,7 +138,7 @@ export function polymorph(): Action[] {
     forEach(where(hero.armor, { type: "armor", group: "thingid", tag: "mNatural", exclude: true }),
       target => [add({ kind: "stat", target, field: "gSizeMod", step: "equipment" },
         minus({ kind: "heroField", id: "tSize", displayName: "creature size" }, { kind: "stat", target, field: "gSize", step: "equipment" }))]),
-    add(skillBonus(pickOf(records.disguise)), 10),
+    add(skillBonus(pickOf(skills.disguise)), 10),
   ];
 }
 

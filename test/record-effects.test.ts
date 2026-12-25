@@ -3,7 +3,7 @@ import { compile } from "type20/herolab";
 import {
   abilityModifier, add, against, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
   hero, itemSpell, prerequisite, atLeast, characterLevel, naturalArmorBonus, speedBonus, dodgeBonus,
-  pickOf, plus, record, records, senses, situational, skillBonus, weaponBonus, weaponProperty, wondrousItem,
+  pickOf, plus, record, skills, senses, situational, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
 
 type Records = Parameters<typeof catalog>[0]["records"];
@@ -24,7 +24,7 @@ test("passive effects need no checkbox and item effects require wearing the item
   expect(passive).not.toContain("Activation");
   const item = generate(wondrousItem({
     id: "ioCap", name: "Cap", slot: "head", cost: 10, toggle: true,
-    effects: [add(skillBonus(pickOf(records.perception)), 3)],
+    effects: [add(skillBonus(pickOf(skills.perception)), 3)],
   }));
   expect(item).toContain("doneif (field[gIsEquip].value = 0)\ndoneif (field[abilActive].value = 0)");
   expect(item).not.toContain("actName");
@@ -110,7 +110,7 @@ test("equipment and properties accept the same prerequisites and defense targets
 });
 
 test("Hero Lab receives situation scripts before shared requirements", () => {
-  const xml = generate(feat({ ...rush, effects: [situational(pickOf(records.perception), "At night")],
+  const xml = generate(feat({ ...rush, effects: [situational(pickOf(skills.perception), "At night")],
     requirements: [{ message: "Only elves", raceGroup: "Elf" }],
   }));
   expect(xml).toContain('<eval phase="Final" priority="25000"');

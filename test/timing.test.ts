@@ -3,7 +3,7 @@ import { compile } from "type20/herolab";
 import {
   bonusOf, abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
-  damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, records, skillBonus,
+  damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, skills, skillBonus,
   sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
 } from "type20/pf1";
 import { pathfinder } from "./simulation/pathfinder";
@@ -64,11 +64,11 @@ test("a check reads the flanking bonus between two changes at the same priority"
 });
 
 test("a cap follows an earlier bonus on the same skill while unrelated caps stay early", () => {
-  const stealth = () => skillBonus(pickOf(records.stealth));
+  const stealth = () => skillBonus(pickOf(skills.stealth));
   const rule = parseXml(compile(catalog({ name: "Test", records: [
     feat({ id: "fCharm", name: "Charm", effects: [
       when(atLeast(characterLevel, 1), add(stealth(), abilityModifier("CHA"))),
-      capAt(stealth(), 5), capAt(skillBonus(pickOf(records.perception)), 2),
+      capAt(stealth(), 5), capAt(skillBonus(pickOf(skills.perception)), 2),
     ] }),
   ] }))).one("thing");
   const early = rule.one("eval", { phase: "PreLevel" }).text;
@@ -106,15 +106,15 @@ test("natural armor waits for modifiers but runs before armor is collected", () 
   const armor = rule.one("eval", { phase: "PostAttr" });
   expect(Number(armor.attr("priority"))).toBeLessThan(5000);
   expect(armor.text).toContain("#attrmod[aCON]");
-  expect(() => evaluations(add(naturalArmorBonus, skillRanks(records.stealth))))
+  expect(() => evaluations(add(naturalArmorBonus, skillRanks(skills.stealth))))
     .toThrow(/Timing.*natural armor.*skill ranks/);
 });
 
 test("a delayed Will bonus reads Stealth before a subsequent change", () => {
-  const stealth = () => skillBonus(pickOf(records.stealth));
+  const stealth = () => skillBonus(pickOf(skills.stealth));
   const rule = evaluations(
     sequenceOf(add(checks.will, plus(bonusOf(stealth()), abilityModifier("CHA"))), add(stealth(), 1)),
-    add(skillBonus(pickOf(records.perception)), 2),
+    add(skillBonus(pickOf(skills.perception)), 2),
   );
   const early = rule.one("eval", { phase: "PreLevel" }).text;
   expect(early).toContain("skPercep");
@@ -125,14 +125,14 @@ test("a delayed Will bonus reads Stealth before a subsequent change", () => {
 
 test("a late guard reads a skill before a loop can change it", () => {
   const rule = evaluations(sequenceOf(
-    when(atLeast(bonusOf(skillBonus(pickOf(records.stealth))), 1), add(checks.attack, abilityModifier("CHA"))),
+    when(atLeast(bonusOf(skillBonus(pickOf(skills.stealth))), 1), add(checks.attack, abilityModifier("CHA"))),
     forEach(hero.skills, skill => [add(skillBonus(skill), 1)]),
   ));
   expect(rule.one("eval").text).toMatch(/skStealth[^]*#attrmod\[aCHA\][^]*foreach pick/);
 });
 
 test("independent reads stay early but a write cannot miss the armor deadline", () => {
-  const readArmor = add(checks.will, plus(naturalArmorBonus, skillRanks(records.stealth)));
+  const readArmor = add(checks.will, plus(naturalArmorBonus, skillRanks(skills.stealth)));
   const rule = evaluations(readArmor, add(checks.reflex, naturalArmorBonus));
   expect(rule.one("eval", { phase: "PreLevel" }).text).toContain("svRef");
   expect(rule.one("eval", { phase: "PostAttr" }).text).toContain("svWill");

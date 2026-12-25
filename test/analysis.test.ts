@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
 import {
   bonusOf, ability, abilityModifier, abilityScore, activation, activations, add, adjustment, appendDescription, below,
-  capAt, checks, damageType, feat, forEach, hero, keen, matches, multiply, pickOf, records, set,
+  capAt, checks, damageType, feat, forEach, hero, keen, matches, multiply, pickOf, skills, set,
   signed, skillBonus, weaponBonus, when, where, type Action, type Adjustment,
 } from "type20/pf1";
 import { analyzeAdjustment } from "../src/pf1/analysis";
 import { compile } from "type20/herolab";
 import { pathfinder } from "./simulation/pathfinder";
 
-const skill = skillBonus(pickOf(records.stealth));
+const skill = skillBonus(pickOf(skills.stealth));
 const read = add(checks.will, bonusOf(skill));
 const raise = add(skill, abilityModifier("CHA"));
 const sharp = { type: "weapon", group: "Helper", tag: "Keen" } as const;

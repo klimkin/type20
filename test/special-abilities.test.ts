@@ -3,12 +3,12 @@ import { adjustments } from "./simulation/adjustments";
 import { hero, type Options } from "./simulation/expressions";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, adjustment, against, checks, catalog, classes, classAbility, floorDivide, pickOf, plus, racialAbility, records, skillBonus,
+  abilityModifier, add, adjustment, against, checks, catalog, classes, classAbility, floorDivide, pickOf, plus, racialAbility, skills, skillBonus,
   scaling, sourceClassLevel, weaponProperty,
 } from "type20/pf1";
 
 const generate = (...entries: Parameters<typeof catalog>[0]["records"]) => compile(catalog({ name: "Test", records: entries }));
-const perception = skillBonus(pickOf(records.perception));
+const perception = skillBonus(pickOf(skills.perception));
 const level = "root.linkage[varies].field[cTotalLev].value + field[xExtraLev].value + field[xEffectLev].value";
 
 test("a racial ability declares its type, section and toggle", () => {

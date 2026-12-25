@@ -4,7 +4,7 @@ import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, atLeast, bonusOf, capAt, checks, counter,
   damageBonus, dodgeBonus, enhancement, floorAt, floorDivide, forEach, hero, join, maximum, minimum,
-  multiply, naturalArmorBonus, pickOf, plus, records, sequenceOf, set, signed, skillBonus, title,
+  multiply, naturalArmorBonus, pickOf, plus, skills, sequenceOf, set, signed, skillBonus, title,
   totalOf, weaponBonus, when, type Action,
 } from "type20/pf1";
 import { pathfinder } from "../test/simulation/pathfinder";
@@ -16,7 +16,7 @@ const n = fc.integer({ min: -10, max: 10 });
 const input = fc.record({ will: n, stealth: n, value: n });
 const identity = { id: "pCompare", name: "Compare" };
 const control = counter();
-const stealth = skillBonus(pickOf(records.stealth));
+const stealth = skillBonus(pickOf(skills.stealth));
 const targets = { will: checks.will, saves: checks.saves, reflex: checks.reflex, stealth, skills: checks.skills };
 
 function compare(effects: Action[], data: Trial, active: ReturnType<typeof contributions>) {

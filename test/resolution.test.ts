@@ -2,14 +2,14 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   bonusOf, abilityModifier, abilityScore, activation, add, adjustment, appendDescription, capAt, checks,
-  enhancement, floorAt, join, pickOf, records, sequenceOf, signed, skillBonus, when, below, type Action,
+  enhancement, floorAt, join, pickOf, skills, sequenceOf, signed, skillBonus, when, below, type Action,
 } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 import { adjustments } from "./simulation/adjustments";
 import { hero } from "./simulation/expressions";
 
 const label = {id:"pLimit", name:"Limit"};
-const skill = skillBonus(pickOf(records.stealth));
+const skill = skillBonus(pickOf(skills.stealth));
 const note = appendDescription(join("Stealth ",signed(bonusOf(skill))));
 const apply = (...effects: Action[]) => {
   const h = hero(), fields = {pIsOn:1, DescAppend:""};
@@ -82,8 +82,8 @@ test("a request to display a final value before a conditional append can conflic
 
 test("separate references to one description preserve the order of appended text", () => {
   const effects = [
-    appendDescription(signed(abilityModifier("CHA")), pickOf(records.stealth)),
-    appendDescription("second", pickOf(records.stealth)),
+    appendDescription(signed(abilityModifier("CHA")), pickOf(skills.stealth)),
+    appendDescription("second", pickOf(skills.stealth)),
   ];
   const entry = parseXml(compile(adjustment({ ...label, effects }))).one("thing");
   expect(entry.one("eval").text).toMatch(/attrmod[^]*second/);

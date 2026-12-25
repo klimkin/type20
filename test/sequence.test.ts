@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   bonusOf, abilityModifier, abilityScore, add, adjustment, atLeast, below, capAt, characterLevel, checks,
-  damageType, forEach, hero, matches, pickOf, records, sequenceOf, set, skillBonus, weaponBonus, when, where,
+  damageType, forEach, hero, matches, pickOf, skills, sequenceOf, set, skillBonus, weaponBonus, when, where,
   type Action,
 } from "type20/pf1";
 import { analyzeAdjustment } from "../src/pf1/analysis";
@@ -10,7 +10,7 @@ import { parseXml } from "../tools/xml";
 import { adjustments } from "./simulation/adjustments";
 import { hero as makeHero } from "./simulation/expressions";
 
-const skill = skillBonus(pickOf(records.stealth));
+const skill = skillBonus(pickOf(skills.stealth));
 const slashing = { type: "weapon", group: "wType", tag: "S" } as const;
 const rule = (...effects: Action[]) => adjustment({id:"pOrder",name:"Order",effects});
 const evals = (...effects: Action[]) => parseXml(compile(rule(...effects))).one("thing").all("eval");

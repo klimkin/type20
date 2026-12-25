@@ -28,13 +28,3 @@ export const skills = {
   stealth: record(components.skills, "skStealth", "Stealth"),
   survival: record(components.skills, "skSurvival", "Survival"),
 };
-
-export const records = {
-  powerAttack: record(components.feats, "fPowerAtt", "Power Attack"),
-  rapidShot: record(components.feats, "fRapidShot", "Rapid Shot"),
-  ...skills,
-  lowLight: record(components.racialAbilities, "raLowLight", "Low-Light Vision"),
-  pounce: record(components.racialAbilities, "raPounce", "Pounce"),
-  grab: record(components.racialAbilities, "raGrab", "Grab"),
-  scent: record(components.abilities, "xScent", "Scent"),
-};

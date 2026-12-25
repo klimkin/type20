@@ -5,7 +5,7 @@ import {
   abilities, books, classes, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
   add, competence, pickOf, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
-  abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, records, stance, thrownAttack, wondrousItem,
+  abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 
 import bellwater from "../examples/bellwater";
@@ -69,7 +69,7 @@ test("a different skill item controls its slot policy, price, limits and linked 
 test("catalog fields, equipment timing and requirements vary independently", () => {
   const xml = generate(
     wondrousItem({ ...fixture, cost: 15, slot: "neck",
-      effects: [add(skillBonus(pickOf(records.perception)), competence(3))],
+      effects: [add(skillBonus(pickOf(skills.perception)), competence(3))],
       equipped: [{ channel: "negative", extraDice: 1 }],
     }),
     animalTrick({ id: "tJump", name: "Jump", dc: 12, requiresFeat: "fJump" }),
@@ -85,17 +85,17 @@ test("catalog fields, equipment timing and requirements vary independently", () 
   expect(xml).toContain('group="WepProf" tag="wDagger"');
   expect(xml).toContain("hero.tagis[RaceGroup.Elf]");
   // @ts-expect-error A racial ability is not a skill pick.
-  wondrousItem({ ...fixture, slot: "neck", cost: 1, effects: [add(skillBonus(pickOf(records.pounce)), competence(1))] });
+  wondrousItem({ ...fixture, slot: "neck", cost: 1, effects: [add(skillBonus(pickOf(abilities.pounce)), competence(1))] });
 });
 
 test("catalog references use the original IDs for replacements, skills and master checks", () => {
-  const bond = feat({ id: "fBond", name: "Bond", replaces: records.powerAttack });
+  const bond = feat({ id: "fBond", name: "Bond", replaces: feats.powerAttack });
   const xml = generate(bond, animalCompanion({
     ...fixture, type: "tpAnimal", size: "medium", alignment: "N", hands: 0,
     grants: [], classes: [], byLevel: {}, requirements: [{ masterHas: bond, message: "Requires Bond" }],
   }), creatureSubtype({
-    id: "stScout", name: "Scout", requiresType: "tpAnimal", classSkills: [records.survival],
-    grants: [], perHitDie: { innateSkills: [records.stealth] },
+    id: "stScout", name: "Scout", requiresType: "tpAnimal", classSkills: [skills.survival],
+    grants: [], perHitDie: { innateSkills: [skills.stealth] },
   }));
   expect(xml).toContain('replaces="fPowerAtt"');
   expect(xml).toContain("master.childexists[fBond]");

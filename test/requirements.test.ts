@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityScore, adjustment, all, any, atLeast, baseAttack, catalog, characterLevel, classLevels, feat,
-  hasAbility, hasFeat, hasRace, hasType, prerequisite, records, skillRanks, type Predicate,
+  hasAbility, hasFeat, hasRace, hasType, prerequisite, abilities, skills, skillRanks, type Predicate,
 } from "type20/pf1";
 
 const withFeat = (...requirements: NonNullable<Parameters<typeof feat>[0]["requirements"]>) =>
@@ -14,7 +14,7 @@ test("requirements call the native Hero Lab checks", () => {
     [hasAbility("cMnkKiPool"), "#hasability[cMnkKiPool] > 0"],
     [hasRace("rElf"), "#hasrace[rElf] > 0"],
     [hasType("tpUndead"), "#hastype[tpUndead] > 0"],
-    [atLeast(skillRanks(records.perception), 1), "#skillranks[skPercep] >= 1"],
+    [atLeast(skillRanks(skills.perception), 1), "#skillranks[skPercep] >= 1"],
     [atLeast(classLevels("Magus"), 4), "#levelcount[Magus] >= 4"],
     [atLeast(characterLevel, 5), "#totallevelcount[] >= 5"],
     [atLeast(baseAttack, 6), "#BAB[] >= 6"],
@@ -43,5 +43,5 @@ test("requirements reject malformed references and empty messages", () => {
   expect(() => withFeat(prerequisite("Bad", hasFeat("bad]")))).toThrow();
   expect(() => withFeat(prerequisite(" ", hasFeat("fDodge")))).toThrow("Empty prerequisite message");
   // @ts-expect-error A racial ability has no skill ranks.
-  skillRanks(records.pounce);
+  skillRanks(abilities.pounce);
 });

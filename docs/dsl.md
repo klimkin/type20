@@ -115,7 +115,7 @@ when referring to the declared controls.
   reads a field that the same rule changes, choose which value Will sees.
 
 ```ts
-const stealth = skillBonus(pickOf(records.stealth));
+const stealth = skillBonus(pickOf(skills.stealth));
 sequenceOf(add(stealth, 1), add(checks.will, bonusOf(stealth)))
 ```
 

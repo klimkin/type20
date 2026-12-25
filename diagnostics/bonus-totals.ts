@@ -1,10 +1,10 @@
 import {
   add, adjustment, bonusOf, capAt, checks, competence, counter, join, morale,
-  pickOf, records, signed, skillBonus, title, totalOf,
+  pickOf, skills, signed, skillBonus, title, totalOf,
 } from "type20/pf1";
 
 // Repeat the four checkpoints in docs/bonus-verification.md on a disposable hero.
-const stealth = skillBonus(pickOf(records.stealth));
+const stealth = skillBonus(pickOf(skills.stealth));
 const amount = counter({ min: -10, max: 10, initial: -2 });
 
 export const display = adjustment({

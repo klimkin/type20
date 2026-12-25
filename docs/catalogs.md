@@ -94,14 +94,14 @@ share a tracker, so a record cannot declare both.
 ## Author a record
 
 ```ts
-import { add, catalog, competence, pickOf, records, skillBonus, wondrousItem } from "type20/pf1";
+import { add, catalog, competence, pickOf, skills, skillBonus, wondrousItem } from "type20/pf1";
 
 export default catalog({
   name: "Field gear",
   records: [
     wondrousItem({
       id: "ioTrail", name: "Trail gloves", slot: "hands", cost: 400,
-      effects: [add(skillBonus(pickOf(records.survival)), competence(2))],
+      effects: [add(skillBonus(pickOf(skills.survival)), competence(2))],
     }),
   ],
 });

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, against, atLeast, bonusOf, capAt, characterLevel, checks,
-  choose, components, dodgeBonus, enhancement, hero, multiply, naturalArmorBonus, pickOf, record, records, sequenceOf, set,
+  choose, components, dodgeBonus, enhancement, hero, multiply, naturalArmorBonus, pickOf, record, skills, sequenceOf, set,
   skillBonus, skillRanks, weaponBonus, when,
 } from "type20/pf1";
 import { explain } from "../src/explain";
@@ -15,7 +15,7 @@ import { parseXml } from "../tools/xml";
 const identity = { id: "pT20X", name: "Night Hunter" };
 
 test("conflicts name the rule, ID and targets consistently with explain", () => {
-  const survival = skillBonus(pickOf(records.survival));
+  const survival = skillBonus(pickOf(skills.survival));
   const rule = adjustment({ ...identity, effects: [add(survival, 1), add(checks.will, bonusOf(survival))] });
   expect(() => compile(rule)).toThrow(/^Night Hunter \(pT20X\)[^]*adds 1 to Survival.*Will/);
   expect(() => compile(rule)).not.toThrow(/skSurvival|svWill/);
@@ -23,7 +23,7 @@ test("conflicts name the rule, ID and targets consistently with explain", () => 
 });
 
 test("timing diagnostics give the game reason before the two Hero Lab stages", () => {
-  const timed = adjustment({ ...identity, effects: [add(naturalArmorBonus, skillRanks(records.survival))] });
+  const timed = adjustment({ ...identity, effects: [add(naturalArmorBonus, skillRanks(skills.survival))] });
   const reason = "Natural armor is calculated before skill ranks are known. [PreLevel 10000 → PostAttr 12000]";
   expect(() => compile(timed)).toThrow(/^Night Hunter \(pT20X\).*Survival ranks.*natural armor/);
   expect(() => compile(timed)).toThrow(reason);

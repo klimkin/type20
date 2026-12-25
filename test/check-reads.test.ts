@@ -3,12 +3,12 @@ import { compile } from "type20/herolab";
 import {
   activation, add, adjustment, armorClassBonus, atLeast, bonusOf, capAt, checks, choose, competence,
   damageBonus, deflection, dodgeBonus, floorAt, hero, join, morale, multiply,
-  pickOf, records, resistance, sequenceOf, set, signed, skillBonus, title, totalOf, when, type Action,
+  pickOf, skills, resistance, sequenceOf, set, signed, skillBonus, title, totalOf, when, type Action,
 } from "type20/pf1";
 import { adjustments } from "./simulation/adjustments";
 import { hero as simulatedHero } from "./simulation/expressions";
 
-const stealth = skillBonus(pickOf(records.stealth));
+const stealth = skillBonus(pickOf(skills.stealth));
 const base = { id: "pCheck", name: "Check" };
 const build = (...effects: Action[]) => compile(adjustment({ ...base, effects }));
 

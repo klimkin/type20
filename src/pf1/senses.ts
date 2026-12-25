@@ -1,6 +1,6 @@
 import { lookup } from "./validation";
 import { grant, type Feature } from "../adjustment";
-import { records } from "./components";
+import { abilities } from "./references";
 import type { Energy } from "./creature";
 
 const rated = (id: string, name: string) => (amount: number): Feature => {
@@ -13,7 +13,7 @@ export const rangedSenses = {
   tremorsense: rated("xTremorsen", "tremorsense"), jet: rated("raJet", "jet"),
 };
 export const senses = {
-  lowLight: grant(records.lowLight), scent: grant(records.scent),
+  lowLight: grant(abilities.lowLight), scent: grant(abilities.scent),
   darkvision: rangedSenses.darkvision, blindsense: rangedSenses.blindsense, tremorsense: rangedSenses.tremorsense,
 };
 export const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", sonic: "Soni" };

@@ -1,6 +1,6 @@
 import { record } from "../adjustment";
 import type { NamedRef, Publication } from "../compiler/records";
-import { components, records } from "./components";
+import { components } from "./components";
 
 function named<K extends string>(recordType: K, id: string, name: string): NamedRef<K> {
   return { kind: "reference", recordType, id, name };
@@ -56,13 +56,17 @@ export const spells = {
 };
 
 export const feats = {
-  powerAttack: records.powerAttack, rapidShot: records.rapidShot,
+  powerAttack: record(components.feats, "fPowerAtt", "Power Attack"),
+  rapidShot: record(components.feats, "fRapidShot", "Rapid Shot"),
   improvedFamiliar: record(components.feats, "fImpFamil", "Improved Familiar"),
   improvedOverrun: record(components.feats, "fImpOver", "Improved Overrun"),
 };
 
 export const abilities = {
-  lowLight: records.lowLight, scent: records.scent, grab: records.grab, pounce: records.pounce,
+  lowLight: record(components.racialAbilities, "raLowLight", "Low-Light Vision"),
+  pounce: record(components.racialAbilities, "raPounce", "Pounce"),
+  grab: record(components.racialAbilities, "raGrab", "Grab"),
+  scent: record(components.abilities, "xScent", "Scent"),
   changeShape: record(components.racialAbilities, "raChangeSh", "Change Shape"),
   coldIronDamageReduction: record(components.abilities, "xDamRdIron", "Damage reduction / cold iron"),
   electricityImmunity: record(components.racialAbilities, "raAOoEImEl", "Electricity immunity"),

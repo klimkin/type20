@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  add, adjustment, bonusOf, capAt, checks, floorAt, morale, multiply, pickOf, records, sequenceOf, set,
+  add, adjustment, bonusOf, capAt, checks, floorAt, morale, multiply, pickOf, skills, sequenceOf, set,
   skillBonus, type Action,
 } from "type20/pf1";
 
@@ -19,7 +19,7 @@ const cases = [
 
 for (const [name, member, group] of [
   ["Will", checks.will, checks.saves],
-  ["Stealth", skillBonus(pickOf(records.stealth)), checks.skills],
+  ["Stealth", skillBonus(pickOf(skills.stealth)), checks.skills],
 ] as const) {
   const operations = {
     add: add(member, 1), set: set(member, 2), multiply: multiply(member, 2),

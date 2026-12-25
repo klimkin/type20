@@ -1,4 +1,4 @@
-import { creatureTypes } from "./references";
+import { abilities, creatureTypes } from "./references";
 import {
   above, chooseDefinition, record, definitionIs, definitionValue, forEach, forEachBootstrap, hasBootstrap,
   idOf, nameOf, tagNames, when, type Action, type Amount, type DefinitionRef, type Label, type Minion, type Predicate,
@@ -6,7 +6,7 @@ import {
 import { drawNative, type Row } from "../dsl";
 import { debug, format, matchAll, present, recordId, tagValue, textField, type Numeric, type Target } from "../program";
 import { definitionCriteria } from "./definition-filter";
-import { components, records } from "./components";
+import { components } from "./components";
 import type { RaceKind, NaturalAttack, Size } from "./creature";
 import { attacks, naturalAttacksFor } from "./natural-attacks";
 
@@ -40,8 +40,8 @@ function readActor(minion: Minion) {
         return [when(above(speed, 0), ...apply(mode, speed))];
       }));
     },
-    hasPounce: has(records.pounce.id), hasGrab: has(records.grab.id), hasScent: has(records.scent.id),
-    hasLowLightVision: has(records.lowLight.id),
+    hasPounce: has(abilities.pounce.id), hasGrab: has(abilities.grab.id), hasScent: has(abilities.scent.id),
+    hasLowLightVision: has(abilities.lowLight.id),
   } as const;
 }
 
@@ -104,8 +104,8 @@ function readRace(race: DefinitionRef<"race">) {
     speed: definitionValue(race, "rSpeed"),
     reach, hasExplicitReach: above(reach, -1),
     space, hasExplicitSpace: above(space, -1),
-    hasPounce: hasBootstrap(race, records.pounce),
-    hasLowLightVision: hasBootstrap(race, records.lowLight),
+    hasPounce: hasBootstrap(race, abilities.pounce),
+    hasLowLightVision: hasBootstrap(race, abilities.lowLight),
     hasNaturalAttack: (kind: NaturalAttack["kind"]) => hasBootstrap(race, attacks[kind]),
     forEachAttackLink: (apply: (link: { name: Label; diceTags: Label; countTags: Label }) => readonly Action[]) =>
       forEachBootstrap(race, child => apply({

@@ -4,7 +4,7 @@ import { parseXml } from "../tools/xml";
 import { hero as simulatedHero } from "./simulation/expressions";
 import { script } from "./simulation/script";
 import {
-  add, against, capAt, dodgeBonus, keen, set, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, records,
+  add, against, capAt, dodgeBonus, keen, set, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, skills,
   skillBonus, weaponBonus, wondrousItem, catalog, counter, insight, enhancement, type Action, type BonusType,
 } from "type20/pf1";
 
@@ -27,7 +27,7 @@ test("calculated luck and morale use separate bonuses and penalties, other bonus
 });
 
 test("circumstance bonuses add to their own field, leaving the plain bonus separate", () => {
-  const perception = skillBonus(pickOf(records.perception));
+  const perception = skillBonus(pickOf(skills.perception));
   const xml = generate(add(perception, circumstance(2)));
   expect(xml).toContain("hero.child[skPercep].field[ModCirc].value += 2");
   expect(xml).not.toContain("#applybonus");

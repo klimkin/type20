@@ -1,12 +1,12 @@
 import {
   abilityModifier, abilityScore, add, adjustment, alchemical, armorClassBonus, checks, choose, circumstance,
   competence, components, counter, damageBonus, deflection, dodgeBonus, enhancement, equal, forEach,
-  grant, hero, insight, luck, morale, naturalArmorBonus, pickOf, profane, record, records, resistance,
+  grant, hero, insight, luck, morale, naturalArmorBonus, pickOf, profane, record, skills, resistance,
   sacred, skillBonus, speedBonus, trait, weaponBonus, when, type Amount, type BonusType,
 } from "type20/pf1";
 
 const mode = counter({ min: 0, max: 24, initial: 0 });
-const stealth = skillBonus(pickOf(records.stealth));
+const stealth = skillBonus(pickOf(skills.stealth));
 const three = abilityModifier("CHA");
 // Modes 1–10 in docs/bonus-verification.md. Mode 11 handles the two specialized types.
 type General = Exclude<BonusType, "resistance" | "deflection">;

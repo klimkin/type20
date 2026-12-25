@@ -51,6 +51,7 @@ test("the Pathfinder primitives do not import the bonus item pattern", () => {
 test("core and Pathfinder provide distinct authoring tools", () => {
   assert.deepEqual(Object.keys(core).filter(key => Object.hasOwn(pf1,key)), []);
   assert.equal(typeof pf1.add, "function");
+  assert.equal("records" in pf1, false);
   assert.equal(typeof core.program.on, "function");
 });
 
