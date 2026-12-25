@@ -128,8 +128,10 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
   if (!("stat" in change) && change.kind !== "bonus") return;
   const target = change.kind === "bonus" ? pickAccess(change.target, change.additiveField) : writer.target!;
   const operation = reader.action.kind;
-  // Two multipliers scale their own fields. Their factors still need the read checks below.
-  if (limit(reader.action) || operation === "set" || (operation === "multiply" && change.kind !== "multiply")) {
+  // Group and member assignments operate on separate fields. Only
+  // contributions need ordering here. Reads are still checked below.
+  const contribution = change.kind === "add" || change.kind === "bonus";
+  if (limit(reader.action) || (contribution && (operation === "set" || operation === "multiply"))) {
     const field = reader.target!;
     const typed = change.kind === "bonus" && overlaps(target, field);
     const group = distributesTo(target, field);
@@ -150,9 +152,9 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
       }
       if (firstStep !== reader) {
         const reason = operation === "set" ? "set cannot overwrite " : "multiply cannot scale ";
-        const contribution = group ? "a group bonus" :
+        const source = group ? "a group bonus" :
           member ? "a bonus to " + describeAccess(target) : "a separately stored modifier";
-        return reason + contribution + ". " + advice + ".";
+        return reason + source + ". " + advice + ".";
       }
     }
   }

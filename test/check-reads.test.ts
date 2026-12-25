@@ -146,17 +146,28 @@ for (const [name, operation] of [["set", set], ["multiply", multiply]] as const)
   });
 }
 
-test("independent group and member multipliers preserve both fields in either order", () => {
+test("independent group and member assignments and multipliers preserve both fields in either order", () => {
+  for (const [group, svAll] of [[set(checks.saves, 3), 3], [multiply(checks.saves, 2), 8]] as const) {
+    for (const [member, svWill] of [[set(checks.will, 2), 2], [multiply(checks.will, 2), 10]] as const) {
+      for (const pair of [[group, member], [member, group]]) {
+        for (const effects of [pair, [sequenceOf(...pair)]]) {
+          const h = simulatedHero();
+          h.sheet = { svAll: 4, svWill: 5 };
+          adjustments(build(...effects))(base.id, { pIsOn: 1 }, { hero: h });
+          expect(h.sheet).toEqual({ svAll, svWill });
+        }
+      }
+    }
+  }
+  expect(() => build(set(checks.skills, 2), multiply(stealth, 3))).not.toThrow();
+  expect(() => build(multiply(checks.knowledge, 2), set(checks.skills, 3))).not.toThrow();
+});
+
+test("group and member operations still check reads and writes to the same field", () => {
   const all = multiply(checks.saves, 2);
   const will = multiply(checks.will, 2);
-  for (const effects of [[all, will], [will, all]]) {
-    const h = simulatedHero();
-    h.sheet = { svAll: 3, svWill: 5 };
-    adjustments(build(...effects))(base.id, { pIsOn: 1 }, { hero: h });
-    expect(h.sheet).toEqual({ svAll: 6, svWill: 10 });
-  }
-  expect(() => build(multiply(checks.skills, 2), multiply(stealth, 3))).not.toThrow();
-  expect(() => build(multiply(checks.knowledge, 2), multiply(checks.skills, 3))).not.toThrow();
+  expect(() => build(set(checks.will, 3), will)).toThrow(/assignment conflicts/);
+  expect(() => build(set(checks.will, 3), set(checks.saves, bonusOf(checks.will)))).toThrow(/reads Will/);
   expect(() => build(all, multiply(checks.will, bonusOf(checks.saves)))).toThrow(/reads all saves/);
   expect(() => build(will, multiply(checks.saves, bonusOf(checks.will)))).toThrow(/reads Will/);
 });
