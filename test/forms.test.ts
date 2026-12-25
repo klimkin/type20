@@ -7,7 +7,21 @@ import { adjustments } from "./simulation/adjustments";
 import { hero as makeHero } from "./simulation/expressions";
 import shapes from "./fixtures/forms";
 import { styles } from "./fixtures/documents";
-import { join, signed, special } from "type20/pf1";
+import { join, naturalArmorBonus, set, signed, special } from "type20/pf1";
+
+test("a rule cannot overwrite the natural armor granted by its selected form", () => {
+  const bear = creatureForm({ id: "tBear", name: "Bear", size: "large", speed: 30, naturalArmor: 4 });
+  const rule = { id: "pShift", name: "Shift", profiles: [bear] };
+  expect(() => compile(adjustment({ ...rule, effects: [set(naturalArmorBonus, 1)] })))
+    .toThrow(/sets natural armor to 1.*Bear adds 4 to natural armor.*assignment conflicts/);
+
+  const run = adjustments(compile(adjustment({ ...rule, effects: [add(naturalArmorBonus, 1)] })));
+  const h = makeHero();
+  run(rule.id, { name: rule.name, pIsOn: 1 }, {
+    hero: h, chosen: { fields: { id: bear.id, name: bear.name }, tags: ["Custom.pShift", "Custom.tBear"] },
+  });
+  expect(h.sheet.mNatural).toBe(5);
+});
 
 test("a shape can grant independent movement, senses, defenses and named specials", () => {
   const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.", join("Echo ", signed(bonusOf(checks.initiative))));

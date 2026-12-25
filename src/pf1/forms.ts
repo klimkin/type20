@@ -2,7 +2,7 @@ import {
   add, equal, floorDivide, forEach, gizmo, inGizmo, join, minus, procedure, record, set, signed, special, times, when, where,
   pickOf, sequenceOf, type Action, type Feature, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
-import { hero, ignoreArmorSpeed, senses, shields, skillBonus } from "./adjustments";
+import { hero, ignoreArmorSpeed, naturalArmorBonus, senses, shields, skillBonus } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
 import { formAttacks, grantNaturalAttack } from "./natural-attacks";
 import { energy, energyResistance, rangedSenses } from "./senses";
@@ -51,9 +51,13 @@ export function creatureForm(form: CreatureForm): Profile {
   if (form.reach !== undefined) effects.push({ kind: "heroValue", id: "tReach", displayName: "reach", amount: form.reach, step: "reach" });
   for (const [id, change, name] of [
     ["aSTR", form.strength, abilityNames.STR], ["aDEX", form.dexterity, abilityNames.DEX],
-    ["aCON", form.constitution, abilityNames.CON], ["mNatural", form.naturalArmor, "natural armor"],
+    ["aCON", form.constitution, abilityNames.CON],
   ] as const) {
     if (change !== undefined && change !== 0) effects.push(add(physical(id, change < 0 ? "Penalty" : "Bonus", name), change));
+  }
+  if (form.naturalArmor !== undefined && form.naturalArmor !== 0) {
+    const field = form.naturalArmor < 0 ? "Penalty" : naturalArmorBonus.field;
+    effects.push(add({ ...naturalArmorBonus, field, step: "form" }, form.naturalArmor));
   }
   for (const mode of Object.keys(movement) as (keyof typeof movement)[]) {
     const amount = form.movement?.[mode];
