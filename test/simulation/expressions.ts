@@ -141,8 +141,11 @@ function reference(token: string): Expression {
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
-  const chosenTag = /^field\[(usrChosen[123])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
-  if (chosenTag) return f => Number(!!f.menuTags?.[chosenTag[1]!]?.includes(chosenTag[2]!));
+  const chosenTag = /^field\[(pChosen2?|usrChosen[123])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
+  if (chosenTag) return f => {
+    const tags = chosenTag[1] === "pChosen" ? f.chosen?.tags : f.menuTags?.[chosenTag[1]!];
+    return Number(!!tags?.includes(chosenTag[2]!));
+  };
   const chosenName = /^field\[(usrChosen[123])\]\.chosen\.livename$/.exec(token);
   if (chosenName) return f => required(f.menus?.[chosenName[1]!]?.livename, token);
   const focused = /^focus\.tagis\[(\w+\.\w+)\]$/.exec(token);

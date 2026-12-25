@@ -72,6 +72,10 @@ function native(base: Character) {
   }
   for (const [id, weapon] of Object.entries(weapons)) {
     const pick = { fields: { id, Bonus: 0 }, tags: [...weapon.tags ?? []] };
+    // A fixed reference and a menu choice address the same weapon.
+    Object.defineProperty(h.sheet, id, {
+      get: () => pick.fields.Bonus, set: (value: number) => { pick.fields.Bonus = value; },
+    });
     picks.set(id, pick);
     h.weapons.push(pick);
     attacks[id] = { attack: weapon.attack, damage: weapon.damage };
@@ -177,11 +181,17 @@ export function pathfinder(...documents: string[]) {
       const [first, second] = entry.menus ?? [];
       const chosen = adjustment && first ? pick(first) : undefined;
       const menus: Record<string, Fields> = {};
-      if (!adjustment && first) menus.usrChosen1 = pick(first).fields;
-      if (second) menus[adjustment ? "pChosen2" : "usrChosen2"] = pick(second).fields;
+      const menuTags: Record<string, string[]> = {};
+      const bind = (slot: string, id: string) => {
+        const selected = pick(id);
+        menus[slot] = selected.fields;
+        menuTags[slot] = selected.tags;
+      };
+      if (!adjustment && first) bind("usrChosen1", first);
+      if (second) bind(adjustment ? "pChosen2" : "usrChosen2", second);
       if (!programs.has(id)) programs.set(id, schedule([thing]));
       for (const job of programs.get(id)!) events.push({ ...job, run: () => job.evaluate(fields, {
-        ...options, tags, menus,
+        ...options, tags, menus, menuTags,
         ...(chosen && { chosen }),
         ...(entry.parent && { parent: required(instances[entry.parent], entry.parent) }),
       }) });

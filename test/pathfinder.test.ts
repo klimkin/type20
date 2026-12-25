@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import {
+  add, adjustment, catalog, checks, choose, feat, hero, matches, melee, pickOf, weaponBonus, weapons, when,
+} from "type20/pf1";
 import { pathfinder, stacked, type Character } from "./simulation/pathfinder";
 
 test("stacking sums circumstances and selects the best luck and worst luck penalty", () => {
@@ -49,4 +53,27 @@ test("the same hero template can be reused without keeping mutable pick state", 
   const second = run(base);
   expect(second.hero.weapons[0]!.tags).toEqual(["wType.P"]);
   expect(second.weapons.bow).toEqual({ attack: 4, damage: 2 });
+});
+
+test("fixed and selected weapons share bonuses and tags across both menu slots", () => {
+  const base = { attack: 0, damage: 0, attackAbility: null, damageAbility: null };
+  const character = { weapons: { wLongspear: { ...base, tags: ["wCategory.Melee"] }, wOther: base } };
+  const spec = { id: "pMelee", name: "Melee" };
+  for (const second of [false, true]) {
+    const a = choose(hero.weapons), b = choose(hero.weapons);
+    const selected = second ? b : a;
+    const rule = { ...spec, inputs: [a, b], effects: [
+      add(weaponBonus(pickOf(weapons.longspear)), 3), add(weaponBonus(selected), 1),
+      when(matches(selected, melee), add(checks.will, 2)),
+    ] };
+    for (const input of [adjustment(rule), catalog({ name: "Test", records: [feat(rule)] })]) {
+      const menus = second ? ["wOther", "wLongspear"] : ["wLongspear", "wOther"];
+      const simulate = pathfinder(compile(input));
+      const result = simulate(character, { id: spec.id, menus });
+      expect(result.weapons.wLongspear).toEqual({ attack: 4, damage: 4 });
+      expect(result.weapons.wOther).toEqual({ attack: 0, damage: 0 });
+      expect(result.totals.svWill).toBe(2);
+      expect(simulate(character, { id: spec.id, menus: menus.reverse() }).totals.svWill).toBe(0);
+    }
+  }
 });
