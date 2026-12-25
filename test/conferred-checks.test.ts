@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { catalog, checks, conferredChecks, luck, morale, type ConferredTarget } from "type20/pf1";
+import { add, catalog, checks, conferredChecks, luck, morale, sacred, type ConferredTarget } from "type20/pf1";
 
 function generate(...targets: ConferredTarget[]) {
   return compile(catalog({ name: "Checks", records: [
@@ -43,4 +43,16 @@ test("invalid conferred targets and modifiers fail before emitting a rule", () =
   expect(() => luck(0)).toThrow();
   expect(() => morale(1.5)).toThrow();
   expect(() => luck(-2).persistent()).toThrow("positive magnitude");
+});
+
+test("transpile-only builds reject unsupported bonuses and targets", () => {
+  expect(() => conferredChecks({
+    id: "pSacred", name: "Sacred", targets: [checks.will], duration: "1 min.",
+    // @ts-expect-error A single-file build can bypass the type checker.
+    bonus: sacred(1),
+  })).toThrow(/luck and morale.*sacred/);
+  // @ts-expect-error Unknown stacking type.
+  expect(() => add(checks.will, { type: "custom", amount: 1 })).toThrow("Unknown bonus type");
+  // @ts-expect-error Concentration has no adjustment target.
+  expect(() => add(checks.concentration, 1)).toThrow("unavailable in adjustments");
 });

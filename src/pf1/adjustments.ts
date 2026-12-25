@@ -65,12 +65,17 @@ export function add(stat: Stat, value: Amount | TypedBonus): Addition;
 export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Addition;
 export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Addition {
   if (stat.kind !== "stat") {
+    const item = stat.kind === "choice" || stat.kind === "member" ? stat.from.type : stat.type;
+    if (item !== "weapon" && item !== "armor")
+      throw Error("Expected a bonus target, weapon or armor. This check is unavailable in adjustments.");
     if (typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
       throw Error("Expected an equipment enhancement");
     return { kind: "bonus", bonusType: value.type, target: stat, field: "BonEnhance", step: "enhancement", amount: value.amount };
   }
   if (typeof value !== "object" || !("type" in value)) return increase(stat, value);
   const { type, amount } = value;
+  if (!Object.hasOwn(bonusFields, type) && !Object.hasOwn(onlyOn, type))
+    throw Error("Unknown bonus type: " + type);
   const { target, field, step } = stat;
   if (typeof amount === "number" && amount < 0) {
     if (type !== "morale" && type !== "luck") throw Error("Unsupported typed penalty: " + type);
