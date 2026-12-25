@@ -87,12 +87,12 @@ If Hero Lab cannot honor the order, name the record, the failing step
 and the timing constraint. Describe conflicting effects in game terms,
 such as “adds 1 to Stealth” and “reads Stealth to calculate Will”.
 
-### Assignments and separately stored bonuses
+### Separately stored bonuses
 
-`set` replaces only the additive field it targets. If a group bonus or a
-typed modifier also affects that target, put `set` first in a shared
-`sequenceOf`. Without that order the build fails. A later `set` cannot
-erase a contribution Hero Lab stores separately.
+`set` replaces the additive field and `multiply` scales it. Neither changes
+a contribution Hero Lab stores separately. If a group bonus or a typed
+modifier also affects that target, put `set` or `multiply` before that
+contribution in a shared `sequenceOf`. Without that order the build fails.
 
 ```ts
 sequenceOf(set(checks.will, 3), add(checks.saves, 2))
@@ -101,6 +101,14 @@ sequenceOf(set(checks.will, 3), add(checks.saves, 2))
 These effects contribute +5 to Will. Reversing the steps fails the build.
 With `add(checks.will, 2)` instead, both steps write the same field, so
 either sequence works. Adding first leaves +3 and setting first leaves +5.
+
+```ts
+sequenceOf(multiply(checks.will, 2), add(checks.will, morale(2)))
+```
+
+With +1 in the additive field and no other bonuses, this gives +4 to Will.
+Reversing the steps fails because the +2 morale bonus would escape the
+multiplier. A plain +2 added before doubling would give +6.
 
 ## Conditions
 

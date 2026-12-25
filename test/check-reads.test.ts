@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   activation, add, adjustment, armorClassBonus, atLeast, bonusOf, capAt, checks, choose, competence,
-  damageBonus, deflection, dodgeBonus, floorAt, hero, join, morale,
+  damageBonus, deflection, dodgeBonus, floorAt, hero, join, morale, multiply,
   pickOf, records, resistance, sequenceOf, set, signed, skillBonus, title, totalOf, when, type Action,
 } from "type20/pf1";
 import { adjustments } from "./simulation/adjustments";
@@ -73,22 +73,26 @@ test("damage limits cannot include separately stored bonuses or penalties", () =
   expect(() => build(capAt(damageBonus, 5), add(damageBonus, 9), add(checks.attack, morale(2)))).not.toThrow();
 });
 
-test("set must explicitly precede a contribution stored in another field", () => {
-  for (const [assign, change] of [
-    [set(checks.will, 3), add(checks.saves, 2)],
-    [set(checks.will, 3), add(checks.will, morale(2))],
-    [set(checks.will, 3), add(checks.saves, resistance(2))],
-    [set(stealth, 3), add(checks.skills, 2)],
-    [set(damageBonus, 3), add(damageBonus, morale(-2))],
-  ] as const) {
-    expect(() => build(assign, change)).toThrow(/sequenceOf.*set first/);
-    expect(() => build(change, assign)).toThrow(/sequenceOf.*set first/);
-    expect(() => build(sequenceOf(change, assign))).toThrow(/set cannot overwrite/);
-    expect(() => build(sequenceOf(assign, change))).not.toThrow();
-  }
-  expect(() => build(set(checks.will, 3), add(checks.reflex, morale(2)))).not.toThrow();
-  expect(() => build(set(stealth, 3), add(checks.knowledge, 2))).not.toThrow();
-});
+for (const [name, operation] of [["set", set], ["multiply", multiply]] as const) {
+  test(name + " must explicitly precede a contribution stored in another field", () => {
+    for (const [target, change] of [
+      [checks.will, add(checks.will, morale(2))],
+      [checks.will, add(checks.saves, 2)],
+      [checks.will, add(checks.saves, resistance(2))],
+      [stealth, add(checks.skills, 2)],
+      [damageBonus, add(damageBonus, morale(-2))],
+    ] as const) {
+      const effect = operation(target, 2);
+      const advice = "sequenceOf with " + name + " first";
+      expect(() => build(effect, change)).toThrow(advice);
+      expect(() => build(change, effect)).toThrow(advice);
+      expect(() => build(sequenceOf(change, effect))).toThrow(name === "set" ? "set cannot overwrite" : "multiply cannot scale");
+      expect(() => build(sequenceOf(effect, change))).not.toThrow();
+    }
+    expect(() => build(operation(checks.will, 3), add(checks.reflex, morale(2)))).not.toThrow();
+    expect(() => build(operation(stealth, 3), add(checks.knowledge, 2))).not.toThrow();
+  });
+}
 
 test("only distinct steps of the same sequence establish that set comes first", () => {
   const assign = set(checks.will, 3), group = add(checks.saves, 2);
@@ -101,7 +105,7 @@ test("only distinct steps of the same sequence establish that set comes first", 
   }))).toThrow(/Move both effects into one group.*set first/);
 });
 
-test("set replaces a prior addition only when both write the same additive field", () => {
+test("set and multiply affect only the additive field at their sequence step", () => {
   const assign = set(checks.will, 3), raise = add(checks.will, 2);
   function run(...steps: Action[]) {
     const hero = simulatedHero();
@@ -115,6 +119,13 @@ test("set replaces a prior addition only when both write the same additive field
   const typed = run(assign, add(checks.will, morale(2)));
   expect(typed.sheet.svWill).toBe(3);
   expect(typed.bonuses.svWill).toEqual({ BonMorale: 2 });
+  const double = multiply(checks.will, 2);
+  expect(run(raise, double).sheet.svWill).toBe(6);
+  expect(run(double, raise).sheet.svWill).toBe(4);
+  expect(run(double, add(checks.saves, 2)).sheet).toEqual({ svWill: 2, svAll: 2 });
+  const withMorale = run(double, add(checks.will, morale(2)));
+  expect(withMorale.sheet.svWill).toBe(2);
+  expect(withMorale.bonuses.svWill).toEqual({ BonMorale: 2 });
 });
 
 test("a group can reach a field after a read, including in an activation", () => {

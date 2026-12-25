@@ -337,9 +337,9 @@ Type20 rejects the rule because the check would see the new damage type.
 Notes read the final available field value even inside a sequence.
 Descriptions appended to one destination retain their written order.
 
-`set` replaces the additive bonus on its target. To combine it with a
-group or typed bonus to that target, use
-[`sequenceOf` with `set` first](semantics.md#assignments-and-separately-stored-bonuses).
+`set` and `multiply` affect only the additive bonus on their target.
+Use [`sequenceOf`](semantics.md#separately-stored-bonuses) to put either
+operation before any group or typed bonus that also affects that target.
 For example, `sequenceOf(set(checks.will, 3), add(checks.saves, 2))`
 contributes +5 to Will.
 

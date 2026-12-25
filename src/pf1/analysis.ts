@@ -126,7 +126,8 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
   const change = writer.action;
   if (!("stat" in change) && change.kind !== "bonus") return;
   const target = change.kind === "bonus" ? pickAccess(change.target, change.additiveField) : writer.target!;
-  if (limit(reader.action) || reader.action.kind === "set") {
+  const operation = reader.action.kind;
+  if (limit(reader.action) || operation === "set" || operation === "multiply") {
     const field = reader.target!;
     const typed = change.kind === "bonus" && overlaps(target, field);
     const group = distributesTo(target, field);
@@ -135,9 +136,10 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
         return "A field limit cannot include a separately stored " + change.bonusType + (change.penalty ? " penalty." : " bonus.");
       if (group) return "Hero Lab applies the group bonus after the individual limit.";
     } else if ((typed || group) && firstStep !== reader) {
-      const advice = reader.owner === writer.owner ? "Use sequenceOf with set first." :
-        "Move both effects into one group and use sequenceOf with set first.";
-      return "set cannot overwrite " + (group ? "a group bonus" : "a separately stored modifier") + ". " + advice;
+      const reason = operation === "set" ? "set cannot overwrite " : "multiply cannot scale ";
+      const contribution = group ? "a group bonus" : "a separately stored modifier";
+      const advice = reader.owner === writer.owner ? "Use" : "Move both effects into one group and use";
+      return reason + contribution + ". " + advice + " sequenceOf with " + operation + " first.";
     }
   }
   if (change.kind !== "bonus") {
