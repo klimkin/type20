@@ -24,11 +24,11 @@ type Options = Parameters<typeof recordEffects>[1];
 export const sourceClassLevel: Amount = { kind: "sourceLevel" };
 
 function specialAbility(component: string, spec: SpecialAbility, options: Options, marks: CatalogRecord["tags"] = []): CatalogRecord {
-  const { fields, tags, programs, grants } = recordEffects(spec, options);
+  const { fields, tags, programs, grants, analysis } = recordEffects(spec, options);
   const { dc, value, showValue } = spec;
   if (showValue && value === undefined) throw Error("No value to show: " + spec.id);
   return {
-    identity: spec, component, programs, fields, grants,
+    identity: spec, component, programs, fields, grants, analysis,
     tags: [
       ...(spec.type ? [tag("AbilType", types[spec.type])] : []),
       ...[spec.kind ?? []].flat().map(kind => tag("SpecType", kinds[kind])), ...marks, ...tags,

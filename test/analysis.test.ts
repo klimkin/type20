@@ -1,0 +1,74 @@
+import { expect, test } from "bun:test";
+import {
+  ability, abilityModifier, abilityScore, activation, activations, add, adjustment, appendDescription, below,
+  capAt, checks, damageType, feat, forEach, hero, keen, matches, multiply, pickOf, records, set,
+  signed, skillBonus, weaponBonus, when, where, type Action, type Adjustment,
+} from "type20/pf1";
+import { analyzeAdjustment } from "../src/pf1/analysis";
+import { adjustmentEntries } from "../src/pf1/adjustment-entries";
+
+const skill = skillBonus(pickOf(records.stealth));
+const read = add(checks.will, skill);
+const raise = add(skill, abilityModifier("CHA"));
+const sharp = { type: "weapon", group: "Helper", tag: "Keen" } as const;
+const base = { id: "pScan", name: "Scan" };
+const report = (rule: Adjustment) => [...analyzeAdjustment(rule).analysis.conflicts];
+const conflicts = (...effects: Action[]) => report(adjustment({ ...base, effects }));
+
+test("activation and ability reads are analyzed with each granting parent", () => {
+  for (const child of [activation, ability]) {
+    const grants = [child({ id: "aFocus", name: "Focus", effects: [read] })];
+    expect(report(adjustment({ ...base, grants, effects: [raise] })).join()).toMatch(/pScan.*Focus.*Stealth/);
+    expect(report(adjustment({ ...base, grants, effects: [add(checks.attack, 1)] }))).toEqual([]);
+  }
+});
+
+test("distinct instances interact but mutually exclusive profiles do not", () => {
+  const grant = activations({ id: "aMany", name: "Choices",
+    instances: [1,2].map(value => ({value,label:"Choice " + value})),
+    effects: value => [set(skill, value)],
+  });
+  expect(report(adjustment({ ...base, grants: [grant] }))).toHaveLength(1);
+  const profiles = [{id:"tA", name:"A", effects:[read]}, {id:"tB", name:"B", effects:[raise]}];
+  expect(report(adjustment({ ...base, profiles }))).toEqual([]);
+  expect(report(adjustment({ ...base, profiles, effects: [add(skill, 2)] }))).toHaveLength(1);
+});
+
+test("conflicts include nested guards, filters and assignments on overlapping picks", () => {
+  const change = forEach(hero.weapons, w => [keen(w)]);
+  const filter = forEach(where(hero.weapons, sharp), w => [add(weaponBonus(w), 1)]);
+  const guard = forEach(hero.weapons, w => [when(matches(w, sharp), add(checks.attack, 1))]);
+  for (const other of [guard, filter]) {
+    expect(conflicts(change, other)).toHaveLength(1);
+    expect(conflicts(other, change)).toHaveLength(1);
+  }
+  expect(conflicts(forEach(hero.weapons,w => damageType(w,"slashing","add")), filter)).toEqual([]);
+  const allSkills = forEach(hero.skills, s => [add(skillBonus(s), 1)]);
+  expect(conflicts(allSkills, raise)).toEqual([]);
+  expect(conflicts(allSkills, set(skill, 4))).toHaveLength(1);
+});
+
+test("single guarded changes, final reads and compatible operations are safe", () => {
+  expect(conflicts(when(below(skill, 3), set(skill, 3)))).toEqual([]);
+  expect(conflicts(when(below(skill, 3), set(skill, 3), add(checks.attack, 1)))).toHaveLength(1);
+  expect(conflicts(multiply(skill, 2), multiply(skill, 3))).toEqual([]);
+  expect(conflicts(multiply(skill, 2), raise)).toHaveLength(1);
+  expect(conflicts(appendDescription(signed(skill)), raise, capAt(skill, 3))).toEqual([]);
+  expect(conflicts(raise, add(abilityScore("CHA"), 2))).toEqual([]);
+  expect(conflicts(capAt(abilityScore("STR"), 18)).join()).toContain("only accept additions");
+});
+
+test("a resource read and an active change use the same report", () => {
+  const record = feat({ id: "fTrial", name: "Trial", uses: {count: skill, per:"day"}, effects:[raise] });
+  expect([...record.analysis!.conflicts].join()).toMatch(/resource.*Stealth/);
+});
+
+test("emission records actual timing for each occurrence of a repeated action", () => {
+  const addOne = add(skill, 1);
+  const rule = adjustment({ ...base, effects: [addOne, raise, addOne] });
+  let times: unknown;
+  adjustmentEntries(rule, new Set(), new Map(), analysis => {
+    times = [...analysis.effects.values()].map(e => e.scheduled);
+  });
+  expect(times).toEqual(["checks", "scoresReady", "scoresReady"]);
+});

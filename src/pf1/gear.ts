@@ -39,7 +39,7 @@ export function gear(spec: Identity & EquipmentOptions & {
     programs.push(on(supplements ? "supplement" : "scaling", effects));
   }
   return {
-    identity: spec, component: "Gear", ...(spec.merge && { stacking: "merge" }),
+    identity: spec, component: "Gear", analysis: compiled.analysis, ...(spec.merge && { stacking: "merge" }),
     fields: { gCost: spec.cost, gWeight: spec.weight, ...compiled.fields },
     tags: [
       ...(spec.clothing ? [tag("gType", "Clothing"), tag("Helper", "GearSize")] : []),

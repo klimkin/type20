@@ -7,12 +7,12 @@ import { timing } from "./timing";
 // Specific weapons inherit damage at PostAttr 15000 and attacks at 21000.
 export type Read = { step: Step; source: string } | undefined;
 const phases = ["First", "PreLevel", "PostLevel", "PreAttr", "PostAttr", "Final", "Render"];
-function later(a: Step, b: Step) {
+export function later(a: Step, b: Step) {
   const [x, p] = timing[a], [y, q] = timing[b];
   return x === y ? p > q : phases.indexOf(x) > phases.indexOf(y);
 }
 
-function latest(a: Read, b: Read): Read {
+export function latest(a: Read, b: Read): Read {
   return !a || (b && later(b.step, a.step)) ? b : a;
 }
 
@@ -32,6 +32,7 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
       return;
     }
     case "sourceLevel": return { step: "afterLevels", source: "sourceClassLevel" };
+    case "heroField": return onRead?.({ group: "hero." + value.id });
     case "stat":
       if (value.step === "attributeBonus" || value.field === "aModBonus") {
         if (value.target.kind === "fixed") onRead?.(scoreAccess(value.target.id));
@@ -78,11 +79,17 @@ export function schedule(step: Step, input: Read, id: string): Step {
 
 // An unknown pick can overlap any fixed pick. A whole-group read,
 // wildcard deletion or computed tag can overlap any tag in the group.
-type Access = { group: string; id?: string; tag?: string };
+export type Access = { group: string; id?: string; tag?: string };
+
+export function overlaps(a: Access, b: Access) {
+  return a.group === b.group && (!a.id || !b.id || a.id === b.id) &&
+    (!a.tag || !b.tag || a.tag === b.tag);
+}
 
 function pickAccess(target: PickRef, name: string): Access {
   const type = "from" in target ? target.from.type : target.type;
-  return { group: type + "." + name, ...(target.kind === "fixed" && { id: target.id }) };
+  const owner = "from" in target ? target.from.minion?.id ?? target.from.gizmo?.entity : undefined;
+  return { group: (owner ? owner + "/" : "") + type + "." + name, ...(target.kind === "fixed" && { id: target.id }) };
 }
 
 function fieldAccess({ target, field }: Pick<Stat, "target" | "field">): Access {
@@ -99,13 +106,15 @@ function tagAccess(target: PickRef, group: string, tag?: string | Amount): Acces
   return typeof tag === "string" && tag !== "?" ? { ...access, tag } : access;
 }
 
-function writeTarget(action: Action): Access | undefined {
+export function writeTarget(action: Action): Access | undefined {
   const stat = "stat" in action ? action.stat : action.kind === "bonus" ? action : undefined;
   if (stat) {
     if (stat.step === "attributeBonus" && stat.target.kind === "fixed") return scoreAccess(stat.target.id);
     return fieldAccess(stat);
   }
   switch (action.kind) {
+    case "heroValue": return { group: "hero." + action.id };
+    case "abilityValue": return { group: "ability.abValue", id: action.id };
     case "skillBonus": return pickAccess({ kind: "fixed", type: "skill", id: action.id }, "Bonus");
     case "mark": case "unmark": return tagAccess(action.target, action.group, action.tag);
   }
@@ -148,6 +157,24 @@ class Accesses {
 
 export type Inputs = { ready: Read; fields: readonly Access[] };
 
+export function inputsOf(action: Action, guard: Inputs = { ready: undefined, fields: [] },
+  prior?: (access: Access) => Read): Inputs {
+  const value = "amount" in action ? action.amount : "label" in action ? action.label :
+    action.kind === "when" ? action.test : "tag" in action ? action.tag : undefined;
+  const fields = [...guard.fields];
+  const observe = (access: Access) => {
+    fields.push(access);
+    return prior?.(access);
+  };
+  let ready = guard.ready;
+  if (value !== undefined) ready = latest(ready, reads(value, observe));
+  if (action.kind === "each") {
+    for (const filter of action.item.from.filters ?? [])
+      ready = latest(ready, observe(tagAccess(action.item, filter.group, filter.tag)));
+  }
+  return { ready, fields };
+}
+
 export class FieldOrder {
   private readonly reads = new Accesses();
   private readonly writes = new Accesses();
@@ -157,23 +184,8 @@ export class FieldOrder {
     this.writes.merge(branch.writes);
   }
 
-  inputs(action: Action, guard: Inputs = { ready: undefined, fields: [] }): Inputs {
-    const value = "amount" in action ? action.amount : "label" in action ? action.label :
-      action.kind === "when" ? action.test : "tag" in action ? action.tag : undefined;
-    const filters = action.kind === "each" ? action.item.from.filters : undefined;
-    if (value === undefined && !filters?.length) return guard;
-    const fields = [...guard.fields];
-    const observe = (access: Access) => {
-      fields.push(access);
-      return this.writes.prior(access);
-    };
-    let ready = guard.ready;
-    if (value !== undefined) ready = latest(ready, reads(value, observe));
-    if (action.kind === "each") {
-      for (const filter of filters ?? [])
-        ready = latest(ready, observe(tagAccess(action.item, filter.group, filter.tag)));
-    }
-    return { ready, fields };
+  inputs(action: Action, guard?: Inputs): Inputs {
+    return inputsOf(action, guard, access => this.writes.prior(access));
   }
 
   schedule(action: Action, step: Step, input: Inputs, id: string): Step {

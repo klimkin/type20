@@ -55,14 +55,19 @@ export function wondrousItem(spec: Identity & EquipmentOptions & {
 }): CatalogRecord {
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
   const equipped = [...spec.equipped ?? []];
+  const nativeSkills: Action[] = [];
   const actions = (spec.effects ?? []).filter(action => {
     const skill = spec.toggle === undefined && equippedSkill(action);
-    if (skill) equipped.push(skill);
+    if (skill) {
+      equipped.push(skill);
+      nativeSkills.push(action);
+    }
     return !skill;
   });
   const effects = equipmentEffects({ ...spec, effects: actions });
+  effects.analysis.collect(nativeSkills, { entry: spec.id, name: "Equipped skill" });
   return {
-    identity: spec, component: "Wondrous", grants: effects.grants,
+    identity: spec, component: "Wondrous", grants: effects.grants, analysis: effects.analysis,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
     tags: [
       tag("Hero", bodySlots[spec.slot], names[spec.slot]), tag("gType", "Wonder", "Wondrous Item", "Wonder"),

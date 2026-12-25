@@ -33,7 +33,7 @@ export function customMagicItem({
 }): CatalogRecord {
   const compiled = equipmentEffects({ id: record.identity.id, ...record, grants: grants ?? [] });
   return {
-    ...record,component: appearance.component,transaction: 2,
+    ...record,component: appearance.component,transaction: 2, analysis: compiled.analysis,
     fields: { ...record.fields, ...compiled.fields },
     programs: [...record.programs ?? [], ...compiled.programs],
     grants: compiled.grants,

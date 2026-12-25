@@ -48,7 +48,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     };
   }
   return {
-    identity: spec, component: "ItemPower",
+    identity: spec, component: "ItemPower", analysis: compiled.analysis,
     fields: { ...("bonus" in price ? { iPrice: price.bonus } : { iPriceCash: price.gold }), iCL: spec.casterLevel, ...compiled.fields },
     tags: [tag("PowerType", powerType), ...(spec.toggle !== undefined ? [tag("Helper", "Shadow")] : []), ...compiled.tags],
     programs: compiled.programs, ...(companion && { companion }),

@@ -1,4 +1,5 @@
 import { FieldOrder, type Inputs } from "./dependencies";
+import { Analysis, analyzeAdjustment } from "./analysis";
 import { definitionCriteria } from "./definition-filter";
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
@@ -54,7 +55,7 @@ export class Context {
   editor?: NonNullable<Adjustment["editor"]>;
 
   constructor(inputs: readonly Control[], readonly id: string, parent?: Context, readonly minion?: Minion,
-    readonly gizmo?: Gizmo) {
+    readonly gizmo?: Gizmo, readonly analysis = new Analysis(id)) {
     if (parent) {
       this.guards = [e.stopIf(x.absent(x.numberField("pIsOn",x.root)))];
       for (const [input,{ field }] of parent.bindings) {
@@ -112,7 +113,7 @@ export class Context {
   // Each instance owns its activation state and can still read the parent's controls.
   ability(grant: Extract<Grant, { kind: "activation" | "ability" }>): Thing {
     if (!grant.effects.length) throw Error("Empty " + grant.kind);
-    const child = new Context([], grant.id, this, this.minion);
+    const child = new Context([], grant.id, this, this.minion, undefined, this.analysis);
     child.tags.push(["tag", { group: "Helper", tag: "ShowSpec" }]);
     if (grant.kind === "activation") {
       child.guards.unshift(e.stopIf(x.absent(x.numberField("abilActive"))));
@@ -294,7 +295,12 @@ export class Context {
 
   action(action: Action, guard?: Inputs): void {
     const input = this.order.inputs(action, guard);
-    const emit = (step: Step, ...body: e.Effect[]) => this.emit(this.order.schedule(action, step, input, this.id), ...body);
+    const emit = (step: Step, ...body: e.Effect[]) => {
+      const scheduled = this.order.schedule(action, step, input, this.id);
+      const effect = this.analysis.effects.get(action);
+      if (effect) effect.scheduled = scheduled;
+      this.emit(scheduled, ...body);
+    };
     switch (action.kind) {
       case "call": return emit(action.step,e.call(identifier(action.procedure.id)));
       case "proficiency": return emit("equipment",
@@ -527,10 +533,11 @@ function requirements(prerequisites: readonly Prerequisite[] = []): ThingPart[] 
 }
 
 // Rewriting markers on load would hide fields that Classic failed to save.
-export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, shared: Map<string, Thing>): Thing[] {
-  validateIdentity(rule);
-  if (rule.editor && (rule.gizmo || rule.polyForm || rule.storageTrial)) throw Error("Conflicting adjustment editors");
-  if (rule.storageTrial) rule = storageTrial(rule);
+export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shared: Map<string, Thing>,
+  report?: (analysis: Analysis) => void): Thing[] {
+  validateIdentity(input);
+  if (input.editor && (input.gizmo || input.polyForm || input.storageTrial)) throw Error("Conflicting adjustment editors");
+  const { rule, analysis } = analyzeAdjustment(input.storageTrial ? storageTrial(input) : input);
   if (rule.polyForm && (rule.gizmo || rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
   const gizmo = rule.polyForm?.gizmo ?? rule.gizmo;
   if (!rule.effects.length && !rule.setup?.length && !rule.programs?.length && !rule.grants.length && !rule.profiles && !gizmo && !rule.editor) throw Error("Empty adjustment");
@@ -544,7 +551,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
     }
     specials.set(feature.id, feature.special);
   }
-  const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, gizmo);
+  const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, gizmo, analysis);
   if (rule.initiallyEnabled !== undefined) ctx.fields.push(["fieldval",{ field: "pIsOn",value: Number(rule.initiallyEnabled) }]);
   if (rule.editor && "labels" in rule.editor) {
     ctx.editor = rule.editor;
@@ -610,6 +617,7 @@ export function adjustmentEntries(rule: Adjustment, reserved: Set<string>, share
   nativeForm(rule,ctx,programs);
   programs.push(...(rule.setup ?? []),...guarded(rule.programs ?? [],ctx.guards));
   const scripts = compilePrograms(programs);
+  report?.(analysis);
   return [["thing", {
     id: rule.id, name: rule.source.name, compset: "InPlay", description: rule.help ?? rule.source.name,
     ...(rule.profiles || rule.minion ? { uniqueness: "useronce" } : {}),

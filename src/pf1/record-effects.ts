@@ -5,6 +5,7 @@ import { stopIf } from "../compiler/effects";
 import { batches } from "../compiler/program";
 import { link, tag, type Link } from "../compiler/records";
 import { FieldOrder } from "./dependencies";
+import { Analysis } from "./analysis";
 import { Context } from "./adjustment-entries";
 import { requirement, type Requirement } from "./traits";
 import { timing } from "./timing";
@@ -45,14 +46,17 @@ export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amo
     throw Error("Expected a positive use count: " + id);
   const own: Host = { kind: "host", type: "ability" };
   const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field, step: "abilityValue" }, amount);
-  const numbers = compileActions({ id, effects: [
+  const analysis = new Analysis(id);
+  const values = analysis.collect([
     ...(value !== undefined ? [raise("abValue", value)] : []),
     ...(uses && constant === undefined ? [raise("trkMax", uses.count)] : []),
-  ] }, {
+  ], { entry: id, name: id + " resource" });
+  const effects = analysis.collect(spec.effects ?? []);
+  const numbers = compileActions({ id, effects: values }, analysis, {
     guards: options.guards, host: { ref: own, target: self },
     ...(options.sourceLevel !== undefined && { sourceLevel: options.sourceLevel }),
   });
-  const active = compileActions(spec, options);
+  const active = compileActions({ ...spec, effects }, analysis, options);
   const tags = [...active.tags];
   const links = grants.map(target => {
     if (typeof target !== "string" && target.kind === "itemSpell") {
@@ -69,16 +73,17 @@ export function recordEffects(spec: EquipmentOptions & { id: string; value?: Amo
     tags.push(tag("Usage", periods[uses.per]));
   }
   return {
-    fields: { ...active.fields, ...(constant !== undefined && { trkMax: constant }) }, tags, grants: links,
+    analysis, fields: { ...active.fields, ...(constant !== undefined && { trkMax: constant }) }, tags, grants: links,
     programs: [...numbers.programs, ...active.programs, ...(spec.requirements ?? []).map(requirement)],
   };
 }
 
-function compileActions(spec: { id: string; toggle?: Toggle; effects?: readonly Action[] }, { guards, sourceLevel, host, spread }: Options) {
+function compileActions(spec: { id: string; toggle?: Toggle; effects?: readonly Action[] }, analysis: Analysis,
+  { guards, sourceLevel, host, spread }: Options) {
   const { toggle, effects = [] } = spec;
   if (toggle !== undefined && !effects.length) throw Error("Toggle without effects: " + spec.id);
   if (toggle === "") throw Error("Empty toggle label: " + spec.id);
-  const context = new Context([], spec.id);
+  const context = new Context([], spec.id, undefined, undefined, undefined, analysis);
   if (sourceLevel !== undefined) context.sourceLevel = sourceLevel;
   const scripts = new Map<Step, Effects[]>();
   function compile(action: Action, target = host?.target) {

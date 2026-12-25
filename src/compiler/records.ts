@@ -19,6 +19,7 @@ type Grant = {
   condition?: { stage: import("./program").Schedule; test: Filter };
 };
 export type CatalogRecord = {
+  analysis?: { readonly conflicts: ReadonlySet<string> };
   identity: Identity; component: string;
   uniqueness?: "unique" | "useronce"; stacking?: "merge"; transaction?: number;
   fields?: Fields; tables?: Record<string, Record<number, number>>;
@@ -110,9 +111,10 @@ export function catalog({ name, author, records, procedures = [] }: {
   });
   const editors = forms.flatMap(form => form ?? []);
   const controls = editors.flatMap(editor => editor.controls);
-  return dataFile(name, [
+  const file = dataFile(name, [
     ...(author ? [["fileinfo", {}, ["info_author", {}, author]] as const] : []),
     ...compileProcedures(procedures), ...records.map((r,i) => thing(r,forms[i])),
     ...["portal", "template", "layout", "panel"].flatMap(kind => controls.filter(c => c[0] === kind)),
   ], editors.map(e => e.entity));
+  return { ...file, records };
 }

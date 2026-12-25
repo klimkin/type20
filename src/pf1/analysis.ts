@@ -1,0 +1,149 @@
+import type { Action, Adjustment, Amount, Predicate, Step } from "../adjustment";
+import { inputsOf, overlaps, writeTarget, type Access, type Inputs } from "./dependencies";
+
+type Owner = { name: string; profile?: string; entry: string };
+export type Effect = {
+  action: Action;
+  owner: Owner;
+  parents: readonly Action[];
+  guard: Inputs;
+  inputs: Inputs;
+  target: Access | undefined;
+  scheduled?: Step;
+};
+
+const names: Record<string, string> = {
+  aSTR: "Strength", aDEX: "Dexterity", aCON: "Constitution", aINT: "Intelligence",
+  aWIS: "Wisdom", aCHA: "Charisma", svWill: "Will", svRef: "Reflex", svFort: "Fortitude",
+  skStealth: "Stealth", skPercep: "Perception", pstFlankin: "Flanking",
+};
+export function describeAccess({ group, id, tag }: Access) {
+  if (group.startsWith("attribute.")) return names[group.slice(10)] ?? group;
+  const [type, field] = group.split(".");
+  const target = id ? names[id] ?? id : type;
+  if (field === "tag") return target + " " + group.split(".").slice(2).join(".") + "." + (tag ?? "*");
+  return field === "Bonus" ? String(target) : target + " " + field;
+}
+
+export function describeAmount(value: Amount): string {
+  if (typeof value === "number") return String(value);
+  switch (value.kind) {
+    case "stat": return describeAccess(writeTarget({ kind: "add", stat: value, amount: 0 })!);
+    case "macro": return value.id ? (names[value.id] ?? value.id) + " " + value.name : value.name;
+    case "plus": case "minus": case "times": case "minimum": case "maximum":
+      return value.kind + "(" + describeAmount(value.left) + ", " + describeAmount(value.right) + ")";
+    case "quotient": return "floor(" + describeAmount(value.value) + " / " + value.divisor + ")";
+    default: return value.kind;
+  }
+}
+
+export function describeEffect({action, target, owner}: Effect) {
+  const field = target ? describeAccess(target) : "";
+  const amount = "amount" in action ? describeAmount(action.amount) : "";
+  let text: string;
+  switch (action.kind) {
+    case "add": case "bonus": case "abilityValue": case "skillBonus": text = "adds " + amount + " to " + field; break;
+    case "set": case "heroValue": text = "sets " + field + " to " + amount; break;
+    case "multiply": text = "multiplies " + field + " by " + amount; break;
+    case "capAt": case "floorAt": text = action.kind + "(" + field + ", " + amount + ")"; break;
+    case "mark": case "unmark": text = (action.kind === "mark" ? "adds " : "removes ") + field; break;
+    case "call": text = "calls " + action.procedure.id + " (opaque)"; break;
+    default: text = action.kind;
+  }
+  return owner.name + " " + text;
+}
+
+export const limit = (a: Action): a is Action & {kind: "floorAt" | "capAt"; amount: Amount} =>
+  a.kind === "floorAt" || a.kind === "capAt";
+export const note = (a: Action) => a.kind === "annotate" || a.kind === "appendDescription" ||
+  a.kind === "title" || a.kind === "damageNote" || a.kind === "situational";
+const assigned = (a: Action) => a.kind === "set" || a.kind === "heroValue" || a.kind === "title";
+
+function equality(test: Predicate) {
+  if (test.kind !== "compare" || test.op !== "equal" || typeof test.right !== "number") return;
+  if (typeof test.left === "object" && test.left.kind === "counter") return test;
+}
+
+// Only prove disjointness when the two branches cannot run together.
+export function concurrent(a: Effect, b: Effect) {
+  if (a.owner.profile && b.owner.profile && a.owner.profile !== b.owner.profile) return false;
+  for (const guard of a.parents) {
+    const test = guard.kind === "when" && equality(guard.test);
+    if (!test) continue;
+    for (const other of b.parents) {
+      const t = other.kind === "when" && equality(other.test);
+      if (t && test.left === t.left && test.right !== t.right) return false;
+    }
+  }
+  return true;
+}
+
+function readConflict(reader: Effect, writer: Effect) {
+  if (!writer.target || writer.target.group.startsWith("attribute.")) return;
+  const fields = note(reader.action) ? reader.guard.fields : reader.inputs.fields;
+  const read = fields.find(field => overlaps(field, writer.target!));
+  if (read) return "reads " + describeAccess(read) + " while another effect changes it";
+}
+
+function writeConflict(a: Action, b: Action) {
+  if (assigned(a) || assigned(b)) return "assignment conflicts with another change";
+  if (a.kind === "multiply" || b.kind === "multiply")
+    return a.kind !== b.kind ? "multiplication conflicts with another change" : undefined;
+  if (a.kind === "unmark" || b.kind === "unmark")
+    return a.kind !== b.kind ? "removal conflicts with a tag grant" : undefined;
+  if (limit(a) && limit(b) && a.kind !== b.kind && typeof a.amount === "number" && typeof b.amount === "number") {
+    const [floor, cap] = a.kind === "floorAt" ? [a.amount,b.amount] : [b.amount,a.amount];
+    if (floor > cap) return "fixed floor " + floor + " exceeds cap " + cap;
+  }
+}
+
+// One occurrence per leaf, including repeated uses of the same declaration.
+// Clone action nodes only. Pick, input and loop bindings depend on identity.
+export class Analysis {
+  readonly effects = new Map<Action, Effect>();
+  readonly conflicts = new Set<string>();
+
+  constructor(readonly id: string) {}
+
+  collect(actions: readonly Action[], owner: Owner = { entry: this.id, name: this.id },
+    parents: Action[] = [], guard: Inputs = { ready: undefined, fields: [] }): Action[] {
+    return actions.map(original => {
+      const inputs = inputsOf(original, guard);
+      if ("effects" in original) {
+        const block = { ...original, effects: [] as Action[] };
+        block.effects = this.collect(original.effects, owner, [...parents, block], inputs);
+        return block;
+      }
+      const action = { ...original };
+      const target = action.kind === "title" ? { group: "title.name", id: owner.entry } : writeTarget(action);
+      const effect: Effect = { action, owner, parents, inputs, guard, target };
+      if ("stat" in action && action.stat.step === "attributeBonus" && action.kind !== "add")
+        this.conflicts.add(describeEffect(effect) + ". Ability scores only accept additions.");
+      for (const prior of this.effects.values()) {
+        if (!concurrent(prior, effect)) continue;
+        const reason = readConflict(prior, effect) ?? readConflict(effect, prior) ??
+          (target && prior.target && overlaps(target, prior.target) ? writeConflict(prior.action, action) : undefined);
+        if (reason) this.conflicts.add(describeEffect(prior) + " / " + describeEffect(effect) + " — " + reason);
+      }
+      this.effects.set(action, effect);
+      return action;
+    });
+  }
+}
+
+export function analyzeAdjustment(input: Adjustment) {
+  const analysis = new Analysis(input.id);
+  const effects = analysis.collect(input.effects);
+  const profiles = input.profiles?.map(profile => ({ ...profile, effects: analysis.collect(profile.effects ?? [],
+    { name: profile.name, profile: profile.id, entry: input.id }) }));
+  const grants = input.grants.map(grant => {
+    if (!("effects" in grant)) return grant;
+    const owner = { entry: grant.id, name: grant.name + " (" + grant.id + ")" };
+    const effects = analysis.collect(grant.effects, owner);
+    // All instances use this same program. Two suffice to check interactions.
+    if (grant.kind === "activation" && (grant.instances?.length ?? 0) > 1)
+      analysis.collect(grant.effects, { entry: grant.id + "#2", name: owner.name + " (another instance)" });
+    return { ...grant, effects };
+  });
+  return { analysis, rule: { ...input, effects, grants, ...(profiles && { profiles }) } };
+}

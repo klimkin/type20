@@ -16,9 +16,9 @@ import { recordEffects, type RecordOptions } from "./record-effects";
 export function feat(spec: Identity & RecordOptions & {
   situations?: readonly { skill: NativeRecord<"skill">; note: string }[];
 }): CatalogRecord {
-  const { programs, tags, fields, grants } = recordEffects(spec, { guards: [stopIf(present(tagValue(self,"Helper","FtDisable")))] });
+  const { programs, tags, fields, grants, analysis } = recordEffects(spec, { guards: [stopIf(present(tagValue(self,"Helper","FtDisable")))] });
   return {
-    identity: spec, component: "Feat", fields, grants,
+    identity: spec, component: "Feat", fields, grants, analysis,
     tags: [...(spec.toggle !== undefined || spec.uses ? [tag("Helper","ShowSpec")] : []), ...tags],
     programs: [...programs, ...(spec.situations?.length ? [featSituations(spec.situations)] : [])],
   };
