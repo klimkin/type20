@@ -394,7 +394,7 @@ feat({
 ```
 
 A feat accepts up to two `choose(...)` menus in `inputs`. Each menu selects
-something on the current hero. Reuse the same choice in `effects`.
+something on the current hero. Reuse the same choice in `effects` or a calculated `uses.count`.
 
 ```ts
 const skill = choose(hero.skills)

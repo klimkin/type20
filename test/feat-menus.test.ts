@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { add, catalog, choose, counter, enhancement, feat, hero, shields, skillBonus, weaponBonus, where } from "type20/pf1";
+import { add, bonusOf, catalog, plus, choose, counter, enhancement, feat, hero, shields, skillBonus, weaponBonus, where } from "type20/pf1";
 import probe from "../diagnostics/feat-menus";
 import training from "../examples/feat-menus";
 import { script } from "./simulation/script";
@@ -71,4 +71,18 @@ test("feats reject extra menus, duplicate bindings and counters before emission"
   expect(() => feat({ ...spec, inputs: [skill, skill] })).toThrow("Duplicate feat input");
   // @ts-expect-error A single-file build must reject counters even without type checking.
   expect(() => feat({ ...spec, inputs: [counter()] })).toThrow("Feat inputs only accept choose(...) menus");
+});
+
+test("a daily use calculation reads the selected skill and waits for both menus", () => {
+  const skill = choose(hero.skills);
+  const record = feat({ id: "fStudy", name: "Study", inputs: [choose(hero.weapons), skill],
+    uses: { count: plus(2, bonusOf(skillBonus(skill))), per: "day" } });
+  const xml = compile(catalog({ name: "Study", records: [record] }));
+  const steps = parseXml(xml).one("thing").all("eval").map(e => script(e.text));
+  for (const first of [false, true]) for (const second of [false, true]) for (const disabled of [false, true]) {
+    const fields = { trkMax: 0 };
+    const menus = { ...(first && { usrChosen1: { id: "wOther", Bonus: 7 } }), ...(second && { usrChosen2: { id: "skSwim", Bonus: 3 } }) };
+    for (const run of steps) run(fields, { menus, tags: disabled ? ["Helper.FtDisable"] : [] });
+    expect(fields.trkMax).toBe(first && second && !disabled ? 5 : 0);
+  }
 });

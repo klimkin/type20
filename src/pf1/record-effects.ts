@@ -66,7 +66,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
     analysis.collect(options.nativeSkills, { entry: id, name: "Equipped skill", native: true });
   const order = resolve(analysis);
   const numbers = compileActions({ id, name: spec.name, effects: order(values) }, analysis, {
-    guards: options.guards, host: { ref: own, target: self },
+    guards: options.guards, ...(options.choices && { choices: options.choices }), host: { ref: own, target: self },
     ...(options.sourceLevel !== undefined && { sourceLevel: options.sourceLevel }),
   });
   const active = compileActions({ ...spec, effects: order(effects) }, analysis, options);
