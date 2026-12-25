@@ -22,6 +22,12 @@ function controls(thing: Element, layout: Layout) {
   }
   for (const tag of thing.all("tag")) {
     const group = tag.attr("group");
+    const slot = /^ChooseSrc([12])$/.exec(group)?.[1];
+    if (layout[id] === "Feat" && slot) {
+      const filter = fields.get("usrCandid" + slot) ?? "";
+      layout[id + "/menu " + slot] = [tag.attr("tag"), filter].join(" ").trim();
+      continue;
+    }
     if (group !== "Adjustment" && group !== "Adjust2nd") continue;
     const suffix = group === "Adjustment" ? "" : "2";
     const mode = fields.get("pUsePicks" + suffix) ?? "native";
@@ -32,7 +38,7 @@ function controls(thing: Element, layout: Layout) {
   // used for each operation so swapping their bindings is visible.
   if (layout[id + "/menu 1"] && layout[id + "/menu 1"] === layout[id + "/menu 2"]) {
     const uses = thing.all("eval").flatMap(script => script.text.split("\n"))
-      .filter(line => /field\[pChosen2?\]\.chosen\b/.test(line)).map(line => line.trim());
+      .filter(line => /field\[(?:pChosen2?|usrChosen[12])\]\.chosen\b/.test(line)).map(line => line.trim());
     layout[id + "/menu roles"] = uses.sort().join(" | ");
   }
   for (const [min, max] of [["pMinimum","pMaximum"], ["actUserMin","actUserMax"]] as const)

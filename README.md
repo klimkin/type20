@@ -174,8 +174,9 @@ Both verification commands build in temporary directories and clean them up afte
 ### Saved character compatibility
 
 `bun run verify` compares every rule and example with the [saved layouts](verify/fixtures/save-layouts.json)
-generated from `0f0a05d`. Run `bun tools/save-compatibility.ts` for this check alone.
-It checks record IDs, selection order and criteria, purchase controls, counter
+from `0f0a05d` plus the feat menu examples from `f449563`.
+Run `bun tools/save-compatibility.ts` for this check alone.
+It checks record IDs, adjustment and feat menu order and criteria, purchase controls, counter
 ranges, activation slots and packed tracker layouts. A renamed source or changed
 filter also requires review. New records may be added freely.
 

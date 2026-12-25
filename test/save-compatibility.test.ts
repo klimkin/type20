@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
-  add, adjustment, bonusOf, checks, choose, chooseDefinition, components, effectPools, hero, luck,
-  savedCounters, skillBonus, spellAdjustment, type Control,
+  add, adjustment, bonusOf, catalog, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck,
+  savedCounters, skillBonus, spellAdjustment, where, type Action, type Choice, type Control,
 } from "type20/pf1";
 import { incompatibilities, saveLayout } from "../tools/save-compatibility";
 
@@ -19,12 +19,27 @@ test("an ID change or reordered selection cannot silently reuse a saved slot", (
   expect(changes(snapshot(), saveLayout(adjustment({ ...root, name: "New label" })))).toBe("");
 });
 
+const featSlots = (inputs: Choice[], effects: Action[] = root.effects) =>
+  saveLayout(catalog({ name: "Training", records: [feat({ ...root, id: "fSlots", inputs, effects })] }));
+
+test("feat menus preserve the selection order, filters and existing slots", () => {
+  const weapon = choose(hero.weapons), skill = choose(hero.skills);
+  const both = featSlots([weapon, skill]);
+  const swapped = changes(both, featSlots([skill, weapon]));
+  expect(swapped).toMatch(/fSlots\/menu 1.*BaseWep.*BaseSkill/);
+  expect(swapped).toMatch(/fSlots\/menu 2.*BaseSkill.*BaseWep/);
+  expect(changes(both, featSlots([weapon]))).toMatch(/menu 2.*missing/);
+  expect(changes(featSlots([weapon]), both)).toBe("");
+  expect(changes(both, featSlots([weapon, choose(where(hero.skills, knowledge))]))).toMatch(/menu 2.*SkCatKnow/);
+});
+
 test("two identical skill menus preserve which one supplies the value", () => {
   const a = choose(hero.skills), b = choose(hero.skills);
   const effects = [add(skillBonus(b), bonusOf(skillBonus(a)))];
   const first = saveLayout(adjustment({ ...root, inputs: [a, b], effects }));
   const second = saveLayout(adjustment({ ...root, inputs: [b, a], effects }));
   expect(changes(first, second)).toContain("menu roles");
+  expect(changes(featSlots([a, b], effects), featSlots([b, a], effects))).toContain("menu roles");
 });
 
 test("saved cells retain their meaning even when the storage length stays the same", () => {
