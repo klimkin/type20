@@ -13,10 +13,29 @@ export function prose(parts: TemplateStringsArray, ...values: (string | number)[
     return "\\n\\n";
   });
 
-  // Avoid taking a multiplication sign after a number or a bracketed
-  // number for an opening marker. Standalone *3* is still emphasis.
-  return wrapped.replace(/(?<![\d*])(?<!\d\))(\*\*|\*)(?![\s*])([^*]+?)(?<!\s)\1(?![\d*])/g, (_, marker, body) => {
-    const tag = marker === "**" ? "b" : "i";
-    return `{${tag}}${body}{/${tag}}`;
-  });
+  return wrapped.split("\\n\\n").map(emphasize).join("\\n\\n");
+}
+
+function emphasize(paragraph: string) {
+  let result = "", cursor = 0;
+  let open: { start: number; marker: string } | undefined;
+  for (const match of paragraph.matchAll(/\\\*|\*+/g)) {
+    const marker = match[0], start = match.index;
+    if (marker === "\\*") continue;
+    const before = paragraph[start - 1] ?? "";
+    const after = paragraph[start + marker.length] ?? "";
+    if (open?.marker === marker && !/\s/.test(before) && !/\d/.test(after)) {
+      const body = paragraph.slice(open.start + marker.length, start);
+      const product = paragraph[open.start - 1] === ")" && after === "(" && /^\(\d+\)$/.test(body);
+      if (!product) {
+        const tag = marker === "**" ? "b" : "i";
+        result += paragraph.slice(cursor, open.start) + `{${tag}}${body}{/${tag}}`;
+        cursor = start + marker.length;
+      }
+      open = undefined;
+    } else {
+      open = marker.length <= 2 && !/\d/.test(before) && /\S/.test(after) ? { start, marker } : undefined;
+    }
+  }
+  return (result + paragraph.slice(cursor)).replaceAll("\\*", "*");
 }

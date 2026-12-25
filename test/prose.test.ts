@@ -25,6 +25,25 @@ test("prose leaves multiplication and unmatched markers alone", () => {
   expect(prose``).toBe("");
 });
 
+test("footnote markers cannot span paragraphs", () => {
+  expect(prose`*First footnote.
+
+    Second footnote* and *ordinary emphasis*.`).toBe("*First footnote.\\n\\nSecond footnote* and {i}ordinary emphasis{/i}.");
+  expect(prose`**First
+
+    last**`).toBe("**First\\n\\nlast**");
+});
+
+test("escaped asterisks are literal, even inside emphasis", () => {
+  expect(prose`Footnote\* and \*literal\* beside *note*.`).toBe("Footnote* and *literal* beside {i}note{/i}.");
+  expect(prose`**Cost\* applies** and *one \* two*.`).toBe("{b}Cost* applies{/b} and {i}one * two{/i}.");
+});
+
+test("a closing parenthesis permits emphasis next to a level", () => {
+  expect(prose`(level 5)*note* and (level 5)**warning**`)
+    .toBe("(level 5){i}note{/i} and (level 5){b}warning{/b}");
+});
+
 test("compact multiplication stays literal alongside emphasized numbers", () => {
   expect(prose`(5)*(3)*(2) and *3*`).toBe("(5)*(3)*(2) and {i}3{/i}");
   // @ts-expect-error A missing interpolation in a direct build must fail.
