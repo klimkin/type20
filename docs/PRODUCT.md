@@ -32,8 +32,12 @@ a roll. Type20 lets authors declare the rule once and test its effects.
 | --- | --- |
 | Sheet behavior | All affected totals match expectations. Equipping a +2 belt raises Strength from 16 to 18. Removing it restores 16. |
 | Saved state | Zero lost choices, rerolled draws or restored spent uses after a supported save and reload. |
-| Compatibility | Zero unexplained differences in verified catalogs. Document intentional changes and any upgrade steps. |
+| Compatibility | Preserve game effects, controls and supported saved state. Explain intentional changes and document upgrade steps. |
 | Reuse | Every new DSL primitive has an independent example or test beyond the rule that prompted it. |
+
+Judge generated scripts by the behavior of the compiled rule. Byte comparisons
+help locate changes during review. Never add a compiler exception, extra work
+in Hero Lab or obsolete storage solely to keep a historical hash.
 
 Use automated tests for rule logic. Confirm timing, native controls and
 persistence in Hero Lab when a change affects them.

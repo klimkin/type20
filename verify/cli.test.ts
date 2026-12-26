@@ -188,7 +188,7 @@ test("fixed and repeated training effects", () => checkTraining(file("Type20-dri
 test("prepaid wards charge once and expire after the last activation", () =>
   checkWards(file("Type20-wards"), file("Type20-expire")));
 test("base-36 reserves survive reload", () => checkReserve(file("Type20-reserve")));
-test("native draws skip undersized catalogs and sample without replacement", () => checkNativeDraw(file("Type20-wild.user")));
+test("native draws skip undersized catalogs and sample without replacement", () => checkNativeDraw(file("Type20-wild")));
 
 test("direct builds refuse retired options and ambiguous fallbacks without replacing output", async () => {
   const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;

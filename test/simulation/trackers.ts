@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { data, zero } from "./reading";
+import { zero } from "./reading";
 import { pools } from "./pools";
-import { script } from "./script";
 
 export function checkTraining(drillPath: string, repeatPath: string) {
   const drill = pools(drillPath), f = drill.fresh();
@@ -90,29 +89,37 @@ export function checkReserve(path: string) {
 }
 
 export function checkNativeDraw(path: string) {
-  const code = data(path).all("thing")[0]!.all("eval")[0]!.text;
-  const draw = script(code,"PreLevel");
-  const fullScan = script(code.replace(/^ *break *$/gm,""),"PreLevel");
-  function sample(size: number, positions: number[], evaluate = draw) {
-    const catalog = Array.from({length:size},(_,i) => ({
-      fields: { name:String(i),id:"race"+i },tags:[i%2 ? "HasType.tpAnimal" : "HasType.tpMagBeast"],
-    }));
-    const trace: string[] = [], limits: number[] = [];
-    const f = {Notes:"",pMode:0,pDuration:"",pAdjust:0,abText:""};
-    let visits = 0;
-    evaluate(f,{ catalog,trace,onVisit: () => visits++,random: limit => {
-      limits.push(limit);
-      const index = positions.shift();
-      assert(index !== undefined && index < limit);
-      return index;
-    }});
-    return {result:f.abText,trace,limits,visits};
-  }
-  assert.deepEqual(sample(2,[]),{result:"",trace:[],limits:[],visits:2});
-  const before = sample(101,[1,99,0],fullScan);
-  assert.equal(before.visits,404);
-  assert.deepEqual(sample(101,[1,99,0]),{...before, visits:101+2+101+1});
-  assert.deepEqual(sample(101,[1,99,0]),{
-    result:"NNNR1W1W1",visits:205,limits:[101,100,99],trace:["Wild watch 0 race1 1","Wild watch 1 race100 100","Wild watch 2 race0 0"],
-  });
+  const { fresh, run, press } = pools(path);
+  const hero = fresh();
+  const catalog = Array.from({length:101},(_,i) => ({
+    fields: { name:String(i),id:"race"+i },tags:[i%2 ? "HasType.tpAnimal" : "HasType.tpMagBeast"],
+  }));
+  const trace: string[] = [], limits: number[] = [], positions = [1,99,0];
+  const random = (limit: number) => {
+    limits.push(limit);
+    const index = positions.shift();
+    assert(index !== undefined && index < limit);
+    return index;
+  };
+  run(hero,{ catalog: catalog.slice(0,2), random, trace });
+  assert(!hero.actions.some(a => a.shown));
+  assert.deepEqual(limits,[]);
+  let visits = 0;
+  assert.deepEqual(run(hero,{ catalog, random, trace, onVisit: () => visits++ }),[zero,zero]);
+  assert.deepEqual(limits,[101,100,99]);
+  assert.deepEqual(trace,["Wild watch 0 race1 1","Wild watch 1 race100 100","Wild watch 2 race0 0"]);
+  assert(visits <= 205, "A draw should stop scanning after finding its pick");
+  const [reflex,will] = hero.actions;
+  assert.match(String(reflex!.livename),/Reflex.*1\/1/);
+  assert.match(String(will!.livename),/Will.*2\/2/);
+  will!.abilActive = 1;
+  assert.deepEqual(run(hero),[zero,[0,0,0,0,1,0]]);
+  will!.abilActive = 0;
+  assert.deepEqual(run(hero),[zero,zero]);
+  run(hero,{ loading: true, random });
+  assert.match(String(will!.livename),/Will.*1\/2/);
+  // An undersized catalog must not replace an existing, partially spent draw.
+  press(hero,"Reroll");
+  run(hero,{ catalog: catalog.slice(0,2), random });
+  assert.match(String(will!.livename),/Will.*1\/2/);
 }
