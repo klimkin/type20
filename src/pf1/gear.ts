@@ -1,4 +1,5 @@
 import type { Against, NativeRecord } from "../adjustment";
+import { ruleLabel } from "../compiler/identity";
 import { recordId, tag, type CatalogRecord, type Identity } from "../compiler/records";
 import {
   allowEdits, each, find, forEachPick, format, increase, numberField, on, present,
@@ -29,6 +30,10 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
 export function gear(spec: Gear): CatalogRecord {
   if ("protection" in spec) throw Error(spec.name + " — Retired protection option. Use against in effects or combinedNote.");
   const { combinedNote, supplements, uses, replaces } = spec;
+  if (Object.hasOwn(spec, "supplements") && !supplements)
+    throw Error(ruleLabel(spec.id, spec.name) + " — Missing supplement target. Check the gear reference or omit supplements.");
+  if (supplements && (supplements.kind !== "definition" || supplements.recordType !== "gear"))
+    throw Error(ruleLabel(spec.id, spec.name) + " — Expected a gear reference for supplements.");
   if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + spec.name);
   const compiled = equipmentEffects(spec);
   const programs = [...compiled.programs];

@@ -118,6 +118,20 @@ test("Hero Lab receives situation scripts before shared requirements", () => {
   expect(xml).toMatch(/<eval [^]*<\/eval>\s*<exprreq /);
 });
 
+test("omitting supplements is distinct from an unresolved gear reference", () => {
+  const spec = { id: "gFur", name: "Furs", cost: 2, weight: 1 };
+  const combinedNote = against("cold", add(checks.fortitude, 2));
+  // @ts-expect-error A skill cannot supply an item's tracker.
+  expect(() => gear({ ...spec, combinedNote, supplements: skills.fly })).toThrow("gear reference");
+  for (const item of [spec, { ...spec, combinedNote }]) {
+    expect(() => generate(gear(item))).not.toThrow();
+    for (const supplements of [undefined, null]) {
+      // @ts-expect-error Direct builds can supply an unresolved reference.
+      expect(() => generate(gear({ ...item, supplements }))).toThrow("Furs (gFur) — Missing supplement target");
+    }
+  }
+});
+
 test("supplements can only update a matching note in either catalog order", () => {
   const outfit = record(components.gear, "gCoat");
   const common = { cost: 2, weight: 1 };
