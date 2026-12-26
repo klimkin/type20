@@ -81,7 +81,7 @@ next`;
     const field = fields[name];
     if (!Number.isInteger(index) || index < 0 || index >= field.count) throw Error("Invalid saved counter");
     return stepper({ codec: counterCodec(schema[name]!.alphabet),field: backing,offset: field.start+index,length: empty.length,max,
-      prepare: [init,header,field.verify],id });
+      prepare: [init,...verify],id });
   }
   return { fields,backing,empty,version,init,header,verify,buttons,reset: set(backing,empty) };
 }

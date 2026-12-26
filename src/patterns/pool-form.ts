@@ -37,7 +37,9 @@ export function standardTracker(view: TrackerView) {
   const mode = view.mode;
   const content: (Effect | Placement)[] = [
     ...[edit,y,x,start,step,total,row,show,valid,choose,roll].map(declare),
-    set(edit,effects ? view.editing : 1),when(initialized,[set(valid,1),...totals]),
+    when(atLeast(mode,0),[
+      set(edit,effects ? view.editing : 1),when(initialized,[set(valid,1),...totals]),
+    ]),
     set(step,512),cases([[present(edit),[set(step,256)]],[gt(total,n),[set(step,256)]]]),
     set(row,subtract(step,12)),when(present(edit),[set(row,180)]),
     when(atLeast(mode,2),[set(choose,1)]),cases([[eq(mode,1),[set(roll,1)]],[eq(mode,3),[set(roll,1)]]]),

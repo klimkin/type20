@@ -105,16 +105,22 @@ test("a fixed tracker with no activations preserves its persistent effect", () =
   expect(run(hero, { loading: true })[0][0]).toBe(-2);
 });
 
-test("reroll refuses damaged status or spending data without replacing the reading", () => {
-  const { fresh, run, press } = pools(harrowing);
-  for (const offset of [20,32]) {
+test("damaged readings cannot be edited or rerolled even through a stale control", () => {
+  const { fresh, run, trigger } = pools(harrowing);
+  for (const offset of [0,2,20,32]) {
     const hero = fresh();
     const valid = "P1201011001001000011ARRRRRRRRRRR100000000000";
     const damaged = valid.slice(0,offset) + "?" + valid.slice(offset+1);
     hero.root.Notes = damaged;
-    run(hero);
+    hero.root.pAdjust = 1;
+    expect(run(hero)).toEqual([zero,zero]);
     expect(hero.root.abText2).toContain("Check saved data");
-    press(hero,"Reroll");
+    for (const id of ["edit","dec0","inc1","reroll"]) expect(hero.ui[id+"_visible"]).toBe(0);
+    trigger(hero,"dec0");
+    expect(hero.root.Notes).toBe(damaged);
+    trigger(hero,"inc1");
+    expect(hero.root.Notes).toBe(damaged);
+    trigger(hero,"Reroll");
     run(hero, { random: () => { throw Error("rerolled invalid data"); } });
     expect(hero.root.Notes).toBe(damaged);
   }

@@ -78,6 +78,7 @@ function display(plan: PoolPlan) {
   const total = local("total"),left = local("nleft"),lasting = local("nperm"),warn = local("warn","string");
   const count = (i: number) => parens(state.counts.at(i));
   const title = fields.name;
+  const selectionMode = local("pickmode");
   // For one use paid on release the totals below already tell us if
   // every charge is spent. Other policies need the per-slot eligibility check.
   const endedTitle = set(title,format(name+" (",left,"/",granted,") - Ended"));
@@ -93,7 +94,10 @@ function display(plan: PoolPlan) {
     ...choiceDisplay(plan),set(title,name+" - Set up"),set(hint,plan.hints?.missing ?? plan.prompt),
     when(eq(mode,2),[set(hint,"Choose an option below or enter the effects manually.")]),
     stopIf(absent(length(state.layout.backing))),set(hint,"Check saved data before editing."),
-    ...state.layout.verify,set(uses,state.readUses(state.layout.backing)),
+    // A failed verification exits the script. Leave the editor locked
+    // until all three segments have passed, even in an open edit session.
+    declare(selectionMode),set(selectionMode,mode),set(mode,-1),
+    ...state.layout.verify,set(mode,selectionMode),set(uses,state.readUses(state.layout.backing)),
     ...consumables.flatMap(({ slot,index,label }) => [
       set(spent,state.read(uses,slot)),set(remain,subtract(count(index),spent)),
       increase(left,remain),increase(granted,count(index)),

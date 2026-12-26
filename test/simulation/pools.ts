@@ -55,7 +55,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
     const button = buttons.get(label);
     assert(button, "Missing button " + label);
     assert(ui[button.id + "_visible"], "Hidden button " + label);
-    button.trigger(root, {parent:root});
+    trigger({root},label);
   }
   function run({root,actions,ui,labels:captions}: Tracker, options: Run = {}) {
     const {context,totals} = session({...options,parent:root});
@@ -81,11 +81,12 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
       render(root);
       captions[key] = String(root.output ?? "");
     }
-    const editing = !!root.pAdjust || !("edit_visible" in ui), seen = new Set<string>();
+    const damaged = root.abText2 === "Check saved data before editing.";
+    const editing = !damaged && (!!root.pAdjust || !("edit_visible" in ui)), seen = new Set<string>();
     cells.forEach((key,i) => {
       const notes = String(root.Notes);
       const amount = notes.startsWith(version) ? parseInt(notes[2+i]!,radix) : 0;
-      assert.equal(!!ui[key+"_visible"],editing || amount > 0,key);
+      assert.equal(!!ui[key+"_visible"],editing || (!damaged && amount > 0),key);
       for (const op of ["inc","dec"]) assert.equal(!!ui[op+i+"_visible"],editing);
       if (ui[key+"_visible"]) {
         const top = Number(ui[key+"_top"]), xy = ui[key+"_left"]+","+top;
@@ -95,5 +96,11 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
     });
     return totals();
   }
-  return { fresh,run,press,cells };
+  // A stale editor can deliver a click after the backing data changed.
+  function trigger({root}: Pick<Tracker,"root">,label: string) {
+    const button = buttons.get(label);
+    assert(button,"Missing button "+label);
+    button.trigger(root,{parent:root});
+  }
+  return { fresh,run,press,trigger,cells };
 }

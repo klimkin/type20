@@ -30,8 +30,8 @@ export function apply(plan: PoolPlan) {
   return [
     declare(bonus),declare(amount),declare(flags),
     when(present(request),[allowEdits,set(request,0)]),stopIf(absent(numberField("pIsOn"))),
-    state.layout.header,state.counts.verify,
-    ...(expires ? [state.status.verify,state.spent.verify,...expires.effects,when(absent(expires.ended),persistent)] : persistent),
+    ...state.layout.verify,
+    ...(expires ? [...expires.effects,when(absent(expires.ended),persistent)] : persistent),
     ...(size ? [stopIf(ne(length(grants),size)),set(flags,state.status.text)] : []),
     ...consumables.flatMap(write),
   ];

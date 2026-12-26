@@ -152,7 +152,7 @@ export function checkEditing(path: string) {
   const notes = fresh();
   notes.root.Notes = "Session notes";
   assert.deepEqual(run(notes),[zero,zero]);
-  press(notes,"Reroll");
+  assert(!notes.ui.reroll_visible);
   assert.deepEqual(run(notes),[zero,zero]);
   assert.equal(notes.root.Notes,"Session notes");
 
