@@ -40,10 +40,8 @@ the standard editor and prevents rerolls. The counter buttons also check
 the complete saved record before writing. A valid but incomplete allocation
 remains editable so you can finish assigning it.
 
-Pooled trackers never import a reading from personal Duration text.
-The pre-release row-to-pool conversion has been retired. Existing P1 and
-P2 data still load from their saved fields. Row trackers continue to use
-Duration for their own records.
+Row trackers store their results in Duration. Pooled trackers use a
+separate saved field and leave personal Duration text alone.
 
 ## Draws and selectors
 
