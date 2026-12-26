@@ -6,7 +6,7 @@ import { tag, type CatalogRecord, type NamedRef } from "../compiler/records";
 import {
   defenses, type Defenses, type Familiar, improvedFamiliar,
 } from "./traits";
-import { clearUnusedTag, stanceAmount, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
+import { clearUnusedTag, stanceAmount, stanceLevel, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
 import type { CheckBonus, ConferredTarget } from "./checks";
 import { Context } from "./adjustment-entries";
 export { replaceBaseAttack, scaling } from "./combat";
@@ -53,6 +53,8 @@ export function stance(spec: Identity<"classAbility"> & {
   schedule("abilityValue", reads(spec.duration), label);
   const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.category.requiresState + " and activation");
+  const context = new Context([], spec.id);
+  context.sourceLevel = stanceLevel;
   const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
   analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(stanceAmount(spec.bonus)));
   return {
@@ -68,7 +70,7 @@ export function stance(spec: Identity<"classAbility"> & {
     ],
     programs: stancePrograms({
       ...spec, requiresState: spec.category.requiresState, exclusiveGroup: spec.category.exclusiveGroup,
-      duration: new Context([],spec.id).number(spec.duration),
+      duration: context.number(spec.duration),
     }),
   };
 }

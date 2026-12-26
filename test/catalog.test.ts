@@ -5,7 +5,7 @@ import {
   abilities, books, classAbilities, classAbility, classes, gear, equipment, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
   add, abilityDC, itemSpell, competence, components, pickOf, record, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
-  abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem,
+  abilityModifier, against, dodgeBonus, scaling, floorDivide, sourceClassLevel, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
 
 import bellwater from "../examples/bellwater";
@@ -349,4 +349,18 @@ test("kind-specific catalog fields reject unrelated records before emitting tags
   expect(() => creatureSubtype({ ...subtype, classSkills: [abilities.pounce] })).toThrow("skill reference");
   // @ts-expect-error A skill cannot scale as an ability.
   expect(() => creatureSubtype({ ...subtype, perHitDie: { ability: skills.fly } })).toThrow("ability reference");
+});
+
+test("stance duration follows the effective class level including odd levels", () => {
+  const xml = generate(stance({
+    id: "cEndure", name: "Endure", class: classes.barbarian, category: trialCategory,
+    activation: "Endure", conflict: "One only", display: ["Gain ", " dodge"],
+    duration: floorDivide(sourceClassLevel, 2), bonus: add(dodgeBonus, 1),
+  }));
+  const duration = script(parseXml(xml).one("thing").one("eval", { phase: "PostAttr" }).text);
+  for (const [xTotalLev, rounds] of [[5, 2], [6, 3]] as const) {
+    const fields = { xTotalLev, abDuration: 0, abilActive: 0 };
+    duration(fields, { level: 12 });
+    expect(fields.abDuration).toBe(rounds);
+  }
 });

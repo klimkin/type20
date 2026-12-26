@@ -32,6 +32,8 @@ function stanceEffect(bonus: StanceBonus, value: Numeric): Effects {
   return [bonus.kind === "situational" ? conditionalArmor(value, bonus.description + bonus.situation) : dodgeArmor(value)];
 }
 
+export const stanceLevel = numberField("xTotalLev");
+
 export function stancePrograms(spec: {
   bonus: StanceBonus; duration: Numeric; requiresState: string; exclusiveGroup: string;
   conflict: string; display: readonly [string,string];
@@ -42,7 +44,7 @@ export function stancePrograms(spec: {
   const value = numberField("abValue");
   return [
     on("scaling",[
-      increase(value, typeof amount === "number" ? amount : sum(floor(divide(numberField("xTotalLev"),amount.everyLevels)),amount.base)),
+      increase(value, typeof amount === "number" ? amount : sum(floor(divide(stanceLevel,amount.everyLevels)),amount.base)),
     ]),
     on("summary",[set(textField("abSumm"),format(display[0],signed(value),display[1]))]),
     on("attributes",[
