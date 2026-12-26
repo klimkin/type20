@@ -38,7 +38,11 @@ export function poolPlan(plan: Plan) {
   const field = plan.tracking?.storage?.field?.id;
   if (field === "pDuration" || field === "pSource") throw Error("Tracker field conflicts with Adjust");
   const state = trackerStore(pools.length,slots,n,plan.tracking?.storage);
-  const entries = pools.map((pool, index) => ({ ...pool, index }));
+  const entries = pools.map((pool, index) => {
+    const ambiguous = pools.some(other => other !== pool && other.label === pool.label);
+    const label = ambiguous ? pool.target+" "+pool.mod.label : pool.label;
+    return { ...pool,index,label,ambiguous };
+  });
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   return {
     ...plan, policy,instructions,prefix, choices, state, size: slots, pools: entries,

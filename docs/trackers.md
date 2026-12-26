@@ -25,7 +25,9 @@ can have only one lifetime. Persistent effects follow the parent. Additive
 modifiers stack and maximum modifiers compete. The default policy allows
 one active consumable at a time, spends one use on deactivation and pauses
 when the parent is disabled. [Tracker policies](dsl.md#choose-a-policy-and-an-editor)
-can change these defaults.
+can change these defaults. When two pools would both read **Will +1**,
+the editor and In-Play include the modifier name, such as **Will +1 luck**
+and **Will +1 morale**.
 
 `endWhen: "manual"` keeps persistent effects until the parent is switched
 off or removed. With `"allConsumed"`, spending the last available use

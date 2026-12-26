@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { program, select } from "type20/core";
-import { checks, draw, effectPools, luck, penalty, spellAdjustment } from "type20/pf1";
+import { checks, draw, effectPools, luck, morale, penalty, spellAdjustment } from "type20/pf1";
 import { compile } from "type20/herolab";
 import { pools } from "../test/simulation/pools";
 import { parseXml } from "../tools/xml";
@@ -169,5 +169,17 @@ test("an early callback exit cannot lose an activation or a charge", () => {
     expect(run(hero,{loading:true,trace})[1]).toEqual(zero);
     expect(action.livename).toContain("(1/2)");
     expect(trace).toEqual(spendOn === "deactivate" ? ["activated","spent"] : ["spent","activated"]);
+  }
+});
+
+test("equal Will bonuses remain distinguishable in the editor and In-Play", () => {
+  const { fresh,run } = pools(spellAdjustment({ ...base, layout:effectPools("Types"),
+    onAdd:[luck(1),morale(1)].map(b => ({target:checks.will,effect:b.consumable()})),
+  }));
+  const hero = fresh();
+  run(hero);
+  for (const kind of ["luck","morale"]) {
+    expect(Object.values(hero.labels).some(label => label.includes("Will +1 "+kind))).toBe(true);
+    expect(hero.actions.some(action => String(action.livename).includes("Will +1 "+kind))).toBe(true);
   }
 });

@@ -37,7 +37,9 @@ function caption(plan: PoolPlan,pool: Pool) {
       ]),
       set(labelText,format(style,name+"    ",remain," / ",amount,mark)),
     ] : [
-      set(remain,magnitude),set(labelText,format(style,target+"    "+(mod.operation === "program" ? "" : mod.delta < 0 ? "-" : "+"),remain)),
+      set(remain,magnitude),
+      pool.ambiguous && mod.operation === "maximum" ? set(labelText,format(style,name)) :
+        set(labelText,format(style,target+"    "+(mod.operation === "program" ? "" : mod.delta < 0 ? "-" : "+"),remain)),
     ]),
   ]);
 }
