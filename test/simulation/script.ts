@@ -231,3 +231,13 @@ export function script(source: string, timing = "", procedures: ReadonlyMap<stri
     if (result === "break") throw Error("break outside a loop");
   };
 }
+
+// Hero Lab accepts an evaluation rule at the first successful validif.
+export function valid(source: string,self: Fields,options: Options = {}) {
+  const frame = { ...options,self,locals:{},timing:"Validation",tags:options.tags ?? [],hero:options.hero ?? hero() };
+  return source.split(/\r?\n/).some(line => {
+    const match = /^validif (\(.+\))$/.exec(line.trim());
+    if (!match) throw Error("Unsupported validation: "+line);
+    return !!expression(match[1]!)(frame);
+  });
+}

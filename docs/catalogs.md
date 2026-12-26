@@ -382,7 +382,13 @@ const checks = [p.required(purchaseSlot, "Choose a slot"), ...uniqueSelections(s
 ```
 
 `selectionList` binds one to three ability, skill or custom pickers. A shared
-`filter` applies to all pickers. `uniqueSelections` checks each pair. The compiler
+`filter` applies to all pickers. By default each picker requires all earlier
+choices. Hero Lab can retain hidden choices, so use each field's `selected`
+expression to guard reads. Pass `sequential: false` for independent pickers.
+`bonusItems` ignores hidden choices for names, bonuses, price, caster level
+and validation.
+
+`uniqueSelections` checks each pair. The compiler
 numbers selection checks in declaration order, skipping indexes reserved by
 `p.validate()`. Pass exceptions directly after the message in
 `p.required(field, message, disabled, locked)`.

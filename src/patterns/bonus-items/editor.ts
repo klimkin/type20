@@ -9,7 +9,7 @@ type RankPolicy = { attribute: AbilityScore; every: number; count: number; amoun
 export type RankFields = ReturnType<typeof rankFields>;
 function rankFields(policy: RankPolicy) {
   if (!Number.isSafeInteger(policy.every) || policy.every < 1) throw Error("Invalid rank interval");
-  const list = selectionList({ target: "skill",count: policy.count,controlPrefix: "intSkill" });
+  const list = selectionList({ target: "skill",count: policy.count,sequential: false,controlPrefix: "intSkill" });
   const enabled = p.tagValue(p.self,"CalcAttr",abilityId(policy.attribute));
   const thresholds = list.fields.map((_,i) => policy.every*(i+1));
   return {

@@ -10,7 +10,7 @@ import {
 
 import bellwater from "../examples/bellwater";
 
-import { script } from "./simulation/script";
+import { script, valid } from "./simulation/script";
 import { hero } from "./simulation/expressions";
 import { saveLayout, incompatibilities } from "../tools/save-compatibility";
 import { parseXml } from "../tools/xml";
@@ -387,3 +387,4 @@ test("stance duration follows the effective class level including odd levels", (
     expect(fields.abDuration).toBe(rounds);
   }
 });
+

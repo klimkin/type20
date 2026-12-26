@@ -1,5 +1,5 @@
 import {
-  absent, distinct, format, labelText, matchAll, repeat, set, state, textField, without,
+  absent, distinct, format, labelText, matchAll, multiply, repeat, set, state, textField, without,
   type Control, type Effect, type Filter, type Form, type Row, type Test, type Visibility,
 } from "../program";
 import { magicItemPurchase, purchaseSlot } from "./items";
@@ -18,7 +18,7 @@ export type PurchaseForm = {
   defaultSlot: PurchaseSlot; excludedSlots: readonly PurchaseSlot[]; width?: number;
 };
 type SelectionSpec = {
-  count?: number; controlPrefix?: string; filter?: Filter;
+  count?: number; sequential?: boolean; controlPrefix?: string; filter?: Filter;
 } & ({ target: "ability"; initialPick?: AbilityScore }
   | { target: "skill"; initialPick?: string }
   | { target: "custom"; initialPick?: string; component: string; label: string });
@@ -38,7 +38,13 @@ export function selectionList(spec: SelectionSpec) {
   const label = spec.target === "custom" ? spec.label : spec.target;
   const component = spec.target === "custom" ? spec.component : ability ? "BaseAttr" : "BaseSkill";
   const prefix = spec.controlPrefix ?? label;
-  const fields = repeat(count,spec.target === "skill" ? state.skill : state.choice);
+  const picks = repeat(count,spec.target === "skill" ? state.skill : state.choice);
+  // Classic keeps hidden choices in the portfolio. A progressive menu
+  // contributes only while every earlier menu has a selection.
+  const sequential = spec.sequential ?? true;
+  const fields = sequential ? picks.map((pick,i) => ({
+    ...pick,selected: multiply(...picks.slice(0,i+1).map(p => p.selected)),
+  })) : picks;
   const controls = fields.map((bind,i): Control => {
     const n = i+1,suffix = i ? n : "";
     const attributeId = ability && !spec.controlPrefix;
@@ -49,15 +55,15 @@ export function selectionList(spec: SelectionSpec) {
       ...(spec.filter && { filter: spec.filter }),
     };
   });
-  return { fields,controls,label,ability };
+  return { fields,controls,label,ability,sequential };
 }
 
 export type SelectionList = ReturnType<typeof selectionList>;
 
-export function uniqueSelections({ fields,label,ability }: SelectionList) {
+export function uniqueSelections({ fields,label,ability,sequential }: SelectionList) {
   return distinct(fields,pick => textField(ability ? "aAbbr" : "name",pick),
     (a,b) => `${selectionOrdinal(b+1)} ${label} should be different from ${selectionOrdinal(a+1)} one`,
-    { sequential: ability });
+    { sequential });
 }
 
 export function purchaseEditor(spec: PurchaseForm, list: SelectionList, options: {
@@ -86,7 +92,7 @@ export function purchaseEditor(spec: PurchaseForm, list: SelectionList, options:
   });
   const visibility: Visibility[] = [
     ...(warning ? [{ hide: [warn],when: absent(state.value()) }] : []),
-    ...targets.slice(1).map((c,i) => ({ hide: [c],when: absent(fields[i]!.selected) })),
+    ...(list.sequential ? targets.slice(1) : []).map((c,i) => ({ hide: [c],when: absent(fields[i]!.selected) })),
   ];
   if (extra) visibility.push({ hide: skills,when: extra.disabled },
     ...skills.map((c,i) => ({ hide: [c],when: extra.locked[i]! })).reverse());

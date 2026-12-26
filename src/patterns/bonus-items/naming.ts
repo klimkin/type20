@@ -9,7 +9,7 @@ export type GroupNames = {
 const add = (value: p.Text) => p.append(p.state.name,value);
 const name = (field: p.Selection) => p.textField("name",field.chosen);
 export const selectedCount = (fields: readonly p.Selection[],group: string,id: string) =>
-  p.sum(...fields.map(f => p.tagValue(f.chosen,group,id)));
+  p.sum(...fields.map(f => p.multiply(f.selected,p.tagValue(f.chosen,group,id))));
 
 export function groupedNames(fields: readonly p.Selection[],names: GroupNames): p.Effects {
   const first = fields[0]!;
