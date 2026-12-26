@@ -1,7 +1,7 @@
-import { recordHeader } from "./validation";
+import { type Identity, recordHeader } from "./validation";
 import type { Choice } from "../adjustment";
 import { ruleLabel, withRuleContext } from "../compiler/identity";
-import { type CatalogRecord, type Identity, tag } from "../compiler/records";
+import { type CatalogRecord, tag } from "../compiler/records";
 import { present, self, stopIf, tagValue, type Selection } from "../program";
 import { pickCriteria } from "./adjustment-entries";
 import { recordEffects, type RecordOptions } from "./record-effects";

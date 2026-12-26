@@ -1,12 +1,13 @@
-import { checkReplacement, recordHeader, lookup, namedId, requireKind } from "./validation";
-import { catalog as buildCatalog, recordId, type RecordRef, type CatalogRecord, type Identity, tag } from "../compiler/records";
+import { checkReplacement, recordHeader, type Identity, lookup, namedId, requireKind } from "./validation";
+import { catalog as buildCatalog, recordId, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
   type Effect } from "../program";
 import type { Action } from "../adjustment";
 import { equipmentEffects, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
 
-export { tag, sharedProcedure, type CatalogRecord, type Identity, type Publication } from "../compiler/records";
+export { tag, sharedProcedure, type CatalogRecord, type Publication } from "../compiler/records";
+export type { Identity } from "./validation";
 export { prose } from "../compiler/prose";
 
 // Custom records can enter a catalog without going through a named builder.

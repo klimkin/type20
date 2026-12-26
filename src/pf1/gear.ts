@@ -1,7 +1,7 @@
-import { recordHeader } from "./validation";
+import { type Identity, recordHeader } from "./validation";
 import type { Against, NativeRecord } from "../adjustment";
 import { ruleLabel } from "../compiler/identity";
-import { recordId, tag, type CatalogRecord, type Identity } from "../compiler/records";
+import { recordId, tag, type CatalogRecord } from "../compiler/records";
 import {
   allowEdits, each, find, forEachPick, format, increase, numberField, on, present,
   removeTag, self, signed, situational, stop, tagged, textField, when, type Effect,

@@ -120,8 +120,12 @@ and `supplements: outfit` can share one gear reference. A companion's
 Omit `replaces` to create a new record. Use a matching reference for a
 replacement, such as `replaces: feats.powerAttack` on a feat. Direct builds
 reject missing targets and mismatched kinds such as `skills.fly` on a feat.
-For an unlisted record, you can pass a native ID string. Type20 checks
-its format but cannot infer its kind from the ID.
+
+Class abilities and stances can replace an unlisted class ability with
+`replaces: record(components.abilities, "cFoo")`. Use the general ability
+query here. `components.racialAbilities` excludes class abilities.
+Type20 checks the query kind but cannot verify which ability the ID
+identifies in Hero Lab. A plain ID string gets only a format check.
 
 Use named references from `type20/pf1` for installed content. A deity
 takes `domains: [domains.law]` and `favoredWeapons: [weapons.dagger]`.

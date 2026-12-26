@@ -3,7 +3,7 @@ import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {
   abilities, books, classAbilities, classAbility, classes, gear, equipment, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
-  add, competence, pickOf, skillBonus,
+  add, competence, components, pickOf, record, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
   abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
@@ -100,6 +100,22 @@ test("omitting replaces creates a record but an unresolved replacement fails", (
   }
 });
 
+test("class abilities and stances can replace native abilities by ID", () => {
+  const doc = parseXml(generate(
+    classAbility({ id: "cStudy", name: "Study", replaces: record(components.abilities, "cFoo") }),
+    classAbility({ id: "cPath", name: "Path", optionFor: [classes.ranger],
+      replaces: record(components.abilities, "cTrail") }),
+    stance({ id: "cGuard", name: "Guard", class: classes.barbarian, category: trialCategory,
+      activation: "Guard", duration: 2, conflict: "One only", display: ["Gain ", " dodge"],
+      bonus: add(dodgeBonus, 1), replaces: record(components.abilities, "cBbnGuardS") }),
+  ));
+  expect(doc.one("thing", { id: "cStudy" }).attr("replaces")).toBe("cFoo");
+  expect(doc.one("thing", { id: "cPath" }).attr("replaces")).toBe("cTrail");
+  expect(doc.one("thing", { id: "cGuard" }).attr("replaces")).toBe("cBbnGuardS");
+  // @ts-expect-error A generic ability is still not a feat.
+  expect(() => feat({ ...fixture, replaces: record(components.abilities, "cFoo") })).toThrow(/feat.*ability/);
+});
+
 test("replacements must match the kind of record being built", () => {
   const study = { id: "fStudy", name: "Study" };
   const invalid = { component: "Feat", identity: { ...study, replaces: skills.fly } };
@@ -112,7 +128,7 @@ test("replacements must match the kind of record being built", () => {
   // @ts-expect-error A feat cannot be replaced by gear.
   expect(() => gear({ ...study, cost: 1, weight: 1, replaces: feats.rapidShot })).toThrow(/gear.*feat/);
   // @ts-expect-error A class ability cannot replace a racial ability.
-  expect(() => classAbility({ ...study, replaces: abilities.pounce })).toThrow(/class ability.*ability/);
+  expect(() => classAbility({ ...study, replaces: abilities.pounce })).toThrow(/class ability.*racial ability/);
   const xml = generate(
     classAbility({ ...study, replaces: classAbilities.guardedStance }),
     gear({ id: "gCoat", name: "Coat", cost: 3, weight: 1, replaces: equipment.furs }),

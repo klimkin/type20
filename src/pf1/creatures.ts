@@ -1,4 +1,4 @@
-import { recordId, type RecordRef, link, tag, type CatalogRecord, type Identity, type Link } from "../compiler/records";
+import { recordId, type RecordRef, link, tag, type CatalogRecord, type Link } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
   type HitDiceScaling, type Improvement, type Requirement,
@@ -8,7 +8,7 @@ import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
 import { abilities } from "./references";
-import { recordHeader, checkLateGrant, lookup, namedId, requireKind } from "./validation";
+import { type Identity, recordHeader, checkLateGrant, lookup, namedId, requireKind } from "./validation";
 import { attacks } from "./natural-attacks";
 import { energy } from "./senses";
 

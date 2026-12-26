@@ -2,7 +2,7 @@ import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { reads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
-import { tag, type CatalogRecord, type Identity, type NamedRef } from "../compiler/records";
+import { tag, type CatalogRecord, type NamedRef } from "../compiler/records";
 import {
   defenses, type Defenses, type Familiar, improvedFamiliar,
 } from "./traits";
@@ -12,7 +12,7 @@ import { Context } from "./adjustment-entries";
 export { replaceBaseAttack, scaling } from "./combat";
 import { societyExcluded } from "./creatures";
 import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
-import { recordHeader, lookup, namedId } from "./validation";
+import { recordHeader, type Identity, lookup, namedId } from "./validation";
 import { components } from "./components";
 
 export function inheritedTemplate(spec: Identity<"template"> & {

@@ -1,9 +1,9 @@
-import { recordHeader } from "./validation";
+import { type Identity, recordHeader } from "./validation";
 import { type Action, type Host } from "../adjustment";
 import { on, assignTag, hero, when } from "../program";
 import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
 import { absent, each, heroTagged, numberField, parent, present, tagValue } from "./expressions";
-import { tag, type CatalogRecord, type Identity } from "../compiler/records";
+import { tag, type CatalogRecord } from "../compiler/records";
 import { components } from "./components";
 import { recordEffects, type RecordOptions } from "./record-effects";
 

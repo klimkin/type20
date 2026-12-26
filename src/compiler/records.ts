@@ -14,8 +14,8 @@ export function recordId(ref: RecordRef | CatalogRecord) {
 }
 
 export type Publication = { source: string; name?: string; parent?: string };
-export type Identity<K extends string = string> = {
-  id: string; name: string; description?: string; summary?: string; replaces?: RecordRef<K>;
+export type RecordIdentity<Replacement extends RecordRef = RecordRef> = {
+  id: string; name: string; description?: string; summary?: string; replaces?: Replacement;
   sources?: readonly Publication[]; editor?: Form; programs?: readonly Program[];
 };
 export type Link = RecordRef | Feature;
@@ -28,7 +28,7 @@ type Grant = {
 };
 export type CatalogRecord = {
   analysis?: { readonly conflicts: ReadonlySet<string> };
-  identity: Identity; component: string;
+  identity: RecordIdentity; component: string;
   uniqueness?: "unique" | "useronce"; stacking?: "merge"; transaction?: number;
   fields?: Fields; tables?: Record<string, Record<number, number>>;
   tags?: readonly Tag[]; grants?: readonly Grant[]; programs?: readonly Program[];

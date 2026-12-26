@@ -2,8 +2,8 @@ export type Minion = Readonly<{
   id: string;
   race?: string | Readonly<{ input: DefinitionChoice; directSpeeds: readonly string[] }>;
 }>;
-export type Component<K extends string = string> = Readonly<{ type: K; component: string }>;
-export function component<K extends string>(type: K, id: string): Component<K> {
+export type Component<K extends string = string, C extends string = string> = Readonly<{ type: K; component: C }>;
+export function component<K extends string, C extends string = string>(type: K, id: C): Component<K, C> {
   return { type, component: id };
 }
 export type Collection<K extends string = string> = Component<K> & Readonly<{
@@ -45,9 +45,9 @@ export type Control = Choice | DefinitionChoice | Counter | TextInput;
 type Bootstrap = Readonly<{ kind: "bootstrap" }>;
 export type DefinitionRef<K extends string = string> = DefinitionChoice<K> | NativeRecord<K>;
 export type ThingRef = Bootstrap | DefinitionRef;
-export type NativeRecord<K extends string = string> =
-  Readonly<{ kind: "definition"; id: string; displayName?: string; recordType: K; component: string }>;
-export function record<K extends string>(source: Component<K>, id: string, displayName?: string): NativeRecord<K> {
+export type NativeRecord<K extends string = string, C extends string = string> =
+  Readonly<{ kind: "definition"; id: string; displayName?: string; recordType: K; component: C }>;
+export function record<K extends string, C extends string = string>(source: Component<K, C>, id: string, displayName?: string): NativeRecord<K, C> {
   return { kind: "definition", recordType: source.type, component: source.component, id, ...(displayName && { displayName }) };
 }
 export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {

@@ -1,8 +1,8 @@
-import { recordHeader, lookup } from "./validation";
+import { recordHeader, type Identity, lookup } from "./validation";
 import type { Amount } from "../adjustment";
 import { stopIf } from "../compiler/effects";
 import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "./expressions";
-import { recordId, tag, type RecordRef, type CatalogRecord, type Identity } from "../compiler/records";
+import { recordId, tag, type RecordRef, type CatalogRecord } from "../compiler/records";
 import { recordEffects, type RecordOptions } from "./record-effects";
 import { disabled } from "./traits";
 

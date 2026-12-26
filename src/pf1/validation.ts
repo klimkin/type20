@@ -1,5 +1,7 @@
 import { ruleLabel } from "../compiler/identity";
-import type { Identity } from "../compiler/records";
+import type { NativeRecord } from "../adjustment";
+import type { RecordIdentity, RecordRef } from "../compiler/records";
+import { components } from "./components";
 
 // A component set identifies what this builder creates. Query components
 // such as BaseWep instead describe which installed picks a rule can find.
@@ -11,6 +13,15 @@ const kinds = {
   Tracker: "resource",
 } as const;
 type Component = keyof typeof kinds;
+
+// A class ability can be found through the general Ability query, but
+// the narrower racial ability query cannot identify a class ability.
+const abilities = components.abilities;
+type NativeAbility = NativeRecord<typeof abilities.type, typeof abilities.component>;
+export type Identity<K extends string = string> = RecordIdentity<
+  RecordRef<K> | (K extends "classAbility" ? NativeAbility : never)
+>;
+
 const words = (kind: string) => kind.replace(/[A-Z]/g, c => " " + c.toLowerCase());
 
 export function checkReplacement(component: string, identity: Identity) {
@@ -18,8 +29,11 @@ export function checkReplacement(component: string, identity: Identity) {
   if (ref == null || typeof ref === "string" || !Object.hasOwn(kinds, component)) return;
   const kind = kinds[component as Component];
   if (ref.recordType === kind) return;
+  if (kind === "classAbility" && ref.kind === "definition" &&
+      ref.recordType === abilities.type && ref.component === abilities.component) return;
   const expected = words(kind);
-  const actual = typeof ref.recordType === "string" ? words(ref.recordType) : "an untyped reference";
+  const actual = ref.kind === "definition" && ref.component === components.racialAbilities.component
+    ? "racial ability" : typeof ref.recordType === "string" ? words(ref.recordType) : "an untyped reference";
   const label = ruleLabel(identity.id, identity.name);
   const article = /^[aeiou]/.test(expected) ? "an" : "a";
   throw Error(`${label} — Expected ${article} ${expected} replacement, received ${actual}`);
