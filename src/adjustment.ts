@@ -309,7 +309,6 @@ type Spec = Readonly<{
   setup?: readonly import("./program").Program[];
   programs?: readonly import("./program").Program[];
   editor?: ReturnType<typeof counterForm> | SavedCounters | import("./program").Editor;
-  storageTrial?: Readonly<Record<string, number | string>>;
   id: string;
   name: string;
   help?: string;
@@ -328,7 +327,7 @@ type Spec = Readonly<{
 export function adjustment(input: Spec) {
   const { name, effects = [], grants = [], ...spec } = input;
   checkOptions(input, [
-    "id", "name", "help", "initiallyEnabled", "setup", "programs", "editor", "storageTrial", "placement",
+    "id", "name", "help", "initiallyEnabled", "setup", "programs", "editor", "placement",
     "category", "minion", "polyForm", "gizmo", "requirements", "inputs", "effects", "grants", "profiles", "exclusive",
   ] satisfies (keyof Spec)[], ruleLabel(spec.id, name));
   for (const profile of spec.profiles ?? [])

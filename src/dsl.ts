@@ -123,9 +123,4 @@ export function spellAdjustment(input: SpellAdjustment) {
 }
 export type RowDefinition = ReturnType<typeof spellAdjustment>;
 
-export function toggleAdjustment({ id, name }: { id: string; name: string }) {
-  return { kind: "toggle" as const, id, source: { name } };
-}
-
-export type ToggleDefinition = ReturnType<typeof toggleAdjustment> & { readonly trace?: boolean };
-export type Definition = RowDefinition | ToggleDefinition | import("./adjustment").Adjustment;
+export type Definition = RowDefinition | import("./adjustment").Adjustment;

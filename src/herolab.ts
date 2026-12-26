@@ -4,10 +4,8 @@ import { adjustmentEntries } from "./pf1/adjustment-entries";
 import { counterEditor,ownerEntity } from "./pf1/owner-form";
 import { poolEntries,poolStructure } from "./pf1/tracker";
 import { rowEntries } from "./pf1/rows";
-import { toggleThing } from "./pf1/diagnostics";
 import { compileData,compileStructure } from "./compiler";
 import { type DataEntry,type Thing,dataFile,structureFile,reserve } from "./compiler/document";
-export { toggleScripts } from "./pf1/diagnostics";
 export { dataFile,structureFile,type DataEntry,type Entity,type Portal,type Thing,type ThingPart } from "./compiler/document";
 
 type Data = Definition | ReturnType<typeof dataFile>;
@@ -40,9 +38,6 @@ export function compile(input: Input): string {
         for (const profile of definition.profiles) reserve(reserved, "Custom tag", profile.id);
       }
       return [...adjustmentEntries(definition, reserved, shared), ...counterEditor(definition)];
-    }
-    if (definition.kind === "toggle") {
-      return definition.trace ? (revision: string) => [toggleThing(definition, revision)] : [toggleThing(definition,"")];
     }
     const plan = lower(definition);
     if (plan.prefix !== undefined) return poolEntries(plan);

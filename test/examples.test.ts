@@ -50,7 +50,7 @@ function checkVocabulary(source: string, file: string) {
         throw Error(`${file}: use a Pathfinder name for ${value}`);
       return '""';
     });
-  expect(code, file).not.toMatch(/\b(?:classId|className|categoryName|requiresState|exclusiveGroup|parent|editor|storage|storageTrial|programs|setup)\s*:/);
+  expect(code, file).not.toMatch(/\b(?:classId|className|categoryName|requiresState|exclusiveGroup|parent|editor|storage|programs|setup)\s*:/);
 }
 
 test("ordinary examples use game terms and public Pathfinder builders", () => {

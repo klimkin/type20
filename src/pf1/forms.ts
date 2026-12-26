@@ -135,7 +135,7 @@ export function beastShape(rank: 1 | 2 | 3 | 4) {
   });
 }
 
-export const polymorphGroup = "t20Poly";
+const polymorphGroup = "t20Poly";
 
 // Bodies that start smaller than Small or larger than Medium need native polyForm,
 // which first adjusts their ability scores.

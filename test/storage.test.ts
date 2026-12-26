@@ -7,18 +7,16 @@ import { adjustments } from "./simulation/adjustments";
 import { script } from "./simulation/script";
 import type { Fields } from "./simulation/expressions";
 import owner from "../examples/advanced/owner-form";
-import storage from "../diagnostics/storage";
+import storage, { storageTrial } from "../diagnostics/storage";
 
 test("the persistence probe cannot rewrite markers while disabled or loading", () => {
   const xml = compile(storage);
   expect(xml).toContain("doneif (state.isload <> 0)\ndoneif (field[pIsOn].value = 0)\ntrustme");
   expect(xml).toContain('field="pIsOn" value="0"');
   expect(xml).toContain("length(field[Notes].text)");
-  const trial = (field: string, value: string) => compile(adjustment({
-    id: "pStorage", name: "Trial", storageTrial: { [field]: value },
-  }));
+  const trial = (field: string, value: string) => compile(storageTrial({ [field]: value }));
   expect(trial("abText", "Test")).toContain('field[abText].text = "Test"');
-  expect(() => trial("x]", "a")).toThrow("identifier");
+  expect(() => trial("x]", "a")).toThrow(/Invalid/);
   expect(() => trial("abText", 'bad"')).toThrow("marker");
 });
 

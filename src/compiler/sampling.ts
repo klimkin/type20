@@ -14,7 +14,7 @@ function initialPool(size: number) {
   return after === undefined ? pool : format(before!,character(92),after);
 }
 
-export function sampler({ size,count,replacement }: Sampling) {
+function sampler({ size,count,replacement }: Sampling) {
   if (!Number.isSafeInteger(size) || size < 1 || !Number.isSafeInteger(count) || count < 1 ||
     (!replacement && count > size)) throw Error("Invalid sample count");
   if (!replacement && size+indexBase > 127) {

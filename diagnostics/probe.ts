@@ -1,5 +1,5 @@
 import { program as p } from "type20/core";
-import { dataFile, toggleScripts, type DataEntry } from "type20/herolab";
+import { dataFile, type DataEntry } from "type20/herolab";
 
 const id = "pT20Check",name = "Type20 Check";
 const first = "thingid."+id+"1",second = "thingid."+id+"2",both = first+" | "+second;
@@ -74,6 +74,25 @@ function ability() {
   ];
 }
 
+function toggleScripts(revision: string) {
+  const { numberField, textField, loading, timing, debug } = p;
+  const active = numberField("pIsOn"), title = textField("livename");
+  const scratch = textField("abText"), output = textField("pSource");
+  const trace = ["T20 "+revision+" "+id+" ",timing," load=",loading," on=",active];
+  const sample = (start: typeof scratch | string) => set(scratch,format(start,":",loading,active));
+  return p.compilePrograms([
+    p.on({ phase: "First", priority: 50 },[debug(format(...trace)),sample("T20:"+revision)],{ index: 1 }),
+    p.on({ phase: "PreLevel", priority: 9900 },[debug(format(...trace)),sample(scratch)],{ index: 2 }),
+    p.on({ phase: "Render", priority: 150000 },[
+      p.choose(title,present(active),name+" - ON",name+" - OFF"),
+      debug(format(...trace," label=",title)),sample(scratch),
+      set(scratch,format(scratch,":",p.trimStart(title,name.length+3))),
+      when(present(compareText(output,name)),[stopIf(present(compareText(left(output,4),"T20:")))]),
+      stopIf(same(output,scratch)),p.allowEdits,set(output,scratch),
+    ],{ index: 3 }),
+  ]);
+}
+
 export default dataFile(name, (revision): DataEntry[] => {
   const description = "Choose a card, suit and bonus. Enable to try the cards on In-Play. Disable to reset uses. No character stats change.";
   return [
@@ -92,7 +111,7 @@ export default dataFile(name, (revision): DataEntry[] => {
       ["bootstrap", { thing: id + "1" }],
       ["bootstrap", { thing: id + "2" }],
       ...p.compilePrograms([p.on({ phase: "PreLevel",priority: 9800 },editCards(),{ index: 4 })]),
-      ...toggleScripts({ kind: "toggle", id, source: { name } }, revision),
+      ...toggleScripts(revision),
     ],
     ["thing", { id: id + "1", name: "Card 1", compset: "SelectHelp" }],
     ["thing", { id: id + "2", name: "Card 2", compset: "SelectHelp" }],

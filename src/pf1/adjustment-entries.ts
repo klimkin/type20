@@ -2,7 +2,6 @@ import { inputsOf, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
 import { resolve, type Slot } from "./resolution";
 import { definitionCriteria } from "./definition-filter";
-import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
 import { checkAdjustmentGrants } from "./grants";
@@ -563,7 +562,6 @@ function requirements(checks: readonly Prerequisite[] = []): ThingPart[] {
   return compilePrograms(checks.map(checkPrerequisite));
 }
 
-// Rewriting markers on load would hide fields that Classic failed to save.
 export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shared: Map<string, Thing>,
   report?: (analysis: Analysis) => void): Thing[] {
   return withRuleContext(ruleLabel(input.id, input.source.name), () => buildAdjustment(input, reserved, shared, report));
@@ -573,8 +571,8 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   report?: (analysis: Analysis) => void): Thing[] {
   validateIdentity(input);
   checkAdjustmentGrants(input);
-  if (input.editor && (input.gizmo || input.polyForm || input.storageTrial)) throw Error("Conflicting adjustment editors");
-  const { rule: source, analysis } = analyzeAdjustment(input.storageTrial ? storageTrial(input) : input);
+  if (input.editor && (input.gizmo || input.polyForm)) throw Error("Conflicting adjustment editors");
+  const { rule: source, analysis } = analyzeAdjustment(input);
   if (report && analysis.conflicts.size) {
     report(analysis);
     return [];

@@ -5,7 +5,7 @@ import { compile } from "type20/herolab";
 import * as core from "type20/core";
 import * as pf1 from "type20/pf1";
 import { lower } from "../src/patterns/plan";
-import { draw, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
+import { draw, modifier, select, spellAdjustment } from "../src/dsl";
 import training from "../examples/training";
 import probe from "../diagnostics/probe";
 import harrowing from "../rules/harrowing";
@@ -15,7 +15,7 @@ const target = { key: "T", label: "Trial", picks: ["Example"] };
 const change = modifier({ key: "G", label: "+7", delta: 7, field: "TestBonus", operation: "add" });
 const once = { target, effect: change.consumable() };
 const always = { target, effect: change.persistent() };
-const check = toggleAdjustment({ id: "pT20Check", name: probe.source.name });
+const check = pf1.adjustment({ id: "pT20Check", name: probe.source.name, effects: [pf1.title("Trial")] });
 
 test("a bundle shares one build marker and guards generated IDs and visibility tags", () => {
   assert.throws(() => compile([]), /Empty/);
@@ -80,14 +80,11 @@ test("the compiler and generic DSL stay independent of game data and rules", () 
   );
 });
 
-test("a display-only toggle validates its identity and never targets the hero", () => {
-  const toggle = (name: string, id = "pTest") => compile(toggleAdjustment({ id, name }));
-  const xml = toggle("A & B");
-  assert.match(xml, /name="A &amp; B"/);
-  assert.match(xml, /field\[livename\]\.text = "A & B - ON"/);
-  assert.doesNotMatch(xml, /hero\.|#applybonus|<bootstrap|<editthing|<eval phase="(?!Render")/);
-  assert.throws(() => toggle("Bad ID", "1"), /Invalid Hero Lab ID/);
-  assert.throws(() => toggle('Bad "name"'), /Unsafe script literal/);
+test("adjustment names are escaped in XML and validated for scripts", () => {
+  const build = (name: string, id = "pTest") => compile(pf1.adjustment({ id, name, effects: [pf1.title("Trial")] }));
+  assert.match(build("A & B"), /name="A &amp; B"/);
+  assert.throws(() => build("Bad ID", "1"), /Invalid Hero Lab ID/);
+  assert.throws(() => build('Bad "name"'), /Unsafe script literal/);
 });
 
 test("the probe traces only the selected check and identifies the generated build", () => {
