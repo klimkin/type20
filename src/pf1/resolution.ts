@@ -94,7 +94,21 @@ export function resolve(analysis: Analysis, actor = false) {
     for (let j = 0; j < i; j++) precedences(effects[j]!, effects[i]!);
   const guards = changingGuards(analysis, effects);
 
-  const visiting = new Set<Action>();
+  const visiting = new Map<Action, Effect>();
+  const describe = (effect: Effect) => [stepDescription(effect), describeEffect(effect, analysis.name)]
+    .filter(Boolean).join(" — ");
+  function conflict(reason: string, involved: Iterable<Effect>, advice: string) {
+    const details = [...new Set(involved)].map(describe).join(" / ");
+    return Error(analysis.label + " — " + details + " — " + reason + ". " + advice);
+  }
+  function split(block: Action, outside: Iterable<Effect>) {
+    return conflict("cannot split a changing condition or filter to run an intervening effect",
+      [...guards.get(block)!, ...outside], "Move the dependent effect outside the condition or use a stable test.");
+  }
+  function cycle(start: Action) {
+    const path = [...visiting.keys()].slice([...visiting.keys()].indexOf(start));
+    return path.flatMap(action => [...(guards.get(action) ?? [visiting.get(action)!])]);
+  }
   const position = new Map<Action, number>();
   const slots = new Map<string, Slot>();
   function visit(effect: Effect, depth = 0) {
@@ -103,18 +117,19 @@ export function resolve(analysis: Analysis, actor = false) {
       const block = effect.parents[i]!;
       const members = guards.get(block);
       if (!members) continue;
-      if (visiting.has(block)) throw Error(analysis.label + ": cannot split a changing condition or filter");
-      visiting.add(block);
+      if (visiting.has(block)) throw split(block, cycle(block));
+      visiting.set(block, effect);
       for (const member of members) for (const prior of member.before.keys())
         if (!members.has(prior)) visit(prior, depth);
       for (const member of members) visit(member, i + 1);
       visiting.delete(block);
       return;
     }
-    const context = [analysis.label, stepDescription(effect), describeEffect(effect, analysis.name)]
-      .filter(Boolean).join(" — ");
-    if (visiting.has(effect.action)) throw Error(context + ": circular dependency");
-    visiting.add(effect.action);
+    const context = analysis.label + " — " + describe(effect);
+    if (visiting.has(effect.action))
+      throw conflict("circular dependency between required calculation steps", cycle(effect.action),
+        "Remove a dependency or move the final display after the changes it reads.");
+    visiting.set(effect.action, effect);
     let ready = effect.inputs.ready;
     for (const [prior, reason] of effect.before) {
       visit(prior, depth);
@@ -142,9 +157,9 @@ export function resolve(analysis: Analysis, actor = false) {
   for (const [block, members] of guards) {
     const slots = new Set([...members].map(member => member.slot!));
     if (slots.size > 1 && containsSequence(block))
-      throw Error(analysis.label + ": a changing " + (block.kind === "each" ? "filter" : "condition") +
-        " cannot be tested once across different stages of character calculation. [" +
-        [...slots].map(slot => slot.join(" ")).join(" → ") + "]");
+      throw conflict("a changing " + (block.kind === "each" ? "filter" : "condition") +
+        " cannot be tested once across different stages of character calculation", members,
+        "Use a stable test or separate the steps. [" + [...slots].map(slot => slot.join(" ")).join(" → ") + "]");
   }
 
   // Retain block structure (including pick bindings) when moving a final
@@ -165,7 +180,7 @@ export function resolve(analysis: Analysis, actor = false) {
           continue;
         }
         if (seen.has(block) && guards.has(block))
-          throw Error(analysis.label + ": cannot split a changing condition or filter");
+          throw split(block, [items[i - 1]!]);
         seen.add(block);
         let end = i + 1;
         while (end < items.length && items[end]!.parents[depth] === block) end++;

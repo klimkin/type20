@@ -73,6 +73,7 @@ export function describeEffect({action, target, owner}: Effect, omitOwner?: stri
       }
       break;
     }
+    case "appendDescription": text = "appends to the description"; break;
     case "title": text = "sets the title" + (typeof action.label === "string" ? " to " + action.label : ""); break;
     default: text = action.kind;
   }

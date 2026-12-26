@@ -72,13 +72,15 @@ test("a changing guard cannot straddle an outside limit in either order", () => 
   const guarded = when(below(bonusOf(skill), 6), sequenceOf(add(skill, 3), note));
   const cap = capAt(skill, 5);
   for (const effects of [[guarded, cap], [cap, guarded]])
-    expect(() => apply(...effects)).toThrow(/changing condition|circular dependency/);
+    expect(() => apply(...effects)).toThrow(
+      /(?=.*adds 3 to Stealth)(?=.*capAt\(Stealth, 5\))(?=.*appends to the description).*(changing condition|circular dependency).*\. (Move|Remove)/,
+    );
 });
 
 test("a request to display a final value before a conditional append can conflict with its guard", () => {
   const chain = sequenceOf(when(below(bonusOf(skill), 6), appendDescription("Quiet")), add(skill, 3));
   expect(apply(chain, note).text).toBe("{br}Quiet{br}Stealth +7");
-  expect(() => apply(note, chain)).toThrow("circular dependency");
+  expect(() => apply(note, chain)).toThrow(/(?=.*appends to the description)(?=.*adds 3 to Stealth).*circular dependency.*Remove/);
 });
 
 test("separate references to one description preserve the order of appended text", () => {
