@@ -1,5 +1,5 @@
-import { checkReplacement, recordHeader, type Identity, lookup, namedId, requireKind } from "./validation";
-import { catalog as buildCatalog, recordId, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
+import { referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
+import { catalog as buildCatalog, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
   type Effect } from "../program";
 import type { Action } from "../adjustment";
@@ -101,7 +101,7 @@ export function deity(spec: Identity<"deity"> & {
     ...recordHeader("Deity", spec), uniqueness: "unique",
     fields: { deiPortfol: spec.portfolio, deiNation: spec.nation, deiSymbol: spec.symbol,
       deiWorship: spec.worshippers, deiSacAnim: spec.sacredAnimal },
-    tags: [...spec.domains.map(d => tag("AllowDom", recordId(d))), ...spec.favoredWeapons.map(w => tag("WepProf", recordId(w))),
+    tags: [...spec.domains.map(d => tag("AllowDom", referenceId(d, "domain"))), ...spec.favoredWeapons.map(w => tag("WepProf", referenceId(w, "weapon"))),
       tag("AlignTemp", namedId(dispositions, spec.alignment, "deity alignment", spec)),
       ...(spec.category ? [tag("DeityCat",spec.category)] : [])],
   };
@@ -109,5 +109,5 @@ export function deity(spec: Identity<"deity"> & {
 
 export function animalTrick(spec: Identity<"animalTrick"> & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord {
   return { ...recordHeader("AnimTrick", spec), uniqueness: "useronce",
-    fields: { triDC: spec.dc }, tags: [tag("ReqFeat", recordId(requireKind(spec.requiresFeat, "feat")))] };
+    fields: { triDC: spec.dc }, tags: [tag("ReqFeat", referenceId(spec.requiresFeat, "feat"))] };
 }

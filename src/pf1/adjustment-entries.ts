@@ -5,7 +5,7 @@ import { definitionCriteria } from "./definition-filter";
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
-import { identifier,integer } from "./validation";
+import { requireKind, identifier,integer } from "./validation";
 import { abilityValue,nativeField,note,modify } from "./macros";
 import type {
   Action, Adjustment, Amount, Collection, Control, DefinitionChoice, Feature, Filter, Grant, Label,
@@ -545,6 +545,7 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
 function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[]) {
   const form = rule.polyForm;
   if (!form) return;
+  requireKind(form.source, "adjustment");
   if (form.source.id.toLowerCase() === rule.id.toLowerCase()) throw Error("PolyForm cannot inherit itself");
   ctx.fields.push(["fieldval", { field: "pDuration", value: form.duration }]);
   ctx.tags.push(["tag", { group: "Helper", tag: "AdjPolymor" }]);

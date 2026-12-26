@@ -1,4 +1,4 @@
-import { checkLateGrant, lookup } from "./validation";
+import { checkLateGrant, lookup, requireKind } from "./validation";
 import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
@@ -20,8 +20,12 @@ type Options = { guards: Guards; choices?: ReadonlyMap<Choice, Selection>; equip
 
 const periods = { day: "Day", roundsPerDay: "DayRound" };
 type ItemSpell = { kind: "itemSpell"; spell: NativeRecord<"spell">; info: NativeRecord<"spell"> };
-export function itemSpell(spell: NativeRecord<"spell">, info = spell): ItemSpell {
-  return { kind: "itemSpell", spell, info };
+function spellReference(ref: NativeRecord<"spell">) {
+  if (requireKind(ref, "spell").kind !== "definition") throw Error("Expected a spell reference");
+  return ref;
+}
+export function itemSpell(spell: NativeRecord<"spell">, ...info: [] | [NativeRecord<"spell">]): ItemSpell {
+  return { kind: "itemSpell", spell: spellReference(spell), info: info.length ? spellReference(info[0]) : spell };
 }
 
 export type RecordOptions = {
@@ -77,8 +81,8 @@ function compileRecord(spec: EffectSpec, options: Options) {
     if (typeof target !== "string" && target.kind === "itemSpell") {
       if (!options.equipped || period !== periods.day || constant === undefined)
         throw Error("An item spell requires a fixed daily use count: " + spec.name);
-      tags.push(tag("SpInfo", target.info.id));
-      return link(target.spell, [tag("Helper", "ItemSpell"), tag("Usage", period)], { trkMax: constant });
+      tags.push(tag("SpInfo", spellReference(target.info).id));
+      return link(spellReference(target.spell), [tag("Helper", "ItemSpell"), tag("Usage", period)], { trkMax: constant });
     }
     if (options.equipped || options.host) checkLateGrant(target, "equipment status");
     if (!options.equipped) return link(target, [tag("thing", "skipprereq")]);

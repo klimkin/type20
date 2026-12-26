@@ -3,6 +3,7 @@ import { compile } from "type20/herolab";
 import {
   abilityScore, adjustment, all, any, atLeast, baseAttack, catalog, characterLevel, classLevels, feat,
   hasAbility, hasFeat, hasRace, hasType, prerequisite, abilities, skills, skillRanks, type Predicate,
+  feats, classAbilities, creatureTypes, components, record,
 } from "type20/pf1";
 
 const withFeat = (...requirements: NonNullable<Parameters<typeof feat>[0]["requirements"]>) =>
@@ -44,4 +45,21 @@ test("requirements reject malformed references and empty messages", () => {
   expect(() => withFeat(prerequisite(" ", hasFeat("fDodge")))).toThrow("Empty prerequisite message");
   // @ts-expect-error A racial ability has no skill ranks.
   expect(() => skillRanks(abilities.pounce)).toThrow("skill reference");
+});
+
+test("prerequisites accept named and native records only for the requested kind", () => {
+  const cases: [Predicate, string][] = [
+    [hasFeat(feats.powerAttack), "#hasfeat[fPowerAtt]"],
+    [hasRace(record(components.races, "rElf")), "#hasrace[rElf]"],
+    [hasType(creatureTypes.animal), "#hastype[tpAnimal]"],
+    [hasAbility(abilities.pounce), "#hasability[raPounce]"],
+    [hasAbility(classAbilities.guardedStance), "#hasability[cBbnGuardS]"],
+  ];
+  for (const [check, code] of cases) expect(withFeat(prerequisite("Required.", check))).toContain(code);
+  for (const check of [hasFeat, hasRace, hasType, hasAbility]) {
+    // @ts-expect-error Skills are invalid for every one of these predicates.
+    expect(() => check(skills.fly)).toThrow(/reference, received skill/);
+    // @ts-expect-error Missing catalog entries should fail in a direct build.
+    expect(() => check(undefined)).toThrow(/Missing .* reference/);
+  }
 });

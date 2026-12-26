@@ -118,7 +118,7 @@ function checkedPick<T extends PickRef>(target: T, expected: string): T {
 export const weaponBonus = (target: PickRef<"weapon">): Stat =>
   ({ kind: "stat", target: checkedPick(target, "weapon"), field: "Bonus", step: "weaponAttack" });
 export const abilityDC = (target: PickRef<"ability">): Stat =>
-  ({ kind: "stat", target, field: "abDC", step: "difficulty" });
+  ({ kind: "stat", target: checkedPick(target, "ability"), field: "abDC", step: "difficulty" });
 
 // Every channeling class ability displays the DC of one shared resource, so raising
 // the DC of the ability itself has no effect.

@@ -1,8 +1,8 @@
-import { recordHeader, type Identity, lookup } from "./validation";
+import { referenceId, recordHeader, type Identity, lookup } from "./validation";
 import type { Amount } from "../adjustment";
 import { stopIf } from "../compiler/effects";
 import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "./expressions";
-import { recordId, tag, type RecordRef, type CatalogRecord } from "../compiler/records";
+import { tag, type RecordRef, type CatalogRecord } from "../compiler/records";
 import { recordEffects, type RecordOptions } from "./record-effects";
 import { disabled } from "./traits";
 
@@ -55,5 +55,5 @@ export function classAbility({ optionFor, ...spec }: SpecialAbility<"classAbilit
     ? lt(sourceLevel, tagNumber(self, "ClSpecWhen")) : absent(tagValue(self, "Helper", "ShowSpec")));
   return specialAbility(optionFor ? "CustomSpec" : "ClSpecial", spec,
     { sourceLevel, guards: phase => [disabled, ...(optionFor ? [] : [reached(phase)])] },
-    (optionFor ?? []).map(menu => tag("SpecSource", recordId(menu))));
+    (optionFor ?? []).map(menu => tag("SpecSource", referenceId(menu, "class", "archetype"))));
 }

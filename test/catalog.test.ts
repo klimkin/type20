@@ -3,7 +3,7 @@ import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {
   abilities, books, classAbilities, classAbility, classes, gear, equipment, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
-  add, competence, components, pickOf, record, skillBonus,
+  add, abilityDC, itemSpell, competence, components, pickOf, record, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
   abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem,
 } from "type20/pf1";
@@ -326,3 +326,27 @@ test("a spell attack can target one maneuver and check off-hand occupancy indepe
   expect(xml).not.toContain("manGrapple");
 });
 
+test("kind-specific catalog fields reject unrelated records before emitting tags or grants", () => {
+  const god = { ...fixture, alignment: "LE", portfolio: "Storms", nation: "Sea", symbol: "Wave" } as const;
+  // @ts-expect-error A skill cannot be worshipped as a domain.
+  expect(() => deity({ ...god, domains: [skills.fly], favoredWeapons: [] })).toThrow("domain reference");
+  // @ts-expect-error A skill is not a weapon.
+  expect(() => deity({ ...god, domains: [], favoredWeapons: [skills.fly] })).toThrow("weapon reference");
+  // @ts-expect-error A class menu cannot point to a skill.
+  expect(() => classAbility({ ...fixture, optionFor: [skills.fly] })).toThrow("class or archetype reference");
+  // @ts-expect-error A weapon cannot supply an item spell.
+  expect(() => itemSpell(weapons.dagger)).toThrow("spell reference");
+  // @ts-expect-error The tooltip must also point to a spell.
+  expect(() => itemSpell(spells.light, skills.fly)).toThrow("spell reference");
+  // @ts-expect-error An unresolved tooltip is not an omitted tooltip.
+  expect(() => itemSpell(spells.light, undefined)).toThrow("spell reference");
+  // @ts-expect-error A skill does not have an ability DC.
+  expect(() => abilityDC(pickOf(skills.fly))).toThrow("ability pick");
+  const subtype = { ...fixture, requiresType: creatureTypes.animal, grants: [], classSkills: [] };
+  // @ts-expect-error A skill is not a creature type.
+  expect(() => creatureSubtype({ ...subtype, requiresType: skills.fly })).toThrow("creature type reference");
+  // @ts-expect-error An ability is not a class skill.
+  expect(() => creatureSubtype({ ...subtype, classSkills: [abilities.pounce] })).toThrow("skill reference");
+  // @ts-expect-error A skill cannot scale as an ability.
+  expect(() => creatureSubtype({ ...subtype, perHitDie: { ability: skills.fly } })).toThrow("ability reference");
+});

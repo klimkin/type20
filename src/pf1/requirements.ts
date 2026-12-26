@@ -1,18 +1,20 @@
+import type { RecordRef } from "../compiler/records";
 import { requireKind } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
 import { above, maximum, type Amount, type NativeRecord, type Predicate } from "../adjustment";
 
 // Hero Lab macros own these checks. Type20 only names them.
-type Ref = string | NativeRecord;
-const read = (name: string, ref?: Ref, displayName = typeof ref === "object" ? ref.displayName : undefined): Amount =>
+const read = (name: string, ref?: RecordRef,
+  displayName = typeof ref === "object" ? ref.kind === "reference" ? ref.name : ref.displayName : undefined): Amount =>
   ({ kind: "macro", name, ...(ref !== undefined && { id: typeof ref === "string" ? ref : ref.id }),
     ...(displayName && { displayName }) });
-const has = (name: string) => (ref: Ref): Predicate => above(read(name, ref), 0);
+const has = <K extends string>(name: string, ...kinds: K[]) => (ref: RecordRef<K>): Predicate =>
+  above(read(name, requireKind(ref, ...kinds)), 0);
 
-export const hasFeat = has("hasfeat");
-export const hasAbility = has("hasability");
-export const hasRace = has("hasrace");
-export const hasType = has("hastype");
+export const hasFeat = has("hasfeat", "feat");
+export const hasAbility = has("hasability", "ability", "classAbility");
+export const hasRace = has("hasrace", "race");
+export const hasType = has("hastype", "creatureType");
 export const skillRanks = (skill: NativeRecord<"skill">): Amount => read("skillranks", requireKind(skill, "skill"));
 export const classLevels = (classTag: string): Amount => read("levelcount", classTag);
 export const characterLevel = read("totallevelcount");

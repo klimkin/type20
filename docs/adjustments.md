@@ -235,6 +235,10 @@ requirements: [
 | Character level or levels in a class | `atLeast(characterLevel, 5)`, `atLeast(classLevels("Magus"), 4)` |
 | Base attack bonus or ability score | `atLeast(baseAttack, 6)`, `atLeast(abilityScore("DEX"), 13)` |
 
+The four `has…` predicates also accept matching record references such as
+`hasFeat(feats.powerAttack)` and `hasType(creatureTypes.animal)`. Direct
+builds reject missing references and references of the wrong kind.
+
 Class IDs are Hero Lab's class tags, such as `Magus`.
 
 [Scout and Watch](../examples/shared-abilities.ts) share a prerequisite,

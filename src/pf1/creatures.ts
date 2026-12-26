@@ -1,4 +1,4 @@
-import { recordId, type RecordRef, link, tag, type CatalogRecord, type Link } from "../compiler/records";
+import { type RecordRef, link, tag, type CatalogRecord, type Link } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
   type HitDiceScaling, type Improvement, type Requirement,
@@ -8,7 +8,7 @@ import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
 import { abilities } from "./references";
-import { type Identity, recordHeader, checkLateGrant, lookup, namedId, requireKind } from "./validation";
+import { referenceId, type Identity, recordHeader, checkLateGrant, lookup, namedId, requireKind } from "./validation";
 import { attacks } from "./natural-attacks";
 import { energy } from "./senses";
 
@@ -61,8 +61,8 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
 }): CatalogRecord {
   return {
     ...recordHeader("Subtype", spec), uniqueness: "unique",
-    tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",recordId(spec.requiresType)),
-      tag("SubtypeCls","Kind"), ...spec.classSkills.map(recordId).map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
+    tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",referenceId(spec.requiresType, "creatureType")),
+      tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => referenceId(skill, "skill")).map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
     grants: spec.grants, programs: spec.perHitDie ? scaleByHitDice(spec.perHitDie) : [],
   };
 }
@@ -86,8 +86,9 @@ export type Monster = Creature<"race"> & {
 export function monster(spec: Monster): CatalogRecord {
   const improved = new Set<string>();
   for (const { ability } of spec.improve ?? []) {
-    const id = recordId(ability).toLowerCase();
-    if (improved.has(id)) throw Error(spec.name + " (" + spec.id + ") — Duplicate improvement for " + recordId(ability));
+    const name = referenceId(ability, "ability");
+    const id = name.toLowerCase();
+    if (improved.has(id)) throw Error(spec.name + " (" + spec.id + ") — Duplicate improvement for " + name);
     improved.add(id);
   }
   return {
@@ -98,7 +99,7 @@ export function monster(spec: Monster): CatalogRecord {
       rSpCastLev: spec.casterLevel, rCR: spec.challenge, rLangBonus: spec.bonusLanguageCountAdjustment,
       ...Object.fromEntries(Object.entries(spec.modifiers).map(([key,value]) => ["r"+key,value])),
     },
-    tags: [sizeTag(spec), tag("HasType",recordId(spec.type)), tag("RaceRole",namedId(roles, spec.role, "monster role", spec)),
+    tags: [sizeTag(spec), tag("HasType",referenceId(spec.type, "creatureType")), tag("RaceRole",namedId(roles, spec.role, "monster role", spec)),
       tag("RaceType","NPC"), ...lookup(axes, spec.alignment, "alignment", spec).map(a => tag("Alignment",a))],
     grants: spec.grants, programs: racialImprovements(spec.improve ?? [], spec.ranksPerHitDie ?? []),
   };
@@ -109,6 +110,7 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
   hands: number; quadruped?: boolean; classes: readonly RecordRef<"class">[]; requirements?: readonly Requirement[];
   byLevel: Readonly<Record<number, Progression>>;
 }): CatalogRecord {
+  const type = referenceId(spec.type, "creatureType");
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
   for (const [level, changes] of Object.entries(spec.byLevel)) {
@@ -121,10 +123,10 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
     ...recordHeader("AnimalComp", spec), fields: { rNumHands: spec.hands }, tables,
     tags: [
       ...lookup(axes, spec.alignment, "alignment", spec).map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),
-      tag("HasType",recordId(spec.type),recordId(spec.type) === "tpMagBeast" ? "Magical Beast" : undefined),
+      tag("HasType",type, type === "tpMagBeast" ? "Magical Beast" : undefined),
       sizeTag(spec, true),
       ...(spec.quadruped ? [tag("Helper","Quadruped","Quadruped"), tag("SlotSet","selMISQuad","Quadruped")] : []),
-      ...spec.classes.map(ref => tag("CompList",recordId(ref))),
+      ...spec.classes.map(ref => tag("CompList",referenceId(ref, "class"))),
     ],
     grants: spec.grants, programs: spec.requirements?.map(requirement) ?? [],
   };

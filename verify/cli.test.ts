@@ -184,3 +184,17 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     expect(await Bun.file(out).text()).toBe("previous build");
   }
 }, 15000);
+
+test("direct builds reject a missing or unrelated prerequisite before writing XML", async () => {
+  const source = file("prerequisite.ts"), out = file("Type20-prerequisite.user");
+  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
+  for (const ref of ["skills.fly", "feats.missing"]) {
+    await Bun.write(source, `import { catalog, feat, feats, skills, hasFeat, prerequisite } from ${JSON.stringify(pf1)};
+      export default catalog({ name: "Trial", records: [feat({ id: "fDemo", name: "Demo",
+        requirements: [prerequisite("Required", hasFeat(${ref}))] })] });`);
+    const result = await $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr.toString()).toContain("feat reference");
+    expect(await Bun.file(out).exists()).toBe(false);
+  }
+});
