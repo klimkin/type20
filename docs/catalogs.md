@@ -121,11 +121,24 @@ Omit `replaces` to create a new record. Use a matching reference for a
 replacement, such as `replaces: feats.powerAttack` on a feat. Direct builds
 reject missing targets and mismatched kinds such as `skills.fly` on a feat.
 
-Class abilities and stances can replace an unlisted class ability with
-`replaces: record(components.abilities, "cFoo")`. Use the general ability
-query here. `components.racialAbilities` excludes class abilities.
-Type20 checks the query kind but cannot verify which ability the ID
-identifies in Hero Lab. A plain ID string gets only a format check.
+For an unlisted target, use `record` with a compatible query. For example,
+`wondrousItem` accepts `replaces: record(components.gear, "ioBelt")`.
+The query describes where to look for the record. Several kinds can
+share a query.
+
+| Query | Compatible replacement builders |
+| --- | --- |
+| `components.abilities` | Racial abilities, class abilities and stances |
+| `components.racialAbilities` | Racial abilities |
+| `components.gear` | Gear, wondrous items and weapons |
+| `components.races` | Monsters and animal companions |
+
+Named references keep their known kind. For example, `equipment.furs`
+identifies ordinary gear, so a wondrous item cannot replace it. A custom
+item uses its declared component set and defaults to a wondrous item.
+Type20 checks compatibility in TypeScript and direct builds. Hero Lab
+determines whether an ID exists and identifies the intended record.
+A plain ID string gets only a format check.
 
 Use named references from `type20/pf1` for installed content. A deity
 takes `domains: [domains.law]` and `favoredWeapons: [weapons.dagger]`.

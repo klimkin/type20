@@ -36,6 +36,25 @@ test("a single-file build rejects old catalog names before writing a file", asyn
   expect(await Bun.file(file("Type20-old-role.user")).exists()).toBe(false);
 });
 
+test("direct builds accept an equipment query but preserve known gear kinds", async () => {
+  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
+  const source = file("belt.ts"), out = file("Type20-belt.user");
+  const buildBelt = async (target: string) => {
+    await Bun.write(source, `import { catalog, components, equipment, record, wondrousItem } from ${JSON.stringify(pf1)};
+      export default catalog({ name: "Belts", records: [wondrousItem({
+        id: "ioTrial", name: "Trial belt", slot: "waist", replaces: ${target},
+      })] });`);
+    return $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
+  };
+  expect((await buildBelt('record(components.gear, "ioBelt")')).exitCode).toBe(0);
+  const previous = await Bun.file(out).text();
+  expect(previous).toContain('replaces="ioBelt"');
+  const failure = await buildBelt("equipment.furs");
+  expect(failure.exitCode).not.toBe(0);
+  expect(failure.stderr.toString()).toContain("Trial belt (ioTrial) — Expected a wondrous item replacement, received gear");
+  expect(await Bun.file(out).text()).toBe(previous);
+});
+
 test("explain reads a rule without building artifacts", async () => {
   const before = [...new Bun.Glob("**/*").scanSync({ cwd: dir })].sort();
   const result = await $`bun ${resolve("src/cli.ts")} explain ${resolve("examples/gear.ts")}`.cwd(dir).quiet();

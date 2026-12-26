@@ -1,7 +1,7 @@
 import { program as p } from "type20/core";
 import {
   abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, selectionList, sharedProcedure, whileEquipped,
-  type CatalogRecord, type Identity, type ItemAppearance,
+  type CatalogRecord, type ItemAppearance,
 } from "type20/pf1";
 import { bonusEditor, type BonusEditor } from "./editor";
 import { groupedNames, listNames, rankSuffix, selectedCount, type GroupNames } from "./naming";
@@ -11,8 +11,8 @@ import { itemProcedures, slotCheck, type Affinities, type Slot, type ItemProcedu
 export { squarePrice } from "./pricing";
 
 type Apply = (pick: p.Target,amount: p.Numeric) => p.Effects;
-type CustomItem = Identity & ItemPricing & BonusEditor & {
-  checkSlot: string; affinity: Affinities; appearance?: ItemAppearance;
+type CustomItem<C extends string = string> = Parameters<typeof customMagicItem<C>>[0]["identity"] & ItemPricing & BonusEditor & {
+  checkSlot: string; affinity: Affinities; appearance?: ItemAppearance<C>;
   nameEffects?: (choices: readonly p.Selection[]) => p.Effects;
   apply?: Apply; bonus?: p.Bonus;
 } & (
@@ -73,9 +73,9 @@ function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: Retur
   });
 }
 
-export function bonusItems(spec: {
+export function bonusItems<C extends string = "Wondrous">(spec: {
   name: string; author: string; procedures: ItemProcedures; warning?: (positions: string,plural: boolean) => string;
-  slots: readonly Slot[]; items: readonly CustomItem[];
+  slots: readonly Slot[]; items: readonly CustomItem<C>[];
 }) {
   if (!spec.items.length) throw Error("Empty catalog");
   if (!spec.slots.length || new Set(spec.slots.map(s => s.slot)).size !== spec.slots.length)

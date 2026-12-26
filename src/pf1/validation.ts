@@ -1,36 +1,54 @@
 import { ruleLabel } from "../compiler/identity";
-import type { NativeRecord } from "../adjustment";
+import type { Component, NativeRecord } from "../adjustment";
 import type { RecordIdentity, RecordRef } from "../compiler/records";
 import { components } from "./components";
 
-// A component set identifies what this builder creates. Query components
-// such as BaseWep instead describe which installed picks a rule can find.
-const kinds = {
-  Feat: "feat", Gear: "gear", Wondrous: "wondrousItem", Weapon: "weapon", ItemPower: "itemProperty",
-  InPlay: "adjustment", Mechanics: "mechanics", Template: "template", Deity: "deity",
-  Race: "race", Subtype: "subtype", AnimalComp: "animalCompanion", AnimTrick: "animalTrick",
-  RaceSpec: "ability", Ability: "ability", CustomSpec: "classAbility", ClSpecial: "classAbility",
-  Tracker: "resource",
-} as const;
-type Component = keyof typeof kinds;
+// A builder accepts its own kind and any listed broader queries. A
+// specific installed record keeps its known kind even if found through
+// a broad query. Never infer the kind from an ID prefix or display name.
+function accepts<K extends string, Q extends Component[]>(kind: K, ...queries: Q) {
+  return { kind, queries };
+}
 
-// A class ability can be found through the general Ability query, but
-// the narrower racial ability query cannot identify a class ability.
-const abilities = components.abilities;
-type NativeAbility = NativeRecord<typeof abilities.type, typeof abilities.component>;
-export type Identity<K extends string = string> = RecordIdentity<
-  RecordRef<K> | (K extends "classAbility" ? NativeAbility : never)
->;
+const classAbility = accepts("classAbility", components.abilities);
+const replacements = {
+  Feat: accepts("feat"),
+  Gear: accepts("gear"),
+  Wondrous: accepts("wondrousItem", components.gear),
+  Weapon: accepts("weapon", components.gear),
+  ItemPower: accepts("itemProperty"),
+  InPlay: accepts("adjustment"),
+  Mechanics: accepts("mechanics"),
+  Template: accepts("template"),
+  Deity: accepts("deity"),
+  Race: accepts("race"),
+  Subtype: accepts("subtype"),
+  AnimalComp: accepts("animalCompanion", components.races),
+  AnimTrick: accepts("animalTrick"),
+  RaceSpec: accepts("ability"),
+  Ability: accepts("ability"),
+  CustomSpec: classAbility,
+  ClSpecial: classAbility,
+  Tracker: accepts("resource"),
+};
+
+type ComponentSet = keyof typeof replacements;
+type ReplacementRule = (typeof replacements)[ComponentSet];
+type QueryRef<Q> = Q extends Component<infer K, infer C>
+  ? NativeRecord<K, C> & { readonly exactKind?: never } : never;
+type Queries<K extends string> = Extract<ReplacementRule, { kind: K }>["queries"][number];
+export type Identity<K extends string = string> = RecordIdentity<RecordRef<K> | QueryRef<Queries<K>>>;
+export type ComponentIdentity<C extends string> = Identity<C extends ComponentSet ? (typeof replacements)[C]["kind"] : string>;
 
 const words = (kind: string) => kind.replace(/[A-Z]/g, c => " " + c.toLowerCase());
 
 export function checkReplacement(component: string, identity: Identity) {
   const ref = identity.replaces;
-  if (ref == null || typeof ref === "string" || !Object.hasOwn(kinds, component)) return;
-  const kind = kinds[component as Component];
+  if (ref == null || typeof ref === "string" || !Object.hasOwn(replacements, component)) return;
+  const { kind, queries } = replacements[component as ComponentSet];
   if (ref.recordType === kind) return;
-  if (kind === "classAbility" && ref.kind === "definition" &&
-      ref.recordType === abilities.type && ref.component === abilities.component) return;
+  if (ref.kind === "definition" && !("exactKind" in ref) &&
+      queries.some(q => q.type === ref.recordType && q.component === ref.component)) return;
   const expected = words(kind);
   const actual = ref.kind === "definition" && ref.component === components.racialAbilities.component
     ? "racial ability" : typeof ref.recordType === "string" ? words(ref.recordType) : "an untyped reference";
@@ -39,7 +57,7 @@ export function checkReplacement(component: string, identity: Identity) {
   throw Error(`${label} — Expected ${article} ${expected} replacement, received ${actual}`);
 }
 
-export function recordHeader<C extends Component>(component: C, identity: Identity<(typeof kinds)[NoInfer<C>]>) {
+export function recordHeader<C extends ComponentSet>(component: C, identity: ComponentIdentity<NoInfer<C>>) {
   checkReplacement(component, identity);
   return { component, identity };
 }

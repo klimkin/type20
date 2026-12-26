@@ -2,6 +2,7 @@ import {
   assignText, declare, format, limit, local, numberField, on, present, recordId, self, set, state, tagValue, trimStart, when,
   type Form, type Numeric, type Target,
 } from "../program";
+import { checkReplacement, type ComponentIdentity } from "./validation";
 import { tag, type CatalogRecord } from "../compiler/records";
 import { bodySlots, type BodySlot } from "./catalog";
 import { equipmentEffects, type EquipmentOptions } from "./record-effects";
@@ -22,15 +23,16 @@ export function bindItemSlot(slot = purchaseSlot) {
   ])]);
 }
 
-export type ItemAppearance = { component: string; type: string; school: string };
+export type ItemAppearance<C extends string = string> = { component: C; type: string; school: string };
 export const magicItemPurchase = () => ({ template: "BuyGeneral",bootstrap: "gCustMagic" });
 
-export function customMagicItem({
-  appearance = { component: "Wondrous",type: "Wonder",school: "Enchant" },
-  tags = [],editor,grants,...record
-}: Omit<CatalogRecord,"component" | "transaction" | "editor" | "grants"> & EquipmentOptions & {
-  editor: Form; appearance?: ItemAppearance;
+export function customMagicItem<C extends string = "Wondrous">(spec:
+  Omit<CatalogRecord,"component" | "transaction" | "editor" | "grants" | "identity"> & EquipmentOptions & {
+  identity: ComponentIdentity<NoInfer<C>>; editor: Form; appearance?: ItemAppearance<C>;
 }): CatalogRecord {
+  const { appearance = { component: "Wondrous", type: "Wonder", school: "Enchant" },
+    tags = [], editor, grants, ...record } = spec;
+  checkReplacement(appearance.component, record.identity);
   const compiled = equipmentEffects({ id: record.identity.id, name: record.identity.name, ...record, grants: grants ?? [] });
   return {
     ...record,component: appearance.component,transaction: 2, analysis: compiled.analysis,

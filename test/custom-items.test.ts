@@ -45,7 +45,7 @@ test("additive item scripts can leave more ranks than a full Hit Dice grant", ()
 });
 
 test("a skill amulet can use the public purchase primitives without the bonus item preset", () => {
-  const identity: Identity = { id: "ioTutor", name: "Tutor's amulet" };
+  const identity: Identity<"wondrousItem"> = { id: "ioTutor", name: "Tutor's amulet" };
   const skills = selectionList({
     target: "skill", count: 2, initialPick: "skSwim", filter: p.without("Helper","Obsolete"),
   });

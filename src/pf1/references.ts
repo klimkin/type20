@@ -1,6 +1,11 @@
-import { record } from "../adjustment";
+import { type Component, record } from "../adjustment";
 import type { NamedRef, Publication } from "../compiler/records";
 import { components } from "./components";
+
+// Unlike an arbitrary record(query, id), a catalog entry has a known kind.
+function installed<K extends string, C extends string>(source: Component<K, C>, id: string, name: string) {
+  return { ...record(source, id, name), exactKind: true } as const;
+}
 
 function named<K extends string>(recordType: K, id: string, name: string): NamedRef<K> {
   return { kind: "reference", recordType, id, name };
@@ -33,51 +38,51 @@ export const domains = {
 };
 
 export const weapons = {
-  dagger: record(components.weapons, "wDagger", "Dagger"),
-  longspear: record(components.weapons, "wLongspear", "Longspear"),
+  dagger: installed(components.weapons, "wDagger", "Dagger"),
+  longspear: installed(components.weapons, "wLongspear", "Longspear"),
 };
 
 export const equipment = {
-  coldWeatherOutfit: record(components.gear, "fClothCold", "Cold weather outfit"),
-  furs: record(components.gear, "gFurs", "Furs"),
+  coldWeatherOutfit: installed(components.gear, "fClothCold", "Cold weather outfit"),
+  furs: installed(components.gear, "gFurs", "Furs"),
 };
 
 export const spells = {
-  alterSelf: { ...record(components.spells, "spAlteSel2", "Alter Self"), polymorphEffect: "AlterSelf" },
-  charmPerson: record(components.spells, "spCharPer1", "Charm Person"),
-  command: record(components.spells, "spCommand1", "Command"),
-  light: record(components.spells, "spLight0", "Light"),
-  majorImage: record(components.spells, "spMajoIma3", "Major Image"),
-  scare: record(components.spells, "spScare2", "Scare"),
-  seeAlignment: record(components.spells, "spSeeAlig1", "See Alignment"),
-  seeInvisibility: record(components.spells, "spSeeInv2", "See Invisibility"),
-  seeInvisibilityLevel3: record(components.spells, "spSeeInv3", "See Invisibility"),
-  suggestion: record(components.spells, "spSuggest3", "Suggestion"),
+  alterSelf: { ...installed(components.spells, "spAlteSel2", "Alter Self"), polymorphEffect: "AlterSelf" },
+  charmPerson: installed(components.spells, "spCharPer1", "Charm Person"),
+  command: installed(components.spells, "spCommand1", "Command"),
+  light: installed(components.spells, "spLight0", "Light"),
+  majorImage: installed(components.spells, "spMajoIma3", "Major Image"),
+  scare: installed(components.spells, "spScare2", "Scare"),
+  seeAlignment: installed(components.spells, "spSeeAlig1", "See Alignment"),
+  seeInvisibility: installed(components.spells, "spSeeInv2", "See Invisibility"),
+  seeInvisibilityLevel3: installed(components.spells, "spSeeInv3", "See Invisibility"),
+  suggestion: installed(components.spells, "spSuggest3", "Suggestion"),
 };
 
 export const feats = {
-  powerAttack: record(components.feats, "fPowerAtt", "Power Attack"),
-  rapidShot: record(components.feats, "fRapidShot", "Rapid Shot"),
-  improvedFamiliar: record(components.feats, "fImpFamil", "Improved Familiar"),
-  improvedOverrun: record(components.feats, "fImpOver", "Improved Overrun"),
+  powerAttack: installed(components.feats, "fPowerAtt", "Power Attack"),
+  rapidShot: installed(components.feats, "fRapidShot", "Rapid Shot"),
+  improvedFamiliar: installed(components.feats, "fImpFamil", "Improved Familiar"),
+  improvedOverrun: installed(components.feats, "fImpOver", "Improved Overrun"),
 };
 
 export const abilities = {
-  lowLight: record(components.racialAbilities, "raLowLight", "Low-Light Vision"),
-  pounce: record(components.racialAbilities, "raPounce", "Pounce"),
-  grab: record(components.racialAbilities, "raGrab", "Grab"),
-  scent: record(components.abilities, "xScent", "Scent"),
-  changeShape: record(components.racialAbilities, "raChangeSh", "Change Shape"),
-  coldIronDamageReduction: record(components.abilities, "xDamRdIron", "Damage reduction / cold iron"),
-  electricityImmunity: record(components.racialAbilities, "raAOoEImEl", "Electricity immunity"),
-  regeneration: record(components.abilities, "xRegen", "Regeneration"),
-  spellResistance: record(components.abilities, "xSplRs", "Spell Resistance"),
-  strengthPoison: record(components.racialAbilities, "raPoiSTR", "Strength poison"),
-  summon: record(components.racialAbilities, "raSummon", "Summon"),
-  survivalBonus: record(components.racialAbilities, "raSurvival", "Survival bonus"),
-  trip: record(components.racialAbilities, "raTrip", "Trip"),
-  trollhoundDisease: record(components.racialAbilities, "raTroDisea", "Trollhound disease"),
-  woodlandStride: record(components.racialAbilities, "raWoodStr", "Woodland Stride"),
+  lowLight: installed(components.racialAbilities, "raLowLight", "Low-Light Vision"),
+  pounce: installed(components.racialAbilities, "raPounce", "Pounce"),
+  grab: installed(components.racialAbilities, "raGrab", "Grab"),
+  scent: installed(components.abilities, "xScent", "Scent"),
+  changeShape: installed(components.racialAbilities, "raChangeSh", "Change Shape"),
+  coldIronDamageReduction: installed(components.abilities, "xDamRdIron", "Damage reduction / cold iron"),
+  electricityImmunity: installed(components.racialAbilities, "raAOoEImEl", "Electricity immunity"),
+  regeneration: installed(components.abilities, "xRegen", "Regeneration"),
+  spellResistance: installed(components.abilities, "xSplRs", "Spell Resistance"),
+  strengthPoison: installed(components.racialAbilities, "raPoiSTR", "Strength poison"),
+  summon: installed(components.racialAbilities, "raSummon", "Summon"),
+  survivalBonus: installed(components.racialAbilities, "raSurvival", "Survival bonus"),
+  trip: installed(components.racialAbilities, "raTrip", "Trip"),
+  trollhoundDisease: installed(components.racialAbilities, "raTroDisea", "Trollhound disease"),
+  woodlandStride: installed(components.racialAbilities, "raWoodStr", "Woodland Stride"),
 };
 
 export const classAbilities = {
