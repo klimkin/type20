@@ -36,9 +36,14 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.name);
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
     ...(spread && { spread: (action: Action) => {
-      const uses = changes(action).map(change => mentions(change, host));
-      if (new Set(uses).size > 1) throw Error("Separate hero effects from item effects: " + spec.name);
-      return uses[0] ? { target: each, combine: spread } : undefined;
+      if (!mentions(action, host)) return;
+      // Forward only writes to the weapon. A condition or amount that
+      // reads it must never turn one hero effect into a per-weapon effect.
+      for (const change of changes(action)) {
+        const target = "stat" in change ? change.stat.target : "target" in change ? change.target : undefined;
+        if (target !== host) throw Error("Separate hero effects from item effects: " + spec.name);
+      }
+      return { target: each, combine: spread };
     } }) });
   // A power lives inside an item's gizmo. Bootstrap its grants on the hero
   // once if any parent is equipped, after gIsEquip is calculated at First/495.

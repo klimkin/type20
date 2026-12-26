@@ -3,7 +3,7 @@ import { parseXml } from "../tools/xml";
 import { compile } from "type20/herolab";
 import {
   above, add, armorProperty, characterLevel, baseAttack, catalog, damageType, extraDamage, forEach, hero, checks, pickOf, skills, senses,
-  skillBonus, weaponBonus, weaponProperty, when, type Host,
+  bonusOf, matches, melee, skillBonus, weaponBonus, weaponProperty, when, type Host,
 } from "type20/pf1";
 
 const generate = (...entries: Parameters<typeof catalog>[0]["records"]) => compile(catalog({ name: "Test", records: entries }));
@@ -45,6 +45,29 @@ test("hero effects on a weapon property apply once and cannot hide inside a weap
   expect(() => weaponProperty({ ...frost, effects: weapon => [
     forEach(hero.skills, skill => [add(skillBonus(skill), 1), add(weaponBonus(weapon), 1)]),
   ] })).toThrow("Separate hero effects");
+});
+
+test("a passed-on weapon cannot share its loop binding with a collection member", () => {
+  expect(() => weaponProperty({ ...frost, effects: weapon => [
+    forEach(hero.skills, skill => [add(weaponBonus(weapon), bonusOf(skillBonus(skill)))]),
+  ] })).toThrow(/forEach.*passed-on weapon/);
+  expect(() => weaponProperty({ ...frost, effects: weapon => [
+    when(above(baseAttack, 1), forEach(hero.skills, () => [add(weaponBonus(weapon), 1)])),
+  ] })).toThrow(/forEach.*passed-on weapon/);
+  const skills = forEach(hero.skills, skill => [add(skillBonus(skill), 1)]);
+  expect(() => generate(weaponProperty({ ...frost, effects: weapon => [
+    skills, when(matches(weapon, melee), add(weaponBonus(weapon), 2)),
+  ] }))).not.toThrow();
+  expect(() => generate(armorProperty({ ...frost, effects: () => [skills] }))).not.toThrow();
+});
+
+test("reading a property weapon cannot repeat a hero bonus for every recipient", () => {
+  expect(() => weaponProperty({ ...frost, effects: weapon => [
+    add(checks.initiative, weaponBonus(weapon)),
+  ] })).toThrow(/Separate hero effects/);
+  expect(() => weaponProperty({ ...frost, effects: weapon => [
+    when(matches(weapon, melee), add(checks.will, 1)),
+  ] })).toThrow(/Separate hero effects/);
 });
 
 test("an armor property applies while the armor is worn", () => {

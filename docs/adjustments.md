@@ -476,7 +476,10 @@ weaponProperty({
 
 The compiler also covers properties that Hero Lab passes on to other weapons, such
 as a bow's to its ammunition. Keep an effect on the hero separate from an effect on
-the weapon, outside a shared `when`. `armorProperty` works the same way and applies
+the weapon, outside a shared `when`. A hero effect cannot depend on the
+property weapon. A weapon effect cannot use `forEach` because passing it
+on already uses Hero Lab's pick loop. Independent loops over the hero's
+skills or equipment are fine. `armorProperty` applies
 its effects while the armor is worn. Both accept `toggle` and a price in enhancement
 bonus or gold.
 

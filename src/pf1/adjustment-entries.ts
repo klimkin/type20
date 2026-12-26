@@ -351,6 +351,8 @@ export class Context {
         return this.block(action, body => e.when(condition,body));
       }
       case "each": {
+        if (this.host?.target === x.each)
+          throw Error("Cannot use forEach inside a passed-on weapon effect. Both need the same loop variable.");
         if (this.member) throw Error("Nested collection loops are unsupported");
         const from = action.item.from;
         if (from.gizmo && (from.minion || from.gizmo !== this.gizmo)) throw Error("Undeclared gizmo");
