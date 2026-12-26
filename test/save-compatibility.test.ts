@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   ability, activation, add, adjustment, above, bonusOf, catalog, characterLevel, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck, morale, when,
-  join, savedCounters, skillBonus, spellAdjustment, text, title, where, type Action, type Choice, type Control,
+  all, any, appendDescription, equal, join, savedCounters, skillBonus, spellAdjustment, text, title, where, type Action, type Choice, type Control,
 } from "type20/pf1";
 import { select } from "type20/core";
 import { incompatibilities, saveLayout } from "../tools/save-compatibility";
@@ -56,6 +56,40 @@ test("identical menus distinguish conditional awards of the same amount", () => 
   const child = activation({ id: "aScout", name: "Scout", effects: [first, second] });
   const layout = (...inputs: Choice[]) => saveLayout(adjustment({ ...root, inputs, grants: [child] }));
   expect(changes(layout(a, b), layout(b, a))).toContain("menu roles");
+});
+
+test("compound predicates follow the saved choice even when effects are reordered", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  const childSlots = (inputs: Choice[], effects: Action[]) => saveLayout(adjustment({
+    ...root, inputs, grants: [activation({ id: "aScout", name: "Scout", effects })],
+  }));
+  const level = (n: number) => equal(characterLevel, n);
+  const normal = when(any(level(2), level(9)), add(skillBonus(a), 1));
+  const reversed = when(any(level(9), level(2)), add(skillBonus(a), 1));
+  expect(changes(featSlots([a, b], [normal]), featSlots([a, b], [reversed]))).toBe("");
+  for (const condition of [
+    (n: number) => any(level(n), level(9)),
+    (n: number) => all(above(characterLevel, 1), level(n)),
+    (n: number) => any(level(9), all(above(characterLevel, 1), level(n))),
+  ]) {
+    const first = when(condition(2), add(skillBonus(a), 1));
+    const second = when(condition(5), add(skillBonus(b), 1));
+    for (const slots of [adjustmentSlots, featSlots, childSlots]) {
+      const original = slots([a, b], [first, second]);
+      expect(changes(original, slots([b, a], [second, first]))).toContain("menu roles");
+      expect(changes(original, slots([a, b], [second, first]))).toBe("");
+    }
+  }
+});
+
+test("compound guards also distinguish saved text inputs", () => {
+  const a = text(), b = text();
+  const first = when(any(equal(characterLevel, 2), equal(characterLevel, 9)), appendDescription(a));
+  const second = when(any(equal(characterLevel, 5), equal(characterLevel, 9)), appendDescription(b));
+  const layout = (inputs: Control[], effects: Action[]) => saveLayout(adjustment({ ...root, inputs, effects }));
+  const original = layout([a, b], [first, second]);
+  expect(changes(original, layout([b, a], [second, first]))).toContain("text roles");
+  expect(changes(original, layout([a, b], [second, first]))).toBe("");
 });
 
 test("identical menus retain their roles in abilities and activations", () => {

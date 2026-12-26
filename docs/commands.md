@@ -89,11 +89,11 @@ disable behavior also requires review. An active use paid on release, for
 example, can become free when an upgrade starts charging on activation.
 
 The checker compares how a record uses its menu slots when either version
-has two menus with identical candidates. It includes the conditions and
-loops around each use, so a conditional bonus and an unconditional one
-keep their respective selections even at the same amount. A single menu
-or two distinct menus can change their effects without invalidating the
-saved choices. For two text inputs the checker compares how the rule
+has two menus with identical candidates. It compares the conditions and
+loops around each use in the authored rule, including nested `any` and
+`all` tests. Reordering independent effects keeps their selections.
+A single menu or two distinct menus can change their effects without
+invalidating saved choices. For two text inputs the checker compares how the rule
 uses each field and looks for defaults that moved between slots.
 Two indistinguishable inputs have no stable identity beyond their slots.
 Review swaps of identical menus manually if both bonus amounts also

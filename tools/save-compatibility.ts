@@ -5,6 +5,9 @@ import { savedState } from "../src/compiler/saved-state";
 import { lower } from "../src/patterns/plan";
 import { poolPlan } from "../src/pf1/pool-plan";
 import { textSlots } from "../src/pf1/adjustment-entries";
+import { Analysis, analyzeAdjustment } from "../src/pf1/analysis";
+import type { Control } from "../src/adjustment";
+import type { CatalogRecord } from "../src/compiler/records";
 import { parseXml, type Element } from "./xml";
 
 // Keep one entry per persisted identity or slot. Labels, script priorities
@@ -13,6 +16,63 @@ type Layout = Record<string, string>;
 export type Snapshot = Record<string, Layout>;
 
 type Role = [operation: string, slots: string, amount: string];
+
+// Read the predicate tree before the compiler replaces any/all with
+// numbered variables. Keep each input tied to its position in the expression.
+type Pattern = [expression: string, slots: number[]];
+
+function pattern(value: unknown, inputs: readonly Control[], key = ""): Pattern {
+  if (value === null || typeof value !== "object") return [JSON.stringify(value), []];
+  const index = inputs.findIndex(input => input === value);
+  if (index >= 0) return [inputs[index]!.kind, [index + 1]];
+  if (Array.isArray(value)) {
+    const parts = value.map(v => pattern(v, inputs));
+    // The operands of any/all commute. Sort them together with their bindings.
+    if (key === "terms") parts.sort();
+    return ["[" + parts.map(([part]) => part).join(",") + "]", parts.flatMap(([, slots]) => slots)];
+  }
+  if (key === "minion" && "id" in value) return [String(value.id), []];
+  if (key === "gizmo" && "entity" in value) return [String(value.entity), []];
+  const fields: string[] = [], bindings: number[] = [];
+  for (const [name, child] of Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) {
+    // A leaf's enclosing blocks matter, their other effects do not.
+    if (["kind", "effects", "displayName", "step", "initial"].includes(name)) continue;
+    const [part, slots] = pattern(child, inputs, name);
+    fields.push(name + "=" + part);
+    bindings.push(...slots);
+  }
+  const kind = "kind" in value ? String(value.kind) : "";
+  return [kind + "(" + fields.join(",") + ")", bindings];
+}
+
+function effectRoles(analysis: Analysis, inputs: readonly Control[]): Role[] {
+  const roles: Role[] = [];
+  for (const { owner, parents, action } of analysis.effects.values()) {
+    const amount = "amount" in action && typeof action.amount === "number" ? action.amount : undefined;
+    const effect = amount === undefined ? action : { ...action, amount: "#" };
+    const [operation, slots] = pattern([...parents, effect], inputs);
+    const role = [owner.entry, owner.profile, operation].filter(Boolean).join(" / ");
+    if (slots.length) roles.push([role, slots.join(","), String(amount ?? "")]);
+  }
+  return roles;
+}
+
+function authoredRoles(layout: Layout, analysis: Analysis, inputs: readonly Control[]) {
+  const menus = inputs.filter(input => input.kind === "choice" || input.kind === "definitionChoice");
+  if (menus.length) {
+    const roles = effectRoles(analysis, menus);
+    if (roles.length) layout[analysis.id + "/menu roles"] = JSON.stringify(roles.sort());
+  }
+  const texts = inputs.filter(input => input.kind === "text");
+  if (!texts.length) return;
+  const roles = effectRoles(analysis, texts);
+  texts.forEach(({ initial }, i) => {
+    const field = textSlots[i]!;
+    layout[analysis.id + "/text " + (i + 1)] = field;
+    roles.push(["default", field, initial]);
+  });
+  layout[analysis.id + "/text roles"] = JSON.stringify(roles.sort());
+}
 
 // Use the compiler's indentation to keep enclosing tests and loops
 // without making sibling order part of a saved input's identity.
@@ -28,9 +88,9 @@ function* scopedLines(script: string) {
   }
 }
 
-function inputRoles(thing: Element, records: Map<string, Element>, kind: "text" | "menu") {
-  const reference = kind === "menu" ? /(root\.)?field\[(pChosen2?|usrChosen[12])\]\.chosen\b/g
-    : /(root\.)?field\[(pSource|pDuration)\]\.text\b/g;
+// Native menus without DSL controls have only the emitted script to inspect.
+function scriptRoles(thing: Element, records: Map<string, Element>) {
+  const reference = /(root\.)?field\[(pChosen2?|usrChosen[12])\]\.chosen\b/g;
   const children = thing.all("bootstrap").map(b => records.get(b.attr("thing")));
   const roles: Role[] = [];
   for (const owner of new Set([thing, ...children])) {
@@ -41,7 +101,7 @@ function inputRoles(thing: Element, records: Map<string, Element>, kind: "text" 
         (match, root, field) => {
           if (!!root !== (owner !== thing)) return match;
           slots.push(field);
-          return kind === "menu" ? "choice" : "text";
+          return "choice";
         });
       if (!slots.length) continue;
       const amount = /[+-]= (-?\d+)$/.exec(operation)?.[1] ?? "";
@@ -87,7 +147,8 @@ function controls(thing: Element, layout: Layout, records: Map<string, Element>)
     const filter = fields.get("pCandExpr" + suffix) ?? "";
     layout[id + "/menu " + (suffix || "1")] = [tag.attr("tag"), mode, filter].join(" ").trim();
   }
-  if (layout[id + "/menu 1"]) layout[id + "/menu roles"] = JSON.stringify(inputRoles(thing, records, "menu").sort());
+  if (layout[id + "/menu 1"] && !layout[id + "/menu roles"])
+    layout[id + "/menu roles"] = JSON.stringify(scriptRoles(thing, records).sort());
   for (const [min, max] of [["pMinimum","pMaximum"], ["actUserMin","actUserMax"]] as const)
     if (fields.has(min) || fields.has(max)) layout[id + "/" + min] = fields.get(min) + ".." + fields.get(max);
   for (const child of thing.all("child")) layout[id + "/child"] = child.attr("entity");
@@ -111,30 +172,21 @@ function definitions(xml: string, layout: Layout) {
         [field, menu.tag, component, usepicks, ...criteria, ...options].filter(Boolean).join(" ");
     }
   }
-  return records;
 }
 
 export function saveLayout(input: Input): Layout {
   const layout: Layout = {};
-  const records = definitions(compile(input), layout);
-  const extra = companion(input);
-  if (extra) definitions(compile(extra), layout);
+  const xml = compile(input);
 
-  // Generated scripts do not retain the names of the packed cells.
-  // Read the same allocation and key tables the compiler uses.
+  // Read authored controls and packed cells before falling back to the
+  // emitted script for native menus without analyzed effects.
   for (const rule of "kind" in input ? [input] : input) {
-    // Track only declared text controls. Row and pool trackers also use
-    // these fields, but their storage formats have separate checks.
-    if (rule.kind === "adjustment") {
-      const texts = rule.inputs?.filter(input => input.kind === "text");
-      if (texts?.length) {
-        const roles = inputRoles(records.get(rule.id)!, records, "text");
-        texts.forEach(({ initial }, i) => {
-          const field = textSlots[i]!;
-          layout[rule.id + "/text " + (i + 1)] = field;
-          roles.push(["default", field, initial]);
-        });
-        layout[rule.id + "/text roles"] = JSON.stringify(roles.sort());
+    if (rule.kind === "adjustment" && rule.inputs?.length)
+      authoredRoles(layout, analyzeAdjustment(rule).analysis, rule.inputs);
+    if (rule.kind === "data" && "records" in rule && Array.isArray(rule.records)) {
+      for (const { identity, analysis } of rule.records as CatalogRecord[]) {
+        if (analysis instanceof Analysis && "inputs" in identity && Array.isArray(identity.inputs))
+          authoredRoles(layout, analysis, identity.inputs);
       }
     }
     if (rule.kind === "adjustment" && rule.editor && "labels" in rule.editor) {
@@ -171,6 +223,9 @@ export function saveLayout(input: Input): Layout {
     layout[rule.id + "/storage"] = [backing.id, empty, state.codec.alphabet, state.statuses, ...offsets].join(" ");
     layout[rule.id + "/pools"] = pools.map(p => p.key + ":" + p.slot).join(" ");
   }
+  definitions(xml, layout);
+  const extra = companion(input);
+  if (extra) definitions(compile(extra), layout);
   return layout;
 }
 
