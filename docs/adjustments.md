@@ -427,7 +427,8 @@ still choose their own timing.
 `feat` and `wondrousItem` accept the same `effects` as an adjustment. A feat checks
 that it is not disabled and an item that it is worn. Add `toggle` for effects that the
 player switches on. Its text is the label of the In-Play checkbox. Use `toggle: true`
-for the record's own name.
+for the record's own name or supply a nonblank label. For passive effects,
+omit `toggle`. A value of `false` is invalid.
 
 ```ts
 import { add, checks, feat } from "type20/pf1";

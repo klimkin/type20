@@ -61,7 +61,13 @@ export function recordEffects(spec: EffectSpec, options: Options) {
 
 function compileRecord(spec: EffectSpec, options: Options) {
   if ("inputs" in spec && !options.choices) throw Error("Only feats and adjustments support inputs");
-  const { id, uses, value, grants = [] } = spec;
+  const { id, uses, value, toggle, grants = [] } = spec;
+  if (toggle !== undefined) {
+    if (toggle !== true && typeof toggle !== "string")
+      throw Error("Expected toggle to be true or a checkbox label. Omit toggle for passive effects.");
+    if (typeof toggle === "string" && !toggle.trim()) throw Error("Empty toggle label");
+    if (!spec.effects?.length) throw Error("Toggle without effects");
+  }
   if (uses !== undefined) checkOptions(uses, ["count", "per"], "Daily uses");
   const period = uses && lookup(periods, uses.per, "usage period");
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
@@ -115,8 +121,6 @@ function compileRecord(spec: EffectSpec, options: Options) {
 function compileActions(spec: { name: string; id: string; toggle?: Toggle; effects?: readonly Action[] }, analysis: Analysis,
   { guards, choices, sourceLevel, host, spread }: Options) {
   const { toggle, effects = [] } = spec;
-  if (toggle !== undefined && !effects.length) throw Error("Toggle without effects: " + spec.name);
-  if (toggle === "") throw Error("Empty toggle label: " + spec.name);
   const context = new Context([], spec.id, undefined, undefined, undefined, analysis);
   if (choices) {
     context.inputOwner = "feat";

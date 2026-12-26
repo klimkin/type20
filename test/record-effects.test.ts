@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, against, checks, catalog, choose, components, damageBonus, energyResistance, feat, gear,
+  abilityModifier, add, against, armorProperty, checks, catalog, choose, classAbility, components, customMagicItem,
+  damageBonus, energyResistance, feat, gear, racialAbility,
   hero, itemSpell, prerequisite, atLeast, characterLevel, circumstance, naturalArmorBonus, speedBonus, dodgeBonus,
   pickOf, plus, record, skills, senses, situational, skillBonus, weaponBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
@@ -34,6 +35,30 @@ test("feats reject empty toggles and undeclared inputs", () => {
   expect(() => feat({ ...rush, toggle: true })).toThrow("Toggle without effects");
   expect(() => feat({ ...rush, toggle: "", effects: [add(checks.attack, 1)] })).toThrow("Empty toggle label");
   expect(() => feat({ ...rush, effects: [add(weaponBonus(choose(hero.weapons)), 1)] })).toThrow("Undeclared feat input");
+});
+
+test("every toggle builder rejects false and other invalid values even in a direct build", () => {
+  const effects = [add(checks.will, 1)];
+  const editor = { id: "Edit", title: "Edit", template: "Edit", panel: "Edit", width: 140, height: 80, rows: [] };
+  const builders: ((toggle: true | string) => Records[number])[] = [
+    toggle => feat({ ...rush, toggle, effects }),
+    toggle => classAbility({ ...rush, toggle, effects }),
+    toggle => racialAbility({ ...rush, toggle, effects }),
+    toggle => gear({ ...rush, toggle, effects, cost: 1, weight: 1 }),
+    toggle => wondrousItem({ ...rush, toggle, effects, slot: "eyes" }),
+    toggle => customMagicItem({ identity: { id: rush.id, name: rush.name }, editor, toggle, effects }),
+    toggle => armorProperty({ ...rush, toggle, effects: () => effects, price: { bonus: 1 } }),
+    toggle => weaponProperty({ ...rush, toggle, effects: () => effects, price: { bonus: 1 } }),
+  ];
+  for (const build of builders) {
+    for (const invalid of [false, 0, null, {}, []]) {
+      // @ts-expect-error Single-file compilation does not check TypeScript types.
+      expect(() => build(invalid)).toThrow(/Rush.*toggle/);
+    }
+    expect(() => build("   ")).toThrow("Empty toggle label");
+    expect(() => build(true)).not.toThrow();
+    expect(() => build("Charging")).not.toThrow();
+  }
 });
 
 test("combined gear notes require a fixed contribution and a free tracker", () => {
