@@ -232,12 +232,14 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     ['adjustment({...base, inputs:[w], effects:damageType(w,"piercing","Add")})', "mode add or replace"],
     ['adjustment({...base, inputs:[w], effects:damageType(w,"piercing")})', "mode add or replace"],
     ['animalTrick({...base, dc:12, requiresFeat:domains.law})', "feat reference"],
+    ['chooseRace({type:["animal"]})', "Race filter — Unknown option: type"],
+    ['tracker({costs:2})', "Activation policy — Unknown option: costs"],
     ['tracker({concurrency:"exclusvie"})', "Unknown concurrency"],
     ['tracker({disabled:"Pause"})', "Unknown disabled"],
     ['tracker({spendOn:"start"})', "Unknown spending"],
   ] as const) {
     await Bun.write(source, `import {gear, equipment, against, add, checks, adjustment, wondrousItem, damageType, choose, hero,
-      domains, animalTrick, thrownAttack, spellAdjustment, effectPools, luck, catalog, feat, feats, skills} from ${JSON.stringify(pf1)};
+      chooseRace, domains, animalTrick, thrownAttack, spellAdjustment, effectPools, luck, catalog, feat, feats, skills} from ${JSON.stringify(pf1)};
       const base = { id:"pTest", name:"Test" }, w = choose(hero.weapons);
       const tracker = policy => spellAdjustment({ id:base.id, source:{name:base.name}, endWhen:"manual",
         layout:effectPools("Tst",{policy}), onAdd:[{target:checks.will,effect:luck(1).consumable()}] });

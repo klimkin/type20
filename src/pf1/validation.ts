@@ -57,7 +57,7 @@ export function checkReplacement(component: string, identity: Identity) {
   throw Error(`${label} — Expected ${article} ${expected} replacement, received ${actual}`);
 }
 
-const identityKeys = ["id", "name", "description", "summary", "replaces", "sources", "editor", "programs"] as const;
+export const identityKeys = ["id", "name", "description", "summary", "replaces", "sources", "editor", "programs"] as const;
 
 // Adding a field to a record also requires declaring it to the runtime validator.
 export function recordHeader<C extends ComponentSet, T extends ComponentIdentity<NoInfer<C>>,

@@ -1,3 +1,4 @@
+import { checkOptions } from "../compiler/identity";
 import type { Addition, Against } from "../adjustment";
 import { grantStages } from "./timing";
 import { baseAttackValue } from "./macros";
@@ -12,7 +13,9 @@ import { disabled } from "./traits";
 import { abilityId, type AbilityScore, type CheckBonus, type ConferredTarget } from "./checks";
 
 type Progression = Readonly<{ base: number; everyLevels: number }>;
-export function scaling({ base,everyLevels }: Progression) {
+export function scaling(spec: Progression) {
+  checkOptions(spec, ["base", "everyLevels"], "Level scaling");
+  const { base, everyLevels } = spec;
   if (!Number.isSafeInteger(base)) throw Error("Invalid base bonus");
   if (!Number.isSafeInteger(everyLevels) || everyLevels < 1) throw Error("Invalid level interval");
   return { kind: "classScaling", base, everyLevels } as const;

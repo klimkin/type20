@@ -1,4 +1,5 @@
 import type { RecordRef } from "../compiler/records";
+import { checkOptions } from "../compiler/identity";
 import { requireKind } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
 import { above, maximum, type Amount, type NativeRecord, type Predicate } from "../adjustment";
@@ -28,7 +29,9 @@ export const abilityScore = (score: AbilityScore) => ({
   field: "Bonus", step: "attributeBonus",
 } as const);
 // Ready once Hero Lab has worked out attributes: in the value and uses of an ability.
-export function abilityModifier(score: AbilityScore, { minimum }: { minimum?: number } = {}): Amount {
+export function abilityModifier(score: AbilityScore, options: { minimum?: number } = {}): Amount {
+  checkOptions(options, ["minimum"], "Ability modifier");
+  const { minimum } = options;
   const id = abilityId(score);
   if (minimum === 1) return read("attrbonus1", id, abilityNames[score]);
   const value = read("attrmod", id, abilityNames[score]);

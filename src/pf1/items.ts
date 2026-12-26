@@ -3,13 +3,14 @@ import {
   type Form, type Numeric, type Target,
 } from "../program";
 import { checkOptions, ruleLabel } from "../compiler/identity";
-import { lookup, checkReplacement, type ComponentIdentity } from "./validation";
+import { identityKeys, lookup, checkReplacement, type ComponentIdentity } from "./validation";
 import { tag, type CatalogRecord } from "../compiler/records";
 import { bodySlots, type BodySlot } from "./catalog";
 import { effectKeys, equipmentEffects, type EquipmentOptions } from "./record-effects";
 
 export const occupies = (slot: BodySlot, item: Target = self) => tagValue(item,"Hero",lookup(bodySlots, slot, "body slot"));
 export function grantSkillRanks(skill: Target, amount: Numeric, mode: "maximum" | "replace" = "maximum") {
+  if (mode !== "maximum" && mode !== "replace") throw Error("Unknown skill rank mode: " + mode);
   const ranks = numberField("skItem",skill);
   return set(ranks,mode === "replace" ? amount : limit("maximum",ranks,amount));
 }
@@ -36,6 +37,8 @@ export function customMagicItem<C extends string = "Wondrous">(spec:
     "fields", "tables", "tags", "programs", "companion", "validateCatalog"], label);
   const { appearance = { component: "Wondrous", type: "Wonder", school: "Enchant" },
     tags = [], editor, grants, ...record } = spec;
+  checkOptions(record.identity, identityKeys, label);
+  checkOptions(appearance, ["component", "type", "school"], label + " appearance");
   checkReplacement(appearance.component, record.identity);
   const compiled = equipmentEffects({ id: record.identity.id, name: record.identity.name, ...record, grants: grants ?? [] });
   return {

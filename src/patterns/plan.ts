@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { requireValid,id,literal,validateIdentity } from "../compiler/identity";
+import { checkOptions,requireValid,id,literal,validateIdentity } from "../compiler/identity";
 import type { Check, Effect, Guard, Outcome, Row, RowDefinition, Selector } from "../dsl";
 
 // One state byte and a target/modifier pair per slot.
@@ -11,8 +11,31 @@ function register<T extends { key: string }>(table: Map<string, T>, item: T) {
   else requireValid(isDeepStrictEqual(previous, item), `Conflicting key: ${item.key}`);
 }
 
+function validateLayout(layout: NonNullable<RowDefinition["layout"]>) {
+  if (layout?.kind !== "pools") {
+    checkOptions(layout, ["kind", "childPrefix", "tagPrefix", "labelPrefix"], "Row layout");
+    requireValid(layout.kind === undefined || layout.kind === "rows", "Invalid row layout");
+    return;
+  }
+  checkOptions(layout, ["kind", "prefix", "view", "reroll", "tracking"], "Pool layout");
+  requireValid(layout.view === undefined || layout.view === "effects" || layout.view === "grants", "Invalid pool view");
+  requireValid(layout.reroll === undefined || typeof layout.reroll === "boolean", "Expected a boolean for reroll");
+  const { tracking } = layout;
+  if (tracking === undefined) return;
+  checkOptions(tracking, ["editor", "policy", "storage", "title", "instructions", "activation", "onActivate", "onSpend", "onReset"], "Tracker");
+  if (tracking.policy !== undefined)
+    checkOptions(tracking.policy, ["cost", "spendOn", "concurrency", "disabled", "canActivate"], "Activation policy");
+  if (tracking.storage !== undefined)
+    checkOptions(tracking.storage, ["version", "field", "capacity", "codec"], "Tracker storage");
+}
+
 function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition) {
+  checkOptions(source, ["name", "reference", "help"], "Spell source");
+  if (source.reference !== undefined) checkOptions(source.reference, ["name", "level", "school"], "Spell reference");
+  if (layout !== undefined) validateLayout(layout);
+  checkOptions(batch, ["native", "mode", "replacement", "pool", "count"], "Draw");
   const { count, pool, mode } = batch;
+  for (const row of pool) checkOptions(row, ["target", "effect"], "Effect row");
   const prefix = layout?.kind === "pools" ? layout.prefix : undefined;
   const prefixes = layout && layout.kind !== "pools" ? layout :
     { childPrefix: prefix ?? parent, tagPrefix: prefix ?? parent, labelPrefix: "#" };
@@ -45,7 +68,11 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
   return { layout: prefixes, slots, prefix };
 }
 
-function guardsOf({ branches }: Selector) {
+function guardsOf(selector: Selector) {
+  checkOptions(selector, ["branches", "prompt", "hints"], "Selector");
+  if (selector.hints !== undefined) checkOptions(selector.hints, ["missing", "choice"], "Selector hints");
+  const { branches } = selector;
+  for (const branch of branches) checkOptions(branch, ["tags", "input", "effect"], "Selector branch");
   return branches.map(({ tags, input = "DRAW" }) => ({ tags: [...tags].sort(), input }));
 }
 

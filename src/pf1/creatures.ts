@@ -37,12 +37,14 @@ export const innate = {
       tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(options.sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
     ]);
   },
-  attack: (a: NaturalAttack & { role?: "primary" | "secondary"; twoHanded?: boolean }) =>
-    link(lookup(attacks, a.kind, "natural attack"), [
+  attack: (a: NaturalAttack & { role?: "primary" | "secondary"; twoHanded?: boolean }) => {
+    checkOptions(a, ["kind", "damage", "count", "role", "twoHanded"], "Natural attack");
+    return link(lookup(attacks, a.kind, "natural attack"), [
       ...(a.count !== undefined ? [tag("Value",attackCount(a.count))] : []), tag("wMain",naturalDamage(a.damage)),
       ...(a.role !== undefined ? [tag("Helper", lookup({ primary: "NatPrimary", secondary: "NatOverSec" }, a.role, "attack role"))] : []),
       ...(a.twoHanded ? [tag("Helper","NatTwoHand")] : []),
-    ]),
+    ]);
+  },
   onHit: (ref: AbilityTarget, target: Attack) =>
     grantLink("ability", ref, [tag("Target",lookup(attacks, target, "natural attack"))]),
   energyDamage: (target: Attack, type: Energy, dice: NaturalAttack["damage"]) =>

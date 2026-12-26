@@ -257,3 +257,12 @@ test("a tracker combines fixed and native targets with a nonnumeric persistent p
   expect(xml).toContain('debug "signals " & amount');
   expect(xml).toContain("Signal");
 });
+
+test("invalid script options cannot silently change timing or selection", () => {
+  const stage = { phase: "First", priorty: 200 };
+  expect(() => generate(p.on(stage, [p.stop]))).toThrow("priorty");
+  const options = { index: 1, summry: "Check" };
+  expect(() => generate(p.validate("Check", [p.present(1)], options))).toThrow("summry");
+  const draw = { from: "picks", source: "BaseSkill", count: 1, replacement: false, filters: [] } as const;
+  expect(() => p.sampleNative(draw, () => [])).toThrow("filters");
+});

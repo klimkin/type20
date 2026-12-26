@@ -1,4 +1,4 @@
-import { program as p } from "type20/core";
+import { checkOptions, program as p } from "type20/core";
 import {
   abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, selectionList, sharedProcedure, whileEquipped,
   type CatalogRecord, type ItemAppearance,
@@ -39,9 +39,37 @@ function limits(spec: CustomItem,fields: p.Selection[]) {
   return edits;
 }
 
+const identityKeys = ["id", "name", "description", "summary", "replaces", "sources", "programs", "editor"] as const;
+
+// Keep omitted options absent. An explicitly missing replacement is a build error.
+function pick<T extends object, K extends keyof T>(spec: T, ...keys: K[]): Pick<T, K> {
+  return Object.fromEntries(keys.filter(k => Object.hasOwn(spec, k)).map(k => [k, spec[k]])) as Pick<T, K>;
+}
+
+function validate(spec: CustomItem) {
+  const specific = spec.target === "ability" ? ["initial", "choices", "initialPick", "ranks", "naming"] :
+    spec.target === "skill" ? ["min", "max"] : ["min", "max", "label", "controlPrefix", "component", "affinityGroup"];
+  checkOptions(spec, [...identityKeys,
+    "pricing", "caster", "form", "layout", "required", "count", "checkSlot", "affinity", "appearance",
+    "nameEffects", "apply", "bonus", "target", ...specific], spec.name);
+  checkOptions(spec.pricing, ["base", "extra", "offSlot", "formula"], spec.name + " pricing");
+  checkOptions(spec.caster, ["multiplier", "divisor", "extra"], spec.name + " caster level");
+  checkOptions(spec.affinity, ["preferred", "universalSlots", "unrestricted"], spec.name + " affinity");
+  if (spec.target === "ability") {
+    if (spec.ranks !== undefined)
+      checkOptions(spec.ranks, ["attribute", "every", "count", "amount", "mode"], spec.name + " ranks");
+    checkOptions(spec.naming, ["adjectives", "groups"], spec.name + " naming");
+    for (const names of Object.values(spec.naming.groups)) checkOptions(names, ["pair", "trio"], spec.name + " group");
+  }
+}
+
 function prepare(spec: CustomItem,slots: readonly Slot[]) {
+  validate(spec);
   const group = spec.target === "custom" ? spec.affinityGroup : spec.target === "ability" ? "AttribCat" : "ClassSkill";
-  return { spec,list: selectionList(spec),check: slotCheck(spec.checkSlot,group,spec.affinity,slots) };
+  const list = selectionList(spec.target === "custom"
+    ? pick(spec, "target", "count", "label", "component", "controlPrefix")
+    : spec.target === "ability" ? pick(spec, "target", "count", "initialPick") : pick(spec, "target", "count"));
+  return { spec,list,check: slotCheck(spec.checkSlot,group,spec.affinity,slots) };
 }
 
 function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: ReturnType<typeof itemProcedures>): CatalogRecord {
@@ -50,8 +78,9 @@ function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: Retur
   const kind = spec.bonus ?? (spec.target === "ability" ? "enhancement" : "competence");
   const apply: Apply = spec.apply ?? ((target,n) => [p.bonus(kind,target,n)]);
   const { index: value,name,shortName } = p.state;
+  const identity = pick(spec, ...identityKeys);
   return customMagicItem({
-    identity: spec,editor,...(spec.appearance && { appearance: spec.appearance }),
+    identity,editor,...(spec.appearance && { appearance: spec.appearance }),
     programs: [
       p.on("display",[
         shared.name.invoke(),...(spec.nameEffects?.(fields) ?? (spec.target === "ability" ? groupedNames(fields,spec.naming) : listNames(fields))),
@@ -78,6 +107,11 @@ export function bonusItems<C extends string = "Wondrous">(spec: {
   name: string; author: string; procedures: ItemProcedures; warning?: (positions: string,plural: boolean) => string;
   slots: readonly Slot[]; items: readonly CustomItem<C>[];
 }) {
+  checkOptions(spec, ["name", "author", "procedures", "warning", "slots", "items"], "Bonus items");
+  checkOptions(spec.procedures, ["warning", "name", "weight"], "Item procedures");
+  for (const slot of spec.slots) {
+    checkOptions(slot, ["slot", "noun", "weight"], "Item slot");
+  }
   if (!spec.items.length) throw Error("Empty catalog");
   if (!spec.slots.length || new Set(spec.slots.map(s => s.slot)).size !== spec.slots.length)
     throw Error("Expected distinct item slots");

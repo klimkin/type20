@@ -31,6 +31,7 @@ function equippedEffects(effects: readonly EquippedEffect[]) {
   const early: Effect[] = [], late: Effect[] = [];
   for (const effect of effects) {
     if ("channel" in effect) {
+      checkOptions(effect, ["channel", "extraDice"], "Channel");
       late.push(forEachPick("Ability",[increase(numberField("abValue2",each),effect.extraDice)],
         tagged("Helper",lookup({ positive: "ChannelPos", negative: "ChannelNeg" }, effect.channel, "channel"))));
     } else early.push(effect);

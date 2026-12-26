@@ -28,10 +28,11 @@ export function selectCase({ cases }: Plan, select: (choice: Plan["cases"][numbe
 
 export function visitDraw({ native,n,replacement,poolSize }: Plan, record: (i: Numeric) => Effects) {
   if (!native) return sample({ size: poolSize, count: n, replacement }, record);
-  return sampleNative({ ...native, count: n, replacement }, (pick,index) => [
-    ...(native.observe?.(pick,index) ?? []),
-    ...(native.predicates.length ? [branch(native.predicates.map((test,i) => [test(pick),record(i)]),
-      record(native.predicates.length))] : record(0)),
+  const { observe, predicates, ...query } = native;
+  return sampleNative({ ...query, count: n, replacement }, (pick,index) => [
+    ...(observe?.(pick,index) ?? []),
+    ...(predicates.length ? [branch(predicates.map((test,i) => [test(pick),record(i)]),
+      record(predicates.length))] : record(0)),
   ]);
 }
 

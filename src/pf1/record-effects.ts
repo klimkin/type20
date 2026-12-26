@@ -62,7 +62,7 @@ export function recordEffects(spec: EffectSpec, options: Options) {
 function compileRecord(spec: EffectSpec, options: Options) {
   if ("inputs" in spec && !options.choices) throw Error("Only feats and adjustments support inputs");
   const { id, uses, value, grants = [] } = spec;
-  if (uses) checkOptions(uses, ["count", "per"], "Daily uses");
+  if (uses !== undefined) checkOptions(uses, ["count", "per"], "Daily uses");
   const period = uses && lookup(periods, uses.per, "usage period");
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
   if (constant !== undefined && (!Number.isSafeInteger(constant) || constant < 1))

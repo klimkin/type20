@@ -1,3 +1,4 @@
+import { checkOptions } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
 import { Scope, read, key, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
@@ -9,17 +10,25 @@ export type Program =
   | { kind: "require"; message: string; test: Test }
   | { kind: "prerequisite" | "validate"; message: string; tests: readonly Test[]; index?: number; summary?: string; priority?: number };
 
-export const at = (stage: Schedule,body: Effects,options: Options = {}): Program => ({ kind: "run",stage,body,options });
+export function at(stage: Schedule,body: Effects,options: Options = {}): Program {
+  checkOptions(stage, ["phase", "priority"], "Script stage");
+  checkOptions(options, ["index", "before", "leadingNewline", "explicitIndex"], "Script");
+  return { kind: "run",stage,body,options };
+}
 export const requireThat = (message: string,test: Test): Program => ({ kind: "require",message,test });
 export const prerequisite = (message: string,...tests: Test[]): Program => ({ kind: "prerequisite",message,tests });
-export const validate = (message: string,tests: readonly Test[],options: { index?: number; summary?: string; priority?: number } = {}): Program =>
-  ({ kind: "validate",message,tests,...options });
+export function validate(message: string,tests: readonly Test[],options: { index?: number; summary?: string; priority?: number } = {}): Program {
+  checkOptions(options, ["index", "summary", "priority"], "Validation");
+  return { kind: "validate",message,tests,...options };
+}
 export const required = (field: Selection,message: string,...unless: Test[]) =>
   validate(message,[...unless,present(field.selected)]);
 export function distinct(fields: readonly Selection[],name: (pick: Target) => Text,
-  message: (first: number,second: number) => string,{ sequential,unless }: {
+  message: (first: number,second: number) => string,options: {
     sequential?: boolean; unless?: (first: number,second: number) => readonly Test[];
   } = {}) {
+  checkOptions(options, ["sequential", "unless"], "Distinct choices");
+  const { sequential, unless } = options;
   const rules: Program[] = [];
   fields.forEach((b,j) => fields.slice(0,j).forEach((a,i) => {
     rules.push(validate(message(i,j),[

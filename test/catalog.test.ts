@@ -45,6 +45,11 @@ test("a different skill item controls its slot policy, price, limits and linked 
       pricing: { base: 75, extra: 1.2, offSlot: 0.3 }, caster: { multiplier: 1, extra: 3 },
     }],
   } as const;
+  const item = spec.items[0];
+  const mispriced = { ...item, pricing: { ...item.pricing, forumla: () => 0 } };
+  expect(() => bonusItems({ ...spec, items: [mispriced] })).toThrow("forumla");
+  const wrongCaster = { ...item, caster: { ...item.caster, divisior: 5 } };
+  expect(() => bonusItems({ ...spec, items: [wrongCaster] })).toThrow("divisior");
   const file = bonusItems(spec);
   const cheaper = bonusItems({ ...spec, items: [{ ...spec.items[0], max: 5 }] });
   expect(incompatibilities({ shoes: saveLayout(file) }, { shoes: saveLayout(cheaper) }).join())

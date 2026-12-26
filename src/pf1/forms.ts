@@ -103,6 +103,7 @@ export function creatureForm(form: CreatureForm): Profile {
     }
   }
   for (const attack of form.attacks ?? []) {
+    checkOptions(attack, ["kind", "damage", "count"], ruleLabel(form.id, form.name) + " attack");
     if (attack.kind === "trample" && form.polymorph) {
       if (attack.count !== undefined) attackCount(attack.count);
       grants.push(spellTrample(form.id + "T", attack.damage));

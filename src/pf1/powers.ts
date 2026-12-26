@@ -20,6 +20,7 @@ export function inheritedTemplate(spec: Identity<"template"> & {
   page: number; summoning: string; challenge: { fromHD: number; increase: number };
   grants: NonNullable<CatalogRecord["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
 }): CatalogRecord {
+  checkOptions(spec.challenge, ["fromHD", "increase"], ruleLabel(spec.id, spec.name) + " challenge");
   return {
     ...recordHeader("Template", spec, [
       "page", "summoning", "challenge", "grants", "defenses", "familiar", "societyLegal",
@@ -54,6 +55,7 @@ export function stance(spec: Identity<"classAbility"> & {
   if (spec.class?.recordType !== "class") throw Error(label + " — Expected a class reference");
   if (!spec.category?.id || !spec.category.requiresState || !spec.category.exclusiveGroup)
     throw Error(label + " — Expected a stance category such as ragePower");
+  checkOptions(spec.category, ["id", "name", "requiresState", "exclusiveGroup"], label + " category");
   if (typeof spec.duration === "number") quantity(spec.duration, "stance duration", spec, 1);
   schedule("abilityValue", reads(spec.duration), label);
   const analysis = new Analysis(spec.id, spec.name);

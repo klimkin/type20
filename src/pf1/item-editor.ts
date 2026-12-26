@@ -1,3 +1,4 @@
+import { checkOptions } from "../compiler/identity";
 import {
   absent, distinct, format, labelText, matchAll, multiply, repeat, set, state, textField, without,
   type Control, type Effect, type Filter, type Form, type Row, type Test, type Visibility,
@@ -32,6 +33,9 @@ export function selectionOrdinal(index: number) {
 }
 
 export function selectionList(spec: SelectionSpec) {
+  checkOptions(spec, ["target", "count", "sequential", "controlPrefix", "filter", "initialPick",
+    ...(spec.target === "custom" ? ["component", "label"] : [])], "Purchase selections");
+  if (!["ability", "skill", "custom"].includes(spec.target)) throw Error("Unknown selection target: " + spec.target);
   const count = spec.count ?? 3;
   if (!Number.isSafeInteger(count) || count < 1 || count > 3) throw Error("Expected one to three item picks");
   const ability = spec.target === "ability";
@@ -71,7 +75,10 @@ export function purchaseEditor(spec: PurchaseForm, list: SelectionList, options:
   extra?: { list: SelectionList; disabled: Test; locked: readonly Test[] };
   warning?: Effect;
 } = {}): Form {
+  checkOptions(spec, ["id", "title", "template", "panel", "defaultSlot", "excludedSlots", "width"], "Purchase form");
+  checkOptions(options, ["choices", "extra", "warning"], "Purchase editor");
   const { choices,extra,warning } = options;
+  if (extra !== undefined) checkOptions(extra, ["list", "disabled", "locked"], "Extra selections");
   const { ability,controls: targets,fields } = list;
   const location: Control = {
     id: "chSlot",kind: "picker",bind: purchaseSlot,component: "ItemSlot",initial: slotId(spec.defaultSlot),

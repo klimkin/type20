@@ -1,3 +1,4 @@
+import { checkOptions } from "../compiler/identity";
 import { lookup } from "./validation";
 import { select, type Effect, type Guard } from "../dsl";
 
@@ -55,6 +56,7 @@ type Outcomes = Readonly<{
 }>;
 
 export function byAlignment(outcomes: Outcomes) {
+  checkOptions(outcomes, ["neutralOpposition", "opposite", "identical", "otherwise"], "Alignment outcomes");
   const { cases, prompt } = alignmentCases(outcomes.neutralOpposition ?? []);
   return (alignment: Alignment) => {
     lookup(axes, alignment, "alignment");

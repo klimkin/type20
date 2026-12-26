@@ -29,6 +29,13 @@ bonus waits until Hero Lab knows the resulting modifier.
 to combine them. Ordinary TypeScript arithmetic and `if` operate on values
 already known while building the rule.
 
+A single-file build skips TypeScript checking. Type20 also checks option
+names at runtime, including race filters and tracker policies. Use
+`chooseRace({ types: ["animal"] })` and
+`effectPools("Ward", { policy: { cost: 2 } })`. A typo such as `costs`
+stops the build before it replaces the previous output.
+Run `bun run check` for the full type check and lint.
+
 **At play time**, Hero Lab evaluates those expressions using the hero's
 current scores, equipment, selections and switches. A Charisma modifier
 can change each time the character sheet updates.

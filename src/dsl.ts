@@ -56,8 +56,10 @@ function checkDraw(options: { replacement: boolean }) {
 
 export function drawNative(options: Omit<NativeDistribution,"predicates"> & { count: number; replacement: boolean }) {
   checkDraw(options);
+  checkOptions(options, ["source", "from", "filter", "observe", "count", "replacement"], "Native draw");
   return {
     classify(branches: readonly { when: NativeDistribution["predicates"][number]; row: Row }[],otherwise: Row): Batch {
+      for (const branch of branches) checkOptions(branch, ["when", "row"], "Native draw branch");
       const { count,replacement,...query } = options;
       return {
         mode: "sample",count,replacement,pool: [...branches.map(b => b.row),otherwise],

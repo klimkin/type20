@@ -47,7 +47,7 @@ export type BonusEditor = {
 export function bonusEditor(spec: BonusEditor,list: SelectionList,warning: p.Effect) {
   const ranks = spec.target === "ability" && spec.ranks ? rankFields(spec.ranks) : undefined;
   const form = purchaseEditor(spec.form,list,{
-    warning,...(spec.target === "ability" && { choices: spec.choices }),...(ranks && { extra: ranks }),
+    warning,...(spec.target === "ability" && { choices: spec.choices }),...(ranks && { extra: { list: ranks.list, disabled: ranks.disabled, locked: ranks.locked } }),
   });
   return {
     ranks,editor: spec.layout ? spec.layout(form) : form,

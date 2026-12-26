@@ -1,4 +1,4 @@
-import { ruleLabel } from "./identity";
+import { checkOptions, ruleLabel } from "./identity";
 import { compileForm, type Form } from "./form";
 import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
@@ -65,6 +65,7 @@ function bootstrap(grant: Grant): Bootstrap {
 
 function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing {
   const { id, name, description, summary, replaces, sources } = r.identity;
+  for (const source of sources ?? []) checkOptions(source, ["source", "name", "parent"], ruleLabel(id, name) + " source");
   if (!name.trim()) throw Error("Missing record name");
   if (Object.hasOwn(r.identity, "replaces") && replaces == null)
     throw Error(ruleLabel(id, name) + " — Missing replacement target. Check the reference or omit replaces to create a new record.");

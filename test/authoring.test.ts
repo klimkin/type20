@@ -157,3 +157,40 @@ test("empty notes and zero-round stances fail during authoring", () => {
     bonus: pf.against("melee", pf.add(pf.dodgeBonus, pf.scaling({ base: 1, everyLevels: 6 }))),
   })).toThrow("stance duration");
 });
+
+test("misspelled menu and draw options cannot silently widen the choices", () => {
+  const filter = { sizes: ["small"], type: ["animal"] } as const;
+  expect(() => pf.chooseRace(filter)).toThrow(/Unknown option: type/);
+  const draw = { types: ["animal"], count: 1, replacement: false, size: ["small"] } as const;
+  expect(() => pf.drawRaces(draw)).toThrow(/Unknown option: size/);
+  const query = { groups: { RaceSize: ["Small11"] }, excludes: [] };
+  expect(() => pf.chooseDefinition(pf.components.races, query)).toThrow("excludes");
+  const modifier = { minimum: 1, min: 3 };
+  expect(() => pf.abilityModifier("CON", modifier)).toThrow("Unknown option: min");
+  const range = { min: 1, maximum: 2 };
+  expect(() => pf.counter(range)).toThrow("maximum");
+
+  const race = pf.chooseRace({ types: ["animal"], sizes: ["small"] });
+  const xml = compile(pf.adjustment({ ...base, inputs: [race.input], effects: [pf.title(race.name)] }));
+  expect(xml).toContain("HasType." + pf.creatureTypes.animal.id);
+  expect(xml).toContain("RaceSize.Small11");
+});
+
+test("tracker policies are checked through both layout entry points", () => {
+  const row = { target: pf.checks.will, effect: pf.luck(1).consumable() };
+  const spell = { id: base.id, source: { name: base.name }, endWhen: "manual", onAdd: [row, row] } as const;
+  const policy = { spendOn: "activate", costs: 2 } as const;
+  const tracking = { policy };
+  for (const layout of [pf.effectPools("Trial", tracking), { kind: "pools", prefix: "Trial", tracking }] as const)
+    expect(() => compile(pf.spellAdjustment({ ...spell, layout }))).toThrow("costs");
+  const storage = { version: "T1", capcity: 8 };
+  expect(() => compile(pf.spellAdjustment({ ...spell, layout: pf.effectPools("Trial", { storage }) }))).toThrow("capcity");
+  const layout = pf.effectPools("Trial", { policy: { cost: 2, spendOn: "activate" } });
+  expect(compile(pf.spellAdjustment({ ...spell, layout }))).toContain("Check to spend 2 uses.");
+});
+
+test("misspelled attack counts cannot fall back to one attack", () => {
+  const attack = { kind: "bite", damage: "1d6", counts: 2 } as const;
+  expect(() => pf.innate.attack(attack)).toThrow("counts");
+  expect(() => pf.creatureForm({ ...form, attacks: [attack] })).toThrow("counts");
+});

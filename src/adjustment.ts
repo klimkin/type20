@@ -37,6 +37,8 @@ export type DefinitionChoice<K extends string = string> =
 export function chooseDefinition<K extends string>(source: Component<K>, filter?: DefinitionFilter): DefinitionChoice<K>;
 export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
 export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {
+  checkOptions(filter, ["groups", "exclude"], "Definition filter");
+  for (const entry of filter.exclude ?? []) checkOptions(entry, ["group", "tag"], "Definition exclusion");
   const { component, type } = typeof source === "string" ? { component: source, type: source } : source;
   if (!type) throw Error("Expected a query component");
   return { kind: "definitionChoice", component, recordType: type, ...filter };
@@ -98,7 +100,9 @@ export const appendDescription = (label: Label, target?: PickRef | Stat): Action
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
   return { kind: "choice", from };
 }
-export function counter({ min = -99, max = 99, initial = Math.min(max, Math.max(min, 0)) } = {}): Counter {
+export function counter(options: { min?: number; max?: number; initial?: number } = {}): Counter {
+  checkOptions(options, ["min", "max", "initial"], "Counter");
+  const { min = -99, max = 99, initial = Math.min(max, Math.max(min, 0)) } = options;
   return { kind: "counter", min, max, initial };
 }
 export function counterForm(prefix: string, label: string, input: Counter) {
@@ -330,6 +334,16 @@ export function adjustment(input: Spec) {
     "id", "name", "help", "initiallyEnabled", "setup", "programs", "editor", "placement",
     "category", "minion", "polyForm", "gizmo", "requirements", "inputs", "effects", "grants", "profiles", "exclusive",
   ] satisfies (keyof Spec)[], ruleLabel(spec.id, name));
+  if (spec.minion !== undefined) {
+    checkOptions(spec.minion, ["id", "race"], "Attached actor");
+    if (typeof spec.minion.race === "object") checkOptions(spec.minion.race, ["input", "directSpeeds"], "Actor race choices");
+  }
+  if (spec.polyForm !== undefined) {
+    checkOptions(spec.polyForm, ["source", "gizmo", "procedures", "duration"], "Polymorph");
+    checkOptions(spec.polyForm.procedures, ["abilities", "modifiers", "eligibility"], "Polymorph procedures");
+  }
+  for (const owner of [spec.gizmo, spec.polyForm?.gizmo])
+    if (owner !== undefined) checkOptions(owner, ["entity", "contents"], "Gizmo");
   for (const profile of spec.profiles ?? [])
     checkOptions(profile, ["id", "name", "help", "effects", "grants"], ruleLabel(profile.id, profile.name));
   return { ...spec, effects, grants, kind: "adjustment" as const, source: { name } };

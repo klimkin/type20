@@ -1,3 +1,4 @@
+import { checkOptions } from "../compiler/identity";
 import { abilities, creatureTypes } from "./references";
 import {
   above, chooseDefinition, record, definitionIs, definitionValue, forEach, forEachBootstrap, hasBootstrap,
@@ -58,7 +59,11 @@ const sizes: Record<Size, string> = {
 };
 type RaceFilter = { types?: readonly RaceKind[]; sizes?: readonly Size[] };
 
+const raceFilterKeys = ["types", "sizes"] as const;
 function raceQuery(filter: RaceFilter) {
+  for (const key of raceFilterKeys) {
+    if (filter[key] !== undefined && !Array.isArray(filter[key])) throw Error("Expected an array of race " + key);
+  }
   return chooseDefinition(components.races, {
     groups: {
       ...(filter.types && { HasType: filter.types.map(type => lookup(types, type, "race type")) }),
@@ -69,6 +74,7 @@ function raceQuery(filter: RaceFilter) {
 }
 
 export function chooseRace(filter: RaceFilter = {}) {
+  checkOptions(filter, raceFilterKeys, "Race filter");
   const input = raceQuery(filter);
   return { input, ...readRace(input) };
 }
@@ -76,11 +82,13 @@ export function chooseRace(filter: RaceFilter = {}) {
 export function drawRaces<K extends RaceKind>(options: {
   types: readonly K[]; sizes?: readonly Size[]; count: number; replacement: boolean; trace?: string;
 }) {
+  checkOptions(options, [...raceFilterKeys, "count", "replacement", "trace"], "Race draw");
+  const query = raceQuery(options);
   const { types: kinds,count,replacement,trace } = options;
-  if (!kinds.length || new Set(kinds).size !== kinds.length) throw Error("Expected distinct race types");
+  if (!kinds?.length || new Set(kinds).size !== kinds.length) throw Error("Expected distinct race types");
   const draw = drawNative({
     source: components.races,from: "definitions",count,replacement,
-    filter: matchAll(...definitionCriteria(raceQuery(options))),
+    filter: matchAll(...definitionCriteria(query)),
     ...(trace && { observe: (race: Target,index: Numeric) =>
       [debug(format(trace+" ",index," ",recordId(race)," ",textField("name",race)))] }),
   });
