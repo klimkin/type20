@@ -1,7 +1,10 @@
 import { referenceId, recordHeader, type Identity, lookup } from "./validation";
 import type { Amount } from "../adjustment";
-import { stopIf } from "../compiler/effects";
-import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "./expressions";
+import { call, set, stopIf } from "../compiler/effects";
+import { at } from "../compiler/program";
+import {
+  absent, fieldTest, focus, hasFocus, linked, lt, numberField, present, root, self, sum, tagNumber, tagValue, type Target,
+} from "./expressions";
 import { tag, type RecordRef, type CatalogRecord } from "../compiler/records";
 import { recordEffects, type RecordOptions } from "./record-effects";
 import { disabled } from "./traits";
@@ -51,14 +54,30 @@ type ClassAbility =
 
 // Hero Lab sets ShowSpec after it counts levels, so earlier phases compare the level themselves.
 const beforeLevels = new Set(["First", "PreLevel"]);
+const effectiveLevel = (source: Target) =>
+  sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
+
 export function classAbility({ optionFor, ...spec }: ClassAbility): CatalogRecord {
   if (optionFor && !optionFor.length) throw Error("Expected a class menu: " + spec.name);
   const source = linked(root, optionFor ? "table" : "varies");
-  const sourceLevel = sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
+  const sourceLevel = effectiveLevel(source);
   const reached = (phase: string) => stopIf(beforeLevels.has(phase)
     ? lt(sourceLevel, tagNumber(self, "ClSpecWhen")) : absent(tagValue(self, "Helper", "ShowSpec")));
-  return specialAbility(optionFor ? "CustomSpec" : "ClSpecial", spec,
+  const result = specialAbility(optionFor ? "CustomSpec" : "ClSpecial", spec,
     { sourceLevel, grantSource: optionFor ? "record" : "progression",
       guards: phase => [disabled, ...(optionFor ? [] : [reached(phase)])] },
     (optionFor ?? []).map(menu => tag("SpecSource", referenceId(menu, "class", "archetype"))));
+  if (optionFor || !result.grants?.length) return result;
+
+  // Archetypes mark replaced entries during First. Languages initialize
+  // at PreLevel/10000, before ShowSpec. Check each entry's own class.
+  const flag = "abValue5";
+  const condition = { stage: { phase: "PreLevel", priority: 9999 }, test: fieldTest(flag, present) };
+  const eligible = at({ phase: "PreLevel", priority: 9998 }, [
+    set(numberField(flag), 0), disabled,
+    call("foctoclass"), stopIf(absent(hasFocus)),
+    stopIf(lt(effectiveLevel(focus), tagNumber(self, "ClSpecWhen"))),
+    set(numberField(flag), 1),
+  ]);
+  return { ...result, programs: [eligible, ...result.programs ?? []], grants: result.grants.map(g => ({ ...g, condition })) };
 }

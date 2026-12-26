@@ -21,13 +21,13 @@ test("a racial ability declares its type, section and toggle", () => {
 });
 
 test("a class ability waits for its level and scales with the granting class", () => {
-  const xml = generate(classAbility({ id: "cEye", name: "Keen Eye", type: "supernatural", grants: ["fDodge"],
+  const xml = generate(classAbility({ id: "cEye", name: "Keen Eye", type: "supernatural",
     effects: [add(perception, floorDivide(sourceClassLevel, 2))] }));
   expect(xml).toContain('compset="ClSpecial"');
   expect(xml).toContain('phase="PostLevel" priority="12000"');
   expect(xml).toContain("doneif (tagis[Helper.ShowSpec] = 0)");
   expect(xml).toContain(`round((${level}) / 2,0,-1)`);
-  expect(xml).toMatch(/<bootstrap thing="fDodge">\s*<autotag group="thing" tag="skipprereq"/);
+  expect(xml).not.toContain("<bootstrap");
 });
 
 test("situational class bonuses use the granting class level without changing a total", () => {

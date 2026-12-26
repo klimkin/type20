@@ -3,6 +3,8 @@ import { compile } from "type20/herolab";
 import * as pf from "type20/pf1";
 import { parseXml } from "../tools/xml";
 import { references } from "./fixtures/references";
+import { required, type Fields, type Options } from "./simulation/expressions";
+import { chronological, point, schedule, timing } from "./simulation/schedule";
 
 const { innate } = pf;
 const base = { id: "xTrial", name: "Trial" };
@@ -62,7 +64,7 @@ const permanent = [...withWeapons, "gear", "coat", "belt", "otherGear", "spells"
 const allowed = {
   ability: [...creatureTraits, "weapons", "naturalWeapons"], amount: powers, rated: powers, summon: powers, onHit: powers, poison: powers,
   skill: powers, advancement: [...creatureTraits, "animalTrick"], atWill: ["external", "spells"], alternateForm: powers,
-  feat: permanent, racialAbility: permanent, classAbility: withWeapons, classOption: permanent,
+  feat: permanent, racialAbility: permanent, classAbility: ["language"], classOption: permanent,
   gear: worn, wondrousItem: worn, customMagicItem: worn, weaponProperty: worn, armorProperty: worn,
 } as const satisfies { [H in Helper]: readonly Accepts<H>[] };
 
@@ -186,12 +188,47 @@ test("direct grants attach to the correct owner and keep ordinary spells distinc
   }
 });
 
-test("a fixed class ability cannot grant gear or spells for future levels", () => {
-  for (const target of [pf.equipment.furs, pf.grant(pf.spells.command)]) {
-    // @ts-expect-error Only a chosen class option can directly grant these records.
-    expect(() => pf.classAbility({ ...base, grants: [target] }))
-      .toThrow(/Trial .*fixed class ability.*levels the character has not reached/);
+test("a fixed ability refuses early grants and untyped IDs even alongside a valid language", () => {
+  for (const target of [pf.equipment.furs, pf.grant(pf.spells.command), "lAuran", pf.grant("fDodge")]) {
+    // @ts-expect-error An untyped or early grant cannot be scheduled safely.
+    expect(() => pf.classAbility({ ...base, grants: [pf.languages.auran, target] }))
+      .toThrow(/Trial .*fixed class ability.*language reference.*archetype/);
   }
+});
+
+test("a language is granted by each earned, enabled entry of the granting class", () => {
+  const thing = build(pf.classAbility({ ...base, grants: [pf.grant(pf.languages.auran)] })).one("thing");
+  const condition = thing.one("bootstrap", { thing: "lAuran" }).one("containerreq");
+  const check = timing(condition);
+  const flag = required(/^fieldval:(\w+) <> 0$/.exec(condition.text)?.[1], "conditional field check");
+  // Classic marked Phantom Thief's replacement by First/20000. Auran
+  // must be live before PreLevel/10000. Run the generated scripts in order.
+  const replaced = point("First", 20000);
+  expect(chronological(check, point("PreLevel", 10000))).toBeLessThan(0);
+  const scripts = schedule([thing]);
+  const entries = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19].map(level => ({
+    tag: "ClSpecWhen." + level, fields: { xExtraLev: 0, xEffectLev: 0 } as Fields,
+  }));
+  function count(options: Options, disabled = false) {
+    return entries.filter(({ tag, fields }) => {
+      for (const step of scripts) {
+        if (chronological(step, check) >= 0) break;
+        const tags = disabled && chronological(step, replaced) > 0 ? [tag, "Helper.SpcDisable"] : [tag];
+        step.evaluate(fields, { ...options, tags });
+      }
+      return Number(fields[flag] ?? 0) !== 0;
+    }).length;
+  }
+  expect(count({ level: 1, classLevel: 1 })).toBe(1);
+  expect(count({ level: 4, classLevel: 3 })).toBe(2);
+  expect(count({ level: 3, classLevel: 2 })).toBe(1);
+  expect(count({ level: 3, classLevel: 2 }, true)).toBe(0);
+  expect(count({ level: 19, classLevel: 19 })).toBe(10);
+  expect(count({ level: 19 })).toBe(0);
+  entries[1]!.fields.xExtraLev = 1;
+  expect(count({ level: 2, classLevel: 2 })).toBe(2);
+  entries[1]!.fields.xEffectLev = -1;
+  expect(count({ level: 2, classLevel: 2 })).toBe(1);
 });
 
 test("a poison keeps its attack, amount and duration when wrapped", () => {

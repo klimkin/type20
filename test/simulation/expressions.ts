@@ -138,6 +138,15 @@ function reference(token: string): Expression {
     return score[1] === "attrbonus1" ? Math.max(1, value) : value;
   };
   if (token === "root.linkage[varies].field[cTotalLev].value") return f => required(f.classLevel, token);
+  if (token === "state.isfocus") return f => Number(f.focus !== undefined);
+  if (token === "focus.field[cTotalLev].value") return f => {
+    if (f.focus !== "$class") throw Error("Missing class focus");
+    return required(f.classLevel, token);
+  };
+  if (token === "tagvalue[ClSpecWhen.?]") return f => {
+    const threshold = f.tags.find(t => t.startsWith("ClSpecWhen."));
+    return threshold ? Number(threshold.split(".")[1]) : 0;
+  };
   if (token === "#totallevelcount[]") return f => required(f.level, token);
   if (token === "#BAB[]") return f => required(f.bab, token);
   const ranks = /^#skillranks\[(\w+)\]$/.exec(token);
@@ -216,7 +225,7 @@ function call(name: string, args: Expression[]): Expression {
 }
 
 export function expression(source: string): Expression {
-  const tokens = source.match(/"[^"]*"|[\w#@.]+(?:\[[\w.]*\][\w.]*)*|<>|<=|>=|\S/g) ?? [];
+  const tokens = source.match(/"[^"]*"|[\w#@.]+(?:\[[\w.?]*\][\w.]*)*|<>|<=|>=|\S/g) ?? [];
   let i = 0;
   function close() {
     if (tokens[i++] !== ")") throw Error("Expected ')' in " + source);

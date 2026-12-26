@@ -495,16 +495,20 @@ remain visible when the player switches the effect off.
 
 `sourceClassLevel` is the effective level in the class that gave the ability. The
 compiler checks that the ability is enabled and that the hero has reached its level.
-Hero Lab attaches `grants` before the level check and skips prerequisites.
+Hero Lab skips prerequisites on granted records.
 A racial ability or a selected class option can grant gear and spells directly.
 For example, a rogue talent can use `optionFor: [classes.rogue]` and
 `grants: [equipment.furs, spells.scare]`.
 
-A fixed class ability has no `optionFor`. Hero Lab creates its future
-progression entries at the first class level. Type20 refuses typed gear and
-spell grants here because [each entry can add a copy](property-testing.md#gear-spells-and-creature-weapons).
-Other grants also attach before the level check. Avoid grants on a repeated
-ability unless each entry should grant its benefit immediately.
+A fixed class ability has no `optionFor`. It accepts only typed languages,
+such as `grants: [languages.auran]` or `grants: [grant(languages.auran)]`.
+Each enabled entry grants the language when the granting class reaches
+that entry's level. If the class earns the same ability twice, Hero Lab
+lists the language twice. For a single grant, use a one-time ability.
+
+Other [tested grants](property-testing.md#fixed-class-abilities) initialize
+before Hero Lab reports that an archetype removed the ability. Type20 also
+rejects bare IDs and `grant("id")` here because their kind is unknown.
 
 ## Change forms
 

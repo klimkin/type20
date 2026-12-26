@@ -170,7 +170,8 @@ For an off-hand occupancy check, use `slot: "offHand"` with
 
 Type20 checks typed references both in TypeScript and during a direct
 build. Wrapping a record with `grant(...)` keeps its kind. A plain ID
-or `grant("id")` carries no kind, so the author must check it in Hero Lab.
+or `grant("id")` carries no kind. Fixed class abilities reject both forms.
+Elsewhere the author must check untyped IDs in Hero Lab.
 
 | Where the grant appears | Accepted record kinds |
 | --- | --- |
@@ -179,7 +180,8 @@ or `grant("id")` carries no kind, so the author must check it in Hero Lab.
 | `innate.advancement` | Ability, class ability, feat, language, subtype or animal trick |
 | `innate.atWill` | Spell |
 | Feat, racial ability or selected class option (`optionFor`) | Ability, class ability, feat, language, tracker, weapon, gear or spell |
-| Fixed class ability, [adjustment, profile or creature form](adjustments.md) | Ability, class ability, feat, language, tracker or weapon |
+| Fixed class ability | Typed language reference only |
+| [Adjustment, profile or creature form](adjustments.md) | Ability, class ability, feat, language, tracker or weapon |
 | Gear, wondrous items, custom magic items and item properties | Ability, class ability, feat, language or tracker |
 
 Use `innate.poison(abilities.strengthPoison, "sting", 2, 4)` to attach

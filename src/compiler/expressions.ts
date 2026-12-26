@@ -173,6 +173,7 @@ export const hero = target(() => "hero");
 export const master = target(() => "master");
 export const anchor = target(() => "anchor");
 export const focus = target(() => "focus");
+export const hasFocus = expr<number>(() => "state.isfocus");
 export const eachThing = target(() => "eachthing");
 export const each = target(() => "eachpick");
 export const linked = (p: Target,id: string) => target(s => `${prefix(p,s)}linkage[${key(id)}]`);

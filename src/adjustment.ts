@@ -255,7 +255,10 @@ export type Grant =
   | (Ability & { readonly kind: "activation"; readonly amount?: Counter; readonly instances?: readonly Instance[] })
   | (Resource & { readonly kind: "resource" });
 
-export function grant<T extends RecordRef>(target: T): Feature<Exclude<T, string>["recordType"]>;
+// Keep a known kind required so an external ID cannot pass as a typed grant.
+type Granted<T> = T extends { recordType: infer K extends string }
+  ? Feature<K> & { readonly recordType: K } : Feature<never>;
+export function grant<T extends RecordRef>(target: T): Granted<T>;
 export function grant(target: RecordRef): Feature {
   if (typeof target === "string") return { kind: "grant", id: target };
   if (target?.kind !== "definition" && target?.kind !== "reference") throw Error("Expected a record to grant");

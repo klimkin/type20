@@ -202,6 +202,11 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
             if (result === "break") break;
           }
         });
+      } else if (line === "call foctoclass") {
+        steps.push(f => {
+          if (f.classLevel === undefined) delete f.focus;
+          else f.focus = "$class";
+        });
       } else if (line.startsWith("call ")) {
         steps.push(procedure(required(procedures.get(line.slice(5)), line)));
       } else steps.push(statement(line));

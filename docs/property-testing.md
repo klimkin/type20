@@ -154,10 +154,24 @@ Attaching the class abilities directly to the race produced missing
 class-field errors. The repeat trial used two rogue levels and selected
 the talent from the class menu.
 
-A temporary replacement for Sneak Attack on a level-2 rogue added **ten**
-items and ten copies of Command, one for every odd level through 19.
-Checking the parent class level before the earliest gear and spell scripts
-(`First/495` and `First/2500`) gave a level-1 rogue zero copies. Waiting
-until `PreLevel/10001` failed Hero Lab compilation. The
-[grant tests](../test/grants.test.ts) distinguish selected class options
-from fixed progression entries.
+### Fixed class abilities
+
+A temporary replacement for Sneak Attack granted a feat, a racial power,
+a rogue talent, a dagger, furs, Command, Auran and a daily tracker. Without
+conditions Hero Lab granted all ten entries, one per odd level through 19.
+Three independent +1 skill bonuses each became +10 at rogue level 1.
+
+Both the granting class lookup (`foctoclass`) and counting `Classes.Rogue`
+tags worked against each entry's `ClSpecWhen` threshold. Rogue 2/Fighter 1
+received one set and Rogue 3 received two. Both early checks still granted
+benefits when Phantom Thief replaced Sneak Attack.
+
+In the debug log, `Helper.SpcDisable` was absent at `First/9999` and present
+at `First/20000`. Hero Lab rejected a condition at `First/20001` for seven
+of the eight records. Only Auran could wait, until `PreLevel/10000`.
+
+Type20 looks up the granting class at `PreLevel/9998` and checks the
+entry's eligibility at `PreLevel/9999`. The saved Phantom Thief had no
+Auran on reload. Removing the archetype restored one entry. Adding and
+removing the third rogue level changed the count to two and back to one.
+The [grant tests](../test/grants.test.ts) replay these cases.

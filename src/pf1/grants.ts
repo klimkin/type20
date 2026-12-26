@@ -15,15 +15,22 @@ const kinds = {
   innate: [...creatureTraits, "weapon"],
   advancement: [...creatureTraits, "animalTrick"],
   adjustment: withWeapons,
-  progression: withWeapons,
+  progression: ["language"],
   record: [...withWeapons, "gear", "spell"],
   equipment,
 } as const;
 type Destination = keyof typeof kinds;
 export type GrantKind<D extends Destination> = (typeof kinds)[D][number];
-export type GrantTarget<D extends Destination> = Link<GrantKind<D>>;
+export type GrantTarget<D extends Destination> = D extends "progression"
+  ? Link<GrantKind<D>> & { readonly recordType: GrantKind<D> } : Link<GrantKind<D>>;
 
 function checkedGrant(destination: Destination, target: Link) {
+  // Raw IDs (including grant("id")) give us no initialization deadline.
+  if (destination === "progression" && target &&
+      (typeof target === "string" || !kinds.progression.some(kind => kind === target.recordType))) {
+    throw Error("A fixed class ability can grant only a typed language reference. " +
+      "Other grants can take effect before Hero Lab knows an archetype has disabled the ability.");
+  }
   if (!target || typeof target === "string") return requireKind(target, ...kinds[destination]);
   if (!["grant", "definition", "reference"].includes(target.kind))
     throw Error("Expected an existing record to grant");
@@ -34,12 +41,6 @@ function checkedGrant(destination: Destination, target: Link) {
       requireKind(target.id, ...kinds[destination]);
       return target;
     }
-  }
-  // Classic creates future progression entries before it knows class level.
-  if (destination === "progression" && (target.recordType === "gear" || target.recordType === "spell")) {
-    const what = target.recordType === "gear" ? "gear" : "a spell";
-    throw Error("Cannot grant " + what + " from a fixed class ability. " +
-      "Hero Lab can grant copies for levels the character has not reached.");
   }
   // Weapon initialization can run at First/495, before either condition.
   if (target.recordType === "weapon" && (destination === "equipment" || destination === "advancement")) {
