@@ -57,11 +57,14 @@ export function activation({ size,state,policy,tracking,source: { name } }: Pool
   const hide = [removeTag(self,"User","Activation"),removeTag(self,"Helper","ShowSpec")];
   const award = state.read(grants,slot);
   const { cost,prepaid,exclusive,canActivate } = policy;
+  const activated = local("activated");
+  const onActivate = tracking?.onActivate?.(slot) ?? [];
   const charge = [...spend(spent,remain,cost),state.put(uses,slot,spent),...(tracking?.onSpend?.(slot) ?? [])];
   const unavailable = cost === 1 ? le(remain,0) : lt(remain,cost);
   const clear = [set(active,0),...hide];
   const toggle = [
     ...[flags,uses,flag,spent,remain,saved,slot].map(declare),
+    ...(onActivate.length ? [declare(activated)] : []),
     set(slot,index),set(saved,backing),
     when(eq(length(grants),size),[
       set(flags,state.readFlags(saved)),set(uses,state.readUses(saved)),
@@ -76,12 +79,13 @@ export function activation({ size,state,policy,tracking,source: { name } }: Pool
       reset: { requested: eq(numberField("pMode",root),2),effects: [set(active,0)] },
       ...(!prepaid && { available: { exhausted: unavailable,effects: clear } }),
       resume: { pending: same(flag,"P"),effects: [set(flag,"A")] },
-      activate: [set(flag,"A"),...(prepaid ? charge : []),...(tracking?.onActivate?.(slot) ?? [])],
+      activate: [set(flag,"A"),...(prepaid ? charge : []),...(onActivate.length ? [set(activated,1)] : [])],
       deactivate: [set(flag,"R"),...(prepaid ? [] : charge)],
     }),
     replaceCell(flags,size,slot,flag),set(saved,state.update(saved,flags,uses)),
     when(present(compareText(saved,backing)),[set(backing,saved)]),
     set(active,0),cases([[same(flag,"A"),[set(active,1)]],[cost === 1 ? absent(remain) : unavailable,hide]]),
+    ...(onActivate.length ? [when(present(activated),onActivate)] : []),
   ];
   const title = [
     ...[granted,spent,remain,slot].map(declare),set(slot,index),stopIf(ne(length(grants),size)),
