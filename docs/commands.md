@@ -89,8 +89,11 @@ disable behavior also requires review. An active use paid on release, for
 example, can become free when an upgrade starts charging on activation.
 
 The checker compares how a record uses its menu slots when either version
-has two menus with identical candidates. A single menu or two distinct
-menus can change their effects without invalidating the saved choices.
+has two menus with identical candidates. It includes the conditions and
+loops around each use, so a conditional bonus and an unconditional one
+keep their respective selections even at the same amount. A single menu
+or two distinct menus can change their effects without invalidating the
+saved choices.
 Review swaps of identical menus manually if both bonus amounts also
 change. Check limits in handwritten purchase scripts separately.
 

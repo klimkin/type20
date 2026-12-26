@@ -13,12 +13,26 @@ export type Snapshot = Record<string, Layout>;
 
 type Role = [operation: string, slots: string, amount: string];
 
+// Use the compiler's indentation to keep enclosing tests and loops
+// without making sibling order part of a saved input's identity.
+function* scopedLines(script: string) {
+  const parents: { indent: number; statement: string }[] = [];
+  for (const line of script.split("\n")) {
+    const statement = line.trimStart();
+    if (!statement) continue;
+    const indent = line.length - statement.length;
+    while (parents.length && parents.at(-1)!.indent >= indent) parents.pop();
+    parents.push({ indent, statement });
+    yield parents.map(p => p.statement).join(" / ");
+  }
+}
+
 function menuRoles(thing: Element, records: Map<string, Element>) {
   const children = thing.all("bootstrap").map(b => records.get(b.attr("thing")));
   const roles: Role[] = [];
   for (const owner of new Set([thing, ...children])) {
     if (!owner) continue;
-    for (const script of owner.all("eval")) for (const line of script.text.split("\n")) {
+    for (const script of owner.all("eval")) for (const line of scopedLines(script.text)) {
       const slots: string[] = [];
       const operation = line.trim().replace(/(root\.)?field\[(pChosen2?|usrChosen[12])\]\.chosen\b/g,
         (match, root, field) => {

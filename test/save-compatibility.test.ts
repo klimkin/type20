@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  ability, activation, add, adjustment, bonusOf, catalog, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck, morale,
+  ability, activation, add, adjustment, above, bonusOf, catalog, characterLevel, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck, morale, when,
   savedCounters, skillBonus, spellAdjustment, where, type Action, type Choice, type Control,
 } from "type20/pf1";
 import { select } from "type20/core";
@@ -42,6 +42,20 @@ test("two identical skill menus preserve which one supplies the value", () => {
   const second = saveLayout(adjustment({ ...root, inputs: [b, a], effects }));
   expect(changes(first, second)).toContain("menu roles");
   expect(changes(featSlots([a, b], effects), featSlots([b, a], effects))).toContain("menu roles");
+});
+
+test("identical menus distinguish conditional awards of the same amount", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  const first = when(above(characterLevel, 3), add(skillBonus(a), 1));
+  const second = add(skillBonus(b), 1);
+  for (const slots of [adjustmentSlots, featSlots]) {
+    const original = slots([a, b], [first, second]);
+    expect(changes(original, slots([b, a], [first, second]))).toContain("menu roles");
+    expect(changes(original, slots([a, b], [second, first]))).toBe("");
+  }
+  const child = activation({ id: "aScout", name: "Scout", effects: [first, second] });
+  const layout = (...inputs: Choice[]) => saveLayout(adjustment({ ...root, inputs, grants: [child] }));
+  expect(changes(layout(a, b), layout(b, a))).toContain("menu roles");
 });
 
 test("identical menus retain their roles in abilities and activations", () => {
