@@ -386,7 +386,7 @@ const checks = [p.required(purchaseSlot, "Choose a slot"), ...uniqueSelections(s
 choices. Hero Lab can retain hidden choices, so use each field's `selected`
 expression to guard reads. Pass `sequential: false` for independent pickers.
 `bonusItems` ignores hidden choices for names, bonuses, price, caster level
-and validation.
+and validation. Only unlocked rank choices participate in duplicate checks.
 
 `uniqueSelections` checks each pair. The compiler
 numbers selection checks in declaration order, skipping indexes reserved by

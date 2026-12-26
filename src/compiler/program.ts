@@ -17,10 +17,13 @@ export const validate = (message: string,tests: readonly Test[],options: { index
 export const required = (field: Selection,message: string,...unless: Test[]) =>
   validate(message,[...unless,present(field.selected)]);
 export function distinct(fields: readonly Selection[],name: (pick: Target) => Text,
-  message: (first: number,second: number) => string,{ sequential }: { sequential?: boolean } = {}) {
+  message: (first: number,second: number) => string,{ sequential,unless }: {
+    sequential?: boolean; unless?: (first: number,second: number) => readonly Test[];
+  } = {}) {
   const rules: Program[] = [];
   fields.forEach((b,j) => fields.slice(0,j).forEach((a,i) => {
     rules.push(validate(message(i,j),[
+      ...(unless?.(i,j) ?? []),
       ...(sequential ? [] : [absent(a.selected)]),absent(b.selected),
       present(compareText(name(a.chosen),name(b.chosen))),
     ]));

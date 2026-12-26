@@ -60,10 +60,10 @@ export function selectionList(spec: SelectionSpec) {
 
 export type SelectionList = ReturnType<typeof selectionList>;
 
-export function uniqueSelections({ fields,label,ability,sequential }: SelectionList) {
+export function uniqueSelections({ fields,label,ability,sequential }: SelectionList,unless?: (first: number,second: number) => readonly Test[]) {
   return distinct(fields,pick => textField(ability ? "aAbbr" : "name",pick),
     (a,b) => `${selectionOrdinal(b+1)} ${label} should be different from ${selectionOrdinal(a+1)} one`,
-    { sequential });
+    { sequential,...(unless && { unless }) });
 }
 
 export function purchaseEditor(spec: PurchaseForm, list: SelectionList, options: {

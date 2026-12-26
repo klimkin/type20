@@ -30,7 +30,7 @@ function validations(list: SelectionList,required: string,ranks?: RankFields) {
     ...(ranks ? [
       ...ranks.list.fields.map((field,i) =>
         p.required(field,`Choose ${selectionOrdinal(i+1)} skill to add ranks to`,ranks.disabled,ranks.locked[i]!)),
-      ...uniqueSelections(ranks.list),
+      ...uniqueSelections(ranks.list,(_,later) => [ranks.disabled,ranks.locked[later]!]),
     ] : []),
   ];
 }
