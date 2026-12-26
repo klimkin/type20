@@ -14,7 +14,7 @@ const cases = [
   ["multiply", ["ordered", "before", "before", "any"]],
   ["cap", ["any", "never", "never", "any"]],
   ["floor", ["any", "never", "never", "any"]],
-  ["read", ["ordered", "before", "never", "any"]],
+  ["read", ["ordered", "before", "before", "any"]],
 ] as const;
 
 for (const [name, member, group] of [

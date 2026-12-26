@@ -119,6 +119,12 @@ With +1 in the additive field and no other bonuses, this gives +4 to Will.
 Reversing the steps fails because the +2 morale bonus would escape the
 multiplier. A plain +2 added before doubling would give +6.
 
+A calculation can read `bonusOf(checks.will)` before a later bonus to all
+saves or a typed bonus to Will in the same sequence. Reading it afterward
+fails because the additive field excludes those contributions. A condition
+around the sequence counts as an earlier read. A note's displayed value
+always counts as a final read.
+
 ## Conditions
 
 A condition is **stable** if no ordinary effect in the same record can
@@ -130,6 +136,11 @@ A stable condition may be tested again at each required Hero Lab stage.
 If the condition can change within the record, test it once for the
 whole guarded sequence. Reject the sequence if its steps must run at
 different stages.
+
+Two tests for different values of a counter exclude each other only
+when they read the same entry's counter. Children can share an adjustment
+counter. Each activation instance has its own activation amount, even
+when the same counter declaration is reused.
 
 A single guarded effect may change the value it tests.
 

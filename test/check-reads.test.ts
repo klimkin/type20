@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  activation, add, adjustment, armorClassBonus, atLeast, bonusOf, capAt, checks, choose, competence,
+  activation, add, adjustment, armorClassBonus, atLeast, below, bonusOf, capAt, checks, choose, competence,
   damageBonus, deflection, dodgeBonus, floorAt, hero, join, morale, multiply,
   pickOf, skills, resistance, sequenceOf, set, signed, skillBonus, title, totalOf, when, type Action,
 } from "type20/pf1";
@@ -213,4 +213,34 @@ test("a group can reach a field after a read, including in an activation", () =>
   expect(() => compile(adjustment({ ...base, effects: [change],
     grants: [activation({ id: "aBonus", name: "Bonus", effects: [read] })],
   }))).toThrow(/group bonus reaches Stealth later/);
+});
+
+test("an earlier read sees the bonus before a group contribution", () => {
+  const read = add(checks.reflex, bonusOf(checks.will));
+  const change = add(checks.saves, 2);
+  const h = simulatedHero();
+  h.sheet.svWill = 4;
+  adjustments(build(sequenceOf(read, change)))(base.id, { pIsOn: 1 }, { hero: h });
+  expect(h.sheet.svRef).toBe(4);
+  expect(h.sheet.svAll).toBe(2);
+  expect(() => build(sequenceOf(change, read))).toThrow(/group bonus/);
+  expect(() => build(sequenceOf(title(signed(bonusOf(checks.will))), change))).toThrow(/group bonus/);
+});
+
+test("a guard around a sequence reads once, while a new guard in a later step reads again", () => {
+  const testWill = below(bonusOf(checks.will), 3);
+  const next = add(checks.reflex, 1);
+  for (const change of [add(checks.will, morale(2)), add(checks.saves, 2)]) {
+    const run = adjustments(build(when(testWill, sequenceOf(change, next))));
+    for (const value of [2, 3]) {
+      const h = simulatedHero();
+      h.sheet.svWill = value;
+      run(base.id, { pIsOn: 1 }, { hero: h });
+      expect(h.sheet.svRef ?? 0).toBe(value === 2 ? 1 : 0);
+    }
+    expect(() => build(when(testWill, sequenceOf(change, when(testWill, next)))))
+      .toThrow(/additive field|group bonus/);
+    expect(() => build(when(testWill, sequenceOf(change, add(checks.reflex, bonusOf(checks.will))))))
+      .toThrow(/additive field|group bonus/);
+  }
 });

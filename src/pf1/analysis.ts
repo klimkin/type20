@@ -176,11 +176,21 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
       }
     }
   }
+  // A shared guard is tested on entry to the sequence. Later steps
+  // inherit those accesses, but only their own reads observe the write.
+  let fields = reader.inputs.fields;
+  if (firstStep === reader) {
+    if (!note(reader.action)) return;
+    fields = fields.slice(reader.guard.fields.length);
+  } else if (firstStep === writer) {
+    let shared = 0;
+    for (const [index, block] of reader.parents.entries()) {
+      if (block !== writer.parents[index]) break;
+      shared += inputsOf(block).fields.length;
+    }
+    fields = fields.slice(shared);
+  }
   if (modifier) {
-    // A sequence can put the read before the modifier. Note values are
-    // always final, even when their guard runs in an earlier step.
-    if (firstStep === reader && !note(reader.action)) return;
-    const fields = firstStep === reader ? reader.inputs.fields.slice(reader.guard.fields.length) : reader.inputs.fields;
     const field = fields.find(input => overlaps(target, input) || distributesTo(target, input));
     if (field) {
       const advice = (field.group === "skill.Bonus" || (field.group === "save.Bonus" && field.id !== "svAll"))
@@ -189,7 +199,7 @@ function separateBonus(reader: Effect, writer: Effect, firstStep: Effect | undef
         modifier.name + "." + advice;
     }
   } else {
-    const field = reader.inputs.fields.find(input => distributesTo(target, input));
+    const field = fields.find(input => distributesTo(target, input));
     if (field) return "The group bonus reaches " + describeAccess(field) +
       " later. Read the group directly or show the individual total with totalOf.";
   }
