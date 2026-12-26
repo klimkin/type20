@@ -174,3 +174,13 @@ test("native drawers visit installed records, respect ownership, and can include
   expect(xml(...p.sample({ count: 5,size: 180,replacement: false },i => [p.set(p.state.value(),i)])))
     .toContain("for ordinal = 0 to 179");
 });
+
+test("Classic's reserved activated name is unavailable to both locals and procedure parameters", () => {
+  const value = p.local("Activated");
+  const source = xml(p.declare(value),p.set(value,7),p.set(p.state.value(),value));
+  expect(source).not.toMatch(/var activated as/i);
+  const fields = {pIsOn:1,abValue:0};
+  adjustments(source)("pSupplies",fields);
+  expect(fields.abValue).toBe(7);
+  expect(() => xml(p.callable("SetBonus",{activated:"number"}).bind)).toThrow("procedure parameter");
+});

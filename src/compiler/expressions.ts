@@ -12,7 +12,8 @@ export class Scope {
   private customFields = new Map<string,string>();
   private variables = new Map<Local<number | string>, string>();
   private referenced = new Set<Local<number | string>>();
-  private names = new Set<string>();
+  // Classic 8.9h reserves "activated" even in a local declaration.
+  private names = new Set(["activated"]);
   private parameters = new Map<string,string>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
