@@ -11,9 +11,11 @@ import { parseXml, type Element } from "./xml";
 type Layout = Record<string, string>;
 export type Snapshot = Record<string, Layout>;
 
+type Role = [operation: string, slots: string, amount: string];
+
 function menuRoles(thing: Element, records: Map<string, Element>) {
   const children = thing.all("bootstrap").map(b => records.get(b.attr("thing")));
-  const roles = new Map<string, string[]>();
+  const roles: Role[] = [];
   for (const owner of new Set([thing, ...children])) {
     if (!owner) continue;
     for (const script of owner.all("eval")) for (const line of script.text.split("\n")) {
@@ -25,14 +27,24 @@ function menuRoles(thing: Element, records: Map<string, Element>) {
           return "choice";
         });
       if (!slots.length) continue;
-      // Compare the slot used for each operation, ignoring changes in magnitude.
+      const amount = /[+-]= (-?\d+)$/.exec(operation)?.[1] ?? "";
       const role = owner.attr("id") + " " + operation.replace(/([+-]= )-?\d+$/, "$1#");
-      const bindings = roles.get(role) ?? [];
-      bindings.push(slots.join(","));
-      roles.set(role, bindings);
+      roles.push([role, slots.join(","), amount]);
     }
   }
-  return [...roles].map(([role, slots]) => role + " " + slots.join("/")).sort().join(" | ");
+  return JSON.stringify(roles.sort());
+}
+
+// A changed amount alone is safe. A surviving amount moving between
+// otherwise identical operations distinguishes a swap from reordered code.
+function retainedRoles(previous: string, next: string) {
+  const before: Role[] = JSON.parse(previous);
+  const after: Role[] = JSON.parse(next);
+  return before.every(([role, slots, amount]) => {
+    const sameRole = after.filter(([key]) => key === role);
+    const exact = sameRole.filter(([, , value]) => value === amount);
+    return (exact.length ? exact : sameRole).some(([, binding]) => binding === slots);
+  });
 }
 
 function controls(thing: Element, layout: Layout, records: Map<string, Element>) {
@@ -58,11 +70,7 @@ function controls(thing: Element, layout: Layout, records: Map<string, Element>)
     const filter = fields.get("pCandExpr" + suffix) ?? "";
     layout[id + "/menu " + (suffix || "1")] = [tag.attr("tag"), mode, filter].join(" ").trim();
   }
-  // Two menus can have the same candidates. Retain which one is
-  // used for each operation so swapping their bindings is visible.
-  if (layout[id + "/menu 1"] && layout[id + "/menu 1"] === layout[id + "/menu 2"]) {
-    layout[id + "/menu roles"] = menuRoles(thing, records);
-  }
+  if (layout[id + "/menu 1"]) layout[id + "/menu roles"] = menuRoles(thing, records);
   for (const [min, max] of [["pMinimum","pMaximum"], ["actUserMin","actUserMax"]] as const)
     if (fields.has(min) || fields.has(max)) layout[id + "/" + min] = fields.get(min) + ".." + fields.get(max);
   for (const child of thing.all("child")) layout[id + "/child"] = child.attr("entity");
@@ -101,6 +109,8 @@ export function saveLayout(input: Input): Layout {
       const { backing, empty } = savedState(rule.editor.labels.length).layout;
       layout[rule.id + "/counters"] = JSON.stringify([backing.id, empty, ...rule.editor.labels]);
     }
+    if (rule.kind === "data" && "purchaseRanges" in rule && Array.isArray(rule.purchaseRanges))
+      for (const { id, min, max } of rule.purchaseRanges) layout[id + "/purchase range"] = min + ".." + max;
     if (rule.kind !== "rows") continue;
     const plan = lower(rule);
     layout[rule.id + "/keys"] = [plan.n, ...plan.checks.map(c => plan.targetCode(c.key) + "=" + c.key).sort(),
@@ -124,6 +134,7 @@ export function incompatibilities(previous: Snapshot, next: Snapshot) {
     }
     for (const [slot, expected] of Object.entries(layout)) {
       const actual = next[file]![slot];
+      if (actual && slot.endsWith("/menu roles") && retainedRoles(expected, actual)) continue;
       if (actual !== expected)
         errors.push(`${file} ${slot}: expected ${expected}, found ${actual ?? "missing"}`);
     }

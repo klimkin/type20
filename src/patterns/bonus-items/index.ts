@@ -73,6 +73,7 @@ function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: Retur
   });
 }
 
+
 export function bonusItems<C extends string = "Wondrous">(spec: {
   name: string; author: string; procedures: ItemProcedures; warning?: (positions: string,plural: boolean) => string;
   slots: readonly Slot[]; items: readonly CustomItem<C>[];
@@ -83,7 +84,7 @@ export function bonusItems<C extends string = "Wondrous">(spec: {
   const items = spec.items.map(item => prepare(item,spec.slots));
   const count = Math.max(...items.map(item => item.list.fields.length));
   const shared = itemProcedures(spec.procedures,spec.slots,count,spec.warning);
-  return catalog({
+  const file = catalog({
     name: spec.name,author: spec.author,
     records: items.map(item => configure(item,shared)),
     procedures: [
@@ -91,4 +92,8 @@ export function bonusItems<C extends string = "Wondrous">(spec: {
       shared.name.definition,shared.weight.definition,
     ],
   });
+  // The incrementer's bounds live in scripts, outside the editor XML.
+  const purchaseRanges = spec.items.flatMap(item => item.target === "ability" ? [] :
+    [{ id: item.id, min: item.min, max: item.max }]);
+  return { ...file, purchaseRanges };
 }

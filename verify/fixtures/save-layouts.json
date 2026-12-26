@@ -12,7 +12,11 @@
     "pT20Elem/menu 1": "YourWep native",
     "pT20Volley": "InPlay",
     "pT20Volley/menu 1": "YourWep native",
-    "pT20Night": "InPlay"
+    "pT20Night": "InPlay",
+    "pT20Keen/menu roles": "[[\"pT20Keen perform choice.assign[Helper.Keen]\",\"pChosen\",\"\"]]",
+    "pT20Slash/menu roles": "[[\"pT20Slash perform choice.assign[wType.S]\",\"pChosen\",\"\"],[\"pT20Slash perform choice.delete[wType.?]\",\"pChosen\",\"\"]]",
+    "pT20Elem/menu roles": "[[\"pT20Elem #extradamage[choice,field[pSource].text,field[name].text]\",\"pChosen\",\"\"],[\"pT20Elem field[livename].text = choice.field[name].text & \\\" \\\" & field[pSource].text\",\"pChosen\",\"\"]]",
+    "pT20Volley/menu roles": "[[\"pT20Volley choice.field[livename].text &= \\\" [RS \\\" & signed(num1) & \\\"/\\\" & seq1 & \\\"H]\\\"\",\"pChosen\",\"\"],[\"pT20Volley num1 = (choice.field[wRanAtk].value - 2)\",\"pChosen\",\"\"],[\"pT20Volley term1 = (choice.field[wRanAtk].value - 2)\",\"pChosen\",\"\"],[\"pT20Volley while (ix1 < choice.field[wNumAttTbl].arrayvalue[0])\",\"pChosen\",\"\"]]"
   },
   "examples/bellwater/index.ts": {
     "deiT20Kell": "Deity",
@@ -28,7 +32,9 @@
     "fT20WTrain": "Feat",
     "fT20WTrain/menu 1": "Hero component.BaseWep",
     "fT20STrain": "Feat",
-    "fT20STrain/menu 1": "Hero component.BaseSkill"
+    "fT20STrain/menu 1": "Hero component.BaseSkill",
+    "fT20WTrain/menu roles": "[[\"fT20WTrain choice.field[Bonus].value += #\",\"usrChosen1\",\"1\"]]",
+    "fT20STrain/menu roles": "[[\"fT20STrain choice.field[Bonus].value += #\",\"usrChosen1\",\"2\"]]"
   },
   "examples/advanced/field-study.ts": {
     "pT20StudyR": "InPlay"
@@ -55,7 +61,8 @@
     "t20RDrake": "SelectHelp",
     "t20REagle": "SelectHelp",
     "t20RCat": "SelectHelp",
-    "t20RShark": "SelectHelp"
+    "t20RShark": "SelectHelp",
+    "pT20Native/menu roles": "[[\"pT20Native field[livename].text = field[name].text & \\\" - \\\" & choice.field[name].text\",\"pChosen\",\"\"],[\"pT20Native perform choice.pulltags[Custom.?]\",\"pChosen\",\"\"]]"
   },
   "examples/advanced/owner-form.ts": {
     "pT20Owner": "InPlay",
@@ -78,11 +85,13 @@
     "pT20Actor": "InPlay",
     "pT20Free": "InPlay",
     "pT20Pick": "InPlay",
-    "pT20Pick/menu 1": "pT20Pick 0 \"component.BaseRace & (thingid.rmLeopard | thingid.rmDiTiger | thingid.rmEagle)\""
+    "pT20Pick/menu 1": "pT20Pick 0 \"component.BaseRace & (thingid.rmLeopard | thingid.rmDiTiger | thingid.rmEagle)\"",
+    "pT20Pick/menu roles": "[[\"pT20Pick if (choice.isbootstrap[xClimb] = 0) then\",\"pChosen\",\"\"],[\"pT20Pick if (choice.isbootstrap[xFly] = 0) then\",\"pChosen\",\"\"],[\"pT20Pick if (compare(choice.idstring,\\\"rmDiTiger\\\") = 0) then\",\"pChosen\",\"\"],[\"pT20Pick if (compare(choice.idstring,\\\"rmEagle\\\") = 0) then\",\"pChosen\",\"\"],[\"pT20Pick if (compare(choice.idstring,\\\"rmLeopard\\\") = 0) then\",\"pChosen\",\"\"]]"
   },
   "diagnostics/race-menu.ts": {
     "pT20Browse": "InPlay",
-    "pT20Browse/menu 1": "pT20Browse 0 \"component.BaseRace & (HasType.tpAnimal | HasType.tpMagBeast) & (RaceSize.Small11 | RaceSize.Medium0 | RaceSize.Large1) & !component.BaseComp & !Helper.Obsolete\""
+    "pT20Browse/menu 1": "pT20Browse 0 \"component.BaseRace & (HasType.tpAnimal | HasType.tpMagBeast) & (RaceSize.Small11 | RaceSize.Medium0 | RaceSize.Large1) & !component.BaseComp & !Helper.Obsolete\"",
+    "pT20Browse/menu roles": "[[\"pT20Browse field[DescAppend].text &= \\\"{br}\\\" & choice.field[name].text & \\\" (\\\" & choice.idstring & \\\")\\\"\",\"pChosen,pChosen\",\"\"],[\"pT20Browse field[DescAppend].text &= \\\"{br}\\\" & choice.tagnames[RaceSize.?,\\\"/\\\"] & \\\" \\\" & choice.tagnames[HasType.?,\\\"/\\\"] & \\\"   Speed \\\" & \\\"\\\" & choice.field[rSpeed].value & \\\" ft.\\\"\",\"pChosen,pChosen,pChosen\",\"\"],[\"pT20Browse field[livename].text = \\\"Race \\\" & choice.idstring\",\"pChosen\",\"\"],[\"pT20Browse foreach bootstrap in choice where \\\"component.BaseNatWep\\\"\",\"pChosen\",\"\"],[\"pT20Browse foreach bootstrap in choice\",\"pChosen\",\"\"],[\"pT20Browse if (choice.isbootstrap[raPounce] <> 0) then\",\"pChosen\",\"\"]]"
   },
   "examples/advanced/reserve.ts": {
     "pT20Res": "InPlay",

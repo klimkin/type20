@@ -62,7 +62,8 @@ untouched. See [property testing](property-testing.md) for seeds and run counts.
 `bun tools/save-compatibility.ts` checks the [saved layouts](../verify/fixtures/save-layouts.json)
 from `0f0a05d` plus the feat menu examples from `f449563`. It also runs under
 `bun run verify`. The baseline covers record IDs, adjustment and feat menu
-order and criteria, purchase controls, counter ranges, activation slots and
+order, criteria and use, purchase controls and bonus ranges, counter ranges,
+activation slots and
 packed tracker layouts. It scans rules, examples (including advanced ones)
 and diagnostics. Renaming a tracked source file or changing a filter
 requires review. New records may be added freely.

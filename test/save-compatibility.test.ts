@@ -70,3 +70,16 @@ test("saved cells retain their meaning even when the storage length stays the sa
   expect(changes(pools("P1"), pools("P2"))).toContain("storage");
   expect(changes(pools("P1"), pools("P1", true))).toContain("pools");
 });
+
+test("adding a second identical menu preserves the first binding across independent effect reordering", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  const first = add(skillBonus(a), 1), second = add(skillBonus(b), 5);
+  const adjustmentSlots = (inputs: Choice[], effects: Action[]) => saveLayout(adjustment({ ...root, inputs, effects }));
+  for (const slots of [adjustmentSlots, featSlots]) {
+    const one = slots([a], [first]), both = slots([a, b], [first, second]);
+    expect(changes(one, both)).toBe("");
+    expect(changes(one, slots([b, a], [first]))).toContain("menu roles");
+    expect(changes(both, slots([a, b], [second, first]))).toBe("");
+    expect(changes(both, slots([b, a], [second, first]))).toContain("menu roles");
+  }
+});
