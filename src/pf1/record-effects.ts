@@ -1,10 +1,11 @@
-import { checkLateGrant, lookup, requireKind } from "./validation";
+import { grantLink, type GrantTarget } from "./grants";
+import { lookup, requireKind } from "./validation";
 import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Selection, type Target } from "./expressions";
 import { stopIf } from "../compiler/effects";
-import { link, tag, type Link } from "../compiler/records";
+import { tag } from "../compiler/records";
 import { resolve, type Slot } from "./resolution";
 import { Analysis } from "./analysis";
 import { Context } from "./adjustment-entries";
@@ -28,14 +29,14 @@ export function itemSpell(spell: NativeRecord<"spell">, ...info: [] | [NativeRec
   return { kind: "itemSpell", spell: spellReference(spell), info: info.length ? spellReference(info[0]) : spell };
 }
 
-export type RecordOptions = {
+export type RecordOptions<D extends "record" | "equipment" = "record"> = {
   requirements?: readonly Requirement[];
   toggle?: Toggle;
   effects?: readonly Action[];
   uses?: { count: Amount; per: keyof typeof periods };
-  grants?: readonly Link[];
+  grants?: readonly GrantTarget<D>[];
 };
-export type EquipmentOptions = Omit<RecordOptions, "grants"> & { grants?: readonly (Link | ItemSpell)[] };
+export type EquipmentOptions = Omit<RecordOptions, "grants"> & { grants?: readonly (GrantTarget<"equipment"> | ItemSpell)[] };
 
 export const worn = stopIf(absent(numberField("gIsEquip")));
 export function equipmentEffects(spec: EquipmentOptions & { name: string; id: string }, nativeSkills: readonly Action[] = []) {
@@ -43,7 +44,7 @@ export function equipmentEffects(spec: EquipmentOptions & { name: string; id: st
 }
 
 // Numbers and trackers stay visible while an activation is switched off.
-type EffectSpec = EquipmentOptions & { name: string; id: string; value?: Amount };
+type EffectSpec = (RecordOptions | EquipmentOptions) & { name: string; id: string; value?: Amount };
 export function recordEffects(spec: EffectSpec, options: Options) {
   return withRuleContext(ruleLabel(spec.id, spec.name), () => compileRecord(spec, options));
 }
@@ -78,15 +79,16 @@ function compileRecord(spec: EffectSpec, options: Options) {
   analysis.finishBatches();
   const tags = [...active.tags];
   const links = grants.map(target => {
-    if (typeof target !== "string" && target.kind === "itemSpell") {
+    if (typeof target !== "string" && target?.kind === "itemSpell") {
       if (!options.equipped || period !== periods.day || constant === undefined)
         throw Error("An item spell requires a fixed daily use count: " + spec.name);
       tags.push(tag("SpInfo", spellReference(target.info).id));
-      return link(spellReference(target.spell), [tag("Helper", "ItemSpell"), tag("Usage", period)], { trkMax: constant });
+      return grantLink("spell", spellReference(target.spell), [tag("Helper", "ItemSpell"), tag("Usage", period)], { trkMax: constant });
     }
-    if (options.equipped || options.host) checkLateGrant(target, "equipment status");
-    if (!options.equipped) return link(target, [tag("thing", "skipprereq")]);
-    return { ...link(target), condition: { stage: { phase: "First", priority: 500 }, test: fieldTest("gIsEquip", present) } };
+    const grant = grantLink(options.equipped || options.host ? "equipment" : "record", target,
+      options.equipped ? [] : [tag("thing", "skipprereq")]);
+    if (!options.equipped) return grant;
+    return { ...grant, condition: { stage: { phase: "First", priority: 500 }, test: fieldTest("gIsEquip", present) } };
   });
   if (period) {
     if (!tags.some(t => t.group === "SpInfo")) tags.push(tag("User", "Tracker"));

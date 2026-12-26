@@ -1,4 +1,4 @@
-import { type RecordRef, link, tag, type CatalogRecord, type Link } from "../compiler/records";
+import { type RecordRef, link, tag, type CatalogRecord } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
   type HitDiceScaling, type Improvement, type Requirement,
@@ -8,7 +8,8 @@ import type { AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import type { Energy, Maneuver, NaturalAttack } from "./creature";
 import { abilities } from "./references";
-import { referenceId, type Identity, recordHeader, checkLateGrant, lookup, namedId, requireKind } from "./validation";
+import { referenceId, type Identity, recordHeader, lookup, namedId } from "./validation";
+import { grantLink, type GrantTarget } from "./grants";
 import { attacks } from "./natural-attacks";
 import { energy } from "./senses";
 
@@ -16,19 +17,23 @@ type PolymorphSpell = { polymorphEffect: string } &
   ({ id: string; recordType?: never } | Exclude<RecordRef<"spell">, string>);
 type Attack = NaturalAttack["kind"];
 type Gift = ReturnType<typeof link>;
+type AbilityTarget = GrantTarget<"ability">;
 export const innate = {
-  ability: (ref: Link, amount?: number) => link(ref, [], { abValue: amount }),
-  rated: (ref: Link, value: number) => link(ref, [tag("Value",value)]),
-  summon: (ref: Link, level: number, daily: number, options: string) =>
-    link(ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
+  ability(...args: [ref: GrantTarget<"innate">] | [ref: AbilityTarget, amount: number]) {
+    return args.length === 1 ? grantLink("innate", args[0]) :
+      grantLink("ability", args[0], [], { abValue: args[1] });
+  },
+  rated: (ref: AbilityTarget, value: number) => grantLink("ability", ref, [tag("Value",value)]),
+  summon: (ref: AbilityTarget, level: number, daily: number, options: string) =>
+    grantLink("ability", ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
   flight: (feet: number, maneuver: Maneuver) =>
     link("xFly", [tag("Value", feet), tag("Maneuver", lookup({
         clumsy: "Clumsy", poor: "Poor", average: "Average", good: "Good", perfect: "Perfect",
       }, maneuver, "flight maneuverability"))]),
-  atWill(spell: RecordRef<"spell">, subtype: string, options: { sense?: boolean } = {}) {
+  atWill(spell: GrantTarget<"spell">, subtype: string, options: { sense?: boolean } = {}) {
     if (!options || typeof options !== "object" || (options.sense !== undefined && typeof options.sense !== "boolean"))
       throw Error("Expected atWill options such as { sense: true }");
-    return link(requireKind(spell, "spell"), [
+    return grantLink("spell", spell, [
       tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(options.sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
     ]);
   },
@@ -38,23 +43,25 @@ export const innate = {
       ...(a.role !== undefined ? [tag("Helper", lookup({ primary: "NatPrimary", secondary: "NatOverSec" }, a.role, "attack role"))] : []),
       ...(a.twoHanded ? [tag("Helper","NatTwoHand")] : []),
     ]),
-  onHit: (ref: Link, target: Attack) => link(ref, [tag("Target",lookup(attacks, target, "natural attack"))]),
+  onHit: (ref: AbilityTarget, target: Attack) =>
+    grantLink("ability", ref, [tag("Target",lookup(attacks, target, "natural attack"))]),
   energyDamage: (target: Attack, type: Energy, dice: NaturalAttack["damage"]) =>
     link("raEnerDam", [tag("Target",lookup(attacks, target, "natural attack")), tag("BloodEner",lookup(energy, type, "energy type")), tag("wMain",dice)]),
-  poison: (ref: Link, target: Attack, value: number, duration: number) =>
-    link(ref, [tag("Target",lookup(attacks, target, "natural attack"))], { abValue: value, abDuration: duration }),
+  poison: (ref: AbilityTarget, target: Attack, value: number, duration: number) =>
+    grantLink("ability", ref, [tag("Target",lookup(attacks, target, "natural attack"))],
+      { abValue: value, abDuration: duration }),
   regeneration: (bypass: string, amount?: number) =>
     link("xRegen", amount === undefined ? [] : [tag("Value",amount)], { abText: bypass }),
-  skill: (ref: Link, amount: number, condition: string) => link(ref, [], { abText: condition, abValue: amount }),
-  advancement(ref: Link, level: number) {
-    checkLateGrant(ref, "companion advancement");
-    return { ...link(ref), condition: companionAdvancement(level) };
+  skill: (ref: AbilityTarget, amount: number, condition: string) =>
+    grantLink("ability", ref, [], { abText: condition, abValue: amount }),
+  advancement(ref: GrantTarget<"advancement">, level: number) {
+    return { ...grantLink("advancement", ref), condition: companionAdvancement(level) };
   },
-  alternateForm(spell: PolymorphSpell, shape: string, ...override: [] | [ability: RecordRef<"ability">]) {
+  alternateForm(spell: PolymorphSpell, shape: string, ...override: [] | [ability: AbilityTarget]) {
     if (!spell?.polymorphEffect) throw Error("Expected a spell with a polymorph effect for alternateForm");
-    const ability = override.length ? requireKind(override[0], "ability") : abilities.changeShape;
+    const ability = override.length ? override[0] : abilities.changeShape;
     const spellId = referenceId(spell.recordType === undefined ? spell.id : spell, "spell");
-    return link(ability, [tag("PolyEffect",spell.polymorphEffect), tag("SpInfo",spellId)], { abText2: shape });
+    return grantLink("ability", ability, [tag("PolyEffect",spell.polymorphEffect), tag("SpInfo",spellId)], { abText2: shape });
   },
 };
 

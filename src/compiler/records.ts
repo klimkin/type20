@@ -9,7 +9,7 @@ import type { Feature, NativeRecord } from "../adjustment";
 // Some installed records can be referenced by ID without a query component.
 export type NamedRef<K extends string> = Readonly<{ kind: "reference"; recordType: K; id: string; name: string }>;
 export type RecordRef<K extends string = string> = string | NativeRecord<K> | NamedRef<K>;
-export function recordId(ref: RecordRef | CatalogRecord) {
+export function recordId(ref: Link | CatalogRecord) {
   return typeof ref === "string" ? ref : "identity" in ref ? ref.identity.id : ref.id;
 }
 
@@ -18,11 +18,13 @@ export type RecordIdentity<Replacement extends RecordRef = RecordRef> = {
   id: string; name: string; description?: string; summary?: string; replaces?: Replacement;
   sources?: readonly Publication[]; editor?: Form; programs?: readonly Program[];
 };
-export type Link = RecordRef | Feature;
+export type Link<K extends string = string> = RecordRef<K> | Feature<K>;
 type Value = number | string;
 type Fields = Readonly<Record<string, Value | undefined>>;
 type Tag = { group: string; tag: string; name?: string; abbrev?: string };
 type Grant = {
+  // A reference must be lowered before entering a record's bootstrap list.
+  kind?: never;
   id: string; tags?: readonly Tag[]; values?: Fields;
   condition?: { stage: import("./program").Schedule; test: Filter };
 };
@@ -43,20 +45,18 @@ export function tag(group: string, tag: Value, name?: string, abbrev = name): Ta
   return { group: key(group), tag: String(tag), ...(name === undefined ? {} : { name, abbrev: abbrev ?? name }) };
 }
 
-export function link(target: Link, tags: readonly Tag[] = [], values: Fields = {}): Grant {
-  if (typeof target === "string") return { id: key(target), tags, values };
-  if (target.kind === "grant" && target.special) throw Error("Expected an existing ability");
-  const properties = target.kind === "grant" ? target.properties : {};
-  return { id: key(target.id), values, tags: [
-    ...Object.entries(properties ?? {}).map(([k,v]) => tag(k,v)), ...tags,
-  ] };
+export function link(id: string, tags: readonly Tag[] = [], values: Fields = {}): Grant {
+  return { id: key(id), tags, values };
 }
 
 function fields(values: Fields = {}) {
   return Object.entries(values).flatMap(([field,value]) => value === undefined ? [] : [{ field: key(field), value }]);
 }
 
-function bootstrap({ id, condition, tags, values }: Grant): Bootstrap {
+function bootstrap(grant: Grant): Bootstrap {
+  if (!grant || typeof grant !== "object" || "kind" in grant)
+    throw Error("Expected a compiled grant. Use an innate helper for a creature grant.");
+  const { id, condition, tags, values } = grant;
   return ["bootstrap", { thing: key(id) },
     ...(condition ? [["containerreq", condition.stage, read(condition.test,new Scope())] as const] : []),
     ...(tags ?? []).map(t => ["autotag", t] as const),

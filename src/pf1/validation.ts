@@ -1,6 +1,6 @@
 import { ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
-import { recordId, type CatalogRecord, type RecordIdentity, type RecordRef } from "../compiler/records";
+import { recordId, type CatalogRecord, type Link, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
 
 // A builder accepts its own kind and any listed broader queries. A
@@ -62,7 +62,7 @@ export function recordHeader<C extends ComponentSet>(component: C, identity: Com
   return { component, identity };
 }
 
-export function requireKind<T extends RecordRef | CatalogRecord>(ref: T, ...expected: string[]): T {
+export function requireKind<T extends Link | CatalogRecord>(ref: T, ...expected: string[]): T {
   if (typeof ref === "string" && ref.trim()) return ref;
   const label = expected.map(words).join(" or ");
   if (!ref || typeof ref !== "object") throw Error("Missing " + label + " reference");
@@ -93,13 +93,6 @@ export function namedId<T extends Record<string, string>>(
 ) {
   if (value && typeof value === "object" && "id" in value && typeof value.id === "string") return value.id;
   return lookup(names, value, kind, rule);
-}
-
-// Weapon initialization can run at First/495. Equipment status and
-// companion advancement are not known early enough for a bootstrap.
-export function checkLateGrant(ref: import("../compiler/records").Link, condition: string) {
-  if (typeof ref !== "string" && ref.recordType === "weapon")
-    throw Error("Cannot grant " + ref.id + " because weapons initialize before " + condition + " is known");
 }
 
 export function identifier(value: string) {

@@ -53,6 +53,7 @@ test("a skill amulet can use the public purchase primitives without the bonus it
     id: "Tutor", title: "Choose skills", template: "Tutor", panel: "Tutor's amulet",
     defaultSlot: "neck", excludedSlots: [],
   },skills,{ choices: [1,2,3] });
+  // @ts-expect-error Equipment grants cannot initialize weapons in time.
   expect(() => customMagicItem({ identity, editor, grants: [weapons.longspear] }))
     .toThrow("weapons initialize before");
   const tracked = customMagicItem({ identity, editor, fields: { trkMax: 3 } });

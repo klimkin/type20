@@ -7,7 +7,7 @@ import { tag, type CatalogRecord } from "../compiler/records";
 import { components } from "./components";
 import { recordEffects, type RecordOptions } from "./record-effects";
 
-type Property<K extends string> = Identity<"itemProperty"> & Omit<RecordOptions, "effects"> & {
+type Property<K extends string> = Identity<"itemProperty"> & Omit<RecordOptions<"equipment">, "effects"> & {
   price: { bonus: number } | { gold: number }; casterLevel?: number;
   effects?: (item: Host<K>) => readonly Action[];
 };

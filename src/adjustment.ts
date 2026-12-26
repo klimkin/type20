@@ -237,8 +237,8 @@ type Reusable = Readonly<{
 }>;
 export type Ability = Reusable & Readonly<{ effects: readonly Action[] }>;
 export type Resource = Reusable & Readonly<{ daily: number }>;
-export type Feature = Readonly<{
-  kind: "grant"; id: string; recordType?: string; properties?: Readonly<Record<string, string>>;
+export type Feature<K extends string = string> = Readonly<{
+  kind: "grant"; id: string; recordType?: K; properties?: Readonly<Record<string, string>>;
   special?: Readonly<{ name: string; description: string; label?: Label }>;
 }>;
 export type Grant =
@@ -247,8 +247,9 @@ export type Grant =
   | (Ability & { readonly kind: "activation"; readonly amount?: Counter; readonly instances?: readonly Instance[] })
   | (Resource & { readonly kind: "resource" });
 
+export function grant<T extends string | NativeRecord>(target: T): Feature<Extract<T, NativeRecord>["recordType"]>;
 export function grant(target: string | NativeRecord): Feature {
-  if (typeof target !== "string" && target.kind !== "definition") throw Error("Expected a record to grant");
+  if (typeof target !== "string" && target?.kind !== "definition") throw Error("Expected a record to grant");
   return typeof target === "string" ? { kind: "grant", id: target }
     : { kind: "grant", id: target.id, recordType: target.recordType };
 }

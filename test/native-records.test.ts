@@ -98,8 +98,12 @@ test("conditional grants cannot introduce weapons after initialization", () => {
   for (const target of [weapons.longspear, grant(weapons.longspear)]) {
     const spec = { id: "iLance", name: "Lance", grants: [target], cost: 1, weight: 1,
       price: { gold: 1 }, casterLevel: 1 };
-    for (const build of [() => gear(spec), () => wondrousItem({ ...spec, slot: "hands" }),
-      () => armorProperty(spec), () => weaponProperty(spec), () => innate.advancement(target, 2)])
+    for (const build of [
+      // @ts-expect-error Equipment status is known too late to grant weapons.
+      () => gear(spec), () => wondrousItem({ ...spec, slot: "hands" }),
+      // @ts-expect-error Properties and companion advancement also run too late.
+      () => armorProperty(spec), () => weaponProperty(spec), () => innate.advancement(target, 2),
+    ])
       expect(build).toThrow("weapons initialize before");
   }
 });

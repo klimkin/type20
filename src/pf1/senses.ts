@@ -3,9 +3,9 @@ import { grant, type Feature } from "../adjustment";
 import { abilities } from "./references";
 import type { Energy } from "./creature";
 
-const rated = (id: string, name: string) => (amount: number): Feature => {
+const rated = (id: string, name: string) => (amount: number): Feature<"ability"> => {
   if (!Number.isSafeInteger(amount) || amount <= 0) throw Error("Expected a positive rating for " + name);
-  return { kind: "grant", id, properties: { Value: String(amount) } };
+  return { kind: "grant", id, recordType: "ability", properties: { Value: String(amount) } };
 };
 
 export const rangedSenses = {

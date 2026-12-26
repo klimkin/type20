@@ -1,0 +1,145 @@
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import * as pf from "type20/pf1";
+import { parseXml } from "../tools/xml";
+import { references } from "./fixtures/references";
+
+const { innate } = pf;
+const base = { id: "xTrial", name: "Trial" };
+const editor = pf.purchaseEditor({
+  id: "Boot", title: "Boot", panel: "Fit", template: "Skills", defaultSlot: "feet", excludedSlots: [],
+}, pf.selectionList({ target: "skill" }));
+const creature = (gift: ReturnType<typeof innate.poison>) => pf.creatureSubtype({
+  ...base, requiresType: pf.creatureTypes.animal, classSkills: [], grants: [gift],
+});
+const build = (record: pf.CatalogRecord) => parseXml(compile(pf.catalog({ name: "Trial", records: [record] })));
+
+type First<F extends (...args: never[]) => unknown> = Parameters<F>[0];
+type Grant<F extends (...args: never[]) => unknown> =
+  First<F> extends { grants?: readonly (infer G)[] } ? G : never;
+type WithAmount = Extract<Parameters<typeof innate.ability>, [unknown, number]>[0];
+const helpers = {
+  ability: (ref: First<typeof innate.ability>) => creature(innate.ability(ref)),
+  amount: (ref: WithAmount) => creature(innate.ability(ref, 4)),
+  rated: (ref: First<typeof innate.rated>) => creature(innate.rated(ref, 5)),
+  summon: (ref: First<typeof innate.summon>) => creature(innate.summon(ref, 2, 1, "One wolf")),
+  onHit: (ref: First<typeof innate.onHit>) => creature(innate.onHit(ref, "bite")),
+  poison: (ref: First<typeof innate.poison>) => creature(innate.poison(ref, "sting", 2, 4)),
+  skill: (ref: First<typeof innate.skill>) => creature(innate.skill(ref, 2, "at night")),
+  advancement: (ref: First<typeof innate.advancement>) => creature(innate.advancement(ref, 4)),
+  atWill: (ref: First<typeof innate.atWill>) => creature(innate.atWill(ref, "stTrial")),
+  alternateForm: (ref: NonNullable<Parameters<typeof innate.alternateForm>[2]>) =>
+    creature(innate.alternateForm(pf.spells.alterSelf, "a human", ref)),
+  feat: (ref: Grant<typeof pf.feat>) => pf.feat({ ...base, grants: [ref] }),
+  racialAbility: (ref: Grant<typeof pf.racialAbility>) => pf.racialAbility({ ...base, grants: [ref] }),
+  classAbility: (ref: Grant<typeof pf.classAbility>) => pf.classAbility({ ...base, grants: [ref] }),
+  classOption: (ref: Grant<typeof pf.classAbility>) =>
+    pf.classAbility({ ...base, optionFor: [pf.classes.ranger], grants: [ref] }),
+  gear: (ref: Grant<typeof pf.gear>) => pf.gear({ ...base, cost: 1, weight: 1, grants: [ref] }),
+  wondrousItem: (ref: Grant<typeof pf.wondrousItem>) => pf.wondrousItem({ ...base, slot: "feet", grants: [ref] }),
+  customMagicItem: (ref: Grant<typeof pf.customMagicItem>) =>
+    pf.customMagicItem({ identity: base, editor, grants: [ref] }),
+  weaponProperty: (ref: Grant<typeof pf.weaponProperty>) =>
+    pf.weaponProperty({ ...base, price: { bonus: 1 }, grants: [ref] }),
+  armorProperty: (ref: Grant<typeof pf.armorProperty>) =>
+    pf.armorProperty({ ...base, price: { bonus: 1 }, grants: [ref] }),
+};
+
+// These are examples of legal game content, independent of the compiler's
+// list of record kinds. Both query components and installed records matter.
+type Helper = keyof typeof helpers;
+type Reference = keyof typeof references;
+type Accepts<H extends Helper> = {
+  [R in Reference]: (typeof references)[R] extends First<(typeof helpers)[H]> ? R : never
+}[Reference];
+const powers = ["external", "abilities", "racialAbilities", "scent", "otherAbility"] as const;
+const creatureTraits = [...powers, "classAbility", "feats", "language", "subtype"] as const;
+const worn = [...powers, "classAbility", "feats", "language", "trackers"] as const;
+const permanent = [...worn, "weapons", "naturalWeapons"] as const;
+const allowed = {
+  ability: creatureTraits, amount: powers, rated: powers, summon: powers, onHit: powers, poison: powers,
+  skill: powers, advancement: [...creatureTraits, "animalTrick"], atWill: ["external", "spells"], alternateForm: powers,
+  feat: permanent, racialAbility: permanent, classAbility: permanent, classOption: permanent,
+  gear: worn, wondrousItem: worn, customMagicItem: worn, weaponProperty: worn, armorProperty: worn,
+} as const satisfies { [H in Helper]: readonly Accepts<H>[] };
+
+type Wrapped<R> = R extends string | pf.NativeRecord ? ReturnType<typeof pf.grant<R>> : never;
+type Unexpected = { [H in Helper]: Exclude<Accepts<H>, (typeof allowed)[H][number]> }[Helper];
+type WrongWrapper = { [H in Helper]: {
+  [R in Reference]: Wrapped<(typeof references)[R]> extends never ? never :
+    Wrapped<(typeof references)[R]> extends First<(typeof helpers)[H]>
+      ? Exclude<R, Accepts<H>> : Extract<R, Accepts<H>>
+}[Reference] }[Helper];
+type AssertNever<T extends never> = T;
+type ExactSignatures = AssertNever<Unexpected | WrongWrapper>;
+
+for (const name of Object.keys(helpers) as Helper[]) {
+  test(name + " checks every grant kind with and without grant()", () => {
+    const valid = new Set<Reference>(allowed[name]);
+    // Direct builds execute JavaScript even for invalid TypeScript inputs.
+    const create = helpers[name] as (ref: unknown) => pf.CatalogRecord;
+    for (const key of Object.keys(references) as Reference[]) {
+      const ref = references[key];
+      const id = typeof ref === "string" ? ref : ref.id;
+      const forms = typeof ref === "string" || ref.kind === "definition" ? [ref, pf.grant(ref)] : [ref];
+      for (const target of forms) {
+        const compileTarget = () => build(create(target));
+        if (!valid.has(key)) {
+          expect(compileTarget, key).toThrow(/reference|weapons initialize before/);
+          continue;
+        }
+        const grants = compileTarget().all("thing").flatMap(thing => thing.all("bootstrap"));
+        expect(grants.filter(b => b.attr("thing") === id), key).toHaveLength(1);
+      }
+    }
+    for (const ref of [undefined, null, "", pf.special("xOther", "Other", "Text"), pf.procedure("Call")])
+      expect(() => create(ref)).toThrow(/record|reference|existing ability/);
+  });
+}
+
+test("a poison keeps its attack, amount and duration when wrapped", () => {
+  const xml = build(helpers.poison(pf.grant(pf.abilities.strengthPoison)));
+  const effect = xml.one("thing").one("bootstrap", { thing: "raPoiSTR" });
+  expect(effect.one("autotag", { group: "Target" }).attr("tag")).toBe("wSting");
+  expect(effect.one("assignval", { field: "abValue" }).attr("value")).toBe("2");
+  expect(effect.one("assignval", { field: "abDuration" }).attr("value")).toBe("4");
+  // @ts-expect-error A wrapped skill still identifies a skill.
+  expect(() => innate.poison(pf.grant(pf.skills.fly), "bite", 1, 2)).toThrow(/ability reference.*skill/);
+});
+
+test("a raw record cannot masquerade as an already compiled creature grant", () => {
+  // @ts-expect-error A raw skill has an ID but is not a compiled grant.
+  expect(() => build(creature(pf.skills.fly))).toThrow("innate helper");
+});
+
+test("only spell records can supply an item spell, tooltip or polymorph effect", () => {
+  const itemSpell = pf.itemSpell as (spell: unknown, info: unknown) => ReturnType<typeof pf.itemSpell>;
+  const form = innate.alternateForm as (spell: unknown, shape: string) => ReturnType<typeof innate.alternateForm>;
+  for (const [key, ref] of Object.entries(references)) {
+    const spell = { ...(typeof ref === "string" ? { id: ref } : ref), polymorphEffect: "AlterSelf" };
+    if (key === "spells" || key === "external")
+      expect(() => build(creature(form(spell, "a human")))).not.toThrow();
+    else expect(() => form(spell, "a human"), key).toThrow(/spell reference/);
+    if (key === "spells") continue;
+    expect(() => itemSpell(ref, pf.spells.light), key).toThrow(/spell reference/);
+    expect(() => itemSpell(pf.spells.light, ref), key).toThrow(/spell reference/);
+  }
+});
+
+test("granting an item spell requires equipment with a daily tracker", () => {
+  const spell = pf.itemSpell(pf.spells.light, pf.spells.seeInvisibility);
+  const options = { ...base, grants: [spell], uses: { count: 2, per: "day" } } as const;
+  for (const item of [
+    pf.wondrousItem({ ...options, slot: "feet" }),
+    pf.customMagicItem({ identity: base, editor, grants: [spell], uses: options.uses }),
+    pf.gear({ ...options, cost: 1, weight: 1 }),
+  ]) {
+    const owner = build(item).one("thing", { id: base.id });
+    expect(owner.one("tag", { group: "SpInfo" }).attr("tag")).toBe("spSeeInv2");
+    expect(owner.one("bootstrap", { thing: "spLight0" }).one("assignval", { field: "trkMax" }).attr("value")).toBe("2");
+  }
+  // @ts-expect-error Properties cannot provide the item's spell tracker.
+  expect(() => pf.weaponProperty({ ...options, price: { bonus: 1 } })).toThrow("item spell");
+  // @ts-expect-error Ordinary record grants cannot carry an item spell.
+  expect(() => pf.feat(options)).toThrow("item spell");
+});

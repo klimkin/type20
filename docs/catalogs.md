@@ -166,6 +166,31 @@ reference or a native ability ID as the third argument.
 For an off-hand occupancy check, use `slot: "offHand"` with
 `occupiedBy: ["secondary", "double"]`.
 
+### Choose a grant target
+
+Type20 checks typed references both in TypeScript and during a direct
+build. Wrapping a record with `grant(...)` keeps its kind. A plain ID
+or `grant("id")` carries no kind, so the author must check it in Hero Lab.
+
+| Where the grant appears | Accepted record kinds |
+| --- | --- |
+| `innate.rated`, `summon`, `onHit`, `poison`, `skill`, the ability in `alternateForm`, or `ability` with an amount | Ability, including a racial ability |
+| `innate.ability` without an amount | Ability, class ability, feat, language or subtype |
+| `innate.advancement` | Ability, class ability, feat, language, subtype or animal trick |
+| `innate.atWill` | Spell |
+| Feat, racial ability or class ability | Ability, class ability, feat, language, tracker or weapon |
+| Gear, wondrous items, custom magic items and item properties | Ability, class ability, feat, language or tracker |
+
+Use `innate.poison(abilities.strengthPoison, "sting", 2, 4)` to attach
+poison to a sting. The helper checks that the record is an ability.
+Hero Lab determines what that ability does. For a skill bonus, pass the
+ability that grants the bonus, as in
+`innate.skill(abilities.survivalBonus, 4, "when tracking by scent")`.
+
+Use `itemSpell(spell)` for spells with a daily
+tracker on equipment. Weapon initialization precedes equipment status and
+companion advancement, so those conditional grants cannot add weapons.
+
 ## Share effects across records
 
 This feat and adjustment grant +1 resistance on Fortitude saves, rising to

@@ -220,3 +220,25 @@ test("direct builds reject a skill in place of an alternate form ability", async
   expect(result.stderr.toString()).toContain("Expected ability reference, received skill");
   expect(await Bun.file(out).exists()).toBe(false);
 });
+
+test("direct builds reject a skill used as a poison and preserve the last good file", async () => {
+  const source = file("sting.ts"), out = file("Type20-sting.user");
+  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
+  const sting = async (target: string) => {
+    await Bun.write(source, `import { abilities, catalog, creatureSubtype, creatureTypes, grant, innate, skills } from ${JSON.stringify(pf1)};
+      export default catalog({ name: "Sting", records: [creatureSubtype({
+        id: "stTrial", name: "Trial", requiresType: creatureTypes.animal, classSkills: [],
+        grants: [innate.poison(${target}, "sting", 2, 4)],
+      })] });`);
+    return $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
+  };
+  expect((await sting("abilities.strengthPoison")).exitCode).toBe(0);
+  const good = await Bun.file(out).text();
+  expect(good).toContain('thing="raPoiSTR"');
+  for (const target of ["skills.fly", "grant(skills.fly)"]) {
+    const result = await sting(target);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr.toString()).toContain("Expected ability reference, received skill");
+    expect(await Bun.file(out).text()).toBe(good);
+  }
+});
