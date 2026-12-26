@@ -18,6 +18,11 @@ export type RecordIdentity<Replacement extends RecordRef = RecordRef> = {
   id: string; name: string; description?: string; summary?: string; replaces?: Replacement;
   sources?: readonly Publication[]; editor?: Form; programs?: readonly Program[];
 };
+// Keep runtime validation and projection exhaustive when RecordIdentity grows.
+export const identityKeys = Object.freeze(Object.keys({
+  id: true, name: true, description: true, summary: true, replaces: true, sources: true, editor: true, programs: true,
+} satisfies Record<keyof RecordIdentity, true>) as (keyof RecordIdentity)[]);
+
 export type Link<K extends string = string> = RecordRef<K> | Feature<K>;
 type Value = number | string;
 type Fields = Readonly<Record<string, Value | undefined>>;

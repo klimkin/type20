@@ -1,4 +1,4 @@
-import { checkOptions, program as p } from "type20/core";
+import { checkOptions, identityKeys, program as p } from "type20/core";
 import {
   abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, selectionList, sharedProcedure, whileEquipped,
   type CatalogRecord, type ItemAppearance,
@@ -38,8 +38,6 @@ function limits(spec: CustomItem,fields: p.Selection[]) {
   }
   return edits;
 }
-
-const identityKeys = ["id", "name", "description", "summary", "replaces", "sources", "programs", "editor"] as const;
 
 // Keep omitted options absent. An explicitly missing replacement is a build error.
 function pick<T extends object, K extends keyof T>(spec: T, ...keys: K[]): Pick<T, K> {

@@ -3,8 +3,8 @@ import {
   type Form, type Numeric, type Target,
 } from "../program";
 import { checkOptions, ruleLabel } from "../compiler/identity";
-import { identityKeys, lookup, checkReplacement, type ComponentIdentity } from "./validation";
-import { tag, type CatalogRecord } from "../compiler/records";
+import { lookup, checkReplacement, type ComponentIdentity } from "./validation";
+import { identityKeys, tag, type CatalogRecord } from "../compiler/records";
 import { bodySlots, type BodySlot } from "./catalog";
 import { effectKeys, equipmentEffects, type EquipmentOptions } from "./record-effects";
 

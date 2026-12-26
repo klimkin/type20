@@ -1,6 +1,6 @@
 import { checkOptions, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
-import { recordId, type CatalogRecord, type Link, type RecordIdentity, type RecordRef } from "../compiler/records";
+import { identityKeys, recordId, type CatalogRecord, type Link, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
 
 // A builder accepts its own kind and any listed broader queries. A
@@ -56,8 +56,6 @@ export function checkReplacement(component: string, identity: Identity) {
   const article = /^[aeiou]/.test(expected) ? "an" : "a";
   throw Error(`${label} — Expected ${article} ${expected} replacement, received ${actual}`);
 }
-
-export const identityKeys = ["id", "name", "description", "summary", "replaces", "sources", "editor", "programs"] as const;
 
 // Adding a field to a record also requires declaring it to the runtime validator.
 export function recordHeader<C extends ComponentSet, T extends ComponentIdentity<NoInfer<C>>,

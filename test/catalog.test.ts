@@ -46,6 +46,13 @@ test("a different skill item controls its slot policy, price, limits and linked 
     }],
   } as const;
   const item = spec.items[0];
+  const annotated = { ...item, summary: "Trail shoes", sources: [{ source: "Trail" }], replaces: "ioShoes" };
+  const annotatedXml = compile(bonusItems({ ...spec, items: [annotated] }));
+  expect(annotatedXml).toContain('summary="Trail shoes"');
+  expect(annotatedXml).toContain('replaces="ioShoes"');
+  expect(annotatedXml).toContain('<usesource source="Trail"');
+  const misspelled = { ...item, summry: "Trial" };
+  expect(() => bonusItems({ ...spec, items: [misspelled] })).toThrow("summry");
   const mispriced = { ...item, pricing: { ...item.pricing, forumla: () => 0 } };
   expect(() => bonusItems({ ...spec, items: [mispriced] })).toThrow("forumla");
   const wrongCaster = { ...item, caster: { ...item.caster, divisior: 5 } };
