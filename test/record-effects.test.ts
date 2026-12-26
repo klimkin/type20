@@ -47,10 +47,10 @@ test("combined gear notes require a fixed contribution and a free tracker", () =
 
 test("daily uses and grants work on feats, gear, wondrous items and properties", () => {
   const options = { uses: { count: 2, per: "day" }, grants: [senses.darkvision(60), energyResistance("fire", 10)] } as const;
-  const item = { id: "ioLens", name: "Lens", cost: 1, ...options };
+  const item = { id: "ioLens", name: "Lens", ...options };
   for (const entry of [
-    feat({ ...rush, ...options }), gear({ ...item, weight: 1 }),
-    wondrousItem({ ...item, slot: "eyes" }), weaponProperty({ ...item, price: { bonus: 1 } }),
+    feat({ ...rush, ...options }), gear({ ...item, cost: 1, weight: 1 }),
+    wondrousItem({ ...item, cost: 1, slot: "eyes" }), weaponProperty({ ...item, price: { bonus: 1 } }),
   ]) {
     const xml = generate(entry);
     expect(xml).toContain('field="trkMax" value="2"');

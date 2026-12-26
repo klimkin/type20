@@ -3,13 +3,14 @@ import {
   pickOf, sequenceOf, type Action, type AdjustmentFeature, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, naturalArmorBonus, senses, shields, skillBonus } from "./adjustments";
-import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
+import { maneuvers, type Energy, type Maneuver, type NaturalAttack, type Size } from "./creature";
 import { formAttacks, grantNaturalAttack } from "./natural-attacks";
 import { energy, energyResistance, rangedSenses } from "./senses";
 import { movement } from "./race";
 import { components, skills } from "./components";
 import { abilities } from "./references";
 import { abilityNames } from "./checks";
+import { checkOptions, ruleLabel } from "../compiler/identity";
 import { lookup } from "./validation";
 import { abilityModifier } from "./requirements";
 
@@ -45,9 +46,17 @@ export function spellTrample(id: string, damage: NaturalAttack["damage"]) {
 }
 
 export function creatureForm(form: CreatureForm): Profile {
+  checkOptions(form, [
+    "id", "name", "help", "size", "speed", "reach", "polymorph", "movement", "maneuver", "ranges", "senses",
+    "attacks", "powers", "resistance", "vulnerable", "grants", "strength", "dexterity", "constitution", "naturalArmor",
+  ] satisfies (keyof CreatureForm)[], ruleLabel(form.id, form.name));
+  for (const key of Object.keys(form.movement ?? {})) lookup(movement, key, "movement", form);
+  for (const key of Object.keys(form.ranges ?? {})) lookup(rangedSenses, key, "sense", form);
+  for (const key of Object.keys(form.resistance ?? {})) lookup(energy, key, "resistance", form);
+  for (const key of form.vulnerable ?? []) lookup(energy, key, "vulnerability", form);
   if (form.speed < 0) throw Error("Negative movement speed");
   const effects: Action[] = [
-    { kind: "heroValue", id: "tSize", displayName: "creature size", amount: sizes[form.size], step: "form" },
+    { kind: "heroValue", id: "tSize", displayName: "creature size", amount: lookup(sizes, form.size, "creature size", form), step: "form" },
     set(physical("Speed", "tSpeed"), form.speed),
   ];
   if (form.reach !== undefined) effects.push({ kind: "heroValue", id: "tReach", displayName: "reach", amount: form.reach, step: "reach" });
@@ -67,15 +76,17 @@ export function creatureForm(form: CreatureForm): Profile {
     if (amount < 0) throw Error("Negative movement speed");
     effects.push({ kind: "abilityValue", id: movement[mode], displayName: mode + " speed", amount, step: "form" });
   }
-  if (form.maneuver) {
+  if (form.maneuver !== undefined) {
     const target = { kind: "fixed", type: "movement", id: "xFly", displayName: "flight" } as const;
-    const tag = form.maneuver[0]!.toUpperCase() + form.maneuver.slice(1);
+    const tag = lookup(maneuvers, form.maneuver, "flight maneuverability", form);
     effects.push(sequenceOf(
       { kind: "unmark", target, group: "Maneuver", tag: "?", step: "gear" },
       { kind: "mark", target, group: "Maneuver", tag, step: "gear" },
     ));
   }
-  const grants: AdjustmentFeature[] = [...form.grants ?? [], ...(form.senses ?? []).map(sense => senses[sense])];
+  const basicSenses = { lowLight: senses.lowLight, scent: senses.scent };
+  const grants: AdjustmentFeature[] = [...form.grants ?? []];
+  for (const sense of form.senses ?? []) grants.push(lookup(basicSenses, sense, "sense", form));
   for (const power of form.powers ?? []) {
     grants.push({ kind: "grant", recordType: "ability", id: lookup(native, power, "form power", form) });
   }

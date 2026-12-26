@@ -1,5 +1,6 @@
 export type Size = "diminutive" | "tiny" | "small" | "medium" | "large" | "huge";
-export type Maneuver = "clumsy" | "poor" | "average" | "good" | "perfect";
+export const maneuvers = { clumsy: "Clumsy", poor: "Poor", average: "Average", good: "Good", perfect: "Perfect" };
+export type Maneuver = keyof typeof maneuvers;
 export type Energy = "acid" | "cold" | "electricity" | "fire" | "sonic";
 export type RaceKind = "animal" | "magical beast";
 export type NaturalAttack = Readonly<{

@@ -1,3 +1,5 @@
-export function adjustmentTag(placement: "conferred" | "spell" | undefined) {
-  return placement === "conferred" ? "AdjConfer" : "AdjSpell";
+import { lookup } from "./validation";
+
+export function adjustmentTag(placement: "conferred" | "spell" = "spell") {
+  return lookup({ conferred: "AdjConfer", spell: "AdjSpell" }, placement, "adjustment placement");
 }

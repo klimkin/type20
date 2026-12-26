@@ -20,6 +20,13 @@ export function ruleLabel(id: string, name?: string) {
   return name?.trim() && name !== id ? `${name} (${id})` : id;
 }
 
+// Also check variables and spreads, which bypass excess-property checks.
+export function checkOptions(value: object, allowed: readonly string[], context: string) {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) throw Error(context + " — Unknown option: " + key);
+  }
+}
+
 export function withRuleContext<T>(label: string, build: () => T): T {
   try {
     return build();

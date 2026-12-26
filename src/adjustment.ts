@@ -1,3 +1,4 @@
+import { checkOptions, ruleLabel } from "./compiler/identity";
 import type { RecordRef } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
 
@@ -267,13 +268,26 @@ export function grant(target: RecordRef): Feature {
 export function special(id: string, name: string, description: string, label?: Label): Special {
   return { kind: "grant", id, special: { name, description, ...(label !== undefined ? { label } : {}) } };
 }
-export function ability(spec: Ability) { return { ...spec, kind: "ability" } as const; }
-export function activation(spec: Ability & { amount?: Counter }) { return { ...spec, kind: "activation" } as const; }
+function reusableOptions(spec: Reusable, ...keys: string[]) {
+  checkOptions(spec, ["id", "name", "help", "requirements", ...keys], ruleLabel(spec.id, spec.name));
+}
+export function ability(spec: Ability) {
+  reusableOptions(spec, "effects");
+  return { ...spec, kind: "ability" } as const;
+}
+export function activation(spec: Ability & { amount?: Counter }) {
+  reusableOptions(spec, "effects", "amount");
+  return { ...spec, kind: "activation" } as const;
+}
 export type Instance = Readonly<{ label: string; value: number }>;
 export function activations(spec: Reusable & { amount?: Counter; instances: readonly Instance[]; effects: (value: Amount) => readonly Action[] }) {
+  reusableOptions(spec, "effects", "amount", "instances");
   return { ...spec, kind: "activation", effects: spec.effects({ kind: "parameter" }) } as const;
 }
-export function resource(spec: Resource) { return { ...spec, kind: "resource" } as const; }
+export function resource(spec: Resource) {
+  reusableOptions(spec, "daily");
+  return { ...spec, kind: "resource" } as const;
+}
 
 export type Profile = Readonly<{
   id: string; name: string; help?: string;
@@ -310,7 +324,14 @@ type Spec = Readonly<{
   profiles?: readonly Profile[];
   exclusive?: string;
 }>;
-export function adjustment({ name, effects = [], grants = [], ...spec }: Spec) {
+export function adjustment(input: Spec) {
+  const { name, effects = [], grants = [], ...spec } = input;
+  checkOptions(input, [
+    "id", "name", "help", "initiallyEnabled", "setup", "programs", "editor", "storageTrial", "placement",
+    "category", "minion", "polyForm", "gizmo", "requirements", "inputs", "effects", "grants", "profiles", "exclusive",
+  ] satisfies (keyof Spec)[], ruleLabel(spec.id, name));
+  for (const profile of spec.profiles ?? [])
+    checkOptions(profile, ["id", "name", "help", "effects", "grants"], ruleLabel(profile.id, profile.name));
   return { ...spec, effects, grants, kind: "adjustment" as const, source: { name } };
 }
 export type Adjustment = ReturnType<typeof adjustment>;

@@ -58,7 +58,7 @@ function attackView(source: Collection<"weapon">) {
   return {
     ...view(source, readAttack),
     ofKind(kind: NaturalAttack["kind"]) {
-      return view(where(source, { type: "weapon", group: "thingid", tag: attacks[kind] }), readAttack);
+      return view(where(source, { type: "weapon", group: "thingid", tag: lookup(attacks, kind, "natural attack") }), readAttack);
     },
   };
 }

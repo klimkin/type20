@@ -1,12 +1,13 @@
+import { checkOptions } from "../compiler/identity";
 import { type RecordRef, link, tag, type CatalogRecord } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
   type HitDiceScaling, type Improvement, type Requirement,
 } from "./traits";
 import type { Alignment } from "./alignment";
-import type { AbilityScore } from "./checks";
+import { abilityNames, type AbilityScore } from "./checks";
 import { axes } from "./alignment";
-import type { Energy, Maneuver, NaturalAttack } from "./creature";
+import { maneuvers, type Energy, type Maneuver, type NaturalAttack } from "./creature";
 import { abilities } from "./references";
 import { referenceId, type Identity, recordHeader, lookup, namedId } from "./validation";
 import { grantLink, type GrantTarget } from "./grants";
@@ -27,12 +28,11 @@ export const innate = {
   summon: (ref: AbilityTarget, level: number, daily: number, options: string) =>
     grantLink("ability", ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
   flight: (feet: number, maneuver: Maneuver) =>
-    link("xFly", [tag("Value", feet), tag("Maneuver", lookup({
-        clumsy: "Clumsy", poor: "Poor", average: "Average", good: "Good", perfect: "Perfect",
-      }, maneuver, "flight maneuverability"))]),
+    link("xFly", [tag("Value", feet), tag("Maneuver", lookup(maneuvers, maneuver, "flight maneuverability"))]),
   atWill(spell: GrantTarget<"spell">, subtype: string, options: { sense?: boolean } = {}) {
     if (!options || typeof options !== "object" || (options.sense !== undefined && typeof options.sense !== "boolean"))
       throw Error("Expected atWill options such as { sense: true }");
+    checkOptions(options, ["sense"], "At will");
     return grantLink("spell", spell, [
       tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(options.sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
     ]);
@@ -71,7 +71,10 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
   societyLegal?: boolean; perHitDie?: HitDiceScaling;
 }): CatalogRecord {
   return {
-    ...recordHeader("Subtype", spec), uniqueness: "unique",
+    ...recordHeader("Subtype", spec, [
+      "requiresType", "classSkills", "grants", "societyLegal", "perHitDie",
+    ]),
+    uniqueness: "unique",
     tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",referenceId(spec.requiresType, "creatureType")),
       tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => referenceId(skill, "skill")).map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
     grants: spec.grants, programs: spec.perHitDie ? scaleByHitDice(spec.perHitDie) : [],
@@ -95,6 +98,7 @@ export type Monster = Creature<"race"> & {
 };
 
 export function monster(spec: Monster): CatalogRecord {
+  for (const score of Object.keys(spec.modifiers)) lookup(abilityNames, score, "ability score", spec);
   const improved = new Set<string>();
   for (const { ability } of spec.improve ?? []) {
     const name = referenceId(ability, "ability");
@@ -103,7 +107,11 @@ export function monster(spec: Monster): CatalogRecord {
     improved.add(id);
   }
   return {
-    ...recordHeader("Race", spec),
+    ...recordHeader("Race", spec, [
+      "alignment", "size", "type", "grants", "role", "pickName", "environment", "organization", "treasure",
+      "hitDice", "hp", "challenge", "modifiers", "featCountAdjustment", "casterLevel",
+      "bonusLanguageCountAdjustment", "improve", "ranksPerHitDie",
+    ]),
     fields: {
       pickname: spec.pickName, rHitDice: spec.hitDice, rHPStart: spec.hp, rFeat: spec.featCountAdjustment,
       rEnviron: spec.environment, rOrgan: spec.organization, rTreasure: spec.treasure,
@@ -127,11 +135,15 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
   for (const [level, changes] of Object.entries(spec.byLevel)) {
     if (!Number.isInteger(+level) || +level < 1) throw Error("Invalid companion level");
     for (const [key,value] of Object.entries(changes)) {
+      if (!Object.hasOwn(properties, key)) lookup(abilityNames, key, "companion ability score", spec);
       (tables["an"+(properties[key] ?? key)] ??= {})[+level-1] = value;
     }
   }
   return {
-    ...recordHeader("AnimalComp", spec), fields: { rNumHands: spec.hands }, tables,
+    ...recordHeader("AnimalComp", spec, [
+      "alignment", "size", "type", "grants", "hands", "quadruped", "classes", "requirements", "byLevel",
+    ]),
+    fields: { rNumHands: spec.hands }, tables,
     tags: [
       ...lookup(axes, spec.alignment, "alignment", spec).map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),
       tag("HasType",type, type === "tpMagBeast" ? "Magical Beast" : undefined),

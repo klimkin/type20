@@ -1,3 +1,4 @@
+import { checkOptions, ruleLabel } from "./compiler/identity";
 import type { Effects, Numeric } from "./program";
 export type Check = Readonly<{
   key: string; label: string; picks: readonly string[];
@@ -105,15 +106,18 @@ type SpellAdjustment = Readonly<{
   id: string;
   source: Source;
   layout?: Layout;
+  placement?: "spell" | "conferred";
   onAdd: Batch | readonly Row[];
   endWhen: "allConsumed" | "manual";
 }>;
 
-export function spellAdjustment({ onAdd, ...spec }: SpellAdjustment) {
+export function spellAdjustment(input: SpellAdjustment) {
+  const { onAdd, ...spec } = input;
+  checkOptions(input, ["id", "source", "layout", "onAdd", "endWhen", "placement"], ruleLabel(spec.id, spec.source.name));
   const batch: Batch = "pool" in onAdd ? onAdd : { mode: "fixed", pool: onAdd, count: onAdd.length };
   return { ...spec, kind: "rows" as const, batch };
 }
-export type RowDefinition = ReturnType<typeof spellAdjustment> & { readonly placement?: "spell" | "conferred" };
+export type RowDefinition = ReturnType<typeof spellAdjustment>;
 
 export function toggleAdjustment({ id, name }: { id: string; name: string }) {
   return { kind: "toggle" as const, id, source: { name } };

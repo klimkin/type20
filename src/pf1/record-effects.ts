@@ -1,6 +1,6 @@
 import { grantLink, type GrantTarget } from "./grants";
 import { lookup, requireKind } from "./validation";
-import { ruleLabel, withRuleContext } from "../compiler/identity";
+import { checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Selection, type Target } from "./expressions";
@@ -38,6 +38,7 @@ export function itemSpell(spell: NativeRecord<"spell">, ...info: [] | [NativeRec
   return { kind: "itemSpell", spell: spellReference(spell), info: info.length ? spellReference(info[0]) : spell };
 }
 
+export const effectKeys = ["requirements", "toggle", "effects", "uses", "grants"] as const;
 export type RecordOptions<D extends "record" | "equipment" | "progression" = "record"> = {
   requirements?: readonly Requirement[];
   toggle?: Toggle;
@@ -61,6 +62,7 @@ export function recordEffects(spec: EffectSpec, options: Options) {
 function compileRecord(spec: EffectSpec, options: Options) {
   if ("inputs" in spec && !options.choices) throw Error("Only feats and adjustments support inputs");
   const { id, uses, value, grants = [] } = spec;
+  if (uses) checkOptions(uses, ["count", "per"], "Daily uses");
   const period = uses && lookup(periods, uses.per, "usage period");
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
   if (constant !== undefined && (!Number.isSafeInteger(constant) || constant < 1))

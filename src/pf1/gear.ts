@@ -8,7 +8,7 @@ import {
 } from "../program";
 import { describeAccess } from "./analysis";
 import { writeTarget } from "./dependencies";
-import { equipmentEffects, worn, type EquipmentOptions } from "./record-effects";
+import { effectKeys, equipmentEffects, worn, type EquipmentOptions } from "./record-effects";
 
 type Gear = Identity<"gear"> & EquipmentOptions & {
   cost: number; weight: number; clothing?: boolean; merge?: boolean;
@@ -63,7 +63,10 @@ export function gear(spec: Gear): CatalogRecord {
   }
   return {
     ...(supplements && { validateCatalog: (records: readonly CatalogRecord[]) => validateSupplement(spec, records) }),
-    ...recordHeader("Gear", spec), analysis: compiled.analysis, ...(spec.merge && { stacking: "merge" }),
+    ...recordHeader("Gear", spec, [
+      ...effectKeys, "cost", "weight", "clothing", "merge", "combinedNote", "supplements",
+    ]),
+    analysis: compiled.analysis, ...(spec.merge && { stacking: "merge" }),
     fields: { gCost: spec.cost, gWeight: spec.weight, ...compiled.fields },
     tags: [
       ...(spec.clothing ? [tag("gType", "Clothing"), tag("Helper", "GearSize")] : []),

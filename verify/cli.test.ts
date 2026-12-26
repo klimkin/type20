@@ -165,11 +165,14 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
   const out = file("Type20-invalid.user");
   await Bun.write(out, "previous build");
   for (const [expression, error] of [
+    ['feat({...base, grant:[]})', "Unknown option: grant"],
+    ['feat({...base, requirments:[]})', "Unknown option: requirments"],
+    ['adjustment({...base, placement:"Spell", effects:[add(checks.will,1)]})', "Unknown adjustment placement: Spell"],
     ['feat({...base, replaces:skills.fly})', "Test (pTest) — Expected a feat replacement, received skill"],
     ['feat({...base, replaces:feats.dodge})', "Test (pTest) — Missing replacement target"],
-    ['gear({...base, supplements:equipment.missingOutfit, combinedNote:against("cold",add(checks.fortitude,2))})',
+    ['gear({...base, cost:1, weight:1, supplements:equipment.missingOutfit, combinedNote:against("cold",add(checks.fortitude,2))})',
       "Test (pTest) — Missing supplement target"],
-    ['gear({...base, protection: { save: checks.will }})', "Retired protection"],
+    ['gear({...base, cost:1, weight:1, protection: { save: checks.will }})', "Retired protection"],
     ['wondrousItem({...base, slot: "neck", inputs: [choose(hero.skills)]})', "support inputs"],
     ['wondrousItem({...base, slot: "neck", equipped: [{channel:"Positive",extraDice:1}]})', "Unknown channel"],
     ['adjustment({...base, inputs:[w], effects:damageType(w,"piercing","Add")})', "mode add or replace"],
@@ -181,7 +184,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
   ] as const) {
     await Bun.write(source, `import {gear, equipment, against, add, checks, adjustment, wondrousItem, damageType, choose, hero,
       domains, animalTrick, spellAdjustment, effectPools, luck, catalog, feat, feats, skills} from ${JSON.stringify(pf1)};
-      const base = { id:"pTest", name:"Test", cost:1, weight:1 }, w = choose(hero.weapons);
+      const base = { id:"pTest", name:"Test" }, w = choose(hero.weapons);
       const tracker = policy => spellAdjustment({ id:base.id, source:{name:base.name}, endWhen:"manual",
         layout:effectPools("Tst",{policy}), onAdd:[{target:checks.will,effect:luck(1).consumable()}] });
       const rule = ${expression};

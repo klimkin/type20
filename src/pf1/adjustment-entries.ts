@@ -652,7 +652,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
       ["tag", { group: "Universal", tag: "Universal" }], ...scripts]);
   }
   rule.effects.forEach(action => ctx.action(action));
-  if (rule.placement === "spell" || rule.placement === "conferred") {
+  if (rule.placement !== undefined && rule.placement !== "other") {
     ctx.tags.push(["tag", { group: "Helper", tag: adjustmentTag(rule.placement) }]);
   }
   const category = rule.category ?? (rule.placement === "spell" ? "Spell" : undefined);

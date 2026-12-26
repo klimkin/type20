@@ -1,3 +1,4 @@
+import { checkOptions, ruleLabel } from "../compiler/identity";
 import { type Identity, recordHeader } from "./validation";
 import { type Action, type Host } from "../adjustment";
 import { on, assignTag, hero, when } from "../program";
@@ -5,7 +6,7 @@ import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effec
 import { absent, each, heroTagged, numberField, parent, present, tagValue } from "./expressions";
 import { tag, type CatalogRecord } from "../compiler/records";
 import { components } from "./components";
-import { recordEffects, type RecordOptions } from "./record-effects";
+import { effectKeys, recordEffects, type RecordOptions } from "./record-effects";
 
 type Property<K extends string> = Identity<"itemProperty"> & Omit<RecordOptions<"equipment">, "effects"> & {
   price: { bonus: number } | { gold: number }; casterLevel?: number;
@@ -24,6 +25,11 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   spread?: (direct: Effects, passedOn: Effects) => Effects): CatalogRecord {
   const host: Host<K> = { kind: "host", type };
   const { effects: build, price, ...record } = spec;
+  const label = ruleLabel(spec.id, spec.name);
+  if (!price || typeof price !== "object") throw Error(label + " — Expected a property price");
+  checkOptions(price, ["bonus", "gold"], label + " price");
+  if (Object.hasOwn(price, "bonus") === Object.hasOwn(price, "gold"))
+    throw Error(label + " — Specify exactly one price in bonus or gold");
   const effects = build?.(host) ?? [];
   if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.name);
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
@@ -48,7 +54,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     };
   }
   return {
-    ...recordHeader("ItemPower", spec), analysis: compiled.analysis,
+    ...recordHeader("ItemPower", spec, [...effectKeys, "price", "casterLevel"]), analysis: compiled.analysis,
     fields: { ...("bonus" in price ? { iPrice: price.bonus } : { iPriceCash: price.gold }), iCL: spec.casterLevel, ...compiled.fields },
     tags: [tag("PowerType", powerType), ...(spec.toggle !== undefined ? [tag("Helper", "Shadow")] : []), ...compiled.tags],
     programs: compiled.programs, ...(companion && { companion }),

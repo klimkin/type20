@@ -1,3 +1,4 @@
+import { lookup } from "./validation";
 import { select, type Effect, type Guard } from "../dsl";
 
 export const axes = {
@@ -34,6 +35,7 @@ type AlignmentCase = {
 };
 
 function alignmentCases(neutral: readonly NonNeutral[]) {
+  for (const alignment of neutral) lookup(opposite, alignment, "opposing alignment");
   const cases = alignments.flatMap<AlignmentCase>((self) => {
     const tags = axes[self].map((axis) => `Alignment.${axis}`);
     if (self !== "N") return [{ self, opposed: opposite[self], guard: { tags } }];
@@ -54,8 +56,9 @@ type Outcomes = Readonly<{
 
 export function byAlignment(outcomes: Outcomes) {
   const { cases, prompt } = alignmentCases(outcomes.neutralOpposition ?? []);
-  return (alignment: Alignment) =>
-    select(
+  return (alignment: Alignment) => {
+    lookup(axes, alignment, "alignment");
+    return select(
       cases.map(({ self, opposed, guard }) => {
         if (alignment === self) return { ...guard, effect: outcomes.identical };
         if (alignment === opposed) return { ...guard, effect: outcomes.opposite };
@@ -64,4 +67,5 @@ export function byAlignment(outcomes: Outcomes) {
       prompt,
       { missing: "Choose an alignment on Background or enter effects manually.", choice: "Opposite alignment" },
     );
+  };
 }

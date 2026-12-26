@@ -8,6 +8,7 @@ import { debug, format, matchAll, present, recordId, tagValue, textField, type N
 import { definitionCriteria } from "./definition-filter";
 import { components } from "./components";
 import type { RaceKind, NaturalAttack, Size } from "./creature";
+import { lookup } from "./validation";
 import { attacks, naturalAttacksFor } from "./natural-attacks";
 
 export const movement = { climb: "xClimb", fly: "xFly", swim: "xSwim", burrow: "xBurrow" };
@@ -16,7 +17,7 @@ type Movement = keyof typeof movement;
 // Experimental. Use only for races with distinct, directly linked movement modes.
 export function chooseRaceActor(id: string, races: readonly string[], modes: readonly Movement[] = []) {
   const input = chooseDefinition(components.races, { groups: { thingid: races } });
-  return readActor({ id, race: { input, directSpeeds: modes.map(mode => movement[mode]) } });
+  return readActor({ id, race: { input, directSpeeds: modes.map(mode => lookup(movement, mode, "movement")) } });
 }
 
 // An attached actor is a separate character in the portfolio.
@@ -60,8 +61,8 @@ type RaceFilter = { types?: readonly RaceKind[]; sizes?: readonly Size[] };
 function raceQuery(filter: RaceFilter) {
   return chooseDefinition(components.races, {
     groups: {
-      ...(filter.types && { HasType: filter.types.map(type => types[type]) }),
-      ...(filter.sizes && { RaceSize: filter.sizes.map(size => sizes[size]) }),
+      ...(filter.types && { HasType: filter.types.map(type => lookup(types, type, "race type")) }),
+      ...(filter.sizes && { RaceSize: filter.sizes.map(size => lookup(sizes, size, "creature size")) }),
     },
     exclude: [{ group: "component", tag: "BaseComp" }, { group: "Helper", tag: "Obsolete" }],
   });
@@ -106,7 +107,7 @@ function readRace(race: DefinitionRef<"race">) {
     space, hasExplicitSpace: above(space, -1),
     hasPounce: hasBootstrap(race, abilities.pounce),
     hasLowLightVision: hasBootstrap(race, abilities.lowLight),
-    hasNaturalAttack: (kind: NaturalAttack["kind"]) => hasBootstrap(race, attacks[kind]),
+    hasNaturalAttack: (kind: NaturalAttack["kind"]) => hasBootstrap(race, lookup(attacks, kind, "natural attack")),
     forEachAttackLink: (apply: (link: { name: Label; diceTags: Label; countTags: Label }) => readonly Action[]) =>
       forEachBootstrap(race, child => apply({
         name: nameOf(child), diceTags: tagNames(child, "wMain"), countTags: tagNames(child, "Value"),

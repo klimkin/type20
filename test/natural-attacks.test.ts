@@ -33,7 +33,7 @@ test("race definitions can check attack links without assuming live values", () 
   // @ts-expect-error A race definition cannot supply a weapon's dice.
   void race.damageDice;
   // @ts-expect-error Use the same attack kinds as creature forms.
-  hero.naturalAttacks.ofKind("wTalon");
+  expect(() => hero.naturalAttacks.ofKind("wTalon")).toThrow(/natural attack.*wTalon/);
 });
 
 test("a view preserves the original loop scope for labels and numeric fields", () => {

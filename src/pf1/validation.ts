@@ -1,4 +1,4 @@
-import { ruleLabel } from "../compiler/identity";
+import { checkOptions, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
 import { recordId, type CatalogRecord, type Link, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
@@ -57,7 +57,14 @@ export function checkReplacement(component: string, identity: Identity) {
   throw Error(`${label} — Expected ${article} ${expected} replacement, received ${actual}`);
 }
 
-export function recordHeader<C extends ComponentSet>(component: C, identity: ComponentIdentity<NoInfer<C>>) {
+const identityKeys = ["id", "name", "description", "summary", "replaces", "sources", "editor", "programs"] as const;
+
+// Adding a field to a record also requires declaring it to the runtime validator.
+export function recordHeader<C extends ComponentSet, T extends ComponentIdentity<NoInfer<C>>,
+  const K extends readonly (keyof NoInfer<T> & string)[]>(
+  component: C, identity: T, options: K & (Exclude<keyof T, keyof RecordIdentity | K[number]> extends never ? unknown : never),
+) {
+  checkOptions(identity, [...identityKeys, ...options], ruleLabel(identity.id, identity.name));
   checkReplacement(component, identity);
   return { component, identity };
 }

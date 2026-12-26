@@ -16,7 +16,11 @@ export const hasAbility = has("hasability", "ability", "classAbility");
 export const hasRace = has("hasrace", "race");
 export const hasType = has("hastype", "creatureType");
 export const skillRanks = (skill: NativeRecord<"skill">): Amount => read("skillranks", requireKind(skill, "skill"));
-export const classLevels = (classTag: string): Amount => read("levelcount", classTag);
+export function classLevels(classTag: string): Amount {
+  if (typeof classTag !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(classTag) || /^cHelp/i.test(classTag))
+    throw Error('Expected a class tag such as classLevels("Ranger"), not a class helper');
+  return read("levelcount", classTag);
+}
 export const characterLevel = read("totallevelcount");
 export const baseAttack = read("BAB");
 export const abilityScore = (score: AbilityScore) => ({
