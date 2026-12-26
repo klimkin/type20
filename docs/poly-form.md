@@ -77,7 +77,10 @@ const form = polyForm({
 ```
 
 For other existing entities, `gizmo(entityId, ...records)` creates a child
-with optional native bootstraps. Pass it as the adjustment's `gizmo` and
+with optional native bootstraps. Pass native definitions directly, without
+`grant(...)`. The child entity determines which components it accepts.
+Type20 checks that each definition has a component and an ID, but cannot
+check the rules of a custom entity. Pass it as the adjustment's `gizmo` and
 use `inGizmo(owner, components.weapons)` to query its picks. Queries must
 use the same owner object. A generic `call(procedure(id), "checks")`
 is a normal guarded effect. Use the PolyForm binding for the native

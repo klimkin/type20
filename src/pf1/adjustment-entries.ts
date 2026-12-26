@@ -5,10 +5,11 @@ import { definitionCriteria } from "./definition-filter";
 import { storageTrial } from "./diagnostics";
 import { adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
+import { checkAdjustmentGrants } from "./grants";
 import { requireKind, identifier,integer } from "./validation";
 import { abilityValue,nativeField,note,modify } from "./macros";
 import type {
-  Action, Adjustment, Amount, Collection, Control, DefinitionChoice, Feature, Filter, Grant, Label,
+  Action, Adjustment, Amount, Collection, Control, DefinitionChoice, AdjustmentFeature, Filter, Grant, Label,
   Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
 } from "../adjustment";
 import { reserve, type Bootstrap, type Thing, type ThingPart } from "../compiler/document";
@@ -412,7 +413,7 @@ function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): ThingPart
   // Native weapons can run as early as First/495.
   const stage = grant.kind === "grant" && grant.recordType === "weapon" ? grantStages.activated : { phase:"First",priority:500 };
   const tags = Object.entries(properties).map(([group, tag]) => {
-    if (!/^[a-zA-Z0-9_]{1,10}$/.test(tag)) throw Error("Invalid granted property");
+    if (typeof tag !== "string" || !/^[a-zA-Z0-9_]{1,10}$/.test(tag)) throw Error("Invalid granted property");
     return ["autotag", { group: identifier(group), tag }] as const;
   });
   return ["bootstrap", { thing: identifier(grant.id) }, ["containerreq", stage, requirement], ...tags];
@@ -450,7 +451,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
     return "Custom." + tag;
   }
 
-  const shared = new Map<string, { feature: Feature; ids: string[] }>();
+  const shared = new Map<string, { feature: AdjustmentFeature; ids: string[] }>();
   const scripts = new Map<Slot, Map<string, { body: e.Effects; ids: string[] }>[]>();
   const outer = ctx.scripts;
   for (const profile of rule.profiles) {
@@ -510,6 +511,7 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
   if (typeof race === "string") {
     races.push(["bootstrap", { thing: identifier(race) }]);
   } else {
+    if (race?.input?.kind !== "definitionChoice" || race.input.recordType !== "race") throw Error("Expected race choices");
     const { input, directSpeeds } = race;
     const ids = input.groups?.thingid;
     if (input.component !== "BaseRace" || !ids?.length) throw Error("Expected race choices");
@@ -570,6 +572,7 @@ export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shar
 function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<string, Thing>,
   report?: (analysis: Analysis) => void): Thing[] {
   validateIdentity(input);
+  checkAdjustmentGrants(input);
   if (input.editor && (input.gizmo || input.polyForm || input.storageTrial)) throw Error("Conflicting adjustment editors");
   const { rule: source, analysis } = analyzeAdjustment(input.storageTrial ? storageTrial(input) : input);
   if (report && analysis.conflicts.size) {
@@ -593,7 +596,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   if (rule.polyForm && (rule.gizmo || rule.minion || rule.profiles || rule.inputs?.length)) throw Error("PolyForm owns the form controls");
   const gizmo = rule.polyForm?.gizmo ?? rule.gizmo;
   if (!rule.effects.length && !rule.setup?.length && !rule.programs?.length && !rule.grants.length && !rule.profiles && !gizmo && !rule.editor) throw Error("Empty adjustment");
-  const specials = new Map<string, NonNullable<Feature["special"]>>();
+  const specials = new Map<string, NonNullable<AdjustmentFeature["special"]>>();
   const features = [...rule.grants, ...(rule.profiles ?? []).flatMap(p => p.grants ?? [])];
   for (const feature of features) {
     if (feature.kind !== "grant" || !feature.special) continue;
@@ -614,7 +617,11 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   if (rule.editor) attached.push(["child", { entity: ownerEntity(rule.editor.prefix)[1].id }]);
   if (gizmo) {
     attached.push(["child", { entity: identifier(gizmo.entity) },
-      ...gizmo.contents.map(ref => ["bootstrap", { thing: identifier(ref.id) }] as const)]);
+      ...gizmo.contents.map(ref => {
+        if (ref?.kind !== "definition" || !ref.recordType || !ref.component)
+          throw Error("Expected a native record for gizmo " + gizmo.entity);
+        return ["bootstrap", { thing: identifier(ref.id) }] as const;
+      })]);
   }
   const grants: ThingPart[] = [];
   const children: Thing[] = [];

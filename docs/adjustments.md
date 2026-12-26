@@ -171,10 +171,16 @@ const bonus = skillBonus(pickOf(skills.perception));
 
 Declare the menu in `inputs`. Use `nameOf(skills.perception)` to inspect the
 definition, `hasRecord(skills.perception)` to check for a live pick, and
-`pickOf` to address that pick. Guard optional picks with `when`. A typed
-record can also be granted directly, for example `grant(abilities.scent)`.
-Use `grant(weapons.longspear)` for a native weapon.
-The record type lets the compiler [schedule the grant before weapon initialization](property-testing.md#live-calibration).
+`pickOf` to address that pick. Guard optional picks with `when`.
+
+In adjustments, profiles and creature forms, wrap an existing record in
+`grant(...)`. You can grant abilities, class abilities, feats, languages,
+trackers and weapons. For example, use `grant(abilities.scent)` or
+`grant(weapons.longspear)`. To improve Fly, use
+`add(skillBonus(pickOf(skills.fly)), 2)`. A skill cannot be granted.
+
+The weapon kind lets the compiler [schedule the grant before weapon initialization](property-testing.md#live-calibration).
+A plain ID such as `grant("xExternal")` has no kind to check or use for timing.
 Equipment, item properties and companion advancement cannot conditionally
 grant a weapon. Hero Lab initializes weapons before those conditions are ready.
 

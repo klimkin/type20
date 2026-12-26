@@ -1,5 +1,6 @@
+import type { Adjustment, AdjustmentFeature } from "../adjustment";
 import { link, recordId, tag, type Link } from "../compiler/records";
-import { requireKind } from "./validation";
+import { identifier, requireKind } from "./validation";
 
 const benefits = ["ability", "classAbility", "feat", "language"] as const;
 const innate = [...benefits, "subtype"] as const;
@@ -16,7 +17,8 @@ const kinds = {
   equipment,
 } as const;
 type Destination = keyof typeof kinds;
-export type GrantTarget<D extends Destination> = Link<(typeof kinds)[D][number]>;
+export type GrantKind<D extends Destination> = (typeof kinds)[D][number];
+export type GrantTarget<D extends Destination> = Link<GrantKind<D>>;
 
 function checkedGrant(destination: Destination, target: Link) {
   if (!target || typeof target === "string") return requireKind(target, ...kinds[destination]);
@@ -36,6 +38,28 @@ function checkedGrant(destination: Destination, target: Link) {
     throw Error("Cannot grant " + target.id + " because weapons initialize before " + condition + " is known");
   }
   return requireKind(target, ...kinds[destination]);
+}
+
+function checkFeature(feature: AdjustmentFeature) {
+  if (feature?.kind !== "grant") throw Error("Expected grant(...) for an existing record or special(...) for a new ability");
+  if (feature.special) {
+    identifier(feature.id);
+    if ("recordType" in feature || "properties" in feature) throw Error("A new special cannot also reference an existing record");
+    return;
+  }
+  checkedGrant("record", feature);
+}
+
+// Validate before analysis and profile deduplication. Only adjustments
+// can also define their own abilities, activations and resources.
+export function checkAdjustmentGrants(rule: Adjustment) {
+  for (const grant of rule.grants) {
+    if (grant?.kind === "ability" || grant?.kind === "activation" || grant?.kind === "resource") continue;
+    checkFeature(grant);
+  }
+  for (const profile of rule.profiles ?? []) {
+    for (const feature of profile.grants ?? []) checkFeature(feature);
+  }
 }
 
 export function grantLink<D extends Destination>(

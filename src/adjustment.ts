@@ -1,6 +1,9 @@
+import type { RecordRef } from "./compiler/records";
+import type { GrantKind } from "./pf1/grants";
+
 export type Minion = Readonly<{
   id: string;
-  race?: string | Readonly<{ input: DefinitionChoice; directSpeeds: readonly string[] }>;
+  race?: string | Readonly<{ input: DefinitionChoice<"race">; directSpeeds: readonly string[] }>;
 }>;
 export type Component<K extends string = string, C extends string = string> = Readonly<{ type: K; component: C }>;
 export function component<K extends string, C extends string = string>(type: K, id: C): Component<K, C> {
@@ -239,21 +242,26 @@ export type Ability = Reusable & Readonly<{ effects: readonly Action[] }>;
 export type Resource = Reusable & Readonly<{ daily: number }>;
 export type Feature<K extends string = string> = Readonly<{
   kind: "grant"; id: string; recordType?: K; properties?: Readonly<Record<string, string>>;
-  special?: Readonly<{ name: string; description: string; label?: Label }>;
+  special?: never;
 }>;
+type Special = Readonly<{
+  kind: "grant"; id: string; recordType?: never; properties?: never;
+  special: Readonly<{ name: string; description: string; label?: Label }>;
+}>;
+export type AdjustmentFeature = Feature<GrantKind<"record">> | Special;
 export type Grant =
-  | Feature
+  | AdjustmentFeature
   | (Ability & { readonly kind: "ability" })
   | (Ability & { readonly kind: "activation"; readonly amount?: Counter; readonly instances?: readonly Instance[] })
   | (Resource & { readonly kind: "resource" });
 
-export function grant<T extends string | NativeRecord>(target: T): Feature<Extract<T, NativeRecord>["recordType"]>;
-export function grant(target: string | NativeRecord): Feature {
-  if (typeof target !== "string" && target?.kind !== "definition") throw Error("Expected a record to grant");
-  return typeof target === "string" ? { kind: "grant", id: target }
-    : { kind: "grant", id: target.id, recordType: target.recordType };
+export function grant<T extends RecordRef>(target: T): Feature<Exclude<T, string>["recordType"]>;
+export function grant(target: RecordRef): Feature {
+  if (typeof target === "string") return { kind: "grant", id: target };
+  if (target?.kind !== "definition" && target?.kind !== "reference") throw Error("Expected a record to grant");
+  return { kind: "grant", id: target.id, recordType: target.recordType };
 }
-export function special(id: string, name: string, description: string, label?: Label): Feature {
+export function special(id: string, name: string, description: string, label?: Label): Special {
   return { kind: "grant", id, special: { name, description, ...(label !== undefined ? { label } : {}) } };
 }
 export function ability(spec: Ability) { return { ...spec, kind: "ability" } as const; }
@@ -267,7 +275,7 @@ export function resource(spec: Resource) { return { ...spec, kind: "resource" } 
 export type Profile = Readonly<{
   id: string; name: string; help?: string;
   effects?: readonly Action[];
-  grants?: readonly Feature[];
+  grants?: readonly AdjustmentFeature[];
 }>;
 
 // A native polymorph delegates eligibility, ability limits and bonuses to Pathfinder.

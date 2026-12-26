@@ -178,7 +178,7 @@ or `grant("id")` carries no kind, so the author must check it in Hero Lab.
 | `innate.ability` without an amount | Ability, class ability, feat, language or subtype |
 | `innate.advancement` | Ability, class ability, feat, language, subtype or animal trick |
 | `innate.atWill` | Spell |
-| Feat, racial ability or class ability | Ability, class ability, feat, language, tracker or weapon |
+| Feat, racial ability, class ability, [adjustment, profile or creature form](adjustments.md) | Ability, class ability, feat, language, tracker or weapon |
 | Gear, wondrous items, custom magic items and item properties | Ability, class ability, feat, language or tracker |
 
 Use `innate.poison(abilities.strengthPoison, "sting", 2, 4)` to attach

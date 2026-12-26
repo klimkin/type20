@@ -1,0 +1,140 @@
+import { expect, test } from "bun:test";
+import { compile, dataFile, structureFile } from "type20/herolab";
+import * as pf from "type20/pf1";
+import { parseXml } from "../tools/xml";
+import { legacy } from "./fixtures/legacy";
+import { references } from "./fixtures/references";
+
+const base = { id: "xTrial", name: "Trial" };
+const catalog = (record: pf.CatalogRecord) => compile(pf.catalog({ name: "Trial", records: [record] }));
+const creature = { ...base, size: "medium", alignment: "N", type: pf.creatureTypes.animal } as const;
+type Gift = ReturnType<typeof pf.innate.ability>;
+const creatures = {
+  creatureSubtype: (gift: Gift) => pf.creatureSubtype({
+    ...base, requiresType: creature.type, classSkills: [], grants: [gift],
+  }),
+  monster: (gift: Gift) => pf.monster({ ...creature, role: "combat", pickName: "Fox", environment: "Wood",
+    organization: "Pair", treasure: "None", hitDice: 1, hp: 5, challenge: 1, modifiers: {}, grants: [gift] }),
+  animalCompanion: (gift: Gift) => pf.animalCompanion({
+    ...creature, hands: 0, classes: [pf.classes.druid], byLevel: {}, grants: [gift],
+  }),
+  inheritedTemplate: (gift: Gift) => pf.inheritedTemplate({
+    ...base, page: 1, challenge: { fromHD: 2, increase: 1 }, summoning: "Forest", grants: [gift],
+    defenses: { saves: [], reduction: { ability: "xDR", tiers: [{ fromHD: 1, amount: 1 }, { fromHD: 5, amount: 2 }] } },
+  }),
+};
+
+for (const [name, builder] of Object.entries(creatures)) {
+  test(name + " requires an innate helper even for grantable records", () => {
+    const create = builder as (gift: unknown) => pf.CatalogRecord;
+    const xml = parseXml(catalog(create(pf.innate.ability(pf.abilities.scent))));
+    expect(xml.one("thing").one("bootstrap").attr("thing")).toBe("xScent");
+    for (const [key, ref] of Object.entries(references)) {
+      for (const target of [ref, pf.grant(ref)])
+        expect(() => catalog(create(target)), key).toThrow(/innate helper/);
+    }
+  });
+}
+
+test("caster-level maneuvers need a defined attack, even when the reference is a weapon", () => {
+  const build = (attack: ReturnType<typeof pf.thrownAttack>) =>
+    catalog(pf.casterLevelManeuvers({ ...base, prefix: "Cast", maneuvers: ["trip"], attack }));
+  const weapon = pf.thrownAttack({ id: "wTrial", name: "Trial", damage: "1d6", damageType: "piercing",
+    critical: { minimum: 20, multiplier: 2 } });
+  expect(parseXml(build(weapon)).one("thing").one("bootstrap").attr("thing")).toBe("wTrial");
+  // @ts-expect-error Another catalog entry also has an identity, but cannot supply this attack.
+  expect(() => build(pf.feat({ ...base, effects: [pf.add(pf.checks.will, 1)] }))).toThrow(/thrown attack/);
+  for (const [key, ref] of Object.entries(references)) {
+    for (const target of [ref, pf.grant(ref)]) {
+      // @ts-expect-error Direct compilation bypasses the attack type.
+      expect(() => build(target), key).toThrow(/thrown attack/);
+    }
+  }
+});
+
+test("custom gizmos take native definitions, including custom components, never character grants", () => {
+  const build = (target: pf.NativeRecord) => parseXml(compile(pf.adjustment({
+    ...base, gizmo: pf.gizmo("Slots", target),
+  }))).one("thing").one("child").one("bootstrap").attr("thing");
+  for (const [key, ref] of Object.entries(references)) {
+    if (typeof ref !== "string" && ref.kind === "definition") expect(build(ref), key).toBe(ref.id);
+    else {
+      // @ts-expect-error A name or ID alone has no query component.
+      expect(() => build(ref), key).toThrow(/native record/);
+    }
+    // @ts-expect-error A conditional grant cannot be a gizmo child.
+    expect(() => build(pf.grant(ref)), key).toThrow(/native record/);
+  }
+});
+
+const effects = [pf.appendDescription("Actor")];
+const editor = pf.purchaseEditor({
+  id: "Boot", title: "Boot", panel: "Fit", template: "Skills", defaultSlot: "feet", excludedSlots: [],
+}, pf.selectionList({ target: "skill" }));
+const child = (grant: pf.Grant) => compile(pf.adjustment({ ...base, grants: [grant] }));
+const idOnly = {
+  special: (id: string) => child(pf.special(id, "Trial", "Trial")),
+  ability: (id: string) => child(pf.ability({ id, name: "Call", effects: [pf.add(pf.checks.will, 1)] })),
+  activation: (id: string) => child(pf.activation({ id, name: "Call", effects: [pf.add(pf.checks.will, 1)] })),
+  resource: (id: string) => child(pf.resource({ id, name: "Call", daily: 1 })),
+  instances: (id: string) => child(pf.activations({
+    id, name: "Call", instances: [{ value: 1, label: "Once" }], effects: value => [pf.add(pf.checks.will, value)],
+  })),
+  fixedRace: (id: string) => compile(pf.adjustment({ ...base, effects, minion: pf.raceActor("mPet", id).minion })),
+  raceMenu: (id: string) => {
+    const { minion, inputs } = pf.chooseRaceActor("mPet", [id]);
+    return compile(pf.adjustment({ ...base, effects, minion, inputs }));
+  },
+  purchase: (id: string) => {
+    const item = pf.customMagicItem({ identity: base, editor: {
+      ...editor, purchase: { template: "BuyGeneral", bootstrap: id },
+    } });
+    const data = pf.catalog({ name: "Trial", records: [item] });
+    return compile(structureFile("Trial", data.entities));
+  },
+  data: (id: string) => compile(dataFile("Trial", [
+    ["thing", { ...base, compset: "Ability" }, ["bootstrap", { thing: id }]],
+  ])),
+  structure: (id: string) => compile(structureFile("Trial", [
+    ["entity", { id: "eTrial", form: "Form" }, ["bootstrap", { thing: id }]],
+  ])),
+};
+
+for (const [name, build] of Object.entries(idOnly)) {
+  test(name + " takes a record ID and never coerces an object into an ID", () => {
+    const id = references.external;
+    const links = [...parseXml(build(id)).walk()].filter(node => node.tag === "bootstrap");
+    expect(links.map(link => link.attr("thing"))).toEqual([id]);
+    for (const [key, ref] of Object.entries(references)) {
+      for (const target of [ref, pf.grant(ref)]) {
+        if (typeof target === "string") continue;
+        // @ts-expect-error Direct builds can supply a reference in a string slot.
+        expect(() => build(target), key).toThrow(/identifier|record ID|race choices/);
+      }
+    }
+    for (const bad of ["", "bad!"]) expect(() => build(bad)).toThrow(/identifier|record ID/);
+  });
+}
+
+test("an actor menu cannot disguise another record kind as a race query", () => {
+  const input = pf.chooseDefinition(pf.component("skill", "BaseRace"), { groups: { thingid: ["skFly"] } });
+  expect(() => compile(pf.adjustment({ ...base, effects, inputs: [input],
+    // @ts-expect-error A skill query cannot choose a race.
+    minion: { id: "mPet", race: { input, directSpeeds: [] } },
+  }))).toThrow("Expected race choices");
+});
+
+test("each generated row links to its own adjustment in the same file", () => {
+  const doc = parseXml(compile(legacy));
+  const links = doc.one("thing", { id: legacy.id }).all("bootstrap").map(node => node.attr("thing"));
+  const children = doc.all("thing").filter(node => node.attr("id") !== legacy.id && node.attr("compset") === "InPlay");
+  expect(links.length).toBeGreaterThan(1);
+  expect(links.sort()).toEqual(children.map(node => node.attr("id")).sort());
+  for (const [key, ref] of Object.entries(references)) {
+    for (const childPrefix of [ref, pf.grant(ref)]) {
+      if (typeof childPrefix === "string") continue;
+      // @ts-expect-error Row IDs are generated from a prefix, never from a reference.
+      expect(() => compile({ ...legacy, layout: { ...legacy.layout, childPrefix } }), key).toThrow(/Hero Lab ID/);
+    }
+  }
+});

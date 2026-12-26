@@ -63,11 +63,10 @@ const allowed = {
   gear: worn, wondrousItem: worn, customMagicItem: worn, weaponProperty: worn, armorProperty: worn,
 } as const satisfies { [H in Helper]: readonly Accepts<H>[] };
 
-type Wrapped<R> = R extends string | pf.NativeRecord ? ReturnType<typeof pf.grant<R>> : never;
+type Wrapped<R extends Reference> = ReturnType<typeof pf.grant<(typeof references)[R]>>;
 type Unexpected = { [H in Helper]: Exclude<Accepts<H>, (typeof allowed)[H][number]> }[Helper];
 type WrongWrapper = { [H in Helper]: {
-  [R in Reference]: Wrapped<(typeof references)[R]> extends never ? never :
-    Wrapped<(typeof references)[R]> extends First<(typeof helpers)[H]>
+  [R in Reference]: Wrapped<R> extends First<(typeof helpers)[H]>
       ? Exclude<R, Accepts<H>> : Extract<R, Accepts<H>>
 }[Reference] }[Helper];
 type AssertNever<T extends never> = T;
@@ -81,8 +80,7 @@ for (const name of Object.keys(helpers) as Helper[]) {
     for (const key of Object.keys(references) as Reference[]) {
       const ref = references[key];
       const id = typeof ref === "string" ? ref : ref.id;
-      const forms = typeof ref === "string" || ref.kind === "definition" ? [ref, pf.grant(ref)] : [ref];
-      for (const target of forms) {
+      for (const target of [ref, pf.grant(ref)]) {
         const compileTarget = () => build(create(target));
         if (!valid.has(key)) {
           expect(compileTarget, key).toThrow(/reference|weapons initialize before/);
@@ -96,6 +94,64 @@ for (const name of Object.keys(helpers) as Helper[]) {
       expect(() => create(ref)).toThrow(/record|reference|existing ability/);
   });
 }
+
+const profile = { id: "tShape", name: "Shape" };
+const adjustments = {
+  adjustment: (ref: Grant<typeof pf.adjustment>) => pf.adjustment({ ...base, grants: [ref] }),
+  profile: (ref: NonNullable<pf.Profile["grants"]>[number]) =>
+    pf.adjustment({ ...base, profiles: [{ ...profile, grants: [ref] }] }),
+  creatureForm: (ref: Grant<typeof pf.creatureForm>) =>
+    pf.adjustment({ ...base, profiles: [pf.creatureForm({ ...profile, size: "small", speed: 20, grants: [ref] })] }),
+};
+
+// These three lists require grant(), even for an external ID. Check both
+// directions so a widened type cannot silently admit another kind.
+type AdjustmentPath = keyof typeof adjustments;
+type Valid = (typeof permanent)[number];
+type AdjustmentSignatures = AssertNever<{
+  [H in AdjustmentPath]: {
+    [R in Reference]: (typeof references)[R] extends First<(typeof adjustments)[H]> ? R :
+      Wrapped<R> extends First<(typeof adjustments)[H]> ? Exclude<R, Valid> : Extract<R, Valid>
+  }[Reference]
+}[AdjustmentPath]>;
+
+for (const name of Object.keys(adjustments) as AdjustmentPath[]) {
+  test(name + " grants only compatible wrapped records while active", () => {
+    const create = adjustments[name] as (ref: unknown) => pf.Adjustment;
+    const valid = new Set<Reference>(permanent);
+    for (const key of Object.keys(references) as Reference[]) {
+      const ref = references[key];
+      expect(() => compile(create(ref)), key).toThrow(/grant\(\.\.\.\)/);
+      const build = () => compile(create(pf.grant(ref)));
+      if (!valid.has(key)) {
+        expect(build, key).toThrow(/Trial .*reference, received/);
+        continue;
+      }
+      const owner = parseXml(build()).one("thing", { id: base.id });
+      const target = typeof ref === "string" ? ref : ref.id;
+      const guard = owner.one("bootstrap", { thing: target }).one("containerreq");
+      expect(guard.text).toContain(name === "adjustment" ? "pIsOn" : profile.id);
+    }
+    for (const bad of [null, undefined, "", pf.procedure("Trial")])
+      expect(() => compile(create(bad))).toThrow(/grant/);
+  });
+}
+
+test("form weapons initialize after selection and before Hero Lab evaluates weapons", () => {
+  const rule = pf.adjustment({ ...base, profiles: [
+    pf.creatureForm({ ...profile, size: "medium", speed: 30, attacks: [{ kind: "bite", damage: "1d6" }] }),
+    { id: "tBlade", name: "Blade", grants: [pf.grant(pf.weapons.dagger)] },
+  ] });
+  const owner = parseXml(compile(rule)).one("thing", { id: base.id });
+  const selection = owner.all("eval").find(e => e.text.includes("pulltags"))!;
+  for (const [thing, form] of [["wBite", profile.id], ["wDagger", "tBlade"]] as const) {
+    const guard = owner.one("bootstrap", { thing }).one("containerreq");
+    expect(guard.text).toContain(form);
+    expect(guard.attr("phase")).toBe("First");
+    expect(+guard.attr("priority")).toBeGreaterThan(+selection.attr("priority"));
+    expect(+guard.attr("priority")).toBeLessThan(495);
+  }
+});
 
 test("a poison keeps its attack, amount and duration when wrapped", () => {
   const xml = build(helpers.poison(pf.grant(pf.abilities.strengthPoison)));

@@ -126,6 +126,8 @@ export function casterLevelManeuvers(spec: Identity<"adjustment"> & {
   attack: ReturnType<typeof thrownAttack>; maneuvers: readonly CombatManeuver[]; prefix: string;
   calculate?: Parameters<typeof casterWeapon>[4]; maxProjectiles?: number;
 }): CatalogRecord {
+  if (spec.attack?.component !== "Weapon" || !spec.attack.identity)
+    throw Error(ruleLabel(spec.id, spec.name) + " — Expected a thrown attack record");
   return {
     ...recordHeader("InPlay", spec), fields: { pUsePicks: 1, pUsePicks2: 1 },
     tags: [tag("Helper","AdjSpell"), tag("OthAdjCat","Spell"), tag("Adjust2nd","YourWep"), tag("Adjustment","Attribute")],

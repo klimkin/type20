@@ -1,6 +1,6 @@
 import {
   add, equal, floorDivide, forEach, gizmo, inGizmo, join, minus, procedure, record, set, signed, special, times, when, where,
-  pickOf, sequenceOf, type Action, type Feature, type PolyForm, type Profile, type Stat,
+  pickOf, sequenceOf, type Action, type AdjustmentFeature, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, naturalArmorBonus, senses, shields, skillBonus } from "./adjustments";
 import type { Energy, Maneuver, NaturalAttack, Size } from "./creature";
@@ -10,6 +10,7 @@ import { movement } from "./race";
 import { components, skills } from "./components";
 import { abilities } from "./references";
 import { abilityNames } from "./checks";
+import { lookup } from "./validation";
 import { abilityModifier } from "./requirements";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
@@ -27,7 +28,7 @@ export type CreatureForm = Readonly<{
   powers?: readonly (keyof typeof native)[];
   resistance?: Partial<Record<Energy, number>>;
   vulnerable?: readonly Energy[];
-  grants?: readonly Feature[];
+  grants?: readonly AdjustmentFeature[];
   strength?: number; dexterity?: number; constitution?: number; naturalArmor?: number;
 }>;
 
@@ -37,7 +38,7 @@ function physical(id: string, field: string, displayName = id): Stat {
 
 // Native trample derives DC from racial HD. In a polymorph the caster uses
 // the spell DC, but damage still changes whenever their Strength changes.
-export function spellTrample(id: string, damage: NaturalAttack["damage"]): Feature {
+export function spellTrample(id: string, damage: NaturalAttack["damage"]) {
   const str = abilityModifier("STR");
   return special(id, "Trample", "Move over smaller creatures. Reflex against the spell DC halves damage.",
     join("Trample (", damage, signed(floorDivide(times(str, 3), 2)), ", spell DC)"));
@@ -74,8 +75,10 @@ export function creatureForm(form: CreatureForm): Profile {
       { kind: "mark", target, group: "Maneuver", tag, step: "gear" },
     ));
   }
-  const grants: Feature[] = [...form.grants ?? [], ...(form.senses ?? []).map(sense => senses[sense])];
-  for (const power of form.powers ?? []) grants.push({ kind: "grant", id: native[power] });
+  const grants: AdjustmentFeature[] = [...form.grants ?? [], ...(form.senses ?? []).map(sense => senses[sense])];
+  for (const power of form.powers ?? []) {
+    grants.push({ kind: "grant", recordType: "ability", id: lookup(native, power, "form power", form) });
+  }
   for (const key of Object.keys(rangedSenses) as (keyof typeof rangedSenses)[]) {
     const value = form.ranges?.[key];
     if (value) grants.push(rangedSenses[key](value));
@@ -84,7 +87,7 @@ export function creatureForm(form: CreatureForm): Profile {
     const value = form.resistance?.[key];
     if (value) grants.push(energyResistance(key, value));
     if (form.vulnerable?.includes(key)) {
-      grants.push({ kind: "grant", id: "xVul" + (key === "sonic" ? "Sonic" : energy[key]) });
+      grants.push({ kind: "grant", recordType: "ability", id: "xVul" + (key === "sonic" ? "Sonic" : energy[key]) });
     }
   }
   for (const attack of form.attacks ?? []) {

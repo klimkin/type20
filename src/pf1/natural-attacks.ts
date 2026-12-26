@@ -3,6 +3,7 @@ import {
   type Collection, type Feature, type Minion, type PickRef, type PolyForm,
 } from "../adjustment";
 import type { NaturalAttack } from "./creature";
+import { lookup } from "./validation";
 import { components } from "./components";
 
 const dice: Record<NaturalAttack["damage"], string> = {
@@ -16,15 +17,15 @@ export const attacks: Record<NaturalAttack["kind"], string> = {
   constrict: "wConstrict", rake: "wRake", trample: "wTrample", rend: "wRend", spikes: "wManSpike",
 };
 
-export function grantNaturalAttack(attack: NaturalAttack, customGroup?: string): Feature[] {
-  const grants: Feature[] = [];
+export function grantNaturalAttack(attack: NaturalAttack, customGroup?: string): Feature<"weapon">[] {
+  const grants: Feature<"weapon">[] = [];
   const count = attack.count ?? 1;
   if (!Number.isSafeInteger(count) || count < 1) throw Error("Invalid natural attack count");
   // On a two-handed race Classic caps each claw pick at two attacks.
   const group = attack.kind === "claws" ? 2 : count;
   for (let remaining = count; remaining > 0; remaining -= group) {
-    grants.push({ kind: "grant", id: attacks[attack.kind],
-      properties: { Value: String(Math.min(group, remaining)), wMain: dice[attack.damage],
+    grants.push({ kind: "grant", recordType: "weapon", id: lookup(attacks, attack.kind, "natural attack"),
+      properties: { Value: String(Math.min(group, remaining)), wMain: lookup(dice, attack.damage, "natural attack damage"),
         ...(customGroup ? { Custom: customGroup } : {}) } });
   }
   return grants;
