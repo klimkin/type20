@@ -58,8 +58,12 @@ export function scripts(d: Plan) {
     }),stop,
   ]));
   const expires = d.endWhen === "allConsumed";
-  const life = !expires ? [] : ["R","A","N"].map((code,index) =>
-    (index ? increase : set)(alive,sum(position(flags,code),1)));
+  // Only a spent row proves that this reading ever had a use.
+  const life = !expires ? [] : [
+    set(alive,1),
+    when(ne(position(flags,"X"),-1),["R","A","N"].map((code,index) =>
+      (index ? increase : set)(alive,sum(position(flags,code),1)))),
+  ];
   const lookup = [
     cases(checks.map((c,k) => [eq(which,k),[set(nm,c.label)]])),
     cases(mods.map(m => [same(amount,d.modifierCode(m.key)),[set(val,m.label)]])),
@@ -89,7 +93,10 @@ export function scripts(d: Plan) {
     ]),
     set(mode,"Live"),when(present(history),[set(mode,"History")]),
     set(name,format(d.source.name+" - ",nleft," left - ",mode)),
-    ...(d.endWhen === "allConsumed" ? [when(absent(nleft),[set(name,format(d.source.name+" - Ended - ",mode))])] : []),
+    ...(d.endWhen === "allConsumed" ? [when(absent(nleft),[
+      when(ne(position(flags,"X"),-1),[set(name,format(d.source.name+" - Ended - ",mode))],
+        [set(name,format(d.source.name+" - Ongoing - ",mode))]),
+    ])] : []),
     set(description,hist),
   ];
   const transition = (row: number) => [

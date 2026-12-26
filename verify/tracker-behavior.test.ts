@@ -3,7 +3,8 @@ import { program, select } from "type20/core";
 import { checks, draw, effectPools, luck, penalty, spellAdjustment } from "type20/pf1";
 import { compile } from "type20/herolab";
 import { pools } from "../test/simulation/pools";
-import { penalties, zero } from "../test/simulation/reading";
+import { parseXml } from "../tools/xml";
+import { penalties, rows, zero } from "../test/simulation/reading";
 import harrowing from "../rules/harrowing";
 
 test("a saved reading preserves its active attack, spent use and persistent penalties", () => {
@@ -117,4 +118,29 @@ test("reroll refuses damaged status or spending data without replacing the readi
     run(hero, { random: () => { throw Error("rerolled invalid data"); } });
     expect(hero.root.Notes).toBe(damaged);
   }
+});
+
+test("a draw with no consumable results stays ongoing in either layout", () => {
+  const lasting = { target: checks.attack, effect: penalty(2).persistent() };
+  const once = { target: checks.will, effect: luck(1).consumable() };
+  const spec = { ...base, endWhen: "allConsumed" as const,
+    onAdd: draw([lasting,once],2,{ replacement:true }).map(row => row) };
+  const row = rows(parseXml(compile(spellAdjustment(spec))).all("thing"));
+  const pool = pools(spellAdjustment({ ...spec, layout:effectPools("NoUse") }));
+  const list = row.fresh(), tracker = pool.fresh();
+  const expected: [number[], number[]] = [[-4,0,0,0,0,0],zero];
+  for (const options of [{random: () => 0},{loading:true},{}]) {
+    expect(row.run(list,options)).toEqual(expected);
+    expect(pool.run(tracker,options)).toEqual(expected);
+    expect(list[0]!.livename).not.toContain("Ended");
+    expect(list.slice(1).every(f => f.shown && f.pIsOn)).toBe(true);
+  }
+  const mixed = row.fresh();
+  let i = 0;
+  row.run(mixed,{random: () => i++});
+  mixed[2]!.pIsOn = 1;
+  expect(row.run(mixed)[1][4]).toBe(1);
+  mixed[2]!.pIsOn = 0;
+  expect(row.run(mixed)).toEqual([zero,zero]);
+  expect(mixed[0]!.livename).toContain("Ended");
 });

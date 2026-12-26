@@ -29,9 +29,9 @@ can change these defaults.
 
 `endWhen: "manual"` keeps persistent effects until the parent is switched
 off or removed. With `"allConsumed"`, spending the last available use
-ends them once the active roll finishes. A pooled reading with zero
-consumables granted has no last use to spend. In either layout, a rule
-that can only grant persistent effects must use `"manual"`.
+ends them once the active roll finishes. If a draw grants no uses, its
+persistent effects stay active in both layouts. A rule that can only grant
+persistent effects must use `"manual"`.
 
 Pooled trackers never import a reading from personal Duration text.
 The pre-release row-to-pool conversion has been retired. Existing P1 and
