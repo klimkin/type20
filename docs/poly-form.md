@@ -65,6 +65,8 @@ keep their roles explicit. The compiler handles their scheduling and attaches
 the native gizmo. For example, the tier I binding can be expressed as follows.
 
 ```ts
+import { components, polyForm, procedure, record } from "type20/pf1";
+
 const form = polyForm({
   source: record(components.adjustments, "pBeasShap1"),
   duration: "1 min./level",

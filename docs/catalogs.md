@@ -86,8 +86,13 @@ both items a `combinedNote` and point the supplement at the original outfit
 record. The [gear example](../examples/gear.ts) declares the furs this way.
 
 ```ts
-combinedNote: against("cold weather", add(checks.fortitude, circumstance(2))),
-supplements: equipment.coldWeatherOutfit,
+import { add, against, checks, circumstance, equipment, gear } from "type20/pf1";
+
+gear({
+  id: "gFurs", name: "Furs", weight: 5, cost: 12,
+  combinedNote: against("cold weather", add(checks.fortitude, circumstance(2))),
+  supplements: equipment.coldWeatherOutfit,
+})
 ```
 
 Define both items in the same catalog. Omit `supplements` on the item that
@@ -256,6 +261,8 @@ to a feat or race run as written. Use ordinary `effects` for game mechanics.
 | Procedures | Use `procedure` for a shared calculation and include its `definition` in the catalog. Use `callable` for a procedure already supplied by Hero Lab. |
 
 ```ts
+import { program as p } from "type20/core";
+
 const price = p.procedure("priceUnits", { units: "number", cost: "number" },
   ({ units, cost }) => [p.set(cost, p.multiply(units, 250))]);
 
@@ -299,8 +306,15 @@ In `stance()`, wrap `add(dodgeBonus, amount)` in `against` for a note
 that leaves the displayed Armor Class unchanged.
 
 ```ts
-duration: abilityModifier("CON", { minimum: 1 }),
-bonus: against("melee attacks", add(dodgeBonus, scaling({ base: 1, everyLevels: 6 }))),
+import { abilityModifier, add, against, classes, dodgeBonus, ragePower, scaling, stance } from "type20/pf1";
+
+stance({
+  id: "cGuard", name: "Guarded Stance", class: classes.barbarian,
+  category: ragePower, activation: "Active", conflict: "Choose one rage stance.",
+  duration: abilityModifier("CON", { minimum: 1 }),
+  bonus: against("melee attacks", add(dodgeBonus, scaling({ base: 1, everyLevels: 6 }))),
+  display: ["Gain a ", " dodge bonus to AC against melee attacks."],
+})
 ```
 
 The duration is the Constitution modifier in rounds, with a minimum of one.

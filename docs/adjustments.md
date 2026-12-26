@@ -118,6 +118,8 @@ The [Native Race Probe](native-race.md) shows the results for two stock
 creatures and a character using Beast Shape.
 
 ```ts
+import { appendDescription, forEach, hero } from "type20/pf1";
+
 forEach(hero.naturalAttacks, attack => [
   appendDescription(attack.summary),
 ])
@@ -127,6 +129,8 @@ To work with one kind, use the same names as the attack entries in
 `creatureForm`. For example, this effect describes paired claws.
 
 ```ts
+import { appendDescription, equal, forEach, hero, join, when } from "type20/pf1";
+
 forEach(hero.naturalAttacks.ofKind("claws"), claw => [
   when(equal(claw.count, 2),
     appendDescription(join("Paired claws, ", claw.damageDice, " each"))),
@@ -147,6 +151,9 @@ multiple pairs of claws. A creature with no matching weapon skips the loop.
 ## Apply a rule to several objects
 
 ```ts
+import { above, add, counter, forEach, hero, knowledge, skillBonus, when, where } from "type20/pf1";
+
+const amount = counter();
 when(above(amount, 0),
   forEach(where(hero.skills, knowledge), skill => [
     add(skillBonus(skill), amount),
@@ -170,6 +177,8 @@ TypeScript checks declared kinds. The installed game determines whether IDs
 exist and whether a given record belongs to the declared component.
 
 ```ts
+import { chooseDefinition, components, definitionIs, pickOf, skillBonus, skills } from "type20/pf1";
+
 const skill = chooseDefinition(components.skills);
 const selected = definitionIs(skill, skills.perception);
 const bonus = skillBonus(pickOf(skills.perception));
@@ -203,6 +212,8 @@ selected fields directly.
 ## Grant an ability or a resource
 
 ```ts
+import { activation, add, adjustment, checks, counter, resource } from "type20/pf1";
+
 const amount = counter({ min: 1, max: 4 });
 
 const focus = adjustment({
@@ -233,11 +244,16 @@ Feats, gear and animal companions also accept these checks in `requirements`.
 evaluates them and marks a failed prerequisite.
 
 ```ts
-requirements: [
-  prerequisite("Perception 1 rank required.", atLeast(skillRanks(skills.perception), 1)),
-  prerequisite("Point-Blank Shot or 5th level required.",
-    any(hasFeat("fPointBlnk"), atLeast(characterLevel, 5))),
-]
+import { any, atLeast, characterLevel, feat, hasFeat, prerequisite, skillRanks, skills } from "type20/pf1";
+
+feat({
+  id: "fKeenAim", name: "Keen Aim",
+  requirements: [
+    prerequisite("Perception 1 rank required.", atLeast(skillRanks(skills.perception), 1)),
+    prerequisite("Point-Blank Shot or 5th level required.",
+      any(hasFeat("fPointBlnk"), atLeast(characterLevel, 5))),
+  ],
+})
 ```
 
 | Requirement | Expression |
@@ -289,7 +305,12 @@ nothing when a calculated value is negative. Use a plain negative
 amount for an additive penalty.
 
 ```ts
-effects: [
+import {
+  abilityScore, add, adjustment, armorClassBonus, checks, deflection,
+  dodgeBonus, enhancement, morale, naturalArmorBonus, sacred, speedBonus,
+} from "type20/pf1";
+
+const effects = [
   add(checks.saves, sacred(2)),
   add(armorClassBonus, deflection(1)),
   add(checks.attack, morale(2)),
@@ -297,7 +318,8 @@ effects: [
   add(dodgeBonus, 1),
   add(naturalArmorBonus, 2),
   add(speedBonus, 10),
-]
+];
+adjustment({ id: "pBlessing", name: "Blessing", effects })
 ```
 
 `maneuverBonus("grapple")` and `maneuverDefense("grapple")` are the CMB and CMD of one
@@ -323,6 +345,8 @@ Use `sequenceOf` to read the field before the typed bonus if you need
 the earlier value. Later or unordered reads fail the build.
 
 ```ts
+import { add, bonusOf, checks, join, pickOf, sequenceOf, signed, skillBonus, skills, title, totalOf } from "type20/pf1";
+
 const stealth = skillBonus(pickOf(skills.stealth));
 const effects = [
   sequenceOf(add(stealth, 2), add(checks.will, bonusOf(stealth))),
@@ -376,6 +400,9 @@ bonuses. To apply an enhancement after `multiply` or `set`, target the
 weapon bonus in both steps.
 
 ```ts
+import { add, choose, enhancement, hero, multiply, sequenceOf, weaponBonus } from "type20/pf1";
+
+const weapon = choose(hero.weapons);
 sequenceOf(
   multiply(weaponBonus(weapon), 2),
   add(weaponBonus(weapon), enhancement(1)),
@@ -403,6 +430,8 @@ player switches on. Its text is the label of the In-Play checkbox. Use `toggle: 
 for the record's own name.
 
 ```ts
+import { add, checks, feat } from "type20/pf1";
+
 feat({
   id: "fRush", name: "Rush", requirements: [], toggle: "Charging this round",
   effects: [add(checks.attack, 1)],
@@ -413,6 +442,8 @@ A feat accepts up to two `choose(...)` menus in `inputs`. Each menu selects
 something on the current hero. Reuse the same choice in `effects` or a calculated `uses.count`.
 
 ```ts
+import { add, choose, feat, hero, skillBonus } from "type20/pf1";
+
 const skill = choose(hero.skills)
 feat({
   id: "fPractice", name: "Practice",
@@ -435,6 +466,8 @@ and the [two-menu trial](../diagnostics/feat-menus.ts).
 effects work on a weapon picked with `choose` or visited with `forEach`.
 
 ```ts
+import { extraDamage, weaponProperty } from "type20/pf1";
+
 weaponProperty({
   id: "ipFrost", name: "Frost", price: { bonus: 1 },
   effects: weapon => [extraDamage(weapon, "+1d6 Cold")],
@@ -454,6 +487,8 @@ the property's effects separately.
 To give every weapon +1 per four character levels, use the following effect.
 
 ```ts
+import { add, characterLevel, floorDivide, forEach, hero, weaponBonus } from "type20/pf1";
+
 forEach(hero.weapons, weapon => [
   add(weaponBonus(weapon), floorDivide(characterLevel, 4)),
 ])
@@ -465,6 +500,11 @@ Hero Lab applies this weapon bonus to both attacks and damage. Use
 ## Write a racial or class ability
 
 ```ts
+import {
+  add, classAbility, classes, floorDivide, pickOf,
+  racialAbility, skillBonus, skills, sourceClassLevel,
+} from "type20/pf1";
+
 racialAbility({
   id: "raTideborn", name: "Tideborn", type: "extraordinary", kind: "skill",
   toggle: "Under water",
@@ -485,6 +525,8 @@ archetype grants.
 An ability can also carry numbers. Hero Lab works out the DC and keeps the uses tracker.
 
 ```ts
+import { abilityModifier, add, checks, classAbility, floorDivide, plus, sourceClassLevel } from "type20/pf1";
+
 const bonus = floorDivide(sourceClassLevel, 2);
 classAbility({
   id: "cBattleCry", name: "Battle Cry", type: "supernatural", toggle: true,
@@ -524,6 +566,8 @@ once per hero because its active choice is recorded on the hero. Use stable
 IDs across releases to preserve choices when reordering the catalog.
 
 ```ts
+import { add, adjustment, checks, senses } from "type20/pf1";
+
 adjustment({
   id: "pStance", name: "Stance",
   profiles: [

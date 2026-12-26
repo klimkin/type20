@@ -7,6 +7,8 @@ A new race can appear after Pathfinder reloads if it matches the query and
 Hero Lab makes it available. The menu needs no Type20 catalog entry.
 
 ```ts
+import { chooseRace } from "type20/pf1";
+
 const race = chooseRace({
   types: ["animal", "magical beast"],
   sizes: ["small", "medium", "large"],
@@ -60,6 +62,8 @@ It can also produce its own validation messages.
    readout again. This change needs no Type20 build or Pathfinder reload.
 
 ```ts
+import { adjustment, appendDescription, forEach, join, nameOf, numberText, raceActor } from "type20/pf1";
+
 const actor = raceActor("mExample");
 const probe = adjustment({
   id: "pExample", name: "Inspect a creature", minion: actor.minion,
@@ -175,6 +179,8 @@ on the character. They do not say which ones are legal in a particular round.
 ## How to use this in a rule
 
 ```ts
+import { appendDescription, forEach, hero, raceDefinition, title, when } from "type20/pf1";
+
 const tiger = raceDefinition("rmDiTiger");
 const showPounce = when(tiger.hasPounce, title(tiger.name));
 const hasClaws = tiger.hasNaturalAttack("claws");
@@ -197,6 +203,8 @@ without leaving Adjust. The same dashboard character changes race. Saving
 and reloading the test portfolio preserved the Dire Tiger selection.
 
 ```ts
+import { chooseRaceActor } from "type20/pf1";
+
 const actor = chooseRaceActor("mT20Pick", ["rmLeopard", "rmDiTiger", "rmEagle"], ["climb", "fly"]);
 ```
 

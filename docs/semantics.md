@@ -46,7 +46,10 @@ Let `stealth` denote the additive Stealth bonus field. With 4 already in
 that field, these effects leave 5 in either order.
 
 ```ts
-effects: [capAt(stealth, 5), add(stealth, 3)]
+import { add, capAt, pickOf, skillBonus, skills } from "type20/pf1";
+
+const stealth = skillBonus(pickOf(skills.stealth));
+const effects = [capAt(stealth, 5), add(stealth, 3)];
 ```
 
 Use `add(stealth, minimum(amount, 5))` to limit just one contribution.
@@ -66,7 +69,10 @@ Each step sees the preceding steps. Here Will uses the increased Stealth
 bonus, even if the outer cap later reduces that bonus.
 
 ```ts
-effects: [
+import { add, bonusOf, capAt, checks, pickOf, sequenceOf, skillBonus, skills } from "type20/pf1";
+
+const stealth = skillBonus(pickOf(skills.stealth));
+const effects = [
   capAt(stealth, 5),
   sequenceOf(add(stealth, 3), add(checks.will, bonusOf(stealth))),
 ]
@@ -104,6 +110,8 @@ in either order, with or without `sequenceOf`. The usual conflict checks
 still apply if one effect reads a field the other changes.
 
 ```ts
+import { add, checks, sequenceOf, set } from "type20/pf1";
+
 sequenceOf(set(checks.will, 3), add(checks.saves, 2))
 ```
 
@@ -112,6 +120,8 @@ With `add(checks.will, 2)` instead, both steps write the same field, so
 either sequence works. Adding first leaves +3 and setting first leaves +5.
 
 ```ts
+import { add, checks, morale, multiply, sequenceOf } from "type20/pf1";
+
 sequenceOf(multiply(checks.will, 2), add(checks.will, morale(2)))
 ```
 
@@ -145,6 +155,9 @@ when the same counter declaration is reused.
 A single guarded effect may change the value it tests.
 
 ```ts
+import { below, bonusOf, pickOf, set, skillBonus, skills, when } from "type20/pf1";
+
+const stealth = skillBonus(pickOf(skills.stealth));
 when(below(bonusOf(stealth), 3), set(stealth, 3))
 ```
 
@@ -153,7 +166,11 @@ group if another effect depends on the changed condition or value.
 Use a sequence to express the dependency.
 
 ```ts
-when(slashing, sequenceOf(makePiercing, addDamage))
+import { sequenceOf, when, type Action, type Predicate } from "type20/pf1";
+
+function onSlashing(slashing: Predicate, makePiercing: Action, addDamage: Action) {
+  return when(slashing, sequenceOf(makePiercing, addDamage));
+}
 ```
 
 Here `makePiercing` removes the slashing tag. Retesting `slashing` before
@@ -224,6 +241,8 @@ predicate holds. `against` accepts only an `add` and displays a note.
 It never changes the unconditional total.
 
 ```ts
+import { add, against, checks, circumstance, dodgeBonus } from "type20/pf1";
+
 const coldWeather = "cold weather";
 const meleeAttacks = "melee attacks";
 against(coldWeather, add(checks.fortitude, circumstance(2)))

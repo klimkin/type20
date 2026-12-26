@@ -4,7 +4,7 @@ import { verificationWorkspace } from "./workspace";
 
 const dir = verificationWorkspace();
 
-test("standalone TypeScript examples in the docs type-check against public exports", async () => {
+test("every TypeScript example in the docs type-checks against public exports", async () => {
   const root = resolve(".");
   const pkg = await Bun.file("package.json").json();
   const paths = Object.fromEntries(Object.entries<string>(pkg.exports)
@@ -12,12 +12,11 @@ test("standalone TypeScript examples in the docs type-check against public expor
   const sources: string[] = [];
   for (const file of new Bun.Glob("docs/**/*.md").scanSync()) {
     const text = await Bun.file(file).text();
-    // Fragments that borrow bindings from surrounding prose are not modules.
-    for (const match of text.matchAll(/^```ts\r?\n([\s\S]*?)^```/gm)) {
+    for (const match of text.matchAll(/^ {0,3}```(?:ts|typescript)[ \t]*\r?\n([\s\S]*?)^ {0,3}```/gm)) {
       const code = match[1]!;
-      if (!/^import /m.test(code)) continue;
       const line = text.slice(0, match.index).split("\n").length;
       const path = join(dir, file + "-" + line + ".ts");
+      expect(code.trim(), file + ":" + line).not.toBeEmpty();
       sources.push(path);
       await Bun.write(path, code.replaceAll('"../test/', '"' + root.replaceAll("\\", "/") + '/test/'));
     }
@@ -26,7 +25,7 @@ test("standalone TypeScript examples in the docs type-check against public expor
   const config = join(dir, "tsconfig.json");
   await Bun.write(config, JSON.stringify({
     extends: resolve("tsconfig.json"), include: [], files: sources,
-    compilerOptions: { paths, typeRoots: [resolve("node_modules/@types")] },
+    compilerOptions: { paths, moduleDetection: "force", typeRoots: [resolve("node_modules/@types")] },
   }));
   await Bun.$`bun check --no-script -p ${config}`;
 });

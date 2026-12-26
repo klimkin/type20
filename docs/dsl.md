@@ -122,6 +122,8 @@ when referring to the declared controls.
   reads a field that the same rule changes, choose which value Will sees.
 
 ```ts
+import { add, bonusOf, checks, pickOf, sequenceOf, skillBonus, skills } from "type20/pf1";
+
 const stealth = skillBonus(pickOf(skills.stealth));
 sequenceOf(add(stealth, 1), add(checks.will, bonusOf(stealth)))
 ```
@@ -158,10 +160,16 @@ Some rules create choices that must survive a save and reload. In
 [Harrowing](../rules/harrowing.ts), how often does this callback run?
 
 ```ts
-draw(deck, 9, { replacement: false }).map(({ target, alignment }) => ({
-  target,
-  effect: effectFor(alignment),
-}))
+import type { Check, Selector } from "type20/core";
+import { draw, type Alignment } from "type20/pf1";
+
+type Card = { target: Check; alignment: Alignment };
+function reading(deck: readonly Card[], effectFor: (alignment: Alignment) => Selector) {
+  return draw(deck, 9, { replacement: false }).map(({ target, alignment }) => ({
+    target,
+    effect: effectFor(alignment),
+  }));
+}
 ```
 
 **54 times at build time.** Each of six suits pairs with nine alignments.
@@ -174,6 +182,8 @@ A row pairs a **target** with an **effect**. This row gives one use of a +2
 luck bonus on a Reflex save.
 
 ```ts
+import { checks, luck } from "type20/pf1";
+
 const row = { target: checks.reflex, effect: luck(2).consumable() };
 ```
 
@@ -216,6 +226,12 @@ Ordinary array operations pair each of the six targets with each of the nine
 alignments.
 
 ```ts
+import { alignments, checks } from "type20/pf1";
+
+const suits = {
+  Hammer: checks.attack, Key: checks.reflex, Shield: checks.fortitude,
+  Book: checks.skills, Star: checks.will, Crown: checks.anyD20,
+};
 const deck = Object.values(suits).flatMap((target) =>
   alignments.map((alignment) => ({ target, alignment })),
 );
@@ -227,6 +243,8 @@ The card is lawful good. The hero's alignment is still unknown.
 ### Describe the possible outcomes
 
 ```ts
+import { byAlignment, luck, penalty } from "type20/pf1";
+
 const effectFor = byAlignment({
   neutralOpposition: ["LG", "LE", "CG", "CE"],
   opposite: penalty(1).persistent(),
@@ -324,6 +342,8 @@ Give each requested type one outcome. The optional `trace` label logs the
 draw index, race ID and name.
 
 ```ts
+import { checks, drawRaces, luck } from "type20/pf1";
+
 const encounter = drawRaces({
   types: ["animal", "magical beast"], count: 3, replacement: false,
 });
