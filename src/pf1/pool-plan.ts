@@ -36,7 +36,8 @@ export function poolPlan(plan: Plan) {
     });
   });
   const field = plan.tracking?.storage?.field?.id;
-  if (field === "pDuration" || field === "pSource") throw Error("Tracker field conflicts with Adjust");
+  if (field && ["pduration","psource","abtext","abtext2","livename"].includes(field.toLowerCase()))
+    throw Error("Tracker field conflicts with Adjust or the tracker display: "+field);
   const state = trackerStore(pools.length,slots,n,plan.tracking?.storage);
   const entries = pools.map((pool, index) => {
     const ambiguous = pools.some(other => other !== pool && other.label === pool.label);

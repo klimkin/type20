@@ -183,3 +183,11 @@ test("equal Will bonuses remain distinguishable in the editor and In-Play", () =
     expect(hero.actions.some(action => String(action.livename).includes("Will +1 "+kind))).toBe(true);
   }
 });
+
+test("the tracker cannot share saved storage with a display or scratch field", () => {
+  for (const field of ["abText","abText2","ABTEXT","livename","pDuration","pSource"])
+    expect(() => compile(spellAdjustment({ ...base,
+      layout:effectPools("Own",{storage:{version:"F1",field:program.state.savedText(field)}}),
+      onAdd:[{target:checks.will,effect:luck(1).consumable()}],
+    }))).toThrow("conflicts");
+});
