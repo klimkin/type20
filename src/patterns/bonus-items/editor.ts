@@ -4,7 +4,7 @@ import {
   type PurchaseForm, type SelectionList,
 } from "type20/pf1";
 
-type RankPolicy = { attribute: AbilityScore; every: number; count: number; amount: p.Numeric; mode?: "maximum" | "replace" };
+type RankPolicy = { attribute: AbilityScore; every: number; count: number; amount: p.Numeric };
 
 export type RankFields = ReturnType<typeof rankFields>;
 function rankFields(policy: RankPolicy) {
@@ -13,7 +13,7 @@ function rankFields(policy: RankPolicy) {
   const enabled = p.tagValue(p.self,"CalcAttr",abilityId(policy.attribute));
   const thresholds = list.fields.map((_,i) => policy.every*(i+1));
   return {
-    list,disabled: p.absent(enabled),amount: policy.amount,mode: policy.mode,
+    list,disabled: p.absent(enabled),amount: policy.amount,
     locked: thresholds.map(n => p.lt(p.state.index,n)),
     forEachSelected(apply: (skill: p.Selection) => p.Effects) {
       return p.when(p.present(enabled),list.fields.map((skill,i) =>

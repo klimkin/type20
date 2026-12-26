@@ -55,7 +55,7 @@ function validate(spec: CustomItem) {
   checkOptions(spec.affinity, ["preferred", "universalSlots", "unrestricted"], spec.name + " affinity");
   if (spec.target === "ability") {
     if (spec.ranks !== undefined)
-      checkOptions(spec.ranks, ["attribute", "every", "count", "amount", "mode"], spec.name + " ranks");
+      checkOptions(spec.ranks, ["attribute", "every", "count", "amount"], spec.name + " ranks");
     checkOptions(spec.naming, ["adjectives", "groups"], spec.name + " naming");
     for (const names of Object.values(spec.naming.groups)) checkOptions(names, ["pair", "trio"], spec.name + " group");
   }
@@ -89,7 +89,7 @@ function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: Retur
         p.allowEdits,...limits(spec,fields),
         whileEquipped([
           ...fields.map(f => p.when(p.present(f.selected),apply(f.chosen,value))),
-          ...(ranks ? [ranks.forEachSelected(f => [grantSkillRanks(f.chosen,ranks.amount,ranks.mode)])] : []),
+          ...(ranks ? [ranks.forEachSelected(f => [grantSkillRanks(f.chosen,ranks.amount)])] : []),
         ]),
         ...price(spec,fields,check),
       ],{ index: 2 }),

@@ -40,8 +40,8 @@ test("additive item scripts can leave more ranks than a full Hit Dice grant", ()
   expect(chosen.fields.skItem).toBe(13);
   run(grantSkillRanks(skill,hitDice));
   expect(chosen.fields.skItem).toBe(13);
-  run(grantSkillRanks(skill,hitDice,"replace"));
-  expect(chosen.fields.skItem).toBe(10);
+  // @ts-expect-error Unchecked builds must not silently ignore a third argument.
+  expect(() => grantSkillRanks(skill,hitDice,"replace")).toThrow("grantSkillRanks");
 });
 
 test("a skill amulet can use the public purchase primitives without the bonus item preset", () => {

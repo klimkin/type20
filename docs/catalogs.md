@@ -397,8 +397,8 @@ Pass the editor and programs to `customMagicItem` for the standard magic item
 tags and purchase entity. Include `bindItemSlot()` to apply the fourth saved choice
 as an equipment slot. `p.present(occupies("neck"))` checks that slot. Use
 `whileEquipped` to gate effects such as `grantSkillRanks(skill.chosen, amount)`.
-When all items use `grantSkillRanks` in its default mode, the highest grant
-wins in either order. Some native Hero Lab items add ranks to `skItem`.
+Among items using `grantSkillRanks`, the highest grant wins in either
+order. Some native Hero Lab items add ranks to `skItem`.
 If their scripts run later, they can raise the total above the highest grant.
 The [amulet test](../test/custom-items.test.ts) shows the complete composition.
 

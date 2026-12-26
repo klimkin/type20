@@ -9,10 +9,10 @@ import { bodySlots, type BodySlot } from "./catalog";
 import { effectKeys, equipmentEffects, type EquipmentOptions } from "./record-effects";
 
 export const occupies = (slot: BodySlot, item: Target = self) => tagValue(item,"Hero",lookup(bodySlots, slot, "body slot"));
-export function grantSkillRanks(skill: Target, amount: Numeric, mode: "maximum" | "replace" = "maximum") {
-  if (mode !== "maximum" && mode !== "replace") throw Error("Unknown skill rank mode: " + mode);
+export function grantSkillRanks(skill: Target, amount: Numeric) {
+  if (arguments.length !== 2) throw Error("grantSkillRanks takes a skill and an amount");
   const ranks = numberField("skItem",skill);
-  return set(ranks,mode === "replace" ? amount : limit("maximum",ranks,amount));
+  return set(ranks,limit("maximum",ranks,amount));
 }
 
 // The first three choices are available to the purchase editor's target pickers.
