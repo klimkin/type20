@@ -1,4 +1,5 @@
 import { checkOptions, ruleLabel } from "./compiler/identity";
+import { checkCollection, checkComponent, checkFilter } from "./compiler/queries";
 import type { RecordRef } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
 
@@ -21,8 +22,8 @@ export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonl
 // The item that carries a property. Each property record owns one.
 export type Host<K extends string = string> = Readonly<{ kind: "host"; type: K }>;
 export function where<K extends string>(from: Collection<K>, ...filters: Filter<NoInfer<K>>[]): Collection<K> {
-  for (const filter of filters) if (filter.type !== from.type)
-    throw Error("Expected a " + from.type + " filter, received " + filter.type);
+  checkCollection(from);
+  for (const filter of filters) checkFilter(from.type, filter);
   return { ...from, filters: [...(from.filters ?? []), ...filters] };
 }
 export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
@@ -37,6 +38,7 @@ export type DefinitionChoice<K extends string = string> =
 export function chooseDefinition<K extends string>(source: Component<K>, filter?: DefinitionFilter): DefinitionChoice<K>;
 export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
 export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {
+  checkComponent(source);
   checkOptions(filter, ["groups", "exclude"], "Definition filter");
   for (const entry of filter.exclude ?? []) checkOptions(entry, ["group", "tag"], "Definition exclusion");
   const { component, type } = typeof source === "string" ? { component: source, type: source } : source;
@@ -65,8 +67,10 @@ export type Gizmo = Readonly<{ entity: string; contents: readonly NativeRecord[]
 export function gizmo(entity: string, ...contents: NativeRecord[]): Gizmo {
   return { entity, contents };
 }
-export function inGizmo<K extends string>(owner: Gizmo, source: Component<K>): Collection<K> {
-  return { type: source.type, component: source.component, gizmo: owner };
+export function inGizmo<K extends string>(owner: Gizmo, source: Collection<K>): Collection<K> {
+  checkCollection(source);
+  if (source.minion || source.gizmo) throw Error("Collection already has an owner");
+  return { ...source, gizmo: owner };
 }
 export type Procedure = Readonly<{ kind: "procedure"; id: string }>;
 export const procedure = (id: string): Procedure => ({ kind: "procedure", id });
@@ -78,6 +82,7 @@ export const definitionValue = (target: ThingRef, field: string): Amount => ({ k
 export const hasBootstrap = (target: ThingRef, ref: string | NativeRecord): Predicate =>
   ({ kind: "hasBootstrap", target, id: typeof ref === "string" ? ref : ref.id });
 export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], source?: string | Component): Action => {
+  if (source !== undefined) checkComponent(source);
   const item: Bootstrap = { kind: "bootstrap" };
   const component = typeof source === "string" ? source : source?.component;
   return { kind: "eachBootstrap", target, item, effects: apply(item), ...(component === undefined ? {} : { component }) };
@@ -98,6 +103,7 @@ export const appendDescription = (label: Label, target?: PickRef | Stat): Action
   ({ kind: "appendDescription", label, ...(target && { target: target.kind === "stat" ? target.target : target }) });
 
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
+  checkCollection(from);
   return { kind: "choice", from };
 }
 export function counter(options: { min?: number; max?: number; initial?: number } = {}): Counter {
@@ -163,7 +169,7 @@ export const equal = comparison("equal");
 export const atLeast = comparison("atLeast");
 export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoInfer<K>>): Predicate {
   const type = "from" in target ? target.from.type : target.type;
-  if (filter.type !== type) throw Error("Expected a " + type + " filter, received " + filter.type);
+  checkFilter(type, filter);
   return { kind: "matches", target, filter };
 }
 export const all = (...terms: Predicate[]): Predicate => ({ kind: "all", terms });
@@ -186,6 +192,7 @@ export function forEach<K extends string, T>(source: View<K, T>, apply: Apply<T>
 export function forEach<K extends string>(source: Collection<K>, apply: Apply<Member<K>>): Action;
 export function forEach<K extends string, T>(source: Collection<K> | View<K, T>, apply: Apply<Member<K> | T>): Action {
   const item: Member<K> = { kind: "member", from: "project" in source ? source.from : source };
+  checkCollection(item.from);
   return { kind: "each", item, effects: apply("project" in source ? source.project(item) : item) };
 }
 

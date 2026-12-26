@@ -1,4 +1,5 @@
 import type { Collection } from "../adjustment";
+import { checkCollection } from "./queries";
 import {
   expr, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, type Expr, type Numeric, type Text, type Target,
   type Local, type Field, type Filter, type Test,
@@ -43,12 +44,10 @@ export const choose = <T extends number|string>(dest: Field<T>,test: Test,yes: N
 export type Query = string | Collection;
 function iterate(source: Query,body: Effects,filter: Filter | undefined,definitions: boolean) {
   const from: Collection = typeof source === "string" ? { type: "pick",component: source } : source;
+  checkCollection(from);
   if ((from.minion && from.gizmo) || (definitions && (from.minion || from.gizmo))) throw Error("Invalid query scope");
   const owner = from.gizmo ? "gizmo" : from.minion ? `hero.minion[${key(from.minion.id)}]` : "hero";
-  const filters = (from.filters ?? []).map(f => {
-    if (f.type !== from.type) throw Error("Incompatible query filter");
-    return (f.exclude ? without : tagged)(f.group,f.tag);
-  });
+  const filters = (from.filters ?? []).map(f => (f.exclude ? without : tagged)(f.group,f.tag));
   if (filter) filters.push(filter);
   const prefix = definitions ? "thing in" : "pick in "+owner+" from";
   return effect(s => {

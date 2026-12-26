@@ -16,6 +16,7 @@ import { checkOptions, ruleLabel, validateIdentity, withRuleContext } from "../c
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
 import { savedState } from "../compiler/saved-state";
+import { checkCollection, checkFilter } from "../compiler/queries";
 import * as x from "./expressions";
 import * as e from "../compiler/effects";
 import { polyFormSetup } from "./native-setup";
@@ -34,6 +35,7 @@ function query(from: Collection) {
 }
 
 export function pickCriteria(from: Collection) {
+  checkCollection(from);
   return ["component." + identifier(from.component), query(from)].filter(Boolean).join(" & ");
 }
 
@@ -97,6 +99,7 @@ export class Context {
             ["fieldval", { field: "pUsePicks" + suffix, value: 1 }]);
           this.tags.push(["tag", { group, tag: id, name: input.from.type }]);
         } else {
+          checkCollection(input.from);
           if (!input.from.menu) throw Error("Collection has no selection menu");
           // The native skill and class ability menus otherwise select a
           // definition, which cannot receive changes on this character.
@@ -280,8 +283,12 @@ export class Context {
   condition(test: Predicate): x.Test {
     switch (test.kind) {
       case "compare": return ({ equal: x.eq,above: x.gt,below: x.lt,atLeast: x.atLeast })[test.op](this.number(test.left),this.number(test.right));
-      case "matches": return (test.filter.exclude ? x.absent : x.present)(
-        x.tagValue(this.pick(test.target),identifier(test.filter.group),identifier(test.filter.tag)));
+      case "matches": {
+        const { target, filter } = test;
+        checkFilter("from" in target ? target.from.type : target.type, filter);
+        return (filter.exclude ? x.absent : x.present)(
+          x.tagValue(this.pick(target),identifier(filter.group),identifier(filter.tag)));
+      }
       case "hasBootstrap": return x.present(x.bootstrapped(this.reference(test.target),identifier(test.id)));
       case "definitionIs": return same(x.recordId(this.reference(test.target)),identifier(test.id));
       case "exists": return x.present(x.childLives(this.actor(test.minion),identifier(test.id)));

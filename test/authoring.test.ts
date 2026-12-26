@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
+import { program } from "type20/core";
 import * as pf from "type20/pf1";
 
 const base = { id: "xTrial", name: "Trial" };
@@ -24,6 +25,41 @@ test("unknown options in variables and spreads cannot silently remove a rule", (
     expect(() => build({ ...base, price: { bonuss: 1 }, grants: [pf.senses.scent] })).toThrow(/bonuss/);
     expect(() => build({ ...base, price: { bonus: 1, gold: 3 }, grants: [pf.senses.scent] })).toThrow(/exactly one/);
   }
+});
+
+test("pick filters cannot silently turn an exclusion into an inclusion or an unfiltered query", () => {
+  const typo = { ...pf.knowledge, exlcude: true };
+  const skills = { ...pf.hero.skills, filter: [pf.knowledge] };
+  const nested = { ...pf.hero.skills, filters: [typo] };
+  const menu = pf.choose(pf.hero.skills);
+  expect(() => pf.where(pf.hero.skills, typo)).toThrow("exlcude");
+  expect(() => pf.matches(menu, typo)).toThrow("exlcude");
+  expect(() => pf.weaponProficiency({ ...pf.melee, ...{ exlcude: true } })).toThrow("exlcude");
+  expect(() => pf.choose(skills)).toThrow("filter");
+  expect(() => pf.where(skills, pf.knowledge)).toThrow("filter");
+  expect(() => pf.forEach(nested, () => effects)).toThrow("exlcude");
+  expect(() => pf.choose(nested)).toThrow("exlcude");
+  expect(() => pf.chooseDefinition(pf.where(pf.hero.skills, pf.knowledge))).toThrow("filters");
+  expect(() => pf.forEachBootstrap(pf.skills.fly, () => effects, skills)).toThrow("filter");
+  for (const each of [program.forEachPick, program.forEachThing])
+    expect(() => each(nested, [program.stop])).toThrow("exlcude");
+  expect(() => pf.feat({ ...base, inputs: [{ ...menu, from: nested }], effects })).toThrow("exlcude");
+  expect(() => compile(pf.adjustment({ ...base, inputs: [{ ...menu, from: skills }], effects }))).toThrow("filter");
+  // @ts-expect-error A string must never invert an inclusion in a direct build.
+  expect(() => pf.where(pf.hero.skills, { ...pf.knowledge, exclude: "false" })).toThrow("exclude");
+});
+
+test("menus, loops and predicates honor an explicit exclusion", () => {
+  const filter = { ...pf.knowledge, exclude: true };
+  const other = pf.where(pf.hero.skills, filter);
+  const skill = pf.choose(other);
+  const xml = compile(pf.adjustment({ ...base, inputs: [skill], effects: [
+    pf.when(pf.matches(skill, filter), ...effects),
+    pf.forEach(other, s => [pf.add(pf.skillBonus(s), 1)]),
+  ] }));
+  expect(xml).toContain("component.BaseSkill &amp; !Helper.SkCatKnow");
+  expect(xml).toContain("tagis[Helper.SkCatKnow] = 0");
+  expect(xml).toContain('where "!Helper.SkCatKnow"');
 });
 
 test("class levels need a Pathfinder class tag, never a class helper ID", () => {
