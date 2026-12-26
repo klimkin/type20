@@ -1,18 +1,13 @@
 import { adjustmentTag } from "./placement";
 import { on } from "./timing";
 import { compilePrograms, scheduled } from "../compiler/program";
-import { structureFile, type DataEntry } from "../compiler/document";
+import type { DataEntry } from "../compiler/document";
 import { poolPlan } from "./pool-plan";
 import { poolScripts } from "./tracker-programs";
 import type { Plan } from "../patterns/plan";
 import { spellReference } from "./scripts";
 import { instances } from "./instances";
-import { ownerEntity } from "./owner-form";
 import { poolForm } from "./pool-form";
-
-export function poolStructure(plan: Plan) {
-  return structureFile(plan.source.name, [ownerEntity(poolPlan(plan).prefix)]);
-}
 
 export function poolEntries(plan: Plan): DataEntry[] {
   const model = poolPlan(plan);

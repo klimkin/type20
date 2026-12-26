@@ -2,8 +2,10 @@ import { groups } from "../compiler/collections";
 import { trackerStore } from "../patterns/tracker-store";
 import type { Plan } from "../patterns/plan";
 
-export function poolPlan(plan: Plan) {
-  const { prefix, n, checks, mods, lifetimes } = plan;
+// Both files must reject an invalid tracker. Its saved layout only needs
+// the distinct pairs and their lifetimes, before sorting or naming rows.
+export function poolSettings(plan: Plan) {
+  const { prefix, n, lifetimes } = plan;
   if (!prefix || prefix.length > 5) throw Error("Pool prefix requires 1 to 5 ID characters");
   if (plan.reroll && (plan.mode !== "sample" || plan.poolView !== "effects")) {
     throw Error("Reroll needs a sampled pool with the effects view");
@@ -14,6 +16,18 @@ export function poolPlan(plan: Plan) {
   if (concurrency !== "exclusive" && concurrency !== "independent") throw Error("Unknown concurrency policy: " + concurrency);
   if (disabled !== "pause" && disabled !== "release") throw Error("Unknown disabled policy: " + disabled);
   const policy = { cost,prepaid: spendOn === "activate",exclusive: concurrency === "exclusive",pause: disabled === "pause",canActivate };
+  const field = plan.tracking?.storage?.field?.id;
+  if (field && ["pduration","psource","abtext","abtext2","livename"].includes(field.toLowerCase()))
+    throw Error("Tracker field conflicts with Adjust or the tracker display: "+field);
+  const slots = [...lifetimes.values()].filter(lifetime => lifetime === "consumable").length;
+  const state = trackerStore(lifetimes.size,slots,n,plan.tracking?.storage);
+  return { prefix, policy, state };
+}
+
+export function poolPlan(plan: Plan) {
+  const { prefix, policy, state } = poolSettings(plan);
+  const { checks, mods, lifetimes } = plan;
+  const { cost } = policy;
   const instructions = cost === 1 && !policy.prepaid ? "Activate for one roll. Uncheck to spend one use." :
     (policy.prepaid ? "Check" : "Uncheck")+" to spend "+cost+(cost === 1 ? " use." : " uses.");
   let slots = 0;
@@ -35,10 +49,6 @@ export function poolPlan(plan: Plan) {
       };
     });
   });
-  const field = plan.tracking?.storage?.field?.id;
-  if (field && ["pduration","psource","abtext","abtext2","livename"].includes(field.toLowerCase()))
-    throw Error("Tracker field conflicts with Adjust or the tracker display: "+field);
-  const state = trackerStore(pools.length,slots,n,plan.tracking?.storage);
   const entries = pools.map((pool, index) => {
     const ambiguous = pools.some(other => other !== pool && other.label === pool.label);
     const label = ambiguous ? pool.target+" "+pool.mod.label : pool.label;

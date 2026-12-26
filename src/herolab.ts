@@ -2,7 +2,8 @@ import type { Definition } from "./dsl";
 import { lower } from "./patterns/plan";
 import { adjustmentEntries } from "./pf1/adjustment-entries";
 import { counterEditor,ownerEntity } from "./pf1/owner-form";
-import { poolEntries,poolStructure } from "./pf1/tracker";
+import { poolEntries } from "./pf1/tracker";
+import { poolSettings } from "./pf1/pool-plan";
 import { rowEntries } from "./pf1/rows";
 import { compileData,compileStructure } from "./compiler";
 import { type DataEntry,type Thing,dataFile,structureFile,reserve } from "./compiler/document";
@@ -15,7 +16,7 @@ export function companion(input: Input) {
   const definitions = "kind" in input ? [input] : input;
   const entities = definitions.flatMap(d => {
     if (d.kind === "data") return d.entities;
-    if (d.kind === "rows" && d.layout?.kind === "pools") return poolStructure(lower(d)).entries;
+    if (d.kind === "rows" && d.layout?.kind === "pools") return [ownerEntity(poolSettings(lower(d)).prefix)];
     return d.kind === "adjustment" && d.editor ? [ownerEntity(d.editor.prefix)] : [];
   });
   if (entities.length) return structureFile(definitions[0]!.source.name, entities);

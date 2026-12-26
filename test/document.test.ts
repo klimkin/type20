@@ -129,3 +129,15 @@ test("XML attributes and script text reject forbidden characters before serializ
     ["thing", { id: "fTrial", name: "🌙\tMoon\r\n", compset: "Feat" }],
   ]))).toContain("🌙&#9;Moon&#13;&#10;");
 });
+
+test("companion files reject invalid pool settings even without a primary build", () => {
+  for (const [layout, reason] of [
+    [{ kind: "pools", prefix: "Longer" }, /prefix/],
+    [{ kind: "pools", prefix: "Test", tracking: { policy: { cost: 4 } } }, /activation cost/],
+    [{ kind: "pools", prefix: "Test", tracking: { storage: { version: "T1", capacity: 5 } } }, /layout/],
+  ] as const) {
+    const input = { ...rally, layout };
+    expect(() => companion(input)).toThrow(reason);
+    expect(() => compile(input)).toThrow(reason);
+  }
+});
