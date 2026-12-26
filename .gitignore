@@ -2,8 +2,6 @@ node_modules/
 dist/
 output/
 test-log.txt
-.ruff_cache/
-__pycache__/
 *.tsbuildinfo
 *.log
 .DS_Store
