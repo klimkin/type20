@@ -74,7 +74,7 @@ Review the changed behavior, timing and saved data before accepting a change.
 `bun tools/save-compatibility.ts` checks the [saved layouts](../verify/fixtures/save-layouts.json)
 from `0f0a05d` plus feat menus and tracker compatibility metadata. It also runs under
 `bun run verify`. The baseline covers record IDs, adjustment and feat menu
-order and criteria, purchase controls, bonus ranges from `bonusItems`,
+order and criteria, adjustment text slots, purchase controls, bonus ranges from `bonusItems`,
 counter ranges, activation slots and packed tracker layouts. It scans rules,
 examples (including advanced ones) and diagnostics. Renaming a tracked
 source file or changing a filter requires review. New records may be added
@@ -93,7 +93,9 @@ has two menus with identical candidates. It includes the conditions and
 loops around each use, so a conditional bonus and an unconditional one
 keep their respective selections even at the same amount. A single menu
 or two distinct menus can change their effects without invalidating the
-saved choices.
+saved choices. For two text inputs the checker compares how the rule
+uses each field and looks for defaults that moved between slots.
+Two indistinguishable inputs have no stable identity beyond their slots.
 Review swaps of identical menus manually if both bonus amounts also
 change. Check limits in handwritten purchase scripts separately.
 

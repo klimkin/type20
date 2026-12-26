@@ -4,6 +4,7 @@ import { companion, compile, type Input } from "../src/herolab";
 import { savedState } from "../src/compiler/saved-state";
 import { lower } from "../src/patterns/plan";
 import { poolPlan } from "../src/pf1/pool-plan";
+import { textSlots } from "../src/pf1/adjustment-entries";
 import { parseXml, type Element } from "./xml";
 
 // Keep one entry per persisted identity or slot. Labels, script priorities
@@ -27,18 +28,20 @@ function* scopedLines(script: string) {
   }
 }
 
-function menuRoles(thing: Element, records: Map<string, Element>) {
+function inputRoles(thing: Element, records: Map<string, Element>, kind: "text" | "menu") {
+  const reference = kind === "menu" ? /(root\.)?field\[(pChosen2?|usrChosen[12])\]\.chosen\b/g
+    : /(root\.)?field\[(pSource|pDuration)\]\.text\b/g;
   const children = thing.all("bootstrap").map(b => records.get(b.attr("thing")));
   const roles: Role[] = [];
   for (const owner of new Set([thing, ...children])) {
     if (!owner) continue;
     for (const script of owner.all("eval")) for (const line of scopedLines(script.text)) {
       const slots: string[] = [];
-      const operation = line.trim().replace(/(root\.)?field\[(pChosen2?|usrChosen[12])\]\.chosen\b/g,
+      const operation = line.replace(reference,
         (match, root, field) => {
           if (!!root !== (owner !== thing)) return match;
           slots.push(field);
-          return "choice";
+          return kind === "menu" ? "choice" : "text";
         });
       if (!slots.length) continue;
       const amount = /[+-]= (-?\d+)$/.exec(operation)?.[1] ?? "";
@@ -46,7 +49,7 @@ function menuRoles(thing: Element, records: Map<string, Element>) {
       roles.push([role, slots.join(","), amount]);
     }
   }
-  return JSON.stringify(roles.sort());
+  return roles;
 }
 
 // A changed amount alone is safe. A surviving amount moving between
@@ -84,7 +87,7 @@ function controls(thing: Element, layout: Layout, records: Map<string, Element>)
     const filter = fields.get("pCandExpr" + suffix) ?? "";
     layout[id + "/menu " + (suffix || "1")] = [tag.attr("tag"), mode, filter].join(" ").trim();
   }
-  if (layout[id + "/menu 1"]) layout[id + "/menu roles"] = menuRoles(thing, records);
+  if (layout[id + "/menu 1"]) layout[id + "/menu roles"] = JSON.stringify(inputRoles(thing, records, "menu").sort());
   for (const [min, max] of [["pMinimum","pMaximum"], ["actUserMin","actUserMax"]] as const)
     if (fields.has(min) || fields.has(max)) layout[id + "/" + min] = fields.get(min) + ".." + fields.get(max);
   for (const child of thing.all("child")) layout[id + "/child"] = child.attr("entity");
@@ -108,17 +111,32 @@ function definitions(xml: string, layout: Layout) {
         [field, menu.tag, component, usepicks, ...criteria, ...options].filter(Boolean).join(" ");
     }
   }
+  return records;
 }
 
 export function saveLayout(input: Input): Layout {
   const layout: Layout = {};
-  definitions(compile(input), layout);
+  const records = definitions(compile(input), layout);
   const extra = companion(input);
   if (extra) definitions(compile(extra), layout);
 
   // Generated scripts do not retain the names of the packed cells.
   // Read the same allocation and key tables the compiler uses.
   for (const rule of "kind" in input ? [input] : input) {
+    // Track only declared text controls. Row and pool trackers also use
+    // these fields, but their storage formats have separate checks.
+    if (rule.kind === "adjustment") {
+      const texts = rule.inputs?.filter(input => input.kind === "text");
+      if (texts?.length) {
+        const roles = inputRoles(records.get(rule.id)!, records, "text");
+        texts.forEach(({ initial }, i) => {
+          const field = textSlots[i]!;
+          layout[rule.id + "/text " + (i + 1)] = field;
+          roles.push(["default", field, initial]);
+        });
+        layout[rule.id + "/text roles"] = JSON.stringify(roles.sort());
+      }
+    }
     if (rule.kind === "adjustment" && rule.editor && "labels" in rule.editor) {
       const { backing, empty } = savedState(rule.editor.labels.length).layout;
       layout[rule.id + "/counters"] = JSON.stringify([backing.id, empty, ...rule.editor.labels]);
@@ -165,11 +183,12 @@ export function incompatibilities(previous: Snapshot, next: Snapshot) {
     }
     for (const [slot, expected] of Object.entries(layout)) {
       const actual = next[file]![slot];
-      if (slot.endsWith("/menu roles")) {
-        // Candidate changes already identify swaps of distinct menus.
-        // Consult script bindings only when the menus look identical.
+      if (slot.endsWith("/menu roles") || slot.endsWith("/text roles")) {
+        // Only two text inputs or two menus with identical candidates
+        // need their roles compared. Distinct menus identify themselves.
         const first = slot.replace(/roles$/, "1"), second = slot.replace(/roles$/, "2");
-        const ambiguous = (entry: Layout) => !!entry[second] && entry[first] === entry[second];
+        const ambiguous = (entry: Layout) => !!entry[second] &&
+          (slot.endsWith("/text roles") || entry[first] === entry[second]);
         if (!ambiguous(layout) && !ambiguous(next[file]!)) continue;
         if (actual && retainedRoles(expected, actual)) continue;
       }

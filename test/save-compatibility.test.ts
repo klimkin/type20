@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   ability, activation, add, adjustment, above, bonusOf, catalog, characterLevel, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck, morale, when,
-  savedCounters, skillBonus, spellAdjustment, where, type Action, type Choice, type Control,
+  join, savedCounters, skillBonus, spellAdjustment, text, title, where, type Action, type Choice, type Control,
 } from "type20/pf1";
 import { select } from "type20/core";
 import { incompatibilities, saveLayout } from "../tools/save-compatibility";
@@ -68,6 +68,24 @@ test("identical menus retain their roles in abilities and activations", () => {
     expect(changes(layout([a, b]), layout([b, a]))).toContain("menu roles");
     expect(changes(layout([a, b]), layout([a, b], 2))).toBe("");
   }
+});
+
+test("saved text slots follow the way the rule uses them, including child abilities", () => {
+  const first = text(), second = text();
+  const label = title(join(first, " vs ", second));
+  for (const child of [false, true]) {
+    const layout = (...inputs: Control[]) => saveLayout(adjustment({ ...root, inputs,
+      ...(child ? { grants: [ability({ id: "aName", name: "Name", effects: [label] })] } : { effects: [label] }),
+    }));
+    const both = layout(first, second);
+    expect(changes(both, layout(second, first))).toContain("text roles");
+    expect(changes(both, layout(first, choose(hero.skills), second))).toBe("");
+  }
+  expect(changes(snapshot(first, second), snapshot(first))).toMatch(/text 2.*missing/);
+  expect(changes(snapshot(first), snapshot(first, second))).toBe("");
+  expect(changes(snapshot(first), snapshot(text("New default")))).toBe("");
+  const a = text("Fire"), b = text("Ice");
+  expect(changes(snapshot(a, b), snapshot(b, a))).toContain("text roles");
 });
 
 test("saved rows keep each target, modifier and lifetime together", () => {

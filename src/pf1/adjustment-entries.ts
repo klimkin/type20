@@ -23,6 +23,8 @@ import { same } from "../compiler/collections";
 import { compilePrograms, guarded, scheduled, prerequisite, type Program } from "../compiler/program";
 import { isDeepStrictEqual } from "node:util";
 
+export const textSlots = ["pSource", "pDuration"] as const;
+
 function tagName(filter: Filter) {
   return identifier(filter.group) + "." + identifier(filter.tag);
 }
@@ -74,7 +76,7 @@ export class Context {
     for (const input of inputs) {
       if (this.bindings.has(input)) throw Error("Duplicate input");
       if (input.kind === "text") {
-        const field = ["pSource", "pDuration"][texts++];
+        const field = textSlots[texts++];
         if (!field) throw Error("Only two text inputs fit on an adjustment");
         this.fields.push(["fieldval", { field, value: input.initial }]);
         this.bindings.set(input,{ field,owner: x.self });
