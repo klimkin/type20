@@ -11,7 +11,7 @@ function named<K extends string>(recordType: K, id: string, name: string): Named
   return { kind: "reference", recordType, id, name };
 }
 
-export const pathfinderClass = (id: string, name: string) => named("class", id, name);
+const pathfinderClass = (id: string, name: string) => named("class", id, name);
 export const classes = {
   barbarian: pathfinderClass("cHelpBbn", "Barbarian"),
   druid: pathfinderClass("cHelpDrd", "Druid"),

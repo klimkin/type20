@@ -81,8 +81,9 @@ test("weapon damage and critical ranges cannot produce impossible sheet entries"
     expect(() => pf.thrownAttack({ ...attack, damage })).toThrow(/Trial.*weapon damage/);
     // @ts-expect-error Native damage has a restricted set of tags.
     expect(() => pf.innate.attack({ kind: "bite", damage })).toThrow(/natural attack damage/);
-    // @ts-expect-error The trample special also takes native dice.
-    expect(() => pf.spellTrample("xTrample", damage)).toThrow(/natural attack damage/);
+    // @ts-expect-error The polymorph trample special also takes native dice.
+    expect(() => pf.creatureForm({ ...form, polymorph: true, attacks: [{ kind: "trample", damage }] }))
+      .toThrow(/natural attack damage/);
   }
   for (const damage of ["d6", "1d6", "2d4"]) {
     const record = pf.thrownAttack({ ...attack, damage });

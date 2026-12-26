@@ -17,7 +17,7 @@ export function inheritTags(source: NativeRecord,group: string,destination: Targ
   ];
 }
 
-export function nativeProcedure(stage: Stage,procedure: Procedure) {
+function nativeProcedure(stage: Stage,procedure: Procedure) {
   return on(stage,[call(identifier(procedure.id))]);
 }
 

@@ -21,7 +21,7 @@ export function catalog(spec: Parameters<typeof buildCatalog>[0]) {
   return buildCatalog(spec);
 }
 
-export type EquippedEffect =
+type EquippedEffect =
   | { channel: "positive" | "negative"; extraDice: number }
   | Effect;
 

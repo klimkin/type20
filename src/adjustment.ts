@@ -26,7 +26,7 @@ export function where<K extends string>(from: Collection<K>, ...filters: Filter<
   return { ...from, filters: [...(from.filters ?? []), ...filters] };
 }
 export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
-export type TextInput = Readonly<{ kind: "text"; initial: string }>;
+type TextInput = Readonly<{ kind: "text"; initial: string }>;
 export function text(initial = ""): TextInput { return { kind: "text", initial }; }
 type DefinitionFilter = Readonly<{
   groups?: Readonly<Record<string, readonly string[]>>;
@@ -245,7 +245,7 @@ type Reusable = Readonly<{
   requirements?: readonly Prerequisite[];
 }>;
 export type Ability = Reusable & Readonly<{ effects: readonly Action[] }>;
-export type Resource = Reusable & Readonly<{ daily: number }>;
+type Resource = Reusable & Readonly<{ daily: number }>;
 export type Feature<K extends string = string> = Readonly<{
   kind: "grant"; id: string; recordType?: K; properties?: Readonly<Record<string, string>>;
   special?: never;

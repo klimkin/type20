@@ -3,7 +3,7 @@ export * from "../adjustment";
 export * from "./adjustments";
 export { categories, type AdjustmentCategory } from "./placement";
 export { add } from "./adjustments";
-export { inheritTags,nativeProcedure } from "./native-setup";
+export { inheritTags } from "./native-setup";
 export * from "./forms";
 export { drawRaces, chooseRace, chooseRaceActor, raceActor, raceDefinition } from "./race";
 export type * from "./creature";

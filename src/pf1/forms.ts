@@ -39,7 +39,7 @@ function physical(id: string, field: string, displayName = id): Stat {
 
 // Native trample derives DC from racial HD. In a polymorph the caster uses
 // the spell DC, but damage still changes whenever their Strength changes.
-export function spellTrample(id: string, damage: NaturalAttack["damage"]) {
+function spellTrample(id: string, damage: NaturalAttack["damage"]) {
   const str = abilityModifier("STR");
   return special(id, "Trample", "Move over smaller creatures. Reflex against the spell DC halves damage.",
     join("Trample (", naturalDamage(damage), signed(floorDivide(times(str, 3), 2)), ", spell DC)"));

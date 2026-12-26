@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { ability, activation, bonusOf, add, adjustment, checks, choose, creatureForm, hero, polymorph, senses, spellTrample } from "type20/pf1";
+import { ability, activation, bonusOf, add, adjustment, checks, choose, creatureForm, hero, polymorph, senses } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 import { script } from "./simulation/script";
 import { adjustments } from "./simulation/adjustments";
@@ -62,8 +62,10 @@ test("a shape can grant independent movement, senses, defenses and named special
 });
 
 test("trample scales with the signed Strength modifier", () => {
-  const rule = adjustment({ id: "pShape", name: "Shape", grants: [spellTrample("xTrample", "1d6")] });
-  const body = parseXml(compile(rule)).one("thing", { id: "xTrample" }).one("eval").text;
+  const elephant = creatureForm({ id: "tElephant", name: "Elephant", size: "huge", speed: 40,
+    polymorph: true, attacks: [{ kind: "trample", damage: "1d6" }] });
+  const rule = adjustment({ id: "pShape", name: "Shape", profiles: [elephant] });
+  const body = parseXml(compile(rule)).one("thing", { name: "Trample" }).one("eval").text;
   expect(body).toContain("#attrmod[aSTR]");
   const run = script(body);
   for (const [aSTR, bonus] of [[-1, "-2"], [3, "+4"]] as const) {
