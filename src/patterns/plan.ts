@@ -29,6 +29,7 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
   requireValid(Number.isInteger(count) && count >= 1 && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count");
   requireValid(prefix !== undefined || count * 3 <= stateBudget, "Serialized rows exceed backend budget");
   requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
+  if (mode === "fixed") requireValid(count === pool.length, "Invalid fixed row count");
   requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition");
   if (prefix !== undefined) requireValid(count <= (layout?.kind === "pools" ? layout.tracking?.storage?.codec?.max ?? 35 : 35),"Pool exceeds counter capacity");
   const slots = Array.from({ length: count }, (_, i) => i + 1);
@@ -68,7 +69,7 @@ function selection(pool: readonly Row[]) {
   return { guards, prompt: first.prompt, hints: first.hints };
 }
 
-function validateGuard({ tags, input = "DRAW" }: Guard, count: number) {
+function validateGuard({ tags, input = "DRAW" }: Guard, rowCount?: number) {
   for (const tag of tags) {
     const parts = tag.split(".");
     requireValid(parts.length === 2, "Invalid tag");
@@ -76,7 +77,7 @@ function validateGuard({ tags, input = "DRAW" }: Guard, count: number) {
   }
   literal(input);
   requireValid(
-    input === input.toUpperCase() && input.length !== 3 * count,
+    input === input.toUpperCase() && (rowCount === undefined || input.length !== 3 * rowCount),
     "Input collides with state or is not uppercase",
   );
 }
@@ -138,7 +139,7 @@ export function lower(definition: RowDefinition) {
     effect.branches.map(b => b.effect.key) : [effect.key]),alphabet);
   const pairKey = (target: string,modifier: string) => targetCode(target)+modifierCode(modifier);
   const cases = guards.map((guard, i) => {
-    validateGuard(guard, count);
+    validateGuard(guard, prefix === undefined ? count : undefined);
     requireValid(
       !guards.slice(0, i).some((g) => isDeepStrictEqual(g, guard)),
       "Duplicate selector guard",
@@ -161,6 +162,8 @@ export function lower(definition: RowDefinition) {
     }
     return { ...guard, keys, flags };
   });
+  if (endWhen === "allConsumed")
+    requireValid(cases.some(c => c.flags.includes("N")), "Expiry needs a consumable effect");
   return {
     id: parent,
     placement: definition.placement,

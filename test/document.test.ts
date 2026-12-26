@@ -110,6 +110,10 @@ test("a permanent aura needs no activation, usage slot or child ability", () => 
   expect(compile(aura)).not.toMatch(/<bootstrap|compset="Ability"|abilActive/);
   expect(compile(aura)).toContain("#applybonus[BonMorale,hero.child[svWill],bonus]");
   expect(() => compile({ ...aura,endWhen: "allConsumed" })).toThrow("Expiry");
+  expect(() => compile(spellAdjustment({
+    id: "pRows", source: { name: "Aura" }, endWhen: "allConsumed",
+    onAdd: [{ target: checks.will, effect: morale(2).persistent() }],
+  }))).toThrow("Expiry");
 });
 
 test("XML attributes and script text reject forbidden characters before serialization", () => {

@@ -1,22 +1,41 @@
-import { local, lt, ne, textField } from "./expressions";
-import { allowEdits, declare, set, stopIf } from "../compiler/effects";
-import { indexed, length, lookup, range, replaceCell } from "../compiler/collections";
+import { digit, indexed, mid, replaceCell } from "../compiler/collections";
+import { declare, set } from "../compiler/effects";
+import { local, multiply, sum } from "../compiler/expressions";
+import { selectCase, table, visitDraw } from "../patterns/draw";
 import type { PoolPlan } from "./pool-plan";
 
-export function groupDraw({ pools,n,state }: PoolPlan) {
-  const buf = local("buf","string"),counts = local("counts","string"),pair = local("pair","string");
-  const index = local("idx"),amount = local("amount"),loc = local("loc");
-  const grants = textField("abText"),keys = indexed(buf,n,2,n);
-  return [
-    ...[buf,counts,index,pair,amount,loc].map(declare),
-    set(buf,grants),set(grants,""),stopIf(ne(length(buf),3*n)),
+// Resolve the target and modifier at build time. A fixed case needs no
+// runtime grouping. A sample increments one cell per successful pick.
+export function groupDraw(plan: PoolPlan) {
+  const { pools, state, mode } = plan;
+  const indexes = new Map(pools.map(p => [p.key, p.index]));
+  const counts = local("counts","string"), options = local("opts","string");
+  const width = String(pools.length - 1).length;
+  const selection = selectCase(plan, ({ keys }) => {
+    const slots = Array.from({ length: plan.poolSize }, (_, i) => indexes.get(keys.slice(i*2,i*2+2))!);
+    if (mode === "sample") return table(options,slots.map(i => String(i).padStart(width,"0")).join(""));
+    const totals = pools.map(() => 0);
+    for (const slot of slots) totals[slot]!++;
+    return table(counts,totals.map(n => state.codec.alphabet[n]).join(""));
+  });
+  const slot = local("slot"), amount = local("amount");
+  const draw = mode === "fixed" ? [] : [
     set(counts,state.counts.initial),
-    range(index,0,n-1,[
-      set(pair,keys.at(index)),set(loc,-1),
-      ...lookup(pair,pools,p => p.key,p => [set(loc,p.index)]),
-      stopIf(lt(loc,0)),set(amount,state.codec.decode(indexed(counts,pools.length).at(loc),1)),
-      replaceCell(counts,pools.length,loc,state.codec.encode(amount)),
-    ]),
-    allowEdits,set(state.layout.backing,state.create(counts,state.status.initial,state.spent.initial)),
+    ...visitDraw(plan, index => {
+      // Fixed-width decimal indexes avoid a second limit on the number
+      // of distinct outcomes. The saved counters use their own codec.
+      const digits = Array.from({ length: width }, (_, i) =>
+        multiply(digit(mid(options,sum(multiply(index,width),i),1)),10 ** (width-i-1)));
+      return [
+        set(slot,sum(...digits)),
+        set(amount,state.codec.decode(indexed(counts,pools.length).at(slot),1)),
+        replaceCell(counts,pools.length,slot,state.codec.encode(amount)),
+      ];
+    }),
   ];
+  return {
+    ...selection, declarations: [...selection.declarations, declare(counts),
+      ...(mode === "sample" ? [declare(options), declare(slot), declare(amount)] : [])],
+    draw, result: state.create(counts,state.status.initial,state.spent.initial),
+  };
 }

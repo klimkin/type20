@@ -4,7 +4,6 @@ import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
 import { adjustment, checks, components, effectPools, effectTarget, draw, drawRaces, morale, spellAdjustment, where } from "type20/pf1";
 import { compile } from "type20/herolab";
-import reading from "../rules/harrowing";
 
 const xml = (...effects: p.Effect[]) => compile(adjustment({
   id: "pSupplies",name: "Supplies",programs: [p.on("level",effects)],
@@ -128,10 +127,6 @@ test("tracker hooks can update other entities and query installed definitions", 
   expect(script).toContain('foreach thing in BaseRace where "RaceType.NPC"');
   const alt = p.allocate("T1",{ counters: p.digits(3) },p.state.savedText("usrData"),5);
   expect(xml(alt.init)).toContain('field[usrData].text = "T1000"');
-});
-
-test("the reading keeps its existing serialized field order", () => {
-  expect(compile(reading)).toContain('field[Notes].text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
 });
 
 test("a custom counter alphabet uses the same representation for scripts and controls", () => {

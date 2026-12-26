@@ -35,7 +35,6 @@ export function poolPlan(plan: Plan) {
       };
     });
   });
-  if (!slots && plan.endWhen === "allConsumed") throw Error("Expiry needs a consumable pool");
   const field = plan.tracking?.storage?.field?.id;
   if (field === "pDuration" || field === "pSource") throw Error("Tracker field conflicts with Adjust");
   const state = trackerStore(pools.length,slots,n,plan.tracking?.storage);

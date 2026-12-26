@@ -7,7 +7,7 @@ import { length } from "../compiler/collections";
 import { allowEdits,cases,declare,increase,set,stop,stopIf,when } from "../compiler/effects";
 import { groupDraw } from "./group-draw";
 import { apply } from "./pool-apply";
-import { drawPlan,guard } from "../patterns/draw";
+import { guard } from "../patterns/draw";
 import type { Thing } from "../compiler/document";
 import { expiry } from "./pool-expiry";
 import type { PoolPlan } from "./pool-plan";
@@ -15,7 +15,7 @@ import { prepare,activation } from "./pool-lifecycle";
 import { state as fields } from "./state";
 
 const mode = fields.value(),request = numberField("pMode"),choice = numberField("abUserVal");
-const hint = fields.text(2),pending = fields.text(),duration = textField("pDuration");
+const hint = fields.text(2),duration = textField("pDuration");
 
 function choiceDisplay(plan: PoolPlan) {
   return [
@@ -31,22 +31,24 @@ function choiceDisplay(plan: PoolPlan) {
 
 function initialize(plan: PoolPlan) {
   const { state,choices,reroll } = plan;
-  const { input,matches,declarations,resolve,draw,result } = drawPlan(plan);
+  const { input,matches,declarations,resolve,draw,result } = groupDraw(plan);
   const fresh = absent(length(state.layout.backing));
   const choose = choices.map((name,i) => when(eq(choice,i+1),[set(input,name)]));
   const selection = plan.poolView === "effects"
     ? (choices.length ? [...choiceDisplay(plan),when(atLeast(mode,2),choose)] : [])
     : [when(present(length(duration)),[set(input,expr<string>(s => `uppercase(${read(duration,s)})`))])];
   const validate = plan.poolView === "effects" ? [
-    when(ne(matches,1),[when(fresh,[set(fields.adjustment,1)]),stop]),set(fields.adjustment,0),
+    when(ne(matches,1),[when(fresh,[set(fields.adjustment,1)]),stop]),
   ] : [stopIf(ne(matches,1))];
   return [
-    ...declarations,allowEdits,set(pending,""),
+    ...declarations,
     ...initializeOrReset({
       fresh,
-      ...(reroll && { reset: { skipWhen: ne(request,1),validate: [state.layout.header,state.counts.verify] } }),
+      ...(reroll && { reset: { skipWhen: ne(request,1),validate: state.layout.verify } }),
       initialize: [
-        set(input,"DRAW"),...selection,...resolve,...validate,...draw,set(pending,result),
+        allowEdits,set(input,"DRAW"),...selection,...resolve,...validate,...draw,
+        ...(plan.poolView === "effects" ? [set(fields.adjustment,0)] : []),
+        set(state.layout.backing,result),
         ...(reroll ? [when(eq(request,1),[set(request,2),...(plan.tracking?.onReset ?? [])])] : []),
       ],
     }),
@@ -74,13 +76,22 @@ function display(plan: PoolPlan) {
   const total = local("total"),left = local("nleft"),lasting = local("nperm"),warn = local("warn","string");
   const count = (i: number) => parens(state.counts.at(i));
   const title = fields.name;
-  const expires = plan.endWhen === "allConsumed" ? expiry(plan) : undefined;
+  // For one use paid on release the totals below already tell us if
+  // every charge is spent. Other policies need the per-slot eligibility check.
+  const endedTitle = set(title,format(name+" (",left,"/",granted,") - Ended"));
+  function endStatus() {
+    if (plan.endWhen !== "allConsumed") return [];
+    if (!plan.policy.prepaid && plan.policy.cost === 1)
+      return [when(present(granted),[when(absent(left),[endedTitle])])];
+    const expires = expiry(plan);
+    return [...expires.effects,when(present(expires.ended),[endedTitle])];
+  }
   return [
     ...[uses,spent,remain,granted,total,left,lasting,warn].map(declare),
     ...choiceDisplay(plan),set(title,name+" - Set up"),set(hint,plan.hints?.missing ?? plan.prompt),
     when(eq(mode,2),[set(hint,"Choose an option below or enter the effects manually.")]),
     stopIf(absent(length(state.layout.backing))),set(hint,"Check saved data before editing."),
-    state.layout.header,state.counts.verify,set(uses,state.readUses(state.layout.backing)),
+    ...state.layout.verify,set(uses,state.readUses(state.layout.backing)),
     ...consumables.flatMap(({ slot,index,label }) => [
       set(spent,state.read(uses,slot)),set(remain,subtract(count(index),spent)),
       increase(left,remain),increase(granted,count(index)),
@@ -88,7 +99,7 @@ function display(plan: PoolPlan) {
     ]),
     ...ongoing.map(p => increase(lasting,count(p.index))),
     set(total,sum(granted,lasting)),set(title,format(name+" (",left,"/",granted,")")),
-    ...(expires ? [...expires.effects,when(present(expires.ended),[set(title,format(name+" (",left,"/",granted,") - Ended"))])] : []),
+    ...endStatus(),
     ...(ongoing.length ? [
       when(plan.endWhen === "manual" ? absent(left) : absent(granted),[cases([
         [eq(lasting,1),[set(title,name+(penalties ? " (1 penalty)" : " (1 effect)"))]],
@@ -106,7 +117,7 @@ function display(plan: PoolPlan) {
 
 export function poolScripts(plan: PoolPlan) {
   return {
-    init: initialize(plan), groupDraw: groupDraw(plan), prepare: prepare(plan),
+    init: initialize(plan), prepare: prepare(plan),
     abilities: plan.size ? [ability(plan)] : [], apply: apply(plan), display: display(plan),
   };
 }

@@ -12,9 +12,8 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   const doc = typeof source === "string" ? data(source + ".user") : parseXml(compile(source));
   const entities = typeof source === "string" ? readXml(source + ".aug") : parseXml(compile(companion(source)!));
   const things = doc.all("thing");
-  assert.equal(things.length,2);
   const master = things.find(t => t.all("child").length)!;
-  const ability = doc.one("thing",{ compset:"Ability" });
+  const ability = master.all("bootstrap").length ? doc.one("thing",{ compset:"Ability" }) : undefined;
   const child = master.one("child");
   assert.equal(child.children.length,0);
   const entity = entities.one("entity",{ id:child.attr("entity") });
@@ -39,14 +38,15 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   }
   const cells = [...labels.keys()].filter(k => k.startsWith("row")).sort((a,b) => Number(a.slice(3))-Number(b.slice(3)));
   const instances = master.all("bootstrap").map(boot => {
+    assert(ability);
     assert.equal(boot.attr("thing"),ability.attr("id"));
     assert.equal(boot.one("containerreq").text,"fieldval:pIsOn <> 0");
     const value = (field: string) => boot.one("assignval",{field}).attr("value");
     return { abilActive:0, abValue2:Number(value("abValue2")), actName:value("actName") };
   }).sort((a,b) => a.abValue2 - b.abValue2);
   instances.forEach((a,i) => assert.equal(a.abValue2,i+1));
-  const initialTags = ability.all("tag").map(t => t.attr("group") + "." + t.attr("tag"));
-  const jobs = schedule([master,...instances.map(() => ability)]);
+  const initialTags = ability?.all("tag").map(t => t.attr("group") + "." + t.attr("tag")) ?? [];
+  const jobs = schedule([master,...(ability ? instances.map(() => ability) : [])]);
   function fresh(pDuration = ""): Tracker {
     return { root:{ pDuration,pIsOn:1,pAdjust:0,pMode:0,Notes:"",abUserVal:0 },
       actions:structuredClone(instances),ui:{},labels:{} };

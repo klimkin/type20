@@ -57,7 +57,8 @@ export function scripts(d: Plan) {
       return [when(eq(which,k),changes)];
     }),stop,
   ]));
-  const life = d.endWhen === "manual" ? [set(alive,1)] : ["R","A","N"].map((code,index) =>
+  const expires = d.endWhen === "allConsumed";
+  const life = !expires ? [] : ["R","A","N"].map((code,index) =>
     (index ? increase : set)(alive,sum(position(flags,code),1)));
   const lookup = [
     cases(checks.map((c,k) => [eq(which,k),[set(nm,c.label)]])),
@@ -65,7 +66,9 @@ export function scripts(d: Plan) {
   ];
   const show = [
     ...[flags,showAll,alive].map(declare),set(flags,left(duration,n)),set(showAll,history),
-    when(ne(length(duration),3*n),[set(showAll,1)]),...life,when(present(showAll),[set(alive,1)]),stopIf(absent(alive)),
+    when(ne(length(duration),3*n),[set(showAll,1)]),...(expires ? [
+      ...life,when(present(showAll),[set(alive,1)]),stopIf(absent(alive)),
+    ] : []),
     ...rows.map(row => {
       const mark = [assignTag(hero,"Custom",layout.tagPrefix+row)];
       return cases([[present(compareText(mid(flags,row-1,1),"X")),mark],[present(showAll),mark]]);
@@ -110,7 +113,7 @@ export function scripts(d: Plan) {
   ];
   const apply = (row: number) => [
     ...read(row),...[bonus,enabled,gone].map(declare),set(enabled,parent),set(gone,0),
-    when(same(cur,"X"),[set(gone,1)]),when(absent(alive),[set(gone,1)]),allowEdits,
+    when(same(cur,"X"),[set(gone,1)]),...(expires ? [when(absent(alive),[set(gone,1)])] : []),allowEdits,
     when(present(gone),[set(on,0),when(absent(numberField("pAdjust",root)),[removeTag(self,"Helper",adjustmentTag(d.placement))]),stop]),
     when(same(cur,"P"),[set(on,enabled)]),stopIf(absent(enabled)),
     when(present(compareText(cur,"P")),[stopIf(present(compareText(cur,"A")))]),...writes,
@@ -119,7 +122,7 @@ export function scripts(d: Plan) {
   const label = (row: number) => [
     ...read(row),...[nm,status,val].map(declare),...lookup,set(status,"READY"),
     cases([[same(cur,"X"),[set(status,"USED")]],
-      [same(cur,"P"),[set(status,"ONGOING"),cases([[absent(alive),[set(status,"ENDED")]],pause])]],
+      [same(cur,"P"),[set(status,"ONGOING"),expires ? cases([[absent(alive),[set(status,"ENDED")]],pause]) : when(...pause)]],
       [same(cur,"A"),[set(status,"ACTIVE"),when(...pause)]]]),
     set(name,format(layout.labelPrefix+row+" ",status," ",val," ",nm)),set(description,name),
   ];

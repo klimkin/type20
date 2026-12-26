@@ -119,7 +119,9 @@ export function checkNativeDraw(path: string) {
   run(hero,{ loading: true, random });
   assert.match(String(will!.livename),/Will.*1\/2/);
   // An undersized catalog must not replace an existing, partially spent draw.
+  hero.root.pAdjust = 1;
   press(hero,"Reroll");
   run(hero,{ catalog: catalog.slice(0,2), random });
+  assert.equal(hero.root.pAdjust,1);
   assert.match(String(will!.livename),/Will.*1\/2/);
 }

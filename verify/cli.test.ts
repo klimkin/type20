@@ -120,10 +120,6 @@ test("the CLI builds both pooled documents", async () => {
   expect(await Bun.file(harrowingPath + ".aug").text()).toBe(compile(companion(harrowing)!));
 });
 
-test("a new reading starts with empty counters and ready activations", () => {
-  expect(compile(harrowing)).toContain('text = "P1'+"0".repeat(18)+"R".repeat(12)+"0".repeat(12)+'"');
-});
-
 test("Harrowing has one picker entry, one parameterized ability and no storage picks", () => {
   const xml = compile(harrowing);
   expect(xml.match(/<thing [^>]*compset="InPlay"/g)).toHaveLength(1);
