@@ -16,7 +16,13 @@ export type Hero = {
 export function hero(): Hero {
   return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], abilities: {}, armor: [], casters: [] };
 }
-export type Options = {
+export type Menus = {
+  chosen?: PickState;
+  menus?: Record<string, Fields>;
+  menuTags?: Record<string, string[]>;
+};
+export type Options = Menus & {
+  parentMenus?: Menus;
   modifiers?: Record<string, number>;
   scores?: Record<string, number>;
   checkTotal?: (id: string, field: string) => number | undefined;
@@ -29,9 +35,6 @@ export type Options = {
   children?: Record<string, Fields>;
   tags?: string[];
   hero?: Hero;
-  chosen?: PickState;
-  menus?: Record<string, Fields>;
-  menuTags?: Record<string, string[]>;
   skills?: Record<string, Fields>;
   catalog?: PickState[];
   onVisit?: () => void;
@@ -59,14 +62,20 @@ export function required<T>(value: T | undefined, name: string): T {
   return value;
 }
 
+export function selected(frame: Frame, token: string, field: string): PickState | undefined {
+  const owner = token.startsWith("root.") ? frame.parentMenus : frame;
+  if (field === "pChosen") return owner?.chosen;
+  const fields = owner?.menus?.[field];
+  if (fields) return { fields, tags: owner.menuTags?.[field] ?? [] };
+}
+
 // A fixed pick, a menu and a loop can all refer to the same modifier field.
 export function modifierTarget(owner: string): (f: Frame) => string {
   const child = /^hero\.child\[(\w+)\]$/.exec(owner);
   if (child) return () => child[1]!;
   if (owner === "eachpick") return f => String(required(f.item?.fields.id, owner));
-  if (owner === "field[pChosen].chosen") return f => String(required(f.chosen?.fields.id, owner));
-  const menu = /^field\[(pChosen2|usrChosen[123])\]\.chosen$/.exec(owner);
-  if (menu) return f => String(required(f.menus?.[menu[1]!]?.id, owner));
+  const menu = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen$/.exec(owner);
+  if (menu) return f => String(required(selected(f, owner, menu[1]!)?.fields.id, owner));
   throw Error("Unknown modifier target " + owner);
 }
 
@@ -76,19 +85,17 @@ export function location(token: string): [Slot, string] {
     const id = modifierTarget(circumstance[1]!);
     return [f => f.hero.bonuses[id(f)] ??= {}, "ModCirc"];
   }
-  if (token === "hero.child[ArmorClass].field[tACDodge].value") return [f => f.hero.sheet, "tACDodge"];
-  const menu = /^field\[(pChosen2|usrChosen[123])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
-  if (menu) return [f => required(f.menus?.[menu[1]!], token), menu[2]!];
+  if (/^hero\.child(?:found)?\[ArmorClass\]\.field\[tACDodge\]\.value$/.test(token)) return [f => f.hero.sheet, "tACDodge"];
   const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (skill) return [f => required(f.skills?.[skill[1]!],token),skill[2]!];
-  let match = /^(?:(root|eachpick|eachthing|field\[pChosen\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
+  let match = /^(?:(root|eachpick|eachthing|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
   if (match) {
-    const [,owner,id,index] = match;
+    const [,owner,menu,id,index] = match;
     const key = index === undefined ? id! : id + "[" + index + "]";
+    if (menu) return [f => required(selected(f, token, menu), token).fields, key];
     switch (owner) {
       case "root": return [f => required(f.parent, token), key];
       case "eachpick": case "eachthing": return [f => required(f.item, token).fields, key];
-      case "field[pChosen].chosen": return [f => required(f.chosen, token).fields, key];
       default: return [f => f.self, key];
     }
   }
@@ -141,13 +148,13 @@ function reference(token: string): Expression {
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
-  const chosenTag = /^field\[(pChosen2?|usrChosen[123])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
+  const chosenTag = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
   if (chosenTag) return f => {
-    const tags = chosenTag[1] === "pChosen" ? f.chosen?.tags : f.menuTags?.[chosenTag[1]!];
+    const tags = selected(f, token, chosenTag[1]!)?.tags;
     return Number(!!tags?.includes(chosenTag[2]!));
   };
-  const chosenName = /^field\[(usrChosen[123])\]\.chosen\.livename$/.exec(token);
-  if (chosenName) return f => required(f.menus?.[chosenName[1]!]?.livename, token);
+  const chosenName = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen\.livename$/.exec(token);
+  if (chosenName) return f => required(selected(f, token, chosenName[1]!)?.fields.livename, token);
   const focused = /^focus\.tagis\[(\w+\.\w+)\]$/.exec(token);
   if (focused) return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(focused[1]!));
   const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
@@ -156,7 +163,7 @@ function reference(token: string): Expression {
   if (selection) return f => {
     const field = selection[1]!;
     const owner = token.startsWith("root.") ? required(f.parent, token) : f.self;
-    const id = owner[field] ?? (field === "pChosen" ? f.chosen?.fields.id : f.menus?.[field]?.id);
+    const id = owner[field] ?? selected(f, token, field)?.fields.id;
     return selection[2] === "ischosen" ? Number(!!id) : required(id,token);
   };
   const live = /^hero\.childlives\[(\w+)\]$/.exec(token);

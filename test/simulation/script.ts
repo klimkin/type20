@@ -1,4 +1,4 @@
-import { expression, hero, location, modifierTarget, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
+import { expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
 type Statement = (frame: Frame) => void | "done" | "break";
 
@@ -70,11 +70,11 @@ function statement(line: string): Statement {
   if (assign) return f => { required(f.minions?.[assign[1]!], line).push(assign[2]!); };
   const description = /^perform delete\[(DescInfo\.\w+)\]$/.exec(line);
   if (description) return f => { f.tags = f.tags.filter(tag => tag !== description[1]); };
-  const tag = /^perform (hero|eachpick|field\[pChosen\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
+  const tag = /^perform (hero|eachpick|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
   if (tag) {
-    const [,target,op,id] = tag;
+    const [,target,slot,op,id] = tag;
     return f => {
-      const tags = target === "hero" ? f.hero.tags : required(target === "eachpick" ? f.item : f.chosen,line).tags;
+      const tags = target === "hero" ? f.hero.tags : required(target === "eachpick" ? f.item : selected(f, target!, slot!),line).tags;
       if (op === "assign") {
         if (id!.startsWith("Custom.") || !tags.includes(id!)) tags.push(id!);
       } else {
@@ -92,7 +92,7 @@ function statement(line: string): Statement {
       f.notes?.push({ target: target(f), text: String(text(f)), source: String(required(f.self[note[3]!],line)) });
     };
   }
-  const enhance = /^#enhancementbonus\[(field\[usrChosen[123]\]\.chosen),\s*([^,]+)\]$/.exec(line);
+  const enhance = /^#enhancementbonus\[((?:root\.)?field\[(?:pChosen2?|usrChosen[123])\]\.chosen),\s*([^,]+)\]$/.exec(line);
   if (enhance) return statement("#applybonus[BonEnhance," + enhance[1] + "," + enhance[2] + "]");
   // A comma in the value would give Hero Lab an extra macro argument.
   const bonus = /^#apply(bonus|penalty)\[(\w+),\s*([^,]+),\s*([^,]+)\]$/.exec(line);

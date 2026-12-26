@@ -1,5 +1,5 @@
 import { parseXml, type Element } from "../../tools/xml";
-import { hero, required, type Fields, type Options, type PickState } from "./expressions";
+import { hero, required, type Fields, type Options, type Menus, type PickState } from "./expressions";
 import { chronological, point, schedule } from "./schedule";
 
 // Base numbers exclude the modifiers calculated here.
@@ -159,6 +159,7 @@ export function pathfinder(...documents: string[]) {
   return (base: Character, ...entries: Entry[]) => {
     const { h, options, scores, modifiers, totals, attacks, picks, events } = native(base);
     const instances: Record<string, Fields> = {};
+    const selections: Record<string, Menus> = {};
     const pick = (id: string) => required(picks.get(id), "pick " + id);
     for (const entry of entries) {
       const { id } = entry;
@@ -189,11 +190,12 @@ export function pathfinder(...documents: string[]) {
       };
       if (!adjustment && first) bind("usrChosen1", first);
       if (second) bind(adjustment ? "pChosen2" : "usrChosen2", second);
+      selections[id] = { menus, menuTags, ...(chosen && { chosen }) };
       if (!programs.has(id)) programs.set(id, schedule([thing]));
       for (const job of programs.get(id)!) events.push({ ...job, run: () => job.evaluate(fields, {
-        ...options, tags, menus, menuTags,
-        ...(chosen && { chosen }),
-        ...(entry.parent && { parent: required(instances[entry.parent], entry.parent) }),
+        ...options, tags, ...selections[id],
+        ...(entry.parent && { parent: required(instances[entry.parent], entry.parent),
+          parentMenus: required(selections[entry.parent], entry.parent) }),
       }) });
     }
     for (const event of events.sort(chronological)) event.run();

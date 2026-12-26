@@ -13,7 +13,7 @@ export function adjustments(xml: string) {
     const key = ids.join("/");
     if (!cache.has(key)) cache.set(key, schedule(ids.map(id => doc.one("thing", { id }))));
     for (const { index, evaluate } of cache.get(key)!) {
-      if (index) evaluate(activations[index - 1]!.fields, { ...context, parent: fields });
+      if (index) evaluate(activations[index - 1]!.fields, { ...context, parent: fields, parentMenus: context });
       else evaluate(fields, context);
     }
   };

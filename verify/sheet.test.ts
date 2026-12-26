@@ -181,3 +181,23 @@ test("a delayed write cannot retroactively change a collected defense", () => {
   const late = xml.replace('priority="1000"', 'priority="6000"');
   expect(pathfinder(late)(base, pick).totals.ac).toBe(10);
 });
+
+test("a child uses both menus of its parent, even when scheduled before the parent", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  const run = pathfinder(compile(adjustment({
+    ...pick, name: "Training", inputs: [a, b], effects: [add(checks.reflex, 1)],
+    grants: [activation({ id: "aTrain", name: "Practice", effects: [
+      add(skillBonus(a), 3), add(skillBonus(b), morale(5)), add(checks.will, 2),
+    ] })],
+  })));
+  const base = { skills: { skFly: { base: 0 }, skStealth: { base: 0 } } };
+  const child = { id: "aTrain", parent: pick.id, fields: { abilActive: 1 } };
+  const parent = { ...pick, menus: ["skFly", "skStealth"] };
+  for (const entries of [[parent, child], [child, parent]])
+    expect(run(base, ...entries).totals).toMatchObject({ skFly: 3, skStealth: 5, svRef: 1, svWill: 2 });
+  expect(run(base, { ...pick, menus: ["skStealth", "skFly"] }, child).totals)
+    .toMatchObject({ skFly: 5, skStealth: 3 });
+  for (const empty of [{ ...pick, menus: ["skFly"] }, { ...pick, menus: ["", "skFly"] },
+    { ...parent, fields: { pIsOn: 0 } }])
+    expect(run(base, empty, child).totals).toMatchObject({ skFly: 0, skStealth: 0, svRef: 0, svWill: 0 });
+});
