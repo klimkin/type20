@@ -11,6 +11,7 @@ Bun executes imported TypeScript modules, including during `explain`.
 | `bun run check` | Type-check the project and lint rules, examples and diagnostics. |
 | `bun run build` | Run `check` and compile `rules/*.ts`, excluding declaration files. |
 | `bun run build:catalogs` | Run `check` and build the four [catalog examples](catalogs.md). |
+| `bun src/cli.ts --help` | Show command syntax. `build` takes no output argument. |
 | `bun src/cli.ts <source.ts> [output]` | Compile one module directly. Run `bun run check` separately for project type checks and lint. |
 | `bun src/cli.ts explain <source.ts>` | Report effects, conditions, dependencies and timing without writing generated files. Explicit scripts are opaque. |
 | `bun run install [--rule <source.ts>] [directory]` | Check, build and [install](install.md) one module or all default rules. |
@@ -30,7 +31,12 @@ or `.aug` for a structure. Export a string named `outputName` to replace
 
 An explicit output path overrides that default for one module. The CLI puts
 `Type20-` at the start of the filename exactly once. A companion structure
-uses the same stem and the `.aug` extension. Builds leave older files in place.
+uses the same stem and the `.aug` extension. Builds leave unrelated files in place.
+
+Both batch commands compile every source, check for filename collisions and
+stage all files before replacing existing output. A rule error leaves the
+previous build intact. The final renames happen one file at a time. If the
+operating system interrupts that step, rerun the build before installing.
 
 ## Package exports
 

@@ -69,6 +69,37 @@ beforeAll(async () => {
   await Bun.write(file("Type20-legacy.user"), compile(legacy));
 });
 
+test("the CLI explains usage and refuses ambiguous arguments without building", async () => {
+  const cli = resolve("src/cli.ts");
+  const cwd = file("usage");
+  const source = resolve("examples/training.ts");
+  await Bun.write(join(cwd, "Type20-sentinel.user"), "previous");
+  const help = await $`bun ${cli} --help`.cwd(cwd).quiet();
+  expect(help.text()).toContain("type20 explain");
+  for (const args of [["biuld"], ["build", "sentinel.user"], [source, "sentinel.user", "extra"],
+    ["explain", source, "extra"]]) {
+    const run = await $`bun ${cli} ${args}`.cwd(cwd).quiet().nothrow();
+    expect(run.exitCode).not.toBe(0);
+    expect(run.stderr.toString()).toContain("Usage: type20");
+  }
+  expect(await Bun.file(join(cwd, "Type20-sentinel.user")).text()).toBe("previous");
+});
+
+test("a late name collision preserves the last complete pair in a batch", async () => {
+  const cwd = file("batch");
+  const source = pathToFileURL(resolve("examples/wards.ts")).href;
+  for (const name of ["first.ts", "second.ts"]) {
+    await Bun.write(join(cwd, "rules", name),
+      `export { default } from ${JSON.stringify(source)}; export const outputName = "Trial";`);
+  }
+  const pair = ["user", "aug"].map(ext => join(cwd, "output", "Type20-Trial." + ext));
+  for (const path of pair) await Bun.write(path, "previous");
+  const run = await $`bun ${resolve("src/cli.ts")} build`.cwd(cwd).quiet().nothrow();
+  expect(run.exitCode).not.toBe(0);
+  expect(run.stderr.toString()).toContain("Duplicate output");
+  for (const path of pair) expect(await Bun.file(path).text()).toBe("previous");
+});
+
 test("the CLI builds both pooled documents", async () => {
   const bytes = await Bun.file(harrowingPath + ".user").bytes();
   expect(new TextDecoder().decode(bytes)).toBe(compile(harrowing));

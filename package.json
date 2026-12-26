@@ -5,6 +5,7 @@
   "scripts": {
     "check": "bun check --no-script && bun lint rules examples diagnostics",
     "build": "bun run check && bun src/cli.ts build",
+    "build:catalogs": "bun run check && bun tools/build-catalogs.ts",
     "probe": "bun src/cli.ts diagnostics/probe.ts && bun test/simulation/probe.ts",
     "test": "bun test",
     "verify:sim": "bun test ./verify/sheet.test.ts ./verify/pathfinder.test.ts ./verify/resolution.test.ts ./verify/adjustments.test.ts ./verify/calibration.test.ts ./verify/gear.test.ts",
