@@ -1,3 +1,4 @@
+import { recordHeader } from "./validation";
 import type { Choice } from "../adjustment";
 import { ruleLabel, withRuleContext } from "../compiler/identity";
 import { type CatalogRecord, type Identity, tag } from "../compiler/records";
@@ -6,7 +7,7 @@ import { pickCriteria } from "./adjustment-entries";
 import { recordEffects, type RecordOptions } from "./record-effects";
 import { state } from "./state";
 
-export function feat(spec: Identity & RecordOptions & { inputs?: readonly Choice[] }): CatalogRecord {
+export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: readonly Choice[] }): CatalogRecord {
   return withRuleContext(ruleLabel(spec.id, spec.name), () => {
     const choices = new Map<Choice, Selection>();
     const candidates: Record<string, string> = {};
@@ -25,7 +26,7 @@ export function feat(spec: Identity & RecordOptions & { inputs?: readonly Choice
       guards: [stopIf(present(tagValue(self, "Helper", "FtDisable")))], choices,
     });
     return {
-      identity: spec, component: "Feat", fields: { ...fields, ...candidates }, grants, analysis,
+      ...recordHeader("Feat", spec), fields: { ...fields, ...candidates }, grants, analysis,
       tags: [...(spec.toggle !== undefined || spec.uses ? [tag("Helper", "ShowSpec")] : []), ...tags, ...sources],
       programs,
     };

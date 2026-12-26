@@ -14,8 +14,8 @@ export function recordId(ref: RecordRef | CatalogRecord) {
 }
 
 export type Publication = { source: string; name?: string; parent?: string };
-export type Identity = {
-  id: string; name: string; description?: string; summary?: string; replaces?: RecordRef;
+export type Identity<K extends string = string> = {
+  id: string; name: string; description?: string; summary?: string; replaces?: RecordRef<K>;
   sources?: readonly Publication[]; editor?: Form; programs?: readonly Program[];
 };
 export type Link = RecordRef | Feature;

@@ -117,8 +117,11 @@ A catalog groups definitions with different component sets in one file. An item 
 Use the record itself for a reference. For example, `replaces: outfit`
 and `supplements: outfit` can share one gear reference. A companion's
 `masterHas` requirement accepts the feat returned by `feat(...)`.
-Omit `replaces` to create a new record. If you supply `replaces` and
-the lookup returns `undefined` or `null`, even a direct build fails.
+Omit `replaces` to create a new record. Use a matching reference for a
+replacement, such as `replaces: feats.powerAttack` on a feat. Direct builds
+reject missing targets and mismatched kinds such as `skills.fly` on a feat.
+For an unlisted record, you can pass a native ID string. Type20 checks
+its format but cannot infer its kind from the ID.
 
 Use named references from `type20/pf1` for installed content. A deity
 takes `domains: [domains.law]` and `favoredWeapons: [weapons.dagger]`.

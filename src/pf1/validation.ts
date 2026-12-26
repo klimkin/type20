@@ -1,4 +1,34 @@
 import { ruleLabel } from "../compiler/identity";
+import type { Identity } from "../compiler/records";
+
+// A component set identifies what this builder creates. Query components
+// such as BaseWep instead describe which installed picks a rule can find.
+const kinds = {
+  Feat: "feat", Gear: "gear", Wondrous: "wondrousItem", Weapon: "weapon", ItemPower: "itemProperty",
+  InPlay: "adjustment", Mechanics: "mechanics", Template: "template", Deity: "deity",
+  Race: "race", Subtype: "subtype", AnimalComp: "animalCompanion", AnimTrick: "animalTrick",
+  RaceSpec: "ability", Ability: "ability", CustomSpec: "classAbility", ClSpecial: "classAbility",
+  Tracker: "resource",
+} as const;
+type Component = keyof typeof kinds;
+const words = (kind: string) => kind.replace(/[A-Z]/g, c => " " + c.toLowerCase());
+
+export function checkReplacement(component: string, identity: Identity) {
+  const ref = identity.replaces;
+  if (ref == null || typeof ref === "string" || !Object.hasOwn(kinds, component)) return;
+  const kind = kinds[component as Component];
+  if (ref.recordType === kind) return;
+  const expected = words(kind);
+  const actual = typeof ref.recordType === "string" ? words(ref.recordType) : "an untyped reference";
+  const label = ruleLabel(identity.id, identity.name);
+  const article = /^[aeiou]/.test(expected) ? "an" : "a";
+  throw Error(`${label} — Expected ${article} ${expected} replacement, received ${actual}`);
+}
+
+export function recordHeader<C extends Component>(component: C, identity: Identity<(typeof kinds)[NoInfer<C>]>) {
+  checkReplacement(component, identity);
+  return { component, identity };
+}
 
 export function requireKind<T extends string | { recordType: string }>(ref: T, expected: string): T {
   if (typeof ref !== "string" && ref.recordType !== expected)

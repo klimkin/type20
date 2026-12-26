@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
 import { bonusItems } from "type20/bonus-items";
 import {
-  abilities, books, classes, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
+  abilities, books, classAbilities, classAbility, classes, gear, equipment, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
   add, competence, pickOf, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
   abilityModifier, against, dodgeBonus, scaling, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem,
@@ -98,6 +98,27 @@ test("omitting replaces creates a record but an unresolved replacement fails", (
     // @ts-expect-error The same check applies to items.
     expect(() => generate(wondrousItem({ ...spec, slot: "neck", replaces }))).toThrow("Missing replacement target");
   }
+});
+
+test("replacements must match the kind of record being built", () => {
+  const study = { id: "fStudy", name: "Study" };
+  const invalid = { component: "Feat", identity: { ...study, replaces: skills.fly } };
+  expect(() => generate(invalid)).toThrow(/Study \(fStudy\).*feat.*skill/);
+  expect(() => generate({ ...feat(fixture), companion: invalid })).toThrow(/Study \(fStudy\).*feat.*skill/);
+  // @ts-expect-error A skill cannot be replaced by a feat.
+  expect(() => feat({ ...study, replaces: skills.fly })).toThrow(/Study \(fStudy\).*feat.*skill/);
+  // @ts-expect-error Named references must also have the right kind.
+  expect(() => feat({ ...study, replaces: domains.law })).toThrow(/feat.*domain/);
+  // @ts-expect-error A feat cannot be replaced by gear.
+  expect(() => gear({ ...study, cost: 1, weight: 1, replaces: feats.rapidShot })).toThrow(/gear.*feat/);
+  // @ts-expect-error A class ability cannot replace a racial ability.
+  expect(() => classAbility({ ...study, replaces: abilities.pounce })).toThrow(/class ability.*ability/);
+  const xml = generate(
+    classAbility({ ...study, replaces: classAbilities.guardedStance }),
+    gear({ id: "gCoat", name: "Coat", cost: 3, weight: 1, replaces: equipment.furs }),
+  );
+  expect(xml).toContain('replaces="cBbnGuardS"');
+  expect(xml).toContain('replaces="gFurs"');
 });
 
 test("catalog references use the original IDs for replacements, skills and master checks", () => {

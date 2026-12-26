@@ -1,3 +1,4 @@
+import { recordHeader } from "./validation";
 import { type Action, type Host } from "../adjustment";
 import { on, assignTag, hero, when } from "../program";
 import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
@@ -6,7 +7,7 @@ import { tag, type CatalogRecord, type Identity } from "../compiler/records";
 import { components } from "./components";
 import { recordEffects, type RecordOptions } from "./record-effects";
 
-type Property<K extends string> = Identity & Omit<RecordOptions, "effects"> & {
+type Property<K extends string> = Identity<"itemProperty"> & Omit<RecordOptions, "effects"> & {
   price: { bonus: number } | { gold: number }; casterLevel?: number;
   effects?: (item: Host<K>) => readonly Action[];
 };
@@ -47,7 +48,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     };
   }
   return {
-    identity: spec, component: "ItemPower", analysis: compiled.analysis,
+    ...recordHeader("ItemPower", spec), analysis: compiled.analysis,
     fields: { ...("bonus" in price ? { iPrice: price.bonus } : { iPriceCash: price.gold }), iCL: spec.casterLevel, ...compiled.fields },
     tags: [tag("PowerType", powerType), ...(spec.toggle !== undefined ? [tag("Helper", "Shadow")] : []), ...compiled.tags],
     programs: compiled.programs, ...(companion && { companion }),

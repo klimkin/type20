@@ -12,15 +12,15 @@ import { Context } from "./adjustment-entries";
 export { replaceBaseAttack, scaling } from "./combat";
 import { societyExcluded } from "./creatures";
 import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
-import { lookup, namedId } from "./validation";
+import { recordHeader, lookup, namedId } from "./validation";
 import { components } from "./components";
 
-export function inheritedTemplate(spec: Identity & {
+export function inheritedTemplate(spec: Identity<"template"> & {
   page: number; summoning: string; challenge: { fromHD: number; increase: number };
   grants: NonNullable<CatalogRecord["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
 }): CatalogRecord {
   return {
-    identity: spec, component: "Template", uniqueness: "useronce",
+    ...recordHeader("Template", spec), uniqueness: "useronce",
     fields: { tmInfSumm: spec.summoning, srcPageNum: spec.page },
     tables: { tmCRArray: { [spec.challenge.fromHD]: spec.challenge.increase } },
     tags: [
@@ -40,7 +40,7 @@ export const ragePower: StanceCategory = {
   id: "BbnRagePow", name: "Barbarian Rage Power", requiresState: "Raging", exclusiveGroup: "RageStance",
 };
 
-export function stance(spec: Identity & {
+export function stance(spec: Identity<"classAbility"> & {
   class: NamedRef<"class">; category: StanceCategory;
   conflict: string; duration: Amount; activation: string;
   display: readonly [string,string];
@@ -56,7 +56,7 @@ export function stance(spec: Identity & {
   const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
   analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(stanceAmount(spec.bonus)));
   return {
-    identity: spec, component: "CustomSpec", analysis, uniqueness: "unique", fields: { actName: spec.activation },
+    ...recordHeader("CustomSpec", spec), analysis, uniqueness: "unique", fields: { actName: spec.activation },
     tags: [
       ...["LvNameApp","SbNameApp"].flatMap(group => [
         tag(group,"AppValue",'Append "field[abValue].value"'), tag(group,"SignAppVal","Sign appended value"),
@@ -73,19 +73,19 @@ export function stance(spec: Identity & {
   };
 }
 
-export function equipmentOccupancy(spec: Identity & {
+export function equipmentOccupancy(spec: Identity<"mechanics"> & {
   slot: "offHand" | { id: string }; occupiedBy: readonly ("secondary" | "double")[];
 }): CatalogRecord {
   const slot = namedId({ offHand: "EquipOff" }, spec.slot, "equipment slot", spec);
   const fields = { secondary: "wIs2nd", double: "wIsDouble" };
   return {
-    identity: spec, component: "Mechanics",
+    ...recordHeader("Mechanics", spec),
     programs: [clearUnusedTag("Hero", slot, components.weapons.component, components.naturalWeapons.component,
       spec.occupiedBy.map(f => lookup(fields, f, "occupancy condition", spec)))],
   };
 }
 
-export function conferredChecks(spec: Identity & {
+export function conferredChecks(spec: Identity<"adjustment"> & {
   duration: string; bonus: CheckBonus; targets: readonly ConferredTarget[];
 }): CatalogRecord {
   const { amount } = spec.bonus;
@@ -96,7 +96,7 @@ export function conferredChecks(spec: Identity & {
     t.kind === "ability" ? t.score + " checks" : t.kind).join(", "));
   if (stackingTag) analysis.details.push("Type20 tracks the highest contribution on untyped totals");
   return {
-    identity: spec, component: "InPlay", analysis,
+    ...recordHeader("InPlay", spec), analysis,
     fields: { pDuration: spec.duration, pMinimum: amount, pMaximum: amount },
     tags: [
       tag("OthAdjCat","Class"), tag("Helper","AdjConfer"),
@@ -106,11 +106,11 @@ export function conferredChecks(spec: Identity & {
   };
 }
 
-export function thrownAttack(spec: Identity & {
+export function thrownAttack(spec: Identity<"weapon"> & {
   damage: string; damageType: DamageType; critical: { minimum: number; multiplier: number };
 }) {
   return {
-    identity: spec, component: "Weapon",
+    ...recordHeader("Weapon", spec),
     fields: { wFixRanDam: spec.damage, wIterGap: 0 },
     tags: [
       ...["GearNoSize","FixSizeDmg","NoOutGear","NoSelect","BucklerOK","Proficient","Helper"].map(t => tag("Helper",t)),
@@ -120,12 +120,12 @@ export function thrownAttack(spec: Identity & {
   } as const satisfies CatalogRecord;
 }
 
-export function casterLevelManeuvers(spec: Identity & {
+export function casterLevelManeuvers(spec: Identity<"adjustment"> & {
   attack: ReturnType<typeof thrownAttack>; maneuvers: readonly CombatManeuver[]; prefix: string;
   calculate?: Parameters<typeof casterWeapon>[4]; maxProjectiles?: number;
 }): CatalogRecord {
   return {
-    identity: spec, component: "InPlay", fields: { pUsePicks: 1, pUsePicks2: 1 },
+    ...recordHeader("InPlay", spec), fields: { pUsePicks: 1, pUsePicks2: 1 },
     tags: [tag("Helper","AdjSpell"), tag("OthAdjCat","Spell"), tag("Adjust2nd","YourWep"), tag("Adjustment","Attribute")],
     ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers.map(maneuverId), spec.prefix, spec.calculate, spec.maxProjectiles),
   };

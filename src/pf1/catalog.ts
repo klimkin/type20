@@ -1,13 +1,23 @@
-import { lookup, namedId, requireKind } from "./validation";
-import { recordId, type RecordRef, type CatalogRecord, type Identity, tag } from "../compiler/records";
+import { checkReplacement, recordHeader, lookup, namedId, requireKind } from "./validation";
+import { catalog as buildCatalog, recordId, type RecordRef, type CatalogRecord, type Identity, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
   type Effect } from "../program";
 import type { Action } from "../adjustment";
 import { equipmentEffects, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
 
-export { catalog, tag, sharedProcedure, type CatalogRecord, type Identity, type Publication } from "../compiler/records";
+export { tag, sharedProcedure, type CatalogRecord, type Identity, type Publication } from "../compiler/records";
 export { prose } from "../compiler/prose";
+
+// Custom records can enter a catalog without going through a named builder.
+export function catalog(spec: Parameters<typeof buildCatalog>[0]) {
+  for (const { component, identity, companion } of spec.records) {
+    checkReplacement(component, identity);
+    if (companion) checkReplacement(companion.component, companion.identity);
+  }
+  return buildCatalog(spec);
+}
+
 export type EquippedEffect =
   | { channel: "positive" | "negative"; extraDice: number }
   | Effect;
@@ -51,7 +61,7 @@ function equippedSkill(action: Action) {
   if (type) return bonus(type, find(action.target.id), action.amount);
 }
 
-export function wondrousItem(spec: Identity & EquipmentOptions & {
+export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions & {
   cost?: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
   slot: BodySlot; equipped?: readonly EquippedEffect[];
 }): CatalogRecord {
@@ -68,7 +78,7 @@ export function wondrousItem(spec: Identity & EquipmentOptions & {
   });
   const effects = equipmentEffects({ ...spec, effects: actions }, nativeSkills);
   return {
-    identity: spec, component: "Wondrous", grants: effects.grants, analysis: effects.analysis,
+    ...recordHeader("Wondrous", spec), grants: effects.grants, analysis: effects.analysis,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
     tags: [
       tag("Hero", lookup(bodySlots, spec.slot, "body slot", spec), names[spec.slot]), tag("gType", "Wonder", "Wondrous Item", "Wonder"),
@@ -81,13 +91,13 @@ export function wondrousItem(spec: Identity & EquipmentOptions & {
 
 const dispositions = { LE: "LawEvil", CE: "ChaotEvil" } satisfies Partial<Record<Alignment, string>>;
 
-export function deity(spec: Identity & {
+export function deity(spec: Identity<"deity"> & {
   portfolio: string; nation: string; symbol: string; worshippers?: string; sacredAnimal?: string;
   alignment: keyof typeof dispositions | { id: string };
   domains: readonly RecordRef<"domain">[]; favoredWeapons: readonly RecordRef<"weapon">[]; category?: string;
 }): CatalogRecord {
   return {
-    identity: spec, component: "Deity", uniqueness: "unique",
+    ...recordHeader("Deity", spec), uniqueness: "unique",
     fields: { deiPortfol: spec.portfolio, deiNation: spec.nation, deiSymbol: spec.symbol,
       deiWorship: spec.worshippers, deiSacAnim: spec.sacredAnimal },
     tags: [...spec.domains.map(d => tag("AllowDom", recordId(d))), ...spec.favoredWeapons.map(w => tag("WepProf", recordId(w))),
@@ -96,7 +106,7 @@ export function deity(spec: Identity & {
   };
 }
 
-export function animalTrick(spec: Identity & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord {
-  return { identity: spec, component: "AnimTrick", uniqueness: "useronce",
+export function animalTrick(spec: Identity<"animalTrick"> & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord {
+  return { ...recordHeader("AnimTrick", spec), uniqueness: "useronce",
     fields: { triDC: spec.dc }, tags: [tag("ReqFeat", recordId(requireKind(spec.requiresFeat, "feat")))] };
 }

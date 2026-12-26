@@ -1,3 +1,4 @@
+import { recordHeader } from "./validation";
 import type { Against, NativeRecord } from "../adjustment";
 import { ruleLabel } from "../compiler/identity";
 import { recordId, tag, type CatalogRecord, type Identity } from "../compiler/records";
@@ -9,7 +10,7 @@ import { describeAccess } from "./analysis";
 import { writeTarget } from "./dependencies";
 import { equipmentEffects, worn, type EquipmentOptions } from "./record-effects";
 
-type Gear = Identity & EquipmentOptions & {
+type Gear = Identity<"gear"> & EquipmentOptions & {
   cost: number; weight: number; clothing?: boolean; merge?: boolean;
   combinedNote?: Against; supplements?: NativeRecord<"gear">;
 };
@@ -62,7 +63,7 @@ export function gear(spec: Gear): CatalogRecord {
   }
   return {
     ...(supplements && { validateCatalog: (records: readonly CatalogRecord[]) => validateSupplement(spec, records) }),
-    identity: spec, component: "Gear", analysis: compiled.analysis, ...(spec.merge && { stacking: "merge" }),
+    ...recordHeader("Gear", spec), analysis: compiled.analysis, ...(spec.merge && { stacking: "merge" }),
     fields: { gCost: spec.cost, gWeight: spec.weight, ...compiled.fields },
     tags: [
       ...(spec.clothing ? [tag("gType", "Clothing"), tag("Helper", "GearSize")] : []),

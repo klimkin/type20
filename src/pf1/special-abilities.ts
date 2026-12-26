@@ -1,4 +1,4 @@
-import { lookup } from "./validation";
+import { recordHeader, lookup } from "./validation";
 import type { Amount } from "../adjustment";
 import { stopIf } from "../compiler/effects";
 import { absent, linked, lt, numberField, root, self, sum, tagNumber, tagValue } from "./expressions";
@@ -15,7 +15,7 @@ const saves = {
   strength: "aSTR", dexterity: "aDEX", constitution: "aCON", intelligence: "aINT", wisdom: "aWIS", charisma: "aCHA",
 };
 const shown = { plain: "AppValue", signed: "SignAppVal" };
-type SpecialAbility = Identity & RecordOptions & {
+type SpecialAbility<K extends string> = Identity<K> & RecordOptions & {
   dc?: keyof typeof saves; value?: Amount; showValue?: keyof typeof shown;
   type?: keyof typeof types; kind?: keyof typeof kinds | readonly (keyof typeof kinds)[];
 };
@@ -24,12 +24,15 @@ type Options = Parameters<typeof recordEffects>[1];
 // The effective level in the class that gave the current class ability.
 export const sourceClassLevel: Amount = { kind: "sourceLevel" };
 
-function specialAbility(component: string, spec: SpecialAbility, options: Options, marks: CatalogRecord["tags"] = []): CatalogRecord {
+function specialAbility(
+  component: "RaceSpec" | "CustomSpec" | "ClSpecial",
+  spec: SpecialAbility<"ability" | "classAbility">, options: Options, marks: CatalogRecord["tags"] = [],
+): CatalogRecord {
   const { fields, tags, programs, grants, analysis } = recordEffects(spec, options);
   const { dc, value, showValue } = spec;
   if (showValue && value === undefined) throw Error("No value to show: " + spec.name);
   return {
-    identity: spec, component, programs, fields, grants, analysis,
+    ...recordHeader(component, spec), programs, fields, grants, analysis,
     tags: [
       ...(spec.type !== undefined ? [tag("AbilType", lookup(types, spec.type, "ability type", spec))] : []),
       ...[spec.kind ?? []].flat().map(kind => tag("SpecType", lookup(kinds, kind, "ability kind", spec))), ...marks, ...tags,
@@ -39,12 +42,12 @@ function specialAbility(component: string, spec: SpecialAbility, options: Option
   };
 }
 
-export const racialAbility = (spec: SpecialAbility) =>
+export const racialAbility = (spec: SpecialAbility<"ability">) =>
   specialAbility("RaceSpec", spec, { guards: [disabled] }, [tag("Helper", "ShowSpec")]);
 
 // Hero Lab sets ShowSpec after it counts levels, so earlier phases compare the level themselves.
 const beforeLevels = new Set(["First", "PreLevel"]);
-export function classAbility({ optionFor, ...spec }: SpecialAbility & { optionFor?: readonly RecordRef<"class" | "archetype">[] }): CatalogRecord {
+export function classAbility({ optionFor, ...spec }: SpecialAbility<"classAbility"> & { optionFor?: readonly RecordRef<"class" | "archetype">[] }): CatalogRecord {
   if (optionFor && !optionFor.length) throw Error("Expected a class menu: " + spec.name);
   const source = linked(root, optionFor ? "table" : "varies");
   const sourceLevel = sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
