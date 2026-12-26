@@ -52,7 +52,6 @@ export class Context {
   host?: { ref: PickRef; target: x.Target };
   sourceLevel?: x.Numeric;
   private sequences = 0;
-  private tagChanges = 0;
   private numbers = 0;
   private conditions = 0;
   private parameterized = false;
@@ -364,12 +363,8 @@ export class Context {
       case "mark":
       case "unmark": {
         const p = this.pick(action.target),group = identifier(action.group);
-        if (typeof action.tag === "string") return emit(action.step,action.kind === "mark"
+        return emit(action.step,action.kind === "mark"
           ? e.assignTag(p,group,identifier(action.tag)) : e.removeTag(p,group,action.tag === "?" ? undefined : identifier(action.tag)));
-        const tag = x.local("tagkey"+ ++this.tagChanges,"string");
-        emit(action.step,e.declare(tag),e.set(tag,x.format(group+".",this.number(action.tag,true))),
-          (action.kind === "mark" ? e.assignText : e.deleteText)(p,tag));
-        return;
       }
       case "heroValue": return emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
       case "abilityValue": return emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));

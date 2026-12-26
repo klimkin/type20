@@ -147,7 +147,7 @@ export const maximum = binary("maximum");
 
 type NumericAction = Readonly<{ kind: "add" | "set" | "multiply" | "floorAt" | "capAt"; stat: Stat; amount: Amount }>;
 type PropertyAction = Readonly<{
-  kind: "mark" | "unmark"; target: PickRef; group: string; tag: string | Amount; step: Step;
+  kind: "mark" | "unmark"; target: PickRef; group: string; tag: string; step: Step;
 }>;
 export type Predicate =
   | Readonly<{ kind: "hasBootstrap" | "definitionIs"; target: ThingRef; id: string }>

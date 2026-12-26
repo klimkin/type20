@@ -117,7 +117,6 @@ export function procedure<P extends Signature>(id: string,signature: P,
 export const debug = (value: Text) => effect(s => "debug "+read(value,s));
 export const call = (id: string) => effect(() => "call "+key(id));
 export const forward = (group: string) => effect(() => "perform forward["+key(group)+".?]");
-export const deleteText = (p: Target,tag: Text) => effect(s => "perform "+prefix(p,s)+"deletestr["+read(tag,s)+"]");
 export const repeatWhile = (condition: Test,body: Effects) =>
   effect(s => "while ("+read(condition,s)+")\n"+indent(renderEffects(body,s))+"\nloop");
 export const forEachBootstrap = (source: Target,body: Effects,filter?: Filter) =>

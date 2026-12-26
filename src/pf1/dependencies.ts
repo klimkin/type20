@@ -140,9 +140,9 @@ function scoreAccess(id: string, displayName = id): Access {
   return { group: "attribute." + id, displayName };
 }
 
-function tagAccess(target: PickRef, group: string, tag?: string | Amount): Access {
+function tagAccess(target: PickRef, group: string, tag?: string): Access {
   const access = pickAccess(target, "tag." + group);
-  return typeof tag === "string" && tag !== "?" ? { ...access, tag } : access;
+  return tag !== undefined && tag !== "?" ? { ...access, tag } : access;
 }
 
 export function writeTarget(action: Action): Access | undefined {
@@ -162,7 +162,7 @@ export type Inputs = { ready: Read; fields: readonly Access[] };
 
 export function inputsOf(action: Action, guard: Inputs = { ready: undefined, fields: [] }): Inputs {
   const value = "amount" in action ? action.amount : "label" in action ? action.label :
-    action.kind === "when" ? action.test : "tag" in action ? action.tag : undefined;
+    action.kind === "when" ? action.test : undefined;
   const fields = [...guard.fields];
   const observe = (access: Access) => {
     fields.push(access);
