@@ -217,3 +217,15 @@ test("creature counts and ratings reject invalid values while penalties remain s
   expect(() => pf.wondrousItem({ ...base, slot: "neck", equipped: [{ channel: "positive", extraDice: -1 }] }))
     .toThrow("channel dice");
 });
+
+test("ordinary adjustments accept only known categories and keep the spell default", () => {
+  const build = (options: Pick<Parameters<typeof pf.adjustment>[0], "category" | "placement">) =>
+    compile(pf.adjustment({ ...base, effects, ...options }));
+  expect(build({})).not.toContain("OthAdjCat");
+  expect(build({ placement: "spell" })).toContain('group="OthAdjCat" tag="Spell"');
+  expect(build({ category: pf.categories.skills })).toContain('group="OthAdjCat" tag="SkillProf"');
+  // @ts-expect-error Unchecked builds must also reject misspelled category IDs.
+  expect(() => build({ category: "Equipmnt" })).toThrow(/Trial.*category.*Equipmnt/);
+  // @ts-expect-error A misspelled export must not silently select the default.
+  expect(() => build({ placement: "spell", category: pf.categories.spells })).toThrow(/category/);
+});

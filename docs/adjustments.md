@@ -5,7 +5,9 @@ Use [`spellAdjustment`](dsl.md) for Harrowing-style draws, rows and spendable po
 
 Ordinary adjustments default to no placement tag. Use `placement: "spell"`
 or `"conferred"` to select a list. Rows and pools default to `"spell"`
-and also accept `"conferred"`.
+and also accept `"conferred"`. To group an ordinary adjustment, use a
+value such as `category: categories.equipment`. The other choices are
+`classes`, `skills`, `feats`, `race` and `spell` on `categories`.
 
 Use printable ASCII for names, titles and situational notes that become
 script literals. Put accented prose in the ordinary adjustment's `help`

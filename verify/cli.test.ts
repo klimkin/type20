@@ -221,6 +221,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     ['gear({...base, cost:-5, weight:1})', "nonnegative cost"],
     ['feat({...base, grant:[]})', "Unknown option: grant"],
     ['feat({...base, requirments:[]})', "Unknown option: requirments"],
+    ['adjustment({...base, category:"Equipmnt", effects:[add(checks.will,1)]})', "Unknown adjustment category: Equipmnt"],
     ['adjustment({...base, placement:"Spell", effects:[add(checks.will,1)]})', "Unknown adjustment placement: Spell"],
     ['feat({...base, replaces:skills.fly})', "Test (pTest) — Expected a feat replacement, received skill"],
     ['feat({...base, replaces:feats.dodge})', "Test (pTest) — Missing replacement target"],

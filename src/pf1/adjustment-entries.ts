@@ -2,7 +2,7 @@ import { inputsOf, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
 import { resolve, type Slot } from "./resolution";
 import { definitionCriteria } from "./definition-filter";
-import { adjustmentTag } from "./placement";
+import { adjustmentCategory, adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
 import { checkAdjustmentGrants } from "./grants";
 import { requireKind, identifier, signedInteger } from "./validation";
@@ -655,7 +655,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   if (rule.placement !== undefined && rule.placement !== "other") {
     ctx.tags.push(["tag", { group: "Helper", tag: adjustmentTag(rule.placement) }]);
   }
-  const category = rule.category ?? (rule.placement === "spell" ? "Spell" : undefined);
+  const category = adjustmentCategory(rule);
   if (category) ctx.tags.push(["tag", { group: "OthAdjCat", tag: identifier(category) }]);
   const programs = ctx.programs();
   const abilities = rule.grants.map(grant =>

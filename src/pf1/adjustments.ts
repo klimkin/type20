@@ -98,10 +98,6 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
   return { ...bonus, field: bonusFields[type] };
 }
 
-export const categories = {
-  equipment: "Equipment", classes: "Class", skills: "SkillProf", feats: "FeatTrait", race: "Race",
-} as const;
-
 export const hero = {
   naturalAttacks,
   weapons: { ...components.weapons, menu: "YourWep" },

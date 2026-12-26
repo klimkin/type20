@@ -317,7 +317,7 @@ type Spec = Readonly<{
   name: string;
   help?: string;
   placement?: "other" | "spell" | "conferred";
-  category?: string;
+  category?: import("./pf1/placement").AdjustmentCategory;
   minion?: Minion;
   polyForm?: PolyForm;
   gizmo?: Gizmo;

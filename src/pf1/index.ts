@@ -1,6 +1,7 @@
 export * from "./checks";
 export * from "../adjustment";
 export * from "./adjustments";
+export { categories, type AdjustmentCategory } from "./placement";
 export { add } from "./adjustments";
 export { inheritTags,nativeProcedure } from "./native-setup";
 export * from "./forms";
