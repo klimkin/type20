@@ -207,6 +207,29 @@ test("source declarations and alternate forms map to their native records", () =
   expect(userSource("Test")).toEqual({ source: "Test" });
 });
 
+test("alternate forms use the chosen ability and reject unrelated or missing references", () => {
+  const customSpell = { id: "spFoxForm", polymorphEffect: "FoxForm" };
+  for (const [spell, target] of [
+    [spells.alterSelf, record(components.racialAbilities, "raFoxForm")],
+    [customSpell, "raFoxForm"],
+  ] as const) {
+    const xml = generate(creatureSubtype({
+      ...fixture, requiresType: creatureTypes.outsider, classSkills: [],
+      grants: [innate.alternateForm(spell, "a human", target)],
+    }));
+    const form = parseXml(xml).one("thing").one("bootstrap");
+    expect(form.attr("thing")).toBe("raFoxForm");
+    expect(form.one("autotag", { group: "SpInfo" }).attr("tag")).toBe(spell.id);
+    expect(form.one("assignval", { field: "abText2" }).attr("value")).toBe("a human");
+  }
+  // @ts-expect-error The third argument names an ability.
+  expect(() => innate.alternateForm(spells.alterSelf, "a human", skills.fly)).toThrow(/ability reference.*skill/);
+  // @ts-expect-error Only omitting the ability selects Change Shape.
+  expect(() => innate.alternateForm(spells.alterSelf, "a human", undefined)).toThrow("Missing ability reference");
+  // @ts-expect-error Adding a polymorph tag cannot turn a skill into a spell.
+  expect(() => innate.alternateForm({ ...skills.fly, polymorphEffect: "AlterSelf" }, "a human")).toThrow(/spell reference.*skill/);
+});
+
 test("installed references keep their Pathfinder kinds and spell levels", () => {
   const xml = generate(
     animalTrick({ ...fixture, dc: 12, requiresFeat: feats.improvedOverrun }),

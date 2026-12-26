@@ -12,6 +12,8 @@ import { referenceId, type Identity, recordHeader, checkLateGrant, lookup, named
 import { attacks } from "./natural-attacks";
 import { energy } from "./senses";
 
+type PolymorphSpell = { polymorphEffect: string } &
+  ({ id: string; recordType?: never } | Exclude<RecordRef<"spell">, string>);
 type Attack = NaturalAttack["kind"];
 type Gift = ReturnType<typeof link>;
 export const innate = {
@@ -48,9 +50,11 @@ export const innate = {
     checkLateGrant(ref, "companion advancement");
     return { ...link(ref), condition: companionAdvancement(level) };
   },
-  alternateForm(spell: { id: string; polymorphEffect: string }, shape: string, ref: Link = abilities.changeShape) {
+  alternateForm(spell: PolymorphSpell, shape: string, ...override: [] | [ability: RecordRef<"ability">]) {
     if (!spell?.polymorphEffect) throw Error("Expected a spell with a polymorph effect for alternateForm");
-    return link(ref, [tag("PolyEffect",spell.polymorphEffect), tag("SpInfo",spell.id)], { abText2: shape });
+    const ability = override.length ? requireKind(override[0], "ability") : abilities.changeShape;
+    const spellId = referenceId(spell.recordType === undefined ? spell.id : spell, "spell");
+    return link(ability, [tag("PolyEffect",spell.polymorphEffect), tag("SpInfo",spellId)], { abText2: shape });
   },
 };
 

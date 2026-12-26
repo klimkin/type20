@@ -160,6 +160,9 @@ builder accepts a native tag, pass an explicit ID such as
 An innate spell can count as a sense with `innate.atWill(spells.seeAlignment,
 subtype, { sense: true })`. Use `innate.alternateForm(spells.alterSelf,
 "a human")` for a fixed shape. The spell supplies its polymorph effect.
+The ability defaults to Change Shape. To override it, pass an ability
+reference or a native ability ID as the third argument.
+
 For an off-hand occupancy check, use `slot: "offHand"` with
 `occupiedBy: ["secondary", "double"]`.
 

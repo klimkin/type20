@@ -206,3 +206,17 @@ test("direct builds reject a missing or unrelated prerequisite before writing XM
     expect(await Bun.file(out).exists()).toBe(false);
   }
 });
+
+test("direct builds reject a skill in place of an alternate form ability", async () => {
+  const source = file("form.ts"), out = file("Type20-form.user");
+  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
+  await Bun.write(source, `import { catalog, creatureSubtype, creatureTypes, innate, skills, spells } from ${JSON.stringify(pf1)};
+    export default catalog({ name: "Forms", records: [creatureSubtype({
+      id: "stFox", name: "Fox", requiresType: creatureTypes.animal, classSkills: [],
+      grants: [innate.alternateForm(spells.alterSelf, "a human", skills.fly)],
+    })] });`);
+  const result = await $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain("Expected ability reference, received skill");
+  expect(await Bun.file(out).exists()).toBe(false);
+});
