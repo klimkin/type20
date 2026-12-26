@@ -55,14 +55,18 @@ operating system interrupts that step, rerun the build before installing.
 | `bun run verify:sim` | Focused [character simulation](simulator.md), recorded Hero Lab cases and 12,000 generated cases by default |
 | `bun run verify` | Includes the simulation suite, offline builds, saved layouts, XML round trips and [20,000 generated cases in total](property-testing.md) |
 | `bun run test:all` | Type checking, linting, unit tests and offline verification |
-| `bun run verify:compat` | Historical output hashes for selected catalogs, examples and tracker formats |
+| `bun run compare:output [directory] [source.ts ...]` | Report byte differences from an earlier build without writing files. |
 
 `test:all` runs the behavioral and integration suites and type-checks the
-tests. Run `verify:compat` separately to check historical output. A local
-variable rename can change these hashes without changing behavior. Inspect
-the generated diff before accepting a new baseline. Saved layout checks
-always run under `verify`. Verification builds use temporary directories and leave `output/`
+tests. Saved layout checks always run under `verify`. Verification builds use temporary directories and leave `output/`
 untouched. See [property testing](property-testing.md) for seeds and run counts.
+
+Run `bun run compare:output` before rebuilding to compare default rules with
+`output/`. For selected files, use a previous build directory and the source
+paths, for example `bun run compare:output output examples/wards.ts`.
+The report covers current outputs and their companions. New and changed
+files are informational. Compilation errors still fail the command.
+Review the changed behavior, timing and saved data before accepting a change.
 
 ## Saved character compatibility
 

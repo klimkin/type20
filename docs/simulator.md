@@ -33,7 +33,7 @@ test("Will includes base, group and morale contributions", () => {
 | While editing | `bun test` | One operation, a compiler rejection, or a small [matrix of legal orders](../test/check-matrix.test.ts). |
 | When changing effects or timing | `bun run verify:sim` | Character results, generated rules and recorded Hero Lab observations, all in memory. |
 | Before merging | `bun run test:all` | Static checks, unit tests and `bun run verify`. Verification includes simulation, tracker scenarios, CLI builds, saved layouts and XML round trips. |
-| When checking historical output | `bun run verify:compat` | Review differences in the selected files, including changes to local variable names. |
+| When checking historical output | `bun run compare:output` | Review differences in the selected files, including changes to local variable names. |
 | When relying on new native behavior | Hero Lab on a disposable hero | Check timing, stacking, menus, displayed values and save/reload behavior as relevant. |
 
 Run `test:all` once for the regular checks. There is no

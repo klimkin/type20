@@ -100,6 +100,20 @@ test("a late name collision preserves the last complete pair in a batch", async 
   for (const path of pair) expect(await Bun.file(path).text()).toBe("previous");
 });
 
+test("output comparison reports changes and missing companions without rewriting the reference", async () => {
+  const previous = file("reference");
+  const name = "Type20-Harrowing-DSL.user";
+  await Bun.write(join(previous, name), "old output");
+  const compare = () => $`bun tools/compare-output.ts ${previous} rules/harrowing.ts`.quiet();
+  const report = (await compare()).text();
+  expect(report).toMatch(/Changed +Type20-Harrowing-DSL.user/);
+  expect(report).toMatch(/New +Type20-Harrowing-DSL.aug/);
+  expect(await Bun.file(join(previous, name)).text()).toBe("old output");
+  expect(await Bun.file(join(previous, "Type20-Harrowing-DSL.aug")).exists()).toBe(false);
+  await Bun.write(join(previous, name), Bun.file(output(name)));
+  expect((await compare()).text()).toMatch(/Unchanged +Type20-Harrowing-DSL.user/);
+});
+
 test("the CLI builds both pooled documents", async () => {
   const bytes = await Bun.file(harrowingPath + ".user").bytes();
   expect(new TextDecoder().decode(bytes)).toBe(compile(harrowing));

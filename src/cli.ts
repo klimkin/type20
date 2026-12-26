@@ -32,7 +32,7 @@ async function publish(files: Artifact[]) {
   }
 }
 
-export async function buildArtifacts(input: string | readonly string[] = "build", output?: string) {
+export async function prepareArtifacts(input: string | readonly string[] = "build", output?: string) {
   if (output !== undefined && (input === "build" || typeof input !== "string"))
     throw Error("An output path requires a single source file");
   const sources = input === "build"
@@ -63,7 +63,11 @@ export async function buildArtifacts(input: string | readonly string[] = "build"
     const prefix = xml.match(/debug "(T20 [a-f0-9]{8} \w+) /)?.[1];
     if (prefix) console.log(`Hero Lab Debug Output prefix: ${prefix}`);
   }
-  const files = [...outputs.values()];
+  return [...outputs.values()];
+}
+
+export async function buildArtifacts(input: string | readonly string[] = "build", output?: string) {
+  const files = await prepareArtifacts(input, output);
   await publish(files);
   return files;
 }
