@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { parseXml } from "../tools/xml";
+import { script } from "./simulation/script";
 import { compile } from "type20/herolab";
 import {
   above, add, armorProperty, characterLevel, baseAttack, catalog, damageType, extraDamage, forEach, hero, checks, pickOf, skills, senses,
-  bonusOf, matches, melee, skillBonus, weaponBonus, weaponProperty, when, type Host,
+  appendDescription, bonusOf, join, matches, melee, nameOf, signed, skillBonus, title, weaponBonus, weaponProperty, when, type Host,
 } from "type20/pf1";
 
 const generate = (...entries: Parameters<typeof catalog>[0]["records"]) => compile(catalog({ name: "Test", records: entries }));
@@ -59,6 +60,35 @@ test("a passed-on weapon cannot share its loop binding with a collection member"
     skills, when(matches(weapon, melee), add(weaponBonus(weapon), 2)),
   ] }))).not.toThrow();
   expect(() => generate(armorProperty({ ...frost, effects: () => [skills] }))).not.toThrow();
+});
+
+test("property text names its carrier once, even when the property can pass on", () => {
+  const power = weaponProperty({ ...frost, effects: weapon => [
+    title(nameOf(weapon)),
+    when(above(characterLevel, 1), appendDescription(join("Carried by ", nameOf(weapon)))),
+  ] });
+  const evaluations = parseXml(generate(power)).one("thing").all("eval");
+  for (const level of [1, 2]) {
+    const fields = { name: "Frost", livename: "", DescAppend: "" };
+    for (const evaluation of evaluations)
+      script(evaluation.text)(fields, { carrier: { name: "Longbow" }, level });
+    expect(fields.livename).toBe("Longbow");
+    expect(fields.DescAppend).toBe(level === 1 ? "" : "{br}Carried by Longbow");
+  }
+});
+
+test("property text explains when it depends on a particular recipient weapon", () => {
+  expect(() => weaponProperty({ ...frost, effects: w => [
+    title(join(nameOf(w), " ", signed(weaponBonus(w)))),
+  ] })).toThrow(/title.*recipient weapon/i);
+  expect(() => weaponProperty({ ...frost, effects: w => [
+    when(matches(w, melee), appendDescription(nameOf(w))),
+  ] })).toThrow(/description.*recipient weapon/i);
+  expect(() => weaponProperty({ ...frost, effects: w => [
+    when(above(characterLevel, 1), title(nameOf(w)), extraDamage(w, "1d6 cold")),
+  ] })).toThrow(/separate.*title.*weapon/i);
+  const targeted = generate(weaponProperty({ ...frost, effects: w => [appendDescription(nameOf(w), w)] }));
+  expect(targeted).toContain("eachpick.field[DescAppend]");
 });
 
 test("reading a property weapon cannot repeat a hero bonus for every recipient", () => {

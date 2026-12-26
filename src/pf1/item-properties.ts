@@ -1,6 +1,6 @@
 import { checkOptions, ruleLabel } from "../compiler/identity";
 import { quantity, nonnegative, type Identity, recordHeader } from "./validation";
-import { type Action, type Host } from "../adjustment";
+import { type Action, type Host, type Label } from "../adjustment";
 import { on, assignTag, hero, when } from "../program";
 import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
 import { absent, each, heroTagged, numberField, parent, present, tagValue } from "./expressions";
@@ -21,6 +21,26 @@ function changes(action: Action): readonly Action[] {
   return "effects" in action ? action.effects.flatMap(changes) : [action];
 }
 
+function propertyText(action: Action): action is Extract<Action, { kind: "title" | "appendDescription" }> & { target?: never } {
+  return action.kind === "title" || (action.kind === "appendDescription" && !action.target);
+}
+
+// A property's own text can name its carrier directly. Weapon statistics
+// and tags belong to each weapon receiving the property.
+function readsRecipient(label: Label, host: Host): boolean {
+  if (typeof label === "string" || label.kind === "name") return false;
+  if (label.kind === "join") return label.parts.some(part => readsRecipient(part, host));
+  return mentions(label, host);
+}
+
+function needsRecipient(action: Action, host: Host): boolean {
+  if ("effects" in action)
+    return (action.kind === "when" && mentions(action.test, host)) ||
+      action.effects.some(child => needsRecipient(child, host));
+  if (propertyText(action)) return readsRecipient(action.label, host);
+  return mentions(action, host);
+}
+
 function property<K extends string>(spec: Property<K>, type: K, powerType: string, guards: Effects,
   spread?: (direct: Effects, passedOn: Effects) => Effects): CatalogRecord {
   const host: Host<K> = { kind: "host", type };
@@ -36,10 +56,18 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.name);
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
     ...(spread && { spread: (action: Action) => {
-      if (!mentions(action, host)) return;
+      if (!needsRecipient(action, host)) return;
       // Forward only writes to the weapon. A condition or amount that
       // reads it must never turn one hero effect into a per-weapon effect.
-      for (const change of changes(action)) {
+      const writes = changes(action);
+      const text = writes.find(propertyText);
+      if (text) {
+        const field = text.kind === "title" ? "title" : "description";
+        throw Error("The property " + field + " is shared by all recipient weapons. " +
+          "Separate the " + field + " from weapon effects and conditions. " +
+          "Use nameOf(weapon) for the carrier or annotate(weapon, ...) for individual weapons.");
+      }
+      for (const change of writes) {
         const target = "stat" in change ? change.stat.target : "target" in change ? change.target : undefined;
         if (target !== host) throw Error("Separate hero effects from item effects: " + spec.name);
       }

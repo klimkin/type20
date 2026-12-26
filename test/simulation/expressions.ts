@@ -32,6 +32,7 @@ export type Options = Menus & {
   ranks?: Record<string, number>;
   minions?: Record<string, string[]>;
   parent?: Fields;
+  carrier?: Fields;
   children?: Record<string, Fields>;
   tags?: string[];
   hero?: Hero;
@@ -88,13 +89,14 @@ export function location(token: string): [Slot, string] {
   if (/^hero\.child(?:found)?\[ArmorClass\]\.field\[tACDodge\]\.value$/.test(token)) return [f => f.hero.sheet, "tACDodge"];
   const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
   if (skill) return [f => required(f.skills?.[skill[1]!],token),skill[2]!];
-  let match = /^(?:(root|eachpick|eachthing|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
+  let match = /^(?:(root|parent|eachpick|eachthing|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
   if (match) {
     const [,owner,menu,id,index] = match;
     const key = index === undefined ? id! : id + "[" + index + "]";
     if (menu) return [f => required(selected(f, token, menu), token).fields, key];
     switch (owner) {
       case "root": return [f => required(f.parent, token), key];
+      case "parent": return [f => required(f.carrier, token), key];
       case "eachpick": case "eachthing": return [f => required(f.item, token).fields, key];
       default: return [f => f.self, key];
     }
