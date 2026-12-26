@@ -82,7 +82,9 @@ freely.
 
 The checker records each effects-view button by position. Appending an
 option preserves existing choices. Moving or removing a button can change
-the next draw.
+the next draw. Changing a pool's cost, spending time, concurrency or
+disable behavior also requires review. An active use paid on release, for
+example, can become free when an upgrade starts charging on activation.
 
 The checker compares how a record uses its menu slots when either version
 has two menus with identical candidates. A single menu or two distinct

@@ -116,9 +116,15 @@ export function saveLayout(input: Input): Layout {
     layout[rule.id + "/keys"] = [plan.n, ...plan.checks.map(c => plan.targetCode(c.key) + "=" + c.key).sort(),
       ...plan.mods.map(m => plan.modifierCode(m.key) + "=" + m.key).sort()].join(" ");
     if (!plan.prefix) continue;
-    const { state, pools, choices } = poolPlan(plan);
+    const { state, pools, choices, policy } = poolPlan(plan);
     if (plan.poolView === "effects")
       choices.forEach((input,i) => { layout[rule.id + "/choice " + (i+1)] = input; });
+    if (pools.some(p => p.consumable)) {
+      layout[rule.id + "/activation policy"] = [
+        policy.cost, policy.prepaid ? "activate" : "deactivate",
+        policy.exclusive ? "exclusive" : "independent", policy.pause ? "pause" : "release",
+      ].join(" ");
+    }
     const { backing, empty } = state.layout;
     const offsets = [state.counts, state.status, state.spent].map(cell => cell.start + ":" + cell.count);
     layout[rule.id + "/storage"] = [backing.id, empty, state.codec.alphabet, state.statuses, ...offsets].join(" ");

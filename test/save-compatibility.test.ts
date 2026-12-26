@@ -117,4 +117,10 @@ test("tracker saves keep the meaning of each choice and active use", () => {
   expect(changes(original,snapshotFor([...options].reverse()))).toMatch(/choice 1.*ONE.*TWO/);
   expect(changes(original,snapshotFor(options.slice(0,1)))).toMatch(/choice 2.*missing/);
   expect(changes(original,snapshotFor([...options,{...options[0]!,input:"THREE"}]))).toBe("");
+  expect(changes(original,snapshotFor(options,{policy:{spendOn:"deactivate",cost:1}}))).toBe("");
+  for (const policy of [{spendOn:"activate"},{cost:2},{disabled:"release"},{concurrency:"independent"}] as const) {
+    const changed = snapshotFor(options,{policy});
+    expect(changes(original,changed)).toContain("activation policy");
+    expect(changes(changed,original)).toContain("activation policy");
+  }
 });
