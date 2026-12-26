@@ -56,5 +56,7 @@ if (import.meta.main) {
   if (Bun.argv[2] === "explain") {
     if (!Bun.argv[3] || Bun.argv[4]) throw Error("Usage: type20 explain <rule.ts>");
     console.log(await explainFile(Bun.argv[3]));
-  } else await build(Bun.argv[2], Bun.argv[3]);
+  } else {
+    for (const path of await build(Bun.argv[2], Bun.argv[3])) console.log(path);
+  }
 }

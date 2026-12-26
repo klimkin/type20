@@ -21,7 +21,8 @@ The `type20` binary points to `src/cli.ts`. Where it is on the path,
 
 ## Files
 
-Each module has one default export. The CLI uses the first source name in
+The CLI prints each generated path on its own line, including any companion
+file. Each module has one default export. The CLI uses the first source name in
 a bundle, replacing runs of characters outside letters, digits, underscores
 and hyphens with a hyphen. The default path is `output/Type20-<name>-DSL.user`
 or `.aug` for a structure. Export a string named `outputName` to replace
@@ -63,8 +64,7 @@ untouched. See [property testing](property-testing.md) for seeds and run counts.
 from `0f0a05d` plus the feat menu examples from `f449563`. It also runs under
 `bun run verify`. The baseline covers record IDs, adjustment and feat menu
 order, criteria and use, purchase controls and bonus ranges, counter ranges,
-activation slots and
-packed tracker layouts. It scans rules, examples (including advanced ones)
+activation slots and packed tracker layouts. It scans rules, examples (including advanced ones)
 and diagnostics. Renaming a tracked source file or changing a filter
 requires review. New records may be added freely.
 

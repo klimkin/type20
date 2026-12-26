@@ -93,6 +93,14 @@ test("the default build replaces the old Beast Shape sample in place", async () 
   expect(await Bun.file(output("Type20-Beast-Shape.user")).text()).toBe(compile(beasts));
 });
 
+test("the CLI reports each written path once, including companion files", async () => {
+  const result = await $`bun ${resolve("src/cli.ts")} ${resolve("rules/harrowing.ts")} ${file("pair.user")}`.quiet();
+  const lines = result.text().trim().split(/\r?\n/);
+  expect(lines.filter(line => /\.(aug|user)$/.test(line))).toEqual([file("Type20-pair.user"), file("Type20-pair.aug")]);
+  const probe = await $`bun ${resolve("src/cli.ts")} ${resolve("diagnostics/probe.ts")} ${file("probe.user")}`.quiet();
+  expect(probe.text()).toContain(file("Type20-probe.user"));
+});
+
 test("the CLI prefixes only the filename and keeps the pair together", async () => {
   const pair = ["user", "aug"].map(ext => file(`Type20-custom.${ext}`));
   expect(await build("rules/harrowing.ts", file("custom.user"))).toEqual(pair);
