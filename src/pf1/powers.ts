@@ -1,4 +1,4 @@
-import { ruleLabel, withRuleContext } from "../compiler/identity";
+import { checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
 import { reads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
@@ -12,7 +12,8 @@ import { Context } from "./adjustment-entries";
 export { replaceBaseAttack, scaling } from "./combat";
 import { societyExcluded } from "./creatures";
 import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
-import { recordHeader, type Identity, lookup, namedId } from "./validation";
+import { quantity, recordHeader, type Identity, lookup, namedId } from "./validation";
+import { weaponDamage } from "./natural-attacks";
 import { components } from "./components";
 
 export function inheritedTemplate(spec: Identity<"template"> & {
@@ -53,6 +54,7 @@ export function stance(spec: Identity<"classAbility"> & {
   if (spec.class?.recordType !== "class") throw Error(label + " — Expected a class reference");
   if (!spec.category?.id || !spec.category.requiresState || !spec.category.exclusiveGroup)
     throw Error(label + " — Expected a stance category such as ragePower");
+  if (typeof spec.duration === "number") quantity(spec.duration, "stance duration", spec, 1);
   schedule("abilityValue", reads(spec.duration), label);
   const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.category.requiresState + " and activation");
@@ -117,9 +119,15 @@ export function conferredChecks(spec: Identity<"adjustment"> & {
 export function thrownAttack(spec: Identity<"weapon"> & {
   damage: string; damageType: DamageType; critical: { minimum: number; multiplier: number };
 }) {
+  const label = ruleLabel(spec.id, spec.name);
+  const damage = withRuleContext(label, () => weaponDamage(spec.damage));
+  if (!spec.critical) throw Error(label + " — Missing critical range");
+  checkOptions(spec.critical, ["minimum", "multiplier"], label + " critical");
+  quantity(spec.critical.minimum, "critical minimum", spec, 1, 20);
+  quantity(spec.critical.multiplier, "critical multiplier", spec, 2);
   return {
     ...recordHeader("Weapon", spec, ["damage", "damageType", "critical"]),
-    fields: { wFixRanDam: spec.damage, wIterGap: 0 },
+    fields: { wFixRanDam: damage, wIterGap: 0 },
     tags: [
       ...["GearNoSize","FixSizeDmg","NoOutGear","NoSelect","BucklerOK","Proficient","Helper"].map(t => tag("Helper",t)),
       tag("wFtrGroup","Thrown"), tag("wType", damageTag(spec.damageType)), tag("wMaxStrBon",0), tag("wMaxStrPen",0),

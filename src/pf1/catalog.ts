@@ -1,5 +1,5 @@
 import { checkOptions } from "../compiler/identity";
-import { referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
+import { nonnegative, referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
   type Effect } from "../program";
@@ -68,6 +68,8 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
   cost?: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
   slot: BodySlot; equipped?: readonly EquippedEffect[];
 }): CatalogRecord {
+  if (spec.cost !== undefined) nonnegative(spec.cost, "cost", spec);
+  if (spec.weight !== undefined) nonnegative(spec.weight, "weight", spec);
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
   const equipped = [...spec.equipped ?? []];
   const nativeSkills: Action[] = [];

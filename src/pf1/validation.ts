@@ -106,6 +106,21 @@ export function identifier(value: string) {
   if (typeof value !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value)) throw Error("Invalid identifier: " + value);
   return value;
 }
+export function quantity(value: number, name: string, rule?: Rule, minimum = 0, maximum = Number.MAX_SAFE_INTEGER) {
+  if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
+    const prefix = rule ? ruleLabel(rule.id, rule.name) + " — " : "";
+    const range = maximum === Number.MAX_SAFE_INTEGER ? "at least " + minimum : "from " + minimum + " to " + maximum;
+    throw Error(prefix + "Expected " + name + " to be an integer " + range);
+  }
+  return value;
+}
+
+// Prices and weights can be fractional.
+export function nonnegative(value: number, name: string, rule: Rule) {
+  if (!Number.isFinite(value) || value < 0)
+    throw Error(ruleLabel(rule.id, rule.name) + " — Expected a nonnegative " + name);
+}
+
 export function integer(value: number) {
   if (!Number.isSafeInteger(value)) throw Error("Expected integer");
   return String(value);

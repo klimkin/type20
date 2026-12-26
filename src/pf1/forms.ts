@@ -4,14 +4,14 @@ import {
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, naturalArmorBonus, senses, shields, skillBonus } from "./adjustments";
 import { maneuvers, type Energy, type Maneuver, type NaturalAttack, type Size } from "./creature";
-import { formAttacks, grantNaturalAttack } from "./natural-attacks";
+import { attackCount, naturalDamage, formAttacks, grantNaturalAttack } from "./natural-attacks";
 import { energy, energyResistance, rangedSenses } from "./senses";
 import { movement } from "./race";
 import { components, skills } from "./components";
 import { abilities } from "./references";
 import { abilityNames } from "./checks";
 import { checkOptions, ruleLabel } from "../compiler/identity";
-import { lookup } from "./validation";
+import { lookup, quantity } from "./validation";
 import { abilityModifier } from "./requirements";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
@@ -42,7 +42,7 @@ function physical(id: string, field: string, displayName = id): Stat {
 export function spellTrample(id: string, damage: NaturalAttack["damage"]) {
   const str = abilityModifier("STR");
   return special(id, "Trample", "Move over smaller creatures. Reflex against the spell DC halves damage.",
-    join("Trample (", damage, signed(floorDivide(times(str, 3), 2)), ", spell DC)"));
+    join("Trample (", naturalDamage(damage), signed(floorDivide(times(str, 3), 2)), ", spell DC)"));
 }
 
 export function creatureForm(form: CreatureForm): Profile {
@@ -54,7 +54,8 @@ export function creatureForm(form: CreatureForm): Profile {
   for (const key of Object.keys(form.ranges ?? {})) lookup(rangedSenses, key, "sense", form);
   for (const key of Object.keys(form.resistance ?? {})) lookup(energy, key, "resistance", form);
   for (const key of form.vulnerable ?? []) lookup(energy, key, "vulnerability", form);
-  if (form.speed < 0) throw Error("Negative movement speed");
+  quantity(form.speed, "movement speed", form);
+  if (form.reach !== undefined) quantity(form.reach, "reach", form);
   const effects: Action[] = [
     { kind: "heroValue", id: "tSize", displayName: "creature size", amount: lookup(sizes, form.size, "creature size", form), step: "form" },
     set(physical("Speed", "tSpeed"), form.speed),
@@ -73,7 +74,7 @@ export function creatureForm(form: CreatureForm): Profile {
   for (const mode of Object.keys(movement) as (keyof typeof movement)[]) {
     const amount = form.movement?.[mode];
     if (amount === undefined) continue;
-    if (amount < 0) throw Error("Negative movement speed");
+    quantity(amount, mode + " speed", form);
     effects.push({ kind: "abilityValue", id: movement[mode], displayName: mode + " speed", amount, step: "form" });
   }
   if (form.maneuver !== undefined) {
@@ -92,17 +93,18 @@ export function creatureForm(form: CreatureForm): Profile {
   }
   for (const key of Object.keys(rangedSenses) as (keyof typeof rangedSenses)[]) {
     const value = form.ranges?.[key];
-    if (value) grants.push(rangedSenses[key](value));
+    if (value !== undefined) grants.push(rangedSenses[key](value));
   }
   for (const key of Object.keys(energy) as Energy[]) {
     const value = form.resistance?.[key];
-    if (value) grants.push(energyResistance(key, value));
+    if (value !== undefined) grants.push(energyResistance(key, value));
     if (form.vulnerable?.includes(key)) {
       grants.push({ kind: "grant", recordType: "ability", id: "xVul" + (key === "sonic" ? "Sonic" : energy[key]) });
     }
   }
   for (const attack of form.attacks ?? []) {
     if (attack.kind === "trample" && form.polymorph) {
+      if (attack.count !== undefined) attackCount(attack.count);
       grants.push(spellTrample(form.id + "T", attack.damage));
       continue;
     }

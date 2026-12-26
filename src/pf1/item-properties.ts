@@ -1,5 +1,5 @@
 import { checkOptions, ruleLabel } from "../compiler/identity";
-import { type Identity, recordHeader } from "./validation";
+import { quantity, nonnegative, type Identity, recordHeader } from "./validation";
 import { type Action, type Host } from "../adjustment";
 import { on, assignTag, hero, when } from "../program";
 import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
@@ -30,6 +30,8 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   checkOptions(price, ["bonus", "gold"], label + " price");
   if (Object.hasOwn(price, "bonus") === Object.hasOwn(price, "gold"))
     throw Error(label + " — Specify exactly one price in bonus or gold");
+  if ("bonus" in price) quantity(price.bonus, "price bonus", spec, 1);
+  else nonnegative(price.gold, "gold price", spec);
   const effects = build?.(host) ?? [];
   if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.name);
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },

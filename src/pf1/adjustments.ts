@@ -174,6 +174,7 @@ export function extraDamage(target: Weapon, label: Label): Action {
 }
 
 export function situational(target: PickRef, label: Label): Action {
+  if (typeof label === "string" && !label.trim()) throw Error("Expected a situation for situational");
   return { kind: "situational", target, label };
 }
 

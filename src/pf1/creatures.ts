@@ -9,9 +9,9 @@ import { abilityNames, type AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import { maneuvers, type Energy, type Maneuver, type NaturalAttack } from "./creature";
 import { abilities } from "./references";
-import { referenceId, type Identity, recordHeader, lookup, namedId } from "./validation";
+import { quantity, nonnegative, referenceId, type Identity, recordHeader, lookup, namedId } from "./validation";
 import { grantLink, type GrantTarget } from "./grants";
-import { attacks } from "./natural-attacks";
+import { attacks, attackCount, naturalDamage } from "./natural-attacks";
 import { energy } from "./senses";
 
 type PolymorphSpell = { polymorphEffect: string } &
@@ -28,7 +28,7 @@ export const innate = {
   summon: (ref: AbilityTarget, level: number, daily: number, options: string) =>
     grantLink("ability", ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
   flight: (feet: number, maneuver: Maneuver) =>
-    link("xFly", [tag("Value", feet), tag("Maneuver", lookup(maneuvers, maneuver, "flight maneuverability"))]),
+    link("xFly", [tag("Value", quantity(feet, "flight speed")), tag("Maneuver", lookup(maneuvers, maneuver, "flight maneuverability"))]),
   atWill(spell: GrantTarget<"spell">, subtype: string, options: { sense?: boolean } = {}) {
     if (!options || typeof options !== "object" || (options.sense !== undefined && typeof options.sense !== "boolean"))
       throw Error("Expected atWill options such as { sense: true }");
@@ -39,14 +39,14 @@ export const innate = {
   },
   attack: (a: NaturalAttack & { role?: "primary" | "secondary"; twoHanded?: boolean }) =>
     link(lookup(attacks, a.kind, "natural attack"), [
-      ...(a.count !== undefined ? [tag("Value",a.count)] : []), tag("wMain",a.damage),
+      ...(a.count !== undefined ? [tag("Value",attackCount(a.count))] : []), tag("wMain",naturalDamage(a.damage)),
       ...(a.role !== undefined ? [tag("Helper", lookup({ primary: "NatPrimary", secondary: "NatOverSec" }, a.role, "attack role"))] : []),
       ...(a.twoHanded ? [tag("Helper","NatTwoHand")] : []),
     ]),
   onHit: (ref: AbilityTarget, target: Attack) =>
     grantLink("ability", ref, [tag("Target",lookup(attacks, target, "natural attack"))]),
   energyDamage: (target: Attack, type: Energy, dice: NaturalAttack["damage"]) =>
-    link("raEnerDam", [tag("Target",lookup(attacks, target, "natural attack")), tag("BloodEner",lookup(energy, type, "energy type")), tag("wMain",dice)]),
+    link("raEnerDam", [tag("Target",lookup(attacks, target, "natural attack")), tag("BloodEner",lookup(energy, type, "energy type")), tag("wMain",naturalDamage(dice))]),
   poison: (ref: AbilityTarget, target: Attack, value: number, duration: number) =>
     grantLink("ability", ref, [tag("Target",lookup(attacks, target, "natural attack"))],
       { abValue: value, abDuration: duration }),
@@ -98,6 +98,9 @@ export type Monster = Creature<"race"> & {
 };
 
 export function monster(spec: Monster): CatalogRecord {
+  quantity(spec.hitDice, "hit dice", spec, 1);
+  quantity(spec.hp, "hit points", spec, 1);
+  nonnegative(spec.challenge, "challenge rating", spec);
   for (const score of Object.keys(spec.modifiers)) lookup(abilityNames, score, "ability score", spec);
   const improved = new Set<string>();
   for (const { ability } of spec.improve ?? []) {

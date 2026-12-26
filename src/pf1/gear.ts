@@ -1,4 +1,4 @@
-import { type Identity, recordHeader } from "./validation";
+import { nonnegative, type Identity, recordHeader } from "./validation";
 import type { Against, NativeRecord } from "../adjustment";
 import { ruleLabel } from "../compiler/identity";
 import { recordId, tag, type CatalogRecord } from "../compiler/records";
@@ -30,6 +30,8 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
 
 export function gear(spec: Gear): CatalogRecord {
   if ("protection" in spec) throw Error(spec.name + " — Retired protection option. Use against in effects or combinedNote.");
+  nonnegative(spec.cost, "cost", spec);
+  nonnegative(spec.weight, "weight", spec);
   const { combinedNote, supplements, uses, replaces } = spec;
   if (Object.hasOwn(spec, "supplements") && !supplements)
     throw Error(ruleLabel(spec.id, spec.name) + " — Missing supplement target. Check the gear reference or omit supplements.");

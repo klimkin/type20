@@ -109,7 +109,7 @@ test("non-spell profiles share selection, conditions and linked grants", () => {
   expect(() => compile({ ...styles, inputs: [choose(hero.skills)] })).toThrow("selection menu");
   expect(() => compile({ ...styles, profiles: [] })).toThrow("Empty profile");
   expect(() => compile({ ...styles, profiles: [{ id: "pStyles", name: "Duplicate" }] })).toThrow("Duplicate");
-  expect(() => creatureForm({ id: "x", name: "Invalid", size: "small", speed: -1 })).toThrow("Negative");
+  expect(() => creatureForm({ id: "x", name: "Invalid", size: "small", speed: -1 })).toThrow("movement speed");
 });
 
 test("large profile groups use bounded conditions and retain action order and repeated grants", () => {

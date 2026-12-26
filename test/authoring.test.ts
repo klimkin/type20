@@ -74,3 +74,59 @@ test("invalid alignments cannot turn every outcome into the fallback", () => {
   // @ts-expect-error Neutral cannot oppose itself.
   expect(() => pf.byAlignment({ ...outcomes, neutralOpposition: ["N"] })).toThrow(/opposing alignment/);
 });
+
+test("weapon damage and critical ranges cannot produce impossible sheet entries", () => {
+  const attack = { ...base, damage: "d6", damageType: "piercing", critical: { minimum: 20, multiplier: 2 } } as const;
+  for (const damage of ["1x6", "0d6", "d0", "2d", "1d6junk", ""]) {
+    expect(() => pf.thrownAttack({ ...attack, damage })).toThrow(/Trial.*weapon damage/);
+    // @ts-expect-error Native damage has a restricted set of tags.
+    expect(() => pf.innate.attack({ kind: "bite", damage })).toThrow(/natural attack damage/);
+    // @ts-expect-error The trample special also takes native dice.
+    expect(() => pf.spellTrample("xTrample", damage)).toThrow(/natural attack damage/);
+  }
+  for (const damage of ["d6", "1d6", "2d4"]) {
+    const record = pf.thrownAttack({ ...attack, damage });
+    expect(compile(pf.catalog({ name: "Trial", records: [record] }))).toContain('value="' + damage + '"');
+  }
+  for (const minimum of [0, 25, 19.5])
+    expect(() => pf.thrownAttack({ ...attack, critical: { minimum, multiplier: 2 } })).toThrow("critical minimum");
+  for (const multiplier of [0, 1, 2.5])
+    expect(() => pf.thrownAttack({ ...attack, critical: { minimum: 20, multiplier } })).toThrow("critical multiplier");
+});
+
+test("zero reach and speed are valid, but an explicit zero rating cannot silently disappear", () => {
+  expect(() => pf.creatureForm({ ...form, speed: 0, reach: 0 })).not.toThrow();
+  expect(() => pf.creatureForm({ ...form, reach: -1 })).toThrow("reach");
+  expect(() => pf.creatureForm({ ...form, movement: { fly: -1 } })).toThrow("fly speed");
+  expect(() => pf.creatureForm({ ...form, ranges: { darkvision: 0 } })).toThrow("darkvision");
+  expect(() => pf.creatureForm({ ...form, resistance: { cold: 0 } })).toThrow("cold resistance");
+  expect(() => pf.monster({ ...monster, hitDice: 0 })).toThrow("hit dice");
+  expect(() => pf.monster({ ...monster, hp: -1 })).toThrow("hit points");
+  expect(() => pf.monster({ ...monster, challenge: -2 })).toThrow("challenge rating");
+  expect(() => pf.monster({ ...monster, challenge: 0.5, modifiers: { STR: -2 } })).not.toThrow();
+});
+
+test("gear and magic items allow zero and fractional costs and weights", () => {
+  const item = { ...base, weight: 0.5, cost: 0 };
+  const wondrous = (values: typeof item) => pf.wondrousItem({ ...values, slot: "eyes" });
+  for (const create of [pf.gear, wondrous]) {
+    expect(() => create(item)).not.toThrow();
+    for (const invalid of [-1, NaN, Infinity]) {
+      expect(() => create({ ...item, weight: invalid })).toThrow("weight");
+      expect(() => create({ ...item, cost: invalid })).toThrow("cost");
+    }
+  }
+  for (const build of [pf.armorProperty, pf.weaponProperty]) {
+    const item = { ...base, grants: [pf.senses.scent] };
+    expect(() => build({ ...item, price: { bonus: 0 } })).toThrow("price bonus");
+    expect(() => build({ ...item, price: { gold: -1 } })).toThrow("gold price");
+  }
+});
+
+test("empty notes and zero-round stances fail during authoring", () => {
+  expect(() => pf.situational(pf.choose(pf.hero.skills), "  ")).toThrow("situation");
+  expect(() => pf.stance({ ...base, class: pf.classes.barbarian, category: pf.ragePower,
+    conflict: "One", duration: 0, activation: "Act", display: ["Gain ", " AC"],
+    bonus: pf.against("melee", pf.add(pf.dodgeBonus, pf.scaling({ base: 1, everyLevels: 6 }))),
+  })).toThrow("stance duration");
+});
