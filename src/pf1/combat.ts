@@ -1,4 +1,5 @@
 import { checkOptions } from "../compiler/identity";
+import { signedInteger } from "./validation";
 import type { Addition, Against } from "../adjustment";
 import { grantStages } from "./timing";
 import { baseAttackValue } from "./macros";
@@ -22,11 +23,12 @@ export function scaling(spec: Progression) {
 }
 export type StanceBonus = Addition | Against;
 
-export function stanceAmount(bonus: StanceBonus) {
+export function stanceAmount(bonus: StanceBonus, rule: { id: string; name: string }) {
   if ("apply" in bonus) throw Error("Use add(dodgeBonus, amount) or against for a situational stance");
   const effect = bonus.kind === "situational" ? bonus.contribution : bonus;
   if (effect.kind !== "add" || effect.stat.field !== "tACDodge") throw Error("Expected a dodge bonus for this stance");
-  if (typeof effect.amount !== "number" && effect.amount.kind !== "classScaling")
+  if (typeof effect.amount === "number") return signedInteger(effect.amount, "stance bonus", rule);
+  if (effect.amount.kind !== "classScaling")
     throw Error("Stance bonus requires a fixed amount or scaling");
   return effect.amount;
 }
@@ -38,11 +40,10 @@ function stanceEffect(bonus: StanceBonus, value: Numeric): Effects {
 export const stanceLevel = numberField("xTotalLev");
 
 export function stancePrograms(spec: {
-  bonus: StanceBonus; duration: Numeric; requiresState: string; exclusiveGroup: string;
+  bonus: StanceBonus; amount: ReturnType<typeof stanceAmount>; duration: Numeric; requiresState: string; exclusiveGroup: string;
   conflict: string; display: readonly [string,string];
 }) {
-  const { bonus,exclusiveGroup,conflict,display } = spec;
-  const amount = stanceAmount(bonus);
+  const { bonus,amount,exclusiveGroup,conflict,display } = spec;
   const inactive = absent(numberField("abilActive"));
   const value = numberField("abValue");
   return [

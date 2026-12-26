@@ -1,12 +1,14 @@
 import { each,macroField,macroValue,type Numeric,type Target,type Text } from "../compiler/expressions";
 import { macro } from "../compiler/effects";
 import type { PickRef } from "../adjustment";
-import { identifier } from "./validation";
+import { identifier, signedInteger } from "./validation";
 
 export type Bonus = "enhancement" | "competence" | "resistance" | "morale" | "insight" | "dodge" | "luck";
-export const bonus = (kind: Bonus,p: Target,amount: Numeric) => macro(kind+"bonus",[p,{number:amount}]);
+// Native bonus macros can bypass the ordinary adjustment expression compiler.
+const modifierAmount = (value: Numeric) => typeof value === "number" ? signedInteger(value, "modifier") : value;
+export const bonus = (kind: Bonus,p: Target,amount: Numeric) => macro(kind+"bonus",[p,{number:modifierAmount(amount)}]);
 export const modify = (kind: "bonus" | "penalty",field: string,p: Target,amount: Numeric,compact = false) =>
-  macro("apply"+kind,[{symbol:field},p,{number:amount}],compact);
+  macro("apply"+kind,[{symbol:field},p,{number:modifierAmount(amount)}],compact);
 export const situational = (p: Target,note: Text,source: Text) =>
   macro("situational",[p === each ? {symbol:"each"} : p,{text:note},{text:source}]);
 export const extraDamage = (p: Target,amount: Text,kind: Text) => macro("extradamage",[p,{text:amount},{text:kind}]);

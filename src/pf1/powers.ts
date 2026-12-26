@@ -66,7 +66,8 @@ export function stance(spec: Identity<"classAbility"> & {
   const context = new Context([], spec.id);
   context.sourceLevel = stanceLevel;
   const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
-  analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(stanceAmount(spec.bonus)));
+  const amount = stanceAmount(spec.bonus, spec);
+  analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(amount));
   return {
     ...recordHeader("CustomSpec", spec, [
       "class", "category", "conflict", "duration", "activation", "display", "bonus",
@@ -82,7 +83,7 @@ export function stance(spec: Identity<"classAbility"> & {
       tag("User","Activation"), tag("AbilType","Extra","Extraordinary Ability","Ex"),
     ],
     programs: stancePrograms({
-      ...spec, requiresState: spec.category.requiresState, exclusiveGroup: spec.category.exclusiveGroup,
+      ...spec, amount, requiresState: spec.category.requiresState, exclusiveGroup: spec.category.exclusiveGroup,
       duration: context.number(spec.duration),
     }),
   };

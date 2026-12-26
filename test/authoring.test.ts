@@ -143,6 +143,30 @@ test("zero reach and speed are valid, but an explicit zero rating cannot silentl
   expect(() => pf.monster({ ...monster, challenge: 0.5, modifiers: { STR: -2 } })).not.toThrow();
 });
 
+test("a bonus must be a safe integer with or without an equipment shortcut or stance", () => {
+  const stealth = pf.skillBonus(pf.pickOf(pf.skills.stealth));
+  const stance = (n: number, note: boolean) => {
+    const bonus = pf.add(pf.dodgeBonus, n);
+    return pf.stance({ ...base, class: pf.classes.barbarian, category: pf.ragePower,
+      conflict: "One", duration: 1, activation: "Act", display: ["Gain ", " AC"],
+      bonus: note ? pf.against("melee", bonus) : bonus });
+  };
+  for (const amount of [1.5, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity]) {
+    expect(() => program.bonus("competence", program.self, amount)).toThrow("integer");
+    expect(() => program.modify("bonus", "BonComp", program.self, amount)).toThrow("integer");
+    for (const type of [pf.competence, pf.enhancement]) {
+      const effects = [pf.add(stealth, type(amount))];
+      expect(() => pf.feat({ ...base, effects })).toThrow("integer");
+      expect(() => pf.wondrousItem({ ...base, slot: "eyes", effects })).toThrow(/Trial.*integer/);
+      expect(() => pf.wondrousItem({ ...base, slot: "eyes", toggle: true, effects })).toThrow("integer");
+    }
+    for (const note of [true, false]) expect(() => stance(amount, note)).toThrow(/Trial.*integer/);
+  }
+  expect(() => stance(2, true)).not.toThrow();
+  expect(() => stance(2, false)).not.toThrow();
+  expect(() => pf.wondrousItem({ ...base, slot: "eyes", effects: [pf.add(stealth, pf.competence(2))] })).not.toThrow();
+});
+
 test("gear and magic items allow zero and fractional costs and weights", () => {
   const item = { ...base, weight: 0.5, cost: 0 };
   const wondrous = (values: typeof item) => pf.wondrousItem({ ...values, slot: "eyes" });

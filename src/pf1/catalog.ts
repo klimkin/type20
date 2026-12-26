@@ -1,4 +1,4 @@
-import { checkOptions } from "../compiler/identity";
+import { checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
 import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
@@ -75,14 +75,14 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
   const equipped = [...spec.equipped ?? []];
   const nativeSkills: Action[] = [];
-  const actions = (spec.effects ?? []).filter(action => {
+  const actions = withRuleContext(ruleLabel(spec.id, spec.name), () => (spec.effects ?? []).filter(action => {
     const skill = spec.toggle === undefined && equippedSkill(action);
     if (skill) {
       equipped.push(skill);
       nativeSkills.push(action);
     }
     return !skill;
-  });
+  }));
   const effects = equipmentEffects({ ...spec, effects: actions }, nativeSkills);
   return {
     ...recordHeader("Wondrous", spec, [
