@@ -272,7 +272,10 @@ See [Using the pool tracker](harrowing.md) for the player controls.
 Use `effectPools(prefix, options)` on a spell adjustment for a wrench editor and
 one parameterized In-Play ability. The editor groups duplicate effects by target
 and modifier. Optional `onActivate` and `onSpend` callbacks receive the zero-based
-pool slot. They execute on the ability. Use `program.root` for its parent.
+pool slot. They run on the ability after the charge, checkbox and saved
+state have been updated. If activation spends a use, `onSpend` runs before
+`onActivate`. An early return from one hook leaves the transition intact
+and the other hook still runs. Use `program.root` for the parent.
 `onReset` runs on the parent after a successful reroll. Loading, pausing and
 resuming do not spend a use.
 

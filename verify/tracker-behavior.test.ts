@@ -145,12 +145,13 @@ test("a draw with no consumable results stays ongoing in either layout", () => {
   expect(mixed[0]!.livename).toContain("Ended");
 });
 
-test("an early activation callback exit preserves the active bonus", () => {
+test("an early callback exit cannot lose an activation or a charge", () => {
   const award = { target:checks.will,effect:luck(1).consumable() };
   for (const spendOn of ["activate","deactivate"] as const) {
     const {fresh,run} = pools(spellAdjustment({ ...base, onAdd:[award,award],
       layout:effectPools("Hook",{policy:{spendOn},
         onActivate: () => [program.debug("activated"),program.stop],
+        onSpend: () => [program.debug("spent"),program.stop],
       }),
     }),{prepaid:spendOn === "activate"});
     const hero = fresh(), action = hero.actions[0]!, trace: string[] = [];
@@ -161,6 +162,6 @@ test("an early activation callback exit preserves the active bonus", () => {
     expect(run(hero,{trace})[1]).toEqual(zero);
     expect(run(hero,{loading:true,trace})[1]).toEqual(zero);
     expect(action.livename).toContain("(1/2)");
-    expect(trace).toEqual(["activated"]);
+    expect(trace).toEqual(spendOn === "deactivate" ? ["activated","spent"] : ["spent","activated"]);
   }
 });

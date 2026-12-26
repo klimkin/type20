@@ -57,14 +57,26 @@ export function activation({ size,state,policy,tracking,source: { name } }: Pool
   const hide = [removeTag(self,"User","Activation"),removeTag(self,"Helper","ShowSpec")];
   const award = state.read(grants,slot);
   const { cost,prepaid,exclusive,canActivate } = policy;
-  const activated = local("activated");
+  // Hooks can stop their script. Run them only after the saved state,
+  // checkbox and visibility agree, and only on a real transition.
+  const activated = local("activated"),charged = local("charged");
   const onActivate = tracking?.onActivate?.(slot) ?? [];
-  const charge = [...spend(spent,remain,cost),state.put(uses,slot,spent),...(tracking?.onSpend?.(slot) ?? [])];
+  const onSpend = tracking?.onSpend?.(slot) ?? [];
+  // Prepayment can fire both hooks on the same click. Give the second
+  // its own evaluation so a return from the first cannot suppress it.
+  const split = prepaid && onSpend.length > 0 && onActivate.length > 0;
+  const pending = numberField("abValue5");
+  const followUp = split ? [
+    stopIf(absent(pending)),set(pending,0),declare(slot),set(slot,index),allowEdits,...onActivate,
+  ] : [];
+  const charge = [...spend(spent,remain,cost),state.put(uses,slot,spent),
+    ...(onSpend.length ? [set(charged,1)] : [])];
   const unavailable = cost === 1 ? le(remain,0) : lt(remain,cost);
   const clear = [set(active,0),...hide];
   const toggle = [
     ...[flags,uses,flag,spent,remain,saved,slot].map(declare),
-    ...(onActivate.length ? [declare(activated)] : []),
+    ...(split ? [set(pending,0)] : onActivate.length ? [declare(activated)] : []),
+    ...(onSpend.length ? [declare(charged)] : []),
     set(slot,index),set(saved,backing),
     when(eq(length(grants),size),[
       set(flags,state.readFlags(saved)),set(uses,state.readUses(saved)),
@@ -79,13 +91,14 @@ export function activation({ size,state,policy,tracking,source: { name } }: Pool
       reset: { requested: eq(numberField("pMode",root),2),effects: [set(active,0)] },
       ...(!prepaid && { available: { exhausted: unavailable,effects: clear } }),
       resume: { pending: same(flag,"P"),effects: [set(flag,"A")] },
-      activate: [set(flag,"A"),...(prepaid ? charge : []),...(onActivate.length ? [set(activated,1)] : [])],
+      activate: [set(flag,"A"),...(prepaid ? charge : []),...(onActivate.length ? [set(split ? pending : activated,1)] : [])],
       deactivate: [set(flag,"R"),...(prepaid ? [] : charge)],
     }),
     replaceCell(flags,size,slot,flag),set(saved,state.update(saved,flags,uses)),
     when(present(compareText(saved,backing)),[set(backing,saved)]),
     set(active,0),cases([[same(flag,"A"),[set(active,1)]],[cost === 1 ? absent(remain) : unavailable,hide]]),
-    ...(onActivate.length ? [when(present(activated),onActivate)] : []),
+    ...(onSpend.length ? [when(present(charged),onSpend)] : []),
+    ...(!split && onActivate.length ? [when(present(activated),onActivate)] : []),
   ];
   const title = [
     ...[granted,spent,remain,slot].map(declare),set(slot,index),stopIf(ne(length(grants),size)),
@@ -93,5 +106,5 @@ export function activation({ size,state,policy,tracking,source: { name } }: Pool
     set(remain,subtract(granted,spent)),...(prepaid ? [] : [stopIf(le(remain,0))]),
     set(textField("livename"),format(name+" - ",textField("actName")," (",remain,"/",granted,")")),
   ];
-  return { toggle,title };
+  return { toggle,title,followUp };
 }

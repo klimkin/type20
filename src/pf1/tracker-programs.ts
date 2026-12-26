@@ -57,7 +57,7 @@ function initialize(plan: PoolPlan) {
 
 function ability(plan: PoolPlan): Thing {
   const { abilityId,source: { name } } = plan;
-  const { toggle,title } = activation(plan);
+  const { toggle,title,followUp } = activation(plan);
   return ["thing", { id: abilityId, name: name + " bonus", compset: "Ability",
     description: plan.tracking?.activation ?? plan.instructions },
     ["tag", { group: "Helper", tag: "ShowSpec" }],
@@ -65,7 +65,9 @@ function ability(plan: PoolPlan): Thing {
     ["tag", { group: "Hide", tag: "Statblock" }],
     ["tag", { group: "User", tag: "Activation" }],
     ["tag", { group: "User", tag: "NoAutoName" }],
-    ...compilePrograms([scheduled("PreLevel",9950,toggle,1),scheduled("Render",150001,title,2)]),
+    ...compilePrograms([scheduled("PreLevel",9950,toggle,1),
+      ...(followUp.length ? [scheduled("PreLevel",9951,followUp,3)] : []),
+      scheduled("Render",150001,title,2)]),
   ];
 }
 
