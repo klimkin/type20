@@ -261,6 +261,7 @@ test("a tracker combines fixed and native targets with a nonnumeric persistent p
 test("invalid script options cannot silently change timing or selection", () => {
   const stage = { phase: "First", priorty: 200 };
   expect(() => generate(p.on(stage, [p.stop]))).toThrow("priorty");
+  expect(() => generate(p.on({ phase: "First", priority: NaN }, [p.stop]))).toThrow("priority");
   const options = { index: 1, summry: "Check" };
   expect(() => generate(p.validate("Check", [p.present(1)], options))).toThrow("summry");
   const draw = { from: "picks", source: "BaseSkill", count: 1, replacement: false, filters: [] } as const;

@@ -10,15 +10,21 @@ export type Program =
   | { kind: "require"; message: string; test: Test }
   | { kind: "prerequisite" | "validate"; message: string; tests: readonly Test[]; index?: number; summary?: string; priority?: number };
 
+function checkPriority(priority?: number) {
+  if (priority !== undefined && !Number.isSafeInteger(priority)) throw Error("Expected an integer priority");
+}
+
 export function at(stage: Schedule,body: Effects,options: Options = {}): Program {
   checkOptions(stage, ["phase", "priority"], "Script stage");
   checkOptions(options, ["index", "before", "leadingNewline", "explicitIndex"], "Script");
+  checkPriority(stage.priority);
   return { kind: "run",stage,body,options };
 }
 export const requireThat = (message: string,test: Test): Program => ({ kind: "require",message,test });
 export const prerequisite = (message: string,...tests: Test[]): Program => ({ kind: "prerequisite",message,tests });
 export function validate(message: string,tests: readonly Test[],options: { index?: number; summary?: string; priority?: number } = {}): Program {
   checkOptions(options, ["index", "summary", "priority"], "Validation");
+  checkPriority(options.priority);
   return { kind: "validate",message,tests,...options };
 }
 export const required = (field: Selection,message: string,...unless: Test[]) =>

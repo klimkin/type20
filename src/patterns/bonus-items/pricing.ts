@@ -11,7 +11,8 @@ export function price({ pricing,caster }: ItemPricing,fields: p.Selection[],chec
   const { index: value,cost,casterLevel } = p.state;
   const warning = p.state.value();
   if ([pricing.base,pricing.extra,pricing.offSlot].some(n => !Number.isFinite(n) || n < 0)) throw Error("Invalid item pricing");
-  if (Object.values(caster).some(n => !Number.isFinite(n)) || (caster.divisor !== undefined && caster.divisor <= 0))
+  if ([caster.multiplier, caster.extra].some(n => !Number.isFinite(n) || n < 0) ||
+      (caster.divisor !== undefined && (!Number.isFinite(caster.divisor) || caster.divisor <= 0)))
     throw Error("Invalid caster level formula");
   const base = p.local("bc");
   return [

@@ -234,6 +234,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     ['animalTrick({...base, dc:12, requiresFeat:domains.law})', "feat reference"],
     ['chooseRace({type:["animal"]})', "Race filter — Unknown option: type"],
     ['tracker({costs:2})', "Activation policy — Unknown option: costs"],
+    ['wondrousItem({...base, slot:"neck", casterLevel:-1})', "Test (pTest) — Expected caster level"],
     ['tracker({concurrency:"exclusvie"})', "Unknown concurrency"],
     ['tracker({disabled:"Pause"})', "Unknown disabled"],
     ['tracker({spendOn:"start"})', "Unknown spending"],

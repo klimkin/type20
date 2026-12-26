@@ -1,5 +1,5 @@
 import { checkOptions } from "../compiler/identity";
-import { referenceId } from "./validation";
+import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
 import type { SaveCheck } from "./checks";
 import { grantStages } from "./timing";
@@ -23,6 +23,7 @@ const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric) => skills.
 
 export function scaleByHitDice(scale: HitDiceScaling) {
   checkOptions(scale, ["armor", "spellcasting", "ability", "innateSkills", "spellSource", "resistanceBase"], "Hit dice scaling");
+  if (scale.resistanceBase !== undefined) quantity(scale.resistanceBase, "base resistance");
   const rules: Program[] = [];
   if (scale.resistanceBase !== undefined) {
     const sr = local("sr");
@@ -47,6 +48,7 @@ export type Improvement = { ability: RecordRef<"ability">; amount: number };
 export function racialImprovements(improve: readonly Improvement[], skills: readonly RecordRef<"skill">[]) {
   for (const entry of improve) {
     checkOptions(entry, ["ability", "amount"], "Ability improvement");
+    signedInteger(entry.amount, "ability improvement");
   }
   const changes = [
     ...improve.map(({ ability, amount }) => set(numberField("abImprove",child(referenceId(ability, "ability"))),amount)),
@@ -83,9 +85,12 @@ export function defenses(spec: Defenses) {
   const { tiers } = reduction;
   for (const tier of tiers) {
     checkOptions(tier, ["fromHD", "amount"], "Damage reduction tier");
+    quantity(tier.fromHD, "hit dice threshold", undefined, 1);
+    quantity(tier.amount, "damage reduction");
   }
   for (const save of saves) {
     checkOptions(save, ["target", "amount"], "Saving throw");
+    signedInteger(save.amount, "save modifier");
   }
   if (tiers.length < 2 || tiers[0]!.fromHD !== 1 ||
       tiers.some((t,i) => i > 0 && t.fromHD <= tiers[i-1]!.fromHD)) throw Error("Expected ascending HD tiers from 1");
@@ -105,6 +110,8 @@ export type Familiar = {
 };
 export function improvedFamiliar(spec: Familiar) {
   checkOptions(spec, ["minCasterLevel", "feat", "waiveFor", "resistanceBase", "levelMessage", "featMessage"], "Familiar");
+  quantity(spec.minCasterLevel, "minimum caster level");
+  quantity(spec.resistanceBase, "base resistance");
   const familiar = tagValue(hero,"CompIs","cArcFamil");
   const waived = [absent(familiar),present(tagValue(hero,"CompPower",referenceId(spec.waiveFor, "archetype")))];
   const resistance = callable("MinionSR",{ srBonus: "number" });

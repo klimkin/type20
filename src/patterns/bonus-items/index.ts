@@ -24,11 +24,11 @@ type CustomItem<C extends string = string> = Parameters<typeof customMagicItem<C
 function limits(spec: CustomItem,fields: p.Selection[]) {
   const value = p.state.index;
   if (spec.target !== "ability") {
-    if (!Number.isInteger(spec.min) || !Number.isInteger(spec.max) || spec.min < 1 || spec.max < spec.min)
+    if (!Number.isSafeInteger(spec.min) || !Number.isSafeInteger(spec.max) || spec.min < 1 || spec.max < spec.min)
       throw Error("Invalid bonus limits");
     return [p.when(p.lt(value,spec.min),[p.set(value,spec.min)]),p.when(p.gt(value,spec.max),[p.set(value,spec.max)])];
   }
-  if (!spec.choices.includes(spec.initial) || spec.choices.some(n => !Number.isInteger(n) || n < 1))
+  if (!spec.choices.includes(spec.initial) || spec.choices.some(n => !Number.isSafeInteger(n) || n < 1))
     throw Error("Invalid ability bonus menu");
   const edits = [p.when(p.absent(value),[p.set(value,spec.initial)])];
   if (spec.ranks) {
@@ -111,6 +111,7 @@ export function bonusItems<C extends string = "Wondrous">(spec: {
   checkOptions(spec.procedures, ["warning", "name", "weight"], "Item procedures");
   for (const slot of spec.slots) {
     checkOptions(slot, ["slot", "noun", "weight"], "Item slot");
+    if (slot.weight !== undefined && (!Number.isFinite(slot.weight) || slot.weight < 0)) throw Error("Invalid slot weight");
   }
   if (!spec.items.length) throw Error("Empty catalog");
   if (!spec.slots.length || new Set(spec.slots.map(s => s.slot)).size !== spec.slots.length)

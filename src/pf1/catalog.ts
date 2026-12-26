@@ -1,5 +1,5 @@
 import { checkOptions } from "../compiler/identity";
-import { nonnegative, referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
+import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
   type Effect } from "../program";
@@ -32,6 +32,7 @@ function equippedEffects(effects: readonly EquippedEffect[]) {
   for (const effect of effects) {
     if ("channel" in effect) {
       checkOptions(effect, ["channel", "extraDice"], "Channel");
+      quantity(effect.extraDice, "extra channel dice");
       late.push(forEachPick("Ability",[increase(numberField("abValue2",each),effect.extraDice)],
         tagged("Helper",lookup({ positive: "ChannelPos", negative: "ChannelNeg" }, effect.channel, "channel"))));
     } else early.push(effect);
@@ -121,5 +122,5 @@ export function deity(spec: Identity<"deity"> & {
 
 export function animalTrick(spec: Identity<"animalTrick"> & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord {
   return { ...recordHeader("AnimTrick", spec, ["dc", "requiresFeat"]), uniqueness: "useronce",
-    fields: { triDC: spec.dc }, tags: [tag("ReqFeat", referenceId(spec.requiresFeat, "feat"))] };
+    fields: { triDC: quantity(spec.dc, "trick DC", spec) }, tags: [tag("ReqFeat", referenceId(spec.requiresFeat, "feat"))] };
 }

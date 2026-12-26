@@ -189,8 +189,31 @@ test("tracker policies are checked through both layout entry points", () => {
   expect(compile(pf.spellAdjustment({ ...spell, layout }))).toContain("Check to spend 2 uses.");
 });
 
-test("misspelled attack counts cannot fall back to one attack", () => {
+test("caster levels use the same integer range on every record that declares one", () => {
+  const builders = [
+    (casterLevel: number) => pf.monster({ ...monster, casterLevel }),
+    (casterLevel: number) => pf.wondrousItem({ ...base, slot: "eyes", casterLevel }),
+    ...[pf.weaponProperty, pf.armorProperty].map(build => (casterLevel: number) =>
+      build({ ...base, grants: [pf.senses.scent], price: { bonus: 1 }, casterLevel })),
+  ];
+  for (const build of builders) {
+    for (const invalid of [-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])
+      expect(() => build(invalid)).toThrow(/Trial.*caster level/);
+    const xml = compile(pf.catalog({ name: "Trial", records: [build(7)] }));
+    expect(xml).toMatch(/field="(?:iCL|rSpCastLev)" value="7"/);
+  }
+});
+
+test("creature counts and ratings reject invalid values while penalties remain signed", () => {
   const attack = { kind: "bite", damage: "1d6", counts: 2 } as const;
   expect(() => pf.innate.attack(attack)).toThrow("counts");
   expect(() => pf.creatureForm({ ...form, attacks: [attack] })).toThrow("counts");
+  expect(() => pf.innate.regeneration("acid", -1)).toThrow("regeneration");
+  expect(() => pf.innate.summon(pf.abilities.scent, 2, 0, "Wolf")).toThrow("daily uses");
+  expect(() => pf.monster({ ...monster, modifiers: { STR: 1.5 } })).toThrow("STR");
+  expect(() => pf.animalCompanion({ ...creature, classes: [pf.classes.druid], byLevel: {}, hands: -1 })).toThrow("hands");
+  expect(() => pf.creatureForm({ ...form, strength: -2, naturalArmor: -1 })).not.toThrow();
+  expect(() => pf.creatureForm({ ...form, naturalArmor: NaN })).toThrow("naturalArmor");
+  expect(() => pf.wondrousItem({ ...base, slot: "neck", equipped: [{ channel: "positive", extraDice: -1 }] }))
+    .toThrow("channel dice");
 });

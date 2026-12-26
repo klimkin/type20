@@ -65,6 +65,8 @@ export function recordHeader<C extends ComponentSet, T extends ComponentIdentity
   component: C, identity: T, options: K & (Exclude<keyof T, keyof RecordIdentity | K[number]> extends never ? unknown : never),
 ) {
   checkOptions(identity, [...identityKeys, ...options], ruleLabel(identity.id, identity.name));
+  if ("casterLevel" in identity && identity.casterLevel !== undefined)
+    quantity(identity.casterLevel, "caster level", identity);
   checkReplacement(component, identity);
   return { component, identity };
 }
@@ -106,8 +108,8 @@ export function identifier(value: string) {
   if (typeof value !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value)) throw Error("Invalid identifier: " + value);
   return value;
 }
-export function quantity(value: number, name: string, rule?: Rule, minimum = 0, maximum = Number.MAX_SAFE_INTEGER) {
-  if (!Number.isSafeInteger(value) || value < minimum || value > maximum) {
+export function quantity(value: unknown, name: string, rule?: Rule, minimum = 0, maximum = Number.MAX_SAFE_INTEGER) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > maximum) {
     const prefix = rule ? ruleLabel(rule.id, rule.name) + " — " : "";
     const range = maximum === Number.MAX_SAFE_INTEGER ? "at least " + minimum : "from " + minimum + " to " + maximum;
     throw Error(prefix + "Expected " + name + " to be an integer " + range);
@@ -121,7 +123,10 @@ export function nonnegative(value: number, name: string, rule: Rule) {
     throw Error(ruleLabel(rule.id, rule.name) + " — Expected a nonnegative " + name);
 }
 
-export function integer(value: number) {
-  if (!Number.isSafeInteger(value)) throw Error("Expected integer");
-  return String(value);
+export function signedInteger(value: number, name = "", rule?: Rule) {
+  if (!Number.isSafeInteger(value)) {
+    const prefix = rule ? ruleLabel(rule.id, rule.name) + " — " : "";
+    throw Error(prefix + "Expected integer" + (name ? " for " + name : ""));
+  }
+  return value;
 }

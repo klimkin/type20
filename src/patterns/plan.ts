@@ -49,7 +49,7 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
       "Invalid reference level",
     );
   }
-  requireValid(Number.isInteger(count) && count >= 1 && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count");
+  requireValid(Number.isSafeInteger(count) && count >= 1 && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count");
   requireValid(prefix !== undefined || count * 3 <= stateBudget, "Serialized rows exceed backend budget");
   requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
   if (mode === "fixed") requireValid(count === pool.length, "Invalid fixed row count");

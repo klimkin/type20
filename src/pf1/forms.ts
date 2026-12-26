@@ -11,7 +11,7 @@ import { components, skills } from "./components";
 import { abilities } from "./references";
 import { abilityNames } from "./checks";
 import { checkOptions, ruleLabel } from "../compiler/identity";
-import { lookup, quantity } from "./validation";
+import { lookup, quantity, signedInteger } from "./validation";
 import { abilityModifier } from "./requirements";
 
 const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 };
@@ -54,6 +54,8 @@ export function creatureForm(form: CreatureForm): Profile {
   for (const key of Object.keys(form.ranges ?? {})) lookup(rangedSenses, key, "sense", form);
   for (const key of Object.keys(form.resistance ?? {})) lookup(energy, key, "resistance", form);
   for (const key of form.vulnerable ?? []) lookup(energy, key, "vulnerability", form);
+  for (const key of ["strength", "dexterity", "constitution", "naturalArmor"] as const)
+    if (form[key] !== undefined) signedInteger(form[key], key, form);
   quantity(form.speed, "movement speed", form);
   if (form.reach !== undefined) quantity(form.reach, "reach", form);
   const effects: Action[] = [

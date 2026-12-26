@@ -9,7 +9,7 @@ import { abilityNames, type AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import { maneuvers, type Energy, type Maneuver, type NaturalAttack } from "./creature";
 import { abilities } from "./references";
-import { quantity, nonnegative, referenceId, type Identity, recordHeader, lookup, namedId } from "./validation";
+import { quantity, signedInteger, nonnegative, referenceId, type Identity, recordHeader, lookup, namedId } from "./validation";
 import { grantLink, type GrantTarget } from "./grants";
 import { attacks, attackCount, naturalDamage } from "./natural-attacks";
 import { energy } from "./senses";
@@ -22,11 +22,11 @@ type AbilityTarget = GrantTarget<"ability">;
 export const innate = {
   ability(...args: [ref: GrantTarget<"innate">] | [ref: AbilityTarget, amount: number]) {
     return args.length === 1 ? grantLink("innate", args[0]) :
-      grantLink("ability", args[0], [], { abValue: args[1] });
+      grantLink("ability", args[0], [], { abValue: signedInteger(args[1], "ability value") });
   },
-  rated: (ref: AbilityTarget, value: number) => grantLink("ability", ref, [tag("Value",value)]),
+  rated: (ref: AbilityTarget, value: number) => grantLink("ability", ref, [tag("Value",quantity(value, "ability rating"))]),
   summon: (ref: AbilityTarget, level: number, daily: number, options: string) =>
-    grantLink("ability", ref, [tag("Usage","Day")], { abValue: level, trkMax: daily, abText: options }),
+    grantLink("ability", ref, [tag("Usage","Day")], { abValue: quantity(level, "summon level"), trkMax: quantity(daily, "daily uses", undefined, 1), abText: options }),
   flight: (feet: number, maneuver: Maneuver) =>
     link("xFly", [tag("Value", quantity(feet, "flight speed")), tag("Maneuver", lookup(maneuvers, maneuver, "flight maneuverability"))]),
   atWill(spell: GrantTarget<"spell">, subtype: string, options: { sense?: boolean } = {}) {
@@ -51,11 +51,11 @@ export const innate = {
     link("raEnerDam", [tag("Target",lookup(attacks, target, "natural attack")), tag("BloodEner",lookup(energy, type, "energy type")), tag("wMain",naturalDamage(dice))]),
   poison: (ref: AbilityTarget, target: Attack, value: number, duration: number) =>
     grantLink("ability", ref, [tag("Target",lookup(attacks, target, "natural attack"))],
-      { abValue: value, abDuration: duration }),
+      { abValue: quantity(value, "poison value"), abDuration: quantity(duration, "poison duration", undefined, 1) }),
   regeneration: (bypass: string, amount?: number) =>
-    link("xRegen", amount === undefined ? [] : [tag("Value",amount)], { abText: bypass }),
+    link("xRegen", amount === undefined ? [] : [tag("Value",quantity(amount, "regeneration"))], { abText: bypass }),
   skill: (ref: AbilityTarget, amount: number, condition: string) =>
-    grantLink("ability", ref, [], { abText: condition, abValue: amount }),
+    grantLink("ability", ref, [], { abText: condition, abValue: signedInteger(amount, "skill modifier") }),
   advancement(ref: GrantTarget<"advancement">, level: number) {
     return { ...grantLink("advancement", ref), condition: companionAdvancement(level) };
   },
@@ -103,7 +103,12 @@ export function monster(spec: Monster): CatalogRecord {
   quantity(spec.hitDice, "hit dice", spec, 1);
   quantity(spec.hp, "hit points", spec, 1);
   nonnegative(spec.challenge, "challenge rating", spec);
-  for (const score of Object.keys(spec.modifiers)) lookup(abilityNames, score, "ability score", spec);
+  for (const [score, value] of Object.entries(spec.modifiers)) {
+    lookup(abilityNames, score, "ability score", spec);
+    signedInteger(value, score + " modifier", spec);
+  }
+  if (spec.featCountAdjustment !== undefined) signedInteger(spec.featCountAdjustment, "feat count adjustment", spec);
+  if (spec.bonusLanguageCountAdjustment !== undefined) signedInteger(spec.bonusLanguageCountAdjustment, "bonus language adjustment", spec);
   const improved = new Set<string>();
   for (const { ability } of spec.improve ?? []) {
     const name = referenceId(ability, "ability");
@@ -138,17 +143,17 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
   for (const [level, changes] of Object.entries(spec.byLevel)) {
-    if (!Number.isInteger(+level) || +level < 1) throw Error("Invalid companion level");
+    if (!Number.isSafeInteger(+level) || +level < 1) throw Error("Invalid companion level");
     for (const [key,value] of Object.entries(changes)) {
       if (!Object.hasOwn(properties, key)) lookup(abilityNames, key, "companion ability score", spec);
-      (tables["an"+(properties[key] ?? key)] ??= {})[+level-1] = value;
+      (tables["an"+(properties[key] ?? key)] ??= {})[+level-1] = signedInteger(value, key, spec);
     }
   }
   return {
     ...recordHeader("AnimalComp", spec, [
       "alignment", "size", "type", "grants", "hands", "quadruped", "classes", "requirements", "byLevel",
     ]),
-    fields: { rNumHands: spec.hands }, tables,
+    fields: { rNumHands: quantity(spec.hands, "number of hands", spec) }, tables,
     tags: [
       ...lookup(axes, spec.alignment, "alignment", spec).map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),
       tag("HasType",type, type === "tpMagBeast" ? "Magical Beast" : undefined),

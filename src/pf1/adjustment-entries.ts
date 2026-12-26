@@ -5,7 +5,7 @@ import { definitionCriteria } from "./definition-filter";
 import { adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
 import { checkAdjustmentGrants } from "./grants";
-import { requireKind, identifier,integer } from "./validation";
+import { requireKind, identifier, signedInteger } from "./validation";
 import { abilityValue,nativeField,note,modify } from "./macros";
 import type {
   Action, Adjustment, Amount, Collection, Control, DefinitionChoice, AdjustmentFeature, Filter, Grant, Label,
@@ -111,7 +111,7 @@ export class Context {
         if (input.initial < input.min || input.initial > input.max) throw Error("Invalid counter range");
         for (const [field, value] of Object.entries({
           pMinimum: input.min, pMaximum: input.max, pAdjust: input.initial,
-        })) this.fields.push(["fieldval", { field, value: integer(value) }]);
+        })) this.fields.push(["fieldval", { field, value: signedInteger(value) }]);
         this.bindings.set(input,{ field: "pAdjust",owner: x.self });
       }
     }
@@ -134,9 +134,9 @@ export class Context {
       const n = grant.amount;
       if (child.bindings.has(n)) throw Error("Counter already owned by parent");
       if (n.initial < n.min || n.initial > n.max) throw Error("Invalid activation range");
-      child.fields.push(["fieldval", { field: "actUserMin", value: integer(n.min) }],
-        ["fieldval", { field: "actUserMax", value: integer(n.max) }],
-        ["fieldval", { field: "actUser", value: integer(n.initial) }]);
+      child.fields.push(["fieldval", { field: "actUserMin", value: signedInteger(n.min) }],
+        ["fieldval", { field: "actUserMax", value: signedInteger(n.max) }],
+        ["fieldval", { field: "actUser", value: signedInteger(n.initial) }]);
       child.tags.push(["tag", { group: "Helper", tag: "UserAdjust" }]);
       child.bindings.set(n,{ field: "actUser",owner: x.self });
     }
@@ -193,7 +193,7 @@ export class Context {
   }
 
   number(value: Amount,argument = false): x.Numeric {
-    if (typeof value === "number") return Number(integer(value));
+    if (typeof value === "number") return signedInteger(value);
     const operand = (v: Amount) => this.number(v,argument);
     const materialize = (v: x.Numeric) => argument ?
       e.calculated<number>("num"+ ++this.numbers,"number",dest => [e.set(dest,v)]) : v;
@@ -229,7 +229,7 @@ export class Context {
       case "indexed": return x.tableNumber(this.pick(value.stat.target),identifier(value.stat.field),this.number(value.index));
       case "quotient":
         if (value.divisor <= 0) throw Error("Expected positive divisor");
-        return materialize(x.floor(x.divide(operand(value.value),Number(integer(value.divisor)))));
+        return materialize(x.floor(x.divide(operand(value.value),signedInteger(value.divisor))));
       case "minimum":
       case "maximum": return materialize(x.limit(value.kind,operand(value.left),operand(value.right)));
       default: {
@@ -269,7 +269,7 @@ export class Context {
           e.declare(index),e.set(index,0),e.set(dest,""),e.declare(term),e.set(term,first),
           e.repeatWhile(x.lt(index,count),[
             e.when(x.gt(index,0),[e.append(dest,"/")]),e.append(dest,x.signed(term)),
-            e.increase(term,Number(integer(value.increment))),e.increase(index,1),
+            e.increase(term,signedInteger(value.increment)),e.increase(index,1),
           ]),
         ]);
       }
@@ -670,7 +670,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
       if (grant.daily <= 0) throw Error("Expected positive daily uses");
       define(["thing", { id: grant.id, name: grant.name, compset: "Tracker",
         ...(grant.help ? { description: grant.help } : {}) },
-        ["fieldval", { field: "trkMax", value: integer(grant.daily) }],
+        ["fieldval", { field: "trkMax", value: signedInteger(grant.daily) }],
         ["tag", { group: "Usage", tag: "Day" }], ["tag", { group: "User", tag: "Tracker" }],
         ...requirements(grant.requirements)]);
     }

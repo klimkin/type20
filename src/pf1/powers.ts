@@ -21,6 +21,9 @@ export function inheritedTemplate(spec: Identity<"template"> & {
   grants: NonNullable<CatalogRecord["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
 }): CatalogRecord {
   checkOptions(spec.challenge, ["fromHD", "increase"], ruleLabel(spec.id, spec.name) + " challenge");
+  quantity(spec.page, "page", spec);
+  quantity(spec.challenge.fromHD, "challenge threshold", spec, 1);
+  quantity(spec.challenge.increase, "challenge increase", spec);
   return {
     ...recordHeader("Template", spec, [
       "page", "summoning", "challenge", "grants", "defenses", "familiar", "societyLegal",
