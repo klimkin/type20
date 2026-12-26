@@ -25,6 +25,43 @@ test("a saved reading preserves its active attack, spent use and persistent pena
 
 const base = { id: "pTrial", source: { name: "Trial" }, endWhen: "manual" } as const;
 
+test("sampled pools give the expected uses and bonus across deck and storage boundaries", () => {
+  // Use a literal deck as the oracle. Different cards can award the same bonus.
+  for (const [size, kinds, count, replacement] of [
+    [79, 10, 9, false], [89, 11, 12, false], [89, 20, 35, true],
+  ] as const) {
+    const deck = Array.from({ length: size }, (_, i) => i % kinds + 1);
+    const rule = spellAdjustment({ ...base, layout: effectPools("Draw"),
+      onAdd: draw(deck, count, { replacement })
+        .map(n => ({ target: checks.will, effect: luck(n).consumable() })),
+    });
+    const { fresh, run } = pools(rule, count > 9 ? { version: "P2", radix: 36 } : {});
+    const hero = fresh();
+    const available = [...deck], awards: number[] = [];
+    run(hero, { random: limit => {
+      expect(limit).toBe(available.length);
+      const i = replacement ? kinds - 1 : (limit - 1 - awards.length * 3) % limit;
+      awards.push(available[i]!);
+      if (!replacement) available.splice(i, 1);
+      return i;
+    } });
+    expect(awards).toHaveLength(count);
+    const visible = hero.actions.filter(a => a.shown);
+    expect(visible).toHaveLength(new Set(awards).size);
+    for (const n of new Set(awards)) {
+      const uses = awards.filter(x => x === n).length;
+      const action = visible.find(a => a.actName === "Will +" + n)!;
+      expect(action.livename).toContain(`Will +${n} (${uses}/${uses})`);
+      action.abilActive = 1;
+      expect(run(hero)[1]).toEqual([0,0,0,0,n,0]);
+      action.abilActive = 0;
+      expect(run(hero)[1]).toEqual(zero);
+      if (uses === 1) expect(action.shown).toBe(0);
+      else expect(action.livename).toContain(`(${uses-1}/${uses})`);
+    }
+  }
+});
+
 test("a selector can use a three-letter answer when the pool saves its data elsewhere", () => {
   const effect = select([{ tags: [], input: "SUN", effect: luck(2).consumable() }]);
   const spec = { ...base, onAdd: [{ target: checks.attack, effect }] };

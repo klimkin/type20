@@ -135,10 +135,11 @@ export function incompatibilities(previous: Snapshot, next: Snapshot) {
     for (const [slot, expected] of Object.entries(layout)) {
       const actual = next[file]![slot];
       if (slot.endsWith("/menu roles")) {
-        const second = slot.replace(/roles$/, "2");
-        // Keep the first binding in snapshots for a later second menu.
-        // While both versions have one slot, only its candidates matter.
-        if (!layout[second] && !next[file]![second]) continue;
+        // Candidate changes already identify swaps of distinct menus.
+        // Consult script bindings only when the menus look identical.
+        const first = slot.replace(/roles$/, "1"), second = slot.replace(/roles$/, "2");
+        const ambiguous = (entry: Layout) => !!entry[second] && entry[first] === entry[second];
+        if (!ambiguous(layout) && !ambiguous(next[file]!)) continue;
         if (actual && retainedRoles(expected, actual)) continue;
       }
       if (actual !== expected)

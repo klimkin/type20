@@ -64,8 +64,9 @@ untouched. See [property testing](property-testing.md) for seeds and run counts.
 Run `bun run compare:output` before rebuilding to compare default rules with
 `output/`. For selected files, use a previous build directory and the source
 paths, for example `bun run compare:output output examples/wards.ts`.
-The report covers current outputs and their companions. New and changed
-files are informational. Compilation errors still fail the command.
+The report covers current outputs and flags any same-name `.aug` companion
+that only exists in the previous build. Differences are informational.
+Compilation errors still fail the command.
 Review the changed behavior, timing and saved data before accepting a change.
 
 ## Saved character compatibility
@@ -80,10 +81,10 @@ source file or changing a filter requires review. New records may be added
 freely.
 
 The checker compares how a record uses its menu slots when either version
-has two menus. With a single menu, changing the effect leaves the saved
-choice intact. Review swaps of identical menus manually if both bonus
-amounts also change. Check any limits in handwritten purchase scripts
-separately.
+has two menus with identical candidates. A single menu or two distinct
+menus can change their effects without invalidating the saved choices.
+Review swaps of identical menus manually if both bonus amounts also
+change. Check limits in handwritten purchase scripts separately.
 
 Keep the baseline until a release is ready. After reviewing changes and
 planning any migration, run `bun tools/save-compatibility.ts --write` and

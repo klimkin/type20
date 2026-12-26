@@ -7,8 +7,14 @@ import { prepareArtifacts } from "../src/cli";
 const [dir = "output", ...sources] = Bun.argv.slice(2);
 if (!(await stat(dir)).isDirectory()) throw Error("Expected a previous output directory");
 const files = await prepareArtifacts(sources.length ? sources : "build");
+const currentNames = new Set(files.map(f => basename(f.path).toLowerCase()));
 for (const { path, content } of files) {
   const name = basename(path);
+  if (name.endsWith(".user")) {
+    const companion = name.slice(0, -5) + ".aug";
+    if (!currentNames.has(companion.toLowerCase()) && await Bun.file(join(dir, companion)).exists())
+      console.log("Previous only   " + companion);
+  }
   const previous = Bun.file(join(dir, name));
   const current = Buffer.from(content);
   if (!await previous.exists()) {

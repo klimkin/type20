@@ -84,6 +84,16 @@ test("adding a second identical menu preserves the first binding across independ
   }
 });
 
+test("changing a bonus leaves distinct weapon and skill choices intact", () => {
+  const weapon = choose(hero.weapons), skill = choose(hero.skills);
+  for (const slots of [adjustmentSlots, featSlots]) {
+    const plain = slots([weapon, skill], [add(skillBonus(skill), 2)]);
+    const typed = slots([weapon, skill], [add(skillBonus(skill), morale(2))]);
+    expect(changes(plain, typed)).toBe("");
+    expect(changes(typed, slots([skill, weapon], [add(skillBonus(skill), 2)]))).toContain("menu 1");
+  }
+});
+
 test("changing the effect of a single menu leaves its saved choice intact", () => {
   const a = choose(hero.skills);
   for (const slots of [adjustmentSlots, featSlots]) {

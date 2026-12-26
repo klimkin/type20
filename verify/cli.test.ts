@@ -114,6 +114,17 @@ test("output comparison reports changes and missing companions without rewriting
   expect((await compare()).text()).toMatch(/Unchanged +Type20-Harrowing-DSL.user/);
 });
 
+test("comparison flags a leftover companion only for the selected rule", async () => {
+  const dir = file("old-training");
+  const companion = join(dir, "Type20-Training-drill-DSL.aug");
+  await Bun.write(companion, "old editor");
+  await Bun.write(join(dir, "Unrelated.aug"), "unrelated");
+  const report = (await $`bun tools/compare-output.ts ${dir} examples/training.ts`.quiet()).text();
+  expect(report).toMatch(/Previous only +Type20-Training-drill-DSL.aug/);
+  expect(report).not.toContain("Unrelated");
+  expect(await Bun.file(companion).text()).toBe("old editor");
+});
+
 test("the CLI builds both pooled documents", async () => {
   const bytes = await Bun.file(harrowingPath + ".user").bytes();
   expect(new TextDecoder().decode(bytes)).toBe(compile(harrowing));

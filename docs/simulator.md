@@ -100,6 +100,35 @@ declared by both caller and procedure. The [tracker tests](../test/simulation/po
 derive visibility from the emitted tags and allow clicks only on visible
 controls. These checks do not model Hero Lab's entire editor.
 
+## Tracker checks
+
+The [tracker scenarios](../verify/tracker-behavior.test.ts) cover a saved
+reading, large decks, repeated awards and damaged data. When changing
+the draw algorithm, use the same random choices with both builds.
+Compare the visible effects, captions and saved uses on the initial draw,
+activation, reload, release and a second reload.
+
+For the change from `7951814` to `576e2a2`, all five observations matched
+for each of 648 Harrowing readings and one scenario each for Wild Watch,
+Ward Practice, Watch Reserve and Watch Shift. The five pooled rules each
+lost one evaluation. Their generated files and Training Drill together
+shrank by 9,137 bytes. These are output measurements. Hero Lab execution
+time was not measured.
+
+On December 26, 2026, a disposable Lawful Good hero in Hero Lab Pathfinder
+started with +0 saves and initiative. The probes used distinct IDs and
+panel titles so the installed rules could remain loaded.
+
+| Action | Observed result |
+| --- | --- |
+| Reroll Harrowing | Eight one-use awards and a Will penalty became nine one-use awards. Activating Will raised it to +1. Releasing it restored +0 and removed the spent option. |
+| Add Training Drill | One ongoing +3 initiative row and two separate ready −2 attack rows appeared. Initiative rose to +3. |
+| Activate the Fortitude ward | Fortitude rose to +2. Its charges fell from four to two while the Reflex ward retained four. |
+| Activate and release Wild Watch | Three Reflex uses were available. Reflex rose to +1 and returned to +0 with two uses left. |
+
+Reloads in this comparison were simulated. The disposable hero was
+discarded without saving.
+
 ## Where Hero Lab is still needed
 
 The simulator covers selected scripts and calculations. It does not load a

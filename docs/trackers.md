@@ -30,7 +30,8 @@ can change these defaults.
 `endWhen: "manual"` keeps persistent effects until the parent is switched
 off or removed. With `"allConsumed"`, spending the last available use
 ends them once the active roll finishes. A pooled reading with zero
-consumables granted has no last use to spend.
+consumables granted has no last use to spend. In either layout, a rule
+that can only grant persistent effects must use `"manual"`.
 
 Pooled trackers never import a reading from personal Duration text.
 The pre-release row-to-pool conversion has been retired. Existing P1 and
@@ -50,6 +51,17 @@ Duration for their own records.
   effects view offers buttons. Rows and the grants view use Duration.
 - All selectors in a rule share the same ordered conditions and prompt.
   Exactly one condition must match at initialization.
+
+## How pools count a draw
+
+The compiler counts fixed outcomes ahead of time. For a sample, it maps
+each possible result to a counter. Hero Lab increments that counter for
+each pick and saves the counts once the entire draw succeeds. A failed
+reroll leaves the old reading and the editor state intact. Row trackers
+retain individual results in draw order.
+
+See the [tracker checks](simulator.md#tracker-checks) for the observed
+effects of rerolling, activating and spending uses.
 
 ## Storage limits
 
