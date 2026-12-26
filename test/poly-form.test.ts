@@ -11,6 +11,7 @@ test("native form tiers inherit Pathfinder permissions and run all three procedu
   expect(companion(probe)).toBeUndefined();
   for (const [index, rule] of probe.entries()) {
     const rank = index + 1;
+    expect(rule.id).toBe(`pT20Poly${rank}`);
     const xml = compile(rule);
     expect(xml).toContain('<child entity="PolyForm"/>');
     expect(xml).toContain('<tag group="Helper" tag="AdjPolymor"/>');
