@@ -17,7 +17,16 @@ type Bound = { ref: Host; target: Target };
 type Spread = { target: Target; combine: (direct: Effects, passedOn: Effects) => Effects };
 // Some native checks are not ready in every phase.
 type Guards = Effects | ((phase: string) => Effects);
-type Options = { guards: Guards; choices?: ReadonlyMap<Choice, Selection>; equipped?: boolean; nativeSkills?: readonly Action[]; sourceLevel?: Numeric; host?: Bound; spread?: (action: Action) => Spread | undefined };
+type Options = {
+  guards: Guards;
+  grantSource?: "record" | "progression";
+  choices?: ReadonlyMap<Choice, Selection>;
+  equipped?: boolean;
+  nativeSkills?: readonly Action[];
+  sourceLevel?: Numeric;
+  host?: Bound;
+  spread?: (action: Action) => Spread | undefined;
+};
 
 const periods = { day: "Day", roundsPerDay: "DayRound" };
 type ItemSpell = { kind: "itemSpell"; spell: NativeRecord<"spell">; info: NativeRecord<"spell"> };
@@ -29,7 +38,7 @@ export function itemSpell(spell: NativeRecord<"spell">, ...info: [] | [NativeRec
   return { kind: "itemSpell", spell: spellReference(spell), info: info.length ? spellReference(info[0]) : spell };
 }
 
-export type RecordOptions<D extends "record" | "equipment" = "record"> = {
+export type RecordOptions<D extends "record" | "equipment" | "progression" = "record"> = {
   requirements?: readonly Requirement[];
   toggle?: Toggle;
   effects?: readonly Action[];
@@ -78,6 +87,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
   const active = compileActions({ ...spec, effects: order(effects) }, analysis, options);
   analysis.finishBatches();
   const tags = [...active.tags];
+  const destination = options.equipped || options.host ? "equipment" : options.grantSource ?? "record";
   const links = grants.map(target => {
     if (typeof target !== "string" && target?.kind === "itemSpell") {
       if (!options.equipped || period !== periods.day || constant === undefined)
@@ -85,7 +95,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
       tags.push(tag("SpInfo", spellReference(target.info).id));
       return grantLink("spell", spellReference(target.spell), [tag("Helper", "ItemSpell"), tag("Usage", period)], { trkMax: constant });
     }
-    const grant = grantLink(options.equipped || options.host ? "equipment" : "record", target,
+    const grant = grantLink(destination, target,
       options.equipped ? [] : [tag("thing", "skipprereq")]);
     if (!options.equipped) return grant;
     return { ...grant, condition: { stage: { phase: "First", priority: 500 }, test: fieldTest("gIsEquip", present) } };

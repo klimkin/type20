@@ -18,6 +18,8 @@ type First<F extends (...args: never[]) => unknown> = Parameters<F>[0];
 type Grant<F extends (...args: never[]) => unknown> =
   First<F> extends { grants?: readonly (infer G)[] } ? G : never;
 type WithAmount = Extract<Parameters<typeof innate.ability>, [unknown, number]>[0];
+type ClassSpec = First<typeof pf.classAbility>;
+type ClassGrant<S extends ClassSpec> = NonNullable<S["grants"]>[number];
 const helpers = {
   ability: (ref: First<typeof innate.ability>) => creature(innate.ability(ref)),
   amount: (ref: WithAmount) => creature(innate.ability(ref, 4)),
@@ -32,8 +34,8 @@ const helpers = {
     creature(innate.alternateForm(pf.spells.alterSelf, "a human", ref)),
   feat: (ref: Grant<typeof pf.feat>) => pf.feat({ ...base, grants: [ref] }),
   racialAbility: (ref: Grant<typeof pf.racialAbility>) => pf.racialAbility({ ...base, grants: [ref] }),
-  classAbility: (ref: Grant<typeof pf.classAbility>) => pf.classAbility({ ...base, grants: [ref] }),
-  classOption: (ref: Grant<typeof pf.classAbility>) =>
+  classAbility: (ref: ClassGrant<Extract<ClassSpec, { optionFor?: never }>>) => pf.classAbility({ ...base, grants: [ref] }),
+  classOption: (ref: ClassGrant<Extract<ClassSpec, { optionFor: unknown }>>) =>
     pf.classAbility({ ...base, optionFor: [pf.classes.ranger], grants: [ref] }),
   gear: (ref: Grant<typeof pf.gear>) => pf.gear({ ...base, cost: 1, weight: 1, grants: [ref] }),
   wondrousItem: (ref: Grant<typeof pf.wondrousItem>) => pf.wondrousItem({ ...base, slot: "feet", grants: [ref] }),
@@ -55,11 +57,12 @@ type Accepts<H extends Helper> = {
 const powers = ["external", "abilities", "racialAbilities", "scent", "otherAbility"] as const;
 const creatureTraits = [...powers, "classAbility", "feats", "language", "subtype"] as const;
 const worn = [...powers, "classAbility", "feats", "language", "trackers"] as const;
-const permanent = [...worn, "weapons", "naturalWeapons"] as const;
+const withWeapons = [...worn, "weapons", "naturalWeapons"] as const;
+const permanent = [...withWeapons, "gear", "coat", "belt", "otherGear", "spells"] as const;
 const allowed = {
-  ability: creatureTraits, amount: powers, rated: powers, summon: powers, onHit: powers, poison: powers,
+  ability: [...creatureTraits, "weapons", "naturalWeapons"], amount: powers, rated: powers, summon: powers, onHit: powers, poison: powers,
   skill: powers, advancement: [...creatureTraits, "animalTrick"], atWill: ["external", "spells"], alternateForm: powers,
-  feat: permanent, racialAbility: permanent, classAbility: permanent, classOption: permanent,
+  feat: permanent, racialAbility: permanent, classAbility: withWeapons, classOption: permanent,
   gear: worn, wondrousItem: worn, customMagicItem: worn, weaponProperty: worn, armorProperty: worn,
 } as const satisfies { [H in Helper]: readonly Accepts<H>[] };
 
@@ -83,7 +86,7 @@ for (const name of Object.keys(helpers) as Helper[]) {
       for (const target of [ref, pf.grant(ref)]) {
         const compileTarget = () => build(create(target));
         if (!valid.has(key)) {
-          expect(compileTarget, key).toThrow(/reference|weapons initialize before/);
+          expect(compileTarget, key).toThrow(/reference|weapons initialize before|fixed class ability/);
           continue;
         }
         const grants = compileTarget().all("thing").flatMap(thing => thing.all("bootstrap"));
@@ -107,7 +110,7 @@ const adjustments = {
 // These three lists require grant(), even for an external ID. Check both
 // directions so a widened type cannot silently admit another kind.
 type AdjustmentPath = keyof typeof adjustments;
-type Valid = (typeof permanent)[number];
+type Valid = (typeof withWeapons)[number];
 type AdjustmentSignatures = AssertNever<{
   [H in AdjustmentPath]: {
     [R in Reference]: (typeof references)[R] extends First<(typeof adjustments)[H]> ? R :
@@ -118,7 +121,7 @@ type AdjustmentSignatures = AssertNever<{
 for (const name of Object.keys(adjustments) as AdjustmentPath[]) {
   test(name + " grants only compatible wrapped records while active", () => {
     const create = adjustments[name] as (ref: unknown) => pf.Adjustment;
-    const valid = new Set<Reference>(permanent);
+    const valid = new Set<Reference>(withWeapons);
     for (const key of Object.keys(references) as Reference[]) {
       const ref = references[key];
       expect(() => compile(create(ref)), key).toThrow(/grant\(\.\.\.\)/);
@@ -150,6 +153,44 @@ test("form weapons initialize after selection and before Hero Lab evaluates weap
     expect(guard.attr("phase")).toBe("First");
     expect(+guard.attr("priority")).toBeGreaterThan(+selection.attr("priority"));
     expect(+guard.attr("priority")).toBeLessThan(495);
+  }
+});
+
+test("direct grants attach to the correct owner and keep ordinary spells distinct from at-will spells", () => {
+  const rules = [
+    pf.feat({ id: "fLamp", name: "Lamplighter", grants: [pf.equipment.furs, pf.spells.light] }),
+    pf.racialAbility({ id: "raWinter", name: "Winter", grants: [
+      pf.grant(pf.equipment.coldWeatherOutfit), pf.grant(pf.spells.charmPerson),
+    ] }),
+    pf.classAbility({ id: "cFright", name: "Fright", optionFor: [pf.classes.rogue],
+      grants: [pf.equipment.furs, pf.spells.scare] }),
+    pf.creatureSubtype({ id: "stGuard", name: "Guard", requiresType: pf.creatureTypes.outsider, classSkills: [],
+      grants: [innate.ability(pf.weapons.longspear), innate.atWill(pf.spells.seeInvisibility, "stGuard")] }),
+    pf.monster({ id: "rGuard", name: "Guardian", pickName: "Guardian", role: "combat", alignment: "N",
+      size: "medium", type: pf.creatureTypes.outsider, organization: "Solo", environment: "Any", treasure: "None",
+      hitDice: 2, hp: 11, challenge: 1, modifiers: {}, grants: [innate.ability(pf.grant(pf.weapons.dagger))] }),
+  ];
+  const xml = parseXml(compile(pf.catalog({ name: "Guards", records: rules })));
+  const expected = {
+    fLamp: ["gFurs", "spLight0"], raWinter: ["fClothCold", "spCharPer1"], cFright: ["gFurs", "spScare2"],
+    stGuard: ["wLongspear", "spSeeInv2"], rGuard: ["wDagger"],
+  };
+  for (const [id, targets] of Object.entries(expected)) {
+    const grants = xml.one("thing", { id }).all("bootstrap");
+    expect(grants.map(g => g.attr("thing")).sort()).toEqual(targets.sort());
+    for (const grant of grants) {
+      expect(grant.all("containerreq")).toHaveLength(0);
+      const usage = grant.all("autotag").filter(t => t.attr("group") === "Usage");
+      expect(usage.map(t => t.attr("tag"))).toEqual(grant.attr("thing") === "spSeeInv2" ? ["AtWill"] : []);
+    }
+  }
+});
+
+test("a fixed class ability cannot grant gear or spells for future levels", () => {
+  for (const target of [pf.equipment.furs, pf.grant(pf.spells.command)]) {
+    // @ts-expect-error Only a chosen class option can directly grant these records.
+    expect(() => pf.classAbility({ ...base, grants: [target] }))
+      .toThrow(/Trial .*fixed class ability.*levels the character has not reached/);
   }
 });
 

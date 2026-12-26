@@ -3,17 +3,20 @@ import { link, recordId, tag, type Link } from "../compiler/records";
 import { identifier, requireKind } from "./validation";
 
 const benefits = ["ability", "classAbility", "feat", "language"] as const;
-const innate = [...benefits, "subtype"] as const;
+const creatureTraits = [...benefits, "subtype"] as const;
 const equipment = [...benefits, "resource"] as const;
+const withWeapons = [...equipment, "weapon"] as const;
 
 // A link's destination determines which records can be bootstrapped there.
 // Keep these names until validation, before lowering the target to an ID.
 const kinds = {
   ability: ["ability"],
   spell: ["spell"],
-  innate,
-  advancement: [...innate, "animalTrick"],
-  record: [...equipment, "weapon"],
+  innate: [...creatureTraits, "weapon"],
+  advancement: [...creatureTraits, "animalTrick"],
+  adjustment: withWeapons,
+  progression: withWeapons,
+  record: [...withWeapons, "gear", "spell"],
   equipment,
 } as const;
 type Destination = keyof typeof kinds;
@@ -32,6 +35,12 @@ function checkedGrant(destination: Destination, target: Link) {
       return target;
     }
   }
+  // Classic creates future progression entries before it knows class level.
+  if (destination === "progression" && (target.recordType === "gear" || target.recordType === "spell")) {
+    const what = target.recordType === "gear" ? "gear" : "a spell";
+    throw Error("Cannot grant " + what + " from a fixed class ability. " +
+      "Hero Lab can grant copies for levels the character has not reached.");
+  }
   // Weapon initialization can run at First/495, before either condition.
   if (target.recordType === "weapon" && (destination === "equipment" || destination === "advancement")) {
     const condition = destination === "equipment" ? "equipment status" : "companion advancement";
@@ -47,7 +56,7 @@ function checkFeature(feature: AdjustmentFeature) {
     if ("recordType" in feature || "properties" in feature) throw Error("A new special cannot also reference an existing record");
     return;
   }
-  checkedGrant("record", feature);
+  checkedGrant("adjustment", feature);
 }
 
 // Validate before analysis and profile deduplication. Only adjustments

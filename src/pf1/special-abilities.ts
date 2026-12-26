@@ -15,7 +15,7 @@ const saves = {
   strength: "aSTR", dexterity: "aDEX", constitution: "aCON", intelligence: "aINT", wisdom: "aWIS", charisma: "aCHA",
 };
 const shown = { plain: "AppValue", signed: "SignAppVal" };
-type SpecialAbility<K extends string> = Identity<K> & RecordOptions & {
+type SpecialAbility<K extends string, D extends "record" | "progression" = "record"> = Identity<K> & RecordOptions<D> & {
   dc?: keyof typeof saves; value?: Amount; showValue?: keyof typeof shown;
   type?: keyof typeof types; kind?: keyof typeof kinds | readonly (keyof typeof kinds)[];
 };
@@ -45,15 +45,20 @@ function specialAbility(
 export const racialAbility = (spec: SpecialAbility<"ability">) =>
   specialAbility("RaceSpec", spec, { guards: [disabled] }, [tag("Helper", "ShowSpec")]);
 
+type ClassAbility =
+  | (SpecialAbility<"classAbility", "progression"> & { optionFor?: never })
+  | (SpecialAbility<"classAbility"> & { optionFor: readonly RecordRef<"class" | "archetype">[] });
+
 // Hero Lab sets ShowSpec after it counts levels, so earlier phases compare the level themselves.
 const beforeLevels = new Set(["First", "PreLevel"]);
-export function classAbility({ optionFor, ...spec }: SpecialAbility<"classAbility"> & { optionFor?: readonly RecordRef<"class" | "archetype">[] }): CatalogRecord {
+export function classAbility({ optionFor, ...spec }: ClassAbility): CatalogRecord {
   if (optionFor && !optionFor.length) throw Error("Expected a class menu: " + spec.name);
   const source = linked(root, optionFor ? "table" : "varies");
   const sourceLevel = sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
   const reached = (phase: string) => stopIf(beforeLevels.has(phase)
     ? lt(sourceLevel, tagNumber(self, "ClSpecWhen")) : absent(tagValue(self, "Helper", "ShowSpec")));
   return specialAbility(optionFor ? "CustomSpec" : "ClSpecial", spec,
-    { sourceLevel, guards: phase => [disabled, ...(optionFor ? [] : [reached(phase)])] },
+    { sourceLevel, grantSource: optionFor ? "record" : "progression",
+      guards: phase => [disabled, ...(optionFor ? [] : [reached(phase)])] },
     (optionFor ?? []).map(menu => tag("SpecSource", referenceId(menu, "class", "archetype"))));
 }

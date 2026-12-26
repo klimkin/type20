@@ -138,3 +138,26 @@ selection, Fortitude stayed at +0 and the tracker showed zero uses.
 Choosing Perception at +0 gave +2 Fortitude and two uses per day. The
 [feat tests](../test/feat-menus.test.ts) also use a nonzero skill bonus,
 an empty second menu and a disabled feat.
+
+### Gear, spells and creature weapons
+
+In a disposable Pathfinder NPC, a feat added furs and Light. A racial
+ability added a cold weather outfit and Charm Person. The race added a
+1d4 dagger and its subtype added a 1d8 longspear that could be equipped.
+Choosing a rogue talent added one item and Scare. Removing the talent
+removed both. The talent picker preview called Scare a level-0 spell,
+while the Spells tab showed level 2 and its counter worked. The direct
+spells appeared under Spellcasting with use counters. The control, See Invisibility, appeared under Spell-Like Abilities
+with an at-will label.
+
+Attaching the class abilities directly to the race produced missing
+class-field errors. The repeat trial used two rogue levels and selected
+the talent from the class menu.
+
+A temporary replacement for Sneak Attack on a level-2 rogue added **ten**
+items and ten copies of Command, one for every odd level through 19.
+Checking the parent class level before the earliest gear and spell scripts
+(`First/495` and `First/2500`) gave a level-1 rogue zero copies. Waiting
+until `PreLevel/10001` failed Hero Lab compilation. The
+[grant tests](../test/grants.test.ts) distinguish selected class options
+from fixed progression entries.

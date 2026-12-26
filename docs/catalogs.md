@@ -175,10 +175,11 @@ or `grant("id")` carries no kind, so the author must check it in Hero Lab.
 | Where the grant appears | Accepted record kinds |
 | --- | --- |
 | `innate.rated`, `summon`, `onHit`, `poison`, `skill`, the ability in `alternateForm`, or `ability` with an amount | Ability, including a racial ability |
-| `innate.ability` without an amount | Ability, class ability, feat, language or subtype |
+| `innate.ability` without an amount | Ability, class ability, feat, language, subtype or weapon |
 | `innate.advancement` | Ability, class ability, feat, language, subtype or animal trick |
 | `innate.atWill` | Spell |
-| Feat, racial ability, class ability, [adjustment, profile or creature form](adjustments.md) | Ability, class ability, feat, language, tracker or weapon |
+| Feat, racial ability or selected class option (`optionFor`) | Ability, class ability, feat, language, tracker, weapon, gear or spell |
+| Fixed class ability, [adjustment, profile or creature form](adjustments.md) | Ability, class ability, feat, language, tracker or weapon |
 | Gear, wondrous items, custom magic items and item properties | Ability, class ability, feat, language or tracker |
 
 Use `innate.poison(abilities.strengthPoison, "sting", 2, 4)` to attach
@@ -186,6 +187,16 @@ poison to a sting. The helper checks that the record is an ability.
 Hero Lab determines what that ability does. For a skill bonus, pass the
 ability that grants the bonus, as in
 `innate.skill(abilities.survivalBonus, 4, "when tracking by scent")`.
+
+Use `innate.ability(weapons.dagger)` for an existing weapon on a creature.
+Use `innate.attack(...)` to set natural attack dice or attack counts.
+A class ability that reads the granting class can fail on a race without
+that class. Use a racial ability for a creature's own power.
+
+A direct spell grant such as `grants: [spells.light]` adds an entry under
+Spellcasting. It supplies no daily limit. Use `innate.atWill(...)` for an
+at-will spell-like ability. For class abilities, see the
+[limit on fixed progressions](adjustments.md#write-a-racial-or-class-ability).
 
 Use `itemSpell(spell)` for spells with a daily
 tracker on equipment. Weapon initialization precedes equipment status and

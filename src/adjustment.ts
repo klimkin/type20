@@ -248,7 +248,7 @@ type Special = Readonly<{
   kind: "grant"; id: string; recordType?: never; properties?: never;
   special: Readonly<{ name: string; description: string; label?: Label }>;
 }>;
-export type AdjustmentFeature = Feature<GrantKind<"record">> | Special;
+export type AdjustmentFeature = Feature<GrantKind<"adjustment">> | Special;
 export type Grant =
   | AdjustmentFeature
   | (Ability & { readonly kind: "ability" })
