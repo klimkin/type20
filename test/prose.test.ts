@@ -70,3 +70,10 @@ test("arithmetic operators inside prose do not consume emphasis delimiters", () 
   expect(prose`*Damage is 5 * 3 * 2* and **(5)*(-3)*(2)**`)
     .toBe("{i}Damage is 5 * 3 * 2{/i} and {b}(5)*(-3)*(2){/b}");
 });
+
+test("numeric emphasis can end immediately before a parenthetical label", () => {
+  expect(prose`**5**(Su) and *3*(see text)`).toBe("{b}5{/b}(Su) and {i}3{/i}(see text)");
+  expect(prose`**5**(2/day) or *3*(30 ft.)`).toBe("{b}5{/b}(2/day) or {i}3{/i}(30 ft.)");
+  expect(prose`*5*(-3)*2*`).toBe("{i}5*(-3)*2{/i}");
+  expect(prose`*Damage is 5*(-3)*2*(see text)`).toBe("{i}Damage is 5*(-3)*2{/i}(see text)");
+});

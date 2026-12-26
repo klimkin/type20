@@ -24,8 +24,10 @@ function emphasize(paragraph: string) {
     if (marker === "\\*") continue;
     const before = paragraph[start - 1] ?? "";
     const after = paragraph[start + marker.length] ?? "";
-    // A multiplication sign cannot close or interrupt surrounding emphasis.
-    if (/[\d)]/.test(before) && /^(?:\(|[+-]?(?:\d|\.\d))/.test(paragraph.slice(start + marker.length))) continue;
+    // A parenthetical label can follow emphasis. Only a numeric factor
+    // such as (-3) makes the preceding asterisk a multiplication sign.
+    const suffix = paragraph.slice(start + marker.length);
+    if (/[\d)]/.test(before) && /^(?:[+-]?(?:\d|\.\d)|\(\s*[+-]?(?:\d+\.?\d*|\.\d+)\s*\))/.test(suffix)) continue;
     if (open?.marker === marker && !/\s/.test(before) && !/\d/.test(after)) {
       const body = paragraph.slice(open.start + marker.length, start);
       const tag = marker === "**" ? "b" : "i";
