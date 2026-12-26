@@ -63,3 +63,10 @@ test("catalog descriptions escape XML once and plain strings keep their original
   expect(xml).toContain('description="{b}Look{/b} for &lt;tracks&gt; &amp; &quot;signs&quot;."');
   expect(xml).toContain('description="*literal*\\n{b}existing{/b}"');
 });
+
+test("arithmetic operators inside prose do not consume emphasis delimiters", () => {
+  expect(prose`**Damage is 5*3*2**`).toBe("{b}Damage is 5*3*2{/b}");
+  expect(prose`(5)*(-3)*(2) and *3* or 2*(-1.5)*4`).toBe("(5)*(-3)*(2) and {i}3{/i} or 2*(-1.5)*4");
+  expect(prose`*Damage is 5 * 3 * 2* and **(5)*(-3)*(2)**`)
+    .toBe("{i}Damage is 5 * 3 * 2{/i} and {b}(5)*(-3)*(2){/b}");
+});

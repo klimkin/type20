@@ -24,17 +24,16 @@ function emphasize(paragraph: string) {
     if (marker === "\\*") continue;
     const before = paragraph[start - 1] ?? "";
     const after = paragraph[start + marker.length] ?? "";
+    // A multiplication sign cannot close or interrupt surrounding emphasis.
+    if (/[\d)]/.test(before) && /^(?:\(|[+-]?(?:\d|\.\d))/.test(paragraph.slice(start + marker.length))) continue;
     if (open?.marker === marker && !/\s/.test(before) && !/\d/.test(after)) {
       const body = paragraph.slice(open.start + marker.length, start);
-      const product = paragraph[open.start - 1] === ")" && after === "(" && /^\(\d+\)$/.test(body);
-      if (!product) {
-        const tag = marker === "**" ? "b" : "i";
-        result += paragraph.slice(cursor, open.start) + `{${tag}}${body}{/${tag}}`;
-        cursor = start + marker.length;
-      }
+      const tag = marker === "**" ? "b" : "i";
+      result += paragraph.slice(cursor, open.start) + `{${tag}}${body}{/${tag}}`;
+      cursor = start + marker.length;
       open = undefined;
-    } else {
-      open = marker.length <= 2 && !/\d/.test(before) && /\S/.test(after) ? { start, marker } : undefined;
+    } else if (marker.length <= 2 && !/\d/.test(before) && /\S/.test(after)) {
+      open = { start, marker };
     }
   }
   return (result + paragraph.slice(cursor)).replaceAll("\\*", "*");
