@@ -115,7 +115,16 @@ export function saveLayout(input: Input): Layout {
     const plan = lower(rule);
     layout[rule.id + "/keys"] = [plan.n, ...plan.checks.map(c => plan.targetCode(c.key) + "=" + c.key).sort(),
       ...plan.mods.map(m => plan.modifierCode(m.key) + "=" + m.key).sort()].join(" ");
-    if (!plan.prefix) continue;
+    if (!plan.prefix) {
+      // Each saved row carries a lifetime flag and a two-character pair.
+      // A draw can offer the same pair with both lifetimes in any order.
+      for (const { keys, flags } of plan.cases) for (const [i, flag] of [...flags].entries()) {
+        const pair = keys.slice(2 * i, 2 * i + 2);
+        const lifetime = flag === "P" ? "persistent" : "consumable";
+        layout[rule.id + "/row " + pair + " " + lifetime] = "allowed";
+      }
+      continue;
+    }
     const { state, pools, choices, policy } = poolPlan(plan);
     if (plan.poolView === "effects")
       choices.forEach((input,i) => { layout[rule.id + "/choice " + (i+1)] = input; });

@@ -80,7 +80,9 @@ examples (including advanced ones) and diagnostics. Renaming a tracked
 source file or changing a filter requires review. New records may be added
 freely.
 
-The checker records each effects-view button by position. Appending an
+For row trackers, every saved target, modifier and lifetime combination
+must remain available. Reordering the same rows is safe if the codes stay
+the same. The checker records each effects-view button by position. Appending an
 option preserves existing choices. Moving or removing a button can change
 the next draw. Changing a pool's cost, spending time, concurrency or
 disable behavior also requires review. An active use paid on release, for

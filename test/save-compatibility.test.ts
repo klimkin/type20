@@ -56,6 +56,20 @@ test("identical menus retain their roles in abilities and activations", () => {
   }
 });
 
+test("saved rows keep each target, modifier and lifetime together", () => {
+  const will = { target: checks.will, effect: luck(2).persistent() };
+  const reflex = { target: checks.reflex, effect: luck(1).persistent() };
+  const charge = { ...will, effect: luck(2).consumable() };
+  const layout = (...onAdd: (typeof will | typeof reflex | typeof charge)[]) =>
+    saveLayout(spellAdjustment({ id: root.id, source: { name: root.name }, endWhen: "manual", onAdd }));
+  const original = layout(will, reflex);
+  expect(changes(original, layout(reflex, will))).toBe("");
+  expect(changes(original, layout(charge, reflex))).toContain("row");
+  expect(changes(original, layout({ ...will, effect: reflex.effect }, { ...reflex, effect: will.effect }))).toContain("row");
+  expect(changes(layout(will, charge), layout(charge, will))).toBe("");
+  expect(changes(layout(will, charge), layout(will, will))).toContain("consumable");
+});
+
 test("saved cells retain their meaning even when the storage length stays the same", () => {
   const counters = (...labels: string[]) =>
     saveLayout(adjustment({ ...root, editor: savedCounters("Ztest", ...labels).editor }));

@@ -118,7 +118,9 @@
     "pT20Drill1": "InPlay",
     "pT20Drill2": "InPlay",
     "pT20Drill3": "InPlay",
-    "pT20Drill/keys": "3 A=A I=I B=B N=N"
+    "pT20Drill/keys": "3 A=A I=I B=B N=N",
+    "pT20Drill/row IN persistent": "allowed",
+    "pT20Drill/row AB consumable": "allowed"
   },
   "examples/wards.ts": {
     "pT20Wards": "InPlay",
