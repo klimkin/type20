@@ -3,6 +3,7 @@ import {
   ability, activation, add, adjustment, bonusOf, catalog, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck, morale,
   savedCounters, skillBonus, spellAdjustment, where, type Action, type Choice, type Control,
 } from "type20/pf1";
+import { select } from "type20/core";
 import { incompatibilities, saveLayout } from "../tools/save-compatibility";
 
 const root = { id: "pSlots", name: "Slots", effects: [add(checks.attack, 1)] };
@@ -102,4 +103,18 @@ test("changing the effect of a single menu leaves its saved choice intact", () =
     expect(changes(plain, typed)).toBe("");
     expect(changes(typed, plain)).toBe("");
   }
+});
+
+test("tracker saves keep the meaning of each choice and active use", () => {
+  const options = ["ONE","TWO"].map(input => ({input,tags:[],effect:luck(1).consumable()}));
+  function snapshotFor(inputs = options,policy: Parameters<typeof effectPools>[1] = {}) {
+    return saveLayout(spellAdjustment({id:"pSave",source:{name:"Save"},endWhen:"manual",
+      layout:effectPools("Save",policy),
+      onAdd:[{target:checks.will,effect:select(inputs)},{target:checks.will,effect:luck(1).consumable()}],
+    }));
+  }
+  const original = snapshotFor();
+  expect(changes(original,snapshotFor([...options].reverse()))).toMatch(/choice 1.*ONE.*TWO/);
+  expect(changes(original,snapshotFor(options.slice(0,1)))).toMatch(/choice 2.*missing/);
+  expect(changes(original,snapshotFor([...options,{...options[0]!,input:"THREE"}]))).toBe("");
 });

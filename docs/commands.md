@@ -72,13 +72,17 @@ Review the changed behavior, timing and saved data before accepting a change.
 ## Saved character compatibility
 
 `bun tools/save-compatibility.ts` checks the [saved layouts](../verify/fixtures/save-layouts.json)
-from `0f0a05d` plus the feat menu examples from `f449563`. It also runs under
+from `0f0a05d` plus feat menus and tracker compatibility metadata. It also runs under
 `bun run verify`. The baseline covers record IDs, adjustment and feat menu
 order and criteria, purchase controls, bonus ranges from `bonusItems`,
 counter ranges, activation slots and packed tracker layouts. It scans rules,
 examples (including advanced ones) and diagnostics. Renaming a tracked
 source file or changing a filter requires review. New records may be added
 freely.
+
+The checker records each effects-view button by position. Appending an
+option preserves existing choices. Moving or removing a button can change
+the next draw.
 
 The checker compares how a record uses its menu slots when either version
 has two menus with identical candidates. A single menu or two distinct
