@@ -1,5 +1,5 @@
 import {
-  add, equal, floorDivide, forEach, gizmo, inGizmo, join, minus, procedure, record, set, signed, special, times, when, where,
+  add, floorDivide, forEach, gizmo, inGizmo, join, minus, procedure, record, set, signed, special, times, where,
   pickOf, sequenceOf, type Action, type AdjustmentFeature, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, naturalArmorBonus, senses, shields, skillBonus } from "./adjustments";

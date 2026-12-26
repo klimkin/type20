@@ -250,7 +250,6 @@ For draws without replacement from up to 79 fixed candidates, Type20
 prepares the pool string at build time. Larger pools use ordinal sampling.
 Hero Lab chooses the indexes when the reading initializes or the player confirms
 a reroll. Setting `replacement: true` lets one candidate appear multiple times.
-The older `drawOnce(items, count)` shorthand still selects without replacement.
 
 ### Resolve and spend the reading
 
@@ -286,7 +285,7 @@ Low-level programs and tracker editors live in `type20/core`.
 | Collections | `groups` groups input data at build time. `indexed` reads fixed-width entries in Hero Lab and provides `each` and `total`. `lookup` dispatches by runtime key. |
 | Lifecycle | `initializeOrReset` gates setup on fresh state or a reset request. `lifecycle` compares requested and previous states, checks availability and handles resume. Use `spend` on the transition that consumes a charge. |
 | Interaction | A dynamic `Editor` combines `place`, buttons, toggles and labels. A named counter's `buttons` use its allocated slot. Catalog forms support the same controls. |
-| Sampling | `sample` visits drawn indexes. `samplePick` selects one eligible pick from a component on the current character and skips the callback for an empty collection. |
+| Sampling | `program.sample` visits drawn indexes. `program.samplePick` selects one eligible pick from a component on the current character and skips the callback for an empty collection. |
 
 ### Choose a policy and an editor
 
@@ -417,4 +416,4 @@ the rule in mind. Describe the new mechanic in the DSL, implement its Hero Lab
 behavior in the compiler, and demonstrate it with a second example or test.
 Check that existing rules still work and keep released IDs and keys stable
 for saved characters. The [tracker reference](trackers.md)
-cover the current limits.
+covers the current limits.

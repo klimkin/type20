@@ -65,7 +65,7 @@ test("the source class level needs a class ability", () => {
 
 test("values, uses and DCs stay with Hero Lab and ignore the toggle", () => {
   const bonus = floorDivide(sourceClassLevel, 2);
-  const xml = generate(classAbility({ id: "cCry", name: "Battle Cry", toggle: true, value: bonus, showValue: "signed", dc: "charisma",
+  const xml = generate(classAbility({ id: "cCry", name: "Battle Cry", toggle: true, value: bonus, showValue: "signed", dc: "CHA",
     uses: { count: plus(3, abilityModifier("CHA")), per: "day" }, effects: [add(checks.attack, bonus)] }));
   for (const mark of ['group="StandardDC" tag="aCHA"', 'group="LvNameApp" tag="SignAppVal"', 'group="User" tag="Tracker"',
     'group="Usage" tag="Day"']) expect(xml).toContain(mark);

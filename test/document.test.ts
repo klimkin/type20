@@ -2,7 +2,7 @@ import { rally } from "./fixtures/documents";
 import { expect, test } from "bun:test";
 import { select } from "type20/core";
 import { companion, compile, dataFile, structureFile } from "type20/herolab";
-import { checks, drawOnce, morale, spellAdjustment } from "type20/pf1";
+import { checks, draw, morale, spellAdjustment } from "type20/pf1";
 import training from "../examples/training";
 
 const structure = companion(rally)!;
@@ -45,7 +45,7 @@ test("sampled pools can opt into a confirmed reroll independently of expiry", ()
   const target = checks.initiative;
   const user = compile(spellAdjustment({
     id: "pGift", source: { name: "Gift" }, layout, endWhen: "allConsumed",
-    onAdd: drawOnce([1, 2, 3], 2).map(n => ({ target, effect: morale(n).consumable() })),
+    onAdd: draw([1, 2, 3], 2, { replacement: false }).map(n => ({ target, effect: morale(n).consumable() })),
   }));
   expect(user).toContain('buttontext="Reroll" confirm="Replace all 2 results');
   expect(user).toContain("field[Notes].text");

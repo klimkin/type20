@@ -3,6 +3,14 @@
 Use `adjustment` for effects that follow the current character, selection and controls.
 Use [`spellAdjustment`](dsl.md) for Harrowing-style draws, rows and spendable pools.
 
+Ordinary adjustments default to no placement tag. Use `placement: "spell"`
+or `"conferred"` to select a list. Rows and pools default to `"spell"`
+and also accept `"conferred"`.
+
+Use printable ASCII for names, titles and situational notes that become
+script literals. Put accented prose in the ordinary adjustment's `help`
+field. Give `situational` a nonempty label.
+
 ## Try the examples
 
 Run these from the repository root. Both commands write standalone data files.
@@ -18,10 +26,6 @@ use independent IDs and illustrate mechanics from
 [ShadowChemosh's Community Pack](https://github.com/shadowchemosh/HL-Pack-Pathfinder/tree/3fa54ed44906e08fd0559cedc85a0ef0e6ccf26e).
 They do not require a Community Pack installation. They cover selected mechanics and
 make no claim of equivalence with the original adjustments.
-
-If a portfolio uses the retired critical range adjustment (`pT20Crit`), replace
-it with **Keen Weapon** (`pT20Keen`) and reselect a piercing or slashing weapon.
-The old numeric modifier has no equivalent in the native Keen effect.
 
 ## Change the native Flanking bonus
 
@@ -303,11 +307,9 @@ Use `abilityScore("STR")` to read Strength in a calculation or change the score.
 `checks.ability("STR")` gives a situational note for Strength checks in
 `conferredChecks`. It leaves the score alone.
 
-When updating older rules, replace `attackBonus` and `initiativeBonus` with
-`checks.attack` and `checks.initiative`. Replace `savingThrowBonus("all")` with
-`checks.saves` or use `checks.fortitude`, `checks.reflex` or `checks.will`.
-Replace `addTyped("luck", target, n)` with `add(target, luck(n))` and
-`enhancement(weapon, n)` with `add(weapon, enhancement(n))`.
+For class levels, supply the Pathfinder class tag, as in
+`classLevels("Ranger")`. A class helper such as `classes.ranger` identifies
+a different Hero Lab record. Type20 cannot verify arbitrary installed tag names.
 
 ## Calculate bonuses from other values
 
@@ -484,7 +486,7 @@ An ability can also carry numbers. Hero Lab works out the DC and keeps the uses 
 const bonus = floorDivide(sourceClassLevel, 2);
 classAbility({
   id: "cBattleCry", name: "Battle Cry", type: "supernatural", toggle: true,
-  value: bonus, showValue: "signed", dc: "charisma",
+  value: bonus, showValue: "signed", dc: "CHA",
   uses: { count: plus(3, abilityModifier("CHA")), per: "day" },
   effects: [add(checks.attack, bonus)],
 })

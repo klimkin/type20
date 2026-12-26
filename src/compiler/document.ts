@@ -74,7 +74,7 @@ function xmlText(value: string) {
   return value;
 }
 
-export const escapeXml = (s: string) =>
+const escapeXml = (s: string) =>
   xmlText(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
     .replaceAll("\r", "&#13;").replaceAll("\n", "&#10;").replaceAll("\t", "&#9;");
 

@@ -44,7 +44,7 @@ export function poolPlan(plan: Plan) {
   return {
     ...plan, policy,instructions,prefix, choices, state, size: slots, pools: entries,
     consumables: entries.filter(p => p.consumable), ongoing: entries.filter(p => !p.consumable),
-    entity: prefix + "Ent", panel: prefix + "Form", abilityId: prefix + "Use",
+    entity: prefix + "Ent", abilityId: prefix + "Use",
   };
 }
 

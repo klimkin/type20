@@ -1,7 +1,7 @@
 import { abilities, creatureTypes } from "./references";
 import {
   above, chooseDefinition, record, definitionIs, definitionValue, forEach, forEachBootstrap, hasBootstrap,
-  idOf, nameOf, tagNames, when, type Action, type Amount, type DefinitionRef, type Label, type Minion, type Predicate,
+  idOf, nameOf, tagNames, when, type Action, type Amount, type DefinitionRef, type NativeRecord, type Label, type Minion, type Predicate,
 } from "../adjustment";
 import { drawNative, type Row } from "../dsl";
 import { debug, format, matchAll, present, recordId, tagValue, textField, type Numeric, type Target } from "../program";
@@ -100,7 +100,7 @@ function readRace(race: DefinitionRef<"race">) {
   const reach = definitionValue(race, "rReach");
   const space = definitionValue(race, "rSpace");
   return {
-    id: idOf(race), name: nameOf(race), is: (id: string) => definitionIs(race, id),
+    id: idOf(race), name: nameOf(race), is: (ref: string | NativeRecord<"race">) => definitionIs(race, ref),
     size: tagNames(race, "RaceSize"), type: tagNames(race, "HasType"),
     speed: definitionValue(race, "rSpeed"),
     reach, hasExplicitReach: above(reach, -1),

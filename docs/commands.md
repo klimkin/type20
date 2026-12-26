@@ -8,11 +8,11 @@ Bun executes imported TypeScript modules, including during `explain`.
 | Command | Result |
 | --- | --- |
 | `bun install --frozen-lockfile --ignore-scripts` | Install project dependencies using the locked versions. |
-| `bun run check` | Type-check the project and lint rules, examples and diagnostics. |
+| `bun run check` | Type-check the project and lint source, rules, examples, diagnostics, tools and tests. |
 | `bun run build` | Run `check` and compile `rules/*.ts`, excluding declaration files. |
 | `bun run build:catalogs` | Run `check` and build the four [catalog examples](catalogs.md). |
 | `bun src/cli.ts --help` | Show command syntax. `build` takes no output argument. |
-| `bun src/cli.ts <source.ts> [output]` | Compile one module directly. Run `bun run check` separately for project type checks and lint. |
+| `bun src/cli.ts <source.ts> [output]` | Compile one module directly. Run `bun run check` separately for project type checks and lint. Builders still validate options in direct builds. |
 | `bun src/cli.ts explain <source.ts>` | Report effects, conditions, dependencies and timing without writing generated files. Explicit scripts are opaque. |
 | `bun run install [--rule <source.ts>] [directory]` | Check, build and [install](install.md) one module or all default rules. |
 | `bun run probe` | Build and simulate the [reload diagnostic](probe.md) alone. |

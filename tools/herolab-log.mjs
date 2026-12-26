@@ -1,28 +1,45 @@
+// @ts-check
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 
 const output = new URL("../output/", import.meta.url);
 const log = new URL("herolab.log", output);
 const probe = new URL("Type20-Check-DSL.user", output);
 
+/** @param {string} tree @param {string} revision */
 export function parseProbe(tree, revision) {
   const pattern = /^\s*\d+ text field \(edit\)[^\r\n]*? Value: (T20:([a-f0-9]{8}):([01]{2}):([01]{2}):([01]{2}):(OFF|ON)) ID: \d+\s*$/gm;
   const matches = [...tree.matchAll(pattern)];
   if (matches.length > 1) throw new Error("Multiple Type20 checks visible");
   if (!matches.length) return null;
-  const [, token, build, first, preLevel, render, label] = matches[0];
+  const [, token, build, first, preLevel, render, label] = matches[0] ?? [];
+  if (!first || !preLevel || !render) return null;
   if (build !== revision) throw new Error(`Expected probe ${revision}, found ${build}. Reload Pathfinder.`);
+  /** @param {string} bits */
   const phase = (bits) => ({ load: Number(bits[0]), on: Number(bits[1]) });
   return { token, build, first: phase(first), preLevel: phase(preLevel), render: phase(render), label };
 }
 
+/**
+ * @typedef {{id: number | string, app: string}} WindowInfo
+ * @typedef {{
+ *   list_windows(): Promise<WindowInfo[]>,
+ *   get_window(info: WindowInfo): Promise<unknown>,
+ *   get_window_state(options: {window: unknown, include_text: true, include_screenshot: false}):
+ *     Promise<{accessibility?: {tree?: string}}>
+ * }} Sky
+ * @typedef {{source?: URL, destination?: URL}} ReaderOptions
+ */
+
+/** @param {Sky} sky @param {ReaderOptions} [options] */
 export async function createReader(sky, { source = probe, destination = log } = {}) {
   const xml = await readFile(source, "utf8");
   const revision = xml.match(/debug "T20 ([a-f0-9]{8}) pT20Check /)?.[1];
   if (!revision) throw new Error("Run bun run probe before reading Type20 Check");
   const windows = (await sky.list_windows()).filter(w => /[\\/]HeroLab(?:64)?\.exe$/i.test(w.app));
-  if (windows.length !== 1) throw new Error("Expected one open Hero Lab window");
+  if (windows.length !== 1 || !windows[0]) throw new Error("Expected one open Hero Lab window");
   const { id, app } = windows[0];
   const window = await sky.get_window({ id, app });
+  /** @type {string | undefined} */
   let previous;
   return async function sample() {
     const state = await sky.get_window_state({ window, include_text: true, include_screenshot: false });
@@ -37,6 +54,7 @@ export async function createReader(sky, { source = probe, destination = log } = 
   };
 }
 
+/** @param {Sky} sky @param {ReaderOptions} [options] */
 export async function startProbeTest(sky, options) {
   const sample = await createReader(sky, options);
   const steps = [
@@ -45,11 +63,11 @@ export async function startProbeTest(sky, options) {
     ["00", "OFF", "PASS"],
   ];
   return async function verify() {
-    if (!steps.length) throw new Error("Probe test already completed");
+    if (!steps[0]) throw new Error("Probe test already completed");
     const record = await sample();
     if (!record) return "Waiting for a new probe snapshot";
     const [bits, label, next] = steps[0];
-    for (const key of ["first", "preLevel", "render"]) {
+    for (const key of /** @type {const} */ (["first", "preLevel", "render"])) {
       const { load, on } = record[key];
       if (`${load}${on}` !== bits) throw new Error(`${key}: expected ${bits}, got ${load}${on}`);
     }
@@ -57,14 +75,4 @@ export async function startProbeTest(sky, options) {
     steps.shift();
     return next;
   };
-}
-
-// Keep each poll batch within the host's per-call limit on accessibility reads.
-export async function pollProbe(sample) {
-  let written = 0;
-  for (let i = 0; i < 5; i++) {
-    if (i) await new Promise(resolve => setTimeout(resolve, 750));
-    if (await sample()) written++;
-  }
-  return written;
 }

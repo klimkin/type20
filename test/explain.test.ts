@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, abilityScore, add, adjustment, against, atLeast, bonusOf, capAt, characterLevel, checks,
+  abilityModifier, abilityScore, add, adjustment, against, all, any, atLeast, baseAttack, bonusOf, capAt, characterLevel, checks,
   choose, components, dodgeBonus, enhancement, hero, multiply, naturalArmorBonus, pickOf, record, skills, sequenceOf, set,
   skillBonus, skillRanks, weaponBonus, when,
 } from "type20/pf1";
 import { explain } from "../src/explain";
 import gear from "../examples/gear";
+import reading from "../rules/harrowing";
 
 import study from "../examples/advanced/field-study";
 import shared from "../examples/shared-abilities";
@@ -97,6 +98,19 @@ test("situational bonuses explain the condition without claiming a mechanical ch
   ] }));
   expect(report).toContain("shows a note on Reflex for 2 vs. traps");
   expect(report).not.toContain("Additive contribution");
+});
+
+test("a pooled tracker explains its draw policy and expiry", () => {
+  const report = explain(reading);
+  expect(report).toContain("9 without replacement");
+  expect(report).toContain("Ends: allConsumed");
+  expect(report).toContain("Tracker lifecycle");
+});
+
+test("the explanation keeps nested alternatives inside their shared condition", () => {
+  const condition = all(atLeast(characterLevel, 5), any(atLeast(baseAttack, 3), atLeast(abilityModifier("CHA"), 2)));
+  const report = explain(adjustment({ ...identity, effects: [when(condition, add(checks.attack, 1))] }));
+  expect(report).toMatch(/when all\(character level atLeast 5, any\(.*atLeast 3, Charisma modifier atLeast 2\)\)/);
 });
 
 test("explain names conflicts even when compilation rejects a rule", () => {

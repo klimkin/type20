@@ -5,7 +5,7 @@ import { compile } from "type20/herolab";
 import * as core from "type20/core";
 import * as pf1 from "type20/pf1";
 import { lower } from "../src/patterns/plan";
-import { drawOnce, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
+import { draw, modifier, select, spellAdjustment, toggleAdjustment } from "../src/dsl";
 import training from "../examples/training";
 import probe from "../diagnostics/probe";
 import harrowing from "../rules/harrowing";
@@ -111,7 +111,7 @@ test("same calculation supports both lifetimes without a second modifier", () =>
 
 test("independent ten-row sample, escaping and positive additive effect", () => {
   const xml = compile(
-    spellAdjustment({ ...base, onAdd: drawOnce(Array(12).fill(0), 10).map(() => once) }),
+    spellAdjustment({ ...base, onAdd: draw(Array(12).fill(0), 10, { replacement: false }).map(() => once) }),
   );
   assert.equal(xml.match(/<bootstrap /g)?.length, 10);
   assert.match(xml, /Trial &amp; test/);
@@ -133,7 +133,7 @@ test("mixed fixed rows and symbolic guards select independent lifetimes", () => 
 test("invalid definitions fail before writing XML", () => {
   const build = (onAdd: Parameters<typeof spellAdjustment>[0]["onAdd"]) =>
     compile(spellAdjustment({ ...base, onAdd }));
-  assert.throws(() => build(drawOnce([once], 2).map((x) => x)), /count/);
+  assert.throws(() => build(draw([once], 2, { replacement: false }).map((x) => x)), /count/);
   assert.throws(() => build(Array(11).fill(once)), /budget/);
   assert.throws(
     () => build([once, { ...once, target: { ...target, label: "Another" } }]),

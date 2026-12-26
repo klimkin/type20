@@ -74,7 +74,7 @@ export function clearUnusedTag(group: string,flag: string,component: string,excl
 
 // Hero Lab has no bonus types on some totals, such as concentration. Each point a bonus adds leaves a tag
 // beside the total, so another bonus of that type adds only the points above it. Penalties work the same way.
-export const highestOnly = (owner: Target,total: Field<number>,amount: Numeric,type: string,change: 1 | -1) =>
+const highestOnly = (owner: Target,total: Field<number>,amount: Numeric,type: string,change: 1 | -1) =>
   repeatWhile(gt(amount,tagCount(owner,"Custom",type)),[
     assignTag(owner,"Custom",type),(change > 0 ? increase : decrease)(total,1),
   ]);

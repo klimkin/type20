@@ -24,7 +24,12 @@ type SelectionSpec = {
   | { target: "custom"; initialPick?: string; component: string; label: string });
 
 const caption = (id: string,label: string) => ({ id,text: "Select "+label+":",showInvalid: true });
-const ordinal = (n: number) => n+["st","nd","rd"][n-1]!;
+
+export function selectionOrdinal(index: number) {
+  const label = ["1st", "2nd", "3rd"][index - 1];
+  if (!label) throw Error("Expected a selection number from one to three");
+  return label;
+}
 
 export function selectionList(spec: SelectionSpec) {
   const count = spec.count ?? 3;
@@ -39,7 +44,7 @@ export function selectionList(spec: SelectionSpec) {
     const attributeId = ability && !spec.controlPrefix;
     return {
       id: attributeId ? "chAbility"+suffix : prefix+n,kind: "picker",bind,component,
-      caption: caption(attributeId ? "chAbi"+suffix+"Nam" : prefix+"Nam"+n,ordinal(n)+" "+label),
+      caption: caption(attributeId ? "chAbi"+suffix+"Nam" : prefix+"Nam"+n,selectionOrdinal(n)+" "+label),
       ...(i === 0 && spec.initialPick && { initial: spec.target === "ability" ? abilityId(spec.initialPick) : spec.initialPick }),
       ...(spec.filter && { filter: spec.filter }),
     };
@@ -51,7 +56,7 @@ export type SelectionList = ReturnType<typeof selectionList>;
 
 export function uniqueSelections({ fields,label,ability }: SelectionList) {
   return distinct(fields,pick => textField(ability ? "aAbbr" : "name",pick),
-    (a,b) => `${ordinal(b+1)} ${label} should be different from ${ordinal(a+1)} one`,
+    (a,b) => `${selectionOrdinal(b+1)} ${label} should be different from ${selectionOrdinal(a+1)} one`,
     { sequential: ability });
 }
 

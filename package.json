@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Type20 compiles tabletop rules written in TypeScript into Hero Lab Classic adjustments for Pathfinder 1e.",
   "scripts": {
-    "check": "bun check --no-script && bun lint rules examples diagnostics",
+    "check": "bun check --no-script && bun lint src rules examples diagnostics test verify tools install.ts compatibility.test.ts",
     "build": "bun run check && bun src/cli.ts build",
     "build:catalogs": "bun run check && bun tools/build-catalogs.ts",
     "probe": "bun src/cli.ts diagnostics/probe.ts && bun test/simulation/probe.ts",

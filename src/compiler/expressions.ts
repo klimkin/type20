@@ -139,7 +139,10 @@ export function select(test: Test,yes: Numeric,no: Numeric): Expr<number> {
 export const signed = (a: Numeric) => expr<string>(s => `signed(${read(a,s)})`);
 export const trimStart = (value: Text,n: number) => {
   if (!Number.isInteger(n) || n < 0) throw Error("Invalid prefix length");
-  return expr<string>(s => `right(${read(value,s)}, length(${read(value,s)})-${n})`);
+  return expr<string>(s => {
+    const text = read(value,s);
+    return `right(${text}, length(${text})-${n})`;
+  });
 };
 export const compareText = (a: Text,b: Text) => expr<number>(s => `compare(${read(a,s)},${read(b,s)})`);
 function compare(a: Numeric, op: string,b: Numeric): Test {

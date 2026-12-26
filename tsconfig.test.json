@@ -1,4 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["compatibility.test.ts", "test", "verify", "tools/*.ts"]
+  "compilerOptions": { "allowJs": true },
+  "include": ["compatibility.test.ts", "test", "verify", "tools/*.ts", "tools/herolab-log.mjs"]
 }

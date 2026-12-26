@@ -18,7 +18,7 @@ export * from "./powers";
 export { feat } from "./feat";
 export { occupies, grantSkillRanks, purchaseSlot, bindItemSlot, customMagicItem, type ItemAppearance } from "./items";
 export * from "./item-editor";
-export { programEffect, effectPools, effectTarget, drawNative, draw, drawOnce, spellAdjustment, toggleAdjustment } from "../dsl";
+export { programEffect, effectPools, effectTarget, drawNative, draw, spellAdjustment, toggleAdjustment } from "../dsl";
 export { alignments, byAlignment, type Alignment } from "./alignment";
 export { itemSpell } from "./record-effects";
 export { gear } from "./gear";

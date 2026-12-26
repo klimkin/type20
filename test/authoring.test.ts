@@ -123,6 +123,33 @@ test("gear and magic items allow zero and fractional costs and weights", () => {
   }
 });
 
+test("DC abilities use the same six names as ability modifiers", () => {
+  for (const score of ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const) {
+    const record = pf.racialAbility({ ...base, dc: score });
+    expect(compile(pf.catalog({ name: "Trial", records: [record] }))).toContain('group="StandardDC" tag="a' + score + '"');
+  }
+  // @ts-expect-error Retired spelling in a direct build.
+  expect(() => pf.classAbility({ ...base, dc: "charisma" })).toThrow(/ability score.*charisma/);
+});
+
+test("typed and plain race comparisons agree and reject unrelated records", () => {
+  const race = pf.chooseRace();
+  const reference = pf.record(pf.components.races, "rmCheetah");
+  const build = (condition: pf.Predicate) => compile(pf.adjustment({
+    ...base, inputs: [race.input], effects: [pf.when(condition, pf.title("Cheetah"))],
+  }));
+  const byName = build(race.is("rmCheetah"));
+  expect(byName).toContain("rmCheetah");
+  expect(build(race.is(reference))).toBe(byName);
+  // @ts-expect-error A skill ID cannot denote a race.
+  expect(() => race.is(pf.skills.fly)).toThrow("race reference");
+});
+
+test("draws require an explicit replacement policy in direct builds", () => {
+  // @ts-expect-error A string such as "false" is truthy in JavaScript.
+  expect(() => pf.draw([1, 2], 2, { replacement: "false" })).toThrow("replacement");
+});
+
 test("empty notes and zero-round stances fail during authoring", () => {
   expect(() => pf.situational(pf.choose(pf.hero.skills), "  ")).toThrow("situation");
   expect(() => pf.stance({ ...base, class: pf.classes.barbarian, category: pf.ragePower,

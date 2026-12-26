@@ -81,9 +81,10 @@ export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap)
   return { kind: "eachBootstrap", target, item, effects: apply(item), ...(component === undefined ? {} : { component }) };
 };
 export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
-export function definitionIs<K extends string>(target: DefinitionRef<K>, ref: NativeRecord<NoInfer<K>>): Predicate;
+export function definitionIs<K extends string>(target: DefinitionRef<K>, ref: string | NativeRecord<NoInfer<K>>): Predicate;
 export function definitionIs(target: ThingRef, id: string): Predicate;
 export function definitionIs(target: ThingRef, ref: string | NativeRecord): Predicate {
+  if (!ref) throw Error("Missing definition reference");
   if (typeof ref !== "string" && "recordType" in target && target.recordType !== ref.recordType)
     throw Error("Expected a " + target.recordType + " reference");
   return { kind: "definitionIs", target, id: typeof ref === "string" ? ref : ref.id };

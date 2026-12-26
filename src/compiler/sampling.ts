@@ -3,7 +3,7 @@ import { concentrate, declare, decrease, exitLoop, forEachThing, forEachPick, se
 import { character, code, left, length, mid, position, range, right } from "./collections";
 
 export type Sampling = { size: number; count: number; replacement: boolean };
-export const indexBase = 48;
+const indexBase = 48;
 const random = (limit: Numeric) => expr<number>(s => `random(${read(limit,s)})`);
 
 // Indexes 48 through 126 are printable. The backslash must stay out

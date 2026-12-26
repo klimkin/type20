@@ -1,5 +1,5 @@
 import { program as p } from "type20/core";
-import { occupies, type BodySlot } from "type20/pf1";
+import { occupies, selectionOrdinal, type BodySlot } from "type20/pf1";
 
 export type Affinities = {
   preferred: Record<string, readonly BodySlot[]>;
@@ -8,7 +8,6 @@ export type Affinities = {
 };
 export type Slot = { slot: BodySlot; noun: string; weight?: number };
 export type ItemProcedures = { warning: string; name: string; weight: string };
-export const ordinal = (index: number) => index+["st","nd","rd"][index-1]!;
 
 export function slotCheck(id: string,group: string,affinity: Affinities,slots: readonly Slot[]) {
   const available = new Set(slots.map(s => s.slot));
@@ -45,7 +44,7 @@ export function itemProcedures(ids: ItemProcedures,items: readonly Slot[],count:
     warning: p.procedure(ids.warning,{},() => [
       p.cases(masks.map(mask => {
         const affected = Array.from({ length: count },(_,i) => i+1).filter(i => mask & (1 << (i-1)));
-        const names = affected.length === count && count > 1 ? "all" : affected.map(ordinal).join(" and ");
+        const names = affected.length === count && count > 1 ? "all" : affected.map(selectionOrdinal).join(" and ");
         return [p.eq(p.state.value(),mask),[p.set(p.labelText,warning(names,affected.length > 1))]];
       })),
     ],"label"),

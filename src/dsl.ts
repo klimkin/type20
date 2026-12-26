@@ -50,7 +50,12 @@ type NativeDistribution = import("./program").NativeQuery & {
 };
 type Batch = Readonly<{ native?: NativeDistribution; mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
 
+function checkDraw(options: { replacement: boolean }) {
+  if (typeof options?.replacement !== "boolean") throw Error("Specify replacement: true or false for a draw");
+}
+
 export function drawNative(options: Omit<NativeDistribution,"predicates"> & { count: number; replacement: boolean }) {
+  checkDraw(options);
   return {
     classify(branches: readonly { when: NativeDistribution["predicates"][number]; row: Row }[],otherwise: Row): Batch {
       const { count,replacement,...query } = options;
@@ -62,14 +67,13 @@ export function drawNative(options: Omit<NativeDistribution,"predicates"> & { co
   };
 }
 
-export function draw<T>(items: readonly T[],count: number,{ replacement }: { replacement: boolean }) {
+export function draw<T>(items: readonly T[],count: number,options: { replacement: boolean }) {
+  checkDraw(options);
+  checkOptions(options, ["replacement"], "Draw");
+  const { replacement } = options;
   return {
     map: (fn: (item: T) => Row): Batch => ({ mode: "sample", replacement, pool: items.map(fn), count }),
   };
-}
-
-export function drawOnce<T>(items: readonly T[],count: number) {
-  return draw(items,count,{ replacement: false });
 }
 
 export type Source = Readonly<{

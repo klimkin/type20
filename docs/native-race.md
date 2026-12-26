@@ -15,8 +15,9 @@ const race = chooseRace({
 
 Put `race.input` in the adjustment's `inputs`. Use `race.name`, `race.speed`,
 `race.hasPounce` and `race.forEachLink` just as with a fixed `raceDefinition`.
-`race.is(id)` compares the selected ID with a string, so an optional record
-doesn't require the named race to be installed. The underlying `chooseDefinition`
+Use `race.is("rmCheetah")` or pass a race reference from
+`record(components.races, "rmCheetah")`. The string comparison works even
+when the race is absent. The underlying `chooseDefinition`
 works for other components. Its query accepts any tag within each group,
 requires every supplied group, and rejects any excluded tag.
 
@@ -32,8 +33,8 @@ requires every supplied group, and rejects any excluded tag.
 
 On Test, Classic counted 296 definitions for this query. Excluding companions
 removed Small Cheetah (`anCheetah`) while retaining Medium Cat, Cheetah
-(`rmCheetah`, 50 ft.). Cat, Firepelt Cougar was absent from Type20's catalog
-and returned Medium animal, 30 ft., pounce, grab, climb, bite, claw and rake.
+(`rmCheetah`, 50 ft.). Hero Lab listed Cat, Firepelt Cougar as a Medium animal
+with a speed of 30 ft., pounce, grab, climb, bite, claw and rake.
 
 Type20 uses Hero Lab's runtime contexts for creature data. The probe never
 opens portfolio or stock archives, and missing values stay unknown.

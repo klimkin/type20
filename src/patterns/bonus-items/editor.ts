@@ -1,9 +1,8 @@
 import { program as p } from "type20/core";
 import {
-  abilityId, type AbilityScore, purchaseEditor, purchaseSlot, selectionList, uniqueSelections,
+  abilityId, type AbilityScore, purchaseEditor, purchaseSlot, selectionList, selectionOrdinal, uniqueSelections,
   type PurchaseForm, type SelectionList,
 } from "type20/pf1";
-import { ordinal } from "./slots";
 
 type RankPolicy = { attribute: AbilityScore; every: number; count: number; amount: p.Numeric; mode?: "maximum" | "replace" };
 
@@ -30,7 +29,7 @@ function validations(list: SelectionList,required: string,ranks?: RankFields) {
     ...uniqueSelections(list),
     ...(ranks ? [
       ...ranks.list.fields.map((field,i) =>
-        p.required(field,`Choose ${ordinal(i+1)} skill to add ranks to`,ranks.disabled,ranks.locked[i]!)),
+        p.required(field,`Choose ${selectionOrdinal(i+1)} skill to add ranks to`,ranks.disabled,ranks.locked[i]!)),
       ...uniqueSelections(ranks.list),
     ] : []),
   ];

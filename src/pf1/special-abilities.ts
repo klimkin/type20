@@ -1,4 +1,5 @@
 import { referenceId, recordHeader, type Identity, lookup } from "./validation";
+import { abilityId, type AbilityScore } from "./checks";
 import type { Amount } from "../adjustment";
 import { call, set, stopIf } from "../compiler/effects";
 import { at } from "../compiler/program";
@@ -14,12 +15,9 @@ const kinds = {
   attack: "Attack", defense: "Defense", weakness: "Weakness", aura: "Aura", skill: "Skill",
   sense: "Sense", immunity: "Immune", movement: "Movement",
 };
-const saves = {
-  strength: "aSTR", dexterity: "aDEX", constitution: "aCON", intelligence: "aINT", wisdom: "aWIS", charisma: "aCHA",
-};
 const shown = { plain: "AppValue", signed: "SignAppVal" };
 type SpecialAbility<K extends string, D extends "record" | "progression" = "record"> = Identity<K> & RecordOptions<D> & {
-  dc?: keyof typeof saves; value?: Amount; showValue?: keyof typeof shown;
+  dc?: AbilityScore; value?: Amount; showValue?: keyof typeof shown;
   type?: keyof typeof types; kind?: keyof typeof kinds | readonly (keyof typeof kinds)[];
 };
 type Options = Parameters<typeof recordEffects>[1];
@@ -39,7 +37,7 @@ function specialAbility(
     tags: [
       ...(spec.type !== undefined ? [tag("AbilType", lookup(types, spec.type, "ability type", spec))] : []),
       ...[spec.kind ?? []].flat().map(kind => tag("SpecType", lookup(kinds, kind, "ability kind", spec))), ...marks, ...tags,
-      ...(dc !== undefined ? [tag("StandardDC", lookup(saves, dc, "DC ability", spec))] : []),
+      ...(dc !== undefined ? [tag("StandardDC", abilityId(dc))] : []),
       ...(showValue !== undefined ? [tag("LvNameApp", lookup(shown, showValue, "display format", spec))] : []),
     ],
   };

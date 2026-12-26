@@ -82,7 +82,7 @@ The tests compile real DSL rules and execute their emitted scripts with the [Typ
 
 The generated Harrowing sequences use a lawful good hero. Both [row](../test/simulation/rows.ts) and [pool](../test/simulation/harrowing.ts) fixtures also run all 648 fixed combinations of alignment, opposition and first card. Fixed checks cover spending the last bonus, restoring a use and [expiry when separate wards each have one charge left](../test/simulation/trackers.ts). The [save and reopen trials](adjustment-storage.md#6-harrowing-in-classic) cover real portfolio persistence. A simulated reload only exercises the scripts' loading path.
 
-The former `criticalRange` rule could turn an 18–20 range into 19–20. A check that a bonus never makes a weapon worse would miss an omitted assignment. Temporary defects triggered counterexamples for all ten properties in the initial rollout. The Keen test caught a missing assignment, a wrong target and a missing enable guard separately.
+A faulty critical range adjustment could narrow an 18–20 range to 19–20. A check that a bonus never makes a weapon worse would miss an omitted assignment. During the initial rollout, temporary defects triggered counterexamples for all ten properties tested at the time. The Keen test caught a missing assignment, a wrong target and a missing enable guard separately.
 
 ## Live calibration
 

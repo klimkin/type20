@@ -12,7 +12,7 @@ export function ownerEntity(prefix: string): Entity {
 }
 
 // A dynamic template receives the owning adjustment as its pick.
-export function ownerForm(prefix: string, name: string, width: number, height: number,
+function ownerForm(prefix: string, name: string, width: number, height: number,
   portals: Portal[], position: string): DataEntry[] {
   const [, { id: entity, form }] = ownerEntity(prefix);
   const template = prefix + "Body", layout = prefix + "View";

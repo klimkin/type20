@@ -1,7 +1,7 @@
 import { renderEditor } from "./owner-form";
 import { expiry } from "./pool-expiry";
 import type { PoolPlan } from "./pool-plan";
-import { standardTracker,type TrackerView } from "../patterns/pool-form";
+import { dim, standardTracker,type TrackerView } from "../patterns/pool-form";
 import {
   absent,eq,format,labelText,local,lt,multiply,ne,numberField,parens,present,subtract,textField,
 } from "./expressions";
@@ -12,7 +12,6 @@ import type { Control } from "../compiler/form";
 
 type Pool = PoolPlan["pools"][number];
 const label = (id: string,body: Effects): Control => ({ kind: "label",id,body });
-const dim = "{text 746c61}";
 
 function caption(plan: PoolPlan,pool: Pool) {
   const { slot,label: name,target,mod,consumable,index } = pool;

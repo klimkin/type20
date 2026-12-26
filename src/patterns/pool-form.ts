@@ -18,7 +18,7 @@ export type TrackerView = {
 };
 export type TrackerEditor = (view: TrackerView) => Omit<Editor,"prefix">;
 
-const dim = "{text 746c61}";
+export const dim = "{text 746c61}";
 
 export function standardTracker(view: TrackerView) {
   const { title,limit: n,rows: pools,choices,reroll,effects,initialized,totals,total } = view;

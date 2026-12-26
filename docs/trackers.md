@@ -34,7 +34,7 @@ consumables granted has no last use to spend.
 
 ## Draws and selectors
 
-- `drawOnce(items, count)` samples without replacement. For more than 79
+- `draw(items, count, { replacement: false })` samples without replacement. For more than 79
   candidates the compiler uses ordinal sampling. `draw(items, count,
   { replacement: true })` allows repeat outcomes.
 - [`drawRaces`](../examples/wild-watch.ts) samples installed races.
