@@ -258,7 +258,7 @@ export function special(id: string, name: string, description: string, label?: L
 export function ability(spec: Ability) { return { ...spec, kind: "ability" } as const; }
 export function activation(spec: Ability & { amount?: Counter }) { return { ...spec, kind: "activation" } as const; }
 export type Instance = Readonly<{ label: string; value: number }>;
-export function activations(spec: Reusable & { instances: readonly Instance[]; effects: (value: Amount) => readonly Action[] }) {
+export function activations(spec: Reusable & { amount?: Counter; instances: readonly Instance[]; effects: (value: Amount) => readonly Action[] }) {
   return { ...spec, kind: "activation", effects: spec.effects({ kind: "parameter" }) } as const;
 }
 export function resource(spec: Resource) { return { ...spec, kind: "resource" } as const; }

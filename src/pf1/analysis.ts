@@ -1,10 +1,10 @@
 import { BatchSchedule } from "../compiler/program";
 import { ruleLabel } from "../compiler/identity";
-import type { Action, Adjustment, Amount, Predicate, Step } from "../adjustment";
+import type { Action, Adjustment, Amount, Counter, Predicate, Step } from "../adjustment";
 import { finalValue, inputsOf, overlaps, pickAccess, writeTarget, type Access, type Inputs } from "./dependencies";
 import { timing } from "./timing";
 
-type Owner = { name: string; profile?: string; entry: string; native?: boolean };
+type Owner = { name: string; profile?: string; entry: string; localCounter?: Counter; native?: boolean };
 export type Effect = {
   action: Action;
   owner: Owner;
@@ -98,7 +98,11 @@ export function concurrent(a: Effect, b: Effect) {
     if (!test) continue;
     for (const other of b.parents) {
       const t = other.kind === "when" && equality(other.test);
-      if (t && test.left === t.left && test.right !== t.right) return false;
+      if (!t || test.left !== t.left || test.right === t.right) continue;
+      // Each activation instance owns its amount. Other controls resolve
+      // to the same parent adjustment across all its children.
+      if (a.owner === b.owner || (a.owner.localCounter !== test.left && b.owner.localCounter !== test.left))
+        return false;
     }
   }
   return true;
@@ -308,11 +312,12 @@ export function analyzeAdjustment(input: Adjustment) {
     { name: profile.name, profile: profile.id, entry: input.id }) }));
   const grants = input.grants.map(grant => {
     if (!("effects" in grant)) return grant;
-    const owner = { entry: grant.id, name: grant.kind + " " + grant.name };
+    const owner = { entry: grant.id, name: grant.kind + " " + grant.name,
+      ...(grant.kind === "activation" && grant.amount && { localCounter: grant.amount }) };
     const effects = analysis.collect(grant.effects, owner);
     // All instances use this same program. Two suffice to check interactions.
     if (grant.kind === "activation" && (grant.instances?.length ?? 0) > 1)
-      analysis.collect(grant.effects, { entry: grant.id + "#2", name: owner.name + " (another instance)" });
+      analysis.collect(grant.effects, { ...owner, entry: grant.id + "#2", name: owner.name + " (another instance)" });
     return { ...grant, effects };
   });
   return { analysis, rule: { ...input, effects, grants, ...(profiles && { profiles }) } };

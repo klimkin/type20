@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  bonusOf, abilityModifier, abilityScore, activation, add, adjustment, below, capAt, checks, choose,
+  bonusOf, abilityModifier, abilityScore, activation, activations, counter, equal, add, adjustment, below, capAt, checks, choose,
   damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, skills, sequenceOf,
   set, skillBonus, title, weaponBonus, when, where, type Action,
 } from "type20/pf1";
@@ -79,4 +79,21 @@ test("parent and activation cannot silently observe different bonuses", () => {
       grants:[activation({id:"aScout", name:"Scout", effects:[child]})],
     }))).toThrow(/Conflict[^]*activation Scout.*Stealth.*separate groups/);
   }
+});
+
+test("exclusive counter values require the same runtime owner", () => {
+  const amount = counter({ min: 1, max: 2 });
+  const first = when(equal(amount, 1), raise), second = when(equal(amount, 2), read);
+  const left = { id: "aFirst", name: "First", effects: [first] };
+  const right = { id: "aSecond", name: "Second", effects: [second] };
+  const a = activation({ ...left, amount }), b = activation({ ...right, amount });
+  for (const grants of [[a, b], [b, a]])
+    expect(() => compile(adjustment({ ...base, grants }))).toThrow(/Stealth.*separate groups/);
+  const instances = [{ label: "A", value: 1 }, { label: "B", value: 2 }];
+  const repeated = activations({ ...left, amount, instances, effects: () => [first, second] });
+  expect(() => compile(adjustment({ ...base, grants: [repeated] }))).toThrow(/another instance/);
+  expect(() => compile(adjustment({ ...base, grants: [activation({ ...left, amount, effects: [first, second] })] })))
+    .not.toThrow();
+  expect(() => compile(adjustment({ ...base, inputs: [amount], grants: [activation(left), activation(right)] })))
+    .not.toThrow();
 });
