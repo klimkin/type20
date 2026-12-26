@@ -160,3 +160,13 @@ test("symbolic names cannot collide with reserved legacy codes or ambiguous pair
   assert.equal(plan.pairKey("A","A"),"AA");
   assert.equal(plan.cases[0]!.keys.length,6);
 });
+
+test("unknown modifier options cannot disappear in helpers or hand-written rows", () => {
+  const baseModifier = { key: "A", label: "Accuracy", operation: "add", field: "Bonus", delta: 2 } as const;
+  const typo = { ...baseModifier, delat: 3 };
+  assert.throws(() => core.modifier(typo), /Unknown option: delat/);
+  for (const lifetime of ["persistent", "consumable"] as const) {
+    const effect = { ...typo, lifetime };
+    assert.throws(() => compile(spellAdjustment({ ...base, onAdd: [{ target, effect }] })), /Unknown option: delat/);
+  }
+});

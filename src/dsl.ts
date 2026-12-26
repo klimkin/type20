@@ -27,7 +27,12 @@ export function programEffect(key: string,label: string,run: (stacks: Numeric) =
   return { consumable: () => row("consumable"),persistent: () => row("persistent") };
 }
 
+export function checkModifier(base: Modifier) {
+  checkOptions(base, ["key", "label", "field", "operation", "delta"] satisfies (keyof Modifier)[], "Modifier");
+}
+
 export function modifier(base: Modifier) {
+  checkModifier(base);
   return {
     consumable: (): Modifier & { lifetime: "consumable" } => ({ ...base, lifetime: "consumable" }),
     persistent: (): Modifier & { lifetime: "persistent" } => ({ ...base, lifetime: "persistent" }),

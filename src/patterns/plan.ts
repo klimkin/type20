@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { checkOptions,requireValid,id,literal,validateIdentity } from "../compiler/identity";
+import { checkModifier } from "../dsl";
 import type { Check, Effect, Guard, Outcome, Row, RowDefinition, Selector } from "../dsl";
 
 // One state byte and a target/modifier pair per slot.
@@ -112,7 +113,11 @@ function validateGuard({ tags, input = "DRAW" }: Guard, rowCount?: number) {
 function calculation({ lifetime, ...mod }: Effect): Outcome {
   literal(mod.label);
   requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime");
-  if (mod.operation === "program") return mod;
+  if (mod.operation === "program") {
+    checkOptions(mod, ["key", "label", "operation", "run"], "Program effect");
+    return mod;
+  }
+  checkModifier(mod);
   const { field,operation,delta } = mod;
   id(field);
   requireValid(operation === "maximum" || operation === "add", "Invalid operation");
