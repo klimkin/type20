@@ -134,7 +134,13 @@ export function incompatibilities(previous: Snapshot, next: Snapshot) {
     }
     for (const [slot, expected] of Object.entries(layout)) {
       const actual = next[file]![slot];
-      if (actual && slot.endsWith("/menu roles") && retainedRoles(expected, actual)) continue;
+      if (slot.endsWith("/menu roles")) {
+        const second = slot.replace(/roles$/, "2");
+        // Keep the first binding in snapshots for a later second menu.
+        // While both versions have one slot, only its candidates matter.
+        if (!layout[second] && !next[file]![second]) continue;
+        if (actual && retainedRoles(expected, actual)) continue;
+      }
       if (actual !== expected)
         errors.push(`${file} ${slot}: expected ${expected}, found ${actual ?? "missing"}`);
     }

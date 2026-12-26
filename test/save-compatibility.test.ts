@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  ability, activation, add, adjustment, bonusOf, catalog, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck,
+  ability, activation, add, adjustment, bonusOf, catalog, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck, morale,
   savedCounters, skillBonus, spellAdjustment, where, type Action, type Choice, type Control,
 } from "type20/pf1";
 import { incompatibilities, saveLayout } from "../tools/save-compatibility";
@@ -19,6 +19,7 @@ test("an ID change or reordered selection cannot silently reuse a saved slot", (
   expect(changes(snapshot(), saveLayout(adjustment({ ...root, name: "New label" })))).toBe("");
 });
 
+const adjustmentSlots = (inputs: Choice[], effects: Action[]) => saveLayout(adjustment({ ...root, inputs, effects }));
 const featSlots = (inputs: Choice[], effects: Action[] = root.effects) =>
   saveLayout(catalog({ name: "Training", records: [feat({ ...root, id: "fSlots", inputs, effects })] }));
 
@@ -74,12 +75,21 @@ test("saved cells retain their meaning even when the storage length stays the sa
 test("adding a second identical menu preserves the first binding across independent effect reordering", () => {
   const a = choose(hero.skills), b = choose(hero.skills);
   const first = add(skillBonus(a), 1), second = add(skillBonus(b), 5);
-  const adjustmentSlots = (inputs: Choice[], effects: Action[]) => saveLayout(adjustment({ ...root, inputs, effects }));
   for (const slots of [adjustmentSlots, featSlots]) {
     const one = slots([a], [first]), both = slots([a, b], [first, second]);
     expect(changes(one, both)).toBe("");
     expect(changes(one, slots([b, a], [first]))).toContain("menu roles");
     expect(changes(both, slots([a, b], [second, first]))).toBe("");
     expect(changes(both, slots([b, a], [second, first]))).toContain("menu roles");
+  }
+});
+
+test("changing the effect of a single menu leaves its saved choice intact", () => {
+  const a = choose(hero.skills);
+  for (const slots of [adjustmentSlots, featSlots]) {
+    const plain = slots([a], [add(skillBonus(a), 2)]);
+    const typed = slots([a], [add(skillBonus(a), morale(2))]);
+    expect(changes(plain, typed)).toBe("");
+    expect(changes(typed, plain)).toBe("");
   }
 });
