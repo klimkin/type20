@@ -32,6 +32,11 @@ off or removed. With `"allConsumed"`, spending the last available use
 ends them once the active roll finishes. A pooled reading with zero
 consumables granted has no last use to spend.
 
+Pooled trackers never import a reading from personal Duration text.
+The pre-release row-to-pool conversion has been retired. Existing P1 and
+P2 data still load from their saved fields. Row trackers continue to use
+Duration for their own records.
+
 ## Draws and selectors
 
 - `draw(items, count, { replacement: false })` samples without replacement. For more than 79

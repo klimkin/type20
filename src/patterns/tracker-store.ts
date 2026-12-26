@@ -26,7 +26,7 @@ export function trackerStore(groups: number,slots: number,max: number,options?: 
   const put = (values: Field<string>,index: Numeric,amount: Numeric) =>
     replaceCell(values,slots,index,codec.encode(amount));
   return {
-    ...layout.fields,layout,codec,statuses,legacy: version === "P1" && field.id === "Notes",
+    ...layout.fields,layout,codec,statuses,
     parent: declaredText(field.id,root),
     read,put,
     readSpent: (saved: Text,index: Numeric) => codec.decode(indexed(saved,slots,1,spent.start).at(index)),

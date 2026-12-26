@@ -30,9 +30,8 @@ function choiceDisplay(plan: PoolPlan) {
 }
 
 function initialize(plan: PoolPlan) {
-  const { n,state,choices,reroll } = plan;
+  const { state,choices,reroll } = plan;
   const { input,matches,declarations,resolve,draw,result } = drawPlan(plan);
-  const old = local("old","string");
   const fresh = absent(length(state.layout.backing));
   const choose = choices.map((name,i) => when(eq(choice,i+1),[set(input,name)]));
   const selection = plan.poolView === "effects"
@@ -42,10 +41,9 @@ function initialize(plan: PoolPlan) {
     when(ne(matches,1),[when(fresh,[set(fields.adjustment,1)]),stop]),set(fields.adjustment,0),
   ] : [stopIf(ne(matches,1))];
   return [
-    ...declarations,declare(old),allowEdits,set(pending,""),
+    ...declarations,allowEdits,set(pending,""),
     ...initializeOrReset({
       fresh,
-      restore: state.legacy ? [set(old,duration),when(eq(length(old),3*n),[set(pending,old),stop])] : [],
       ...(reroll && { reset: { skipWhen: ne(request,1),validate: [state.layout.header,state.counts.verify] } }),
       initialize: [
         set(input,"DRAW"),...selection,...resolve,...validate,...draw,set(pending,result),

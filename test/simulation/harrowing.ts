@@ -187,18 +187,11 @@ export function checkEditing(path: string) {
   lasting.root.pIsOn = 0;
   assert.deepEqual(run(lasting,manual),[zero,zero]);
 
-  const legacy = fresh(saved);
-  assert.deepEqual(run(legacy,{loading:true}),[penalties,attack]);
-  assert.match(legacy.labels.row0!,/1 \/ 2  \x95$/);
-  assert.equal(legacy.actions[0]!.livename,"Harrowing - Attack +1 (1/2)");
-  legacy.root.pAdjust = 1;
-  run(legacy);
-  press(legacy,"dec0");
-  assert.deepEqual(run(legacy),[penalties,zero]);
-  press(legacy,"inc2");
-  legacy.root.pAdjust = 0;
-  assert.deepEqual(run(legacy),[[-3,...penalties.slice(1)],zero]);
-  assert.match(legacy.labels.row2!,/-2$/);
-  legacy.actions[3]!.abilActive = 1;
-  assert.equal(run(legacy)[1][1],2);
+  // Duration is user text even when it looks exactly like the retired row format.
+  const personal = fresh(saved);
+  assert.deepEqual(run(personal,{loading:true}),[zero,zero]);
+  assert.equal(personal.root.Notes,"");
+  assert.deepEqual(run(personal,{draw:cards}),[penalties,zero]);
+  assert.equal(personal.root.pDuration,saved);
+  assert.equal(personal.root.livename,"Harrowing (4/4)");
 }
