@@ -28,6 +28,7 @@ export type Character = Pick<Options, "races" | "creatureTypes"> & {
 };
 export type Entry = {
   id: string;
+  instance?: string;
   fields?: Fields;
   tags?: string[];
   parent?: string;
@@ -177,8 +178,9 @@ export function pathfinder(...documents: string[]) {
     const pick = (id: string) => required(picks.get(id), "pick " + id);
     for (const entry of entries) {
       const { id } = entry;
+      const key = entry.instance ?? id;
       const thing = required(records.get(id), "record " + id);
-      if (Object.hasOwn(instances, id)) throw Error("Duplicate simulation entry: " + id);
+      if (Object.hasOwn(instances, key)) throw Error("Duplicate simulation entry: " + key);
       const name = thing.attr("name");
       const fields: Fields = { id: thing.attributes.replaces ?? id, name, thingname: name };
       const component = thing.attr("compset");
@@ -192,7 +194,7 @@ export function pathfinder(...documents: string[]) {
         fields[field.attr("field")] = /^-?\d+$/.test(value) ? Number(value) : value;
       }
       Object.assign(fields, entry.fields);
-      instances[id] = fields;
+      instances[key] = fields;
       // Classic resolves both IDs to one pick. Schedule its scripts only once.
       for (const alias of new Set([id, String(fields.id)])) {
         if (thing.attr("compset") === "Feat") h.feats.add(alias);
@@ -215,10 +217,10 @@ export function pathfinder(...documents: string[]) {
       };
       if (!adjustment && first) bind("usrChosen1", first);
       if (second) bind(adjustment ? "pChosen2" : "usrChosen2", second);
-      selections[id] = { menus, menuTags, ...(chosen && { chosen }) };
+      selections[key] = { menus, menuTags, ...(chosen && { chosen }) };
       if (!programs.has(id)) programs.set(id, schedule([thing], names));
       for (const job of programs.get(id)!) events.push({ ...job, run: () => job.evaluate(fields, {
-        ...options, tags, ...selections[id],
+        ...options, tags, ...selections[key],
         ...(entry.parent && { parent: required(instances[entry.parent], entry.parent),
           parentMenus: required(selections[entry.parent], entry.parent) }),
       }) });

@@ -278,3 +278,25 @@ The same item's toggle raised positive channel energy from 1d6 to 3d6
 and Will from +2 to +9. Switching it off restored both values while
 Rapid Shot remained available. A toggle controls `effects`. Equipment
 grants follow the item's worn state.
+
+### Shared abilities and controls
+
+On December 27, 2026, Hero Lab Classic 8.9h and Pathfinder 14.19 loaded
+a fresh, unsaved, level-less PC. Adding Scout raised Perception by +1.
+Awareness appeared under Specials. Focus appeared unchecked in Activated
+Abilities. Focus uses appeared in Tracked Resources & Abilities at 0/3.
+Spending one use changed it to 1/3. Night's Rest with Reset tracked abilities
+restored 0/3. Training Drill was already active and initiative showed +3;
+checking Focus raised it to +5.
+
+Three temporary feats were added while overspending the available feat
+slots. The feat with a toggle and the feat with daily uses appeared in
+Specials. Only the toggle feat appeared in Activated Abilities. The daily
+feat had a 0/3 tracker. The plain feat appeared only in Feats. The AAA Count
+adjustment showed left and right arrows around 0. A fixed +2 Reflex
+adjustment showed no arrows.
+
+The [shared ability tests](../test/shared-abilities.test.ts) replay the sheet
+changes and check the native tags for these listings, daily reset behavior
+and increment controls. Actual resource spending and Night's Rest remain
+live observations, since the simulator does not model those native controls.
