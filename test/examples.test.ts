@@ -72,8 +72,8 @@ for (const directory of ["rules", "diagnostics", "examples"]) {
   test(directory + " import only their allowed public APIs and local helpers", () => checkImports(directory));
 }
 
-test("rules and diagnostics cannot reach compiler internals through imports or re-exports", () => {
-  for (const root of ["rules", "diagnostics"]) {
+for (const root of ["rules", "diagnostics"]) {
+  test(root + " cannot reach compiler internals through imports or re-exports", () => {
     const file = root + "/nested/trial.ts";
     for (const code of [
       'import type { Program } from "../../src/compiler/program"',
@@ -82,7 +82,10 @@ test("rules and diagnostics cannot reach compiler internals through imports or r
       'require(("type20/src/compiler" satisfies string)!)',
     ]) expect(() => checkImports(file, code), code).toThrow("trial.ts imports");
     checkImports(file, 'import "type20/pf1"; export * from "../shared"');
-  }
+  });
+}
+
+test("rules cannot depend on diagnostics or low-level entry points", () => {
   for (const specifier of ["type20/core", "type20/herolab", "../diagnostics/probe"])
     expect(() => checkImports("rules/trial.ts", `import "${specifier}"`)).toThrow("trial.ts imports");
   checkImports("diagnostics/trial.ts", 'import "type20/herolab"; import "type20/core"; import "../rules/beast-shape"');
