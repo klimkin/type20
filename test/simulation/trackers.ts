@@ -1,8 +1,9 @@
+import type { Input } from "type20/herolab";
 import assert from "node:assert/strict";
 import { zero } from "./reading";
 import { pools } from "./pools";
 
-export function checkTraining(drillPath: string, repeatPath: string) {
+export function checkTraining(drillPath: string | Input, repeatPath: string | Input) {
   const drill = pools(drillPath), f = drill.fresh();
   const morale = [0,0,0,0,0,3];
   assert.deepEqual(drill.run(f),[zero,morale]);
@@ -31,7 +32,7 @@ export function checkTraining(drillPath: string, repeatPath: string) {
   assert.deepEqual(repeat.run(choices,{loading:true}),[zero,zero]);
 }
 
-export function checkWards(wardsPath: string, expirePath: string) {
+export function checkWards(wardsPath: string | Input, expirePath: string | Input) {
   const {fresh,run} = pools(wardsPath,{prepaid:true});
   const f = fresh(), both = [0,2,2,0,0,0];
   assert.deepEqual(run(f),[zero,zero]);
@@ -72,7 +73,7 @@ export function checkWards(wardsPath: string, expirePath: string) {
   assert(state.actions.every(a => !a.shown));
 }
 
-export function checkReserve(path: string) {
+export function checkReserve(path: string | Input) {
   const {fresh,run} = pools(path,{version:"W1",radix:36});
   const f = fresh(), action = f.actions[0]!;
   assert.deepEqual(run(f),[zero,zero]);
@@ -88,7 +89,7 @@ export function checkReserve(path: string) {
   assert(!action.shown);
 }
 
-export function checkNativeDraw(path: string) {
+export function checkNativeDraw(path: string | Input) {
   const { fresh, run, press } = pools(path);
   const hero = fresh();
   const catalog = Array.from({length:101},(_,i) => ({

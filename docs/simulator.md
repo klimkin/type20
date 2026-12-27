@@ -122,7 +122,9 @@ controls. These checks do not model Hero Lab's entire editor.
 
 ## Tracker checks
 
-The [tracker scenarios](../verify/tracker-behavior.test.ts) cover a saved
+The [tracker scenarios](../verify/tracker-scenarios.test.ts) exercise readings,
+spending, editing and native draws without the CLI.
+The [tracker behavior tests](../verify/tracker-behavior.test.ts) cover a saved
 reading, large decks, repeated awards and damaged data. When changing
 the draw algorithm, use the same random choices with both builds.
 Compare the visible effects, captions and saved uses on the initial draw,

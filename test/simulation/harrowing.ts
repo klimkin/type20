@@ -1,10 +1,11 @@
+import type { Input } from "type20/herolab";
 import assert from "node:assert/strict";
 import { cards, firstNine, penalties, readings, saved, zero } from "./reading";
 import { pools } from "./pools";
 
 const attack = [1,0,0,0,0,0], penalty = [-1,0,0,0,0,0];
 
-export function checkHarrowing(path: string) {
+export function checkHarrowing(path: string | Input) {
   const { fresh,run,cells,press } = pools(path);
   assert.equal(cells.length,18);
   assert.equal(fresh().actions.length,12);
@@ -38,7 +39,7 @@ export function checkHarrowing(path: string) {
   assert.equal(String(neutral.root.Notes).slice(2,5),"711");
 }
 
-export function checkSpending(path: string) {
+export function checkSpending(path: string | Input) {
   const { fresh,run,press } = pools(path);
   const f = fresh(), {root,actions,labels} = f;
   assert.deepEqual(run(f,{draw:cards}),[penalties,zero]);
@@ -147,7 +148,7 @@ export function checkSpending(path: string) {
   assert.equal(root.pDuration,"8 days");
 }
 
-export function checkEditing(path: string) {
+export function checkEditing(path: string | Input) {
   const { fresh,run,press } = pools(path);
   const notes = fresh();
   notes.root.Notes = "Session notes";
