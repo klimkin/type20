@@ -40,7 +40,7 @@ const schools = {
 
 // Preserve the native equipment macros for constant bonuses on installed skills.
 function equippedSkill(action: Action) {
-  if (action.kind !== "bonus" || typeof action.amount !== "number" ||
+  if (action?.kind !== "bonus" || typeof action.amount !== "number" ||
       action.target.kind !== "fixed" || action.target.type !== "skill") return;
   const type = action.field === "BonComp" ? "competence" : action.field === "BonEnhance" ? "enhancement" : undefined;
   if (type) return bonus(type, find(action.target.id), action.amount);

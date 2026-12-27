@@ -17,10 +17,30 @@ export function latest(a: Read, b: Read): Read {
   return !a || (b && later(b.step, a.step)) ? b : a;
 }
 
-export function reads(value: Amount | Label | Predicate, onRead?: (access: Access) => Read): Read {
-  const read = (part: Amount | Label | Predicate) => reads(part, onRead);
-  if (typeof value !== "object") return;
-  switch (value.kind) {
+type Observe = (access: Access) => Read;
+
+// Direct builds skip TypeScript. Validate each expression in its expected
+// role as we walk its dependencies, before scheduling or lowering it.
+function invalid(expected: string, input: unknown): never {
+  const actual = input == null ? String(input) : typeof input === "object" && "kind" in input
+    ? String(input.kind) : typeof input;
+  throw Error("Expected " + expected + ", received " + actual);
+}
+
+function tagReads(value: Extract<Amount | Label, { group: string }>, onRead?: Observe) {
+  const { target, group } = value;
+  if (target.kind === "definition" || target.kind === "definitionChoice" || target.kind === "bootstrap") return;
+  return onRead?.(tagAccess(target, group));
+}
+
+export function amountReads(value: Amount, onRead?: Observe): Read {
+  const read = (part: Amount) => amountReads(part, onRead);
+  if (typeof value === "number") {
+    if (!Number.isSafeInteger(value)) throw Error("Expected an integer amount");
+    return;
+  }
+  switch (value?.kind) {
+    case "counter": case "parameter": case "savedCount": case "definitionValue": return;
     case "macro": {
       switch (value.name) {
         case "levelcount": case "totallevelcount": case "BAB":
@@ -45,19 +65,38 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
       if (value.step === "presentation" || value.step === "actorSummary")
         return { step: value.step, source: value.field };
       return onRead?.(fieldAccess(value));
-    case "matches":
-      return onRead?.(tagAccess(value.target, value.filter.group, value.filter.tag));
-    case "tagMax": case "tagIds": case "tagNames":
-      if (value.target.kind === "definition" || value.target.kind === "definitionChoice" ||
-          value.target.kind === "bootstrap") return;
-      return onRead?.(tagAccess(value.target, value.group));
+    case "tagMax": return tagReads(value, onRead);
     case "indexed": return latest(read(value.stat), read(value.index));
-    case "plus": case "minus": case "times": case "minimum": case "maximum": case "compare":
+    case "plus": case "minus": case "times": case "minimum": case "maximum":
       return latest(read(value.left), read(value.right));
-    case "quotient": case "signed": case "numberText": return read(value.value);
-    case "attackSeries": return latest(read(value.first), read(value.count));
-    case "join": return value.parts.map(read).reduce(latest, undefined);
-    case "any": case "all": return value.terms.map(read).reduce(latest, undefined);
+    case "quotient": return read(value.value);
+    default: return invalid("a number or numeric expression", value satisfies never);
+  }
+}
+
+function labelReads(value: Label, onRead: Observe): Read {
+  if (typeof value === "string") return;
+  switch (value?.kind) {
+    case "text": case "name": case "id": case "definitionCount": return;
+    case "tagIds": case "tagNames": return tagReads(value, onRead);
+    case "signed": case "numberText": return amountReads(value.value, onRead);
+    case "attackSeries": return latest(amountReads(value.first, onRead), amountReads(value.count, onRead));
+    case "join":
+      if (!Array.isArray(value.parts)) throw Error("Expected an array of labels in join");
+      return value.parts.map(part => labelReads(part, onRead)).reduce(latest, undefined);
+    default: return invalid("text or a label expression", value satisfies never);
+  }
+}
+
+export function conditionReads(test: Predicate, onRead?: Observe): Read {
+  switch (test?.kind) {
+    case "hasBootstrap": case "definitionIs": case "exists": return;
+    case "matches": return onRead?.(tagAccess(test.target, test.filter.group, test.filter.tag));
+    case "compare": return latest(amountReads(test.left, onRead), amountReads(test.right, onRead));
+    case "any": case "all":
+      if (!Array.isArray(test.terms)) throw Error("Expected an array of conditions in " + test.kind);
+      return test.terms.map(term => conditionReads(term, onRead)).reduce(latest, undefined);
+    default: return invalid("a condition", test satisfies never);
   }
 }
 
@@ -167,18 +206,29 @@ export function writeTarget(action: Action): Access | undefined {
 export type Inputs = { ready: Read; fields: readonly Access[] };
 
 export function inputsOf(action: Action, guard: Inputs = { ready: undefined, fields: [] }): Inputs {
-  const value = "amount" in action ? action.amount : "label" in action ? action.label :
-    action.kind === "when" ? action.test : undefined;
   const fields = [...guard.fields];
   const observe = (access: Access) => {
     fields.push(access);
     return undefined;
   };
   let ready = guard.ready;
-  if (value !== undefined) ready = latest(ready, reads(value, observe));
-  if (action.kind === "each") {
-    for (const filter of action.item.from.filters ?? [])
-      observe(tagAccess(action.item, filter.group, filter.tag));
+  switch (action.kind) {
+    case "add": case "set": case "multiply": case "capAt": case "floorAt":
+    case "bonus": case "abilityValue": case "heroValue":
+      ready = latest(ready, amountReads(action.amount, observe));
+      break;
+    case "title": case "appendDescription": case "annotate": case "damageNote": case "situational":
+      ready = latest(ready, labelReads(action.label, observe));
+      break;
+    case "when":
+      ready = latest(ready, conditionReads(action.test, observe));
+      break;
+    case "each":
+      for (const filter of action.item.from.filters ?? [])
+        observe(tagAccess(action.item, filter.group, filter.tag));
+      break;
+    case "call": case "ordered": case "eachBootstrap": case "proficiency": case "mark": case "unmark": break;
+    default: invalid("a rule effect", action satisfies never);
   }
   return { ready, fields };
 }

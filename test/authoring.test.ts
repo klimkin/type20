@@ -11,6 +11,31 @@ const creature = { ...base, size: "medium", type: pf.creatureTypes.animal, align
 const monster = { ...creature, role: "combat", pickName: "Fox", environment: "Wood", organization: "Pair",
   treasure: "None", hitDice: 1, hp: 5, challenge: 1, modifiers: {} } as const;
 
+test("direct builds diagnose wrong expressions inside rules, including nested terms", () => {
+  const errors: [pf.Action, string][] = [
+    // @ts-expect-error A string cannot supply a numeric amount.
+    [pf.add(pf.checks.will, "2"), "a number or numeric expression, received string"],
+    // @ts-expect-error Titles need explicit formatting.
+    [pf.title(5), "text or a label expression, received number"],
+    // @ts-expect-error A missing condition is not an unconditional effect.
+    [pf.when(undefined, ...effects), "a condition, received undefined"],
+    [pf.when(pf.all(pf.above(2, 1), pf.any(false as never)), ...effects), "a condition, received boolean"],
+    [pf.add(pf.checks.reflex, pf.morale(pf.plus(1, null as never))), "a number or numeric expression, received null"],
+    [pf.title(pf.join("Value ", pf.signed(pf.hasFeat("fFirst") as never))), "a number or numeric expression, received compare"],
+    [pf.sequenceOf(pf.title(pf.join("Value ", pf.characterLevel as never))), "text or a label expression, received macro"],
+  ];
+  for (const [effect, reason] of errors) {
+    const input = { ...base, effects: [effect] };
+    for (const build of [
+      () => pf.feat(input), () => compile(pf.adjustment(input)), () => pf.racialAbility(input),
+      () => pf.wondrousItem({ ...input, slot: "neck" }),
+      () => pf.weaponProperty({ ...base, price: { gold: 1 }, effects: () => [effect] }),
+    ]) expect(build).toThrow("Trial (xTrial) — Expected " + reason);
+  }
+  const gate = pf.prerequisite("Gate", pf.all(pf.above(1, "0" as never)));
+  expect(() => pf.feat({ ...base, requirements: [gate] })).toThrow(/Trial .*Expected a number/);
+});
+
 test("direct builds check options before using inputs or compiling effects", () => {
   const malformed = { ...base, effects: {} as never };
   for (const build of [

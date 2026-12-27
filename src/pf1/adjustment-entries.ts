@@ -1,7 +1,7 @@
 import { proficiencyWeapons } from "./combat-terms";
 import { checkCounter } from "../compiler/counter";
 import { signedField } from "./modifiers";
-import { inputsOf, reads, schedule, TimingError } from "./dependencies";
+import { inputsOf, conditionReads, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
 import { base, OrderingError, resolve, type Slot } from "./resolution";
 import { definitionCriteria } from "./definition-filter";
@@ -578,7 +578,7 @@ function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[]) {
 export function checkPrerequisite(spec: Prerequisite): Program {
   checkShape(spec, { message: "string", test: "value" }, "Prerequisite");
   const { message, test } = spec;
-  reads(test);
+  conditionReads(test);
   return prerequisite(message,new Context([],"").condition(test));
 }
 

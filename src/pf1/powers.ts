@@ -1,5 +1,5 @@
 import { checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
-import { reads, schedule } from "./dependencies";
+import { amountReads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
 import { tag, type CatalogRecord, type NamedRef } from "../compiler/records";
@@ -66,7 +66,7 @@ export function stance(spec: Identity<"classAbility"> & {
   checkShape(spec.category, { id: "string", name: "string", requiresState: "string", exclusiveGroup: "string" }, label + " category");
   if (typeof spec.toggle !== "string" || !spec.toggle.trim()) throw Error(label + " — Expected a toggle label");
   if (typeof spec.duration === "number") quantity(spec.duration, "stance duration", spec, 1);
-  schedule("abilityValue", reads(spec.duration), label);
+  schedule("abilityValue", withRuleContext(label, () => amountReads(spec.duration)), label);
   const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.category.requiresState + " and activation");
   const context = new Context([], spec.id);

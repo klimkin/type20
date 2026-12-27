@@ -288,9 +288,12 @@ export class Analysis {
 
   collect(actions: readonly Action[], owner: Owner = { entry: this.id, name: this.name },
     parents: Action[] = [], guard: Inputs = { ready: undefined, fields: [] }): Action[] {
-    return actions.map(original => {
+    if (!Array.isArray(actions)) throw Error("Expected an array of effects");
+    return actions.map((original: Action) => {
+      if (!original || typeof original !== "object" || !original.kind) throw Error("Expected a rule effect");
       const inputs = inputsOf(original, guard);
       if ("effects" in original) {
+        if (!Array.isArray(original.effects)) throw Error("Expected an array of effects in " + original.kind);
         if (!original.effects.length) throw Error("Empty effect block");
         const block = { ...original, effects: [] as Action[] };
         block.effects = this.collect(original.effects, owner, [...parents, block], inputs);
