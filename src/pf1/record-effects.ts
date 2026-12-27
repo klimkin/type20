@@ -1,7 +1,7 @@
 import { grantStages } from "./timing";
 import { grantLink, type GrantTarget } from "./grants";
-import { lookup, requireKind } from "./validation";
-import { integerInRange, checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
+import { lookup } from "./validation";
+import { integerInRange, checkShape, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Selection, type Target } from "./expressions";
@@ -32,7 +32,8 @@ type Options = {
 const periods = { day: "Day", roundsPerDay: "DayRound" };
 type ItemSpell = { kind: "itemSpell"; spell: NativeRecord<"spell">; info: NativeRecord<"spell"> };
 function spellReference(ref: NativeRecord<"spell">) {
-  if (requireKind(ref, "spell").kind !== "definition") throw Error("Expected a spell reference");
+  if (ref?.kind !== "definition" || ref.recordType !== "spell" || !ref.id)
+    throw Error("Expected a spell reference, received " + describeInput(ref?.recordType ?? ref));
   return ref;
 }
 export function itemSpell(spell: NativeRecord<"spell">, ...info: [] | [NativeRecord<"spell">]): ItemSpell {
@@ -66,8 +67,8 @@ function compileRecord(spec: EffectSpec, options: Options) {
   const { id, uses, value, toggle, grants = [] } = spec;
   if (toggle !== undefined) {
     if (toggle !== true && typeof toggle !== "string")
-      throw Error("Expected toggle to be true or a checkbox label. Omit toggle for passive effects.");
-    if (typeof toggle === "string" && !toggle.trim()) throw Error("Empty toggle label");
+      throw Error("Expected toggle to be true or a checkbox label. Omit toggle for passive effects. Received " + describeInput(toggle));
+    if (typeof toggle === "string" && !toggle.trim()) throw Error("Empty toggle label, received " + describeInput(toggle));
     if (!spec.effects?.length) throw Error("Toggle without effects");
   }
   if (uses !== undefined) checkShape(uses, { count: "value", per: "string" }, "Daily uses");

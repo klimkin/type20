@@ -1,10 +1,11 @@
+import { describeInput } from "../compiler/identity";
 import type { Check, Modifier, Outcome } from "../dsl";
 import { child, multiply, numberField, type Numeric, type Target } from "./expressions";
 import { decrease, increase } from "../compiler/effects";
 import { modify } from "./macros";
 
 export function checkMagnitude(amount: number) {
-  if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier");
+  if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier amount, received " + describeInput(amount));
 }
 
 // These two modifier types have separate nonstacking penalty fields.

@@ -1,5 +1,5 @@
 import { checkMagnitude, signedFields } from "./modifiers";
-import { integerInRange, checkShape } from "../compiler/identity";
+import { integerInRange, checkShape, describeInput } from "../compiler/identity";
 import { signedInteger } from "./validation";
 import type { Addition, Against } from "../adjustment";
 import { grantStages } from "./timing";
@@ -18,8 +18,8 @@ type Progression = Readonly<{ base: number; everyLevels: number }>;
 export function scaling(spec: Progression) {
   checkShape(spec, { base: "value", everyLevels: "value" }, "Level scaling");
   const { base, everyLevels } = spec;
-  if (!Number.isSafeInteger(base)) throw Error("Invalid base bonus");
-  if (!integerInRange(everyLevels, 1)) throw Error("Invalid level interval");
+  if (!Number.isSafeInteger(base)) throw Error("Invalid base bonus, received " + describeInput(base));
+  if (!integerInRange(everyLevels, 1)) throw Error("Invalid level interval for everyLevels, received " + describeInput(everyLevels));
   return { kind: "classScaling", base, everyLevels } as const;
 }
 export type StanceBonus = Addition | Against;
@@ -93,6 +93,7 @@ function checkTargets(targets: readonly ConferredTarget[]) {
   const picks = new Set<string>(), scores = new Set<AbilityScore>();
   let concentration = false, resistance = false, allAbilities = false;
   for (const target of targets) {
+    if (!target || typeof target !== "object") throw Error("Expected a conferred check target, received " + describeInput(target));
     if ("picks" in target) {
       if (target.apply || !target.picks.length) throw Error("Expected a check with fixed picks");
       for (const id of target.picks) picks.add(id);
@@ -103,14 +104,17 @@ function checkTargets(targets: readonly ConferredTarget[]) {
       case "overcomeSpellResistance": resistance = true; break;
       case "abilities": allAbilities = true; break;
       case "ability": scores.add(target.score); break;
-      default: throw Error("Unknown conferred check target");
+      default: throw Error("Unknown conferred check target, received " + describeInput(target));
     }
   }
   if (picks.has("svAll")) for (const id of ["svFort","svRef","svWill"]) picks.delete(id);
   return { picks, scores, allAbilities, concentration, resistance };
 }
 
-export function checkModifiers({ amount, type }: CheckBonus, targets: readonly ConferredTarget[]) {
+export function checkModifiers(bonus: CheckBonus, targets: readonly ConferredTarget[]) {
+  checkShape<CheckBonus & { consumable?: () => unknown; persistent?: () => unknown }>(bonus,
+    { amount: "value", type: "string", consumable: "function?", persistent: "function?" }, "Conferred bonus");
+  const { amount, type } = bonus;
   if (type !== "luck" && type !== "morale")
     throw Error(`Conferred checks support luck and morale, received ${String(type)}`);
   const { label: stacking } = signedFields[type];
@@ -152,7 +156,7 @@ export const replaceBaseAttack = (level: Numeric) =>
 export function casterWeapon(id: string,weapon: string,maneuvers: readonly string[],prefix: string,
   calculate: (level: Numeric) => Numeric = replaceBaseAttack,maxProjectiles?: number) {
   if (maxProjectiles !== undefined && !integerInRange(maxProjectiles, 1))
-    throw Error("Invalid projectile limit");
+    throw Error("Invalid projectile limit for maxProjectiles, received " + describeInput(maxProjectiles));
   const attribute = selection("pChosen"), source = selection("pChosen2");
   const useWeapon = concentrate(child(weapon));
   const level = local("cl"), modifier = local("modifier");
