@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, against, all, any, atLeast, baseAttack, bonusOf, capAt, characterLevel, checks,
-  annotate, extraDamage, matches, choose, components, dodgeBonus, enhancement, hero, multiply, naturalArmorBonus, pickOf, record, skills, sequenceOf, set,
+  feat, feats, hasFeat, hasRecord, annotate, extraDamage, matches, choose, components, dodgeBonus, enhancement, hero, multiply, naturalArmorBonus, pickOf, record, skills, sequenceOf, set,
   skillBonus, skillRanks, weaponBonus, when,
 } from "type20/pf1";
 import { explain } from "../src/explain";
@@ -14,6 +14,20 @@ import shared from "../examples/shared-abilities";
 import { parseXml } from "../tools/xml";
 
 const identity = { id: "pT20X", name: "Night Hunter" };
+
+test("conditions use the same game names for installed and authored records", () => {
+  const own = feat({ id: "fFocus", name: "Quiet Focus" });
+  for (const [target, name] of [[feats.powerAttack, "Power Attack"], [own, "Quiet Focus"]] as const) {
+    for (const guard of [hasRecord(target), hasFeat(target)]) {
+      const report = explain(adjustment({ ...identity, effects: [when(guard, add(checks.will, 2))] }));
+      expect(report).toContain("when the hero has " + name);
+      expect(report).not.toMatch(/exists|fPowerAtt|fFocus|hasfeat|svWill/);
+    }
+  }
+  const condition = hasRecord(record(components.feats, "fUnknown"));
+  expect(explain(adjustment({ ...identity, effects: [when(condition, add(checks.will, 1))] })))
+    .toContain("when the hero has fUnknown");
+});
 
 test("weapon notes explain the change, the chosen weapon and its damage type", () => {
   const weapon = choose(hero.weapons);
@@ -91,7 +105,7 @@ test("reports use the stages chosen for real effects and include their reasons",
   expect(report).toBe(explain(rule));
   const evaluation = parseXml(compile(rule)).one("thing").one("eval");
   expect(report).toContain(evaluation.attr("phase") + "/" + evaluation.attr("priority"));
-  expect(report).toMatch(/when character level atLeast 3.*sequence step 1\/2.*Charisma modifier/);
+  expect(report).toMatch(/when character level is at least 3.*sequence step 1\/2.*Charisma modifier/);
   expect(report).toMatch(/sequence step 2\/2.*capAt/);
 });
 
@@ -121,7 +135,7 @@ test("a pooled tracker explains its draw policy and expiry", () => {
 test("the explanation keeps nested alternatives inside their shared condition", () => {
   const condition = all(atLeast(characterLevel, 5), any(atLeast(baseAttack, 3), atLeast(abilityModifier("CHA"), 2)));
   const report = explain(adjustment({ ...identity, effects: [when(condition, add(checks.attack, 1))] }));
-  expect(report).toMatch(/when all\(character level atLeast 5, any\(.*atLeast 3, Charisma modifier atLeast 2\)\)/);
+  expect(report).toMatch(/when all\(character level is at least 5, any\(.*is at least 3, Charisma modifier is at least 2\)\)/);
 });
 
 test("explain names conflicts even when compilation rejects a rule", () => {

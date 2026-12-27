@@ -1,11 +1,11 @@
-import { recordId, type CatalogRecord, type RecordRef } from "../compiler/records";
+import { recordId, recordName, type CatalogRecord, type RecordRef } from "../compiler/records";
 import { type Reference, requireKind } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
 import { above, type Amount, type NativeRecord, type Predicate } from "../adjustment";
 
 // Hero Lab macros own these checks. Type20 only names them.
 const read = (name: string, ref?: RecordRef | CatalogRecord,
-  displayName = !ref || typeof ref === "string" ? undefined : "identity" in ref ? ref.identity.name : ref.kind === "reference" ? ref.name : ref.displayName): Amount =>
+  displayName = ref && recordName(ref)): Amount =>
   ({ kind: "macro", name, ...(ref !== undefined && { id: recordId(ref) }),
     ...(displayName && { displayName }) });
 const has = <K extends string>(name: string, ...kinds: K[]) => (ref: Reference<K>): Predicate =>

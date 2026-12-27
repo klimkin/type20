@@ -27,7 +27,7 @@ export function raceActor(id: string, fixedRace?: string) {
 }
 
 function readActor(minion: Minion) {
-  const has = (id: string): Predicate => ({ kind: "exists", minion, id });
+  const has = (ref: NativeRecord): Predicate => ({ kind: "exists", minion, id: ref.id, displayName: ref.displayName ?? ref.id });
   return {
     minion, inputs: typeof minion.race === "object" ? [minion.race.input] : [],
     races: { ...components.races, minion },
@@ -42,8 +42,8 @@ function readActor(minion: Minion) {
         return [when(above(speed, 0), ...apply(mode, speed))];
       }));
     },
-    hasPounce: has(abilities.pounce.id), hasGrab: has(abilities.grab.id), hasScent: has(abilities.scent.id),
-    hasLowLightVision: has(abilities.lowLight.id),
+    hasPounce: has(abilities.pounce), hasGrab: has(abilities.grab), hasScent: has(abilities.scent),
+    hasLowLightVision: has(abilities.lowLight),
   } as const;
 }
 

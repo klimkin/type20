@@ -13,6 +13,12 @@ export function recordId(ref: Link | CatalogRecord) {
   return typeof ref === "string" ? ref : "identity" in ref ? ref.identity.id : ref.id;
 }
 
+export function recordName(ref: RecordRef | CatalogRecord) {
+  if (typeof ref === "string") return undefined;
+  if ("identity" in ref) return ref.identity.name;
+  return ref.kind === "reference" ? ref.name : ref.displayName;
+}
+
 export type Publication = { source: string; name?: string; parent?: string };
 export type RecordIdentity<Replacement extends RecordRef = RecordRef> = {
   id: string; name: string; description?: string; summary?: string; replaces?: Replacement;

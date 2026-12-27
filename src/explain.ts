@@ -16,11 +16,23 @@ function property({ group, tag }: Filter) {
 
 function condition(p: Predicate): string {
   switch (p.kind) {
-    case "compare": return [describeAmount(p.left), p.op, describeAmount(p.right)].join(" ");
+    case "compare": {
+      const { left, op, right } = p;
+      if (op === "above" && right === 0 && typeof left === "object" && left.kind === "macro" && left.id) {
+        const name = left.displayName ?? left.id;
+        if (left.name === "hasfeat" || left.name === "hasability") return "the hero has " + name;
+        if (left.name === "hasrace") return "the hero's race is " + name;
+        if (left.name === "hastype") return "the hero's creature type is " + name;
+      }
+      const comparison = { equal: "equals", above: "is above", below: "is below", atLeast: "is at least" };
+      return [describeAmount(left), comparison[op], describeAmount(right)].join(" ");
+    }
     case "matches": return pickName(p.target) + (p.filter.exclude ? " lacks " : " has ") + property(p.filter) +
       (p.filter.group === "wType" ? " damage" : "");
     case "all": case "any": return p.kind + "(" + p.terms.map(condition).join(", ") + ")";
-    default: return p.kind + " " + p.id;
+    case "exists": return (p.minion ? "the companion has " : "the hero has ") + (p.displayName ?? p.id);
+    case "hasBootstrap": return "the definition grants " + (p.displayName ?? p.id);
+    case "definitionIs": return "the definition is " + (p.displayName ?? p.id);
   }
 }
 
@@ -43,7 +55,7 @@ function explainAnalysis(report: Analysis) {
     const { action, parents, inputs, scheduled, reason } = effect;
     const path = parents.map((block,i) => context(block,parents[i+1] ?? action));
     lines.push("  " + [...path, describeEffect(effect)].join(" → "));
-    if (effect.target) lines.push("    Target " + [effect.target.id, effect.target.group, effect.target.tag].filter(Boolean).join(" "));
+    if (effect.target) lines.push("    Target " + describeAccess(effect.target));
     const fields = new Set(inputs.fields.map(describeAccess));
     if (inputs.ready) fields.add(inputs.ready.source + " available at " + timing[inputs.ready.step].join("/"));
     if (fields.size) lines.push("    Reads " + [...fields].join(", "));

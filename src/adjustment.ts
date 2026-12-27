@@ -5,7 +5,7 @@ import type { Component, Filter, Collection, Minion, DefinitionFilter, Definitio
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export { component, record } from "./compiler/references";
 import { catalogRef, reference, type Reference } from "./pf1/validation";
-import { asFeature, recordId } from "./compiler/records";
+import { asFeature, recordId, recordName } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
 
 export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
@@ -47,12 +47,16 @@ export type ThingRef = Bootstrap | DefinitionRef;
 export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {
   return { kind: "fixed", type: ref.recordType, id: ref.id, ...(ref.displayName && { displayName: ref.displayName }) };
 }
+function namedTarget(ref: Reference) {
+  const displayName = recordName(ref);
+  return { id: recordId(ref), ...(displayName && { displayName }) };
+}
+
 export function hasRecord(target: Exclude<Reference, string>): Predicate {
   const ref = reference(target);
   if (!ref || typeof ref === "string" || (ref.kind !== "definition" && ref.kind !== "reference"))
     throw Error("Expected a record for hasRecord");
-  const displayName = ref.kind === "definition" ? ref.displayName : ref.name;
-  return { kind: "exists", id: ref.id, ...(displayName && { displayName }) };
+  return { kind: "exists", ...namedTarget(ref) };
 }
 
 export function gizmo(entity: string, ...contents: NativeRecord[]): Gizmo {
@@ -71,7 +75,7 @@ export function call(procedure: Procedure, step: Step): Action {
 }
 export const definitionValue = (target: ThingRef, field: string): Amount => ({ kind: "definitionValue", target, field });
 export const hasBootstrap = (target: ThingRef, ref: Reference): Predicate =>
-  ({ kind: "hasBootstrap", target, id: recordId(ref) });
+  ({ kind: "hasBootstrap", target, ...namedTarget(ref) });
 export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], source?: string | Component): Action => {
   if (source !== undefined) checkComponent(source);
   const item: Bootstrap = { kind: "bootstrap" };
@@ -86,7 +90,7 @@ export function definitionIs(target: ThingRef, input: Reference): Predicate {
   if (!ref) throw Error("Missing definition reference");
   if (typeof ref !== "string" && "recordType" in target && target.recordType !== ref.recordType)
     throw Error("Expected a " + target.recordType + " reference");
-  return { kind: "definitionIs", target, id: typeof ref === "string" ? ref : ref.id };
+  return { kind: "definitionIs", target, ...namedTarget(ref) };
 }
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
 export const tagNames = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagNames", target, group });
@@ -148,7 +152,7 @@ type PropertyAction = Readonly<{
   kind: "mark" | "unmark"; target: PickRef; group: string; tag: string; step: Step;
 }>;
 export type Predicate =
-  | Readonly<{ kind: "hasBootstrap" | "definitionIs"; target: ThingRef; id: string }>
+  | Readonly<{ kind: "hasBootstrap" | "definitionIs"; target: ThingRef; id: string; displayName?: string }>
   | Readonly<{ kind: "compare"; op: "equal" | "above" | "below" | "atLeast"; left: Amount; right: Amount }>
   | Readonly<{ kind: "matches"; target: PickRef; filter: Filter }>
   | Readonly<{ kind: "exists"; id: string; displayName?: string; minion?: Minion }>

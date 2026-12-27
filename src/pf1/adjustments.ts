@@ -130,7 +130,7 @@ export function channelDice(channel: "positive" | "negative", dice: number): Act
 // Every channeling class ability displays the DC of one shared resource, so raising
 // the DC of the ability itself has no effect.
 export const adjustChannelDC = (amount: Amount): Action =>
-  when({ kind: "exists", id: "xChannel" }, add(fixed("ability", "xChannel", "abDC", "checks", "Channel Energy"), amount));
+  when({ kind: "exists", id: "xChannel", displayName: "Channel Energy" }, add(fixed("ability", "xChannel", "abDC", "checks", "Channel Energy"), amount));
 export const skillBonus = (target: PickRef<"skill">) =>
   ({ kind: "stat", check: true, target: checkedPick(target, "skill"), field: "Bonus", step: "checks" } as const);
 
