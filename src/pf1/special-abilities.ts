@@ -25,10 +25,13 @@ type Options = Parameters<typeof recordEffects>[1];
 // The effective level in the class that gave the current class ability.
 export const sourceClassLevel: Amount = { kind: "sourceLevel" };
 
+type AbilityComponent = "RaceSpec" | "CustomSpec" | "ClSpecial";
+function specialAbility<C extends AbilityComponent>(
+  component: C, spec: SpecialAbility<"ability" | "classAbility">, options: Options, marks?: CatalogRecord["tags"],
+): CatalogRecord<C>;
 function specialAbility(
-  component: "RaceSpec" | "CustomSpec" | "ClSpecial",
-  spec: SpecialAbility<"ability" | "classAbility">, options: Options, marks: CatalogRecord["tags"] = [],
-): CatalogRecord {
+  component: AbilityComponent, spec: SpecialAbility<"ability" | "classAbility">, options: Options, marks: CatalogRecord["tags"] = [],
+): CatalogRecord<AbilityComponent> {
   const { fields, tags, programs, grants, analysis } = recordEffects(spec, options);
   const { dc, value, showValue } = spec;
   if (showValue && value === undefined) throw Error("No value to show: " + spec.name);
@@ -57,7 +60,7 @@ const beforeLevels = new Set(["First", "PreLevel"]);
 const effectiveLevel = (source: Target) =>
   sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
 
-export function classAbility(input: ClassAbility): CatalogRecord {
+export function classAbility(input: ClassAbility): CatalogRecord<"CustomSpec" | "ClSpecial"> {
   const { optionFor, ...spec } = input;
   if ("optionFor" in input && (!Array.isArray(optionFor) || !optionFor.length)) throw Error("Expected a class menu: " + spec.name);
   const source = linked(root, optionFor ? "table" : "varies");

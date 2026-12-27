@@ -97,7 +97,7 @@ export type Monster = Creature<"race"> & {
   improve?: readonly Improvement[]; ranksPerHitDie?: readonly RecordRef<"skill">[];
 };
 
-export function monster(spec: Monster): CatalogRecord {
+export function monster(spec: Monster): CatalogRecord<"Race"> {
   const header = recordHeader("Race", spec, {
     alignment: "string", size: "value", type: "value", grants: "array", role: "value", pickName: "string",
     environment: "string", organization: "string", treasure: "string", hitDice: "value", hp: "value", challenge: "value",

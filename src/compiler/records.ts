@@ -35,9 +35,9 @@ type Grant = {
   id: string; tags?: readonly Tag[]; values?: Fields;
   condition?: { stage: import("./program").Schedule; test: Filter };
 };
-export type CatalogRecord = {
+export type CatalogRecord<C extends string = string> = {
   analysis?: { readonly conflicts: ReadonlySet<string> };
-  identity: RecordIdentity; component: string;
+  identity: RecordIdentity; component: C;
   uniqueness?: "unique" | "useronce"; stacking?: "merge"; transaction?: number;
   fields?: Fields; tables?: Record<string, Record<number, number>>;
   tags?: readonly Tag[]; grants?: readonly Grant[]; programs?: readonly Program[];

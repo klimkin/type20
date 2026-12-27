@@ -58,7 +58,7 @@ export function racialImprovements(improve: readonly Improvement[], skills: read
   return changes.length ? [on("initialize",changes)] : [];
 }
 
-export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord | RecordRef<"feat"> } | { companion: RecordRef<"classAbility"> } | { raceGroup: RecordRef<"raceGroup"> });
+export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord<"Feat"> | RecordRef<"feat"> } | { companion: RecordRef<"classAbility"> } | { raceGroup: RecordRef<"raceGroup"> });
 export function requirement(req: Requirement): Program {
   if ("test" in req) return checkPrerequisite(req);
   const key = "masterHas" in req ? "masterHas" : "companion" in req ? "companion" : "raceGroup";

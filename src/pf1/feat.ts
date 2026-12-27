@@ -7,7 +7,7 @@ import { pickCriteria } from "./adjustment-entries";
 import { effectShape, recordEffects, type RecordOptions } from "./record-effects";
 import { state } from "./state";
 
-export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: readonly Choice[] }): CatalogRecord & { component: "Feat" } {
+export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: readonly Choice[] }): CatalogRecord<"Feat"> {
   return withRuleContext(ruleLabel(spec.id, spec.name), () => {
     const choices = new Map<Choice, Selection>();
     const candidates: Record<string, string> = {};

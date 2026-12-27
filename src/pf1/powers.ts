@@ -54,7 +54,7 @@ export function stance(spec: Identity<"classAbility"> & {
   conflict: string; duration: Amount; toggle: string;
   display: readonly [string,string];
   bonus: StanceBonus;
-}): CatalogRecord {
+}): CatalogRecord<"CustomSpec"> {
   const label = ruleLabel(spec.id, spec.name);
   if (spec.class?.recordType !== "class") throw Error(label + " — Expected a class reference");
   if (!spec.category?.id || !spec.category.requiresState || !spec.category.exclusiveGroup)

@@ -6,7 +6,7 @@ import { hero } from "./simulation/expressions";
 import {
   above, checks, abilityScore, adjustment, all, any, atLeast, baseAttack, catalog, characterLevel, classLevels, feat,
   hasAbility, hasFeat, hasRace, hasType, prerequisite, abilities, skills, skillRanks, type Predicate,
-  feats, classAbilities, creatureTypes, components, record,
+  racialAbility, classAbility, classes, monster, feats, classAbilities, creatureTypes, components, record,
 } from "type20/pf1";
 
 const withFeat = (...requirements: NonNullable<Parameters<typeof feat>[0]["requirements"]>) =>
@@ -17,6 +17,23 @@ test("a prerequisite can reference another feat in this catalog", () => {
   const second = feat({ id: "fSecond", name: "Second",
     requirements: [prerequisite("Requires First", hasFeat(first))] });
   expect(compile(catalog({ name: "Training", records: [first, second] }))).toContain("#hasfeat[fFirst]");
+});
+
+test("catalog creatures and abilities retain their kinds in prerequisites", () => {
+  const race = monster({ id: "rFox", name: "Fox", size: "small", type: creatureTypes.animal, alignment: "N",
+    grants: [], role: "combat", pickName: "Fox", environment: "Wood", organization: "Pair",
+    treasure: "None", hitDice: 1, hp: 5, challenge: 1, modifiers: {} });
+  const scent = racialAbility({ id: "xKeen", name: "Keen senses" });
+  const training = classAbility({ id: "cTrack", name: "Tracking" });
+  const option = classAbility({ id: "cStalk", name: "Stalking", optionFor: [classes.rogue] });
+  const xml = withFeat(prerequisite("Hunt", all(hasRace(race), hasAbility(scent),
+    hasAbility(training), hasAbility(option))));
+  for (const macro of ["#hasrace[rFox]", "#hasability[xKeen]", "#hasability[cTrack]", "#hasability[cStalk]"])
+    expect(xml).toContain(macro);
+  // @ts-expect-error A racial ability isn't a race.
+  expect(() => hasRace(scent)).toThrow(/race reference/);
+  // @ts-expect-error A race isn't an ability.
+  expect(() => hasAbility(race)).toThrow(/ability reference/);
 });
 
 test("prerequisites reject bare check targets even inside conditions", () => {

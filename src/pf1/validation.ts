@@ -33,9 +33,9 @@ const replacements = {
 };
 
 type ComponentSet = keyof typeof replacements;
-export type CatalogOf<K extends string> = CatalogRecord & { component: {
+export type CatalogOf<K extends string> = CatalogRecord<{
   [C in ComponentSet]: (typeof replacements)[C]["kind"] extends K ? C : never
-}[ComponentSet] };
+}[ComponentSet]>;
 type ReplacementRule = (typeof replacements)[ComponentSet];
 type QueryRef<Q> = Q extends Component<infer K, infer C>
   ? NativeRecord<K, C> & { readonly exactKind?: never } : never;
