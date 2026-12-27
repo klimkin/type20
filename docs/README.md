@@ -28,6 +28,7 @@ bonus, change what it depends on and see the compiler adjust the timing.
 
 ## Reference
 
+- [Glossary of Type20 and Hero Lab terms](glossary.md)
 - [Commands, package exports and generated files](commands.md)
 - [Effect order, reads, limits and conflicts](semantics.md)
 - [Tracker layouts and storage limits](trackers.md)
