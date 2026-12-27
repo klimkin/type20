@@ -300,3 +300,16 @@ The [shared ability tests](../test/shared-abilities.test.ts) replay the sheet
 changes and check the native tags for these listings, daily reset behavior
 and increment controls. Actual resource spending and Night's Rest remain
 live observations, since the simulator does not model those native controls.
+
+### Numeric text assignment
+
+On December 27, 2026, a fresh, unsaved hero in Hero Lab Classic 8.9h
+with Pathfinder 14.19 received a temporary probe that assigned
+`p.format(p.sum(1, 3))` to `p.state.text()` during prepare. A later display
+interpolated that text with the prefix `Fmt ` and showed `Fmt 4`.
+
+The simulator had retained the numeric value in the text field. Its
+assignment boundary now converts values written through `.text` to
+strings. The [simulation tests](../test/simulation.test.ts) replay the
+compiled prepare/display probe and check that numeric fields retain
+numeric values.

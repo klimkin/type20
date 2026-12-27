@@ -10,6 +10,23 @@ import { program as p } from "type20/core";
 import { pathfinder } from "./simulation/pathfinder";
 import { catalog, catalogRef, feat, hasFeat, hasRecord, feats, when, abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
 
+test("a formatted numeric value is stored as text before a later display reads it", () => {
+  // docs/property-testing.md, Numeric text assignment: the live prepare/display probe showed Fmt 4.
+  const rule = adjustment({ id: "pTextValue", name: "Text value", programs: [
+    p.on("prepare", [p.set(p.state.text(), p.format(p.sum(1, 3)))]),
+    p.on("display", [p.set(p.state.name, p.format("Fmt ", p.state.text()))]),
+  ] });
+  const result = pathfinder(compile(rule))({}, { id: rule.id });
+  expect(result.entries[rule.id]).toMatchObject({ abText: "4", livename: "Fmt 4" });
+});
+
+test("text assignment coerces a number while numeric assignment preserves its value", () => {
+  // The live numeric-text observation applies to the field's text representation, not numeric storage.
+  const fields = { abText: "", abValue: 0 };
+  script("field[abText].text = 1 + 3\nfield[abValue].value = 1 + 3")(fields);
+  expect(fields).toEqual({ abText: "4", abValue: 4 });
+});
+
 test("a feat in this catalog is visible to checks through its record or named reference", () => {
   const gift = feat({ id: "fGift", name: "Training" });
   const observer = feat({ id: "fObserver", name: "Observer", effects: [

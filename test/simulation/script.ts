@@ -238,7 +238,7 @@ function statement(line: string, use: TagUse): Statement {
     return f => {
       const fields = owner(f), rhs = value(f);
       switch (set[2]) {
-        case "=": fields[key] = rhs; break;
+        case "=": fields[key] = set[1]!.endsWith(".text") ? String(rhs) : rhs; break;
         case "+=": fields[key] = Number(fields[key] ?? 0) + Number(rhs); break;
         case "-=": fields[key] = Number(fields[key] ?? 0) - Number(rhs); break;
         case "&=": fields[key] = String(fields[key] ?? "") + rhs; break;
