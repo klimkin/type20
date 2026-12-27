@@ -80,6 +80,7 @@ export class Context {
     for (const input of inputs) {
       if (this.bindings.has(input)) throw Error("Duplicate input");
       if (input.kind === "text") {
+        checkShape(input, { kind: "string", initial: "string" }, "Text input");
         const field = textSlots[texts++];
         if (!field) throw Error("Only two text inputs fit on an adjustment");
         this.fields.push(["fieldval", { field, value: input.initial }]);

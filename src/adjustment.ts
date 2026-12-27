@@ -22,7 +22,10 @@ export function where<K extends string>(from: Collection<K>, ...filters: Filter<
 }
 export type { Counter };
 type TextInput = Readonly<{ kind: "text"; initial: string }>;
-export function text(initial = ""): TextInput { return { kind: "text", initial }; }
+export function text(initial = ""): TextInput {
+  if (typeof initial !== "string") throw Error("Expected a string for the initial text");
+  return { kind: "text", initial };
+}
 export function chooseDefinition<K extends string>(source: Component<K>, filter?: DefinitionFilter): DefinitionChoice<K>;
 export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
 export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {

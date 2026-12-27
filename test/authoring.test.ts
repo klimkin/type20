@@ -65,6 +65,18 @@ test("deities accept all nine alignments and only known native IDs", () => {
   expect(() => pf.equipmentOccupancy({ ...base, slot: { id: "EqipOff" }, occupiedBy: ["double"] })).toThrow(/equipment slot/);
 });
 
+test("text inputs never coerce a number into saved starting text", () => {
+  // @ts-expect-error A direct build receives the original JavaScript value.
+  expect(() => pf.text(5)).toThrow(/initial text/);
+  const render = (input: ReturnType<typeof pf.text>) => compile(pf.adjustment({
+    ...base, inputs: [input], effects: [pf.title(input)],
+  }));
+  // @ts-expect-error A hand-built control must follow the same rule.
+  expect(() => render({ kind: "text", initial: 5 })).toThrow(/initial/);
+  expect(render(pf.text("5"))).toContain('field="pSource" value="5"');
+  expect(() => render(pf.text())).not.toThrow();
+});
+
 test("unknown options in variables and spreads cannot silently remove a rule", () => {
   const options = { ...base, grant: [pf.languages.auran] };
   expect(() => pf.feat(options)).toThrow(/Trial.*grant/);
