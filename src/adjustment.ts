@@ -1,6 +1,6 @@
 import { checkCounter, type Counter } from "./compiler/counter";
 import { checkShape, type OptionShape, ruleLabel } from "./compiler/identity";
-import { checkCollection, checkComponent, checkFilter } from "./compiler/queries";
+import { checkCollection, checkComponent, checkFilter, definitionGroups } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 import { asFeature, type RecordRef } from "./compiler/records";
@@ -28,6 +28,7 @@ export function chooseDefinition(source: string | Component, filter?: Definition
 export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {
   checkComponent(source);
   checkShape(filter, { groups: "value?", exclude: "array?" }, "Definition filter");
+  definitionGroups(filter);
   for (const entry of filter.exclude ?? []) checkShape(entry, { group: "string", tag: "string" }, "Definition exclusion");
   const { component, type } = typeof source === "string" ? { component: source, type: source } : source;
   if (!type) throw Error("Expected a query component");

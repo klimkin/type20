@@ -1,4 +1,4 @@
-import { integerInRange, checkShape } from "../compiler/identity";
+import { integerInRange, checkShape, checkDictionary } from "../compiler/identity";
 import { type RecordRef, link, tag, type CatalogRecord } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
@@ -101,7 +101,7 @@ export function monster(spec: Monster): CatalogRecord {
   const header = recordHeader("Race", spec, {
     alignment: "string", size: "value", type: "value", grants: "array", role: "value", pickName: "string",
     environment: "string", organization: "string", treasure: "string", hitDice: "value", hp: "value", challenge: "value",
-    modifiers: "value", featCountAdjustment: "value?", casterLevel: "value?", bonusLanguageCountAdjustment: "value?",
+    modifiers: "dictionary", featCountAdjustment: "value?", casterLevel: "value?", bonusLanguageCountAdjustment: "value?",
     improve: "array?", ranksPerHitDie: "array?",
   });
   quantity(spec.hitDice, "hit dice", spec, 1);
@@ -142,8 +142,10 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
   const type = referenceId(spec.type, "creatureType");
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
+  checkDictionary(spec.byLevel, spec.name + " byLevel");
   for (const [level, changes] of Object.entries(spec.byLevel)) {
     if (!integerInRange(+level, 1)) throw Error("Invalid companion level");
+    checkDictionary(changes, spec.name + " level " + level);
     for (const [key,value] of Object.entries(changes)) {
       if (!Object.hasOwn(properties, key)) lookup(abilityNames, key, "companion ability score", spec);
       (tables["an"+(properties[key] ?? key)] ??= {})[+level-1] = signedInteger(value, key, spec);

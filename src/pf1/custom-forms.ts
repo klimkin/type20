@@ -51,8 +51,8 @@ export function creatureForm(form: CreatureForm): Profile {
   const size = lookup(sizes, form.size, "creature size", form);
   checkShape(form, {
     id: "string", name: "string", help: "string?", size: "string", speed: "value", reach: "value?", polymorph: "boolean?",
-    movement: "value?", maneuver: "string?", ranges: "value?", senses: "array?", attacks: "array?", powers: "array?",
-    resistance: "value?", vulnerable: "array?", grants: "array?", strength: "value?", dexterity: "value?",
+    movement: "dictionary?", maneuver: "string?", ranges: "dictionary?", senses: "array?", attacks: "array?", powers: "array?",
+    resistance: "dictionary?", vulnerable: "array?", grants: "array?", strength: "value?", dexterity: "value?",
     constitution: "value?", naturalArmor: "value?",
   }, ruleLabel(form.id, form.name));
   for (const key of Object.keys(form.movement ?? {})) lookup(movement, key, "movement", form);

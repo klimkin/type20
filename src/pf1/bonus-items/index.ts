@@ -44,11 +44,6 @@ function pick<T extends object, K extends keyof T>(spec: T, ...keys: K[]): Pick<
   return Object.fromEntries(keys.filter(k => Object.hasOwn(spec, k)).map(k => [k, spec[k]])) as Pick<T, K>;
 }
 
-function entries<T>(values: Record<string, T>, label: string) {
-  if (typeof values !== "object" || !values || Array.isArray(values)) throw Error(label + " — Expected a dictionary");
-  return Object.entries(values);
-}
-
 function validate(spec: CustomItem) {
   const common = {
     ...identityShape, target: "string", pricing: "value", caster: "value", form: "value", layout: "value?",
@@ -60,11 +55,11 @@ function validate(spec: CustomItem) {
       naming: "value" }, spec.name);
     if (spec.ranks !== undefined)
       checkShape(spec.ranks, { attribute: "string", every: "value", count: "value", amount: "value" }, spec.name + " ranks");
-    checkShape(spec.naming, { adjectives: "value", groups: "value" }, spec.name + " naming");
-    for (const [key, text] of entries(spec.naming.adjectives, spec.name + " adjectives")) {
+    checkShape(spec.naming, { adjectives: "dictionary", groups: "dictionary" }, spec.name + " naming");
+    for (const [key, text] of Object.entries(spec.naming.adjectives)) {
       if (typeof text !== "string") throw Error(spec.name + " — Expected text for " + key);
     }
-    for (const [key, names] of entries(spec.naming.groups, spec.name + " groups"))
+    for (const [key, names] of Object.entries(spec.naming.groups))
       checkShape(names, { pair: "string", trio: "string" }, spec.name + " group " + key);
   } else if (spec.target === "skill") {
     checkShape(spec, { ...common, min: "value", max: "value" }, spec.name);
@@ -74,8 +69,8 @@ function validate(spec: CustomItem) {
   }
   checkShape(spec.pricing, { base: "value", extra: "value", offSlot: "value", formula: "value?" }, spec.name + " pricing");
   checkShape(spec.caster, { multiplier: "value", divisor: "value?", extra: "value" }, spec.name + " caster level");
-  checkShape(spec.affinity, { preferred: "value", universalSlots: "array?", unrestricted: "array?" }, spec.name + " affinity");
-  for (const [key, slots] of entries(spec.affinity.preferred, spec.name + " preferred slots"))
+  checkShape(spec.affinity, { preferred: "dictionary", universalSlots: "array?", unrestricted: "array?" }, spec.name + " affinity");
+  for (const [key, slots] of Object.entries(spec.affinity.preferred))
     if (!Array.isArray(slots)) throw Error(spec.name + " — Expected a list of slots for " + key);
   if (spec.layout !== undefined && typeof spec.layout !== "function") throw Error(spec.name + " — Expected a layout function");
 }

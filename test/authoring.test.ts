@@ -11,6 +11,22 @@ const creature = { ...base, size: "medium", type: pf.creatureTypes.animal, align
 const monster = { ...creature, role: "combat", pickName: "Fox", environment: "Wood", organization: "Pair",
   treasure: "None", hitDice: 1, hp: 5, challenge: 1, modifiers: {} } as const;
 
+test("malformed dictionaries cannot silently broaden menus or discard creature traits", () => {
+  for (const invalid of [false, 4, [], new Map(), ""] as unknown[]) {
+    // @ts-expect-error Direct builds can bypass the filter type.
+    expect(() => pf.chooseDefinition(pf.components.races, { groups: invalid })).toThrow(/dictionary/);
+    for (const key of ["movement", "resistance", "ranges"])
+      expect(() => creatureForm({ ...form, [key]: invalid })).toThrow(/dictionary/);
+    // @ts-expect-error Direct builds can bypass the stat block type.
+    expect(() => pf.monster({ ...monster, modifiers: invalid })).toThrow(/dictionary/);
+    const companion = { ...creature, hands: 0, classes: [pf.classes.ranger] };
+    // @ts-expect-error Each level is also a dictionary.
+    expect(() => pf.animalCompanion({ ...companion, byLevel: { 2: invalid } })).toThrow(/dictionary/);
+  }
+  // @ts-expect-error A single tag is not a list.
+  expect(() => pf.chooseDefinition(pf.components.races, { groups: { HasType: "tpAnimal" } })).toThrow(/array/);
+});
+
 test("unknown options in variables and spreads cannot silently remove a rule", () => {
   const options = { ...base, grant: [pf.languages.auran] };
   expect(() => pf.feat(options)).toThrow(/Trial.*grant/);

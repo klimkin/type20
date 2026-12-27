@@ -1,4 +1,5 @@
 import type { Adjustment, AdjustmentFeature } from "../adjustment";
+import { checkDictionary } from "../compiler/identity";
 import { link, recordId, tag, type Link } from "../compiler/records";
 import { identifier, requireKind } from "./validation";
 
@@ -36,6 +37,7 @@ function checkedGrant(destination: Destination, target: Link) {
     throw Error("Expected an existing record to grant");
   if (target.kind === "grant") {
     if (target.special) throw Error("Expected an existing ability");
+    if (target.properties !== undefined) checkDictionary(target.properties, target.id + " grant properties");
     // An external ID may have no known kind.
     if (!("recordType" in target)) {
       requireKind(target.id, ...kinds[destination]);

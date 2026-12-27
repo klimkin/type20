@@ -24,6 +24,12 @@ export function ruleLabel(id: string, name?: string) {
   return name?.trim() && name !== id ? `${name} (${id})` : id;
 }
 
+export function checkDictionary(value: unknown, label: string) {
+  if (typeof value !== "object" || !value ||
+      (Object.getPrototypeOf(value) !== null && Object.getPrototypeOf(value) !== Object.prototype))
+    throw Error(label + " — Expected a dictionary");
+}
+
 // Also check variables and spreads, which bypass excess-property checks.
 export function checkOptions(value: object, allowed: readonly string[], context: string) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw Error(context + " — Expected an options object");
@@ -36,7 +42,7 @@ export function checkOptions(value: object, allowed: readonly string[], context:
 // required fields and primitive checks to the same public options type.
 // Domain checks (a named tag, a valid range, etc.) stay with the builder.
 type Kind<T> = [T] extends [boolean] ? "boolean" : [T] extends [string] ? "string" :
-  [T] extends [readonly unknown[]] ? "array" : "value";
+  [T] extends [readonly unknown[]] ? "array" : [T] extends [object] ? "value" | "dictionary" : "value";
 export type OptionShape<T> = {
   [K in keyof T]-?: undefined extends T[K] ? `${Kind<Exclude<T[K], undefined>>}?` : Kind<T[K]>;
 };
@@ -48,6 +54,7 @@ export function checkShape<T extends object>(value: T, shape: OptionShape<NoInfe
     const rule = shape[key], input = value[key];
     if (input === undefined && rule.endsWith("?")) continue;
     if (input == null) throw Error(context + " — Missing " + key);
+    if (rule.startsWith("dictionary")) checkDictionary(input, context + " " + key);
     if (rule.startsWith("boolean") && typeof input !== "boolean") throw Error(context + " — Expected a boolean for " + key);
     if (rule.startsWith("string") && typeof input !== "string") throw Error(context + " — Expected text for " + key);
     if (rule.startsWith("array") && !Array.isArray(input)) throw Error(context + " — Expected an array for " + key);
