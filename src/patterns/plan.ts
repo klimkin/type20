@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { integerInRange, checkShape, requireValid, id, literal, validateIdentity } from "../compiler/identity";
+import { describeInput, integerInRange, checkShape, requireValid, id, literal, validateIdentity } from "../compiler/identity";
 import { checkModifier, poolLayout } from "../dsl";
 import type { Check, Effect, Guard, Outcome, Row, RowDefinition, Selector } from "../dsl";
 
@@ -15,7 +15,7 @@ function register<T extends { key: string }>(table: Map<string, T>, item: T) {
 function validateLayout(layout: NonNullable<RowDefinition["layout"]>) {
   if (layout?.kind !== "pools") {
     checkShape(layout, { kind: "string?", childPrefix: "string", tagPrefix: "string", labelPrefix: "string" }, "Row layout and Hero Lab ID prefixes");
-    requireValid(layout.kind === undefined || layout.kind === "rows", "Invalid row layout");
+    requireValid(layout.kind === undefined || layout.kind === "rows", "Invalid row layout kind: " + describeInput(layout.kind));
     return;
   }
   requireValid(layout[poolLayout] === true, "Use effectPools(prefix, options) for a pool layout");
@@ -50,15 +50,15 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
     id(source.reference.school);
     requireValid(
       integerInRange(source.reference.level, 0),
-      "Invalid reference level",
+      "Invalid reference level: " + describeInput(source.reference.level),
     );
   }
-  requireValid(integerInRange(count, 1) && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count");
-  requireValid(prefix !== undefined || count * 3 <= stateBudget, "Serialized rows exceed backend budget");
-  requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
-  if (mode === "fixed") requireValid(count === pool.length, "Invalid fixed row count");
-  requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition");
-  if (prefix !== undefined) requireValid(count <= (layout?.kind === "pools" ? layout.tracking?.storage?.codec?.max ?? 35 : 35),"Pool exceeds counter capacity");
+  requireValid(integerInRange(count, 1) && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count: " + describeInput(count) + ", pool: " + describeInput(pool));
+  requireValid(prefix !== undefined || count * 3 <= stateBudget, "Serialized rows exceed backend budget for row count: " + describeInput(count));
+  requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode: " + describeInput(mode));
+  if (mode === "fixed") requireValid(count === pool.length, "Invalid fixed row count: " + describeInput(count));
+  requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition: " + describeInput(endWhen));
+  if (prefix !== undefined) requireValid(count <= (layout?.kind === "pools" ? layout.tracking?.storage?.codec?.max ?? 35 : 35),"Pool exceeds counter capacity for row count: " + describeInput(count));
   const slots = Array.from({ length: count }, (_, i) => i + 1);
   if (prefix !== undefined) {
     id(prefix);
@@ -90,7 +90,7 @@ function selection(pool: readonly Row[]) {
     literal(first.hints.missing);
     literal(first.hints.choice);
   }
-  requireValid(guards.length > 0, "Empty selector");
+  requireValid(guards.length > 0, "Empty selector branches: []");
   for (const other of rest) {
     requireValid(
       isDeepStrictEqual(guards, guardsOf(other)) && first.prompt === other.prompt && isDeepStrictEqual(first.hints, other.hints),
@@ -103,19 +103,20 @@ function selection(pool: readonly Row[]) {
 function validateGuard({ tags, input = "DRAW" }: Guard, rowCount?: number) {
   for (const tag of tags) {
     const parts = tag.split(".");
-    requireValid(parts.length === 2, "Invalid tag");
+    requireValid(parts.length === 2, "Invalid tag: " + describeInput(tag));
     parts.forEach(id);
   }
   literal(input);
   requireValid(
     input === input.toUpperCase() && (rowCount === undefined || input.length !== 3 * rowCount),
-    "Input collides with state or is not uppercase",
+    "Input collides with state or is not uppercase: " + describeInput(input),
   );
 }
 
 function calculation({ lifetime, ...mod }: Effect): Outcome {
+  checkShape({ key: mod.key, label: mod.label }, { key: "string", label: "string" }, "Effect modifier");
   literal(mod.label);
-  requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime");
+  requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime: " + describeInput(lifetime));
   if (mod.operation === "program") {
     checkShape(mod, { key: "string", label: "string", operation: "string", run: "function" }, "Program effect");
     return mod;
@@ -123,10 +124,10 @@ function calculation({ lifetime, ...mod }: Effect): Outcome {
   checkModifier(mod);
   const { field,operation,delta } = mod;
   id(field);
-  requireValid(operation === "maximum" || operation === "add", "Invalid operation");
+  requireValid(operation === "maximum" || operation === "add", "Invalid operation: " + describeInput(operation));
   requireValid(
     Number.isSafeInteger(delta) && delta !== 0 && (operation === "add" || delta > 0),
-    "Invalid delta",
+    "Invalid delta: " + describeInput(delta),
   );
   return mod;
 }
@@ -136,17 +137,17 @@ function tokens(keys: string[],alphabet: string) {
   const unique = [...new Set(keys)].sort();
   const free = Array.from(alphabet).filter(c => !unique.includes(c));
   const codes = new Map(unique.map(key => {
-    if (!key.trim()) throw Error("Empty effect key");
+    if (typeof key !== "string" || !key.trim()) throw Error("Empty effect key: " + describeInput(key));
     const token = key.length === 1 && alphabet.includes(key) ? key : free.shift();
-    if (!token) throw Error("Row encoding exhausted");
+    if (!token) throw Error("Row encoding exhausted: " + keys.length + " keys");
     return [key,token] as const;
   }));
   return (key: string) => codes.get(key)!;
 }
 
 export function lower(definition: RowDefinition) {
-  validateIdentity(definition);
   const { layout, slots, prefix } = validate(definition);
+  validateIdentity(definition);
   const {
     id: parent,
     source,
@@ -159,10 +160,12 @@ export function lower(definition: RowDefinition) {
   const pairs = new Set<string>();
   const lifetimes = new Map<string, Effect["lifetime"]>();
   for (const { target } of pool) {
+    checkShape({ key: target?.key, label: target?.label, picks: target?.picks, apply: target?.apply },
+      { key: "string", label: "string", picks: "array", apply: "function?" }, "Effect target");
     literal(target.label);
     requireValid(
       new Set(target.picks).size === target.picks.length,
-      "Expected distinct picks",
+      "Expected distinct picks, received " + JSON.stringify(target.picks),
     );
     target.picks.forEach(id);
     register(checks, target);
@@ -183,7 +186,7 @@ export function lower(definition: RowDefinition) {
       flags = "";
     for (const { target, effect } of pool) {
       const selected = "branches" in effect ? effect.branches[i]!.effect : effect;
-      requireValid(selected.operation === "program" || !!target.apply || target.picks.length > 0,"Expected distinct picks");
+      requireValid(selected.operation === "program" || !!target.apply || target.picks.length > 0,"Expected distinct picks, received " + JSON.stringify(target.picks));
       register(mods, calculation(selected));
       const pair = pairKey(target.key,selected.key);
       if (prefix !== undefined) {

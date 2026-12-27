@@ -1,4 +1,4 @@
-import { checkShape } from "../compiler/identity";
+import { checkShape, describeInput } from "../compiler/identity";
 import type { Adjustment, SavedCounters } from "../adjustment";
 import { declare,set } from "../compiler/effects";
 import { format,labelText,local } from "../compiler/expressions";
@@ -9,7 +9,7 @@ import { formSections } from "../compiler/form";
 import type { DataEntry, Entity } from "../compiler/document";
 
 export function ownerEntity(prefix: string): Entity {
-  if (!/^[a-zA-Z][a-zA-Z0-9_]{0,4}$/.test(prefix)) throw Error("Invalid form prefix");
+  if (!/^[a-zA-Z][a-zA-Z0-9_]{0,4}$/.test(prefix)) throw Error("Invalid form prefix: " + describeInput(prefix));
   return ["entity", { id: prefix + "Ent", form: prefix + "Form" }];
 }
 
@@ -30,7 +30,7 @@ export function counterEditor(rule: Adjustment): DataEntry[] {
   }
   checkShape(rule.editor, { prefix: "string", label: "string", input: "value" }, "Adjustment editor");
   const { prefix,label,input } = rule.editor;
-  if (!rule.inputs?.includes(input)) throw Error("Undeclared editor counter");
+  if (!rule.inputs?.includes(input)) throw Error("Undeclared editor input: " + describeInput(input));
   return renderEditor({ prefix,title: rule.source.name,width: 300,height: 60,content: [
     place({ kind: "caption",id: "caption",text: label },10,18,130),
     place({ kind: "counter",id: "value",bind: state.adjustment },145,14,65),
@@ -39,7 +39,8 @@ export function counterEditor(rule: Adjustment): DataEntry[] {
 }
 
 function counterList({ labels, prefix }: SavedCounters, name: string) {
-  if (new Set(labels).size !== labels.length || labels.some(label => !label.trim())) throw Error("Expected distinct labels");
+  if (!labels.length || new Set(labels).size !== labels.length || labels.some(label => typeof label !== "string" || !label.trim()))
+    throw Error("Expected distinct labels, received " + JSON.stringify(labels));
   const { layout,buttons } = savedState(labels.length);
   return renderEditor({ prefix,title: name,width: 260,height: 20+labels.length*32,
     content: labels.flatMap((text,i) => {

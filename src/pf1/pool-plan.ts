@@ -1,4 +1,4 @@
-import { integerInRange } from "../compiler/identity";
+import { describeInput, integerInRange } from "../compiler/identity";
 import { declare, increase, set, stopIf, when } from "../compiler/effects";
 import { compareText, gt, local, ne } from "./expressions";
 import { groups, indexed } from "../compiler/collections";
@@ -9,17 +9,22 @@ import type { Plan } from "../patterns/plan";
 // the distinct pairs and their lifetimes, before sorting or naming rows.
 export function poolSettings(plan: Plan) {
   const { prefix, n, lifetimes } = plan;
-  if (!prefix || prefix.length > 5) throw Error("Pool prefix requires 1 to 5 ID characters");
+  if (!prefix || prefix.length > 5) throw Error("Pool prefix requires 1 to 5 ID characters: " + describeInput(prefix));
   if (plan.reroll && plan.mode !== "sample") {
     throw Error("Reroll needs a sampled pool");
   }
   const { cost = 1,spendOn = "deactivate",concurrency = "exclusive",disabled = "pause",canActivate } = plan.tracking?.policy ?? {};
-  if (!integerInRange(cost, 1, n)) throw Error("Invalid activation cost");
+  if (!integerInRange(cost, 1, n)) throw Error("Invalid activation cost: " + describeInput(cost));
   if (spendOn !== "activate" && spendOn !== "deactivate") throw Error("Unknown spending policy: " + spendOn);
   if (concurrency !== "exclusive" && concurrency !== "independent") throw Error("Unknown concurrency policy: " + concurrency);
   if (disabled !== "pause" && disabled !== "release") throw Error("Unknown disabled policy: " + disabled);
   const policy = { cost,prepaid: spendOn === "activate",exclusive: concurrency === "exclusive",pause: disabled === "pause",canActivate };
-  const field = plan.tracking?.storage?.field?.id;
+  const storage = plan.tracking?.storage;
+  if (storage && !/^[A-Z][0-9]$/.test(storage.version))
+    throw Error("Invalid tracker storage version: " + describeInput(storage.version));
+  if (storage?.capacity !== undefined && !integerInRange(storage.capacity, 3, storage.field?.id === "Notes" || !storage.field ? 64 : Number.MAX_SAFE_INTEGER))
+    throw Error("Invalid tracker storage capacity: " + describeInput(storage.capacity));
+  const field = storage?.field?.id;
   if (field && ["pduration","psource","abtext","abtext2","livename"].includes(field.toLowerCase()))
     throw Error("Tracker field conflicts with Adjust or the tracker display: "+field);
   const slots = [...lifetimes.values()].filter(lifetime => lifetime === "consumable").length;

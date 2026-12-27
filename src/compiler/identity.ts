@@ -29,7 +29,7 @@ export function validateIdentity(definition: { id: string; source: { name: strin
 }
 
 export function ruleLabel(id: string, name?: string) {
-  return name?.trim() && name !== id ? `${name} (${id})` : id;
+  return typeof name === "string" && name.trim() && name !== id ? `${name} (${id})` : id;
 }
 
 export function describeInput(value: unknown): string {

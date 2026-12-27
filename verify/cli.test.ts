@@ -253,3 +253,17 @@ test("direct builds refuse skill grants in adjustments and forms without replaci
     'profiles: [creatureForm({ id: "tBat", name: "Bat", size: "small", speed: 20, grants: [skills.fly] })]',
   ]) await trial.reject(body, /Shape \(pShape\).*?received skill/);
 });
+
+// Source: docs/commands.md, direct builds reject bad options before replacing either file.
+test("direct tracker builds preserve output when a policy selector or owner form is invalid", async () => {
+  const trial = directBuild("tracker-input", expression => `import { adjustment, checks, effectPools, luck, spellAdjustment } from ${JSON.stringify(pf1)};
+    import { select } from ${JSON.stringify(pathToFileURL(resolve("src/core.ts")).href)};
+    const row = { target: checks.will, effect: luck(1).consumable() };
+    const tracker = (options = {}) => spellAdjustment({ id: "pInput", source: { name: "Tracker input" },
+      endWhen: "manual", onAdd: [row, row], layout: effectPools("Input", options) });
+    export default ${expression};`);
+  await trial.accept("tracker()", 'id="pInput"');
+  await trial.reject("tracker({policy:{cost:0}})", /Tracker input.*cost.*0/);
+  await trial.reject('spellAdjustment({id:"pInput", source:{name:"Tracker input"}, endWhen:"manual", layout:effectPools("Input"), onAdd:[{target:checks.will,effect:select([])}]})', /Tracker input.*selector/);
+  await trial.reject('adjustment({id:"pInput", name:"Tracker input", editor:{prefix:"Input",labels:[]}})', /Tracker input.*labels.*\[\]/);
+});
