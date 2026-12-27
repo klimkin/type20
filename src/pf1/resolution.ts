@@ -5,11 +5,13 @@ import { scriptStep, timing } from "./timing";
 
 export type Slot = [string, number];
 
-function base(action: Action, actor: boolean): Step {
+type DescriptionStep = "checks" | "actorSummary" | "presentation";
+
+function base(action: Action, description: DescriptionStep): Step {
   if ("stat" in action) return action.stat.step;
   if ("step" in action) return action.step;
   switch (action.kind) {
-    case "appendDescription": return actor ? "actorSummary" : "checks";
+    case "appendDescription": return description;
     case "damageNote": case "situational": return action.kind;
     case "title": case "annotate": return "presentation";
     case "proficiency": return "equipment";
@@ -87,7 +89,7 @@ function changingGuards(analysis: Analysis, effects: Effect[]) {
 
 // Adjacent effects in one script share a priority. Across separately
 // emitted entries a dependency needs a strictly later priority.
-export function resolve(analysis: Analysis, actor = false) {
+export function resolve(analysis: Analysis, description: DescriptionStep = "checks") {
   analysis.validate();
   const effects = [...analysis.effects.values()];
   for (let i = 0; i < effects.length; i++)
@@ -135,7 +137,7 @@ export function resolve(analysis: Analysis, actor = false) {
       visit(prior, depth);
       ready = latest(ready, { step: prior.scheduled!, source: reason });
     }
-    const step = schedule(base(effect.action, actor), ready, context);
+    const step = schedule(base(effect.action, description), ready, context);
     effect.scheduled = step;
     effect.reason = ready?.source ?? "target timing";
     const nominal = timing[scriptStep(step)];

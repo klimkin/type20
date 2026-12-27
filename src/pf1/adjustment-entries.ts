@@ -335,7 +335,9 @@ export class Context {
       case "proficiency": return emit("equipment",
         e.forEachThing(action.weapons,[e.collectTags(x.eachThing,"WepProf")]),e.giveTags(x.hero,"WepProf"));
       case "appendDescription": {
-        const target = action.target ? this.pick(action.target) : x.self;
+        // ItemPower tooltips ignore DescAppend. The carrier displays it
+        // under Additional Info, once even for a power passed to other weapons.
+        const target = action.target ? this.pick(action.target) : this.host?.target ?? x.self;
         return emit(this.minion ? "actorSummary" : "checks",
           e.append(x.textField("DescAppend",target),x.format("{br}",this.label(action.label))));
       }
@@ -587,7 +589,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   }
   let order: ReturnType<typeof resolve>;
   try {
-    order = resolve(analysis, !!source.minion);
+    order = resolve(analysis, source.minion ? "actorSummary" : "checks");
   } catch (error) {
     if (!report || !(error instanceof TimingError)) throw error;
     analysis.details.push(error.message, error.detail);

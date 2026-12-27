@@ -69,11 +69,27 @@ test("property text names its carrier once, even when the property can pass on",
   ] });
   const evaluations = parseXml(generate(power)).one("thing").all("eval");
   for (const level of [1, 2]) {
-    const fields = { name: "Frost", livename: "", DescAppend: "" };
-    for (const evaluation of evaluations)
-      script(evaluation.text)(fields, { carrier: { name: "Longbow" }, level });
+    const fields = { name: "Frost", livename: "" };
+    const carrier = { name: "- Custom / magic weapon -", DescAppend: "Existing" };
+    for (const evaluation of evaluations) {
+      // A custom weapon still has the editor's placeholder during calculation.
+      if (evaluation.attr("phase") === "Render") carrier.name = "Longbow";
+      script(evaluation.text)(fields, { carrier, level });
+    }
     expect(fields.livename).toBe("Longbow");
-    expect(fields.DescAppend).toBe(level === 1 ? "" : "{br}Carried by Longbow");
+    expect(carrier.DescAppend).toBe(level === 1 ? "Existing" : "Existing{br}Carried by Longbow");
+  }
+});
+
+test("armor property descriptions follow equipment and preserve fragment order", () => {
+  const power = armorProperty({ ...frost, effects: armor => [
+    appendDescription(nameOf(armor)), appendDescription("Frost protection"),
+  ] });
+  for (const gIsEquip of [0, 1]) {
+    const carrier = { name: "Chain shirt", gIsEquip, DescAppend: "" };
+    for (const evaluation of parseXml(generate(power)).one("thing").all("eval"))
+      script(evaluation.text)({}, { carrier });
+    expect(carrier.DescAppend).toBe(gIsEquip ? "{br}Chain shirt{br}Frost protection" : "");
   }
 });
 

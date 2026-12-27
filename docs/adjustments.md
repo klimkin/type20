@@ -480,8 +480,10 @@ as a bow's to its ammunition. Keep an effect on the hero separate from an effect
 the weapon, outside a shared `when`. A hero effect cannot depend on the
 property weapon.
 
-`title(nameOf(weapon))` and `appendDescription(nameOf(weapon))` name the
-item carrying the property once. To show a value or condition specific
+`title(nameOf(weapon))` names the property after its carrier.
+`appendDescription(nameOf(weapon))` adds the finished name once under
+**Additional Info** on the carrying weapon. Hero Lab's property tooltip
+shows the static description. To show a value or condition specific
 to each recipient weapon, use `annotate(weapon, label)` or
 `appendDescription(label, weapon)` instead.
 

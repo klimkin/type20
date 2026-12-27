@@ -87,7 +87,9 @@ function compileRecord(spec: EffectSpec, options: Options) {
   const effects = analysis.collect(spec.effects ?? []);
   if (options.nativeSkills?.length)
     analysis.collect(options.nativeSkills, { entry: id, name: "Equipped skill", native: true });
-  const order = resolve(analysis);
+  // Custom weapons and armor keep a placeholder name until rendering.
+  // Schedule all property description fragments together to preserve their order.
+  const order = resolve(analysis, options.host ? "presentation" : "checks");
   const numbers = compileActions({ id, name: spec.name, effects: order(values) }, analysis, {
     guards: options.guards, ...(options.choices && { choices: options.choices }), host: { ref: own, target: self },
     ...(options.sourceLevel !== undefined && { sourceLevel: options.sourceLevel }),
