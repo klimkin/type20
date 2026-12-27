@@ -1,4 +1,4 @@
-import { key as recordKey } from "./expressions";
+import { thingId } from "./identity";
 
 // Tuples retain Hero Lab's sibling order, repeated fields and script timing directives.
 type Empty = Record<string, never>;
@@ -81,9 +81,13 @@ const escapeXml = (s: string) =>
 type Element = readonly [string, Record<string, Value>, ...(Element | string | undefined)[]];
 function render([tag, attrs, ...parts]: Element, indent: string, multiline = false): string {
   if (!/^[a-z_]+$/.test(tag)) throw new Error(`Invalid element: ${tag}`);
+  if (tag === "thing") {
+    thingId(String(attrs.id ?? ""));
+    if (attrs.replaces !== undefined) thingId(String(attrs.replaces));
+  }
   if (tag === "bootstrap") {
     if (typeof attrs.thing !== "string") throw Error("Expected a record ID for bootstrap.thing");
-    recordKey(attrs.thing);
+    thingId(attrs.thing);
   }
   let start = indent + "<" + tag;
   for (const [key, value] of Object.entries(attrs)) {

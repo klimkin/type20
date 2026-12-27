@@ -1,4 +1,4 @@
-import { checkDictionary, checkShape, type OptionShape, ruleLabel } from "./identity";
+import { checkDictionary, checkShape, type OptionShape, ruleLabel, thingId } from "./identity";
 import { compileForm, type Form } from "./form";
 import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
@@ -59,7 +59,7 @@ export function tag(group: string, tag: Value, name?: string, abbrev = name): Ta
 }
 
 export function link(id: string, tags: readonly Tag[] = [], values: Fields = {}): Grant {
-  return { id: key(id), tags, values };
+  return { id: thingId(id), tags, values };
 }
 
 function fields(owner: string, values: Fields = {}) {
@@ -88,7 +88,7 @@ function bootstrap(grant: Grant): Bootstrap {
   if (!grant || typeof grant !== "object" || "kind" in grant)
     throw Error("Expected a compiled grant. Use an innate helper for a creature grant.");
   const { id, condition, tags, values } = grant;
-  return ["bootstrap", { thing: key(id) },
+  return ["bootstrap", { thing: thingId(id) },
     ...(condition ? [["containerreq", condition.stage, read(condition.test,new Scope())] as const] : []),
     ...(tags ?? []).map(t => ["autotag", t] as const),
     ...fields(id, values).map(v => ["assignval", v] as const)];
@@ -108,9 +108,9 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
   // Hero Lab requires evaluations before validation and prerequisites.
   const order = { run: 0, validate: 1, require: 2, prerequisite: 3 };
   const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);
-  return ["thing", { id: key(id), name, compset: key(r.component),
+  return ["thing", { id: thingId(id), name, compset: key(r.component),
     ...(description !== undefined && { description }), ...(summary !== undefined && { summary }),
-    ...(replaces !== undefined && { replaces: key(recordId(replaces)) }),
+    ...(replaces !== undefined && { replaces: thingId(recordId(replaces)) }),
     ...(r.uniqueness && { uniqueness: r.uniqueness }),
     ...(r.stacking && { stacking: r.stacking }),
     ...(r.transaction !== undefined && { xactspecial: r.transaction }) },

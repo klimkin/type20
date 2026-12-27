@@ -6,6 +6,14 @@ export function requireValid(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
 }
 
+// Hero Lab Classic accepts 17 characters for thing IDs. Other names
+// (including generated control identifiers) have separate constraints.
+export function thingId(value: string) {
+  requireValid(typeof value === "string" && /^[a-zA-Z][a-zA-Z0-9_]{0,16}$/.test(value),
+    `Invalid Hero Lab ID: ${value} (expected a record ID of 1 to 17 characters)`);
+  return value;
+}
+
 export function id(value: string) {
   requireValid(typeof value === "string" && /^[a-zA-Z][a-zA-Z0-9_]{0,9}$/.test(value), `Invalid Hero Lab ID: ${value}`);
 }
@@ -16,7 +24,7 @@ export function literal(value: string) {
 }
 
 export function validateIdentity(definition: { id: string; source: { name: string } }) {
-  id(definition.id);
+  thingId(definition.id);
   literal(definition.source.name);
 }
 

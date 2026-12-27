@@ -1,11 +1,10 @@
 import { grantStages } from "./timing";
-import { checkShape } from "../compiler/identity";
-import { identifier } from "./validation";
+import { checkShape, thingId } from "../compiler/identity";
 import type { Instance } from "../adjustment";
 import type { Bootstrap } from "../compiler/document";
 
 export function instances(id: string, entries: readonly Instance[]): Bootstrap[] {
-  identifier(id);
+  thingId(id);
   if (!entries.length) throw Error("Invalid activation instances");
   const seen = new Set<number>();
   return entries.map(entry => {

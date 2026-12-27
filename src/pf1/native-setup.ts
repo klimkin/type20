@@ -9,7 +9,7 @@ import { identifier } from "./validation";
 export function inheritTags(source: NativeRecord,group: string,destination: Target = self) {
   const allowed = local("allowed","string"),cut = local("cut");
   return [
-    declare(allowed),declare(cut),set(allowed,format(tagList(definition(identifier(source.id)),group,","),",")),
+    declare(allowed),declare(cut),set(allowed,format(tagList(definition(source.id),group,","),",")),
     set(cut,position(allowed,",")),repeatWhile(gt(cut,0),[
       assignText(destination,left(allowed,cut)),set(allowed,right(allowed,subtract(length(allowed),cut,1))),
       set(cut,position(allowed,",")),

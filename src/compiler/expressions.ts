@@ -1,4 +1,4 @@
-import { integerInRange, literal } from "./identity";
+import { integerInRange, literal, thingId } from "./identity";
 
 export function key(id: string) {
   if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
@@ -188,9 +188,9 @@ export const hasFocus = expr<number>(() => "state.isfocus");
 export const eachThing = target(() => "eachthing");
 export const each = target(() => "eachpick");
 export const linked = (p: Target,id: string) => target(s => `${prefix(p,s)}linkage[${key(id)}]`);
-export const attached = (id: string) => target(() => `gizmo.child[${key(id)}]`);
-export const child = (id: string) => target(() => `hero.child[${key(id)}]`);
-export const find = (id: string) => target(() => `hero.childfound[${key(id)}]`);
+export const attached = (id: string) => target(() => `gizmo.child[${thingId(id)}]`);
+export const child = (id: string) => target(() => `hero.child[${thingId(id)}]`);
+export const find = (id: string) => target(() => `hero.childfound[${thingId(id)}]`);
 export const prefix = (p: Target,s: Scope) => p === self ? "" : read(p,s)+".";
 export const declaredText = (id: string,p = self) => writable<string>(s => {
   const path = `${prefix(p,s)}field[${key(id)}]`;
@@ -200,7 +200,7 @@ export const declaredText = (id: string,p = self) => writable<string>(s => {
 export const displayName = (p: Target) => expr<string>(s => prefix(p,s)+"livename");
 export const recordId = (p: Target) => expr<string>(s => prefix(p,s)+"idstring");
 export const isMinion = expr<number>(() => "hero.isminion");
-export const hasChild = (p: Target,id: string) => expr<number>(s => `${prefix(p,s)}childexists[${key(id)}]`);
+export const hasChild = (p: Target,id: string) => expr<number>(s => `${prefix(p,s)}childexists[${thingId(id)}]`);
 export const tagValue = (p: Target,group: string,id: string) =>
   expr<number>(s => `${prefix(p,s)}tagis[${key(group)}.${key(id)}]`);
 export const tagCount = (p: Target,group: string,id: string) =>
@@ -240,11 +240,11 @@ export const matchAny = (...args: Filter[]) => combine(args," | ",10);
 export const timing = expr<string>(() => "state.timing");
 export const isRoot = expr<number>(() => "isroot");
 export const uppercase = (text: Text) => expr<string>(s => "uppercase("+read(text,s)+")");
-export const definition = (id: string) => target(() => "state.thing["+key(id)+"]");
+export const definition = (id: string) => target(() => "state.thing["+thingId(id)+"]");
 export const minion = (id: string) => target(() => "hero.minion["+key(id)+"]");
-export const childFound = (p: Target,id: string) => target(s => prefix(p,s)+"childfound["+key(id)+"]");
-export const childLives = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"childlives["+key(id)+"]");
-export const bootstrapped = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"isbootstrap["+key(id)+"]");
+export const childFound = (p: Target,id: string) => target(s => prefix(p,s)+"childfound["+thingId(id)+"]");
+export const childLives = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"childlives["+thingId(id)+"]");
+export const bootstrapped = (p: Target,id: string) => expr<number>(s => prefix(p,s)+"isbootstrap["+thingId(id)+"]");
 // The number at the end of a tag, such as 5 in ClSpecWhen.5. Missing tags read as 0.
 export const tagNumber = (p: Target,group: string) => expr<number>(s => prefix(p,s)+"tagvalue["+key(group)+".?]");
 export const tagMaximum = (p: Target,group: string) => expr<number>(s => prefix(p,s)+"tagmax["+key(group)+".?]");

@@ -1,7 +1,7 @@
 import type { Adjustment, AdjustmentFeature } from "../adjustment";
-import { checkDictionary } from "../compiler/identity";
+import { checkDictionary, thingId } from "../compiler/identity";
 import { link, recordId, tag, type Link } from "../compiler/records";
-import { identifier, requireKind, reference, type CatalogOf } from "./validation";
+import { requireKind, reference, type CatalogOf } from "./validation";
 
 const benefits = ["ability", "classAbility", "feat", "language"] as const;
 const creatureTraits = [...benefits, "subtype"] as const;
@@ -55,7 +55,7 @@ function checkedGrant(destination: Destination, target: Link) {
 function checkFeature(feature: AdjustmentFeature) {
   if (feature?.kind !== "grant") throw Error("Expected an existing record to grant or special(...) for a new ability");
   if (feature.special) {
-    identifier(feature.id);
+    thingId(feature.id);
     if ("recordType" in feature || "properties" in feature) throw Error("A new special cannot also reference an existing record");
     return;
   }

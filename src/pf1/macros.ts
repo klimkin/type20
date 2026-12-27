@@ -1,7 +1,8 @@
 import { each,macroField,macroValue,type Numeric,type Target,type Text } from "../compiler/expressions";
+import { thingId } from "../compiler/identity";
 import { macro } from "../compiler/effects";
 import type { PickRef } from "../adjustment";
-import { identifier, lookup, signedInteger } from "./validation";
+import { lookup, signedInteger } from "./validation";
 
 const bonusMacros = {
   enhancement: "enhancementbonus", competence: "competencebonus", resistance: "resistancebonus",
@@ -33,7 +34,7 @@ export const abilityValue = (id: string) => macroField("value",id);
 // optional, and the macro accepts only a fixed ID, never a chosen pick.
 export function nativeField(target: PickRef, field: string) {
   if (target.kind !== "fixed") return;
-  const id = identifier(target.id);
+  const id = thingId(target.id);
   if (field === "Bonus" && (target.type === "skill" || target.type === "skills"))
     return macroField("skillbonus", id);
   if (field === "abDC" && target.type === "ability") return macroField("dc", id);

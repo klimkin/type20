@@ -112,6 +112,16 @@ With mode 6 still selected, Improved Critical (rapier) alone gave 15–20. Addin
 
 The first load exposed a timing error. A weapon's first script ran at `First/495`, before the ordinary grant condition at `First/500`. The compiler now schedules typed weapon grants at `First/400`. An [independent longspear test](../test/native-records.test.ts) also verifies that ordinary grants keep their timing.
 
+### Record IDs and overlapping saves
+
+Hero Lab Classic accepted an 11-character feat ID and a 17-character
+one. It rejected IDs of 18, 19 and 20 characters. The 17-character feat
+was granted once on a blank hero. It gave all saves +2 circumstance and
++2 morale. The granting feat checked `hasRecord` for another +3 circumstance
+to Will and `hasFeat` for +3 morale to Reflex. The displayed saves were
+Fortitude +4, Reflex +5 and Will +7. The [regression](../test/record-ids.test.ts)
+checks these totals and the boundary across definitions and references.
+
 ## Extending coverage
 
 Use the Authoring Kit for script permissions, [field trials](adjustment-storage.md) and the Pathfinder editor for storage, and `timing.xml` for execution order. Record the Classic and game data versions alongside new observations. Keep rule-specific limits such as the Telekinesis cap and Guarded Stance's situational bonus in [catalog tests](../test/catalog.test.ts).

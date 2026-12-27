@@ -15,7 +15,7 @@ import type {
   Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
 } from "../adjustment";
 import { reserve, reserveShared, type Bootstrap, type Thing, type ThingPart } from "../compiler/document";
-import { checkShape, ruleLabel, validateIdentity, withRuleContext } from "../compiler/identity";
+import { checkShape, ruleLabel, thingId, validateIdentity, withRuleContext } from "../compiler/identity";
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
 import { savedState } from "../compiler/saved-state";
@@ -181,12 +181,12 @@ export class Context {
       if (ref !== this.host?.ref) throw Error("Item reference outside its property");
       return this.host.target;
     }
-    return ref.kind === "fixed" ? x.child(identifier(ref.id)) : this.chosen(ref);
+    return ref.kind === "fixed" ? x.child(ref.id) : this.chosen(ref);
   }
 
   reference(ref: ThingRef | PickRef): x.Target {
     switch (ref.kind) {
-      case "definition": return x.definition(identifier(ref.id));
+      case "definition": return x.definition(ref.id);
       case "definitionChoice": return this.chosen(ref);
       case "bootstrap":
         if (ref !== this.bootstrap) throw Error("Bootstrap outside its loop");
@@ -232,7 +232,7 @@ export class Context {
       case "tagMax": return x.tagMaximum(this.reference(value.target),identifier(value.group));
       case "definitionValue": return x.numberField(identifier(value.field),this.reference(value.target));
       case "heroField": return x.heroValue(identifier(value.id));
-      case "macro": return x.macroValue(value.name,value.id === undefined ? undefined : identifier(value.id));
+      case "macro": return x.macroValue(value.name,value.id === undefined ? undefined : thingId(value.id));
       case "indexed": return x.tableNumber(this.pick(value.stat.target),identifier(value.stat.field),this.number(value.index));
       case "quotient":
         if (value.divisor <= 0) throw Error("Expected positive divisor");
@@ -297,9 +297,9 @@ export class Context {
         return (filter.exclude ? x.absent : x.present)(
           x.tagValue(this.pick(target),identifier(filter.group),identifier(filter.tag)));
       }
-      case "hasBootstrap": return x.present(x.bootstrapped(this.reference(test.target),identifier(test.id)));
-      case "definitionIs": return same(x.recordId(this.reference(test.target)),identifier(test.id));
-      case "exists": return x.present(x.childLives(this.actor(test.minion),identifier(test.id)));
+      case "hasBootstrap": return x.present(x.bootstrapped(this.reference(test.target),test.id));
+      case "definitionIs": return same(x.recordId(this.reference(test.target)),thingId(test.id));
+      case "exists": return x.present(x.childLives(this.actor(test.minion),test.id));
       case "all":
       case "any": {
         if (!test.terms.length) throw Error("Empty predicate");
@@ -358,7 +358,7 @@ export class Context {
         const filter = action.component === undefined ? undefined : x.tagged("component",identifier(action.component));
         this.block(action, body => target.kind === "definitionChoice"
           ? e.forEachBootstrap(this.reference(target),body,filter)
-          : e.forEachThing(identifier(target.component),[e.forEachBootstrap(x.eachThing,body,filter)],x.tagged("thingid",identifier(target.id))));
+          : e.forEachThing(identifier(target.component),[e.forEachBootstrap(x.eachThing,body,filter)],x.tagged("thingid",thingId(target.id))));
         this.bootstrap = undefined;
         return;
       }
@@ -390,7 +390,7 @@ export class Context {
           ? e.assignTag(p,group,identifier(action.tag)) : e.removeTag(p,group,action.tag === "?" ? undefined : identifier(action.tag)));
       }
       case "heroValue": return emit(e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
-      case "abilityValue": return emit(e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
+      case "abilityValue": return emit(e.increase(abilityValue(thingId(action.id)),this.number(action.amount)));
       case "bonus": {
         const field = identifier(action.field), target = this.pick(action.target), amount = this.number(action.amount);
         // #applybonus keeps only the highest value written to the pick.
@@ -437,7 +437,7 @@ function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): ThingPart
   if (grant.kind === "grant" && !grant.special) {
     for (const benefit of benefitTags("adjustment", grant.recordType)) tags.push(["autotag", benefit]);
   }
-  return ["bootstrap", { thing: identifier(grant.id) }, ["containerreq", stage, requirement], ...tags];
+  return ["bootstrap", { thing: thingId(grant.id) }, ["containerreq", stage, requirement], ...tags];
 }
 
 function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[], reserved: Set<string>) {
@@ -530,7 +530,7 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
   if (race === undefined) return [["minion", { id }]];
   const races: Bootstrap[] = [];
   if (typeof race === "string") {
-    races.push(["bootstrap", { thing: identifier(race) }]);
+    races.push(["bootstrap", { thing: thingId(race) }]);
   } else {
     if (race?.input?.kind !== "definitionChoice" || race.input.recordType !== "race") throw Error("Expected race choices");
     const { input, directSpeeds } = race;
@@ -544,7 +544,7 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
     for (let start = 0; start < ids.length; start += 60) {
       const lines = [selectionGuard(ctx.binding(input).field)];
       for (const raceId of ids.slice(start, start + 60)) {
-        const tag = "tR" + Bun.SHA256.hash(id + ":" + identifier(raceId), "hex").slice(0, 8);
+        const tag = "tR" + Bun.SHA256.hash(id + ":" + thingId(raceId), "hex").slice(0, 8);
         reserve(reserved, "Custom tag", tag);
         ctx.tags.push(["tag", { group: "Custom", tag, name: tag }]);
         lines.push(e.when(same(x.recordId(chosen),raceId),[e.assignTag(actor,"Custom",tag)]));
@@ -557,7 +557,7 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
     if (directSpeeds.length) {
       const clear = [selectionGuard(ctx.binding(input).field)];
       for (const speed of directSpeeds) {
-        clear.push(e.when(x.absent(x.bootstrapped(chosen,identifier(speed))),[e.removeTag(x.childFound(actor,speed),"Value")]));
+        clear.push(e.when(x.absent(x.bootstrapped(chosen,thingId(speed))),[e.removeTag(x.childFound(actor,speed),"Value")]));
       }
       ctx.actorSetup.push(scheduled("First",3,clear));
     }
@@ -644,7 +644,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
       ...gizmo.contents.map(ref => {
         if (ref?.kind !== "definition" || !ref.recordType || !ref.component)
           throw Error("Expected a native record for gizmo " + gizmo.entity);
-        return ["bootstrap", { thing: identifier(ref.id) }] as const;
+        return ["bootstrap", { thing: thingId(ref.id) }] as const;
       })]);
   }
   const grants: ThingPart[] = [];

@@ -62,7 +62,7 @@ test("tag reads keep the definition and the hero's own picks separate", () => {
 test("native lookups reject invalid identifiers and escaped loop variables", () => {
   const render = (label: Label) => compile(adjustment({ id: "pRead", name: "Read", effects: [appendDescription(label)] }));
   const weapon = record(components.weapons, "wBite");
-  expect(() => render(idOf(record(components.weapons, "bad]")))).toThrow("Invalid identifier");
+  expect(() => render(idOf(record(components.weapons, "bad]")))).toThrow("Invalid Hero Lab ID");
   expect(() => render(signed(definitionValue(weapon, "a.b")))).toThrow("Invalid identifier");
   expect(() => render(tagIds(weapon, "Value.?"))).toThrow("Invalid identifier");
   expect(() => render(signed(tagMax(weapon, "Value.?")))).toThrow("Invalid identifier");

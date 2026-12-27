@@ -36,7 +36,7 @@ test("native forms own their controls and their collections cannot escape", () =
   const effects = [forEach(form.naturalAttacks, a => [appendDescription(a.summary)])];
   expect(() => compile(adjustment({ ...base, polyForm: beastShape(2).polyForm, effects }))).toThrow("Undeclared gizmo");
   expect(() => compile(adjustment({ ...base, id: "pBeasShap1" }))).toThrow("inherit itself");
-  expect(() => compile(adjustment({ ...base, polyForm: { ...form.polyForm, source: record(components.adjustments, "injected!") } }))).toThrow("Invalid identifier");
+  expect(() => compile(adjustment({ ...base, polyForm: { ...form.polyForm, source: record(components.adjustments, "injected!") } }))).toThrow("Invalid Hero Lab ID");
 });
 
 test("a non-polymorph adjustment inherits native tags before its guarded programs", () => {

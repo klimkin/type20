@@ -93,5 +93,5 @@ test("a separate actor cannot leak collections or predicates to another adjustme
   }))).toThrow("Pick menus require the current hero");
   expect(() => compile(adjustment({
     id: "pOther", name: "Other", minion: raceActor("mTest", "bad!").minion, effects: [appendDescription("Test")],
-  }))).toThrow("Invalid identifier");
+  }))).toThrow("Invalid Hero Lab ID");
 });
