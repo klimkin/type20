@@ -1,0 +1,15 @@
+# Fey-Touched verification
+
+On December 27, 2026, Hero Lab Classic 8.9h and Pathfinder 14.19 loaded
+a fresh, unsaved Fighter 5 with no race and every ability score at 10.
+The temporary AAA Fey 27 record copied Fey-Touched without its source
+or replacement binding. After adding it once, the Templates picker
+lost that entry and its count fell from 324 to 323. A second addition
+was unavailable. The creature had one template, Will +3, DR 5/cold iron,
+CR 6 and SR 11, with one entry for each. Hero Lab warned that an inherited
+template was being added after class levels. The hero was not saved.
+
+The [Fey-Touched tests](../test/fey-touched.test.ts) check the native
+single-addition contract and replay the defense tiers and familiar
+prerequisites. Familiar resistance is delegated to the installed MinionSR
+procedure with a +5 argument; the simulator does not implement that procedure.
