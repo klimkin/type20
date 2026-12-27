@@ -325,3 +325,14 @@ test("each neutral opposition gives its penalty and changing it waits for a redr
     expect(hero.root.Notes).toBe(saved);
   }
 });
+
+// Source: docs/simulator.md, Tracker starting controls, Classic 8.9h / Pathfinder 14.19.
+test("tracker starting controls match the recorded native picker and history controls", () => {
+  for (const [rule, noIncrement] of [[training, false], [harrowing, true]] as const) {
+    const parent = parseXml(compile(rule)).all("thing")[0]!;
+    expect(parent.attr("uniqueness")).toBe("useronce");
+    expect(parent.one("fieldval", { field: "pIsOn" }).attr("value")).toBe("1");
+    expect(parent.all("fieldval").find(f => f.attr("field") === "pAdjust")?.attr("value") ?? "0").toBe("0");
+    expect(parent.all("tag").some(t => t.attr("group") === "Helper" && t.attr("tag") === "NoIncr")).toBe(noIncrement);
+  }
+});

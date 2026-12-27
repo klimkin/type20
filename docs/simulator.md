@@ -169,3 +169,14 @@ Use the recorded [stacking and menu](bonus-verification.md#stacking-and-menus) a
 examples. For a new native interaction, record the starting character,
 switches, observed values and versions. Add an offline replay when the
 behavior can be modeled, keeping the live check for UI and persistence.
+
+### Tracker starting controls
+
+On December 27, 2026, a new blank, unsaved PC in Hero Lab Classic 8.9h
+with Pathfinder 14.19 had 413 available adjustment choices. Adding Training
+drill removed it from the picker (412 choices); adding Harrowing removed
+that too (411). Both adjustments started enabled. Training drill showed
+counter 0 and increment/decrement arrows for live/history, +3 initiative,
+and two ready, unchecked penalty rows. Harrowing showed a wrench and no
+increment/decrement arrows. With no alignment selected it displayed Set up.
+The disposable hero was closed without saving.
