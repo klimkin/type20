@@ -46,6 +46,13 @@ test("nested expressions preserve precedence and materialize conditional values 
   expect(() => generate(p.on("display",[p.set(p.state.name,'bad"')]))).toThrow("Unsafe");
 });
 
+test("programs only accept known Pathfinder bonus and modifier names", () => {
+  // @ts-expect-error Dynamic strings must not produce arbitrary macro names.
+  expect(() => p.bonus("insigth", p.self, 2)).toThrow(/Unknown bonus.*insigth/);
+  // @ts-expect-error Only bonus and penalty are supported here.
+  expect(() => p.modify("penality", "BonLuck", p.self, 1)).toThrow(/Unknown modifier.*penality/);
+});
+
 test("macro arguments use typed locals for commas and preserve simple arguments", () => {
   const existing = p.local("macroArg");
   const xml = generate(p.on("checkModifiers",[

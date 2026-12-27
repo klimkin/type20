@@ -1,14 +1,21 @@
 import { each,macroField,macroValue,type Numeric,type Target,type Text } from "../compiler/expressions";
 import { macro } from "../compiler/effects";
 import type { PickRef } from "../adjustment";
-import { identifier, signedInteger } from "./validation";
+import { identifier, lookup, signedInteger } from "./validation";
 
-export type Bonus = "enhancement" | "competence" | "resistance" | "morale" | "insight" | "dodge" | "luck";
+const bonusMacros = {
+  enhancement: "enhancementbonus", competence: "competencebonus", resistance: "resistancebonus",
+  morale: "moralebonus", insight: "insightbonus", dodge: "dodgebonus", luck: "luckbonus",
+};
+const modifierMacros = { bonus: "applybonus", penalty: "applypenalty" };
+export type Bonus = keyof typeof bonusMacros;
+
 // Native bonus macros can bypass the ordinary adjustment expression compiler.
 const modifierAmount = (value: Numeric) => typeof value === "number" ? signedInteger(value, "modifier") : value;
-export const bonus = (kind: Bonus,p: Target,amount: Numeric) => macro(kind+"bonus",[p,{number:modifierAmount(amount)}]);
-export const modify = (kind: "bonus" | "penalty",field: string,p: Target,amount: Numeric,compact = false) =>
-  macro("apply"+kind,[{symbol:field},p,{number:modifierAmount(amount)}],compact);
+export const bonus = (kind: Bonus,p: Target,amount: Numeric) =>
+  macro(lookup(bonusMacros,kind,"bonus"),[p,{number:modifierAmount(amount)}]);
+export const modify = (kind: keyof typeof modifierMacros,field: string,p: Target,amount: Numeric,compact = false) =>
+  macro(lookup(modifierMacros,kind,"modifier"),[{symbol:field},p,{number:modifierAmount(amount)}],compact);
 export const situational = (p: Target,note: Text,source: Text) =>
   macro("situational",[p === each ? {symbol:"each"} : p,{text:note},{text:source}]);
 export const extraDamage = (p: Target,amount: Text,kind: Text) => macro("extradamage",[p,{text:amount},{text:kind}]);

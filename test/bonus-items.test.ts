@@ -14,6 +14,12 @@ const crown = {
   procedures: { name: "crownName", weight: "crownMass", warning: "crownWarn" }, items: [item],
 } as const;
 
+test("an unknown bonus cannot become a nonexistent Hero Lab macro", () => {
+  // @ts-expect-error The preset and the underlying program must reject a misspelling.
+  expect(() => compile(bonusItems({ ...crown, items: [{ ...item, bonus: "enhancemnt" }] }))).toThrow(/Unknown bonus.*enhancemnt/);
+  expect(compile(bonusItems({ ...crown, items: [{ ...item, bonus: "enhancement" }] }))).toContain("#enhancementbonus[");
+});
+
 test("a direct bonus item build requires the text used in generated names", () => {
   expect(compile(bonusItems(crown))).toContain("Crown of ");
   // @ts-expect-error An omitted noun used to print "undefined of ".
