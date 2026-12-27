@@ -58,7 +58,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
     trigger({root},label);
   }
   function run({root,actions,ui,labels:captions}: Tracker, options: Run = {}) {
-    const {context,totals} = session({...options,parent:root});
+    const {context,totals} = session({...options,parent:root,parentComponent:master.attr("compset")});
     const tags = actions.map(() => [...initialTags]);
     for (const {index,evaluate} of jobs) {
       if (!index) evaluate(root, context);

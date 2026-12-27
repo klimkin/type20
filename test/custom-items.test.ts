@@ -9,7 +9,7 @@ import {
 import { adjustments } from "./simulation/adjustments";
 import { hero } from "./simulation/expressions";
 
-const skill = p.selection("pChosen").chosen;
+const skill = p.state.skill(1).chosen;
 function lesson(effect: p.Effect) {
   return adjustments(compile(catalog({
     name: "Tutors", records: [{
@@ -22,24 +22,24 @@ function lesson(effect: p.Effect) {
 test("equipped skill rank grants keep the highest value in either order", () => {
   const apply = lesson(grantSkillRanks(skill,p.state.index));
   for (const amounts of [[10,3],[3,10],[10,10]]) {
-    const chosen = { fields: { skItem: 0 },tags: [] };
-    for (const usrIndex of amounts) apply("ioLesson",{ gIsEquip: 1,usrIndex },{ chosen });
-    expect(chosen.fields.skItem).toBe(10);
-    apply("ioLesson",{ gIsEquip: 0,usrIndex: 20 },{ chosen });
-    expect(chosen.fields.skItem).toBe(10);
+    const skills = { gInnaSkl1: { skItem: 0 } };
+    for (const usrIndex of amounts) apply("ioLesson",{ gIsEquip: 1,usrIndex },{ skills });
+    expect(skills.gInnaSkl1.skItem).toBe(10);
+    apply("ioLesson",{ gIsEquip: 0,usrIndex: 20 },{ skills });
+    expect(skills.gInnaSkl1.skItem).toBe(10);
   }
 });
 
 test("additive item scripts can leave more ranks than a full Hit Dice grant", () => {
   const h = hero();
   h.sheet.tHitDice = 10;
-  const chosen = { fields: { skItem: 0 },tags: [] };
-  const run = (effect: p.Effect) => lesson(effect)("ioLesson",{ gIsEquip: 1 },{ hero: h,chosen });
+  const skills = { gInnaSkl1: { skItem: 0 } };
+  const run = (effect: p.Effect) => lesson(effect)("ioLesson",{ gIsEquip: 1 },{ hero: h,skills });
   run(grantSkillRanks(skill,hitDice));
   run(p.increase(p.numberField("skItem",skill),3));
-  expect(chosen.fields.skItem).toBe(13);
+  expect(skills.gInnaSkl1.skItem).toBe(13);
   run(grantSkillRanks(skill,hitDice));
-  expect(chosen.fields.skItem).toBe(13);
+  expect(skills.gInnaSkl1.skItem).toBe(13);
   // @ts-expect-error Unchecked builds must not silently ignore a third argument.
   expect(() => grantSkillRanks(skill,hitDice,"replace")).toThrow("grantSkillRanks");
 });

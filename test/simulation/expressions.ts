@@ -26,6 +26,9 @@ export type Menus = {
   menuTags?: Record<string, string[]>;
 };
 export type Options = Menus & {
+  component?: string;
+  parentComponent?: string;
+  components?: ReadonlyMap<Fields, string>;
   parentMenus?: Menus;
   modifiers?: Record<string, number>;
   scores?: Record<string, number>;
@@ -69,7 +72,9 @@ export function required<T>(value: T | undefined, name: string): T {
 }
 
 export function selected(frame: Frame, token: string, field: string): PickState | undefined {
-  const owner = token.startsWith("root.") ? frame.parentMenus : frame;
+  const root = token.startsWith("root.");
+  checkOwner(frame, root ? required(frame.parent, token) : frame.self, field);
+  const owner = root ? frame.parentMenus : frame;
   if (field === "pChosen") return owner?.chosen;
   const fields = owner?.menus?.[field];
   if (fields) return { fields, tags: owner.menuTags?.[field] ?? [] };
@@ -91,23 +96,56 @@ function checkTarget(f: Frame, id: string) {
   return id;
 }
 
-// Only these native fields can start absent in a sparse fixture. Initialize
-// any additional field on its own pick, just as for an extra hero target.
-const implicitFields = new Set([
-  "Bonus", "Penalty", "DescAppend", "CustDesc", "Notes", "livename", "shortname",
-  "abDuration", "abImprove", "abSumm", "abText", "abText2", "abUserVal", "abValue", "abValue2", "abValue5",
-  "abilActive", "abilAct2", "actName", "actUser", "trkMax", "trkUsed",
-  "pAdjust", "pCandExpr", "pCandExpr2", "pDuration", "pIsOn", "pMode", "pModeTable", "pSource", "pUsePicks", "pUsePicks2",
-  "gCost", "gIsEquip", "gSizeMod", "gWeight", "iCL", "skItem", "wFixRanDam", "wSizeMod",
-  "usrCandid1", "usrCandid2", "usrCandid3", "usrCandid4", "usrIndex",
-]);
+// Sparse fields belong to particular component sets. Keep this independent
+// of the compiler so a bad field emitted by a builder cannot authorize itself.
+const nativeFields = new Map<string, ReadonlySet<string>>();
+function fieldsOn(components: string[], ...names: string[]) {
+  const owners = new Set(components);
+  for (const name of names) nativeFields.set(name, owners);
+}
+const abilities = ["Ability", "RaceSpec", "ClSpecial", "CustomSpec", "Feat", "InPlay", "Wondrous", "ItemPower", "Gear"];
+const equipment = ["Gear", "Wondrous", "Weapon", "Armor"];
+fieldsOn(["InPlay"], "pChosen", "pChosen2", "pAdjust", "pCandExpr", "pCandExpr2", "pDuration", "pIsOn", "pMode", "pModeTable",
+  "pSource", "pUsePicks", "pUsePicks2");
+fieldsOn(abilities, "abDuration", "abImprove", "abSumm", "abText", "abText2", "abUserVal", "abValue",
+  "abValue2", "abValue5", "abilActive", "abilAct2", "actName", "actUser", "trkMax", "trkUsed",
+  "usrChosen1", "usrChosen2", "usrChosen3", "usrChosen4", "usrCandid1", "usrCandid2", "usrCandid3", "usrCandid4", "usrIndex");
+fieldsOn(equipment, "gCost", "gIsEquip", "gSizeMod", "gWeight");
+fieldsOn(["Wondrous", "ItemPower"], "iCL");
+fieldsOn(["Wondrous"], "gInnaSkl1", "gInnaSkl2", "gInnaSkl3");
+fieldsOn(["Weapon"], "wFixRanDam", "wSizeMod");
+fieldsOn(["Skill"], "skItem");
+fieldsOn(["Weapon", "Armor", "Skill", "Attribute", "Save"], "Bonus", "Penalty");
+const commonFields = new Set(["DescAppend", "CustDesc", "Notes", "livename", "shortname"]);
+
+function componentOf(f: Frame, fields: Fields) {
+  if (fields === f.self && f.component) return f.component;
+  if (fields === f.parent && f.parentComponent) return f.parentComponent;
+  const known = f.components?.get(fields);
+  if (known) return known;
+  if (f.hero.weapons.some(p => p.fields === fields)) return "Weapon";
+  if (f.hero.armor.some(p => p.fields === fields)) return "Armor";
+  if (f.hero.classAbilities.some(p => p.fields === fields)) return "ClSpecial";
+  if (f.hero.equipment.some(p => p.fields === fields)) return "Gear";
+  if (f.skills && Object.values(f.skills).includes(fields)) return "Skill";
+}
+
+function checkOwner(frame: Frame, fields: Fields, id: string) {
+  const owners = nativeFields.get(id);
+  if (!owners) return false;
+  const component = componentOf(frame, fields);
+  if (!component) return false;
+  if (!owners.has(component)) throw Error("Unknown simulation field[" + id + "] on " + component);
+  return true;
+}
 
 function recordField(owner: Slot, id: string, index?: string): [Slot, string] {
   const key = index === undefined ? id : id + "[" + index + "]";
-  if (implicitFields.has(id)) return [owner, key];
+  if (commonFields.has(id)) return [owner, key];
   return [f => {
     const fields = owner(f);
-    if (!Object.hasOwn(fields, key)) throw Error("Unknown simulation field[" + key + "]");
+    if (!checkOwner(f, fields, id) && !Object.hasOwn(fields, key))
+      throw Error("Unknown simulation field[" + key + "]");
     return fields;
   }, key];
 }
@@ -117,7 +155,7 @@ export function modifierTarget(owner: string): (f: Frame) => string {
   const child = /^hero\.child\[(\w+)\]$/.exec(owner);
   if (child) return f => checkTarget(f, child[1]!);
   if (owner === "eachpick") return f => String(required(f.item?.fields.id, owner));
-  const menu = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen$/.exec(owner);
+  const menu = /^(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen$/.exec(owner);
   if (menu) return f => String(required(selected(f, owner, menu[1]!)?.fields.id, owner));
   throw Error("Unknown modifier target " + owner);
 }
@@ -129,9 +167,12 @@ export function location(token: string): [Slot, string] {
     return [f => f.hero.bonuses[id(f)] ??= {}, "ModCirc"];
   }
   if (/^hero\.child(?:found)?\[ArmorClass\]\.field\[tACDodge\]\.value$/.test(token)) return [f => f.hero.sheet, "tACDodge"];
-  const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
-  if (skill) return recordField(f => required(f.skills?.[skill[1]!],token), skill[2]!);
-  let match = /^(?:(root|parent|eachpick|eachthing|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
+  const skill = /^field\[(gInnaSkl[123])\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
+  if (skill) return recordField(f => {
+    checkOwner(f, f.self, skill[1]!);
+    return required(f.skills?.[skill[1]!], token);
+  }, skill[2]!);
+  let match = /^(?:(root|parent|eachpick|eachthing|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
   if (match) {
     const [,owner,menu,id,index] = match;
     if (menu) return recordField(f => required(selected(f, token, menu), token).fields, id!, index);
@@ -216,25 +257,29 @@ function reference(token: string, use: TagUse): Expression {
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
-  const chosenTag = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
+  const chosenTag = /^(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
   if (chosenTag) {
     const tag = use(chosenTag[2]!);
     return f => Number(!!selected(f, token, chosenTag[1]!)?.tags.includes(tag));
   }
-  const chosenName = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen\.livename$/.exec(token);
+  const chosenName = /^(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen\.livename$/.exec(token);
   if (chosenName) return f => required(selected(f, token, chosenName[1]!)?.fields.livename, token);
   const focused = /^focus\.tagis\[(\w+\.\w+)\]$/.exec(token);
   if (focused) {
     const tag = use(focused[1]!);
     return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(tag));
   }
-  const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
-  if (skill) return f => Number(!!f.skills?.[skill[1]!]);
-  const selection = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.(ischosen|chosen.idstring)$/.exec(token);
+  const skill = /^field\[(gInnaSkl[123])\]\.ischosen$/.exec(token);
+  if (skill) return f => {
+    checkOwner(f, f.self, skill[1]!);
+    return Number(!!f.skills?.[skill[1]!]);
+  };
+  const selection = /^(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.(ischosen|chosen.idstring)$/.exec(token);
   if (selection) return f => {
     const field = selection[1]!;
     const owner = token.startsWith("root.") ? required(f.parent, token) : f.self;
-    const id = owner[field] ?? selected(f, token, field)?.fields.id;
+    const pick = selected(f, token, field);
+    const id = owner[field] ?? pick?.fields.id;
     return selection[2] === "ischosen" ? Number(!!id) : required(id,token);
   };
   const feat = /^#hasfeat\[(\w+)\]$/.exec(token);

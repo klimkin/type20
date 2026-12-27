@@ -28,7 +28,8 @@ export function schedule(things: Element[], names = declaredTags(things)) {
     const time = timing(event);
     const run = script(event.text, time.label);
     const evaluate = (fields: Fields, options: Options = {}) => run(fields, {
-      ...options, knownTags: options.knownTags ? [...names, ...options.knownTags] : names,
+      ...options, ...(thing.attributes.compset && { component: thing.attributes.compset }),
+      knownTags: options.knownTags ? [...names, ...options.knownTags] : names,
     });
     return { index, ...time, evaluate };
   })).sort(chronological);

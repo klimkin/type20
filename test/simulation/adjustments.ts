@@ -15,7 +15,8 @@ export function adjustments(xml: string) {
     const key = ids.join("/");
     if (!cache.has(key)) cache.set(key, schedule(ids.map(id => doc.one("thing", { id })), names));
     for (const { index, evaluate } of cache.get(key)!) {
-      if (index) evaluate(activations[index - 1]!.fields, { ...context, parent: fields, parentMenus: context });
+      if (index) evaluate(activations[index - 1]!.fields, { ...context, parent: fields,
+        parentComponent: doc.one("thing", { id }).attributes.compset ?? "", parentMenus: context });
       else evaluate(fields, context);
     }
   };
@@ -86,7 +87,7 @@ export function checkForms(xml: string) {
   const doc = parseXml(xml);
   function transform(id: string, selection?: string, pIsOn = 1) {
     const thing = doc.one("thing",{id}), h = hero();
-    const options: Options = { hero: h, tags: [], knownTags: declaredTags(doc.all("thing")) };
+    const options: Options = { component: thing.attr("compset"), hero: h, tags: [], knownTags: declaredTags(doc.all("thing")) };
     if (selection) {
       const form = doc.one("thing",{ id: selection });
       const tags = form.all("tag").filter(t => t.attr("group") === "Custom").map(t => "Custom." + t.attr("tag"));

@@ -63,7 +63,7 @@ export function checkProbe(path: string) {
     const parent: Fields = {...editor,pIsOn:1};
     function choose(usrChosen1: string,abilActive: number,loading = false) {
       const f: Fields = {usrChosen1,abilActive};
-      evaluate(f,{parent,loading});
+      evaluate(f,{parent,loading,component:ability.attr("compset"),parentComponent:master.attr("compset")});
       return f;
     }
     assert.equal(choose("",1).abilActive,0);

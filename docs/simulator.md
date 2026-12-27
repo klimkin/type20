@@ -49,8 +49,14 @@ regression test at the lowest tier that can reproduce it.
   adjustments and feats, for example `menus: ["wRapier", "skStealth"]`.
   Supply tags and switches explicitly. See the
   [character scenarios](../verify/sheet.test.ts) for examples.
-- A sparse fixture can omit modeled native fields. Initialize any additional
-  field on the pick that owns it.
+- Scheduled scripts use the record's Hero Lab component set to check
+  [modeled fields](../test/simulation/expressions.ts) on access. For
+  example, Classic loads a script that writes `wSizeMod` on an adjustment
+  but reports the missing field when it runs. The simulator also rejects
+  that write, even if the fixture initializes the field. A weapon can
+  start without it. For a standalone script, pass `component: "Weapon"`
+  or initialize the required fields. Supply extra fields on their own pick.
+  This models a subset of Classic's component sets and fields.
 - Each script checks full tag names before execution, including reads,
   writes and filters in skipped branches and empty loops. The simulator
   recognizes [modeled native tags](../test/simulation/tags.ts) and Custom

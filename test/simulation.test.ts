@@ -54,7 +54,7 @@ test("a procedure can return a value without leaking scratch variables or ending
   const fields = { gCost: 0 };
   call(fields);
   expect(fields.gCost).toBe(2.5);
-  expect(() => script("call offer\nfield[gCost].value = scratch", "", procedures)({})).toThrow(/Undeclared.*scratch/);
+  expect(() => script("call offer\nfield[gCost].value = scratch", "", procedures)({}, { component: "Gear" })).toThrow(/Undeclared.*scratch/);
   expect(() => script("call unknown", "", procedures)).toThrow("call unknown");
   expect(() => script("call outer", "", new Map([["outer", "call offer"], ...procedures]))).toThrow("call offer");
 });
@@ -143,11 +143,45 @@ test("a populated field cannot authorize the wrong path or hide a bad note", () 
   expect(h.abilities.xFocus!.abValue).toBe(4);
 });
 
+test("a weapon field fails on an adjustment when the script runs, as in Classic", () => {
+  const rule = adjustment({ id: "pTrial", name: "Trial", programs: [p.on("checks", [
+    p.increase(p.numberField("wSizeMod"), 1),
+  ])] });
+  const xml = compile(rule);
+  const apply = adjustments(xml);
+  expect(() => apply(rule.id, { pIsOn: 1 })).toThrow(/wSizeMod.*InPlay/);
+  expect(() => pathfinder(xml)({}, { id: rule.id, fields: { wSizeMod: 0 } })).toThrow(/wSizeMod.*InPlay/);
+  const weapon: Fields = {};
+  script("field[wSizeMod].value += 1")(weapon, { component: "Weapon" });
+  expect(weapon.wSizeMod).toBe(1);
+});
+
+test("native fields follow the owner through parents, menus, and loops", () => {
+  const h = hero(), weapon = { fields: {}, tags: [] }, skill = { fields: {}, tags: [] };
+  h.weapons.push(weapon);
+  const options = { hero: h, component: "Feat", parent: {}, parentComponent: "InPlay",
+    components: new Map([[skill.fields, "Skill"]]), menus: { usrChosen1: skill.fields, usrChosen2: weapon.fields } };
+  for (const [line, reason] of [
+    ["field[pAdjust].value += 1", /pAdjust.*Feat/],
+    ["doneif (field[pChosen].ischosen = 0)", /pChosen.*Feat/],
+    ["doneif (field[gInnaSkl1].ischosen = 0)", /gInnaSkl1.*Feat/],
+    ["root.field[gCost].value = 1", /gCost.*InPlay/],
+    ["field[usrChosen1].chosen.field[gWeight].value += 1", /gWeight.*Skill/],
+    ["field[usrChosen2].chosen.field[skItem].value = 2", /skItem.*Weapon/],
+    ["foreach pick in hero from BaseWep\neachpick.field[abDuration].value += 1\nnexteach", /abDuration.*Weapon/],
+  ] as const) expect(() => script(line)({}, options)).toThrow(reason);
+  script("field[usrChosen2].chosen.field[wSizeMod].value += 2")({}, options);
+  expect(() => script("perform field[usrChosen4].chosen.setfocus")({}, { component: "Skill" })).toThrow(/usrChosen4.*Skill/);
+  expect(() => script("doneif (field[gInnaSkl4].ischosen = 0)")({}, { component: "Wondrous" })).toThrow(/gInnaSkl4/);
+  expect(weapon.fields).toEqual({ wSizeMod: 2 });
+  expect(skill.fields).toEqual({});
+});
+
 test("simulated writes cannot create a misspelled field on any record", () => {
-  const fields = { abValue: 4 }, pick = { fields, tags: [] }, h = hero();
+  const fields = { abValue: 4 }, pick = { fields: {}, tags: [] }, h = hero();
   h.weapons.push(pick);
-  const options = { hero: h, parent: fields, carrier: fields, chosen: pick, menus: { usrChosen2: fields },
-    skills: { gInnaSkl1: fields }, children: { child: fields } };
+  const options = { hero: h, parent: {}, carrier: {}, chosen: pick, menus: { usrChosen2: {} },
+    skills: { gInnaSkl1: {} }, children: { child: {} } };
   for (const path of ["", "root.", "parent.", "field[pChosen].chosen.", "field[usrChosen2].chosen.",
     "field[gInnaSkl1].chosen.", "gizmo.child[child].", "root.gizmo.child[child]."]) {
     expect(() => script(path + "field[abVaule].value += 2")(fields, options)).toThrow(/abVaule/);

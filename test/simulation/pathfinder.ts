@@ -58,7 +58,8 @@ function native(base: Character) {
   const totals: Record<string, number> = {};
   const attacks: Record<string, { attack: number; damage: number }> = {};
   const picks = new Map<string, PickState>();
-  const options: Options = { hero: h, scores, modifiers, notes: [], knownTags: base.knownTags ?? [] };
+  const components = new Map<Fields, string>();
+  const options: Options = { components, hero: h, scores, modifiers, notes: [], knownTags: base.knownTags ?? [] };
   for (const key of [...attributes, ...Object.keys(saves), ...Object.keys(skills),
     "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed", "tSpeed"])
     h.sheet[key] = 0;
@@ -70,6 +71,7 @@ function native(base: Character) {
       set Bonus(n: number) { h.sheet[id] = n; },
       get skTotal() { return required(totals[id], id + " total"); },
     };
+    components.set(fields, "Skill");
     picks.set(id, { fields, tags: [] });
   }
   for (const [id, weapon] of Object.entries(weapons)) {
@@ -78,6 +80,7 @@ function native(base: Character) {
     Object.defineProperty(h.sheet, id, {
       get: () => pick.fields.Bonus, set: (value: number) => { pick.fields.Bonus = value; },
     });
+    components.set(pick.fields, "Weapon");
     picks.set(id, pick);
     h.weapons.push(pick);
     attacks[id] = { attack: weapon.attack, damage: weapon.damage };
@@ -145,7 +148,7 @@ function native(base: Character) {
     at("PostAttr", 21000, () => inherit("attack")),
     at("Render", -1, finish),
   ];
-  return { h, options, scores, modifiers, totals, attacks, picks, events };
+  return { h, options, components, scores, modifiers, totals, attacks, picks, events };
 }
 
 // Decode only the records under test. Reuse parsed scripts across trials,
@@ -160,7 +163,7 @@ export function pathfinder(...documents: string[]) {
   }
   const names = declaredTags(records.values());
   return (base: Character, ...entries: Entry[]) => {
-    const { h, options, scores, modifiers, totals, attacks, picks, events } = native(base);
+    const { h, options, components, scores, modifiers, totals, attacks, picks, events } = native(base);
     const instances: Record<string, Fields> = {};
     const selections: Record<string, Menus> = {};
     const pick = (id: string) => required(picks.get(id), "pick " + id);
@@ -169,8 +172,13 @@ export function pathfinder(...documents: string[]) {
       const thing = required(records.get(id), "record " + id);
       if (Object.hasOwn(instances, id)) throw Error("Duplicate simulation entry: " + id);
       const name = thing.attr("name");
-      const fields: Fields = { id: thing.attributes.replaces ?? id, name, thingname: name,
-        pIsOn: 1, abilActive: 0, gIsEquip: 0 };
+      const fields: Fields = { id: thing.attributes.replaces ?? id, name, thingname: name };
+      const component = thing.attr("compset");
+      components.set(fields, component);
+      if (component === "InPlay") fields.pIsOn = 1;
+      if (["Feat", "Ability", "ClSpecial", "CustomSpec", "RaceSpec", "Wondrous", "ItemPower", "Gear"].includes(component))
+        fields.abilActive = 0;
+      if (component === "Gear" || component === "Wondrous") fields.gIsEquip = 0;
       for (const field of thing.all("fieldval")) {
         const value = field.attr("value");
         fields[field.attr("field")] = /^-?\d+$/.test(value) ? Number(value) : value;

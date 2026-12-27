@@ -66,8 +66,11 @@ function statement(line: string, use: TagUse): Statement {
     return f => { f.self.info = "SpInfo." + required(f.locals.sref,line); };
   if (/^perform delete\[Helper\.(?:AdjSpell|AdjConfer)\]$/.test(line))
     return f => { f.self.shown = 0; };
-  const focus = /^perform field\[(usrChosen[123])\]\.chosen\.setfocus$/.exec(line);
-  if (focus) return f => { f.focus = focus[1]!; };
+  const focus = /^perform field\[(usrChosen[1234])\]\.chosen\.setfocus$/.exec(line);
+  if (focus) return f => {
+    selected(f, line, focus[1]!);
+    f.focus = focus[1]!;
+  };
   const localTag = /^perform (assign|delete)\[((?:CalcAttr|SpecialTab|gType)\.\w+)\]$/.exec(line);
   if (localTag) {
     const tag = use(localTag[2]!);
@@ -92,7 +95,7 @@ function statement(line: string, use: TagUse): Statement {
     const id = use(description[1]!);
     return f => { f.tags = f.tags.filter(tag => tag !== id); };
   }
-  const tag = /^perform (hero|eachpick|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
+  const tag = /^perform (hero|eachpick|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
   if (tag) {
     const [,target,slot,op] = tag;
     const id = use(tag[4]!);
@@ -117,7 +120,7 @@ function statement(line: string, use: TagUse): Statement {
       f.notes?.push(entry);
     };
   }
-  const enhance = /^#enhancementbonus\[((?:root\.)?field\[(?:pChosen2?|usrChosen[123])\]\.chosen),\s*([^,]+)\]$/.exec(line);
+  const enhance = /^#enhancementbonus\[((?:root\.)?field\[(?:pChosen2?|usrChosen[1234])\]\.chosen),\s*([^,]+)\]$/.exec(line);
   if (enhance) return statement("#applybonus[BonEnhance," + enhance[1] + "," + enhance[2] + "]", use);
   // A comma in the value would give Hero Lab an extra macro argument.
   const bonus = /^#apply(bonus|penalty)\[(\w+),\s*([^,]+),\s*([^,]+)\]$/.exec(line);

@@ -10,7 +10,7 @@ import { compile, companion } from "type20/herolab";
 
 const fixture = { id: "fDemo", name: "Example", requirements: [] };
 const generate = (...programs: p.Program[]) => compile(catalog({
-  name: "Demo", records: [feat({ ...fixture, programs })],
+  name: "Demo", records: [wondrousItem({ id: fixture.id, name: fixture.name, slot: "hands", programs })],
 }));
 
 test("lifecycle options reject typos before generating scripts", () => {

@@ -32,14 +32,14 @@ test("indexed fields can be grouped, summed and addressed by a runtime key", () 
   const buckets = p.groups(records,r => r.kind);
   expect(buckets.map(b => b.items.length)).toEqual([2,1]);
   const stock = p.indexed(p.state.notes,3,1,2);
-  const effects = p.lookup(p.state.name,buckets,b => b.id,b => [p.set(p.state.cost,p.sum(...b.items.map(r => r.cost)))]);
+  const effects = p.lookup(p.state.name,buckets,b => b.id,b => [p.set(p.state.value(2),p.sum(...b.items.map(r => r.cost)))]);
   const script = xml(...stock.total(p.state.value(),entry => p.digit(entry)),...effects);
   const apply = adjustments(script);
   for (const [name, expected] of [["water", 3], ["fuel", 5]] as const) {
-    const fields = { pIsOn: 1, Notes: "S2164", livename: name, abValue: 0, gCost: 0 };
+    const fields = { pIsOn: 1, Notes: "S2164", livename: name, abValue: 0, abValue2: 0 };
     apply("pSupplies", fields);
     expect(fields.abValue).toBe(11);
-    expect(fields.gCost).toBe(expected);
+    expect(fields.abValue2).toBe(expected);
   }
   expect(() => stock.at(3)).toThrow("outside");
   expect(() => p.lookup("a",records,r => r.kind,() => [])).toThrow("Duplicate lookup");
