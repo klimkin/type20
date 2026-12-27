@@ -119,7 +119,9 @@ test("polymorph sizes ordinary armor from the selected creature form", () => {
       tags: [tag], fields: { gSize: -1, gSizeMod: 0, gWeight: 5 },
     }));
     run(rule.id, { name: "Shift", pIsOn: 1 }, {
-      hero: h, chosen: { fields: { id, name: id }, tags: ["Custom.pShift", "Custom." + id] },
+      // Classic allows the exclusion filter even when no form grants attacks.
+      hero: h, knownTags: ["Custom.t20Poly"],
+      chosen: { fields: { id, name: id }, tags: ["Custom.pShift", "Custom." + id] },
     });
     expect(h.sheet.tSize).toBe(size);
     expect(h.sheet.skDisguise).toBe(10);

@@ -1,3 +1,5 @@
+import type { TagUse } from "./tags";
+
 // Evaluate the emitted subset as typed operations, without executing source text.
 export type Value = number | string;
 export type Fields = Record<string, Value>;
@@ -37,7 +39,7 @@ export type Options = Menus & {
   carrier?: Fields;
   children?: Record<string, Fields>;
   tags?: string[];
-  tagGroups?: readonly string[];
+  knownTags?: readonly string[];
   hero?: Hero;
   skills?: Record<string, Fields>;
   catalog?: PickState[];
@@ -108,17 +110,6 @@ function recordField(owner: Slot, id: string, index?: string): [Slot, string] {
     if (!Object.hasOwn(fields, key)) throw Error("Unknown simulation field[" + key + "]");
     return fields;
   }, key];
-}
-
-const groups = new Set([
-  "Ability", "Alignment", "ArmorCateg", "AttribCat", "CalcAttr", "ClSpecWhen", "Custom", "DescInfo",
-  "EquipType", "HasFeat", "HasType", "Helper", "Hero", "Hide", "IsAttr", "Maneuver", "RaceGroup", "Save",
-  "SpecialTab", "User", "Value", "WepProf", "component", "gType", "thingid", "wCategory", "wFtrGroup", "wType",
-]);
-export function checkedTag(f: Frame, tag: string) {
-  const group = tag.slice(0, tag.indexOf("."));
-  if (!groups.has(group) && !f.tagGroups?.includes(group)) throw Error("Unknown simulation tag group: " + group);
-  return tag;
 }
 
 // A fixed pick, a menu and a loop can all refer to the same modifier field.
@@ -198,7 +189,7 @@ export function location(token: string): [Slot, string] {
   throw Error("Unknown target " + token);
 }
 
-function reference(token: string): Expression {
+function reference(token: string, use: TagUse): Expression {
   const score = /^#(attrvalue|attrmod|attrbonus1)\[(a[A-Z]{3})\]$/.exec(token);
   if (score) return f => {
     const values = score[1] === "attrvalue" ? f.scores : f.modifiers;
@@ -226,15 +217,17 @@ function reference(token: string): Expression {
   if (token === "state.timing") return f => f.timing;
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
   const chosenTag = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
-  if (chosenTag) return f => {
-    const tag = checkedTag(f, chosenTag[2]!);
-    const tags = selected(f, token, chosenTag[1]!)?.tags;
-    return Number(!!tags?.includes(tag));
-  };
+  if (chosenTag) {
+    const tag = use(chosenTag[2]!);
+    return f => Number(!!selected(f, token, chosenTag[1]!)?.tags.includes(tag));
+  }
   const chosenName = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen\.livename$/.exec(token);
   if (chosenName) return f => required(selected(f, token, chosenName[1]!)?.fields.livename, token);
   const focused = /^focus\.tagis\[(\w+\.\w+)\]$/.exec(token);
-  if (focused) return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(checkedTag(f, focused[1]!)));
+  if (focused) {
+    const tag = use(focused[1]!);
+    return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(tag));
+  }
   const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
   if (skill) return f => Number(!!f.skills?.[skill[1]!]);
   const selection = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.(ischosen|chosen.idstring)$/.exec(token);
@@ -253,11 +246,13 @@ function reference(token: string): Expression {
       Object.hasOwn(f.hero.sheet, id) || f.hero.equipment.some(pick => pick.fields.id === id));
   };
   const tag = /^(?:(hero|eachpick|eachthing)\.)?(tagis|tagcount)\[(\w+\.\w+)\]$/.exec(token);
-  if (tag) return f => {
-    const tags = tag[1] === "hero" ? f.hero.tags : tag[1] ? required(f.item,token).tags : f.tags;
-    const id = checkedTag(f, tag[3]!);
-    return tag[2] === "tagis" ? Number(tags.includes(id)) : tags.filter(t => t === id).length;
-  };
+  if (tag) {
+    const id = use(tag[3]!);
+    return f => {
+      const tags = tag[1] === "hero" ? f.hero.tags : tag[1] ? required(f.item,token).tags : f.tags;
+      return tag[2] === "tagis" ? Number(tags.includes(id)) : tags.filter(t => t === id).length;
+    };
+  }
   const [owner,key] = location(token);
   return f => required(owner(f)[key],token);
 }
@@ -300,7 +295,7 @@ function call(name: string, args: Expression[]): Expression {
   throw Error("Unsupported function or arity: " + name);
 }
 
-export function expression(source: string): Expression {
+export function expression(source: string, use: TagUse): Expression {
   const tokens = source.match(/"[^"]*"|[\w#@.]+(?:\[[\w.?]*\][\w.]*)*|<>|<=|>=|\S/g) ?? [];
   let i = 0;
   function close() {
@@ -313,7 +308,7 @@ export function expression(source: string): Expression {
     if (/^\d+(?:\.\d+)?$/.test(token)) return () => Number(token);
     if (token === "-") { const arg = atom(); return f => -Number(arg(f)); }
     if (token === "(") { const inner = parse(); close(); return inner; }
-    if (tokens[i] !== "(") return reference(token);
+    if (tokens[i] !== "(") return reference(token, use);
     i++;
     const args = [parse()];
     while (tokens[i] === ",") { i++; args.push(parse()); }

@@ -1,3 +1,4 @@
+import { declaredTags } from "./simulation/tags";
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
@@ -30,12 +31,13 @@ test("the adjustment picker drives one actor and cleans only its specified movem
   const thing = parseXml(xml).one("thing");
   const actor = thing.one("minion", { id: "mT20Pick" });
   const select = script(thing.one("eval", { phase: "First", priority: "1" }).text);
+  const knownTags = declaredTags([thing]);
   const races = actor.all("bootstrap");
   expect(races).toHaveLength(3);
   for (const id of ["", "rmLeopard", "rmDiTiger", "rmEagle"]) {
     const tags: string[] = [];
-    select({ pChosen: id }, { minions: { mT20Pick: tags } });
-    const active = races.filter(r => granted(r.one("containerreq", { phase: "First", priority: "2" }).text, tags));
+    select({ pChosen: id }, { minions: { mT20Pick: tags }, knownTags });
+    const active = races.filter(r => granted(r.one("containerreq", { phase: "First", priority: "2" }).text, tags, knownTags));
     expect(active.map(r => r.attr("thing"))).toEqual(id ? [id] : []);
   }
   expect(thing.one("eval", { phase: "First", priority: "3" })).toBeDefined();

@@ -1,3 +1,4 @@
+import { declaredTags } from "./tags";
 import { parseXml, type Element } from "../../tools/xml";
 import { hero, required, type Fields, type Options, type Menus, type PickState } from "./expressions";
 import { chronological, point, schedule } from "./schedule";
@@ -15,6 +16,7 @@ type Weapon = {
   tags?: string[];
 };
 export type Character = {
+  knownTags?: readonly string[];
   scores?: Partial<Record<Attribute, number>>;
   saves?: Partial<Record<keyof typeof saves, number>>;
   skills?: Record<string, Skill>;
@@ -56,7 +58,7 @@ function native(base: Character) {
   const totals: Record<string, number> = {};
   const attacks: Record<string, { attack: number; damage: number }> = {};
   const picks = new Map<string, PickState>();
-  const options: Options = { hero: h, scores, modifiers, notes: [] };
+  const options: Options = { hero: h, scores, modifiers, notes: [], knownTags: base.knownTags ?? [] };
   for (const key of [...attributes, ...Object.keys(saves), ...Object.keys(skills),
     "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed", "tSpeed"])
     h.sheet[key] = 0;
@@ -156,6 +158,7 @@ export function pathfinder(...documents: string[]) {
     if (records.has(id)) throw Error("Duplicate simulation record: " + id);
     records.set(id, thing);
   }
+  const names = declaredTags(records.values());
   return (base: Character, ...entries: Entry[]) => {
     const { h, options, scores, modifiers, totals, attacks, picks, events } = native(base);
     const instances: Record<string, Fields> = {};
@@ -197,7 +200,7 @@ export function pathfinder(...documents: string[]) {
       if (!adjustment && first) bind("usrChosen1", first);
       if (second) bind(adjustment ? "pChosen2" : "usrChosen2", second);
       selections[id] = { menus, menuTags, ...(chosen && { chosen }) };
-      if (!programs.has(id)) programs.set(id, schedule([thing]));
+      if (!programs.has(id)) programs.set(id, schedule([thing], names));
       for (const job of programs.get(id)!) events.push({ ...job, run: () => job.evaluate(fields, {
         ...options, tags, ...selections[id],
         ...(entry.parent && { parent: required(instances[entry.parent], entry.parent),

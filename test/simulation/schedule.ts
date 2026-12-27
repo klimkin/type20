@@ -1,4 +1,6 @@
 import type { Element } from "../../tools/xml";
+import { declaredTags } from "./tags";
+import type { Fields, Options } from "./expressions";
 import { script } from "./script";
 
 // Keep the oracle independent of the compiler's stage table.
@@ -21,9 +23,13 @@ export function timing(event: Element) {
 type Time = ReturnType<typeof timing>;
 export const chronological = (a: Time, b: Time) => a.phase - b.phase || a.priority - b.priority;
 
-export function schedule(things: Element[]) {
+export function schedule(things: Element[], names = declaredTags(things)) {
   return things.flatMap((thing, index) => thing.all("eval").map(event => {
     const time = timing(event);
-    return { index, ...time, evaluate: script(event.text, time.label) };
+    const run = script(event.text, time.label);
+    const evaluate = (fields: Fields, options: Options = {}) => run(fields, {
+      ...options, knownTags: options.knownTags ? [...names, ...options.knownTags] : names,
+    });
+    return { index, ...time, evaluate };
   })).sort(chronological);
 }

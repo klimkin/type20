@@ -394,7 +394,7 @@ test("stance duration follows the effective class level including odd levels", (
   const duration = script(parseXml(xml).one("thing").one("eval", { phase: "PostAttr" }).text);
   for (const [xTotalLev, rounds] of [[5, 2], [6, 3]] as const) {
     const fields = { xTotalLev, abDuration: 0, abilActive: 0 };
-    duration(fields, { level: 12 });
+    duration(fields, { level: 12, knownTags: ["Hero.Test", "Hero.Trial"] });
     expect(fields.abDuration).toBe(rounds);
   }
 });

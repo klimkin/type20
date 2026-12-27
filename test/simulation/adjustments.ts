@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { parseXml } from "../../tools/xml";
 import { hero, type Fields, type Options } from "./expressions";
+import { declaredTags, checkTag } from "./tags";
 import { script } from "./script";
 import { chronological, schedule, timing } from "./schedule";
 
 export function adjustments(xml: string) {
   const doc = parseXml(xml);
+  const names = declaredTags(doc.all("thing"));
   const cache = new Map<string, ReturnType<typeof schedule>>();
   return (id: string, fields: Fields, options: Options = {}, activations: { id: string; fields: Fields }[] = []) => {
     const context = { hero: hero(), tags: [], ...options };
     const ids = [id, ...activations.map(a => a.id)];
     const key = ids.join("/");
-    if (!cache.has(key)) cache.set(key, schedule(ids.map(id => doc.one("thing", { id }))));
+    if (!cache.has(key)) cache.set(key, schedule(ids.map(id => doc.one("thing", { id })), names));
     for (const { index, evaluate } of cache.get(key)!) {
       if (index) evaluate(activations[index - 1]!.fields, { ...context, parent: fields, parentMenus: context });
       else evaluate(fields, context);
@@ -73,9 +75,10 @@ export function checkStacking(xml: string) {
   check(1,["pUnluck",-2],["pUnluck",-2],["pLuckB",3]);
 }
 
-export function granted(requirement: string, tags: readonly string[]) {
+export function granted(requirement: string, tags: readonly string[], known?: readonly string[]) {
   const tag = /^hero#(Custom\.\w+)$/.exec(requirement.trim());
   if (!tag) throw Error("Unsupported grant condition: " + requirement);
+  checkTag(tag[1]!, known);
   return tags.includes(tag[1]!);
 }
 
@@ -83,7 +86,7 @@ export function checkForms(xml: string) {
   const doc = parseXml(xml);
   function transform(id: string, selection?: string, pIsOn = 1) {
     const thing = doc.one("thing",{id}), h = hero();
-    const options: Options = { hero: h, tags: [] };
+    const options: Options = { hero: h, tags: [], knownTags: declaredTags(doc.all("thing")) };
     if (selection) {
       const form = doc.one("thing",{ id: selection });
       const tags = form.all("tag").filter(t => t.attr("group") === "Custom").map(t => "Custom." + t.attr("tag"));
@@ -99,7 +102,7 @@ export function checkForms(xml: string) {
     const events = [...thing.all("eval"),...thing.all("bootstrap").map(b => b.one("containerreq"))];
     for (const { event, label } of events.map(event => ({event,...timing(event)})).sort(chronological)) {
       if (event.tag === "eval") script(event.text,label)(fields,options);
-      else if (granted(event.text, h.tags)) {
+      else if (granted(event.text, h.tags, options.knownTags)) {
         const boot = thing.all("bootstrap").find(b => b.children.includes(event))!;
         const id = boot.attr("thing");
         const properties = Object.fromEntries(boot.all("autotag").map(t => [t.attr("group"),t.attr("tag")]));

@@ -119,7 +119,10 @@ Use the Authoring Kit for script permissions, [field trials](adjustment-storage.
 
 Only extend the evaluator for a concrete case. Test a new property by temporarily breaking the behavior and checking that it fails. Keep the engine's own formulas out of the compiler when a native tag or macro supplies them.
 
-Unknown-tag warnings and stock character fixtures are deferred until a specific defect warrants them. Installed scripts omit valid tags, and a saved stat block only describes the character as saved. Keep any portfolios local.
+The [simulator](simulator.md#how-to-interpret-a-result) rejects unknown tag
+names in scripts. Its vocabulary covers tested behavior. Installed scripts
+omit valid tags, so the compiler does not use this list to reject authored
+rules. Keep portfolios local.
 
 ### Profiles, script batches and feat menus
 

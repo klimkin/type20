@@ -1,8 +1,9 @@
-import { checkedTag, expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
+import { checkTag, type TagUse } from "./tags";
+import { expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
 type Statement = (frame: Frame) => void | "done" | "break" | "valid";
 
-function collection(line: string): (f: Frame) => Iterable<PickState> {
+function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState> {
   if (line === 'foreach pick in hero from BaseWep where "!component.BaseNatWep & (fieldval:wIs2nd <> 0 | fieldval:wIsDouble <> 0)"')
     return function* (f) {
       for (const weapon of f.hero.weapons) {
@@ -12,15 +13,17 @@ function collection(line: string): (f: Frame) => Iterable<PickState> {
     };
   if (line === "foreach pick in hero from BaseWep") return f => f.hero.weapons;
   const equipment = /^foreach pick in hero from BaseEquip where "thingid\.(\w+)"$/.exec(line);
-  if (equipment) return f => f.hero.equipment.filter(item => item.fields.id === equipment[1]);
+  if (equipment) {
+    use("thingid." + equipment[1]);
+    return f => f.hero.equipment.filter(item => item.fields.id === equipment[1]);
+  }
   if (line === "foreach pick in hero from Spellcast") return f => f.hero.casters;
   if (line === "foreach pick in hero from BaseAttr")
     return () => ["aSTR","aDEX","aCON","aINT","aWIS","aCHA"].map(id => ({ fields: { id }, tags: [] }));
   const gear = /^foreach pick in hero from (BaseArmor|BaseWep|Ability) where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
   if (gear) {
-    const terms = gear[2]!.split(" & ").map(term => ({ id: term.replace(/^!/, ""), exclude: term.startsWith("!") }));
+    const terms = gear[2]!.split(" & ").map(term => ({ id: use(term.replace(/^!/, "")), exclude: term.startsWith("!") }));
     return f => {
-      for (const term of terms) checkedTag(f, term.id);
       const items = gear[1] === "Ability" ? f.hero.classAbilities : gear[1] === "BaseArmor" ? f.hero.armor : f.hero.weapons;
       return items.filter(item => terms.every(({ id, exclude }) => item.tags.includes(id) !== exclude));
     };
@@ -32,27 +35,27 @@ function collection(line: string): (f: Frame) => Iterable<PickState> {
   throw Error("Unsupported collection: " + line);
 }
 
-function macroArgument(text: string) {
+function macroArgument(text: string, use: TagUse) {
   if (/#\w+\[/.test(text)) throw Error("Nested macro in Hero Lab argument: " + text);
-  return expression(text);
+  return expression(text, use);
 }
 
-function statement(line: string): Statement {
+function statement(line: string, use: TagUse): Statement {
   if (line === "done") return () => "done";
   if (line === "break") return () => "break";
   if (line.startsWith("validif ")) {
-    const check = expression(line.slice(8));
+    const check = expression(line.slice(8), use);
     return f => {
       if (f.timing !== "Validation") throw Error("validif outside validation");
       if (check(f)) return "valid";
     };
   }
   if (line.startsWith("doneif ")) {
-    const check = expression(line.slice(7));
+    const check = expression(line.slice(7), use);
     return f => { if (check(f)) return "done"; };
   }
   if (line.startsWith("debug ")) {
-    const message = expression(line.slice(6));
+    const message = expression(line.slice(6), use);
     return f => { f.trace?.push(String(message(f))); };
   }
   if (line === "perform field[pChosen].chosen.pulltags[Custom.?]")
@@ -66,25 +69,35 @@ function statement(line: string): Statement {
   const focus = /^perform field\[(usrChosen[123])\]\.chosen\.setfocus$/.exec(line);
   if (focus) return f => { f.focus = focus[1]!; };
   const localTag = /^perform (assign|delete)\[((?:CalcAttr|SpecialTab|gType)\.\w+)\]$/.exec(line);
-  if (localTag) return f => {
-    const tag = localTag[2]!, index = f.tags.indexOf(tag);
-    if (localTag[1] === "assign" && index < 0) f.tags.push(tag);
-    if (localTag[1] === "delete" && index >= 0) f.tags.splice(index, 1);
-  };
+  if (localTag) {
+    const tag = use(localTag[2]!);
+    return f => {
+      const index = f.tags.indexOf(tag);
+      if (localTag[1] === "assign" && index < 0) f.tags.push(tag);
+      if (localTag[1] === "delete" && index >= 0) f.tags.splice(index, 1);
+    };
+  }
   const hide = /^perform delete\[(Helper\.ShowSpec|User\.Activation)\]$/.exec(line);
   if (hide) return f => {
     const index = f.tags.indexOf(hide[1]!);
     if (index !== -1) f.tags.splice(index, 1);
   };
   const assign = /^perform hero\.minion\[(\w+)\]\.assign\[(Custom\.\w+)\]$/.exec(line);
-  if (assign) return f => { required(f.minions?.[assign[1]!], line).push(assign[2]!); };
+  if (assign) {
+    const tag = use(assign[2]!);
+    return f => { required(f.minions?.[assign[1]!], line).push(tag); };
+  }
   const description = /^perform delete\[(DescInfo\.\w+)\]$/.exec(line);
-  if (description) return f => { f.tags = f.tags.filter(tag => tag !== description[1]); };
+  if (description) {
+    const id = use(description[1]!);
+    return f => { f.tags = f.tags.filter(tag => tag !== id); };
+  }
   const tag = /^perform (hero|eachpick|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
   if (tag) {
     const [,target,slot,op] = tag;
+    const id = use(tag[4]!);
+    if (op === "assign" && id.endsWith(".?")) throw Error("Cannot assign a wildcard: " + id);
     return f => {
-      const id = checkedTag(f, tag[4]!);
       const tags = target === "hero" ? f.hero.tags : required(target === "eachpick" ? f.item : selected(f, target!, slot!),line).tags;
       if (op === "assign") {
         if (id.startsWith("Custom.") || !tags.includes(id)) tags.push(id);
@@ -98,14 +111,14 @@ function statement(line: string): Statement {
   if (note) {
     const owner = note[1]!;
     const target = modifierTarget(owner === "each" ? "eachpick" : owner.replace(/^hero\.childfound\[/, "hero.child["));
-    const text = macroArgument(note[2]!);
+    const text = macroArgument(note[2]!, use);
     return f => {
       const entry = { target: target(f), text: String(text(f)), source: String(required(f.self[note[3]!],line)) };
       f.notes?.push(entry);
     };
   }
   const enhance = /^#enhancementbonus\[((?:root\.)?field\[(?:pChosen2?|usrChosen[123])\]\.chosen),\s*([^,]+)\]$/.exec(line);
-  if (enhance) return statement("#applybonus[BonEnhance," + enhance[1] + "," + enhance[2] + "]");
+  if (enhance) return statement("#applybonus[BonEnhance," + enhance[1] + "," + enhance[2] + "]", use);
   // A comma in the value would give Hero Lab an extra macro argument.
   const bonus = /^#apply(bonus|penalty)\[(\w+),\s*([^,]+),\s*([^,]+)\]$/.exec(line);
   if (bonus) {
@@ -116,7 +129,7 @@ function statement(line: string): Statement {
     const supported = penalty ? /^Pen(Luck|Morale)$/ :
       /^(Bon(Luck|Morale|Enhance|Insight|Alch|Comp|Profane|Sacred|Trait)|svResist|tACDeflect)$/;
     if (!field || !supported.test(field)) throw Error("Unsupported modifier: " + line);
-    const value = macroArgument(amountText!);
+    const value = macroArgument(amountText!, use);
     return f => {
       const target = id(f);
       const amount = Number(value(f));
@@ -130,7 +143,7 @@ function statement(line: string): Statement {
   if (declaration) return f => { f.locals[declaration[1]!] ??= declaration[2] === "number" ? 0 : ""; };
   const set = /^(\S+) (=|\+=|-=|&=) (.+)$/.exec(line);
   if (set) {
-    const [owner,key] = location(set[1]!), value = expression(set[3]!);
+    const [owner,key] = location(set[1]!), value = expression(set[3]!, use);
     return f => {
       const fields = owner(f), rhs = value(f);
       switch (set[2]) {
@@ -146,8 +159,8 @@ function statement(line: string): Statement {
 
 // A procedure shares only locals declared by both it and the calling script.
 // Keep each call's scratch space private and reject unknown or nested calls.
-function procedure(source: string): Statement {
-  const body = parse(source, new Map());
+function procedure(source: string, use: TagUse): Statement {
+  const body = parse(source, new Map(), use);
   const parameters = [...source.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)].map(m => m[1]!);
   return frame => {
     const shared = parameters.filter(name => Object.hasOwn(frame.locals, name));
@@ -157,7 +170,7 @@ function procedure(source: string): Statement {
   };
 }
 
-function parse(source: string, procedures: ReadonlyMap<string, string>): Statement {
+function parse(source: string, procedures: ReadonlyMap<string, string>, use: TagUse): Statement {
   const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~") && s !== "trustme");
   let cursor = 0;
   function block(end?: string): Statement {
@@ -172,7 +185,7 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
         while (true) {
           const match = /^(?:else)?if\s*(\(.+\)) then$/.exec(condition);
           if (!match) throw Error("Unsupported condition: " + condition);
-          branches.push({ test: expression(match[1]!), body: block() });
+          branches.push({ test: expression(match[1]!, use), body: block() });
           if (!lines[cursor]?.startsWith("elseif")) break;
           condition = lines[cursor++]!;
         }
@@ -184,7 +197,7 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
           return fallback?.(f);
         });
       } else if (line.startsWith("while ")) {
-        const test = expression(line.slice(6)), body = block("loop");
+        const test = expression(line.slice(6), use), body = block("loop");
         steps.push(f => {
           for (let i = 0; test(f); i++) {
             if (i >= 10000) throw Error("Runaway loop: " + line);
@@ -194,7 +207,7 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
           }
         });
       } else if (line.startsWith("foreach ")) {
-        const items = collection(line), body = block("nexteach");
+        const items = collection(line, use), body = block("nexteach");
         steps.push(f => {
           for (const item of items(f)) {
             f.onVisit?.();
@@ -221,8 +234,8 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
           else f.focus = "$class";
         });
       } else if (line.startsWith("call ")) {
-        steps.push(procedure(required(procedures.get(line.slice(5)), line)));
-      } else steps.push(statement(line));
+        steps.push(procedure(required(procedures.get(line.slice(5)), line), use));
+      } else steps.push(statement(line, use));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
     return f => {
@@ -237,8 +250,19 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
   return run;
 }
 
+// Register references while parsing so skipped branches and empty loops
+// cannot hide a typo. Validate against each fixture before changing state.
+function compileScript(source: string, procedures: ReadonlyMap<string, string>): Statement {
+  const names = new Set<string>();
+  const run = parse(source, procedures, name => { names.add(name); return name; });
+  return frame => {
+    for (const name of names) checkTag(name, frame.knownTags);
+    return run(frame);
+  };
+}
+
 export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map()) {
-  const run = parse(source, procedures);
+  const run = compileScript(source, procedures);
   return (self: Fields, options: Options = {}) => {
     const result = run({ ...options, timing, self, locals: {}, tags: options.tags ?? [], hero: options.hero ?? hero() });
     if (result === "break") throw Error("break outside a loop");
@@ -248,5 +272,5 @@ export function script(source: string, timing = "", procedures: ReadonlyMap<stri
 // Hero Lab accepts an evaluation rule at the first successful validif.
 export function valid(source: string,self: Fields,options: Options = {}) {
   const frame = { ...options,self,locals:{},timing:"Validation",tags:options.tags ?? [],hero:options.hero ?? hero() };
-  return parse(source, new Map())(frame) === "valid";
+  return compileScript(source, new Map())(frame) === "valid";
 }

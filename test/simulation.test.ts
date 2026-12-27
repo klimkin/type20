@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compareXml, parseXml } from "../tools/xml";
-import { script } from "./simulation/script";
+import { script, valid } from "./simulation/script";
 import type { Fields } from "./simulation/expressions";
 import { hero } from "./simulation/expressions";
 import { adjustments, granted } from "./simulation/adjustments";
@@ -172,15 +172,56 @@ test("tag group typos cannot create tags, hide choices or silently fail a condit
   expect(chosen.tags).toEqual(["Helper.Keen"]);
 });
 
-test("a fixture can supply an extra field and a tag group to a compiled rule", () => {
+test("tag names are checked before any branch, loop, or write runs", () => {
+  const h = hero(), chosen = { fields: {}, tags: ["Helper.Keen"] };
+  for (const line of [
+    "perform hero.assign[Helper.Kene]", "perform field[pChosen].chosen.delete[Helper.Kene]",
+    "foreach pick in hero from BaseWep\nperform eachpick.assign[wType.Slash]\nnexteach",
+    'foreach pick in hero from BaseWep where "!Helper.Kene"\ndone\nnexteach',
+    "doneif (tagis[Helper.ShowSpecc] = 0)", "doneif (hero.tagcount[Helper.Kene] = 0)",
+    "doneif (field[pChosen].chosen.tagis[Helper.Kene] = 0)",
+    "perform assign[CalcAttr.aSTT]", "perform delete[SpecialTab.GRRign]",
+    "if (0 = 1) then\nperform hero.assign[Helper.Kene]\nendif",
+  ]) {
+    const run = () => script("perform hero.assign[Helper.Keen]\n" + line)({}, { hero: h, chosen });
+    expect(run, line).toThrow(/Unknown simulation tag/);
+    expect(h.tags).toEqual([]);
+    expect(chosen.tags).toEqual(["Helper.Keen"]);
+  }
+  script('field[livename].text = "tagis[Helper.Kene]"\nperform hero.assign[Helper.Keen]')({}, { hero: h });
+  expect(h.tags).toEqual(["Helper.Keen"]);
+  script("perform hero.delete[Helper.?]")({}, { hero: h });
+  expect(h.tags).toEqual([]);
+});
+
+test("tag checks also cover called procedures, validation and conditional grants", () => {
+  const procedures = new Map([["mark", "perform hero.assign[Helper.Kene]"]]);
+  expect(() => script("if (0 = 1) then\ncall mark\nendif", "", procedures)({})).toThrow("Helper.Kene");
+  expect(() => valid("validif (hero.tagis[Helper.Kene] = 0)", {})).toThrow("Helper.Kene");
+  expect(() => granted("hero#Custom.Wlof", [], ["Custom.Wolf"])).toThrow("Custom.Wlof");
+  expect(granted("hero#Custom.Wolf", [], ["Custom.Wolf"])).toBe(false);
+  expect(granted("hero#Custom.Wolf", ["Custom.Wolf"], ["Custom.Wolf"])).toBe(true);
+});
+
+test("the same script checks exact tag declarations independently on each character", () => {
+  const trial = adjustment({ id: "pTest", name: "Trial", programs: [p.on("checks", [
+    p.assignTag(p.hero, "Campaign", "Trained"),
+  ])] });
+  const run = pathfinder(compile(trial)), entry = { id: trial.id };
+  expect(run({ knownTags: ["Campaign.Trained"] }, entry).hero.tags).toEqual(["Campaign.Trained"]);
+  expect(() => run({ knownTags: ["Campaign.Train"] }, entry)).toThrow("Campaign.Trained");
+});
+
+test("a fixture can supply an extra field and a specific tag to a compiled rule", () => {
   const rule = adjustment({ id: "pTrial", name: "Trial", programs: [p.on("checks", [
     p.increase(p.numberField("usrCount"), 2), p.assignTag(p.hero, "Campaign", "Trained"),
   ])] });
   const apply = adjustments(compile(rule));
-  expect(() => apply(rule.id, { pIsOn: 1 })).toThrow("usrCount");
+  expect(() => apply(rule.id, { pIsOn: 1 }, { knownTags: ["Campaign.Trained"] })).toThrow("usrCount");
   expect(() => apply(rule.id, { pIsOn: 1, usrCount: 3 })).toThrow("Campaign");
   const h = hero(), fields = { pIsOn: 1, usrCount: 3 };
-  apply(rule.id, fields, { hero: h, tagGroups: ["Campaign"] });
+  expect(() => apply(rule.id, fields, { hero: h, knownTags: ["Campaign.Train"] })).toThrow("Campaign.Trained");
+  apply(rule.id, fields, { hero: h, knownTags: ["Campaign.Trained"] });
   expect(fields.usrCount).toBe(5);
   expect(h.tags).toEqual(["Campaign.Trained"]);
 });

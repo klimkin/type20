@@ -50,9 +50,14 @@ regression test at the lowest tier that can reproduce it.
   Supply tags and switches explicitly. See the
   [character scenarios](../verify/sheet.test.ts) for examples.
 - A sparse fixture can omit modeled native fields. Initialize any additional
-  field on the pick that owns it. For custom tag groups, supply `tagGroups`
-  in the script options. The simulator checks group names on reads, writes
-  and filters. It has no catalog of individual tags within those groups.
+  field on the pick that owns it.
+- Each script checks full tag names before execution, including reads,
+  writes and filters in skipped branches and empty loops. The simulator
+  recognizes [modeled native tags](../test/simulation/tags.ts) and Custom
+  tags declared in the simulated document. Supply other exact names with
+  `knownTags: ["Campaign.Trained"]` on the character or script options.
+  This declares a name without assigning it. A tag present on a character
+  does not by itself establish that its spelling is valid.
 - Scores default to 10. Save bases exclude the ability modifier. Skill
   bases exclude ranks and any linked ability modifier. Supply the skill's
   ability and Knowledge membership when applicable.

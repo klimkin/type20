@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readXml, type Element } from "../../tools/xml";
 import { hero, type Fields, type Options } from "./expressions";
+import { checkTag, declaredTags } from "./tags";
 import { schedule } from "./schedule";
 
 export const rolls = ["Attack","svRef","svFort","AllSkills","svWill","Initiative"];
@@ -70,8 +71,15 @@ export function session({ alignment = "LG", draw, existing = 0, ...options }: Ru
 }
 
 export function rows(things: Element[], probe = false) {
-  const master = things[0]!, jobs = schedule(things);
-  const visibility = master.all("bootstrap").map(b => b.all("containerreq")[0]?.text.replace("hero#",""));
+  const names = declaredTags(things);
+  const master = things[0]!, jobs = schedule(things, names);
+  const visibility = things.slice(1).map(child => {
+    const requirement = master.one("bootstrap", { thing: child.attr("id") }).one("containerreq").text;
+    const tag = /^hero#(Custom\.\w+)$/.exec(requirement)?.[1];
+    if (!tag) throw Error("Unsupported row condition: " + requirement);
+    checkTag(tag, names);
+    return tag;
+  });
   function fresh(pDuration = "DRAW") {
     const fields: Fields[] = things.map(t => Object.fromEntries(t.all("fieldval").map(v => {
       const key = v.attr("field"), value = v.attr("value");
