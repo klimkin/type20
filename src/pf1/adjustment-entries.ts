@@ -1,6 +1,6 @@
 import { inputsOf, reads, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
-import { resolve, type Slot } from "./resolution";
+import { base, OrderingError, resolve, type Slot } from "./resolution";
 import { definitionCriteria } from "./definition-filter";
 import { adjustmentCategory, adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
@@ -328,23 +328,21 @@ export class Context {
   }
 
   action(action: Action): void {
-    const emit = (step: Step, ...body: e.Effect[]) => {
+    const emit = (...body: e.Effect[]) => {
       const slot = this.analysis.effects.get(action)?.slot;
-      this.emit(slot ?? schedule(step, inputsOf(action).ready, this.id), ...body);
+      this.emit(slot ?? schedule(base(action, this.minion ? "actorSummary" : "checks"), inputsOf(action).ready, this.id), ...body);
     };
     switch (action.kind) {
       case "ordered":
         for (const step of action.effects) this.action(step);
         return;
-      case "call": return emit(action.step,e.call(identifier(action.procedure.id)));
-      case "proficiency": return emit("equipment",
-        e.forEachThing(action.weapons,[e.collectTags(x.eachThing,"WepProf")]),e.giveTags(x.hero,"WepProf"));
+      case "call": return emit(e.call(identifier(action.procedure.id)));
+      case "proficiency": return emit(e.forEachThing(action.weapons,[e.collectTags(x.eachThing,"WepProf")]),e.giveTags(x.hero,"WepProf"));
       case "appendDescription": {
         // ItemPower tooltips ignore DescAppend. The carrier displays it
         // under Additional Info, once even for a power passed to other weapons.
         const target = action.target ? this.pick(action.target) : this.host?.target ?? x.self;
-        return emit(this.minion ? "actorSummary" : "checks",
-          e.append(x.textField("DescAppend",target),x.format("{br}",this.label(action.label))));
+        return emit(e.append(x.textField("DescAppend",target),x.format("{br}",this.label(action.label))));
       }
       case "eachBootstrap": {
         if (this.bootstrap) throw Error("Nested bootstrap loops are unsupported");
@@ -357,10 +355,10 @@ export class Context {
         this.bootstrap = undefined;
         return;
       }
-      case "title": return emit("presentation",e.set(x.textField("livename"),this.label(action.label)));
-      case "annotate": return emit("presentation",e.append(x.textField("livename",this.pick(action.target)),this.label(action.label)));
+      case "title": return emit(e.set(x.textField("livename"),this.label(action.label)));
+      case "annotate": return emit(e.append(x.textField("livename",this.pick(action.target)),this.label(action.label)));
       case "situational":
-      case "damageNote": return emit(action.kind,note(action.kind === "situational" ? "situational" : "extradamage",
+      case "damageNote": return emit(note(action.kind === "situational" ? "situational" : "extradamage",
         this.pick(action.target),this.label(action.label),x.textField("name")));
       case "when": {
         const condition = this.condition(action.test);
@@ -381,28 +379,28 @@ export class Context {
       case "mark":
       case "unmark": {
         const p = this.pick(action.target),group = identifier(action.group);
-        return emit(action.step,action.kind === "mark"
+        return emit(action.kind === "mark"
           ? e.assignTag(p,group,identifier(action.tag)) : e.removeTag(p,group,action.tag === "?" ? undefined : identifier(action.tag)));
       }
-      case "heroValue": return emit(action.step,e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
-      case "abilityValue": return emit(action.step,e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
+      case "heroValue": return emit(e.set(x.heroValue(identifier(action.id)),this.number(action.amount)));
+      case "abilityValue": return emit(e.increase(abilityValue(identifier(action.id)),this.number(action.amount)));
       case "bonus": {
         const field = identifier(action.field), target = this.pick(action.target), amount = this.number(action.amount);
         // #applybonus keeps only the highest value written to the pick.
         const apply = action.bonusType === "circumstance"
           ? e.increase(x.numberField(field,target),amount)
           : modify(action.penalty ? "penalty" : "bonus",field,target,amount,true);
-        if (typeof action.amount === "number") return emit(action.step,apply);
+        if (typeof action.amount === "number") return emit(apply);
         if (action.bonusType !== "morale" && action.bonusType !== "luck")
-          return emit(action.step,e.when(x.gt(amount,0),[apply]));
+          return emit(e.when(x.gt(amount,0),[apply]));
         const penalty = modify("penalty","Pen" + field.slice(3),target,amount,true);
-        return emit(action.step,e.cases([[x.gt(amount,0),[apply]],[x.lt(amount,0),[penalty]]]));
+        return emit(e.cases([[x.gt(amount,0),[apply]],[x.lt(amount,0),[penalty]]]));
       }
       default: {
         const dest = this.stat(action.stat),v = this.number(action.amount);
         const op = { add: () => e.increase(dest,v),set: () => e.set(dest,v),multiply: () => e.set(dest,x.multiply(dest,v)),
           floorAt: () => e.set(dest,x.limit("maximum",dest,v)),capAt: () => e.set(dest,x.limit("minimum",dest,v)) };
-        emit(action.stat.step,op[action.kind]());
+        emit(op[action.kind]());
       }
     }
   }
@@ -597,8 +595,10 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   try {
     order = resolve(analysis, source.minion ? "actorSummary" : "checks");
   } catch (error) {
-    if (!report || !(error instanceof TimingError)) throw error;
-    analysis.details.push(error.message, error.detail);
+    if (!report) throw error;
+    if (error instanceof TimingError) analysis.details.push(error.message, error.detail);
+    else if (error instanceof OrderingError) analysis.conflicts.add(error.message);
+    else throw error;
     report(analysis);
     return [];
   }

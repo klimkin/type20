@@ -115,7 +115,7 @@ export function location(token: string): [Slot, string] {
     return [f => required(f.children?.[child!], token), key!];
   }
   if ((match = /^hero\.child\[(\w+)\]\.field\[(abValue2|abilActive|abilAct2)\]\.value$/.exec(token))
-    || (match = /^hero\.child\[(\w+)\]\.field\[(DescAppend)\]\.text$/.exec(token))) {
+    || (match = /^hero\.child\[(\w+)\]\.field\[(DescAppend|livename)\]\.text$/.exec(token))) {
     const [,child,key] = match;
     return [f => required(f.hero.abilities[child!], token), key!];
   }

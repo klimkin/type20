@@ -136,7 +136,12 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
     context.action(action);
     return context.scripts;
   }
-  for (const action of effects) {
+  // A sequence orders its steps but does not make them one indivisible
+  // script. Keep guards and loops intact while batching adjacent steps.
+  function steps(action: Action): Action[] {
+    return action.kind === "ordered" ? action.effects.flatMap(steps) : [action];
+  }
+  for (const action of effects.flatMap(steps)) {
     const other = spread?.(action);
     const direct = compile(action);
     const passedOn = other && compile(action, other.target);

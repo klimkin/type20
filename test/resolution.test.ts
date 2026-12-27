@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  ability, equal, bonusOf, abilityModifier, abilityScore, activation, add, adjustment, appendDescription, capAt, checks,
+  ability, annotate, catalog, feat, gear, equal, bonusOf, abilityModifier, abilityScore, activation, add, adjustment, appendDescription, capAt, checks,
   enhancement, floorAt, join, pickOf, skills, sequenceOf, signed, skillBonus, when, below, type Action,
 } from "type20/pf1";
+import { explain } from "../src/explain";
 import { pathfinder } from "./simulation/pathfinder";
 import { parseXml } from "../tools/xml";
 import { adjustments } from "./simulation/adjustments";
@@ -131,5 +132,30 @@ test("an inter-entry limit follows every batch of additions", () => {
     const [before, after] = parentAdds ? [parent!, child!] : [child!, parent!];
     expect(Math.max(...before)).toBeLessThan(Math.min(...after));
     expect(pathfinder(xml)({}, { id: label.id }, { id: "aTrial", parent: label.id }).totals.svWill).toBe(5);
+  }
+});
+
+test("annotations on the same skill preserve base then selected profile order", () => {
+  const target = pickOf(skills.stealth);
+  const rule = adjustment({ ...label, effects: [annotate(target, " general")],
+    profiles: [{ id: "tStyle", name: "Style", effects: [annotate(target, " specific")] }] });
+  const h = hero();
+  h.abilities.skStealth = { livename: "Stealth" };
+  adjustments(compile(rule))(label.id, { pIsOn: 1, name: "Limit" }, { hero: h,
+    chosen: { fields: { id: "tStyle", name: "Style" }, tags: ["Custom.pLimit", "Custom.tStyle"] } });
+  expect(h.abilities.skStealth.livename).toBe("Stealth general specific");
+});
+
+test("explain reports an unschedulable changing guard", () => {
+  const guarded = when(below(bonusOf(skill), 6), sequenceOf(add(skill, 3), note));
+  const rule = adjustment({ ...label, effects: [guarded, capAt(skill, 5)] });
+  expect(explain(rule)).toMatch(/Conflict: .*changing condition/);
+});
+
+test("long sequences can be split between independent conditional steps on every record", () => {
+  const effects = [sequenceOf(...Array.from({ length: 70 }, () => when(equal(1, 1), add(checks.will, 1))))];
+  for (const thing of [feat({ ...label, effects }), gear({ ...label, effects, cost: 1, weight: 1 })]) {
+    const xml = compile(catalog({ name: "Long", records: [thing] }));
+    expect(pathfinder(xml)({}, { id: label.id, fields: { gIsEquip: 1 } }).totals.svWill).toBe(70);
   }
 });

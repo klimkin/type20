@@ -7,7 +7,9 @@ export type Slot = [string, number];
 
 type DescriptionStep = "checks" | "actorSummary" | "presentation";
 
-function base(action: Action, description: DescriptionStep): Step {
+export class OrderingError extends Error {}
+
+export function base(action: Action, description: DescriptionStep): Step {
   if ("stat" in action) return action.stat.step;
   if ("step" in action) return action.step;
   switch (action.kind) {
@@ -62,6 +64,9 @@ function precedences(a: Effect, b: Effect) {
       : !left && !right && a.owner.entry === b.owner.entry;
     if (shared) b.before.set(a, "description order");
   }
+  if (a.action.kind === "annotate" && b.action.kind === "annotate" &&
+      overlaps(pickAccess(a.action.target, "livename"), pickAccess(b.action.target, "livename")))
+    b.before.set(a, "annotation order");
   dependency(a,b,explicit);
   dependency(b,a,explicit);
 }
@@ -101,7 +106,7 @@ export function resolve(analysis: Analysis, description: DescriptionStep = "chec
     .filter(Boolean).join(" — ");
   function conflict(reason: string, involved: Iterable<Effect>, advice: string) {
     const details = [...new Set(involved)].map(describe).join(" / ");
-    return Error(analysis.label + " — " + details + " — " + reason + ". " + advice);
+    return new OrderingError(analysis.label + " — " + details + " — " + reason + ". " + advice);
   }
   function split(block: Action, outside: Iterable<Effect>) {
     return conflict("cannot split a changing condition or filter to run an intervening effect",
