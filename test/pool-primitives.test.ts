@@ -196,7 +196,10 @@ test("samplePick selects exactly one of zero, one or three weapons and can reach
       const character = hero();
       character.weapons = Array.from({ length: count }, () => ({ fields: { Bonus: 0 }, tags: [] }));
       let call = 0;
-      apply("pSupplies", { pIsOn: 1 }, { hero: character, random: () => call++ === chosen ? 0 : 1 });
+      apply("pSupplies", { pIsOn: 1 }, { hero: character, random: limit => {
+        const index = call++;
+        return limit === 1 || index === chosen ? 0 : 1;
+      } });
       expect(character.weapons.map(w => w.fields.Bonus)).toEqual(Array.from({ length: count }, (_, i) => Number(i === chosen)));
     }
   }
