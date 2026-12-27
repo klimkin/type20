@@ -2,7 +2,7 @@ import { rally } from "./fixtures/documents";
 import { expect, test } from "bun:test";
 import { select } from "type20/core";
 import { companion, compile, dataFile, structureFile } from "type20/herolab";
-import { checks, draw, morale, spellAdjustment } from "type20/pf1";
+import { checks, draw, effectPools, morale, spellAdjustment } from "type20/pf1";
 import training from "../examples/training";
 
 const structure = companion(rally)!;
@@ -25,8 +25,8 @@ test("a fixed pool rule generates one ability for duplicate bonuses and a linked
   expect(user).toContain('portal[row1].visible = showrow');
   expect(user).not.toContain("gizmo.child");
   expect(user.match(/<thing /g)).toHaveLength(2);
-  const grid = compile({ ...rally, layout: { kind: "pools", prefix: "Rly" } });
-  expect(grid).not.toContain("<checkbox");
+  expect(user).toContain('<tag group="OthAdjCat" tag="Spell"');
+  expect(compile(training)).toContain('<tag group="OthAdjCat" tag="Spell"');
   expect(user).toContain('<panel id="RlyForm" name="Rally" entity="RlyEnt">');
   expect(user).toContain("Open the wrench to review or edit effects.");
   expect(user).not.toContain("reading");
@@ -41,7 +41,7 @@ test("a fixed pool rule generates one ability for duplicate bonuses and a linked
 });
 
 test("sampled pools can opt into a confirmed reroll independently of expiry", () => {
-  const layout = { kind: "pools", prefix: "Gift", view: "effects", reroll: true } as const;
+  const layout = effectPools("Gift", { reroll: true });
   const target = checks.initiative;
   const user = compile(spellAdjustment({
     id: "pGift", source: { name: "Gift" }, layout, endWhen: "allConsumed",
@@ -80,7 +80,7 @@ test("document IDs are case insensitive within a kind and shared with generated 
 });
 
 test("mixed layout bundles share one ordered set of sections and linked entities", () => {
-  const pooledDrill = { ...training, id: "pPoolDrill", layout: { kind: "pools", prefix: "Drill" } } as const;
+  const pooledDrill = { ...training, id: "pPoolDrill", layout: effectPools("Drill") } as const;
   const bundle = compile([rally, pooledDrill, training]);
   expect(bundle.lastIndexOf("<thing ")).toBeLessThan(bundle.indexOf("<portal "));
   expect(bundle.lastIndexOf("<layout ")).toBeLessThan(bundle.indexOf("<panel "));
@@ -104,7 +104,7 @@ test("pool definitions reject ambiguous lifetimes and unsupported sizes", () => 
 
 test("a permanent aura needs no activation, usage slot or child ability", () => {
   const aura = spellAdjustment({
-    id: "pAura",source: { name: "Aura" },layout: { kind: "pools",prefix: "Aura",view: "effects" },
+    id: "pAura",source: { name: "Aura" },layout: effectPools("Aura"),
     onAdd: [{ target: checks.will,effect: morale(2).persistent() }],endWhen: "manual",
   });
   expect(compile(aura)).not.toMatch(/<bootstrap|compset="Ability"|abilActive/);
@@ -132,12 +132,21 @@ test("XML attributes and script text reject forbidden characters before serializ
 
 test("companion files reject invalid pool settings even without a primary build", () => {
   for (const [layout, reason] of [
-    [{ kind: "pools", prefix: "Longer" }, /prefix/],
-    [{ kind: "pools", prefix: "Test", tracking: { policy: { cost: 4 } } }, /activation cost/],
-    [{ kind: "pools", prefix: "Test", tracking: { storage: { version: "T1", capacity: 5 } } }, /layout/],
+    [effectPools("Longer"), /prefix/],
+    [effectPools("Test", { policy: { cost: 4 } }), /activation cost/],
+    [effectPools("Test", { storage: { version: "T1", capacity: 5 } }), /layout/],
   ] as const) {
     const input = { ...rally, layout };
     expect(() => companion(input)).toThrow(reason);
     expect(() => compile(input)).toThrow(reason);
+  }
+});
+
+test("unreachable tracker hooks fail in the primary and companion builds", () => {
+  for (const layout of [effectPools("Tmp", { onReset: [] }), effectPools("Tmp", { onSpend: () => [] }),
+    effectPools("Tmp", { onActivate: () => [] }), effectPools("Tmp", { policy: { cost: 1 } })]) {
+    const rule = spellAdjustment({ id: "pLast", source: { name: "Last" }, layout, endWhen: "manual",
+      onAdd: [{ target: checks.will, effect: morale(1).persistent() }] });
+    for (const build of [companion, compile]) expect(() => build(rule)).toThrow(/reroll|consumable/);
   }
 });

@@ -10,9 +10,8 @@ of saved uses.
 | `layout` | What the player sees |
 | --- | --- |
 | Omitted | One row per result, including separate rows for duplicates. |
-| `{ kind: "pools", prefix: "Rly" }` | A wrench editor showing every grant counter. This is the default `"grants"` view for pools. |
-| `effectPools("Rly")` | The `"effects"` view shows granted pools, including exhausted ones. **Edit effects** opens separate grids for consumable and persistent effects. |
-| `effectPools("Rly", { reroll: true })` | Adds a confirmed redraw. Requires a sampled rule and the effects view. |
+| `effectPools("Rly")` | Shows granted pools, including exhausted ones. **Edit effects** opens separate grids for consumable and persistent effects. |
+| `effectPools("Rly", { reroll: true })` | Adds a confirmed redraw. Requires a sampled rule. |
 
 Consumable rows use **READY**, **ACTIVE** and **USED**. Check a ready row
 before the roll and uncheck it to spend the use. **ONGOING** rows stay
@@ -25,7 +24,7 @@ can have only one lifetime. Persistent effects follow the parent. Additive
 modifiers stack and maximum modifiers compete. The default policy allows
 one active consumable at a time, spends one use on deactivation and pauses
 when the parent is disabled. [Tracker policies](dsl.md#choose-a-policy-and-an-editor)
-can change these defaults. When two pools would both read **Will +1**,
+can change these defaults. Activation and spending hooks require a consumable effect. `onReset` requires `reroll: true`. When two pools would both read **Will +1**,
 the editor and In-Play include the modifier name, such as **Will +1 luck**
 and **Will +1 morale**.
 
@@ -53,7 +52,7 @@ separate saved field and leave personal Duration text alone.
   `program.samplePick` selects one matching pick on the current hero.
 - `byAlignment` gives True Neutral no opposite by default. A single
   `neutralOpposition` entry fixes the opposite. With several entries, the
-  effects view offers buttons. Rows and the grants view use Duration.
+  pool editor offers buttons. Rows use Duration.
 - All selectors in a rule share the same ordered conditions and prompt.
   Exactly one condition must match at initialization.
 

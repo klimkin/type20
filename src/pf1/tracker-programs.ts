@@ -1,7 +1,7 @@
 import { compilePrograms, scheduled } from "../compiler/program";
 import { initializeOrReset } from "../compiler/lifecycle";
 import {
-  absent,atLeast,eq,expr,format,gt,local,lt,ne,numberField,parens,present,read,subtract,sum,textField,
+  absent,atLeast,eq,format,gt,local,lt,ne,numberField,parens,present,subtract,sum,
 } from "./expressions";
 import { length } from "../compiler/collections";
 import { allowEdits,cases,declare,increase,set,stop,stopIf,when } from "../compiler/effects";
@@ -15,7 +15,7 @@ import { prepare,activation } from "./pool-lifecycle";
 import { state as fields } from "./state";
 
 const mode = fields.value(),request = numberField("pMode"),choice = numberField("abUserVal");
-const hint = fields.text(2),duration = textField("pDuration");
+const hint = fields.text(2);
 
 function choiceDisplay(plan: PoolPlan) {
   return [
@@ -34,20 +34,16 @@ function initialize(plan: PoolPlan) {
   const { input,matches,declarations,resolve,draw,result } = groupDraw(plan);
   const fresh = absent(length(state.layout.backing));
   const choose = choices.map((name,i) => when(eq(choice,i+1),[set(input,name)]));
-  const selection = plan.poolView === "effects"
-    ? (choices.length ? [...choiceDisplay(plan),when(atLeast(mode,2),choose)] : [])
-    : [when(present(length(duration)),[set(input,expr<string>(s => `uppercase(${read(duration,s)})`))])];
-  const validate = plan.poolView === "effects" ? [
-    when(ne(matches,1),[when(fresh,[set(fields.adjustment,1)]),stop]),
-  ] : [stopIf(ne(matches,1))];
+  const selection = choices.length ? [...choiceDisplay(plan),when(atLeast(mode,2),choose)] : [];
+  const validate = when(ne(matches,1),[when(fresh,[set(fields.adjustment,1)]),stop]);
   return [
     ...declarations,
     ...initializeOrReset({
       fresh,
       ...(reroll && { reset: { skipWhen: ne(request,1),validate: state.layout.verify } }),
       initialize: [
-        allowEdits,set(input,"DRAW"),...selection,...resolve,...validate,...draw,
-        ...(plan.poolView === "effects" ? [set(fields.adjustment,0)] : []),
+        allowEdits,set(input,"DRAW"),...selection,...resolve,validate,...draw,
+        set(fields.adjustment,0),
         set(state.layout.backing,result),
         ...(reroll ? [when(eq(request,1),[set(request,2),...(plan.tracking?.onReset ?? [])])] : []),
       ],

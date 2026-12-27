@@ -105,13 +105,14 @@ export type Tracking = Readonly<{
   onSpend?: (slot: Numeric) => Effects;
   onReset?: Effects;
 }>;
+export const poolLayout = Symbol("effectPools");
 export function effectPools(prefix: string,options: Tracking & { reroll?: boolean } = {}) {
   const { reroll = false,...tracking } = options;
-  return { kind: "pools",view: "effects",prefix,reroll,tracking } as const;
+  return { kind: "pools",[poolLayout]: true,prefix,reroll,tracking } as const;
 }
 type Layout =
   | Readonly<{ kind?: "rows"; childPrefix: string; tagPrefix: string; labelPrefix: string }>
-  | Readonly<{ kind: "pools"; prefix: string; view?: "effects" | "grants"; reroll?: boolean; tracking?: Tracking }>;
+  | ReturnType<typeof effectPools>;
 
 type SpellAdjustment = Readonly<{
   id: string;

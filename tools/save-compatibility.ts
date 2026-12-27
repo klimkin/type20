@@ -254,8 +254,7 @@ export function saveLayout(input: Input): Layout {
       continue;
     }
     const { state, pools, choices, policy } = poolPlan(plan);
-    if (plan.poolView === "effects")
-      choices.forEach((input,i) => { layout[rule.id + "/choice " + (i+1)] = input; });
+    choices.forEach((input,i) => { layout[rule.id + "/choice " + (i+1)] = input; });
     if (pools.some(p => p.consumable)) {
       layout[rule.id + "/activation policy"] = [
         policy.cost, policy.prepaid ? "activate" : "deactivate",

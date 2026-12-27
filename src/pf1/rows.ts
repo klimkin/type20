@@ -1,4 +1,4 @@
-import { adjustmentTag } from "./placement";
+import { adjustmentTag, trackerTags } from "./placement";
 import type { Thing } from "../compiler/document";
 import { compilePrograms,scheduled } from "../compiler/program";
 import type { Plan } from "../patterns/plan";
@@ -29,7 +29,7 @@ export function rowEntries(d: Plan): Thing[] {
     "thing",{ id: d.id,name,compset: "InPlay",uniqueness: "useronce",description: help },
     ["fieldval",{ field: "pSource",value: name }],["fieldval",{ field: "pDuration",value: "DRAW" }],
     ["fieldval",{ field: "pMinimum",value: 0 }],["fieldval",{ field: "pMaximum",value: 1 }],
-    ["fieldval",{ field: "pIsOn",value: 1 }],["tag",{ group: "Helper",tag: adjustmentTag(d.placement) }],
+    ["fieldval",{ field: "pIsOn",value: 1 }],...trackerTags(d.placement),
     ["tag",{ group: "Helper",tag: "AdjNoPlus" }],["tag",{ group: "Helper",tag: "AdjInfo" }],
     ...rows.map(i => ["tag",{ group: "Custom",tag: layout.tagPrefix+i,name: name+" row "+i }] as const),
     ...rows.map(i => ["bootstrap",{ thing: layout.childPrefix+i },

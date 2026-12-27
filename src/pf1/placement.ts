@@ -15,3 +15,11 @@ export function adjustmentCategory(rule: { category?: AdjustmentCategory; placem
 export function adjustmentTag(placement: "conferred" | "spell" = "spell") {
   return lookup({ conferred: "AdjConfer", spell: "AdjSpell" }, placement, "adjustment placement");
 }
+
+export function trackerTags(placement?: "conferred" | "spell") {
+  const tag = adjustmentTag(placement);
+  return [
+    ["tag", { group: "Helper", tag }],
+    ...(tag === "AdjSpell" ? [["tag", { group: "OthAdjCat", tag: categories.spell }] as const] : []),
+  ] as const;
+}

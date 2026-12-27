@@ -68,7 +68,7 @@ test("pooled effects can reach new picks through their component", () => {
     p.forEachPick(where(components.armor,{ type: "armor",group: "Helper",tag: "Equipped" }),[p.increase(p.numberField("Bonus",p.each),stacks)]),
   ]);
   const script = compile(spellAdjustment({ id: "pGear",source: { name: "Gear" },
-    layout: { kind: "pools",prefix: "Gr" },endWhen: "manual",
+    layout: effectPools("Gr"),endWhen: "manual",
     onAdd: [{ target,effect: morale(1).consumable() },{ target,effect: morale(2).persistent() }],
   }));
   expect(script).toContain('foreach pick in hero from BaseArmor where "Helper.Equipped"');

@@ -1,4 +1,4 @@
-import { adjustmentTag } from "./placement";
+import { trackerTags } from "./placement";
 import { on } from "./timing";
 import { compilePrograms, scheduled } from "../compiler/program";
 import type { DataEntry } from "../compiler/document";
@@ -11,11 +11,11 @@ import { poolForm } from "./pool-form";
 
 export function poolEntries(plan: Plan): DataEntry[] {
   const model = poolPlan(plan);
-  const { n, consumables, entity, abilityId, source: { name } } = model;
+  const { consumables, entity, abilityId, source: { name } } = model;
   const reference = spellReference(plan);
   const { init, prepare, abilities, apply, display } = poolScripts(model);
   const help = [
-    model.poolView === "effects" ? model.tracking?.instructions ?? "Open the wrench to review or edit effects." : `Edit the ${n} grants with the wrench.`,
+    model.tracking?.instructions ?? "Open the wrench to review or edit effects.",
     model.size && (model.policy.cost === 1 && !model.policy.prepaid ? "On In-Play activate for a roll, then uncheck to spend one." : model.instructions),
     model.policy.pause ? "Uncheck the adjustment to pause." : "Disabling clears active effects.",
     plan.endWhen === "allConsumed" ? "Effects end with the last use." : "Remove manually.",
@@ -29,8 +29,7 @@ export function poolEntries(plan: Plan): DataEntry[] {
       ["fieldval", { field: "pMaximum", value: 1 }],
       ["fieldval", { field: "pAdjust", value: 0 }],
       ["tag", { group: "Helper", tag: "NoIncr" }],
-      ["tag", { group: "Helper", tag: adjustmentTag(plan.placement) }],
-      ...(adjustmentTag(plan.placement) === "AdjSpell" ? [["tag", { group: "OthAdjCat", tag: "Spell" }] as const] : []),
+      ...trackerTags(plan.placement),
       ...(model.size ? instances(abilityId, consumables.map(p => ({ label: p.label, value: p.slot + 1 }))) : []),
       ...compilePrograms([
         scheduled("PreLevel",9900,init,1),

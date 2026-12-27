@@ -172,10 +172,10 @@ beforeAll(async () => {
     ],
     endWhen: "allConsumed",
   });
-  const drill = { ...training, layout: { kind: "pools", prefix: "Drill" } } as const;
+  const drill = { ...training, layout: effectPools("Drill") } as const;
   const repeat = spellAdjustment({
     id: "pRepeat",source: { name: "Repeated choices" },endWhen: "manual",
-    layout: { kind: "pools",prefix: "Rpt",view: "effects" },
+    layout: effectPools("Rpt"),
     onAdd: draw([checks.attack,checks.reflex],4,{ replacement: true })
       .map(target => ({ target,effect: luck(1).consumable() })),
   });

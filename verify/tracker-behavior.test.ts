@@ -67,17 +67,13 @@ test("a selector can use a three-letter answer when the pool saves its data else
   const effect = select([{ tags: [], input: "SUN", effect: luck(2).consumable() }]);
   const spec = { ...base, onAdd: [{ target: checks.attack, effect }] };
   expect(() => compile(spellAdjustment(spec))).toThrow("collides");
-  for (const view of ["effects", "grants"] as const) {
-    const { fresh,run,press } = pools(spellAdjustment({ ...spec, layout: { kind: "pools", prefix: "Sol", view } }));
-    const character = fresh(view === "effects" ? "" : "SUN");
-    if (view === "effects") {
-      run(character);
-      expect(character.actions.some(a => a.shown)).toBe(false);
-      press(character, "SUN");
-    }
-    run(character);
-    expect(character.actions[0]!.livename).toContain("Attack +2 (1/1)");
-  }
+  const { fresh,run,press } = pools(spellAdjustment({ ...spec, layout: effectPools("Sol") }));
+  const character = fresh("personal note");
+  run(character);
+  expect(character.actions.some(a => a.shown)).toBe(false);
+  press(character, "SUN");
+  run(character);
+  expect(character.actions[0]!.livename).toContain("Attack +2 (1/1)");
 });
 
 test("a completed reroll survives an early return in the reset hook", () => {

@@ -7,8 +7,8 @@ import type { Plan } from "../patterns/plan";
 export function poolSettings(plan: Plan) {
   const { prefix, n, lifetimes } = plan;
   if (!prefix || prefix.length > 5) throw Error("Pool prefix requires 1 to 5 ID characters");
-  if (plan.reroll && (plan.mode !== "sample" || plan.poolView !== "effects")) {
-    throw Error("Reroll needs a sampled pool with the effects view");
+  if (plan.reroll && plan.mode !== "sample") {
+    throw Error("Reroll needs a sampled pool");
   }
   const { cost = 1,spendOn = "deactivate",concurrency = "exclusive",disabled = "pause",canActivate } = plan.tracking?.policy ?? {};
   if (!Number.isSafeInteger(cost) || cost < 1 || cost > n) throw Error("Invalid activation cost");

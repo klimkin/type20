@@ -14,14 +14,14 @@ export type TrackerView = {
   total: Local<number>; totals: Effects; rows: readonly TrackerRow[];
   mode: Numeric; editing: Saved<number>; heading: Control; edit: Control; hint: Control;
   summary: Control; reroll: Button | undefined; selection: Control; choices: readonly Button[];
-  effects: boolean; manual: boolean; positive: boolean;
+  manual: boolean; positive: boolean;
 };
 export type TrackerEditor = (view: TrackerView) => Omit<Editor,"prefix">;
 
 export const dim = "{text 746c61}";
 
 export function standardTracker(view: TrackerView) {
-  const { title,limit: n,rows: pools,choices,reroll,effects,initialized,totals,total } = view;
+  const { title,limit: n,rows: pools,choices,reroll,initialized,totals,total } = view;
   const consumables = pools.filter(p => p.consumable),ongoing = pools.filter(p => !p.consumable);
   const width = 536;
   const rows = Math.ceil(consumables.length / 2)+Math.ceil(ongoing.length / 2);
@@ -38,7 +38,7 @@ export function standardTracker(view: TrackerView) {
   const content: (Effect | Placement)[] = [
     ...[edit,y,x,start,step,total,row,show,valid,choose,roll].map(declare),
     when(atLeast(mode,0),[
-      set(edit,effects ? view.editing : 1),when(initialized,[set(valid,1),...totals]),
+      set(edit,view.editing),when(initialized,[set(valid,1),...totals]),
     ]),
     set(step,512),cases([[present(edit),[set(step,256)]],[gt(total,n),[set(step,256)]]]),
     set(row,subtract(step,12)),when(present(edit),[set(row,180)]),
@@ -46,10 +46,10 @@ export function standardTracker(view: TrackerView) {
     set(y,70),
     place(view.heading,14,6,196),
   ];
-  if (effects) content.push(place(view.edit,221,10,137,valid));
+  content.push(place(view.edit,221,10,137,valid));
   content.push(place(view.hint,14,39,510),place(view.summary,360,height-33,165,edit));
   if (reroll) content.push(place(reroll,463,9,50,roll));
-  if (effects && choices.length) {
+  if (choices.length) {
     content.push(place(view.selection,14,66,500,choose));
     choices.forEach((button,i) => content.push(place(button,14+(i%columns)*stride,94+Math.floor(i/columns)*32,buttonWidth,choose)));
     content.push(when(present(choose),[increase(y,choiceHeight)]));

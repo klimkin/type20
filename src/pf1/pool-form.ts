@@ -24,7 +24,7 @@ function caption(plan: PoolPlan,pool: Pool) {
     ...[amount,spent,remain,style,mark].map(declare),
     set(labelText,name+"    0"),stopIf(ne(length(state.layout.backing),state.layout.empty.length)),
     set(amount,parens(state.counts.at(index))),set(labelText,format(name+"    ",amount)),
-    ...(plan.poolView === "effects" ? [stopIf(present(fields.adjustment))] : []),
+    stopIf(present(fields.adjustment)),
     when(absent(numberField("pIsOn")),[set(style,dim)]),
     ...(!consumable && expires ? [...expires.effects,when(present(expires.ended),[set(style,dim)])] : []),
     ...(consumable ? [
@@ -75,7 +75,7 @@ function bindings(plan: PoolPlan): TrackerView {
     choices: choices.map((input,i) => ({
       id: "pick"+i,kind: "button",label: input,actions: [set(choice,i+1)],
     } as const)),
-    effects: plan.poolView === "effects",manual: plan.endWhen === "manual",
+    manual: plan.endWhen === "manual",
     cost: plan.policy.cost,
     positive: plan.consumables.every(p => p.mod.operation !== "program" && p.mod.delta > 0),
   };

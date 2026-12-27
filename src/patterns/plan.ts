@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { checkOptions,requireValid,id,literal,validateIdentity } from "../compiler/identity";
-import { checkModifier } from "../dsl";
+import { checkModifier, poolLayout } from "../dsl";
 import type { Check, Effect, Guard, Outcome, Row, RowDefinition, Selector } from "../dsl";
 
 // One state byte and a target/modifier pair per slot.
@@ -18,11 +18,11 @@ function validateLayout(layout: NonNullable<RowDefinition["layout"]>) {
     requireValid(layout.kind === undefined || layout.kind === "rows", "Invalid row layout");
     return;
   }
-  checkOptions(layout, ["kind", "prefix", "view", "reroll", "tracking"], "Pool layout");
-  requireValid(layout.view === undefined || layout.view === "effects" || layout.view === "grants", "Invalid pool view");
-  requireValid(layout.reroll === undefined || typeof layout.reroll === "boolean", "Expected a boolean for reroll");
+  requireValid(layout[poolLayout] === true, "Use effectPools(prefix, options) for a pool layout");
+  checkOptions(layout, ["kind", "prefix", "reroll", "tracking"], "Pool layout");
+  requireValid(typeof layout.reroll === "boolean", "Expected a boolean for reroll");
   const { tracking } = layout;
-  if (tracking === undefined) return;
+  requireValid(layout.reroll || tracking.onReset === undefined, "onReset requires reroll");
   checkOptions(tracking, ["editor", "policy", "storage", "title", "instructions", "activation", "onActivate", "onSpend", "onReset"], "Tracker");
   if (tracking.policy !== undefined)
     checkOptions(tracking.policy, ["cost", "spendOn", "concurrency", "disabled", "canActivate"], "Activation policy");
@@ -194,16 +194,19 @@ export function lower(definition: RowDefinition) {
     }
     return { ...guard, keys, flags };
   });
-  if (endWhen === "allConsumed")
-    requireValid(cases.some(c => c.flags.includes("N")), "Expiry needs a consumable effect");
+  const tracking = definition.layout?.kind === "pools" ? definition.layout.tracking : undefined;
+  if (!cases.some(c => c.flags.includes("N"))) {
+    requireValid(endWhen !== "allConsumed", "Expiry needs a consumable effect");
+    for (const key of ["onSpend", "onActivate", "activation", "policy"] as const)
+      requireValid(tracking?.[key] === undefined, key + " needs a consumable effect");
+  }
   return {
     id: parent,
     placement: definition.placement,
     source,
     layout,
     prefix,
-    poolView: definition.layout?.kind === "pools" ? definition.layout.view ?? "grants" : undefined,
-    tracking: definition.layout?.kind === "pools" ? definition.layout.tracking : undefined,
+    tracking,
     reroll: definition.layout?.kind === "pools" && !!definition.layout.reroll,
     slots,
     endWhen,
