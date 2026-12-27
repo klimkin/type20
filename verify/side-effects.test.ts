@@ -22,6 +22,7 @@ const base: Character = {
 function sheet(result: ReturnType<ReturnType<typeof pathfinder>>) {
   const { totals, scores, weapons, notes, hero } = result;
   return { totals, scores, weapons, notes, tags: hero.tags,
+    weaponFields: hero.weapons.map(weapon => weapon.fields),
     weaponTags: hero.weapons.map(weapon => weapon.tags) };
 }
 

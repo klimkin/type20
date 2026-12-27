@@ -78,7 +78,7 @@ function native(base: Character) {
     h.skills.push(pick);
   }
   for (const [id, weapon] of Object.entries(weapons)) {
-    const pick = { fields: { id, Bonus: 0 }, tags: [...weapon.tags ?? []] };
+    const pick = { fields: { id, Bonus: 0, livename: id, DescAppend: "" }, tags: [...weapon.tags ?? []] };
     // A fixed reference and a menu choice address the same weapon.
     Object.defineProperty(h.sheet, id, {
       get: () => pick.fields.Bonus, set: (value: number) => { pick.fields.Bonus = value; },
