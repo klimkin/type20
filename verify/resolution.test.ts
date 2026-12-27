@@ -28,10 +28,20 @@ property("moving a cap never changes a note's test inside a sequence",
     }
   });
 
-const ambiguous = [add(checks.attack, 1), add(checks.will, bonusOf(checks.attack)), add(checks.reflex, 1)];
+const positions = [0, 1, 2] as const;
 property("changing the order of an ambiguous pair never hides the conflict",
-  fc.shuffledSubarray(ambiguous, {minLength:ambiguous.length}), effects => {
-    assert.throws(() => compile(adjustment({id:"pAmbig",name:"Ambiguous",effects})), /Ambiguous[^]*reads Attack/);
+  fc.record({ target: fc.constantFrom("attack", "fortitude", "initiative"),
+    amount: fc.integer({ min: 1, max: 10 }), threshold: n, guarded: fc.boolean() }),
+  ({ target, amount, threshold, guarded }) => {
+    const bonus = bonusOf(checks[target]);
+    const write = add(checks[target], amount);
+    const read = guarded ? when(below(bonus, threshold), add(checks.will, 1)) : add(checks.will, bonus);
+    for (const pair of [[read, write], [write, read]]) for (const index of positions) {
+      const effects = pair.slice();
+      effects.splice(index, 0, add(checks.reflex, 1));
+      assert.throws(() => compile(adjustment({ id: "pAmbig", name: "Ambiguous", effects })),
+        /Ambiguous .*conflicting effects/);
+    }
   });
 
 property("additions, calculated bounds and final notes are independent of placement",
