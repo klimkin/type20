@@ -1,6 +1,6 @@
 import { checkCounter, type Counter } from "./compiler/counter";
 import { checkShape, type OptionShape, ruleLabel } from "./compiler/identity";
-import { checkCollection, checkComponent, checkFilter, definitionGroups } from "./compiler/queries";
+import { pickType, checkCollection, checkComponent, checkFilter, definitionGroups } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 import { asFeature, type RecordRef } from "./compiler/records";
@@ -157,7 +157,7 @@ export const below = comparison("below");
 export const equal = comparison("equal");
 export const atLeast = comparison("atLeast");
 export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoInfer<K>>): Predicate {
-  const type = "from" in target ? target.from.type : target.type;
+  const type = pickType(target);
   checkFilter(type, filter);
   return { kind: "matches", target, filter };
 }

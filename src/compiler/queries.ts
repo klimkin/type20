@@ -1,6 +1,10 @@
 import type { Collection, Component, DefinitionFilter, Filter } from "./references";
 import { checkShape, checkDictionary } from "./identity";
 
+export function pickType<K extends string>(pick: { from: { type: K } } | { type: K }): K {
+  return "from" in pick ? pick.from.type : pick.type;
+}
+
 export function checkFilter(type: string, filter: Filter) {
   checkShape(filter, { type: "string", group: "string", tag: "string", exclude: "boolean?" }, "Pick filter");
   if (filter.type !== type) throw Error("Expected a " + type + " filter, received " + filter.type);

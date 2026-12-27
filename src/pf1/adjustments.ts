@@ -6,6 +6,7 @@ import {
 import { naturalAttacks } from "./natural-attacks";
 import { proficiencyWeapons, damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
 import { lookup, quantity } from "./validation";
+import { pickType } from "../compiler/queries";
 import { components } from "./components";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
@@ -68,7 +69,7 @@ export function add(stat: Stat, value: Amount | TypedBonus): Addition;
 export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Addition;
 export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Addition {
   if (stat.kind !== "stat") {
-    const item = stat.kind === "choice" || stat.kind === "member" ? stat.from.type : stat.type;
+    const item = pickType(stat);
     if (item !== "weapon" && item !== "armor")
       throw Error("Expected a bonus target, weapon or armor. This check is unavailable in adjustments.");
     if (typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
@@ -89,7 +90,7 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
     if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
     return { ...bonus, penalty: true, field: signed.penalty };
   }
-  const kind = target.kind === "choice" || target.kind === "member" ? target.from.type : target.type;
+  const kind = pickType(target);
   if (type === "resistance" || type === "deflection") {
     const [expected, native] = onlyOn[type];
     if (kind !== expected) throw Error(`A ${type} bonus does not apply to ${kind}`);
@@ -109,7 +110,7 @@ export const hero = {
 } as const;
 
 function checkedPick<T extends PickRef>(target: T, expected: string): T {
-  const type = "from" in target ? target.from.type : target.type;
+  const type = pickType(target);
   if (type !== expected) throw Error("Expected a " + expected + " pick, received " + type);
   return target;
 }
@@ -143,7 +144,7 @@ type Individual = ReturnType<typeof skillBonus> | (typeof import("./checks").che
 export function totalOf(stat: Individual): Amount {
   if (!stat.check) throw Error("Only individual skills and saves have a readable total");
   const target = stat.target;
-  const type = "from" in target ? target.from.type : target.type;
+  const type = pickType(target);
   if (type !== "skill" && !(type === "save" && target.kind === "fixed" && target.id !== "svAll"))
     throw Error("Only individual skills and saves have a readable total");
   return { kind: "totalOf", stat };

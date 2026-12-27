@@ -19,7 +19,7 @@ import { checkShape, ruleLabel, validateIdentity, withRuleContext } from "../com
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
 import { savedState } from "../compiler/saved-state";
-import { checkCollection, checkFilter } from "../compiler/queries";
+import { pickType, checkCollection, checkFilter } from "../compiler/queries";
 import * as x from "./expressions";
 import * as e from "../compiler/effects";
 import { polyFormSetup } from "./native-setup";
@@ -293,7 +293,7 @@ export class Context {
       case "compare": return ({ equal: x.eq,above: x.gt,below: x.lt,atLeast: x.atLeast })[test.op](this.number(test.left),this.number(test.right));
       case "matches": {
         const { target, filter } = test;
-        checkFilter("from" in target ? target.from.type : target.type, filter);
+        checkFilter(pickType(target), filter);
         return (filter.exclude ? x.absent : x.present)(
           x.tagValue(this.pick(target),identifier(filter.group),identifier(filter.tag)));
       }

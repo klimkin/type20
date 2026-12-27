@@ -1,3 +1,4 @@
+import { pickType } from "../compiler/queries";
 import type { Action, Amount, Label, PickRef, Predicate, Stat, Step } from "../adjustment";
 import { timing } from "./timing";
 
@@ -122,7 +123,7 @@ export function overlaps(a: Access, b: Access) {
 }
 
 export function pickAccess(target: PickRef, name: string): Access {
-  const type = "from" in target ? target.from.type : target.type;
+  const type = pickType(target);
   const owner = "from" in target ? target.from.minion?.id ?? target.from.gizmo?.entity : undefined;
   const displayName = target.kind === "fixed" ? target.displayName ?? target.id :
     target.kind === "choice" ? "the chosen " + type : target.kind === "member" ? "each " + type : "the " + type;

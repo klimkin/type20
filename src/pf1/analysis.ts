@@ -1,3 +1,4 @@
+import { damageName } from "./combat-terms";
 import { BatchSchedule } from "../compiler/program";
 import { ruleLabel } from "../compiler/identity";
 import type { Action, Adjustment, Amount, Counter, Predicate, Step } from "../adjustment";
@@ -23,7 +24,7 @@ export function describeAccess({ group, id, tag, displayName }: Access) {
   const target = displayName ?? id ?? type;
   if (field === "tag") {
     const property = group.split(".")[2];
-    if (property === "wType") return target + " " + ({ S: "slashing", B: "bludgeoning", P: "piercing" }[tag ?? ""] ?? "damage type");
+    if (property === "wType") return target + " " + damageName(tag);
     return target + " " + (tag ?? "properties");
   }
   if (field === "abDC") return target + " DC";

@@ -23,6 +23,10 @@ export function maneuverId(name: CombatManeuver) {
   return maneuvers[name];
 }
 
+export function damageName(tag?: string) {
+  return Object.entries(damageTypes).find(([, id]) => id === tag)?.[0] ?? "damage type";
+}
+
 export function damageTag(type: DamageType) {
   if (!Object.hasOwn(damageTypes, type)) throw Error("Unknown damage type: " + type);
   return damageTypes[type];
