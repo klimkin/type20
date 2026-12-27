@@ -12,4 +12,17 @@ template was being added after class levels. The hero was not saved.
 The [Fey-Touched tests](../test/fey-touched.test.ts) check the native
 single-addition contract and replay the defense tiers and familiar
 prerequisites. Familiar resistance is delegated to the installed MinionSR
-procedure with a +5 argument; the simulator does not implement that procedure.
+procedure with a +5 argument.
+
+## Familiar timing
+
+In the same versions, a fresh wizard 3 with Arcane Bond chose a cat.
+Applying the same temporary template changed the cat's Will from +4 to
++6 and gave it SR 8. The master's improved familiar flag was present
+at First 900 and at display. Hero Lab reported the missing Improved
+Familiar feat. After removing one wizard level, the cat had SR 7 and
+both warnings appeared, one for the feat and one for caster level 3.
+The template kept its effects while invalid.
+
+The simulator uses a test double for the observed familiar cases.
+It does not model the full native procedure for other minions.

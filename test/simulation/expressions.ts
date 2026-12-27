@@ -277,6 +277,7 @@ function reference(token: string, use: TagUse): Expression {
     return score[1] === "attrbonus1" ? Math.max(1, value) : value;
   };
   if (token === "root.linkage[varies].field[cTotalLev].value") return f => required(f.classLevel, token);
+  if (token === "hero.isminion") return f => Number(f.master !== undefined);
   if (token === "state.isfocus") return f => Number(f.focus !== undefined);
   if (token === "focus.field[cTotalLev].value") return f => {
     if (f.focus !== "$class") throw Error("Missing class focus");

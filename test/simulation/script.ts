@@ -219,13 +219,14 @@ function statement(line: string, use: TagUse): Statement {
     const id = use(description[1]!);
     return f => { f.tags = f.tags.filter(tag => tag !== id); };
   }
-  const tag = /^perform (hero|eachpick|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
+  const tag = /^perform (hero|master|eachpick|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
   if (tag) {
     const [,target,slot,op] = tag;
     const id = use(tag[4]!);
     if (op === "assign" && id.endsWith(".?")) throw Error("Cannot assign a wildcard: " + id);
     return f => {
-      const tags = target === "hero" ? f.hero.tags : required(target === "eachpick" ? f.item : selected(f, target!, slot!),line).tags;
+      const tags = target === "hero" ? f.hero.tags :
+        required(target === "master" ? f.master : target === "eachpick" ? f.item : selected(f, target!, slot!), line).tags;
       if (op === "assign") {
         if (id.startsWith("Custom.") || id === "Hero.RageStance" || !tags.includes(id)) tags.push(id);
       } else {

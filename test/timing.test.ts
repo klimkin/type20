@@ -2,13 +2,16 @@ import { program as p } from "type20/core";
 import { test, expect } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  bonusOf, abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
+  bonusOf, abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack, choose, enhancement, extraDamage,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
   damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, skills, skillBonus,
-  choose, enhancement, join, nameOf, numberText, title, totalOf, type Stat, weaponProficiency, melee, sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
+  join, nameOf, numberText, title, totalOf, type Stat, weaponProficiency, melee, sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
 } from "type20/pf1";
 import { pathfinder } from "./simulation/pathfinder";
 import { parseXml } from "../tools/xml";
+
+
+import { creatureForm } from "type20/custom-forms";
 
 function evaluations(...effects: Action[]) {
   return parseXml(compile(adjustment({ id: "pTiming", name: "Timing", effects }))).one("thing");
@@ -238,4 +241,18 @@ test("weapon enhancement conflicts name an order that builds (docs/semantics.md 
   }
 });
 
+test("two ordinary effects at the same native moment share one script in their declared sequence", () => {
+  // docs/timing-verification.md, conditionBonus timing, and docs/semantics.md, explicit order.
+  const thing = evaluations(sequenceOf(add(flankingBonus, 2), add(checks.will, flankingBonus)));
+  const scripts = thing.all("eval");
+  expect(scripts).toHaveLength(1);
+  expect(scripts[0]!.attr("phase")).toBe("PreLevel");
+  expect(scripts[0]!.attr("priority")).toBe("10000");
+  expect(scripts[0]!.text).toMatch(/#value2\[pstFlankin\] \+= 2[^]*svWill[^]*#value2\[pstFlankin\]/);
+});
 
+test("an unknown timing name is refused instead of falling back to another moment", () => {
+  // docs/commands.md, direct builds validate named DSL options.
+  // @ts-expect-error Direct builds can bypass the stage-name type.
+  expect(() => p.on("unknownTimingMoment", [p.stop])).toThrow("Unknown program stage: unknownTimingMoment");
+});
