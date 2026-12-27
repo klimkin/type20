@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
+import { parseXml } from "../tools/xml";
+import { valid } from "./simulation/script";
+import { hero } from "./simulation/expressions";
 import {
   above, checks, abilityScore, adjustment, all, any, atLeast, baseAttack, catalog, characterLevel, classLevels, feat,
   hasAbility, hasFeat, hasRace, hasType, prerequisite, abilities, skills, skillRanks, type Predicate,
@@ -47,12 +50,20 @@ test("requirements combine and work alongside the existing kinds on feats and ad
   const either = prerequisite("Feat or level.", any(hasFeat("fPointBlnk"), atLeast(characterLevel, 5)));
   const both = prerequisite("Feat and level.", all(hasFeat("fPointBlnk"), atLeast(characterLevel, 5)));
   const xml = withFeat(either, both, { message: "Troll.", raceGroup: "Troll" });
-  expect(xml.match(/<prereq /g)).toHaveLength(2);
-  expect(xml).toContain("validif (hits1 > 0)");
-  expect(xml).toContain("validif (hits1 = 2)");
-  expect(xml).toContain('<exprreq message="Troll.">');
-  const rule = adjustment({ id: "pTest", name: "Test", requirements: [either], grants: [{ kind: "grant", id: "xScent" }] });
-  expect(compile(rule)).toContain("if (#hasfeat[fPointBlnk] > 0) then");
+  const check = parseXml(xml).one("thing");
+  expect(check.one("exprreq").attr("message")).toBe("Troll.");
+  const first = check.one("prereq", { message: "Feat or level." }).one("validate");
+  const second = check.one("prereq", { message: "Feat and level." }).one("validate");
+  const rule = adjustment({ id: "pTest", name: "Test", requirements: [either], grants: [abilities.scent] });
+  const adjusted = parseXml(compile(rule)).one("thing").one("prereq").one("validate");
+  for (const [feat, level, expected] of [[false, 4, [false, false]], [false, 5, [true, false]],
+    [true, 4, [true, false]], [true, 5, [true, true]]] as const) {
+    const h = hero();
+    if (feat) h.feats.add("fPointBlnk");
+    const options = { hero: h, level };
+    expect([first, second].map(test => valid(test.text, {}, options))).toEqual([...expected]);
+    expect(valid(adjusted.text, {}, options)).toBe(expected[0]);
+  }
 });
 
 test("requirements reject malformed references and empty messages", () => {

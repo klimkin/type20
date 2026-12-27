@@ -33,10 +33,24 @@ export const allowEdits = effect(() => "trustme");
 export type Branch = readonly [Test,Effects];
 export function cases(branches: readonly Branch[],otherwise: Effects = [],compact = false) {
   if (!branches.length) throw Error("Expected at least one condition");
-  return effect(s => [
-    ...branches.map(([test,body],i) => `${i ? compact ? "elseif" : "elseif " : "if "}(${read(test,s)}) then\n${indent(renderEffects(body,s))}`),
-    ...(otherwise.length ? ["else",indent(renderEffects(otherwise,s))] : []), "endif",
-  ].join("\n"));
+  return effect(s => {
+    // An elseif can skip its own test, but it cannot skip an earlier
+    // temporary assignment. Keep such setup inside the preceding else.
+    const parents: string[][] = [];
+    let lines: string[] = [];
+    for (const [test, body] of branches) {
+      const { setup, code } = s.prepare(() => read(test, s));
+      if (lines.length && setup.length) {
+        parents.push(lines);
+        lines = [];
+      }
+      const keyword = !lines.length ? "if " : compact ? "elseif" : "elseif ";
+      lines.push(...setup, `${keyword}(${code}) then`, indent(renderEffects(body, s)));
+    }
+    if (otherwise.length) lines.push("else", indent(renderEffects(otherwise, s)));
+    while (parents.length) lines = [...parents.pop()!, "else", indent([...lines, "endif"].join("\n"))];
+    return [...lines, "endif"].join("\n");
+  });
 }
 export const when = (test: Test, yes: Effects, no?: Effects) => cases([[test,yes]],no);
 export const choose = <T extends number|string>(dest: Field<T>,test: Test,yes: NoInfer<T> | Expr<NoInfer<T>>,no: NoInfer<T> | Expr<NoInfer<T>>) =>

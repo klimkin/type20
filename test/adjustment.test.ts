@@ -7,7 +7,7 @@ import { bonusOf, add, adjustment, choose, counter, hero, maximum, minus, plus, 
 import { capAt, damageType, enhancement, floorAt, ignoreArmorSpeed, keen, multiply, sequenceOf, set } from "type20/pf1";
 import examples, { keenWeapon, slashing } from "../examples/adjustments";
 import training from "../examples/training";
-import { all, any, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
+import { above, all, any, atLeast, below, equal, forEach, matches, melee, shields, when, where, type Action } from "type20/pf1";
 import { study, volley, elemental, nightSight } from "../examples/adjustments";
 import { duel, focused, tuned } from "./fixtures/adjustments";
 import { hasRecord, feats, switchedOff } from "type20/pf1";
@@ -126,6 +126,39 @@ test("Rapid Shot previews the extra attack and descending remaining attacks only
   }
 });
 
+test("a single condition can still check 59 alternatives or requirements", () => {
+  const n = counter({ min: 0, max: 60 });
+  const values = Array.from({ length: 59 }, (_, i) => i + 1);
+  const trial = adjustment({ id: "pLong", name: "Long", inputs: [n], effects: [
+    when(any(...values.map(i => equal(n, i))), add(checks.will, 2)),
+    when(all(...values.map(i => below(n, i))), add(checks.reflex, 3)),
+  ] });
+  const run = adjustments(compile(trial));
+  for (const [pAdjust, expected] of [[0, { svRef: 3 }], [1, { svWill: 2 }], [30, { svWill: 2 }],
+    [59, { svWill: 2 }], [60, {}]] as const) {
+    const hero = makeHero();
+    run(trial.id, { pIsOn: 1, pAdjust }, { hero });
+    expect(hero.sheet).toEqual(expected);
+  }
+});
+
+test("nested conditions read only the branches needed to decide the result", () => {
+  const n = counter();
+  const guard = all(above(n, 0), any(equal(n, 1), all(atLeast(n, 3), hasRecord(feats.rapidShot),
+    switchedOff(feats.rapidShot))), below(n, 5));
+  const trial = adjustment({ id: "pGuard", name: "Guard", inputs: [n],
+    effects: [when(guard, title("Ready"))] });
+  const run = adjustments(compile(trial));
+  for (const [pAdjust, present, expected] of [[0, false, ""], [1, false, "Ready"], [2, true, ""],
+    [3, false, ""], [3, true, "Ready"], [5, true, ""]] as const) {
+    const hero = makeHero();
+    if (present) hero.abilities.fRapidShot = { abilActive: 0, abilAct2: 0 };
+    const fields = { pIsOn: 1, pAdjust, livename: "" };
+    run(trial.id, fields, { hero });
+    expect(fields.livename).toBe(expected);
+  }
+});
+
 test("a missing feat is never read after a decisive all or any term", () => {
   const feat = feats.powerAttack;
   for (const [guard, shown] of [
@@ -166,10 +199,14 @@ test("collection filters constrain both menus and iteration, and cannot escape s
   });
   const xml = compile(rule);
   expect(xml).toContain('field="pCandExpr" value="component.BaseArmor &amp; EquipType.Shield"');
-  expect(xml.match(/\.tagis\[EquipType.Shield\]/g)).toHaveLength(2);
-  expect(xml.match(/if \(hits1 = 2\) then/g)).toHaveLength(2);
-  expect(xml).toContain("if (hits2 > 0) then");
-  expect(xml).not.toContain(") | (");
+  const apply = adjustments(xml);
+  for (const isShield of [false, true]) {
+    const hero = makeHero();
+    const chosen = { fields: { id: "item" }, tags: ["ArmorCateg.Slows", isShield ? "EquipType.Shield" : "EquipType.Armor"] };
+    apply(rule.id, { pIsOn: 1 }, { chosen, hero });
+    expect(chosen.tags.includes("ArmorCateg.Slows")).toBe(!isShield);
+    expect(hero.bonuses.item?.BonEnhance ?? 0).toBe(isShield ? 2 : 0);
+  }
   const leaked: Action[] = [];
   const loop = forEach(hero.weapons, weapon => {
     leaked.push(add(weaponBonus(weapon), 1));

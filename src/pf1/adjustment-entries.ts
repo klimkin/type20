@@ -301,16 +301,15 @@ export class Context {
       case "all":
       case "any": {
         if (!test.terms.length) throw Error("Empty predicate");
-        const name = "hits"+ ++this.conditions,terms = test.terms.map(t => this.condition(t));
-        const hits = e.calculated<number>(name,"number",dest => [
-          e.set(dest,0),
-          ...terms.map((term, i) => {
-            const check = e.when(term,[e.increase(dest,1)]);
-            // Later terms may dereference a pick whose existence was just tested.
-            return i === 0 ? check : e.when(x.eq(dest, test.kind === "all" ? i : 0), [check]);
-          }),
+        // Stop on the first success for any, or the first failure for
+        // all. One branch per term leaves room for the outer guard.
+        const all = test.kind === "all";
+        const terms = test.terms.map(term => this.condition(term));
+        if (terms.length === 1) return terms[0]!;
+        const decided = e.calculated<number>("match" + ++this.conditions, "number", dest => [
+          e.cases(terms.map(term => [all ? term.inverse() : term, [e.set(dest, 1)]]), [e.set(dest, 0)]),
         ]);
-        return test.kind === "all" ? x.eq(hits,terms.length) : x.gt(hits,0);
+        return all ? x.absent(decided) : x.present(decided);
       }
     }
   }

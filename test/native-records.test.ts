@@ -7,6 +7,9 @@ import {
   procedure, record, resource, skillBonus, weaponBonus, when,
 } from "type20/pf1";
 import examples from "../examples/shared-abilities";
+import { parseXml } from "../tools/xml";
+import { valid } from "./simulation/script";
+import { hero } from "./simulation/expressions";
 
 test("native weapon grants precede weapon initialization while ordinary grants keep their schedule", () => {
   const xml = compile(adjustment({id:"pArm",name:"Arm",grants:[
@@ -68,9 +71,16 @@ test("shared abilities, trackers and validation are emitted in the proper scopes
     expect(xml.split(`<thing id="${id}"`)).toHaveLength(2);
     expect(xml.split(`<bootstrap thing="${id}"`)).toHaveLength(3);
   }
-  expect(xml.match(/<prereq message=/g)).toHaveLength(2);
-  expect(xml.match(/validif \(hits1 > 0\)/g)).toHaveLength(2);
-  expect(xml).toContain("hero.childlives[skSurvival]");
+  const doc = parseXml(xml);
+  for (const rule of examples) {
+    const condition = doc.one("thing", { id: rule.id }).one("prereq").one("validate");
+    expect(valid(condition.text, {})).toBe(false);
+    for (const skill of ["skSurvival", "skPercep"]) {
+      const h = hero();
+      h.sheet[skill] = 0;
+      expect(valid(condition.text, {}, { hero: h })).toBe(true);
+    }
+  }
   expect(xml).toContain("doneif (root.field[pIsOn].value = 0)\n#skillbonus[skPercep]");
   expect(xml).toContain("doneif (field[abilActive].value = 0)");
   expect(xml).toContain('field="trkMax" value="3"');

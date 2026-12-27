@@ -176,6 +176,16 @@ Auran on reload. Removing the archetype restored one entry. Adding and
 removing the third rogue level changed the count to two and back to one.
 The [grant tests](../test/grants.test.ts) replay these cases.
 
+### Long conditions
+
+A disposable hero started with Reflex and Will at +0. One adjustment
+checked a counter against 59 values, ordered 2 through 59, then 1.
+It gave +7 Will for a match with `any` and +4 Reflex for being below
+every value with `all`. At zero only Reflex increased. Both a match on
+the final term (1) and a match on the first (2) raised only Will.
+Disabling the adjustment restored both saves. A separate title condition
+skipped a nested read of the missing Rapid Shot feat without error.
+
 ### Granted feats and item toggles
 
 A level-one cleric with Strength and Dexterity 10 received Improved

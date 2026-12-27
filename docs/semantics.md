@@ -140,6 +140,9 @@ always counts as a final read.
 Compound conditions short-circuit from left to right. For example,
 `all(hasRecord(feat), switchedOff(feat))` checks the switch only if the
 hero has the feat. An `any` stops after its first true test.
+A single `when` can check [59 simple terms](property-testing.md#long-conditions)
+in either form. Nested conditions and branches in the guarded effect
+also count toward the script's branch limit.
 
 A condition is **stable** if no ordinary effect in the same record can
 change a field or tag it reads. Include changes from the parent and its

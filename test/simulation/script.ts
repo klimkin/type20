@@ -1,6 +1,6 @@
 import { checkedTag, expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
-type Statement = (frame: Frame) => void | "done" | "break";
+type Statement = (frame: Frame) => void | "done" | "break" | "valid";
 
 function collection(line: string): (f: Frame) => Iterable<PickState> {
   if (line === 'foreach pick in hero from BaseWep where "!component.BaseNatWep & (fieldval:wIs2nd <> 0 | fieldval:wIsDouble <> 0)"')
@@ -40,6 +40,13 @@ function macroArgument(text: string) {
 function statement(line: string): Statement {
   if (line === "done") return () => "done";
   if (line === "break") return () => "break";
+  if (line.startsWith("validif ")) {
+    const check = expression(line.slice(8));
+    return f => {
+      if (f.timing !== "Validation") throw Error("validif outside validation");
+      if (check(f)) return "valid";
+    };
+  }
   if (line.startsWith("doneif ")) {
     const check = expression(line.slice(7));
     return f => { if (check(f)) return "done"; };
@@ -181,8 +188,8 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
           for (let i = 0; test(f); i++) {
             if (i >= 10000) throw Error("Runaway loop: " + line);
             const result = body(f);
-            if (result === "done") return result;
             if (result === "break") break;
+            if (result) return result;
           }
         });
       } else if (line.startsWith("foreach ")) {
@@ -191,8 +198,8 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
           for (const item of items(f)) {
             f.onVisit?.();
             const result = body({...f,item});
-            if (result === "done") return result;
             if (result === "break") break;
+            if (result) return result;
           }
         });
       } else if (line.startsWith("for ")) {
@@ -203,8 +210,8 @@ function parse(source: string, procedures: ReadonlyMap<string, string>): Stateme
           for (let i = Number(start); i <= Number(end); i++) {
             f.locals[key!] = i;
             const result = body(f);
-            if (result === "done") return result;
             if (result === "break") break;
+            if (result) return result;
           }
         });
       } else if (line === "call foctoclass") {
@@ -240,9 +247,5 @@ export function script(source: string, timing = "", procedures: ReadonlyMap<stri
 // Hero Lab accepts an evaluation rule at the first successful validif.
 export function valid(source: string,self: Fields,options: Options = {}) {
   const frame = { ...options,self,locals:{},timing:"Validation",tags:options.tags ?? [],hero:options.hero ?? hero() };
-  return source.split(/\r?\n/).some(line => {
-    const match = /^validif (\(.+\))$/.exec(line.trim());
-    if (!match) throw Error("Unsupported validation: "+line);
-    return !!expression(match[1]!)(frame);
-  });
+  return parse(source, new Map())(frame) === "valid";
 }

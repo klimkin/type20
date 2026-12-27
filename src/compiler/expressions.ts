@@ -24,11 +24,14 @@ export class Scope {
     this.customFields.set(id,storage);
   }
   statement(build: () => string) {
+    const { setup, code } = this.prepare(build);
+    return [...setup, code].join("\n");
+  }
+  prepare(build: () => string) {
     const parent = this.pending;
     this.pending = [];
     try {
-      const line = build();
-      return [...this.pending,line].join("\n");
+      return { setup: this.pending, code: build() };
     } finally {
       this.pending = parent;
     }
@@ -81,7 +84,7 @@ type FilterType = { readonly filter: unique symbol };
 export type Expr<T> = { readonly [render]: (scope: Scope, writing?: boolean) => string; readonly [valueType]: T; readonly precedence: number };
 export type Numeric = number | Expr<number>;
 export type Text = string | Expr<string>;
-export type Test = Expr<boolean>;
+export type Test = Expr<boolean> & { inverse(): Test };
 export type Target = Expr<PickType> & { readonly target: true };
 export type Filter = Expr<FilterType> & { readonly filter: true };
 export type Field<T> = Expr<T> & { readonly writable: true };
@@ -146,8 +149,12 @@ export const trimStart = (value: Text,n: number) => {
   });
 };
 export const compareText = (a: Text,b: Text) => expr<number>(s => `compare(${read(a,s)},${read(b,s)})`);
-function compare(a: Numeric, op: string,b: Numeric): Test {
-  return expr(s => `${read(a,s)} ${op} ${read(b,s)}`);
+const opposite = { "=": "<>", "<>": "=", ">": "<=", "<": ">=", ">=": "<", "<=": ">" } as const;
+function compare(a: Numeric, op: keyof typeof opposite, b: Numeric): Test {
+  return {
+    ...expr<boolean>(s => `${read(a,s)} ${op} ${read(b,s)}`),
+    inverse: () => compare(a, opposite[op], b),
+  };
 }
 export const eq = (a: Numeric,b: Numeric) => compare(a,"=",b);
 export const ne = (a: Numeric,b: Numeric) => compare(a,"<>",b);
