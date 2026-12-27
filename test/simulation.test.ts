@@ -119,12 +119,18 @@ test("only catalog comparison relaxes initializer order and script formatting", 
 test("the simulator rejects unknown destinations and nonstacking circumstance macros", () => {
   for (const source of [
     "hero.child[svWil].field[Bonus].value += 3", "#applybonus[BonLuck,hero.child[svWil],3]",
-    "#skillbonus[skTypo] += 2", "herofield[tTypo].value = 2", "typo = 3",
+    "#skillbonus[skTypo] += 2", "herofield[tTypo].value = 2", "#value[xClmb] += 20", "typo = 3",
     "#applybonus[ModCirc,hero.child[svWill],3]",
   ]) expect(() => script(source)({})).toThrow(/Unknown|Undeclared|Circumstance/);
   const h = hero();
   script("var points as number\npoints = 3\nhero.child[svWill].field[Bonus].value += points")({}, { hero: h });
   expect(h.sheet.svWill).toBe(3);
+});
+
+test("a creature can have four distinct movement speeds", () => {
+  const h = hero();
+  script("#value[xClimb] += 20\n#value[xSwim] += 10\n#value[xFly] += 50\n#value[xBurrow] += 5")({}, { hero: h });
+  expect(h.sheet).toEqual({ xClimb: 20, xSwim: 10, xFly: 50, xBurrow: 5 });
 });
 
 test("a parent and its activation see the same hero feats independent of local tags", () => {

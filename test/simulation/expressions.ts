@@ -79,8 +79,10 @@ const builtin = new Set([
   "Maneuver", "ArmorClass", "mNatural", "Speed", "xChannel", "aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA",
   "skBluff", "skClimb", "skDisguise", "skFly", "skHandleAn", "skPercep", "skSenseMot", "skStealth", "skSurvival", "skSwim",
 ]);
-function checkTarget(f: Frame, id: string) {
-  if (!builtin.has(id) && !Object.hasOwn(f.hero.sheet, id) && !Object.hasOwn(f.hero.abilities, id))
+const heroFields = new Set(["tSize", "tReach", "tHitDice", "tConcCheck"]);
+const movement = new Set(["xClimb", "xSwim", "xFly", "xBurrow"]);
+function checkTarget(f: Frame, id: string, known = builtin) {
+  if (!known.has(id) && !Object.hasOwn(f.hero.sheet, id) && !Object.hasOwn(f.hero.abilities, id))
     throw Error("Unknown simulation target: " + id);
   return id;
 }
@@ -146,10 +148,8 @@ export function location(token: string): [Slot, string] {
   }
   if ((match = /^(?:herofield\[(\w+)\]\.value|#value\[(\w+)\])$/.exec(token))) {
     const key = (match[1] ?? match[2])!;
-    return [f => {
-      if (!["tSize", "tReach", "tHitDice", "tConcCheck"].includes(key)) checkTarget(f, key);
-      return f.hero.sheet;
-    }, key];
+    const known = match[1] ? heroFields : movement;
+    return [f => { checkTarget(f, key, known); return f.hero.sheet; }, key];
   }
   if (/^[a-z]\w*$/i.test(token)) return [f => {
     if (!Object.hasOwn(f.locals, token)) throw Error("Undeclared simulation variable: " + token);
