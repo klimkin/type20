@@ -122,6 +122,16 @@ to Will and `hasFeat` for +3 morale to Reflex. The displayed saves were
 Fortitude +4, Reflex +5 and Will +7. The [regression](../test/record-ids.test.ts)
 checks these totals and the boundary across definitions and references.
 
+### Ability checks
+
+A feat granted 30-foot darkvision and an authored racial ability. On a
+blank hero, `hasRecord` saw both and raised Fortitude by 6. Neither
+`hasAbility` check raised Reflex or Will at PreLevel/10000 or PostAttr/12000.
+At Render the title confirmed both abilities. Only the missing Scent
+prerequisite failed. Pathfinder forwards HasAbility at Final/900000000.
+The [condition tests](../test/record-conditions.test.ts) require the
+compiler to refuse the early reads, including inside compound conditions.
+
 ## Extending coverage
 
 Use the Authoring Kit for script permissions, [field trials](adjustment-storage.md) and the Pathfinder editor for storage, and `timing.xml` for execution order. Record the Classic and game data versions alongside new observations. Keep rule-specific limits such as the Telekinesis cap and Guarded Stance's situational bonus in [catalog tests](../test/catalog.test.ts).

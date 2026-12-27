@@ -49,6 +49,8 @@ export function amountReads(value: Amount, onRead?: Observe): Read {
           if (value.id) onRead?.(scoreAccess(value.id, value.displayName));
           return { step: "scoresReady", source: value.name };
         case "skillranks": return { step: "afterAttributes", source: value.name };
+        // Pathfinder forwards HasAbility at Final/900000000, after all bonus deadlines.
+        case "hasability": return { step: "presentation", source: value.name };
       }
       return;
     }
@@ -125,6 +127,9 @@ export function schedule(step: Step, input: Read, id: string): Step {
       break;
   }
   const detail = `${step} at ${timing[step].join("/")} requires ${input.source} at ${timing[input.step].join("/")}`;
+  if (input.source === "hasability")
+    throw new TimingError(id + ". Hero Lab resolves hasAbility too late for this effect. " +
+      "Use hasRecord with a reference if the presence of a live record is enough.", detail, step, input.step);
   if (input.source === "totalOf")
     throw new TimingError(id + ". Hero Lab calculates the final total too late for this effect. Use totalOf in a title or annotation.", detail, step, input.step);
   const targets: Partial<Record<Step, string>> = {

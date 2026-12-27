@@ -264,7 +264,13 @@ feat({
 
 The four `has…` predicates also accept matching record references such as
 `hasFeat(feats.powerAttack)` and `hasType(creatureTypes.animal)`. Direct
-builds reject missing references and references of the wrong kind.
+builds reject missing references, references of the wrong kind and grants
+such as `senses.darkvision(60)`. A grant carries a rating that a record
+lookup cannot test.
+
+Hero Lab resolves `hasAbility` late enough for prerequisites and titles,
+after it calculates bonuses. If a bonus only requires a live record, use
+`hasRecord(abilities.scent)`. Presence alone does not establish eligibility.
 
 Class IDs are Hero Lab's class tags, such as `Magus`.
 

@@ -14,6 +14,23 @@ test("rated grants cannot lose their rating in a lookup or replacement", () => {
   }
 });
 
+test("ability eligibility arrives after bonuses but is available to titles and prerequisites", () => {
+  const own = pf.racialAbility({ id: "raGift", name: "Gift" });
+  const dark = pf.record(pf.components.racialAbilities, "raDarkVis");
+  const eligible = pf.all(pf.hasAbility(dark), pf.hasAbility(own));
+  const base = { id: "fTrial", name: "Trial", grants: [pf.senses.darkvision(30), own] };
+  const build = (...effects: pf.Action[]) => compile(pf.catalog({ name: "Trial", records: [
+    own, pf.feat({ ...base, requirements: [pf.prerequisite("Both required", eligible)], effects }),
+  ] }));
+  expect(build(pf.when(eligible, pf.title("Both confirmed")),
+    pf.when(pf.hasRecord(own), pf.add(pf.checks.will, 2)))).toContain("Both confirmed");
+  for (const ref of [own, dark, pf.classAbilities.guardedStance, "raDarkVis"]) {
+    const check = pf.any(pf.hasFeat(pf.feats.rapidShot), pf.hasAbility(ref));
+    for (const amount of [3, pf.plus(3, pf.skillRanks(pf.skills.fly))])
+      expect(() => build(pf.when(check, pf.add(pf.checks.reflex, amount)))).toThrow(/hasAbility.*hasRecord/);
+  }
+});
+
 const predicates = {
   hasFeat: [pf.hasFeat, ["feats"]],
   hasRace: [pf.hasRace, ["races"]],
@@ -28,7 +45,7 @@ for (const [name, [predicate, kinds]] of Object.entries(predicates)) {
     const condition = predicate as (ref: unknown) => pf.Predicate;
     for (const { ref, id, label, key } of grantCases) {
       const build = () => compile(pf.adjustment({ id: "pTest", name: "Test",
-        effects: [pf.when(condition(ref), pf.add(pf.checks.will, 2))] }));
+        effects: [pf.when(condition(ref), pf.title("Present"))] }));
       const grant = typeof ref === "object" && "kind" in ref && ref.kind === "grant";
       if (!grant && (supported ? key === "external" || supported.has(key) : key !== "external")) {
         expect(build(), label).toContain("[" + id + "]");
