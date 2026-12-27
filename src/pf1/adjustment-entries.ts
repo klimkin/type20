@@ -432,7 +432,9 @@ function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): ThingPart
     if (typeof tag !== "string" || !/^[a-zA-Z0-9_]{1,10}$/.test(tag)) throw Error("Invalid granted property");
     return ["autotag", { group: identifier(group), tag }] as const;
   });
-  if (grant.kind === "grant") for (const benefit of benefitTags(grant.recordType)) tags.push(["autotag", benefit]);
+  if (grant.kind === "grant" && !grant.special) {
+    for (const benefit of benefitTags("adjustment", grant.recordType)) tags.push(["autotag", benefit]);
+  }
   return ["bootstrap", { thing: identifier(grant.id) }, ["containerreq", stage, requirement], ...tags];
 }
 

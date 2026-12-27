@@ -72,10 +72,10 @@ export function checkAdjustmentGrants(rule: Adjustment) {
   }
 }
 
-// A granted feat is a benefit, not a purchase. Keep this independent
-// of the parent or the condition that makes it available.
-export function benefitTags(kind?: string) {
-  return kind === "feat" ? [tag("thing", "skipprereq")] : [];
+// A plain ID could denote a feat wherever a typed feat is legal.
+export function benefitTags(destination: Destination, kind?: string) {
+  const mayBeFeat = kind === undefined && kinds[destination].some(k => k === "feat");
+  return kind === "feat" || mayBeFeat ? [tag("thing", "skipprereq")] : [];
 }
 
 export function grantLink<D extends Destination>(
@@ -85,5 +85,5 @@ export function grantLink<D extends Destination>(
   const properties = typeof ref !== "string" && ref.kind === "grant" ? ref.properties : undefined;
   const inherited = Object.entries(properties ?? {}).map(([group, value]) => tag(group, value));
   const kind = typeof ref === "string" ? undefined : ref.recordType;
-  return link(recordId(ref), [...inherited, ...benefitTags(kind), ...tags], values);
+  return link(recordId(ref), [...inherited, ...benefitTags(destination, kind), ...tags], values);
 }

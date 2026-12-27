@@ -171,7 +171,8 @@ For an off-hand occupancy check, use `slot: "offHand"` with
 
 Type20 checks typed references both in TypeScript and during a direct
 build. Use typed references directly in `grants`. Granted feats skip their purchase prerequisites.
-A plain ID carries no kind. Fixed class abilities reject bare IDs.
+A plain ID carries no kind. Wherever a feat can be granted, a plain ID
+also skips prerequisites. Fixed class abilities reject bare IDs.
 Elsewhere the author must check untyped IDs in Hero Lab.
 
 | Where the grant appears | Accepted record kinds |

@@ -96,7 +96,8 @@ for (const name of Object.keys(helpers) as Helper[]) {
         const grants = compileTarget().all("thing").flatMap(thing => thing.all("bootstrap"));
         const gifts = grants.filter(b => b.attr("thing") === id);
         expect(gifts, key).toHaveLength(1);
-        if (key === "feats") expect(gifts[0]!.one("autotag", { group: "thing" }).attr("tag")).toBe("skipprereq");
+        const exempt = key === "feats" || (key === "external" && valid.has("feats"));
+        expect(gifts[0]!.all("autotag").some(t => t.attr("tag") === "skipprereq"), key).toBe(exempt);
       }
     }
     for (const ref of [undefined, null, "", pf.special("xOther", "Other", "Text"), pf.procedure("Call")])
@@ -136,7 +137,7 @@ for (const name of Object.keys(adjustments) as AdjustmentPath[]) {
       const owner = parseXml(build()).one("thing", { id: base.id });
       const target = typeof ref === "string" ? ref : ref.id;
       const grant = owner.one("bootstrap", { thing: target });
-      if (key === "feats") expect(grant.one("autotag", { group: "thing" }).attr("tag")).toBe("skipprereq");
+      if (key === "feats" || key === "external") expect(grant.one("autotag", { group: "thing" }).attr("tag")).toBe("skipprereq");
       const guard = grant.one("containerreq");
       expect(guard.text).toContain(name === "adjustment" ? "pIsOn" : profile.id);
     }
