@@ -3,7 +3,7 @@ import { posix, relative } from "node:path";
 type Report = {
   filePath: string;
   source?: string;
-  messages: { ruleId: string | null; message: string; line: number; column: number; endColumn: number }[];
+  messages: { ruleId: string | null; message: string; line: number; column: number; endLine: number; endColumn: number }[];
 };
 
 const ts = new Bun.Transpiler({ loader: "ts" });
@@ -14,9 +14,10 @@ const ts = new Bun.Transpiler({ loader: "ts" });
 export function* imports(path: string, source?: string) {
   const selectors = [
     "ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration", "TSImportType",
-    "ImportExpression", "TSExternalModuleReference", "CallExpression[callee.name=require]",
+    "TSExternalModuleReference",
   ].map(node => node + " > Literal");
-  selectors.push(":matches(ImportExpression, CallExpression[callee.name=require]) > TemplateLiteral[expressions.length=0]");
+  // Parse the whole argument so TS assertions do not hide a literal.
+  selectors.push("ImportExpression", "CallExpression[callee.name=require]");
   const args = source === undefined ? [path] : ["--stdin", "--stdin-filename=" + path];
   const result = Bun.spawnSync([process.execPath, "lint", "--format=json", "--no-inline-config",
     "--rule", "no-restricted-syntax: " + JSON.stringify(["warn", ...selectors]), ...args],
@@ -26,13 +27,18 @@ export function* imports(path: string, source?: string) {
   for (const report of reports) {
     const file = relative(".", report.filePath).replaceAll("\\", "/");
     const lines = report.source?.split("\n");
-    for (const { ruleId, message, line, column, endColumn } of report.messages) {
+    for (const { ruleId, message, line, column, endLine, endColumn } of report.messages) {
       if (!ruleId) throw Error(`${file}:${line} ${message}`);
       if (ruleId !== "no-restricted-syntax") continue;
       // Decode the literal as JavaScript, including escape sequences.
-      const literal = lines?.[line - 1]?.slice(column - 1, endColumn - 1);
-      const specifier = ts.scanImports(`import(${literal})`)[0]?.path;
-      if (!specifier) throw Error(`${file}:${line} missing import specifier`);
+      const chunk = lines?.slice(line - 1, endLine);
+      if (!chunk?.length) throw Error(`${file}:${line} missing import specifier`);
+      chunk[chunk.length - 1] = chunk.at(-1)!.slice(0, endColumn - 1);
+      const expression = chunk.join("\n").slice(column - 1);
+      const literal = /^["'`]/.test(expression);
+      const specifier = ts.scanImports(literal ? `import(${expression})` : expression)[0]?.path;
+      if (literal && !specifier) throw Error(`${file}:${line} missing import specifier`);
+      if (!specifier) continue; // A computed path has no static target.
       const target = specifier.startsWith(".") ? posix.join(posix.dirname(file), specifier.replaceAll("\\", "/")) : undefined;
       yield { file, specifier, target };
     }

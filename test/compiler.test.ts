@@ -83,6 +83,11 @@ test("source boundaries apply to type references, re-exports and runtime imports
   assert.throws(() => checkLayers("src/patterns/plan.ts", 'export * from "../herolab"'), /plan.ts imports ..\/herolab/);
   assert.throws(() => checkLayers("src/compiler/queries.ts", 'export type X = import("../pf1").Action'), /imports ..\/pf1/);
   assert.throws(() => checkLayers("src/pf1/bonus-items/index.ts", 'export type * from "../index"'), /imports ..\/index/);
+  for (const code of [
+    'await import("../cli" as const)', 'require(("../cli" satisfies string)!)',
+    'await import(\n  `../cli` as\n  const\n)', 'require("../cli")',
+  ]) assert.throws(() => checkLayers("src/pf1/timing.ts", code), /timing.ts imports ..\/cli/);
+  checkLayers("src/pf1/timing.ts", 'const label = "../cli" as const');
   checkLayers("src/compiler/sub/queries.ts", 'export type * from "../program"');
 });
 

@@ -78,6 +78,7 @@ test("ordinary examples use game terms and public Pathfinder builders", () => {
 test("type-only dependencies respect the same boundaries as example values", () => {
   const file = "examples/trial.ts";
   const hidden = 'import type { Program } from "../src/compiler/program"; export type { Program };';
+  expect(() => checkImports(file, 'await import("type20/core" as const)')).toThrow("imports type20/core");
   expect(() => checkImports(file, hidden)).toThrow("trial.ts imports ../src/compiler/program");
   expect(() => checkImports(file, 'export type * from "./advanced/watch-editor"')).toThrow("imports ./advanced/");
   checkImports(file, `// import type { Program } from "../src/compiler/program"
