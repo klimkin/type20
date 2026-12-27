@@ -33,13 +33,22 @@ const replacements = {
 };
 
 type ComponentSet = keyof typeof replacements;
-export type CatalogOf<K extends string> = CatalogRecord<{
-  [C in ComponentSet]: (typeof replacements)[C]["kind"] extends K ? C : never
-}[ComponentSet]>;
+type ComponentsByKind = { [C in ComponentSet as (typeof replacements)[C]["kind"]]: C };
+type RecordsByKind = { [K in keyof ComponentsByKind]: CatalogRecord<ComponentsByKind[K]> };
+export type CatalogOf<K extends string> = RecordsByKind[K & keyof RecordsByKind];
 // Refer to an authored record without guessing its kind from the ID.
 export function catalogRef<C extends ComponentSet>({ component, identity }: CatalogRecord<C>): NamedRef<(typeof replacements)[C]["kind"]> {
   if (!Object.hasOwn(replacements, component)) throw Error("Unknown catalog component: " + component);
   return { kind: "reference", recordType: replacements[component].kind, id: identity.id, name: identity.name };
+}
+
+export type Reference<K extends string = string> = RecordRef<K> | CatalogOf<K>;
+
+export function reference(ref: Reference): RecordRef;
+export function reference(ref: Link | CatalogOf<string>): Link;
+export function reference(ref: Link | CatalogOf<string>) {
+  if (ref && typeof ref === "object" && "identity" in ref) return catalogRef(ref);
+  return ref;
 }
 
 type ReplacementRule = (typeof replacements)[ComponentSet];

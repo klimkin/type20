@@ -3,12 +3,11 @@ import { checkShape, type OptionShape, ruleLabel } from "./compiler/identity";
 import { pickType, checkCollection, checkComponent, checkFilter, definitionGroups } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
-import { asFeature, type RecordRef } from "./compiler/records";
+export { component, record } from "./compiler/references";
+import { catalogRef, reference, type Reference } from "./pf1/validation";
+import { asFeature, recordId } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
 
-export function component<K extends string, C extends string = string>(type: K, id: C): Component<K, C> {
-  return { type, component: id };
-}
 export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
 type Member<K extends string = string> = Readonly<{ kind: "member"; from: Collection<K> }>;
 export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonly<{ kind: "fixed"; type: K; id: string; displayName?: string }>
@@ -45,13 +44,16 @@ export type Control = Choice | DefinitionChoice | Counter | TextInput;
 type Bootstrap = Readonly<{ kind: "bootstrap" }>;
 export type DefinitionRef<K extends string = string> = DefinitionChoice<K> | NativeRecord<K>;
 export type ThingRef = Bootstrap | DefinitionRef;
-export function record<K extends string, C extends string = string>(source: Component<K, C>, id: string, displayName?: string): NativeRecord<K, C> {
-  return { kind: "definition", recordType: source.type, component: source.component, id, ...(displayName && { displayName }) };
-}
 export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {
   return { kind: "fixed", type: ref.recordType, id: ref.id, ...(ref.displayName && { displayName: ref.displayName }) };
 }
-export const hasRecord = (ref: NativeRecord): Predicate => ({ kind: "exists", id: ref.id });
+export function hasRecord(target: Exclude<Reference, string>): Predicate {
+  const ref = reference(target);
+  if (!ref || typeof ref === "string" || (ref.kind !== "definition" && ref.kind !== "reference"))
+    throw Error("Expected a record for hasRecord");
+  const displayName = ref.kind === "definition" ? ref.displayName : ref.name;
+  return { kind: "exists", id: ref.id, ...(displayName && { displayName }) };
+}
 
 export function gizmo(entity: string, ...contents: NativeRecord[]): Gizmo {
   return { entity, contents };
@@ -68,8 +70,8 @@ export function call(procedure: Procedure, step: Step): Action {
   return { kind: "call", procedure, step };
 }
 export const definitionValue = (target: ThingRef, field: string): Amount => ({ kind: "definitionValue", target, field });
-export const hasBootstrap = (target: ThingRef, ref: string | NativeRecord): Predicate =>
-  ({ kind: "hasBootstrap", target, id: typeof ref === "string" ? ref : ref.id });
+export const hasBootstrap = (target: ThingRef, ref: Reference): Predicate =>
+  ({ kind: "hasBootstrap", target, id: recordId(ref) });
 export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], source?: string | Component): Action => {
   if (source !== undefined) checkComponent(source);
   const item: Bootstrap = { kind: "bootstrap" };
@@ -77,9 +79,10 @@ export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap)
   return { kind: "eachBootstrap", target, item, effects: apply(item), ...(component === undefined ? {} : { component }) };
 };
 export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
-export function definitionIs<K extends string>(target: DefinitionRef<K>, ref: string | NativeRecord<NoInfer<K>>): Predicate;
+export function definitionIs<K extends string>(target: DefinitionRef<K>, ref: Reference<NoInfer<K>>): Predicate;
 export function definitionIs(target: ThingRef, id: string): Predicate;
-export function definitionIs(target: ThingRef, ref: string | NativeRecord): Predicate {
+export function definitionIs(target: ThingRef, input: Reference): Predicate {
+  const ref = reference(input);
   if (!ref) throw Error("Missing definition reference");
   if (typeof ref !== "string" && "recordType" in target && target.recordType !== ref.recordType)
     throw Error("Expected a " + target.recordType + " reference");
@@ -148,7 +151,7 @@ export type Predicate =
   | Readonly<{ kind: "hasBootstrap" | "definitionIs"; target: ThingRef; id: string }>
   | Readonly<{ kind: "compare"; op: "equal" | "above" | "below" | "atLeast"; left: Amount; right: Amount }>
   | Readonly<{ kind: "matches"; target: PickRef; filter: Filter }>
-  | Readonly<{ kind: "exists"; id: string; minion?: Minion }>
+  | Readonly<{ kind: "exists"; id: string; displayName?: string; minion?: Minion }>
   | Readonly<{ kind: "all" | "any"; terms: readonly Predicate[] }>;
 const comparison = (op: "equal" | "above" | "below" | "atLeast") => (left: Amount, right: Amount): Predicate =>
   ({ kind: "compare", op, left, right });
@@ -286,7 +289,7 @@ export function resource(spec: Resource) {
   return { ...spec, kind: "resource" } as const;
 }
 
-type Existing = RecordRef<GrantKind<"adjustment">>;
+type Existing = Reference<GrantKind<"adjustment">>;
 export type Profile = Readonly<{
   id: string; name: string; help?: string;
   effects?: readonly Action[];
@@ -348,6 +351,7 @@ export function adjustment(input: Spec) {
     checkShape(profile, { id: "string", name: "string", help: "string?", effects: "array?", grants: "array?" },
       entryLabel(profile));
   function normalize<T extends Grant>(ref: T | Existing): T | Feature<GrantKind<"adjustment">> {
+    if (ref && typeof ref === "object" && "identity" in ref) return asFeature(catalogRef(ref));
     if (typeof ref === "string" || ref?.kind === "definition" || ref?.kind === "reference") return asFeature(ref);
     return ref;
   }

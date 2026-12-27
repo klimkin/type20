@@ -109,12 +109,14 @@ test("authored grant targets keep their kind even with misleading IDs", () => {
   const subtype = pf.creatureSubtype({ id: "fWolf", name: "Wolf", requiresType: pf.creatureTypes.animal,
     classSkills: [], grants: [] });
   const gift = pf.feat({ id: "stHunter", name: "Hunter" });
-  const grants = [innate.ability(pf.catalogRef(subtype)), innate.ability(pf.catalogRef(gift))];
+  const grants = [innate.ability(subtype), innate.ability(gift)];
   const xml = build(pf.creatureSubtype({ ...base, classSkills: [], requiresType: pf.creatureTypes.animal, grants }));
   const exemption = (thing: string) => xml.one("thing").one("bootstrap", { thing }).all("autotag")
     .some(t => t.attr("tag") === "skipprereq");
   expect(exemption("fWolf")).toBe(false);
   expect(exemption("stHunter")).toBe(true);
+  // @ts-expect-error An authored subtype is still a subtype.
+  expect(() => pf.feat({ ...base, grants: [subtype] })).toThrow(/subtype/);
   // @ts-expect-error A subtype isn't a valid feat grant.
   expect(() => pf.feat({ ...base, grants: [pf.catalogRef(subtype)] })).toThrow(/subtype/);
 });
@@ -159,6 +161,31 @@ for (const name of Object.keys(adjustments) as AdjustmentPath[]) {
       expect(() => compile(create(bad))).toThrow(/grant|reference/);
   });
 }
+
+test("authored records retain grant restrictions and feat exemptions across builders", () => {
+  const gift = pf.feat({ id: "fGift", name: "Training" });
+  const power = pf.racialAbility({ id: "xGift", name: "Sense" });
+  const armor = pf.gear({ id: "gGift", name: "Cloak", cost: 1, weight: 1 });
+  for (const record of [
+    pf.feat({ ...base, grants: [gift, power] }),
+    pf.gear({ ...base, cost: 1, weight: 1, grants: [gift, power] }),
+    pf.racialAbility({ ...base, grants: [gift, power] }),
+  ]) {
+    const owner = build(record).one("thing");
+    expect(owner.one("bootstrap", { thing: "fGift" }).all("autotag").some(t => t.attr("tag") === "skipprereq")).toBe(true);
+    expect(owner.one("bootstrap", { thing: "xGift" }).all("autotag")).toHaveLength(0);
+  }
+  for (const create of Object.values(adjustments)) {
+    const owner = parseXml(compile(create(gift))).one("thing", { id: base.id });
+    expect(owner.one("bootstrap", { thing: "fGift" }).one("autotag").attr("tag")).toBe("skipprereq");
+    // @ts-expect-error An adjustment cannot grant gear.
+    expect(() => compile(create(armor))).toThrow(/gear/);
+  }
+  // @ts-expect-error Direct records cannot bypass the fixed class ability restriction.
+  expect(() => pf.classAbility({ ...base, grants: [gift] })).toThrow(/typed language/);
+  // @ts-expect-error An ability with a value requires a real ability.
+  expect(() => innate.ability(gift, 2)).toThrow(/ability/);
+});
 
 test("form weapons initialize after selection and before Hero Lab evaluates weapons", () => {
   const rule = pf.adjustment({ ...base, profiles: [

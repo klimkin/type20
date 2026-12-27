@@ -20,3 +20,11 @@ export type Feature<K extends string = string> = Readonly<{
   kind: "grant"; id: string; recordType?: K; properties?: Readonly<Record<string, string>>;
   special?: never;
 }>;
+
+export function component<K extends string, C extends string = string>(type: K, id: C): Component<K, C> {
+  return { type, component: id };
+}
+
+export function record<K extends string, C extends string = string>(source: Component<K, C>, id: string, displayName?: string): NativeRecord<K, C> {
+  return { kind: "definition", recordType: source.type, component: source.component, id, ...(displayName && { displayName }) };
+}

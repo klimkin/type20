@@ -8,7 +8,20 @@ import { schedule } from "./simulation/schedule";
 import { compile } from "type20/herolab";
 import { program as p } from "type20/core";
 import { pathfinder } from "./simulation/pathfinder";
-import { catalog, feat, hasFeat, hasRecord, feats, when, abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
+import { catalog, catalogRef, feat, hasFeat, hasRecord, feats, when, abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
+
+test("a feat in this catalog is visible to checks through its record or named reference", () => {
+  const gift = feat({ id: "fGift", name: "Training" });
+  const observer = feat({ id: "fObserver", name: "Observer", effects: [
+    when(hasFeat(gift), add(checks.will, 2)),
+    when(hasRecord(gift), add(checks.reflex, 3)),
+    when(hasRecord(catalogRef(gift)), add(checks.fortitude, 4)),
+  ] });
+  const run = pathfinder(compile(catalog({ name: "Training", records: [observer, gift] })));
+  const entry = { id: "fObserver" };
+  expect(run({}, entry).totals).toMatchObject({ svWill: 0, svRef: 0, svFort: 0 });
+  expect(run({}, entry, { id: "fGift" }).totals).toMatchObject({ svWill: 2, svRef: 3, svFort: 4 });
+});
 
 test("simulation interleaves activation and parent evaluations by phase and priority", () => {
   const apply = adjustments(`<document>

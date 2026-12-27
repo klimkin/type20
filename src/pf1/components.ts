@@ -1,4 +1,4 @@
-import { component, record } from "../adjustment";
+import { component, record } from "../compiler/references";
 
 // Query component IDs, distinct from the component sets used to create things.
 export const components = {

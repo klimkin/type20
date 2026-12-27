@@ -1,5 +1,5 @@
 import {
-  abilities, catalogRef, creatureSubtype, creatureTypes, innate, languages, monster, prose, skills, spells, userSource,
+  abilities, creatureSubtype, creatureTypes, innate, languages, monster, prose, skills, spells, userSource,
   type Monster, type NativeRecord,
 } from "type20/pf1";
 
@@ -49,7 +49,7 @@ function skate({ name, hitDice, grants, ...traits }: Skate) {
     size: "medium", type: creatureTypes.outsider, role: "spellcaster", alignment: "N",
     environment: "Tidal rivers and harbors", organization: "Solitary or choir (3–6)", treasure: "None",
     hitDice, hp: Math.floor(hitDice * 5.5), casterLevel: hitDice,
-    grants: [innate.ability(catalogRef(bellskate)), ...grants],
+    grants: [innate.ability(bellskate), ...grants],
   });
 }
 

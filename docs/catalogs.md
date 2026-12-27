@@ -175,9 +175,12 @@ A plain ID carries no kind. Wherever a feat can be granted, a plain ID
 also skips prerequisites. Fixed class abilities reject bare IDs.
 Elsewhere the author must check untyped IDs in Hero Lab.
 
-Use `catalogRef(record)` to grant a record you defined. This keeps the
-kind of the record, so `innate.ability(catalogRef(bellskate))` grants
-the Bellskate subtype without exempting it from prerequisites.
+Pass an authored record directly to a grant or a condition. For example,
+`grants: [training]`, `hasFeat(training)` and `hasRecord(training)` can
+all use the same feat. Include its definition in the catalog as well.
+Type20 checks the record's kind before emitting its ID. For example,
+`innate.ability(bellskate)` grants the subtype with its prerequisites intact.
+`catalogRef(record)` remains available when you need a separate named reference.
 
 | Where the grant appears | Accepted record kinds |
 | --- | --- |

@@ -1,7 +1,7 @@
 import type { Adjustment, AdjustmentFeature } from "../adjustment";
 import { checkDictionary } from "../compiler/identity";
 import { link, recordId, tag, type Link } from "../compiler/records";
-import { identifier, requireKind } from "./validation";
+import { identifier, requireKind, reference, type CatalogOf } from "./validation";
 
 const benefits = ["ability", "classAbility", "feat", "language"] as const;
 const creatureTraits = [...benefits, "subtype"] as const;
@@ -23,7 +23,7 @@ const kinds = {
 type Destination = keyof typeof kinds;
 export type GrantKind<D extends Destination> = (typeof kinds)[D][number];
 export type GrantTarget<D extends Destination> = D extends "progression"
-  ? Link<GrantKind<D>> & { readonly recordType: GrantKind<D> } : Link<GrantKind<D>>;
+  ? Link<GrantKind<D>> & { readonly recordType: GrantKind<D> } : Link<GrantKind<D>> | CatalogOf<GrantKind<D>>;
 
 function checkedGrant(destination: Destination, target: Link) {
   // Raw IDs give us no initialization deadline.
@@ -83,7 +83,7 @@ export function benefitTags(destination: Destination, kind?: string) {
 export function grantLink<D extends Destination>(
   destination: D, target: GrantTarget<NoInfer<D>>, tags: Parameters<typeof link>[1] = [], values?: Parameters<typeof link>[2],
 ) {
-  const ref = checkedGrant(destination, target);
+  const ref = checkedGrant(destination, reference(target));
   const properties = typeof ref !== "string" && ref.kind === "grant" ? ref.properties : undefined;
   const inherited = Object.entries(properties ?? {}).map(([group, value]) => tag(group, value));
   const kind = typeof ref === "string" ? undefined : ref.recordType;

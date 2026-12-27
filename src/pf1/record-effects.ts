@@ -101,7 +101,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
   const tags = [...active.tags];
   const destination = options.equipped || options.host ? "equipment" : options.grantSource ?? "record";
   const links = grants.map(target => {
-    if (typeof target !== "string" && target?.kind === "itemSpell") {
+    if (typeof target === "object" && target && "kind" in target && target.kind === "itemSpell") {
       if (!options.equipped || period !== periods.day || constant === undefined)
         throw Error("An item spell requires a fixed daily use count: " + spec.name);
       tags.push(tag("SpInfo", spellReference(target.info).id));

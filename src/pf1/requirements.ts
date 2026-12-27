@@ -1,5 +1,5 @@
 import { recordId, type CatalogRecord, type RecordRef } from "../compiler/records";
-import { type CatalogOf, requireKind } from "./validation";
+import { type Reference, requireKind } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
 import { above, type Amount, type NativeRecord, type Predicate } from "../adjustment";
 
@@ -8,7 +8,7 @@ const read = (name: string, ref?: RecordRef | CatalogRecord,
   displayName = !ref || typeof ref === "string" ? undefined : "identity" in ref ? ref.identity.name : ref.kind === "reference" ? ref.name : ref.displayName): Amount =>
   ({ kind: "macro", name, ...(ref !== undefined && { id: recordId(ref) }),
     ...(displayName && { displayName }) });
-const has = <K extends string>(name: string, ...kinds: K[]) => (ref: RecordRef<K> | CatalogOf<K>): Predicate =>
+const has = <K extends string>(name: string, ...kinds: K[]) => (ref: Reference<K>): Predicate =>
   above(read(name, requireKind(ref, ...kinds)), 0);
 
 export const hasFeat = has("hasfeat", "feat");
