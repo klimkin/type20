@@ -29,6 +29,9 @@ export const abilityScore = (score: AbilityScore) => ({
 } as const);
 // Ready once Hero Lab has worked out attributes: in the value and uses of an ability.
 export function abilityModifier(score: AbilityScore): Amount {
-  if (arguments.length !== 1) throw Error("Use maximum(abilityModifier(score), minimum) for a lower bound");
+  // Array callbacks receive the index and source in addition to the score.
+  const mapped = arguments.length === 3 && Number.isInteger(arguments[1]) &&
+    Array.isArray(arguments[2]) && arguments[2][arguments[1]] === score;
+  if (arguments.length !== 1 && !mapped) throw Error("Use maximum(abilityModifier(score), minimum) for a lower bound");
   return read("attrmod", abilityId(score), abilityNames[score]);
 }

@@ -376,6 +376,16 @@ test("empty notes and zero-round stances fail during authoring", () => {
   })).toThrow("stance duration");
 });
 
+test("abilityModifier works as a callback without accepting retired options", () => {
+  const modifiers = (["STR", "DEX"] as const).map(pf.abilityModifier);
+  const rule = pf.feat({ ...base, effects: modifiers.map(n => pf.add(pf.checks.will, n)) });
+  const xml = compile(pf.catalog({ name: "Trial", records: [rule] }));
+  expect(xml).toContain("#attrmod[aSTR]");
+  expect(xml).toContain("#attrmod[aDEX]");
+  // @ts-expect-error A second argument by itself isn't an array callback.
+  expect(() => pf.abilityModifier("STR", 1)).toThrow("maximum");
+});
+
 test("misspelled menu and draw options cannot silently widen the choices", () => {
   const filter = { sizes: ["small"], type: ["animal"] } as const;
   expect(() => pf.chooseRace(filter)).toThrow(/Unknown option: type/);
