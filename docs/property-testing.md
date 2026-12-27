@@ -4,6 +4,9 @@ Use `bun test` while editing a rule. Run `bun run verify` to exercise compiled r
 
 For [character simulation](simulator.md) alone, run `bun run verify:sim`.
 See the [command reference](commands.md#checks) for the complete test suites.
+For live evidence, see [script timing](timing-verification.md),
+[native names and bonus fields](native-name-verification.md) and
+[Fey-Touched familiars](fey-touched-verification.md).
 
 ## What to test
 
