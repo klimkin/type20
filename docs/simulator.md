@@ -120,6 +120,11 @@ declared by both caller and procedure. The [tracker tests](../test/simulation/po
 derive visibility from the emitted tags and allow clicks only on visible
 controls. These checks do not model Hero Lab's entire editor.
 
+The [side-effect comparisons](../verify/side-effects.test.ts) compare totals,
+scores, weapons, notes and tags together when a rule is switched on or gear
+is worn. They include Knowledge skill selection, competence and enhancement
+skill bonuses, and the concentration modifier used by Foretell.
+
 ## Tracker checks
 
 The [tracker scenarios](../verify/tracker-scenarios.test.ts) exercise readings,

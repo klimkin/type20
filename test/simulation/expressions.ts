@@ -16,9 +16,10 @@ export type Hero = {
   feats: Set<string>;
   armor: PickState[];
   casters: PickState[];
+  skills: PickState[];
 };
 export function hero(): Hero {
-  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, feats: new Set(), armor: [], casters: [] };
+  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, feats: new Set(), armor: [], casters: [], skills: [] };
 }
 export type Menus = {
   chosen?: PickState;

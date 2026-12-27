@@ -12,6 +12,10 @@ function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState
       }
     };
   if (line === "foreach pick in hero from BaseWep") return f => f.hero.weapons;
+  if (line === 'foreach pick in hero from BaseSkill where "Helper.SkCatKnow"') {
+    use("Helper.SkCatKnow");
+    return f => f.hero.skills.filter(skill => skill.tags.includes("Helper.SkCatKnow"));
+  }
   const equipment = /^foreach pick in hero from BaseEquip where "thingid\.(\w+)"$/.exec(line);
   if (equipment) {
     use("thingid." + equipment[1]);
@@ -120,8 +124,9 @@ function statement(line: string, use: TagUse): Statement {
       f.notes?.push(entry);
     };
   }
-  const enhance = /^#enhancementbonus\[((?:root\.)?field\[(?:pChosen2?|usrChosen[1234])\]\.chosen),\s*([^,]+)\]$/.exec(line);
-  if (enhance) return statement("#applybonus[BonEnhance," + enhance[1] + "," + enhance[2] + "]", use);
+  const typed = /^#(enhancement|competence)bonus\[([^,]+),\s*([^,]+)\]$/.exec(line);
+  if (typed) return statement("#applybonus[" + (typed[1] === "enhancement" ? "BonEnhance" : "BonComp") + "," +
+    typed[2]!.replace(/^hero\.childfound\[/, "hero.child[") + "," + typed[3] + "]", use);
   // A comma in the value would give Hero Lab an extra macro argument.
   const bonus = /^#apply(bonus|penalty)\[(\w+),\s*([^,]+),\s*([^,]+)\]$/.exec(line);
   if (bonus) {

@@ -61,7 +61,7 @@ function native(base: Character) {
   const components = new Map<Fields, string>();
   const options: Options = { components, hero: h, scores, modifiers, notes: [], knownTags: base.knownTags ?? [] };
   for (const key of [...attributes, ...Object.keys(saves), ...Object.keys(skills),
-    "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed", "tSpeed"])
+    "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed", "tSpeed", "tConcCheck"])
     h.sheet[key] = 0;
   for (const id of Object.keys(skills)) {
     // A chosen pick and a fixed skill point at the same field.
@@ -72,7 +72,9 @@ function native(base: Character) {
       get skTotal() { return required(totals[id], id + " total"); },
     };
     components.set(fields, "Skill");
-    picks.set(id, { fields, tags: [] });
+    const pick = { fields, tags: skills[id]!.knowledge ? ["Helper.SkCatKnow"] : [] };
+    picks.set(id, pick);
+    h.skills.push(pick);
   }
   for (const [id, weapon] of Object.entries(weapons)) {
     const pick = { fields: { id, Bonus: 0 }, tags: [...weapon.tags ?? []] };
@@ -121,6 +123,7 @@ function native(base: Character) {
     totals.Initiative = (base.initiative ?? 0) + dex + delta("Initiative");
     totals.Attack = delta("Attack");
     totals.Damage = delta("Damage");
+    totals.concentration = delta("tConcCheck");
     options.checkTotal = (id, field) => {
       const checks = field === "svTotal" ? saves : skills;
       return Object.hasOwn(checks, id) ? totals[id] : undefined;
