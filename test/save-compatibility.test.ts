@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import {
   ability, activation, add, adjustment, above, bonusOf, catalog, characterLevel, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck, morale, when,
-  all, any, appendDescription, equal, join, savedCounters, skillBonus, spellAdjustment, text, title, where, type Action, type Choice, type Control,
+  all, any, appendDescription, equal, join, nameOf, savedCounters, skillBonus, spellAdjustment, text, title, where, type Action, type Choice, type Control,
 } from "type20/pf1";
-import { select } from "type20/core";
+import { program as p, select } from "type20/core";
 import { incompatibilities, saveLayout } from "../tools/save-compatibility";
 
 const root = { id: "pSlots", name: "Slots", effects: [add(checks.attack, 1)] };
@@ -120,6 +120,68 @@ test("saved text slots follow the way the rule uses them, including child abilit
   expect(changes(snapshot(first), snapshot(text("New default")))).toBe("");
   const a = text("Fire"), b = text("Ice");
   expect(changes(snapshot(a, b), snapshot(b, a))).toContain("text roles");
+});
+
+test("ordinary effects never hide a separate scripted award on a saved menu", () => {
+  const a = choose(hero.skills), b = choose(hero.skills), inputs = [a, b];
+  const effects = [add(skillBonus(a), 1)];
+  const award = (field: string) => p.on("checks", [
+    p.increase(p.numberField("Bonus", p.selection(field).chosen), 3),
+  ]);
+  for (const channel of ["programs", "setup"] as const) {
+    const layout = (field: string, actions: Action[]) => saveLayout(adjustment({
+      ...root, inputs, effects: actions, [channel]: [award(field)],
+    }));
+    const original = layout("pChosen", effects);
+    expect(changes(original, layout("pChosen2", effects))).toContain("menu roles");
+    expect(changes(layout("pChosen", []), original)).toBe("");
+  }
+  const training = (slot: number) => saveLayout(catalog({ name: "Training", records: [
+    feat({ ...root, id: "fSlots", inputs, effects, programs: [award("usrChosen" + slot)] }),
+  ] }));
+  expect(changes(training(1), training(2))).toContain("menu roles");
+});
+
+test("child effects, daily uses and definition choices retain explicit program bindings", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  const scout = activation({ id: "aScout", name: "Scout", effects: [add(skillBonus(a), 1)] });
+  const first = chooseDefinition(components.weapons), second = chooseDefinition(components.weapons);
+  const layouts = (slot: 1 | 2) => {
+    const show = (s: p.Selection) => p.on("display", [p.append(p.state.name, p.displayName(s.chosen))]);
+    const programs = [show(p.selection(slot === 1 ? "pChosen" : "pChosen2"))];
+    return [
+      saveLayout(adjustment({ ...root, inputs: [a, b], grants: [scout], programs })),
+      saveLayout(adjustment({ ...root, inputs: [first, second], effects: [title(nameOf(first))], programs })),
+      saveLayout(catalog({ name: "Training", records: [feat({ ...root, id: "fSlots", inputs: [a, b],
+        uses: { count: bonusOf(skillBonus(a)), per: "day" }, programs: [show(p.state.choice(slot))] })] })),
+    ];
+  };
+  const moved = layouts(2);
+  layouts(1).forEach((before, i) => expect(changes(before, moved[i]!)).toContain("menu roles"));
+});
+
+test("scripted text has a saved role even without ordinary text effects", () => {
+  const source = text(), duration = text();
+  for (const channel of ["programs", "setup"] as const) for (const effects of [[], [appendDescription(source)]]) {
+    const layout = (field: string) => saveLayout(adjustment({
+      ...root, inputs: [source, duration], effects,
+      [channel]: [p.on("display", [p.set(p.state.name, p.textField(field))])],
+    }));
+    expect(changes(layout("pSource"), layout("pDuration"))).toContain("text roles");
+  }
+});
+
+test("validations and presence checks retain the menu they test", () => {
+  const inputs = [choose(hero.skills), choose(hero.skills)];
+  for (const check of [
+    (s: p.Selection) => p.required(s, "Choose a skill"),
+    (s: p.Selection) => p.requireThat("Choose", p.present(s.selected)),
+    (s: p.Selection) => p.prerequisite("Trained", p.present(p.numberField("Bonus", s.chosen))),
+    (s: p.Selection) => p.on("initialize", [p.stopIf(p.absent(s.selected))]),
+  ]) {
+    const layout = (field: string) => saveLayout(adjustment({ ...root, inputs, setup: [check(p.selection(field))] }));
+    expect(changes(layout("pChosen"), layout("pChosen2"))).toContain("menu roles");
+  }
 });
 
 test("saved rows keep each target, modifier and lifetime together", () => {

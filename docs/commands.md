@@ -95,6 +95,8 @@ loops around each use in the authored rule, including nested `any` and
 A single menu or two distinct menus can change their effects without
 invalidating saved choices. For two text inputs the checker compares how the rule
 uses each field and looks for defaults that moved between slots.
+It also checks direct references in `setup` and `programs`, including
+selection tests, prerequisites and validation, alongside ordinary effects.
 Two indistinguishable inputs have no stable identity beyond their slots.
 Review swaps of identical menus manually if both bonus amounts also
 change. Check limits in handwritten purchase scripts separately.

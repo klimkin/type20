@@ -8,6 +8,7 @@ import { textSlots } from "../src/pf1/adjustment-entries";
 import { Analysis, analyzeAdjustment } from "../src/pf1/analysis";
 import type { Control } from "../src/adjustment";
 import type { CatalogRecord } from "../src/compiler/records";
+import { compilePrograms, type Program } from "../src/compiler/program";
 import { parseXml, type Element } from "./xml";
 
 // Keep one entry per persisted identity or slot. Labels, script priorities
@@ -57,15 +58,23 @@ function effectRoles(analysis: Analysis, inputs: readonly Control[]): Role[] {
   return roles;
 }
 
-function authoredRoles(layout: Layout, analysis: Analysis, inputs: readonly Control[]) {
+function authoredRoles(layout: Layout, analysis: Analysis, inputs: readonly Control[],
+  scripts: { setup?: readonly Program[]; programs?: readonly Program[] }) {
+  // Render explicit programs in isolation. Scanning the whole generated
+  // record here would count ordinary effects twice and expose temporary
+  // variables from compound predicates as part of a saved binding.
+  const explicit = [
+    ...programRoles("setup", scripts.setup),
+    ...programRoles("programs", scripts.programs),
+  ];
   const menus = inputs.filter(input => input.kind === "choice" || input.kind === "definitionChoice");
   if (menus.length) {
-    const roles = effectRoles(analysis, menus);
-    if (roles.length) layout[analysis.id + "/menu roles"] = JSON.stringify(roles.sort());
+    const roles = [...effectRoles(analysis, menus), ...explicit.flatMap(r => r.menu)];
+    layout[analysis.id + "/menu roles"] = JSON.stringify(roles.sort());
   }
   const texts = inputs.filter(input => input.kind === "text");
   if (!texts.length) return;
-  const roles = effectRoles(analysis, texts);
+  const roles = [...effectRoles(analysis, texts), ...explicit.flatMap(r => r.text)];
   texts.forEach(({ initial }, i) => {
     const field = textSlots[i]!;
     layout[analysis.id + "/text " + (i + 1)] = field;
@@ -88,25 +97,47 @@ function* scopedLines(script: string) {
   }
 }
 
+function references(owner: string, code: string, child = false) {
+  const menu: Role[] = [], text: Role[] = [];
+  const reference = /"[^"]*"|(?<![\w.])(root\.)?field\[(pChosen2?|usrChosen[12]|pSource|pDuration)\]\.(chosen|ischosen|text)\b/g;
+  for (const line of scopedLines(code)) {
+    const slots: string[] = [];
+    let usesMenu = false, usesText = false;
+    const operation = line.replace(reference, (match, root, field, access) => {
+      if (!field || !!root !== child) return match;
+      slots.push(field);
+      if (access === "text") usesText = true;
+      else usesMenu = true;
+      return access;
+    });
+    if (!slots.length) continue;
+    const amount = /[+-]= (-?\d+)$/.exec(operation)?.[1] ?? "";
+    const role = owner + " " + operation.replace(/([+-]= )-?\d+$/, "$1#");
+    // Preserve pairings when a single expression reads both kinds of input.
+    const binding: Role = [role, slots.join(","), amount];
+    if (usesMenu) menu.push(binding);
+    if (usesText) text.push(binding);
+  }
+  return { menu, text };
+}
+
+function programRoles(channel: string, programs: readonly Program[] = []) {
+  return compilePrograms(programs).map(part => {
+    const code = part[0] === "prereq" ? part[2][2] : part[2];
+    if (typeof code !== "string") throw Error("Expected a compiled program");
+    return references(channel + "/" + part[0], code);
+  });
+}
+
 // Native menus without DSL controls have only the emitted script to inspect.
 function scriptRoles(thing: Element, records: Map<string, Element>) {
-  const reference = /(root\.)?field\[(pChosen2?|usrChosen[12])\]\.chosen\b/g;
   const children = thing.all("bootstrap").map(b => records.get(b.attr("thing")));
   const roles: Role[] = [];
   for (const owner of new Set([thing, ...children])) {
     if (!owner) continue;
-    for (const script of owner.all("eval")) for (const line of scopedLines(script.text)) {
-      const slots: string[] = [];
-      const operation = line.replace(reference,
-        (match, root, field) => {
-          if (!!root !== (owner !== thing)) return match;
-          slots.push(field);
-          return "choice";
-        });
-      if (!slots.length) continue;
-      const amount = /[+-]= (-?\d+)$/.exec(operation)?.[1] ?? "";
-      const role = owner.attr("id") + " " + operation.replace(/([+-]= )-?\d+$/, "$1#");
-      roles.push([role, slots.join(","), amount]);
+    for (const script of owner.walk()) {
+      if (!["eval", "exprreq", "evalrule", "validate"].includes(script.tag)) continue;
+      roles.push(...references(owner.attr("id") + "/" + script.tag, script.text, owner !== thing).menu);
     }
   }
   return roles;
@@ -179,14 +210,14 @@ export function saveLayout(input: Input): Layout {
   const xml = compile(input);
 
   // Read authored controls and packed cells before falling back to the
-  // emitted script for native menus without analyzed effects.
+  // emitted script for native menus without declared controls.
   for (const rule of "kind" in input ? [input] : input) {
     if (rule.kind === "adjustment" && rule.inputs?.length)
-      authoredRoles(layout, analyzeAdjustment(rule).analysis, rule.inputs);
+      authoredRoles(layout, analyzeAdjustment(rule).analysis, rule.inputs, rule);
     if (rule.kind === "data" && "records" in rule && Array.isArray(rule.records)) {
       for (const { identity, analysis } of rule.records as CatalogRecord[]) {
         if (analysis instanceof Analysis && "inputs" in identity && Array.isArray(identity.inputs))
-          authoredRoles(layout, analysis, identity.inputs);
+          authoredRoles(layout, analysis, identity.inputs, identity);
       }
     }
     if (rule.kind === "adjustment" && rule.editor && "labels" in rule.editor) {
