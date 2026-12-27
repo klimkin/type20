@@ -72,7 +72,7 @@ export type Frame = Options & {
   tags: string[];
   hero: Hero;
   item?: PickState;
-  focus?: string;
+  focus?: string | PickState;
 };
 export type Expression = (frame: Frame) => Value;
 type Slot = (frame: Frame) => Fields;
@@ -118,8 +118,8 @@ const abilities = ["Ability", "RaceSpec", "ClSpecial", "CustomSpec", "Feat", "In
 const equipment = ["Gear", "Wondrous", "Weapon", "Armor"];
 fieldsOn(["InPlay"], "pChosen", "pChosen2", "pAdjust", "pCandExpr", "pCandExpr2", "pDuration", "pIsOn", "pMode", "pModeTable",
   "pSource", "pUsePicks", "pUsePicks2");
-fieldsOn(abilities, "abDuration", "abImprove", "abSumm", "abText", "abText2", "abUserVal", "abValue",
-  "abValue2", "abValue5", "abilActive", "abilAct2", "actName", "actUser", "trkMax", "trkUsed",
+fieldsOn(abilities, "abDuration", "abImprove", "abSumm", "abText", "abText2", "abText3", "abUserVal", "abValue",
+  "abValue2", "abValue3", "abValue5", "abilActive", "abilAct2", "actName", "actUser", "trkMax", "trkUsed",
   "usrChosen1", "usrChosen2", "usrChosen3", "usrChosen4", "usrCandid1", "usrCandid2", "usrCandid3", "usrCandid4", "usrIndex");
 fieldsOn(equipment, "gCost", "gIsEquip", "gSizeMod", "gWeight");
 fieldsOn(["Wondrous", "ItemPower"], "iCL");
@@ -187,13 +187,17 @@ export function location(token: string): [Slot, string] {
     checkOwner(f, f.self, skill[1]!);
     return required(f.skills?.[skill[1]!], token);
   }, skill[2]!);
-  let match = /^(?:(root|parent|eachpick|eachthing|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
+  let match = /^(?:(root|parent|eachpick|eachthing|focus|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
   if (match) {
     const [,owner,menu,id,index] = match;
     if (menu) return recordField(f => required(selected(f, token, menu), token).fields, id!, index);
     switch (owner) {
       case "root": return recordField(f => required(f.parent, token), id!, index);
       case "parent": return recordField(f => required(f.carrier, token), id!, index);
+      case "focus": return recordField(f => {
+        if (!f.focus || typeof f.focus === "string") throw Error("Missing pick focus: " + token);
+        return f.focus.fields;
+      }, id!, index);
       case "eachpick": case "eachthing": return recordField(f => required(f.item, token).fields, id!, index);
       default: return recordField(f => f.self, id!, index);
     }
@@ -294,7 +298,10 @@ function reference(token: string, use: TagUse): Expression {
   const focused = /^focus\.tagis\[(\w+\.\w+)\]$/.exec(token);
   if (focused) {
     const tag = use(focused[1]!);
-    return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(tag));
+    return f => {
+      if (f.focus && typeof f.focus !== "string") return Number(f.focus.tags.includes(tag));
+      return Number(required(f.menuTags?.[required(f.focus, token)], token).includes(tag));
+    };
   }
   const skill = /^field\[(gInnaSkl[123])\]\.ischosen$/.exec(token);
   if (skill) return f => {

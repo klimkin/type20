@@ -336,3 +336,131 @@ test("tracker starting controls match the recorded native picker and history con
     expect(parent.all("tag").some(t => t.attr("group") === "Helper" && t.attr("tag") === "NoIncr")).toBe(noIncrement);
   }
 });
+
+// Sources: docs/trackers.md and docs/dsl.md, tracker policy contract.
+test("release payment charges two and leaves an unusable odd remainder", () => {
+  const award = { target: checks.will, effect: luck(2).consumable() };
+  const { fresh, run } = pools(spellAdjustment({ ...base, layout: effectPools("Odd", { policy: { cost: 2 } }), onAdd: Array(5).fill(award) }));
+  const hero = fresh(), action = hero.actions[0]!;
+  run(hero);
+  for (const remaining of [3, 1]) {
+    action.abilActive = 1;
+    expect(run(hero)[1][4]).toBe(2);
+    action.abilActive = 0;
+    expect(run(hero)[1]).toEqual(zero);
+    expect(action.livename).toContain(`(${remaining}/5)`);
+  }
+  action.abilActive = 1;
+  expect(run(hero)[1]).toEqual(zero);
+  expect(action.abilActive).toBe(0);
+});
+
+test("independent uses release or pause together according to policy", () => {
+  for (const disabled of ["pause", "release"] as const) {
+    const tracker = pools(spellAdjustment({ ...base,
+      layout: effectPools("Two", { policy: { disabled, concurrency: "independent" } }),
+      onAdd: [checks.will, checks.reflex].map(target => ({ target, effect: luck(2).consumable() })),
+    }));
+    const hero = tracker.fresh();
+    tracker.run(hero);
+    for (const action of hero.actions) action.abilActive = 1;
+    expect(tracker.run(hero)[1]).toEqual([0, 2, 0, 0, 2, 0]);
+    hero.root.pIsOn = 0;
+    expect(tracker.run(hero)).toEqual([zero, zero]);
+    hero.root.pIsOn = 1;
+    expect(tracker.run(hero)[1]).toEqual(disabled === "pause" ? [0, 2, 0, 0, 2, 0] : zero);
+    if (disabled === "pause") expect(hero.actions.every(a => String(a.livename).includes("(1/1)"))).toBe(true);
+  }
+});
+
+test("the last prepaid use keeps its penalty until release even across a pause", () => {
+  const tracker = pools(spellAdjustment({ ...base, endWhen: "allConsumed",
+    layout: effectPools("Last", { policy: { spendOn: "activate" } }),
+    onAdd: [{ target: checks.will, effect: luck(2).consumable() }, { target: checks.attack, effect: penalty(1).persistent() }],
+  }), { prepaid: true });
+  const hero = tracker.fresh();
+  tracker.run(hero);
+  hero.actions[0]!.abilActive = 1;
+  expect(tracker.run(hero)).toEqual([[-1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 2, 0]]);
+  hero.root.pIsOn = 0;
+  expect(tracker.run(hero)).toEqual([zero, zero]);
+  hero.root.pIsOn = 1;
+  expect(tracker.run(hero)).toEqual([[-1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 2, 0]]);
+  hero.actions[0]!.abilActive = 0;
+  expect(tracker.run(hero)).toEqual([zero, zero]);
+});
+
+test("lasting-only titles count penalties and mixed effects", () => {
+  const minus = { target: checks.attack, effect: penalty(2).persistent() };
+  const plus = { target: checks.will, effect: luck(2).persistent() };
+  for (const [onAdd, title] of [[[minus], "1 penalty"], [[minus, minus], "2 penalties"], [[plus], "1 effect"], [[minus, plus], "2 effects"]] as const) {
+    const tracker = pools(spellAdjustment({ ...base, layout: effectPools("Title"), onAdd }));
+    const hero = tracker.fresh();
+    tracker.run(hero);
+    expect(hero.root.livename).toContain(title);
+  }
+});
+
+test("reset hook runs after a redraw and never on the first draw or reload", () => {
+  const tracker = pools(spellAdjustment({ ...base,
+    layout: effectPools("Reset", { reroll: true, onReset: [program.debug("reset")] }),
+    onAdd: draw([checks.will, checks.reflex], 1, { replacement: false }).map(target => ({ target, effect: luck(2).consumable() })),
+  }));
+  const hero = tracker.fresh(), trace: string[] = [];
+  tracker.run(hero, { random: () => 0, trace });
+  tracker.run(hero, { loading: true, trace });
+  expect(trace).toEqual([]);
+  tracker.press(hero, "Reroll");
+  tracker.run(hero, { random: () => 1, trace });
+  tracker.run(hero, { loading: true, trace });
+  expect(trace).toEqual(["reset"]);
+});
+
+test("editor captions show additive totals and the highest-only amount", () => {
+  const tracker = pools(spellAdjustment({ ...base, layout: effectPools("Sum"),
+    onAdd: [penalty(2), penalty(2), luck(2), luck(2)].map(effect => ({ target: checks.will, effect: effect.persistent() })),
+  }));
+  const hero = tracker.fresh();
+  expect(tracker.run(hero)).toEqual([[0, 0, 0, 0, -4, 0], [0, 0, 0, 0, 2, 0]]);
+  expect(Object.values(hero.labels).some(label => /Will.*-4/.test(label))).toBe(true);
+  expect(Object.values(hero.labels).some(label => /Will.*\+2/.test(label))).toBe(true);
+});
+
+// Source: docs/dsl.md, tracker title, instructions and selector hints are authored player text.
+test("custom tracker title instructions and choice hint reach the player", () => {
+  const rule = spellAdjustment({ ...base,
+    layout: effectPools("Text", { title: "Custom camp", instructions: "Choose the sentry." }),
+    onAdd: [{ target: checks.will, effect: select([{ tags: [], input: "SUN", effect: luck(2).consumable() }],
+      "Check the sun", { missing: "Choose a sky", choice: "Sky choice" }) }],
+  });
+  const doc = parseXml(compile(rule));
+  expect(doc.all("thing")[0]!.attr("description")).toContain("Choose the sentry.");
+  expect(doc.all("panel")[0]!.attr("name")).toBe("Custom camp");
+  const tracker = pools(rule), hero = tracker.fresh();
+  tracker.run(hero);
+  expect(hero.labels.selection).toContain("Sky choice");
+
+});
+
+// Source: docs/trackers.md, no-use draws stay ongoing, spent final uses end lasting rows.
+test("row trackers label ongoing lasting results and ended history", () => {
+  const lasting = { target: checks.attack, effect: penalty(2).persistent() };
+  const once = { target: checks.will, effect: luck(1).consumable() };
+  const tracker = rows(parseXml(compile(spellAdjustment({ ...base, endWhen: "allConsumed",
+    onAdd: draw([lasting, once], 2, { replacement: true }).map(row => row),
+  }))).all("thing"));
+  const ongoing = tracker.fresh();
+  expect(tracker.run(ongoing, { random: () => 0 })[0][0]).toBe(-4);
+  expect(ongoing[0]!.livename).toContain("Ongoing");
+  expect(ongoing.slice(1).every(row => String(row.livename).includes("ONGOING"))).toBe(true);
+  const mixed = tracker.fresh();
+  let next = 0;
+  tracker.run(mixed, { random: () => next++ });
+  mixed[2]!.pIsOn = 1;
+  tracker.run(mixed);
+  mixed[2]!.pIsOn = 0;
+  expect(tracker.run(mixed)).toEqual([zero, zero]);
+  mixed[0]!.pAdjust = 1;
+  expect(tracker.run(mixed)).toEqual([zero, zero]);
+  expect(mixed[1]!.livename).toContain("ENDED");
+});

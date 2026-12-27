@@ -100,6 +100,7 @@ function statement(line: string, use: TagUse): Statement {
     return f => { f.self.info = "SpInfo." + required(f.locals.sref,line); };
   if (/^perform delete\[Helper\.(?:AdjSpell|AdjConfer)\]$/.test(line))
     return f => { f.self.shown = 0; };
+  if (line === "perform eachpick.setfocus") return f => { f.focus = required(f.item, line); };
   const focus = /^perform field\[(usrChosen[1234])\]\.chosen\.setfocus$/.exec(line);
   if (focus) return f => {
     selected(f, line, focus[1]!);
@@ -249,7 +250,10 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
         steps.push(f => {
           for (const item of items(f)) {
             f.onVisit?.();
-            const result = body({...f,item});
+            const iteration = { ...f, item };
+            const result = body(iteration);
+            if (iteration.focus === undefined) delete f.focus;
+            else f.focus = iteration.focus;
             if (result === "break") break;
             if (result) return result;
           }

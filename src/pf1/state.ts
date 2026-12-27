@@ -9,11 +9,11 @@ export const state = {
   choice: (index: number) => selection(series("usrChosen",index,4)),
   skill: (index: number) => selection(series("gInnaSkl",index,3)),
   value: (index = 1) => {
-    const id = index === 1 ? "abValue" : series("abValue",index,2);
+    const id = index === 1 ? "abValue" : series("abValue",index,3);
     return calculated(id,numberField(id));
   },
   text: (index = 1) => {
-    const id = index === 1 ? "abText" : series("abText",index,2);
+    const id = index === 1 ? "abText" : series("abText",index,3);
     return calculated(id,textField(id));
   },
   name: calculated("livename",textField("livename")),

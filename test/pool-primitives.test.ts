@@ -1,8 +1,11 @@
+import { hero } from "./simulation/expressions";
+import { parseXml } from "../tools/xml";
+import { script } from "./simulation/script";
 import { adjustments } from "./simulation/adjustments";
 import wild from "../examples/wild-watch";
 import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
-import { adjustment, checks, components, creatureTypes, effectPools, effectTarget, draw, drawRaces, morale, spellAdjustment, where } from "type20/pf1";
+import { adjustment, checks, catalog, components, creatureTypes, effectPools, effectTarget, draw, drawRaces, morale, spellAdjustment, where, wondrousItem } from "type20/pf1";
 import { compile } from "type20/herolab";
 
 const xml = (...effects: p.Effect[]) => compile(adjustment({
@@ -183,4 +186,63 @@ test("Classic's reserved activated name is unavailable to both locals and proced
   adjustments(source)("pSupplies",fields);
   expect(fields.abValue).toBe(7);
   expect(() => xml(p.callable("SetBonus",{activated:"number"}).bind)).toThrow("procedure parameter");
+});
+
+// Source: docs/trackers.md, samplePick chooses one matching hero pick.
+test("samplePick selects exactly one of zero, one or three weapons and can reach each", () => {
+  const apply = adjustments(xml(...p.samplePick(components.weapons, pick => [p.increase(p.numberField("Bonus", pick), 1)])));
+  for (const count of [0, 1, 3]) {
+    for (let chosen = 0; chosen < Math.max(1, count); chosen++) {
+      const character = hero();
+      character.weapons = Array.from({ length: count }, () => ({ fields: { Bonus: 0 }, tags: [] }));
+      let call = 0;
+      apply("pSupplies", { pIsOn: 1 }, { hero: character, random: () => call++ === chosen ? 0 : 1 });
+      expect(character.weapons.map(w => w.fields.Bonus)).toEqual(Array.from({ length: count }, (_, i) => Number(i === chosen)));
+    }
+  }
+});
+
+// Source: docs/dsl.md, saved cells retain their neighbors when one is replaced.
+test("indexed saved cells read and replace the first middle and last cell at widths one and two", () => {
+  for (const width of [1, 2]) {
+    const before = width === 1 ? "ABC" : "AABBCC", replacement = "X".repeat(width);
+    for (let index = 0; index < 3; index++) {
+      const cells = p.indexed(p.state.notes, 3, width);
+      const writes = Array.from({ length: width }, (_, offset) => p.replaceCell(p.state.notes, before.length, index * width + offset, "X"));
+      const apply = adjustments(xml(p.set(p.state.text(), cells.at(index)), ...writes));
+      const fields = { pIsOn: 1, Notes: before, abText: "" };
+      apply("pSupplies", fields);
+      expect(fields.abText).toBe(before.slice(index * width, (index + 1) * width));
+      expect(fields.Notes).toBe(before.slice(0, index * width) + replacement + before.slice((index + 1) * width));
+    }
+  }
+});
+
+// Source: docs/trackers.md, saved counters are independent decimal values.
+test("three counter buttons preserve their neighbors and stop at zero and nine", () => {
+  const rule = adjustment({ id: "pStores", name: "Stores", editor: { prefix: "Store", labels: ["Food", "Water", "Oil"] } });
+  const doc = parseXml(compile(rule)), portals = doc.all("template")[0]!.all("portal");
+  for (let index = 0; index < 3; index++) {
+    const fields = { Notes: "C1444" };
+    const click = (prefix: string) => script(portals.find(portal => portal.attr("id") === prefix + index)!.one("action").one("trigger").text, "Trigger")(fields);
+    for (let n = 0; n < 12; n++) click("inc");
+    expect(fields.Notes).toBe("C1" + [4, 4, 4].map((v, i) => i === index ? 9 : v).join(""));
+    for (let n = 0; n < 12; n++) click("dec");
+    expect(fields.Notes).toBe("C1" + [4, 4, 4].map((v, i) => i === index ? 0 : v).join(""));
+  }
+});
+
+// Source: docs/dsl.md, named state bindings keep each native field independent.
+test("second and third value text and skill slots keep their own fields", () => {
+  const rule = wondrousItem({ id: "ioState", name: "State bindings", slot: "neck", programs: [p.on("level", [
+    p.set(p.state.value(), 11), p.set(p.state.value(2), 22), p.set(p.state.value(3), 33),
+    p.set(p.state.text(), "first"), p.set(p.state.text(2), "second"), p.set(p.state.text(3), "third"),
+    p.set(p.numberField("Bonus", p.state.skill(2).chosen), 2),
+    p.set(p.numberField("Bonus", p.state.skill(3).chosen), 3),
+  ])] });
+  const fields = { abValue: 0, abValue2: 0, abValue3: 0, abText: "", abText2: "", abText3: "" };
+  const skills = { gInnaSkl1: { Bonus: 1 }, gInnaSkl2: { Bonus: 0 }, gInnaSkl3: { Bonus: 0 } };
+  adjustments(compile(catalog({name:"State bindings",records:[rule]})))("ioState", fields, { skills });
+  expect(fields).toEqual({ abValue: 11, abValue2: 22, abValue3: 33, abText: "first", abText2: "second", abText3: "third" });
+  expect(skills).toEqual({ gInnaSkl1: { Bonus: 1 }, gInnaSkl2: { Bonus: 2 }, gInnaSkl3: { Bonus: 3 } });
 });
