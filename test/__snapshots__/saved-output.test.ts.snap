@@ -5319,17 +5319,17 @@ doneif (amount = spent)
     <portal id="lasting" style="lblTitle">
       <label text="Ongoing penalties" istitle="yes"/>
     </portal>
-    <portal id="row2" style="lblNormal">
+    <portal id="row8" style="lblNormal">
       <label>
-        <labeltext><![CDATA[@text = "{text 746c61}Attack -1"
+        <labeltext><![CDATA[@text = "{text 746c61}Fortitude -1"
 doneif (field[abValue].value < 0)
 doneif (length(field[Notes].text) = 0)
 var amount as number
-amount = asc(mid(field[Notes].text,4,1)) - 48
+amount = asc(mid(field[Notes].text,10,1)) - 48
 doneif (amount = 0)
 doneif (field[pIsOn].value = 0)
 doneif (field[abValue3].value <> 0)
-@text = "Attack -1"]]></labeltext>
+@text = "Fortitude -1"]]></labeltext>
       </label>
     </portal>
     <portal id="row5" style="lblNormal">
@@ -5345,17 +5345,30 @@ doneif (field[abValue3].value <> 0)
 @text = "Reflex -1"]]></labeltext>
       </label>
     </portal>
-    <portal id="row8" style="lblNormal">
+    <portal id="row14" style="lblNormal">
       <label>
-        <labeltext><![CDATA[@text = "{text 746c61}Fortitude -1"
+        <labeltext><![CDATA[@text = "{text 746c61}Will -1"
 doneif (field[abValue].value < 0)
 doneif (length(field[Notes].text) = 0)
 var amount as number
-amount = asc(mid(field[Notes].text,10,1)) - 48
+amount = asc(mid(field[Notes].text,16,1)) - 48
 doneif (amount = 0)
 doneif (field[pIsOn].value = 0)
 doneif (field[abValue3].value <> 0)
-@text = "Fortitude -1"]]></labeltext>
+@text = "Will -1"]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row2" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[@text = "{text 746c61}Attack -1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,4,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+doneif (field[abValue3].value <> 0)
+@text = "Attack -1"]]></labeltext>
       </label>
     </portal>
     <portal id="row11" style="lblNormal">
@@ -5369,19 +5382,6 @@ doneif (amount = 0)
 doneif (field[pIsOn].value = 0)
 doneif (field[abValue3].value <> 0)
 @text = "Skills -1"]]></labeltext>
-      </label>
-    </portal>
-    <portal id="row14" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[@text = "{text 746c61}Will -1"
-doneif (field[abValue].value < 0)
-doneif (length(field[Notes].text) = 0)
-var amount as number
-amount = asc(mid(field[Notes].text,16,1)) - 48
-doneif (amount = 0)
-doneif (field[pIsOn].value = 0)
-doneif (field[abValue3].value <> 0)
-@text = "Will -1"]]></labeltext>
       </label>
     </portal>
     <portal id="row17" style="lblNormal">
@@ -5608,26 +5608,26 @@ portal[lasting].left = 4
 portal[lasting].top = 288
 portal[lasting].width = 556
 portal[lasting].visible = 1
-portal[row2].left = 10
-portal[row2].top = 324
-portal[row2].width = 114
-portal[row2].visible = 1
-portal[row5].left = 282
-portal[row5].top = 324
-portal[row5].width = 114
-portal[row5].visible = 1
 portal[row8].left = 10
-portal[row8].top = 356
+portal[row8].top = 324
 portal[row8].width = 114
 portal[row8].visible = 1
-portal[row11].left = 282
-portal[row11].top = 356
-portal[row11].width = 114
-portal[row11].visible = 1
+portal[row5].left = 10
+portal[row5].top = 356
+portal[row5].width = 114
+portal[row5].visible = 1
 portal[row14].left = 10
 portal[row14].top = 388
 portal[row14].width = 114
 portal[row14].visible = 1
+portal[row2].left = 282
+portal[row2].top = 324
+portal[row2].width = 114
+portal[row2].visible = 1
+portal[row11].left = 282
+portal[row11].top = 356
+portal[row11].width = 114
+portal[row11].visible = 1
 portal[row17].left = 282
 portal[row17].top = 388
 portal[row17].width = 114
@@ -5667,11 +5667,11 @@ portal[remaining].visible = result10]]></position>
     <templateref template="T20HaRoll" thing="T20HaC10" reference="T20HaC10" taborder="10"/>
     <templateref template="T20HaRoll" thing="T20HaC15" reference="T20HaC15" taborder="11"/>
     <templateref template="T20HaRoll" thing="T20HaC16" reference="T20HaC16" taborder="12"/>
-    <templateref template="T20HaLast" thing="T20HaC2" reference="T20HaC2" taborder="13"/>
+    <templateref template="T20HaLast" thing="T20HaC8" reference="T20HaC8" taborder="13"/>
     <templateref template="T20HaLast" thing="T20HaC5" reference="T20HaC5" taborder="14"/>
-    <templateref template="T20HaLast" thing="T20HaC8" reference="T20HaC8" taborder="15"/>
-    <templateref template="T20HaLast" thing="T20HaC11" reference="T20HaC11" taborder="16"/>
-    <templateref template="T20HaLast" thing="T20HaC14" reference="T20HaC14" taborder="17"/>
+    <templateref template="T20HaLast" thing="T20HaC14" reference="T20HaC14" taborder="15"/>
+    <templateref template="T20HaLast" thing="T20HaC2" reference="T20HaC2" taborder="16"/>
+    <templateref template="T20HaLast" thing="T20HaC11" reference="T20HaC11" taborder="17"/>
     <templateref template="T20HaLast" thing="T20HaC17" reference="T20HaC17" taborder="18"/>
     <position><![CDATA[width = 564
 height = 454
@@ -5723,26 +5723,26 @@ template[T20HaC16].left = 402
 template[T20HaC16].top = 256
 template[T20HaC16].width = 132
 template[T20HaC16].height = 30
-template[T20HaC2].left = 130
-template[T20HaC2].top = 320
-template[T20HaC2].width = 132
-template[T20HaC2].height = 30
-template[T20HaC5].left = 402
-template[T20HaC5].top = 320
-template[T20HaC5].width = 132
-template[T20HaC5].height = 30
 template[T20HaC8].left = 130
-template[T20HaC8].top = 352
+template[T20HaC8].top = 320
 template[T20HaC8].width = 132
 template[T20HaC8].height = 30
-template[T20HaC11].left = 402
-template[T20HaC11].top = 352
-template[T20HaC11].width = 132
-template[T20HaC11].height = 30
+template[T20HaC5].left = 130
+template[T20HaC5].top = 352
+template[T20HaC5].width = 132
+template[T20HaC5].height = 30
 template[T20HaC14].left = 130
 template[T20HaC14].top = 384
 template[T20HaC14].width = 132
 template[T20HaC14].height = 30
+template[T20HaC2].left = 402
+template[T20HaC2].top = 320
+template[T20HaC2].width = 132
+template[T20HaC2].height = 30
+template[T20HaC11].left = 402
+template[T20HaC11].top = 352
+template[T20HaC11].width = 132
+template[T20HaC11].height = 30
 template[T20HaC17].left = 402
 template[T20HaC17].top = 384
 template[T20HaC17].width = 132

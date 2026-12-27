@@ -43,6 +43,11 @@ After moving the update to Pre-levels 9999, the player confirmed that
 a new reading allowed spending immediately. Fortitude +1 with two cards
 had an enabled right arrow. Fortitude +2 with none had both arrows gray.
 
+Pathfinder 14.19 formats zero in `pAdjust` with `clrwarning`. This is why
+a fresh **Used** count is red. **Drawn** uses the same control but reads
+`abUserVal`, which has no such formatting. The `Helper.AdjNoPlus` tag only
+affects the sign of positive adjustments. Zero uses spent is valid.
+
 ## 1. Persistence
 
 On Classic 8.9h with Pathfinder 14.19, **Show Debug Fields** on Harrowing
@@ -111,7 +116,7 @@ The counters editor uses one private child per pool. Harrowing has 18
 children sharing two templates, one with Used arrows and one without.
 On load and reroll, the parent fills these controls from Notes. On other
 evaluations it validates edits before writing back to Notes. Changing
-`bonusOrder` moves labels and controls together without changing the save.
+`targetOrder` moves labels and controls together without changing the save.
 
 ## 6. Earlier Harrowing trials with the standard editor
 

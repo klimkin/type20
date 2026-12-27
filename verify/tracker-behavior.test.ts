@@ -36,21 +36,21 @@ test("Watch Shift edits a dozen charges but leaves a damaged save untouched", ()
   }
 });
 
-// Source: docs/harrowing.md, the six bonus rows in the wrench.
-test("Harrowing puts the saves first and pairs each +1 with its +2", () => {
+// Source: docs/harrowing.md, bonus pairs and the two penalty columns.
+test("Harrowing pairs bonuses across rows and groups ongoing save penalties on the left", () => {
   const { fresh, run, cells } = pools(harrowing);
   const hero = fresh();
   run(hero, { alignment: null });
   const rows = new Map<number, string[]>();
   for (const key of [...cells].sort((a,b) => Number(hero.ui[a+"_left"]) - Number(hero.ui[b+"_left"]))) {
     const label = hero.labels[key]!.replace(/\{[^}]+\}/g, "");
-    if (!label.includes("+")) continue;
     const top = Number(hero.ui[key+"_top"]);
     rows.set(top, [...rows.get(top) ?? [], label]);
   }
   expect([...rows].sort(([a],[b]) => a-b).map(([,labels]) => labels)).toEqual([
     ["Fortitude +1","Fortitude +2"], ["Reflex +1","Reflex +2"], ["Will +1","Will +2"],
     ["Attack +1","Attack +2"], ["Skills +1","Skills +2"], ["Any d20 +1","Any d20 +2"],
+    ["Fortitude -1","Attack -1"], ["Reflex -1","Skills -1"], ["Will -1","Any d20 -1"],
   ]);
 });
 

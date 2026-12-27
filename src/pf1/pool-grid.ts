@@ -114,6 +114,7 @@ export function counterGrid(plan: PoolPlan) {
     view.choices.forEach((button,i) => content.push(place(button,252+i%columns*slot,7+step*Math.floor(i/columns),slot-6,choose)));
     y += step*(Math.ceil(view.choices.length/columns)-1);
   }
+  const order = plan.tracking?.targetOrder?.map(target => target.key);
   function section(items: typeof pools,bonus: boolean) {
     if (!items.length) return;
     const id = bonus ? "uses" : "lasting";
@@ -129,16 +130,21 @@ export function counterGrid(plan: PoolPlan) {
       }
       y += 26;
     }
-    items.forEach((p,i) => {
-      const left = 10+(i%2)*stride,top = y+Math.floor(i/2)*step;
+    // Pair one-use amounts across each row. Read ongoing effects down
+    // the first column, then the second, keeping tab order with the labels.
+    const rows = Math.ceil(items.length/2);
+    const sorted = order ? [...items].sort((a,b) => order.indexOf(a.checkKey)-order.indexOf(b.checkKey)) : items;
+    sorted.forEach((p,i) => {
+      const column = bonus ? i%2 : Math.floor(i/rows);
+      const row = bonus ? Math.floor(i/2) : i%rows;
+      const left = 10+column*stride,top = y+row*step;
       content.push(place({kind:"label",id:"row"+p.index,body:rowLabel(plan,p)},left,top+4,114));
       cells.push({template:prefix+(bonus ? "Roll" : "Last"),thing:counter(plan,p).id,
         left:left+120,top,width:132,height:30});
     });
-    y += Math.ceil(items.length/2)*step;
+    y += rows*step;
   }
-  const order = plan.tracking?.bonusOrder?.map(target => target.key);
-  section(order ? [...consumables].sort((a,b) => order.indexOf(a.checkKey)-order.indexOf(b.checkKey)) : consumables,true);
+  section(consumables,true);
   section(ongoing,false);
   const total = local("granted"),used = local("spent");
   const valid = visible(atLeast(mode,0));

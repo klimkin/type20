@@ -11,6 +11,9 @@ outside the data directory before installing.
 2. Use the checkbox on **Adjust** to switch the spell on or off. **Harrowing (6/8)** means six of eight one-use bonuses remain. When those run out, the title shows **Harrowing (0/8) - Ended** and the penalties stop. **Duration** is free for your notes.
 3. Open the **wrench** to see or correct the reading. Use **?** for the spell memo. The bonus rows run from **Fortitude** through **Reflex**, **Will**, **Attack**, **Skills** and **Any d20**. Each row has +1 on the left and +2 on the right.
 
+Under **Ongoing penalties**, the left column lists Fortitude, Reflex and
+Will. The right column lists Attack, Skills and Any d20.
+
 ## Enter or correct a reading
 
 You can enter a paper reading even without an alignment. The controls are always available in the wrench.

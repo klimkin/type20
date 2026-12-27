@@ -25,7 +25,7 @@ export default spellAdjustment({
   layout: effectPools("T20Ha", {
     title: "Harrowing reading", reroll: true, editor: "counters",
     // Keep the deck order stable for saved readings and In-Play slots.
-    bonusOrder: [suits.Shield, suits.Key, suits.Star, suits.Hammer, suits.Book, suits.Crown],
+    targetOrder: [suits.Shield, suits.Key, suits.Star, suits.Hammer, suits.Book, suits.Crown],
     instructions: "Open the wrench to enter or correct the reading.",
     activation: "Activate for one roll. Uncheck to spend one use.",
   }),

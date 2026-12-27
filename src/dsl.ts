@@ -93,7 +93,7 @@ export type ActivationPolicy = Readonly<{
 
 export type Tracking = Readonly<{
   editor?: "counters" | import("./patterns/pool-form").TrackerEditor;
-  bonusOrder?: readonly Check[];
+  targetOrder?: readonly Check[];
   policy?: ActivationPolicy;
   storage?: import("./patterns/tracker-store").TrackerStorage;
   title?: string; instructions?: string; activation?: string;
