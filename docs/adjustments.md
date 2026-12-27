@@ -551,18 +551,38 @@ adjustment({
 })
 ```
 
-The PF1 `creatureForm` helper expands physical changes, movement, senses and
-natural weapons into a profile. Hero Lab stores a negative `naturalArmor`
+### Custom creature profiles
+
+Use [native PolyForm](poly-form.md) for spells such as Beast Shape that use
+the installed race list and Pathfinder's own eligibility rules. For a fixed
+menu of shapes with stats you specify yourself, import `creatureForm` from
+`type20/custom-forms`. Each shape becomes an ordinary profile.
+
+```ts
+import { adjustment } from "type20/pf1";
+import { creatureForm } from "type20/custom-forms";
+
+adjustment({
+  id: "pShapes", name: "Animal aspects",
+  profiles: [
+    creatureForm({ id: "tClimber", name: "Climber", size: "small", speed: 20, movement: { climb: 20 } }),
+    creatureForm({ id: "tSwimmer", name: "Swimmer", size: "medium", speed: 30, movement: { swim: 30 } }),
+  ],
+})
+```
+
+Hero Lab stores a negative `naturalArmor`
 as a separate penalty. Change the value on the form to replace the penalty.
 Use `add(naturalArmorBonus, 1)` to offset it by 1. A rule that sets,
 multiplies, limits or reads the bonus alone would miss the penalty, so
 Type20 rejects that combination.
 
-`meldArmor()` marks ordinary armor and shields as
-melded for Hero Lab, clears their weight and speed reduction and preserves natural and
-Wild armor. [Beast Shape](beast-shape.md)
-uses the native wrench and Pathfinder's eligibility rules. The [native race probe](native-race.md)
-shows which fields and linked abilities can be read from installed definitions.
+The same module supplies `meldArmor()` to suppress ordinary armor and
+shields, including their weight and speed reduction. Natural and Wild armor
+keep their benefits. `polymorph()` includes that effect, hides the original
+weapons, adjusts equipment size and adds +10 to Disguise. Pair it with
+`polymorph: true` on each shape. Use native PolyForm for heroes starting
+smaller than Small or larger than Medium.
 
 ## Verify a change
 

@@ -287,7 +287,9 @@ test("direct builds validate the ability used for alternate forms and poison", a
 });
 
 test("direct builds refuse skill grants in adjustments and forms without replacing output", async () => {
-  const trial = directBuild("shape", body => `import { adjustment, abilities, creatureForm, skills } from ${JSON.stringify(pf1)};
+  const forms = pathToFileURL(resolve("src/pf1/custom-forms.ts")).href;
+  const trial = directBuild("shape", body => `import { adjustment, abilities, skills } from ${JSON.stringify(pf1)};
+    import { creatureForm } from ${JSON.stringify(forms)};
     export default adjustment({ id: "pShape", name: "Shape", ${body} });`);
   await trial.accept("grants: [abilities.scent]", 'thing="xScent"');
   for (const body of [

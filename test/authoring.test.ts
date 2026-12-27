@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { program } from "type20/core";
 import * as pf from "type20/pf1";
+import { creatureForm } from "type20/custom-forms";
 
 const base = { id: "xTrial", name: "Trial" };
 const effects = [pf.add(pf.checks.will, 1)];
@@ -14,7 +15,7 @@ test("unknown options in variables and spreads cannot silently remove a rule", (
   const options = { ...base, grant: [pf.languages.auran] };
   expect(() => pf.feat(options)).toThrow(/Trial.*grant/);
   expect(() => pf.adjustment({ ...options, effects })).toThrow(/Trial.*grant/);
-  expect(() => pf.creatureForm({ ...form, ...options })).toThrow(/Trial.*grant/);
+  expect(() => creatureForm({ ...form, ...options })).toThrow(/Trial.*grant/);
   const typo = { ...base, requirments: [] };
   for (const build of [pf.feat, pf.classAbility, pf.racialAbility])
     expect(() => build(typo)).toThrow(/requirments/);
@@ -92,7 +93,7 @@ test("bad creature options name the rejected input before Hero Lab sees it", () 
   ] as const;
   for (const [input, name] of cases) {
     // @ts-expect-error Direct builds do not type-check their input.
-    expect(() => pf.creatureForm({ ...form, ...input })).toThrow(name);
+    expect(() => creatureForm({ ...form, ...input })).toThrow(name);
   }
   // @ts-expect-error Misspelled ability in a monster.
   expect(() => pf.monster({ ...monster, modifiers: { DEXX: 2 } })).toThrow("DEXX");
@@ -119,7 +120,7 @@ test("weapon damage and critical ranges cannot produce impossible sheet entries"
     // @ts-expect-error Native damage has a restricted set of tags.
     expect(() => pf.innate.attack({ kind: "bite", damage })).toThrow(/natural attack damage/);
     // @ts-expect-error The polymorph trample special also takes native dice.
-    expect(() => pf.creatureForm({ ...form, polymorph: true, attacks: [{ kind: "trample", damage }] }))
+    expect(() => creatureForm({ ...form, polymorph: true, attacks: [{ kind: "trample", damage }] }))
       .toThrow(/natural attack damage/);
   }
   for (const damage of ["d6", "1d6", "2d4"]) {
@@ -133,11 +134,11 @@ test("weapon damage and critical ranges cannot produce impossible sheet entries"
 });
 
 test("zero reach and speed are valid, but an explicit zero rating cannot silently disappear", () => {
-  expect(() => pf.creatureForm({ ...form, speed: 0, reach: 0 })).not.toThrow();
-  expect(() => pf.creatureForm({ ...form, reach: -1 })).toThrow("reach");
-  expect(() => pf.creatureForm({ ...form, movement: { fly: -1 } })).toThrow("fly speed");
-  expect(() => pf.creatureForm({ ...form, ranges: { darkvision: 0 } })).toThrow("darkvision");
-  expect(() => pf.creatureForm({ ...form, resistance: { cold: 0 } })).toThrow("cold resistance");
+  expect(() => creatureForm({ ...form, speed: 0, reach: 0 })).not.toThrow();
+  expect(() => creatureForm({ ...form, reach: -1 })).toThrow("reach");
+  expect(() => creatureForm({ ...form, movement: { fly: -1 } })).toThrow("fly speed");
+  expect(() => creatureForm({ ...form, ranges: { darkvision: 0 } })).toThrow("darkvision");
+  expect(() => creatureForm({ ...form, resistance: { cold: 0 } })).toThrow("cold resistance");
   expect(() => pf.monster({ ...monster, hitDice: 0 })).toThrow("hit dice");
   expect(() => pf.monster({ ...monster, hp: -1 })).toThrow("hit points");
   expect(() => pf.monster({ ...monster, challenge: -2 })).toThrow("challenge rating");
@@ -270,13 +271,13 @@ test("caster levels use the same integer range on every record that declares one
 test("creature counts and ratings reject invalid values while penalties remain signed", () => {
   const attack = { kind: "bite", damage: "1d6", counts: 2 } as const;
   expect(() => pf.innate.attack(attack)).toThrow("counts");
-  expect(() => pf.creatureForm({ ...form, attacks: [attack] })).toThrow("counts");
+  expect(() => creatureForm({ ...form, attacks: [attack] })).toThrow("counts");
   expect(() => pf.innate.regeneration("acid", -1)).toThrow("regeneration");
   expect(() => pf.innate.summon(pf.abilities.scent, 2, 0, "Wolf")).toThrow("daily uses");
   expect(() => pf.monster({ ...monster, modifiers: { STR: 1.5 } })).toThrow("STR");
   expect(() => pf.animalCompanion({ ...creature, classes: [pf.classes.druid], byLevel: {}, hands: -1 })).toThrow("hands");
-  expect(() => pf.creatureForm({ ...form, strength: -2, naturalArmor: -1 })).not.toThrow();
-  expect(() => pf.creatureForm({ ...form, naturalArmor: NaN })).toThrow("naturalArmor");
+  expect(() => creatureForm({ ...form, strength: -2, naturalArmor: -1 })).not.toThrow();
+  expect(() => creatureForm({ ...form, naturalArmor: NaN })).toThrow("naturalArmor");
   for (const invalid of [0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
     expect(() => pf.channelDice("positive", invalid)).toThrow("channel dice");
     expect(() => pf.senses.darkvision(invalid)).toThrow("rating");

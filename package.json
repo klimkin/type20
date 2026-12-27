@@ -32,6 +32,7 @@
   "exports": {
     "./core": "./src/core.ts",
     "./pf1": "./src/pf1/index.ts",
+    "./custom-forms": "./src/pf1/custom-forms.ts",
     "./bonus-items": "./src/pf1/bonus-items/index.ts",
     "./herolab": "./src/herolab.ts"
   },

@@ -2,6 +2,7 @@ import { asFeature } from "../src/compiler/records";
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import * as pf from "type20/pf1";
+import { creatureForm } from "type20/custom-forms";
 import { parseXml } from "../tools/xml";
 import { references } from "./fixtures/references";
 import { required, type Fields, type Options } from "./simulation/expressions";
@@ -108,8 +109,8 @@ const adjustments = {
   adjustment: (ref: Grant<typeof pf.adjustment>) => pf.adjustment({ ...base, grants: [ref] }),
   profile: (ref: NonNullable<pf.Profile["grants"]>[number]) =>
     pf.adjustment({ ...base, profiles: [{ ...profile, grants: [ref] }] }),
-  creatureForm: (ref: Grant<typeof pf.creatureForm>) =>
-    pf.adjustment({ ...base, profiles: [pf.creatureForm({ ...profile, size: "small", speed: 20, grants: [ref] })] }),
+  creatureForm: (ref: Grant<typeof creatureForm>) =>
+    pf.adjustment({ ...base, profiles: [creatureForm({ ...profile, size: "small", speed: 20, grants: [ref] })] }),
 };
 
 // Check both directions so a widened signature cannot admit another kind.
@@ -146,7 +147,7 @@ for (const name of Object.keys(adjustments) as AdjustmentPath[]) {
 
 test("form weapons initialize after selection and before Hero Lab evaluates weapons", () => {
   const rule = pf.adjustment({ ...base, profiles: [
-    pf.creatureForm({ ...profile, size: "medium", speed: 30, attacks: [{ kind: "bite", damage: "1d6" }] }),
+    creatureForm({ ...profile, size: "medium", speed: 30, attacks: [{ kind: "bite", damage: "1d6" }] }),
     { id: "tBlade", name: "Blade", grants: [pf.weapons.dagger] },
   ] });
   const owner = parseXml(compile(rule)).one("thing", { id: base.id });

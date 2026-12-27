@@ -62,7 +62,7 @@ test("ordinary examples use game terms and public Pathfinder builders", () => {
     expect(source, file).not.toMatch(/type20\/herolab|dataFile|<thing|#apply|field\[|hero\.child|\.user|\.aug|Bun\.|node:/);
     if (!advanced) checkVocabulary(source, file);
     for (const { path: specifier } of ts.scanImports(source)) {
-      if (specifier === "type20/pf1" || specifier === "type20/bonus-items") continue;
+      if (["type20/pf1", "type20/bonus-items", "type20/custom-forms"].includes(specifier)) continue;
       if (advanced && specifier === "type20/core") continue;
       const target = posix.join(posix.dirname(file), specifier);
       expect(specifier.startsWith(".") && target.startsWith("examples/") &&

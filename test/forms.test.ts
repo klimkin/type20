@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { ability, activation, bonusOf, add, adjustment, checks, choose, creatureForm, hero, polymorph, senses } from "type20/pf1";
+import { ability, activation, bonusOf, add, adjustment, checks, choose, hero, senses } from "type20/pf1";
+import { creatureForm, polymorph } from "type20/custom-forms";
 import { parseXml } from "../tools/xml";
 import { script } from "./simulation/script";
 import { adjustments } from "./simulation/adjustments";

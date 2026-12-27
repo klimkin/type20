@@ -1,4 +1,5 @@
-import { adjustment, creatureForm, meldArmor, type CreatureForm } from "type20/pf1";
+import { adjustment } from "type20/pf1";
+import { creatureForm, meldArmor, type CreatureForm } from "type20/custom-forms";
 
 const shapes: CreatureForm[] = [
   { id: "tAgile", name: "Agile", size: "small", speed: 30, dexterity: 2,

@@ -44,6 +44,7 @@ operating system interrupts that step, rerun the build before installing.
 | --- | --- |
 | `type20/core` | Low-level programs, symbolic selectors, modifiers and tracker editors |
 | `type20/pf1` | Pathfinder record builders, checks, selectors and effects |
+| `type20/custom-forms` | [Custom creature profiles](adjustments.md#custom-creature-profiles) and equipment changes |
 | `type20/bonus-items` | Custom magic item preset and square pricing formula |
 | `type20/herolab` | Compile rules, author native data and structure documents, or combine rules with data |
 
