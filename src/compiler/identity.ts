@@ -41,8 +41,11 @@ function checkOptions(value: object, allowed: readonly string[], context: string
 // Bun can compile a rule without type checking it. Tie the runtime keys,
 // required fields and primitive checks to the same public options type.
 // Domain checks (a named tag, a valid range, etc.) stay with the builder.
+type ObjectKind<T> = string extends keyof T ? "dictionary" : number extends keyof T ? "dictionary" : "value" | "dictionary";
 type Kind<T> = [T] extends [boolean] ? "boolean" : [T] extends [string] ? "string" :
-  [T] extends [(...args: never[]) => unknown] ? "function" : [T] extends [readonly unknown[]] ? "array" : [T] extends [object] ? "value" | "dictionary" : "value";
+  [T] extends [(...args: never[]) => unknown] ? "function" :
+  [T] extends [readonly unknown[]] ? "array" :
+  [T] extends [object] ? ObjectKind<T> : "value";
 export type OptionShape<T> = {
   [K in keyof T]-?: undefined extends T[K] ? `${Kind<Exclude<T[K], undefined>>}?` : Kind<T[K]>;
 };

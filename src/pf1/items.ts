@@ -34,7 +34,7 @@ export function customMagicItem<C extends string = "Wondrous">(spec:
 }): CatalogRecord<C | "Wondrous"> {
   const label = ruleLabel(spec.identity.id, spec.identity.name);
   checkShape(spec, { ...effectShape, identity: "value", editor: "value", appearance: "value?", uniqueness: "string?",
-    stacking: "string?", fields: "value?", tables: "value?", tags: "array?", programs: "array?",
+    stacking: "string?", fields: "dictionary?", tables: "dictionary?", tags: "array?", programs: "array?",
     companion: "value?", validateCatalog: "function?" }, label);
   const { appearance = { component: "Wondrous", type: "Wonder", school: "Enchant" },
     tags = [], editor, grants, ...record } = spec;

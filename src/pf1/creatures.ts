@@ -141,12 +141,11 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
 }): CatalogRecord<"AnimalComp"> {
   const header = recordHeader("AnimalComp", spec, {
     alignment: "string", size: "value", type: "value", grants: "array", hands: "value", quadruped: "boolean?",
-    classes: "array", requirements: "array?", byLevel: "value",
+    classes: "array", requirements: "array?", byLevel: "dictionary",
   });
   const type = referenceId(spec.type, "creatureType");
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
-  checkDictionary(spec.byLevel, spec.name + " byLevel");
   for (const [level, changes] of Object.entries(spec.byLevel)) {
     if (!integerInRange(+level, 1)) throw Error("Invalid companion level");
     checkDictionary(changes, spec.name + " level " + level);

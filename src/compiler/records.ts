@@ -1,4 +1,4 @@
-import { checkShape, type OptionShape, ruleLabel } from "./identity";
+import { checkDictionary, checkShape, type OptionShape, ruleLabel } from "./identity";
 import { compileForm, type Form } from "./form";
 import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
@@ -56,8 +56,26 @@ export function link(id: string, tags: readonly Tag[] = [], values: Fields = {})
   return { id: key(id), tags, values };
 }
 
-function fields(values: Fields = {}) {
-  return Object.entries(values).flatMap(([field,value]) => value === undefined ? [] : [{ field: key(field), value }]);
+function fields(owner: string, values: Fields = {}) {
+  checkDictionary(values, owner + " fields");
+  return Object.entries(values).flatMap(([field, value]) => {
+    if (value === undefined) return [];
+    if (typeof value !== "string" && !Number.isFinite(value))
+      throw Error(owner + " — Expected text or a finite number for field " + field);
+    return [{ field: key(field), value }];
+  });
+}
+
+function tables(owner: string, values: NonNullable<CatalogRecord["tables"]> = {}) {
+  checkDictionary(values, owner + " tables");
+  return Object.entries(values).flatMap(([field, entries]) => {
+    checkDictionary(entries, owner + " table " + field);
+    return Object.entries(entries).map(([index, value]) => {
+      if (!Number.isSafeInteger(+index) || +index < 0 || String(+index) !== index || !Number.isFinite(value))
+        throw Error(owner + " — Expected a nonnegative integer index and finite number for " + field + "[" + index + "]");
+      return ["arrayval", { field: key(field), index, value }] as const;
+    });
+  });
 }
 
 function bootstrap(grant: Grant): Bootstrap {
@@ -67,7 +85,7 @@ function bootstrap(grant: Grant): Bootstrap {
   return ["bootstrap", { thing: key(id) },
     ...(condition ? [["containerreq", condition.stage, read(condition.test,new Scope())] as const] : []),
     ...(tags ?? []).map(t => ["autotag", t] as const),
-    ...fields(values).map(v => ["assignval", v] as const)];
+    ...fields(id, values).map(v => ["assignval", v] as const)];
 }
 
 export function checkIdentity(identity: RecordIdentity) {
@@ -90,9 +108,8 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
     ...(r.uniqueness && { uniqueness: r.uniqueness }),
     ...(r.stacking && { stacking: r.stacking }),
     ...(r.transaction !== undefined && { xactspecial: r.transaction }) },
-    ...fields(r.fields).map(f => ["fieldval", f] as const),
-    ...Object.entries(r.tables ?? {}).flatMap(([field, entries]) => Object.entries(entries).map(([index,value]) =>
-      ["arrayval", { field: key(field), index, value }] as const)),
+    ...fields(ruleLabel(id, name), r.fields).map(f => ["fieldval", f] as const),
+    ...tables(ruleLabel(id, name), r.tables),
     ...(sources ?? []).map(s => ["usesource", s] as const),
     ...(r.tags ?? []).map(t => ["tag", t] as const),
     ...(r.grants ?? []).map(bootstrap), ...compilePrograms(programs),

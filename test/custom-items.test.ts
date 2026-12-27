@@ -44,6 +44,26 @@ test("additive item scripts can leave more ranks than a full Hit Dice grant", ()
   expect(() => grantSkillRanks(skill,hitDice,"replace")).toThrow("grantSkillRanks");
 });
 
+test("direct item builds reject malformed dictionaries before merging or emitting data", () => {
+  const identity = { id: "ioTest", name: "Test item" };
+  const editor = purchaseEditor({ id: "Test", title: "Choose", template: "Test", panel: "Test",
+    defaultSlot: "neck", excludedSlots: [] }, selectionList({ target: "skill", count: 1 }), { choices: [1, 2] });
+  const raw = { identity, component: "Wondrous" };
+  const render = (record: CatalogRecord) => compile(catalog({ name: "Items", records: [record] }));
+  for (const invalid of [5, [1], new Map(), "bad"]) {
+    for (const key of ["fields", "tables"]) {
+      expect(() => customMagicItem({ identity, editor, [key]: invalid })).toThrow("Test item (ioTest) " + key);
+      expect(() => render({ ...raw, [key]: invalid })).toThrow("Test item (ioTest) " + key);
+    }
+  }
+  for (const entries of [5, [1], { bad: 2 }, { "-1": 2 }, { 1: NaN }, { 1: "2" }])
+    expect(() => render({ ...raw, tables: { scores: entries as never } })).toThrow(/Test item.*scores/);
+  expect(() => render({ ...raw, fields: { gCost: Infinity } })).toThrow(/Test item.*gCost/);
+  const valid = render({ ...raw, fields: { gCost: 517 }, tables: { scores: { 0: -3 } } });
+  expect(valid).toContain('field="gCost" value="517"');
+  expect(valid).toContain('field="scores" index="0" value="-3"');
+});
+
 test("a skill amulet can use the public purchase primitives without the bonus item preset", () => {
   const identity: Identity<"wondrousItem"> = { id: "ioTutor", name: "Tutor's amulet" };
   const skills = selectionList({

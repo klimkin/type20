@@ -30,7 +30,7 @@ export function chooseDefinition<K extends string>(source: Component<K>, filter?
 export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
 export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {
   checkComponent(source);
-  checkShape(filter, { groups: "value?", exclude: "array?" }, "Definition filter");
+  checkShape(filter, { groups: "dictionary?", exclude: "array?" }, "Definition filter");
   definitionGroups(filter);
   for (const entry of filter.exclude ?? []) checkShape(entry, { group: "string", tag: "string" }, "Definition exclusion");
   const { component, type } = typeof source === "string" ? { component: source, type: source } : source;
