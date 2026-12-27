@@ -44,6 +44,7 @@ export type Options = Menus & {
   bab?: number;
   ranks?: Record<string, number>;
   minions?: Record<string, string[]>;
+  minionPicks?: Record<string, readonly string[]>;
   parent?: Fields;
   carrier?: Fields;
   anchor?: Fields;
@@ -314,6 +315,8 @@ function reference(token: string, use: TagUse): Expression {
   if (type) return f => Number(required(f.creatureTypes, token).includes(type[1]!));
   const feat = /^#hasfeat\[(\w+)\]$/.exec(token);
   if (feat) return f => Number(f.hero.feats.has(feat[1]!));
+  const minionLive = /^hero\.minion\[(\w+)\]\.childlives\[(\w+)\]$/.exec(token);
+  if (minionLive) return f => Number(required(f.minionPicks?.[minionLive[1]!], token).includes(minionLive[2]!));
   const live = /^hero\.childlives\[(\w+)\]$/.exec(token);
   if (live) return f => {
     const id = live[1]!;
@@ -402,3 +405,4 @@ export function expression(source: string, use: TagUse): Expression {
   if (i !== tokens.length) throw Error("Unexpected token in " + source);
   return result;
 }
+
