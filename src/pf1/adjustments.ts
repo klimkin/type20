@@ -4,7 +4,7 @@ import {
   type Action, type Addition, type Against, type Amount, type CheckTarget, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
-import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
+import { proficiencyWeapons, damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
 import { lookup, quantity } from "./validation";
 import { components } from "./components";
 
@@ -42,7 +42,7 @@ export const fighterGroup = (id: keyof typeof fighterGroups): Filter<"weapon"> =
   ({ type: "weapon", group: "wFtrGroup", tag: lookup(fighterGroups, id, "fighter group") });
 // Every weapon that matches all filters, including weapons from other data files.
 export const weaponProficiency = (...filters: [Filter<"weapon">, ...Filter<"weapon">[]]): Action =>
-  ({ kind: "proficiency", weapons: where(components.weapons, ...filters) });
+  ({ kind: "proficiency", weapons: proficiencyWeapons(where(components.weapons, ...filters)) });
 
 // Each type has a separate field, including additive circumstance modifiers.
 const bonusFields = {

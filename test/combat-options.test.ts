@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { add, adjustment, fighterGroup, maneuverBonus, maneuverDefense, weaponProficiency, type Action } from "type20/pf1";
+import { add, adjustment, components, fighterGroup, maneuverBonus, maneuverDefense, weaponProficiency, type Action } from "type20/pf1";
 
 const generate = (...effects: Action[]) => compile(adjustment({ id: "pTest", name: "Test", effects }));
 
@@ -15,6 +15,12 @@ test("each combat maneuver reaches its own native attack and defense fields", ()
     expect(xml).toContain("hero.child[" + id + "].field[manCMB].value += 2");
     expect(xml).toContain("hero.child[" + id + "].field[manCMD].value += 4");
   }
+});
+
+test("a missing filter cannot grant proficiency with every weapon", () => {
+  // @ts-expect-error direct builds can omit the required filter
+  expect(() => weaponProficiency()).toThrow(/at least one weapon filter/);
+  expect(() => generate({ kind: "proficiency", weapons: components.weapons })).toThrow(/at least one weapon filter/);
 });
 
 test("proficiency collects the tags of every matching weapon", () => {

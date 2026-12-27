@@ -1,3 +1,14 @@
+import type { Collection } from "../adjustment";
+import { checkCollection } from "../compiler/queries";
+import { components } from "./components";
+
+export function proficiencyWeapons(source: Collection<"weapon">) {
+  checkCollection(source);
+  if (source.component !== components.weapons.component || source.type !== "weapon" || !source.filters?.length)
+    throw Error("Weapon proficiency requires at least one weapon filter");
+  return source;
+}
+
 const maneuvers = {
   bullRush: "manBullRus", dirtyTrick: "manDirtTri", disarm: "manDisarm", drag: "manDrag", grapple: "manGrapple",
   overrun: "manOverrun", reposition: "manReposit", steal: "manSteal", sunder: "manSunder", trip: "manTrip",

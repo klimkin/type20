@@ -323,7 +323,7 @@ adjustment({ id: "pBlessing", name: "Blessing", effects })
 
 `maneuverBonus("grapple")` and `maneuverDefense("grapple")` are the CMB and CMD of one
 maneuver. `weaponProficiency(fighterGroup("crossbows"))` makes the hero proficient with
-every matching weapon, without listing them.
+every matching weapon. Supply at least one filter to limit the grant.
 
 Resistance applies only to saving throws and deflection only to Armor Class.
 Use `abilityScore("STR")` to read Strength in a calculation or change the score.

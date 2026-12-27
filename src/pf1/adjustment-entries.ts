@@ -1,3 +1,4 @@
+import { proficiencyWeapons } from "./combat-terms";
 import { checkCounter } from "../compiler/counter";
 import { signedField } from "./modifiers";
 import { inputsOf, reads, schedule, TimingError } from "./dependencies";
@@ -343,7 +344,7 @@ export class Context {
         for (const step of action.effects) this.action(step);
         return;
       case "call": return emit(e.call(identifier(action.procedure.id)));
-      case "proficiency": return emit(e.forEachThing(action.weapons,[e.collectTags(x.eachThing,"WepProf")]),e.giveTags(x.hero,"WepProf"));
+      case "proficiency": return emit(e.forEachThing(proficiencyWeapons(action.weapons),[e.collectTags(x.eachThing,"WepProf")]),e.giveTags(x.hero,"WepProf"));
       case "appendDescription": {
         // ItemPower tooltips ignore DescAppend. The carrier displays it
         // under Additional Info, once even for a power passed to other weapons.
