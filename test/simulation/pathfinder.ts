@@ -174,9 +174,12 @@ export function pathfinder(...documents: string[]) {
       }
       Object.assign(fields, entry.fields);
       instances[id] = fields;
-      if (thing.attr("compset") === "Feat") h.feats.add(String(fields.id));
-      if (["Feat", "Ability", "RaceSpec"].includes(thing.attr("compset")))
-        h.abilities[String(fields.id)] = fields;
+      // Classic resolves both IDs to one pick. Schedule its scripts only once.
+      for (const alias of new Set([id, String(fields.id)])) {
+        if (thing.attr("compset") === "Feat") h.feats.add(alias);
+        if (["Feat", "Ability", "RaceSpec"].includes(thing.attr("compset")))
+          h.abilities[alias] = fields;
+      }
       const tags = [...entry.tags ?? []];
       if (thing.attr("compset") === "Gear" || thing.attr("compset") === "Wondrous")
         h.equipment.push({ fields, tags });

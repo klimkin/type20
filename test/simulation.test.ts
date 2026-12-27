@@ -176,6 +176,19 @@ test("a creature can have four distinct movement speeds", () => {
   expect(h.sheet).toEqual({ xClimb: 20, xSwim: 10, xFly: 50, xBurrow: 5 });
 });
 
+test("a replacement feat answers both IDs but contributes its own effects once", () => {
+  const replacement = feat({ id: "fNewPower", name: "New Power", replaces: feats.powerAttack,
+    effects: [add(checks.fortitude, 8)] });
+  const observer = feat({ id: "fObserver", name: "Observer", effects: [
+    when(hasFeat(feats.powerAttack), add(checks.will, 2)),
+    when(hasFeat(replacement), add(checks.reflex, 4)),
+  ] });
+  const run = pathfinder(compile(catalog({ name: "Trial", records: [observer, replacement] })));
+  const check = { id: observer.identity.id };
+  expect(run({}, check).totals).toMatchObject({ svFort: 0, svRef: 0, svWill: 0 });
+  expect(run({}, check, { id: replacement.identity.id }).totals).toMatchObject({ svFort: 8, svRef: 4, svWill: 2 });
+});
+
 test("a parent and its activation see the same hero feats independent of local tags", () => {
   const trial = adjustment({ id: "pCheck", name: "Check",
     effects: [when(hasRecord(feats.rapidShot), add(checks.will, 2))],
