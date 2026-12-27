@@ -71,7 +71,6 @@ The tests compile real DSL rules and execute their emitted scripts with the [Typ
 | [Packed counters](../verify/primitives.test.ts) | Vary slot, neighbors, value and radix. Read back the new digit and preserve the version, flag and every other digit. |
 | [Sampling](../verify/primitives.test.ts) | Replay the same random choices against an array of indexes. Remove drawn indexes only for draws without replacement. Include full decks and draws longer than a deck with replacement. |
 | [Compiler optimizations](../verify/primitives.test.ts) | Compare field updates with the original arithmetic and check full draws against the reverse order of every deck from 1 through 79. |
-| [Collection searches](../test/simulation/trackers.ts) | Compare Wild Watch with a full scan, including the trace, random bounds and resulting reading. Count visits independently. |
 | [Compilation](../verify/primitives.test.ts) | Compile a generated pooled rule or bundle twice. Compare both the data and companion documents byte for byte. |
 | [Keen](../verify/adjustments.test.ts) | Only the selected weapon gains `Helper.Keen`. Applying it twice leaves the same state. Disabled or unselected adjustments do nothing. |
 | [Damage types](../verify/adjustments.test.ts) | Adding slashing preserves existing types. Replacing leaves only slashing. Preserve other tags, fields and weapons in both cases. |
@@ -79,6 +78,12 @@ The tests compile real DSL rules and execute their emitted scripts with the [Typ
 | [Typed luck](../verify/adjustments.test.ts) | Check the exact field, selected weapon ID and amount sent to `#applybonus`, including the absence of calls when disabled or unselected. |
 | [Harrowing](../verify/trackers.test.ts) | Generate nine distinct cards and sequences of activation, spending, toggling, simulated reloads, restoring a checkpoint and confirmed rerolls. Check grants, spending, visibility, active effects and penalties after every action. |
 | [Ward practice](../verify/trackers.test.ts) | Track two independent wards. Activation pays two charges. Finishing, pausing and reloading spend none. |
+
+The [Wild Watch check](../test/simulation/trackers.ts) uses a fixed catalog
+of 101 creatures and three predetermined draws. It checks the three IDs,
+the shrinking random bounds, a limit on visits, and how many uses remain
+after spending and reloading. A catalog of two creatures must leave a
+partially spent reading intact.
 
 The generated Harrowing sequences use a lawful good hero. Both [row](../test/simulation/rows.ts) and [pool](../test/simulation/harrowing.ts) fixtures also run all 648 fixed combinations of alignment, opposition and first card. Fixed checks cover spending the last bonus, restoring a use and [expiry when separate wards each have one charge left](../test/simulation/trackers.ts). The [save and reopen trials](adjustment-storage.md#6-harrowing-in-classic) cover real portfolio persistence. A simulated reload only exercises the scripts' loading path.
 
