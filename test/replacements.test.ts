@@ -9,12 +9,13 @@ import { queries, references } from "./fixtures/references";
 const base = { id: "xTrial", name: "Trial" };
 const creature = { ...base, grants: [], size: "medium", alignment: "N", type: pf.creatureTypes.animal } as const;
 const weapon = { ...base, damage: "1d6", damageType: "piercing", critical: { minimum: 20, multiplier: 2 } } as const;
+const attack = pf.thrownAttack({ ...weapon, id: "wThrow" });
 const property = { ...base, price: { bonus: 1 }, grants: [pf.senses.scent] };
 const form = { id: "Boot", title: "Boot", panel: "Fit", template: "Skills", defaultSlot: "feet", excludedSlots: [] } as const;
 const editor = pf.purchaseEditor(form, pf.selectionList({ target: "skill" }));
 
-function trial<S extends pf.Identity>(build: (spec: S) => pf.CatalogRecord, spec: NoInfer<S>) {
-  return (replaces: S["replaces"]) => pf.catalog({ name: "Trial", records: [build({ ...spec, replaces })] });
+function trial<S extends pf.Identity>(build: (spec: S) => pf.CatalogRecord, spec: NoInfer<S>, ...related: pf.CatalogRecord[]) {
+  return (replaces: S["replaces"]) => pf.catalog({ name: "Trial", records: [build({ ...spec, replaces }), ...related] });
 }
 
 const builders = {
@@ -42,7 +43,7 @@ const builders = {
   conferredChecks: trial(pf.conferredChecks, { ...base, duration: "1 min.", bonus: pf.luck(1), targets: [pf.checks.will] }),
   thrownAttack: trial(pf.thrownAttack, weapon),
   casterLevelManeuvers: trial(pf.casterLevelManeuvers, { ...base, prefix: "Cast",
-    maneuvers: ["trip"], attack: pf.thrownAttack({ ...weapon, id: "wThrow" }) }),
+    maneuvers: ["trip"], attack }, attack),
   customMagicItem: (replaces: NonNullable<Parameters<typeof pf.customMagicItem<"Wondrous">>[0]["identity"]["replaces"]>) =>
     pf.catalog({ name: "Trial", records: [pf.customMagicItem({ identity: { ...base, replaces }, editor })] }),
   bonusItems: (replaces: NonNullable<Parameters<typeof bonusItems<"Wondrous">>[0]["items"][number]["replaces"]>) =>
