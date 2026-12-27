@@ -73,3 +73,19 @@ test("a reused action applies once unconditionally and again when Charisma permi
     expect(result.totals.skStealth).toBe(expected);
   }
 });
+
+test("exclusive profiles permit assignments in either profile order (docs/semantics.md What counts as one record)", () => {
+  const a = { id: "tFirst", name: "First", effects: [set(skill, 2)] };
+  const b = { id: "tLast", name: "Last", effects: [set(skill, 5)] };
+  for (const profiles of [[a, b], [b, a]])
+    expect(report(adjustment({ ...base, profiles }))).toEqual([]);
+});
+
+test("activation instances remain independent changes in either instance order (docs/semantics.md Conditions)", () => {
+  for (const values of [[1, 2], [2, 1]]) {
+    const grant = activations({ id: "aCopies", name: "Copies",
+      instances: values.map(value => ({ value, label: "Copy " + value })),
+      effects: value => [set(skill, value)] });
+    expect(report(adjustment({ ...base, grants: [grant] })).join()).toMatch(/another instance/);
+  }
+});

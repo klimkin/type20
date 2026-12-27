@@ -159,3 +159,20 @@ test("long sequences can be split between independent conditional steps on every
     expect(pathfinder(xml)({}, { id: label.id, fields: { gIsEquip: 1 } }).totals.svWill).toBe(70);
   }
 });
+
+test("fixed floor and cap bounds agree in either declaration order (docs/semantics.md Limits)", () => {
+  for (const [floor, cap, expected] of [[5, 3, undefined], [3, 5, 4]] as const) {
+    const a = floorAt(skill, floor), b = capAt(skill, cap);
+    for (const effects of [[a, b], [b, a]]) {
+      if (expected === undefined) expect(() => apply(...effects)).toThrow(/fixed floor 5 exceeds cap 3/);
+      else expect(apply(...effects).sheet.skStealth).toBe(expected);
+    }
+  }
+});
+
+test("description notes retain each requested order (docs/semantics.md Presentation order)", () => {
+  for (const names of [["First", "Second"], ["Second", "First"]])
+    expect(apply(...names.map(name => appendDescription(name))).text).toBe(names.map(name => "{br}" + name).join(""));
+});
+
+

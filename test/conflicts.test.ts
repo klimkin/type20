@@ -3,7 +3,7 @@ import { compile } from "type20/herolab";
 import {
   all, any, bonusOf, abilityModifier, abilityScore, activation, activations, counter, equal, add, adjustment, below, capAt, checks, choose,
   damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, skills, sequenceOf,
-  set, skillBonus, title, weaponBonus, when, where, type Action,
+  set, skillBonus, title, weaponBonus, when, where, record, components, type Action,
 } from "type20/pf1";
 
 const base = { id:"pConflict", name:"Conflict" };
@@ -106,4 +106,45 @@ test("equivalent counter guards prove exclusivity only when every branch require
   for (const test of [equal(2, amount), all(active, all(equal(amount, 2), active))])
     expect(() => trial(when(test, read))).not.toThrow();
   expect(() => trial(when(any(active, equal(2, amount)), read))).toThrow(/Stealth/);
+});
+
+test("set guards on the same counter exclude both operand orders (docs/semantics.md Conditions)", () => {
+  const n = counter({ min: 1, max: 2 });
+  for (const compare of [(value: number) => equal(n, value), (value: number) => equal(value, n)]) {
+    const a = when(compare(1), set(skill, 4)), b = when(compare(2), set(skill, 7));
+    for (const effects of [[a, b], [b, a]])
+      expect(() => compile(adjustment({ ...base, inputs: [n], effects }))).not.toThrow();
+  }
+});
+
+test("parent and activation counters never establish mutual exclusion (docs/semantics.md Conditions)", () => {
+  const parent = counter({ min: 1, max: 2 }), child = counter({ min: 1, max: 2 });
+  const a = when(equal(parent, 1), set(skill, 4));
+  const b = when(equal(2, child), set(skill, 7));
+  for (const [effects, granted] of [[[a], [b]], [[b], [a]]] as const)
+    expect(() => compile(adjustment({ ...base, inputs: [parent], effects,
+      grants: [activation({ id: "aConflict", name: "Conflict", amount: child, effects: granted })] })))
+      .toThrow(/assignment.*separate groups/);
+});
+
+test("Knowledge group overlap detects its member and leaves Stealth independent (docs/semantics.md)", () => {
+  for (const target of [record(components.skills, "skKnowArca"), skills.stealth]) {
+    const a = capAt(checks.knowledge, 5), b = add(skillBonus(pickOf(target)), 2);
+    for (const effects of [[a, b], [b, a]]) {
+      const build = () => compile(adjustment({ ...base, effects }));
+      if (target === skills.stealth) expect(build).not.toThrow();
+      else expect(build).toThrow(/Knowledge.*limit/);
+    }
+  }
+});
+
+
+test("marking and unmarking one tag require a sequence (docs/semantics.md Independent effects)", () => {
+  const weapon = choose(hero.weapons);
+  const mark = keen(weapon);
+  const unmark: Action = { kind: "unmark", target: weapon, group: "Helper", tag: "Keen", step: "weaponQuality" };
+  for (const effects of [[mark, unmark], [unmark, mark]]) {
+    expect(() => compile(adjustment({ ...base, inputs: [weapon], effects }))).toThrow(/removal conflicts/);
+    expect(() => compile(adjustment({ ...base, inputs: [weapon], effects: [sequenceOf(...effects)] }))).not.toThrow();
+  }
 });

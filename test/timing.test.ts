@@ -5,7 +5,7 @@ import {
   bonusOf, abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
   damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, skills, skillBonus,
-  weaponProficiency, melee, sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
+  choose, enhancement, join, nameOf, numberText, title, totalOf, type Stat, weaponProficiency, melee, sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
 } from "type20/pf1";
 import { pathfinder } from "./simulation/pathfinder";
 import { parseXml } from "../tools/xml";
@@ -214,3 +214,28 @@ test("explicit program stages with effect names use the ordinary effect schedule
     expect(new Set(jobs.map(job => job.attr("phase") + "/" + job.attr("priority"))).size).toBe(1);
   }
 });
+
+test("a final label waits for its latest skill, armor and name input (docs/semantics.md Final reads)", () => {
+  const skill = skillBonus(pickOf(skills.stealth));
+  const label = join(numberText(totalOf(skill)), " ", numberText(naturalArmorBonus), " ", nameOf(pickOf(skills.stealth)));
+  const rule = evaluations(title(label));
+  const job = rule.one("eval");
+  expect(job.attr("phase")).toBe("Render");
+  expect(job.text).toContain("skTotal");
+  expect(job.text).toContain("mNatural");
+  expect(job.text).toContain("field[name].text");
+});
+
+test("weapon enhancement conflicts name an order that builds (docs/semantics.md Explicit order)", () => {
+  const weapon = choose(hero.weapons);
+  const stat: Stat = { kind: "stat", target: weapon, field: "BonEnhance", step: "enhancement" };
+  const change = add(weapon, enhancement(1));
+  const read = add(weaponBonus(weapon), stat);
+  for (const effects of [[change, read], [read, change]]) {
+    const build = (effects: Action[]) => compile(adjustment({ id: "pEnhOrder", name: "Enhancement order", inputs: [weapon], effects }));
+    expect(() => build(effects)).toThrow(/sequenceOf/);
+    expect(() => build([sequenceOf(change, read)])).not.toThrow();
+  }
+});
+
+
