@@ -5,33 +5,20 @@ import { format,labelText,local } from "../compiler/expressions";
 import { state } from "./state";
 import { compileEditor,place,type Editor } from "../compiler/editor";
 import { savedState } from "../compiler/saved-state";
-import type { DataEntry, Entity, Portal } from "../compiler/document";
+import { formSections } from "../compiler/form";
+import type { DataEntry, Entity } from "../compiler/document";
 
 export function ownerEntity(prefix: string): Entity {
   if (!/^[a-zA-Z][a-zA-Z0-9_]{0,4}$/.test(prefix)) throw Error("Invalid form prefix");
   return ["entity", { id: prefix + "Ent", form: prefix + "Form" }];
 }
 
-// A dynamic template receives the owning adjustment as its pick.
-function ownerForm(prefix: string, name: string, width: number, height: number,
-  portals: Portal[], position: string): DataEntry[] {
-  const [, { id: entity, form }] = ownerEntity(prefix);
-  const template = prefix + "Body", layout = prefix + "View";
-  return [
-    ["template", { id: template, name, compset: "InPlay" }, ...portals, ["position", {}, position]],
-    ["layout", { id: layout }, ["templateref", { template, dynamic: "yes" }],
-      ["position", {}, `width = ${width}\nheight = ${height}`]],
-    ["panel", { id: form, name, entity }, ["layoutref", { layout }],
-      ["position", {}, `perform layout[${layout}].render
-width = layout[${layout}].width
-height = layout[${layout}].height`]],
-  ];
-}
-
 export function renderEditor(editor: Editor) {
-  const { prefix,title,width,height } = editor;
-  const { controls,position } = compileEditor(editor);
-  return ownerForm(prefix,title,width,height,controls,position);
+  const { prefix, title, width, height } = editor;
+  const { controls, position } = compileEditor(editor);
+  const [, { id: entity, form }] = ownerEntity(prefix);
+  return formSections({ template: prefix + "Body", name: title, component: "InPlay", layout: prefix + "View",
+    panel: form, panelName: title, entity, width, height, portals: controls, position });
 }
 
 export function counterEditor(rule: Adjustment): DataEntry[] {

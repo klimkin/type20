@@ -98,6 +98,24 @@ function position({ rows,visibility }: Form) {
   return lines.join("\n");
 }
 
+// The dynamic template receives its owner as the active pick. Purchase
+// forms also reserve a title portal above the template.
+export function formSections(spec: {
+  template: string; name: string; component: string; layout: string;
+  panel: string; panelName: string; entity: string; width: number; height: number;
+  portals: Portal[]; position: string; heading?: string;
+}): DataEntry[] {
+  const { template, name, component, layout, panel, panelName, entity, width, height, portals, position, heading } = spec;
+  const title = heading ? `portal[${heading}].width = ${width}\n` : "";
+  return [
+    ["template", { id: template, name, compset: key(component) }, ...portals, ["position", {}, position]],
+    ["layout", { id: layout }, ...(heading ? [["portalref", { portal: heading }] as const] : []),
+      ["templateref", { template, dynamic: "yes" }], ["position", {}, `${title}width = ${width}\nheight = ${height}`]],
+    ["panel", { id: panel, name: panelName, entity }, ["layoutref", { layout }],
+      ["position", {}, `perform layout[${layout}].render\nwidth = layout[${layout}].width\nheight = layout[${layout}].height`]],
+  ];
+}
+
 export function compileForm(form: Form,component: string): { entity: Entity; controls: DataEntry[] } {
   const id = key(form.id),entity = key("g"+id),panel = key("p"+id),layout = key("l"+id);
   const controls = form.rows.flatMap(r => r.controls);
@@ -128,11 +146,8 @@ export function compileForm(form: Form,component: string): { entity: Entity; con
       ...(form.purchase ? [["bootstrap",{ thing: key(form.purchase.bootstrap) }] as const] : [])],
     controls: [
       ["portal",{ id,style: "lblTitle" },["label",{ text: form.title,istitle: "yes" }]],
-      ["template",{ id,name: form.template,compset: key(component) },...portals,["position",{},position(form)]],
-      ["layout",{ id: layout },["portalref",{ portal: id }],["templateref",{ template: id,dynamic: "yes" }],
-        ["position",{},`portal[${id}].width = ${form.width}\nwidth = ${form.width}\nheight = ${form.height}`]],
-      ["panel",{ id: panel,name: form.panel,entity },["layoutref",{ layout }],
-        ["position",{},`perform layout[${layout}].render\nwidth = layout[${layout}].width\nheight = layout[${layout}].height`]],
+      ...formSections({ template: id, name: form.template, component, layout, panel, panelName: form.panel,
+        entity, width: form.width, height: form.height, portals, position: position(form), heading: id }),
     ],
   };
 }
