@@ -31,7 +31,7 @@ already known while building the rule.
 
 A single-file build skips TypeScript checking. Type20 also checks option
 names at runtime, including race filters and tracker policies. Use
-`chooseRace({ types: ["animal"] })` and
+`chooseRace({ types: [creatureTypes.animal] })` and
 `effectPools("Ward", { policy: { cost: 2 } })`. A typo such as `costs`
 stops the build before it replaces the previous output.
 Run `bun run check` for the full type check and lint.
@@ -342,14 +342,14 @@ Give each requested type one outcome. The optional `trace` label logs the
 draw index, race ID and name.
 
 ```ts
-import { checks, drawRaces, luck } from "type20/pf1";
+import { checks, creatureTypes, drawRaces, luck } from "type20/pf1";
 
 const encounter = drawRaces({
-  types: ["animal", "magical beast"], count: 3, replacement: false,
+  types: [creatureTypes.animal, creatureTypes.magicalBeast], count: 3, replacement: false,
 });
 const onAdd = encounter.classify({
   animal: { target: checks.reflex, effect: luck(1).consumable() },
-  "magical beast": { target: checks.will, effect: luck(1).consumable() },
+  magicalBeast: { target: checks.will, effect: luck(1).consumable() },
 });
 ```
 

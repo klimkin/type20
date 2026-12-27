@@ -7,10 +7,10 @@ A new race can appear after Pathfinder reloads if it matches the query and
 Hero Lab makes it available. The menu needs no Type20 catalog entry.
 
 ```ts
-import { chooseRace } from "type20/pf1";
+import { chooseRace, creatureTypes } from "type20/pf1";
 
 const race = chooseRace({
-  types: ["animal", "magical beast"],
+  types: [creatureTypes.animal, creatureTypes.magicalBeast],
   sizes: ["small", "medium", "large"],
 });
 ```

@@ -223,7 +223,7 @@ test("empty notes and zero-round stances fail during authoring", () => {
 test("misspelled menu and draw options cannot silently widen the choices", () => {
   const filter = { sizes: ["small"], type: ["animal"] } as const;
   expect(() => pf.chooseRace(filter)).toThrow(/Unknown option: type/);
-  const draw = { types: ["animal"], count: 1, replacement: false, size: ["small"] } as const;
+  const draw = { types: [pf.creatureTypes.animal], count: 1, replacement: false, size: ["small"] } as const;
   expect(() => pf.drawRaces(draw)).toThrow(/Unknown option: size/);
   const query = { groups: { RaceSize: ["Small11"] }, excludes: [] };
   expect(() => pf.chooseDefinition(pf.components.races, query)).toThrow("excludes");
@@ -232,7 +232,7 @@ test("misspelled menu and draw options cannot silently widen the choices", () =>
   const range = { min: 1, maximum: 2 };
   expect(() => pf.counter(range)).toThrow("maximum");
 
-  const race = pf.chooseRace({ types: ["animal"], sizes: ["small"] });
+  const race = pf.chooseRace({ types: [pf.creatureTypes.animal], sizes: ["small"] });
   const xml = compile(pf.adjustment({ ...base, inputs: [race.input], effects: [pf.title(race.name)] }));
   expect(xml).toContain("HasType." + pf.creatureTypes.animal.id);
   expect(xml).toContain("RaceSize.Small11");
@@ -298,4 +298,17 @@ test("the custom item builder owns its analysis", () => {
     defaultSlot: "feet", excludedSlots: [] }, pf.selectionList({ target: "skill" }));
   // @ts-expect-error Compiler results cannot be passed back as authoring options.
   expect(() => pf.customMagicItem({ identity: base, editor, analysis: {} })).toThrow("analysis");
+});
+
+test("race menus and monster builders share creature type and size names", () => {
+  const type = pf.creatureTypes.outsider;
+  const size = "small";
+  const item = pf.monster({ ...monster, size, type });
+  const menu = pf.chooseRace({ sizes: [size], types: [type] });
+  for (const group of ["HasType", "RaceSize"]) {
+    const value = item.tags!.find(t => t.group === group)!.tag;
+    expect(menu.input.groups![group]).toEqual([value]);
+  }
+  // @ts-expect-error A bare name cannot be mistaken for a typed reference.
+  expect(() => pf.chooseRace({ types: ["animal"] })).toThrow("race type");
 });

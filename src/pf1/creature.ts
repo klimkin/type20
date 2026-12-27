@@ -1,8 +1,12 @@
-export type Size = "diminutive" | "tiny" | "small" | "medium" | "large" | "huge";
+export const sizes = {
+  diminutive: "Dimin13", tiny: "Tiny12", small: "Small11", medium: "Medium0", large: "Large1", huge: "Huge2",
+};
+export type Size = keyof typeof sizes;
 export const maneuvers = { clumsy: "Clumsy", poor: "Poor", average: "Average", good: "Good", perfect: "Perfect" };
 export type Maneuver = keyof typeof maneuvers;
 export type Energy = "acid" | "cold" | "electricity" | "fire" | "sonic";
-export type RaceKind = "animal" | "magical beast";
+type CreatureTypes = typeof import("./references").creatureTypes;
+export type RaceKind = CreatureTypes[keyof CreatureTypes];
 export type NaturalAttack = Readonly<{
   kind: "bite" | "claws" | "gore" | "slam" | "tail slap" | "hooves" | "talons" | "wings" | "tentacles"
     | "sting" | "kick" | "pincers" | "constrict" | "rake" | "trample" | "rend" | "spikes";

@@ -1,9 +1,9 @@
 import {
-  adjustment, appendDescription, chooseRace, definitionCount, forEach, hero, join, numberText, title, when,
+  adjustment, appendDescription, creatureTypes, chooseRace, definitionCount, forEach, hero, join, numberText, title, when,
 } from "type20/pf1";
 
 const race = chooseRace({
-  types: ["animal", "magical beast"],
+  types: [creatureTypes.animal, creatureTypes.magicalBeast],
   sizes: ["small", "medium", "large"],
 });
 

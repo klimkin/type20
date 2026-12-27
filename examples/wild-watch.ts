@@ -1,7 +1,7 @@
-import { checks, drawRaces, effectPools, luck, spellAdjustment } from "type20/pf1";
+import { checks, creatureTypes, drawRaces, effectPools, luck, spellAdjustment } from "type20/pf1";
 
 const encounter = drawRaces({
-  types: ["animal", "magical beast"],
+  types: [creatureTypes.animal, creatureTypes.magicalBeast],
   count: 3, replacement: false, trace: "Wild watch",
 });
 
@@ -13,7 +13,7 @@ export default spellAdjustment({
   }),
   onAdd: encounter.classify({
     animal: { target: checks.reflex, effect: luck(1).consumable() },
-    "magical beast": { target: checks.will, effect: luck(1).consumable() },
+    magicalBeast: { target: checks.will, effect: luck(1).consumable() },
   }),
   endWhen: "manual",
 });

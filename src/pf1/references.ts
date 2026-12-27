@@ -23,9 +23,9 @@ export const classes = {
 };
 
 export const creatureTypes = {
-  animal: named("creatureType", "tpAnimal", "Animal"),
-  magicalBeast: named("creatureType", "tpMagBeast", "Magical Beast"),
-  outsider: named("creatureType", "tpOutsider", "Outsider"),
+  animal: { ...named("creatureType", "tpAnimal", "Animal"), key: "animal" as const },
+  magicalBeast: { ...named("creatureType", "tpMagBeast", "Magical Beast"), key: "magicalBeast" as const },
+  outsider: { ...named("creatureType", "tpOutsider", "Outsider"), key: "outsider" as const },
 };
 
 export const domains = {

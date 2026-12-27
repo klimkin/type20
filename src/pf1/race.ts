@@ -8,7 +8,7 @@ import { drawNative, type Row } from "../dsl";
 import { debug, format, matchAll, present, recordId, tagValue, textField, type Numeric, type Target } from "../program";
 import { definitionCriteria } from "./definition-filter";
 import { components } from "./components";
-import type { RaceKind, NaturalAttack, Size } from "./creature";
+import { sizes, type RaceKind, type NaturalAttack, type Size } from "./creature";
 import { lookup } from "./validation";
 import { attacks, naturalAttacksFor } from "./natural-attacks";
 
@@ -53,10 +53,11 @@ export function raceDefinition(id: string) {
   return readRace(record(components.races, id));
 }
 
-const types = { animal: creatureTypes.animal.id, "magical beast": creatureTypes.magicalBeast.id };
-const sizes: Record<Size, string> = {
-  diminutive: "Dimin13", tiny: "Tiny12", small: "Small11", medium: "Medium0", large: "Large1", huge: "Huge2",
-};
+function typeId(type: RaceKind) {
+  const known = lookup(creatureTypes, type?.key, "race type");
+  if (known.id !== type.id || type.recordType !== "creatureType") throw Error("Expected a creature type");
+  return known.id;
+}
 type RaceFilter = { types?: readonly RaceKind[]; sizes?: readonly Size[] };
 
 const raceFilterKeys = ["types", "sizes"] as const;
@@ -66,7 +67,7 @@ function raceQuery(filter: RaceFilter) {
   }
   return chooseDefinition(components.races, {
     groups: {
-      ...(filter.types && { HasType: filter.types.map(type => lookup(types, type, "race type")) }),
+      ...(filter.types && { HasType: filter.types.map(typeId) }),
       ...(filter.sizes && { RaceSize: filter.sizes.map(size => lookup(sizes, size, "creature size")) }),
     },
     exclude: [{ group: "component", tag: "BaseComp" }, { group: "Helper", tag: "Obsolete" }],
@@ -85,7 +86,7 @@ export function drawRaces<K extends RaceKind>(options: {
   checkOptions(options, [...raceFilterKeys, "count", "replacement", "trace"], "Race draw");
   const query = raceQuery(options);
   const { types: kinds,count,replacement,trace } = options;
-  if (!kinds?.length || new Set(kinds).size !== kinds.length) throw Error("Expected distinct race types");
+  if (!kinds?.length || new Set(kinds.map(typeId)).size !== kinds.length) throw Error("Expected distinct race types");
   const draw = drawNative({
     source: components.races,from: "definitions",count,replacement,
     filter: matchAll(...definitionCriteria(query)),
@@ -93,13 +94,13 @@ export function drawRaces<K extends RaceKind>(options: {
       [debug(format(trace+" ",index," ",recordId(race)," ",textField("name",race)))] }),
   });
   return {
-    classify(rows: Record<K,Row>) {
-      for (const kind of kinds) if (!rows[kind]) throw Error("Missing race outcome: " + kind);
+    classify(rows: Record<K["key"],Row>) {
+      for (const kind of kinds) if (!rows[kind.key as K["key"]]) throw Error("Missing race outcome: " + kind.key);
       // The query guarantees a match. The last type is the fallback.
       return draw.classify(kinds.slice(0,-1).map(kind => ({
-        when: race => present(tagValue(race,"HasType",types[kind])),
-        row: rows[kind],
-      })),rows[kinds.at(-1)!]);
+        when: race => present(tagValue(race,"HasType",kind.id)),
+        row: rows[kind.key as K["key"]],
+      })),rows[kinds.at(-1)!.key as K["key"]]);
     },
   };
 }

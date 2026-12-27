@@ -7,7 +7,7 @@ import {
 import type { Alignment } from "./alignment";
 import { abilityNames, type AbilityScore } from "./checks";
 import { axes } from "./alignment";
-import { maneuvers, type Energy, type Maneuver, type NaturalAttack } from "./creature";
+import { sizes, type Size, maneuvers, type Energy, type Maneuver, type NaturalAttack } from "./creature";
 import { abilities } from "./references";
 import { quantity, signedInteger, nonnegative, referenceId, type Identity, recordHeader, lookup, namedId } from "./validation";
 import { grantLink, type GrantTarget } from "./grants";
@@ -85,10 +85,10 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
   };
 }
 
-type RaceSize = "medium" | { id: string; name?: string };
+type RaceSize = Size | { id: string; name?: string };
 function sizeTag(spec: Creature, label = false) {
-  const size = namedId({ medium: "Medium0" }, spec.size, "creature size", spec);
-  const name = typeof spec.size === "string" ? (label ? "Medium" : undefined) : spec.size.name;
+  const size = namedId(sizes, spec.size, "creature size", spec);
+  const name = typeof spec.size === "string" ? (label ? spec.size[0]!.toUpperCase() + spec.size.slice(1) : undefined) : spec.size.name;
   return tag("RaceSize", size, name);
 }
 type StatBlock = Partial<Record<AbilityScore,number>>;

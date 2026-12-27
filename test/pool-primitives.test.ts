@@ -2,7 +2,7 @@ import { adjustments } from "./simulation/adjustments";
 import wild from "../examples/wild-watch";
 import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
-import { adjustment, checks, components, effectPools, effectTarget, draw, drawRaces, morale, spellAdjustment, where } from "type20/pf1";
+import { adjustment, checks, components, creatureTypes, effectPools, effectTarget, draw, drawRaces, morale, spellAdjustment, where } from "type20/pf1";
 import { compile } from "type20/herolab";
 
 const xml = (...effects: p.Effect[]) => compile(adjustment({
@@ -141,17 +141,17 @@ test("a custom counter alphabet uses the same representation for scripts and con
 
 test("a single race type can draw by size with replacement and no trace", () => {
   const options = { count: 2, replacement: true };
-  const draw = drawRaces({ ...options, types: ["magical beast"], sizes: ["small","large"] });
+  const draw = drawRaces({ ...options, types: [creatureTypes.magicalBeast], sizes: ["small","large"] });
   const row = { target: checks.attack, effect: morale(1).consumable() };
   const script = compile(spellAdjustment({
     id: "pTracks", source: { name: "Tracks" }, endWhen: "manual",
-    onAdd: draw.classify({ "magical beast": row }),
+    onAdd: draw.classify({ magicalBeast: row }),
   }));
   expect(script).toContain('where "HasType.tpMagBeast & (RaceSize.Small11 | RaceSize.Large1) & !component.BaseComp & !Helper.Obsolete"');
   expect(script).toContain("if (eligible < 1) then");
   expect(script).not.toContain("eachthing.idstring");
   expect(() => drawRaces({ ...options, types: [] })).toThrow("distinct race types");
-  expect(() => drawRaces({ ...options, types: ["animal","animal"] })).toThrow("distinct race types");
+  expect(() => drawRaces({ ...options, types: [creatureTypes.animal,creatureTypes.animal] })).toThrow("distinct race types");
   // @ts-expect-error Each requested type must have an outcome.
   expect(() => draw.classify({ animal: row })).toThrow("Missing race outcome");
 });
