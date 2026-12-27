@@ -1,13 +1,28 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityScore, adjustment, all, any, atLeast, baseAttack, catalog, characterLevel, classLevels, feat,
+  above, checks, abilityScore, adjustment, all, any, atLeast, baseAttack, catalog, characterLevel, classLevels, feat,
   hasAbility, hasFeat, hasRace, hasType, prerequisite, abilities, skills, skillRanks, type Predicate,
   feats, classAbilities, creatureTypes, components, record,
 } from "type20/pf1";
 
 const withFeat = (...requirements: NonNullable<Parameters<typeof feat>[0]["requirements"]>) =>
   compile(catalog({ name: "Test", records: [feat({ id: "fTest", name: "Test", requirements })] }));
+
+test("a prerequisite can reference another feat in this catalog", () => {
+  const first = feat({ id: "fFirst", name: "First" });
+  const second = feat({ id: "fSecond", name: "Second",
+    requirements: [prerequisite("Requires First", hasFeat(first))] });
+  expect(compile(catalog({ name: "Training", records: [first, second] }))).toContain("#hasfeat[fFirst]");
+});
+
+test("prerequisites reject bare check targets even inside conditions", () => {
+  // @ts-expect-error Direct builds must also distinguish the bonus from the total.
+  const bad = prerequisite("Will", all(hasFeat("fDodge"), above(checks.will, 3)));
+  expect(() => withFeat(bad)).toThrow(/bonusOf.*totalOf/);
+  expect(() => compile(adjustment({ id: "pTrial", name: "Trial", requirements: [bad],
+    grants: [{ kind: "grant", id: "xScent" }] }))).toThrow(/bonusOf.*totalOf/);
+});
 
 test("requirements call the native Hero Lab checks", () => {
   const cases: [Predicate, string][] = [

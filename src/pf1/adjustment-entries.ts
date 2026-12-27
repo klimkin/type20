@@ -1,4 +1,4 @@
-import { inputsOf, schedule, TimingError } from "./dependencies";
+import { inputsOf, reads, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
 import { resolve, type Slot } from "./resolution";
 import { definitionCriteria } from "./definition-filter";
@@ -565,6 +565,7 @@ export function checkPrerequisite(spec: Prerequisite): Program {
   checkOptions(spec, ["message", "test"], "Prerequisite");
   const { message, test } = spec;
   if (!message.trim()) throw Error("Empty prerequisite message");
+  reads(test);
   return prerequisite(message,new Context([],"").condition(test));
 }
 

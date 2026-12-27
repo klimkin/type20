@@ -24,6 +24,19 @@ const creatures = {
   }),
 };
 
+test("template defenses grant saving throws only", () => {
+  const build = (target: typeof pf.checks.will | typeof pf.checks.saves) => catalog(pf.inheritedTemplate({
+    ...base, page: 1, challenge: { fromHD: 2, increase: 1 }, summoning: "Forest", grants: [],
+    defenses: { saves: [{ target, amount: 2 }], reduction: { ability: "xDR",
+      tiers: [{ fromHD: 1, amount: 1 }, { fromHD: 5, amount: 2 }] } },
+  }));
+  expect(build(pf.checks.saves)).toContain("hero.child[svAll]");
+  for (const target of [pf.checks.attack, pf.checks.anyD20]) {
+    // @ts-expect-error A non-save cannot be used as a template saving throw.
+    expect(() => build(target)).toThrow(/template defenses/);
+  }
+});
+
 for (const [name, builder] of Object.entries(creatures)) {
   test(name + " requires an innate helper even for grantable records", () => {
     const create = builder as (gift: unknown) => pf.CatalogRecord;
@@ -41,7 +54,10 @@ test("caster-level maneuvers need a defined attack, even when the reference is a
     catalog(pf.casterLevelManeuvers({ ...base, prefix: "Cast", maneuvers: ["trip"], attack }));
   const weapon = pf.thrownAttack({ id: "wTrial", name: "Trial", damage: "1d6", damageType: "piercing",
     critical: { minimum: 20, multiplier: 2 } });
-  expect(parseXml(build(weapon)).one("thing").one("bootstrap").attr("thing")).toBe("wTrial");
+  expect(() => build(weapon)).toThrow(/wTrial.*same catalog/);
+  const spell = pf.casterLevelManeuvers({ ...base, prefix: "Cast", maneuvers: ["trip"], attack: weapon });
+  const xml = compile(pf.catalog({ name: "Trial", records: [spell, weapon] }));
+  expect(parseXml(xml).one("thing", { id: base.id }).one("bootstrap").attr("thing")).toBe("wTrial");
   // @ts-expect-error Another catalog entry also has an identity, but cannot supply this attack.
   expect(() => build(pf.feat({ ...base, effects: [pf.add(pf.checks.will, 1)] }))).toThrow(/thrown attack/);
   for (const [key, ref] of Object.entries(references)) {

@@ -1,7 +1,7 @@
 import { checkOptions } from "../compiler/identity";
 import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
-import type { SaveCheck } from "./checks";
+import { checks, type SaveCheck } from "./checks";
 import { grantStages } from "./timing";
 import {
   absent, applyValue, assignTag, anchor, atLeast, callable, cases, child, damageReduction, declare, each,
@@ -90,6 +90,8 @@ export function defenses(spec: Defenses) {
   }
   for (const save of saves) {
     checkOptions(save, ["target", "amount"], "Saving throw");
+    if (![checks.saves, checks.fortitude, checks.reflex, checks.will].includes(save.target))
+      throw Error("Expected Fortitude, Reflex, Will or all saves in template defenses");
     signedInteger(save.amount, "save modifier");
   }
   if (tiers.length < 2 || tiers[0]!.fromHD !== 1 ||

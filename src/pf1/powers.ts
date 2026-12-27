@@ -152,6 +152,11 @@ export function casterLevelManeuvers(spec: Identity<"adjustment"> & {
     ...recordHeader("InPlay", spec, [
       "attack", "maneuvers", "prefix", "calculate", "maxProjectiles",
     ]),
+    validateCatalog(records) {
+      const id = spec.attack.identity.id;
+      if (!records.some(r => r.component === "Weapon" && r.identity.id === id))
+        throw Error(ruleLabel(spec.id, spec.name) + " — Include the thrown attack " + id + " in the same catalog");
+    },
     fields: { pUsePicks: 1, pUsePicks2: 1 },
     tags: [tag("Helper","AdjSpell"), tag("OthAdjCat","Spell"), tag("Adjust2nd","YourWep"), tag("Adjustment","Attribute")],
     ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers.map(maneuverId), spec.prefix, spec.calculate, spec.maxProjectiles),
