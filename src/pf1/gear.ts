@@ -25,7 +25,8 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
   const actual = other && writeTarget(other.contribution);
   if (!other || base?.supplements || base?.uses || other.situation !== own.situation ||
       other.description !== own.description || actual?.group !== expected.group || actual.id !== expected.id)
-    throw Error(spec.name + " needs one matching combined note on " + target + " in the same catalog");
+    throw Error(spec.name + " needs one matching combined note on " +
+      (base ? base.name + " (" + target + ")" : target) + " in the same catalog");
 }
 
 export function gear(spec: Gear): CatalogRecord<"Gear"> {

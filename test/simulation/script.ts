@@ -3,7 +3,50 @@ import { expression, hero, location, modifierTarget, selected, required, type Fi
 
 type Statement = (frame: Frame) => void | "done" | "break" | "valid";
 
+function tagFilter(source: string, use: TagUse) {
+  const tokens = source.match(/!?\w+\.\w+|[()&|]|\S/g) ?? [];
+  let index = 0;
+  type Predicate = (pick: PickState) => boolean;
+  function atom(): Predicate {
+    const token = tokens[index++];
+    if (token === "(") {
+      const inside = any();
+      if (tokens[index++] !== ")") throw Error("Unclosed simulation filter: " + source);
+      return inside;
+    }
+    if (!token || !/^!?\w+\.\w+$/.test(token)) throw Error("Unsupported simulation filter: " + source);
+    const tag = use(token.replace(/^!/, ""));
+    return pick => pick.tags.includes(tag) !== token.startsWith("!");
+  }
+  function all(): Predicate {
+    let result = atom();
+    while (tokens[index] === "&") {
+      index++;
+      const left = result, right = atom();
+      result = pick => left(pick) && right(pick);
+    }
+    return result;
+  }
+  function any(): Predicate {
+    let result = all();
+    while (tokens[index] === "|") {
+      index++;
+      const left = result, right = all();
+      result = pick => left(pick) || right(pick);
+    }
+    return result;
+  }
+  const result = any();
+  if (index !== tokens.length) throw Error("Unsupported simulation filter: " + source);
+  return result;
+}
+
 function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState> {
+  const bootstraps = /^foreach bootstrap in state\.thing\[(\w+)\](?: where "([^"]+)")?$/.exec(line);
+  if (bootstraps) {
+    const matches = bootstraps[2] ? tagFilter(bootstraps[2], use) : () => true;
+    return f => required(f.bootstraps?.[bootstraps[1]!], line).filter(matches);
+  }
   if (line === 'foreach pick in hero from BaseWep where "!component.BaseNatWep & (fieldval:wIs2nd <> 0 | fieldval:wIsDouble <> 0)"')
     return function* (f) {
       for (const weapon of f.hero.weapons) {
@@ -37,6 +80,15 @@ function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState
       const items = gear[1] === "Ability" ? f.hero.classAbilities : gear[1] === "BaseArmor" ? f.hero.armor : f.hero.weapons;
       return items.filter(item => terms.every(({ id, exclude }) => item.tags.includes(id) !== exclude));
     };
+  }
+  const compound = /^foreach pick in hero from BaseWep where "([^"]+)"$/.exec(line);
+  if (compound) {
+    const matches = tagFilter(compound[1]!, use);
+    return f => f.hero.weapons.filter(matches);
+  }
+  if (line === 'foreach thing in BaseRace where "HasType.tpAnimal & !component.BaseComp & !Helper.Obsolete"') {
+    const matches = tagFilter("HasType.tpAnimal & !component.BaseComp & !Helper.Obsolete", use);
+    return f => required(f.catalog, line).filter(matches);
   }
   // The harness supplies the matching installed definitions.
   if (line === 'foreach thing in BaseSpell where "sLevel.3 & sSchool.Divination"' ||

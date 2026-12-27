@@ -51,6 +51,7 @@ export type Options = Menus & {
   master?: PickState;
   definitions?: Record<string, PickState>;
   tagNames?: Record<string, string>;
+  bootstraps?: Record<string, PickState[]>;
   children?: Record<string, Fields>;
   tags?: string[];
   knownTags?: readonly string[];
@@ -209,6 +210,8 @@ export function location(token: string): [Slot, string] {
   if ((match = /^#skill(?:bonus|innate)\[(sk\w+|AllSkills|AllKnow)\]$/.exec(token)))
     return [f => { checkTarget(f, match![1]!); return f.hero.sheet; }, match[1]!];
   if (token === "#dc[xChannel]") return [f => f.hero.sheet, "xChannel"];
+  const difficulty = /^#dc\[(\w+)\]$/.exec(token);
+  if (difficulty) return [f => required(f.hero.abilities[difficulty[1]!], token), "abDC"];
   if ((match = /^portal\[(\w+)\]\.(visible|left|top|width)$/.exec(token)))
     return [f => required(f.ui, token), match[1] + "_" + match[2]];
   if ((match = /^(?:root\.)?gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(?:value|text)$/.exec(token))) {
@@ -288,7 +291,7 @@ function reference(token: string, use: TagUse): Expression {
   if (token === "isroot") return f => Number(f.parent !== undefined && f.parent !== f.self);
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;
-  if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
+  if (token === "eachthing.idstring" || token === "eachpick.idstring") return f => required(f.item?.fields.id, token);
   const chosenTag = /^(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
   if (chosenTag) {
     const tag = use(chosenTag[2]!);
