@@ -1,4 +1,4 @@
-import { checkOptions } from "../compiler/identity";
+import { checkFlags, checkOptions } from "../compiler/identity";
 import { type RecordRef, link, tag, type CatalogRecord } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
@@ -38,6 +38,7 @@ export const innate = {
     ]);
   },
   attack: (a: NaturalAttack & { role?: "primary" | "secondary"; twoHanded?: boolean }) => {
+    checkFlags(a, "twoHanded");
     checkOptions(a, ["kind", "damage", "count", "role", "twoHanded"], "Natural attack");
     return link(lookup(attacks, a.kind, "natural attack"), [
       ...(a.count !== undefined ? [tag("Value",attackCount(a.count))] : []), tag("wMain",naturalDamage(a.damage)),
@@ -72,6 +73,7 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
   requiresType: RecordRef<"creatureType">; classSkills: readonly RecordRef<"skill">[]; grants: readonly Gift[];
   societyLegal?: boolean; perHitDie?: HitDiceScaling;
 }): CatalogRecord {
+  checkFlags(spec, "societyLegal");
   return {
     ...recordHeader("Subtype", spec, [
       "requiresType", "classSkills", "grants", "societyLegal", "perHitDie",
@@ -140,6 +142,7 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
   byLevel: Readonly<Record<number, Progression>>;
 }): CatalogRecord {
   const type = referenceId(spec.type, "creatureType");
+  checkFlags(spec, "quadruped");
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
   for (const [level, changes] of Object.entries(spec.byLevel)) {

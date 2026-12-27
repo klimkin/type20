@@ -1,4 +1,4 @@
-import { checkOptions } from "../compiler/identity";
+import { checkFlags, checkOptions } from "../compiler/identity";
 import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
 import { checks, type SaveCheck } from "./checks";
@@ -22,6 +22,7 @@ export type HitDiceScaling = {
 const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric) => skills.map(skill => increase(innateRanks(referenceId(skill, "skill")),amount));
 
 export function scaleByHitDice(scale: HitDiceScaling) {
+  checkFlags(scale, "armor", "spellcasting");
   checkOptions(scale, ["armor", "spellcasting", "ability", "innateSkills", "spellSource", "resistanceBase"], "Hit dice scaling");
   if (scale.resistanceBase !== undefined) quantity(scale.resistanceBase, "base resistance");
   const rules: Program[] = [];

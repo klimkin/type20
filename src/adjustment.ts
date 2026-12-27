@@ -1,4 +1,4 @@
-import { checkOptions, ruleLabel } from "./compiler/identity";
+import { checkFlags, checkOptions, ruleLabel } from "./compiler/identity";
 import { checkCollection, checkComponent, checkFilter } from "./compiler/queries";
 import type { RecordRef } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
@@ -336,6 +336,7 @@ type Spec = Readonly<{
   exclusive?: string;
 }>;
 export function adjustment(input: Spec) {
+  checkFlags(input, "initiallyEnabled");
   const { name, effects = [], grants = [], ...spec } = input;
   checkOptions(input, [
     "id", "name", "help", "initiallyEnabled", "setup", "programs", "editor", "placement",

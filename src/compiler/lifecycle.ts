@@ -1,9 +1,12 @@
+import { checkOptions } from "./identity";
 import { absent, loading, present, type Field, type Numeric, type Test } from "./expressions";
 import { cases, decrease, increase, stop, stopIf, when, type Effects } from "./effects";
 
 export function initializeOrReset(spec: {
   fresh: Test; restore?: Effects; initialize: Effects; reset?: { skipWhen: Test; validate?: Effects };
 }) {
+  checkOptions(spec, ["fresh", "restore", "initialize", "reset"], "Initialization");
+  if (spec.reset !== undefined) checkOptions(spec.reset, ["skipWhen", "validate"], "Reset");
   const { fresh,restore,initialize,reset } = spec;
   const skipLoad = stopIf(present(loading));
   return [
@@ -21,6 +24,10 @@ export type Lifecycle = {
 };
 
 export function lifecycle(spec: Lifecycle): Effects {
+  checkOptions(spec, ["requested", "active", "idle", "activate", "deactivate", "resume", "reset", "available", "canActivate"], "Lifecycle");
+  if (spec.resume !== undefined) checkOptions(spec.resume, ["pending", "effects"], "Resume");
+  if (spec.reset !== undefined) checkOptions(spec.reset, ["requested", "effects"], "Reset");
+  if (spec.available !== undefined) checkOptions(spec.available, ["exhausted", "effects"], "Availability");
   const { reset,available,resume,active,requested,activate,deactivate } = spec;
   const guards = [spec.idle,...(spec.canActivate ?? [])];
   const enter = guards.reduceRight<Effects>((body,test) => [when(test,body)],activate);

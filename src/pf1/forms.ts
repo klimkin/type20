@@ -10,7 +10,7 @@ import { movement } from "./race";
 import { components, skills } from "./components";
 import { abilities } from "./references";
 import { abilityNames } from "./checks";
-import { checkOptions, ruleLabel } from "../compiler/identity";
+import { checkFlags, checkOptions, ruleLabel } from "../compiler/identity";
 import { lookup, quantity, signedInteger } from "./validation";
 import { abilityModifier } from "./requirements";
 
@@ -46,6 +46,7 @@ function spellTrample(id: string, damage: NaturalAttack["damage"]) {
 }
 
 export function creatureForm(form: CreatureForm): Profile {
+  checkFlags(form, "polymorph");
   checkOptions(form, [
     "id", "name", "help", "size", "speed", "reach", "polymorph", "movement", "maneuver", "ranges", "senses",
     "attacks", "powers", "resistance", "vulnerable", "grants", "strength", "dexterity", "constitution", "naturalArmor",

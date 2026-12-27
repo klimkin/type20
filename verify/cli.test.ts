@@ -218,6 +218,8 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
   await Bun.write(out, "previous build");
   for (const [expression, error] of [
     ['thrownAttack({...base, damage:"1x6", damageType:"piercing", critical:{ minimum:20, multiplier:2 }})', "weapon damage"],
+    ['gear({...base, cost:1, weight:1, clothing:"no"})', "boolean for clothing"],
+    ['gear({...base, cost:1, weight:1, merge:1})', "boolean for merge"],
     ['gear({...base, cost:-5, weight:1})', "nonnegative cost"],
     ['feat({...base, grant:[]})', "Unknown option: grant"],
     ['feat({...base, requirments:[]})', "Unknown option: requirments"],
@@ -227,7 +229,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     ['feat({...base, replaces:feats.dodge})', "Test (pTest) — Missing replacement target"],
     ['gear({...base, cost:1, weight:1, supplements:equipment.missingOutfit, combinedNote:against("cold",add(checks.fortitude,2))})',
       "Test (pTest) — Missing supplement target"],
-    ['gear({...base, cost:1, weight:1, protection: { save: checks.will }})', "Retired protection"],
+    ['gear({...base, cost:1, weight:1, protection: { save: checks.will }})', "Unknown option: protection"],
     ['wondrousItem({...base, slot: "neck", inputs: [choose(hero.skills)]})', "support inputs"],
     ['wondrousItem({...base, slot: "neck", equipped: [{channel:"Positive",extraDice:1}]})', "Unknown channel"],
     ['adjustment({...base, inputs:[w], effects:damageType(w,"piercing","Add")})', "mode add or replace"],

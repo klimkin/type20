@@ -28,6 +28,12 @@ export function checkOptions(value: object, allowed: readonly string[], context:
   }
 }
 
+export function checkFlags<T extends object>(options: T, ...names: (keyof T & string)[]) {
+  for (const key of names)
+    if (options[key] !== undefined && typeof options[key] !== "boolean")
+      throw Error("Expected a boolean for " + key);
+}
+
 export function withRuleContext<T>(label: string, build: () => T): T {
   try {
     return build();

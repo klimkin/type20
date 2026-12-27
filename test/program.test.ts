@@ -13,6 +13,17 @@ const generate = (...programs: p.Program[]) => compile(catalog({
   name: "Demo", records: [feat({ ...fixture, programs })],
 }));
 
+test("lifecycle options reject typos before generating scripts", () => {
+  const check = p.present(p.loading);
+  const cycle = { requested: check, active: check, idle: check, activate: [p.stop], deactivate: [p.stop] };
+  const misspelled = { ...cycle, canActvate: [check] };
+  expect(() => p.lifecycle(misspelled)).toThrow("canActvate");
+  const reset = { requested: check, effects: [p.stop], effect: [] };
+  expect(() => p.lifecycle({ ...cycle, reset })).toThrow("Unknown option: effect");
+  expect(() => p.initializeOrReset({ fresh: check, initialize: [p.stop], reset: { ...reset, skipWhen: check } }))
+    .toThrow(/Reset.*Unknown option/);
+});
+
 test("nested expressions preserve precedence and materialize conditional values in their branch", () => {
   const index = p.state.index;
   const charge = p.select(p.gt(index,1),p.multiply(p.sum(index,2),p.subtract(8,p.subtract(index,1))),0);

@@ -1,4 +1,4 @@
-import { checkOptions } from "../compiler/identity";
+import { checkFlags, checkOptions } from "../compiler/identity";
 import {
   absent, distinct, format, labelText, matchAll, multiply, repeat, set, state, textField, without,
   type Control, type Effect, type Filter, type Form, type Row, type Test, type Visibility,
@@ -45,6 +45,7 @@ export function selectionList(spec: SelectionSpec) {
   const picks = repeat(count,spec.target === "skill" ? state.skill : state.choice);
   // Classic keeps hidden choices in the portfolio. A progressive menu
   // contributes only while every earlier menu has a selection.
+  checkFlags(spec, "sequential");
   const sequential = spec.sequential ?? true;
   const fields = sequential ? picks.map((pick,i) => ({
     ...pick,selected: multiply(...picks.slice(0,i+1).map(p => p.selected)),

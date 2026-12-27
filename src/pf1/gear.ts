@@ -1,6 +1,6 @@
 import { nonnegative, type Identity, recordHeader } from "./validation";
 import type { Against, NativeRecord } from "../adjustment";
-import { ruleLabel } from "../compiler/identity";
+import { checkFlags, ruleLabel } from "../compiler/identity";
 import { recordId, tag, type CatalogRecord } from "../compiler/records";
 import {
   allowEdits, each, find, forEachPick, format, increase, numberField, on, present,
@@ -29,7 +29,7 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
 }
 
 export function gear(spec: Gear): CatalogRecord {
-  if ("protection" in spec) throw Error(spec.name + " — Retired protection option. Use against in effects or combinedNote.");
+  checkFlags(spec, "clothing", "merge");
   nonnegative(spec.cost, "cost", spec);
   nonnegative(spec.weight, "weight", spec);
   const { combinedNote, supplements, uses, replaces } = spec;

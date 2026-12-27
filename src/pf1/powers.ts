@@ -1,4 +1,4 @@
-import { checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
+import { checkFlags, checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
 import { reads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
@@ -20,6 +20,7 @@ export function inheritedTemplate(spec: Identity<"template"> & {
   page: number; summoning: string; challenge: { fromHD: number; increase: number };
   grants: NonNullable<CatalogRecord["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
 }): CatalogRecord {
+  checkFlags(spec, "societyLegal");
   checkOptions(spec.challenge, ["fromHD", "increase"], ruleLabel(spec.id, spec.name) + " challenge");
   quantity(spec.page, "page", spec);
   quantity(spec.challenge.fromHD, "challenge threshold", spec, 1);
