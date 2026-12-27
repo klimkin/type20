@@ -1,10 +1,10 @@
 import type { Collection, Component, DefinitionFilter, Filter } from "./references";
-import { checkShape, checkDictionary } from "./identity";
+import { checkShape, checkDictionary, describeInput } from "./identity";
 
 // A misspelled property becomes undefined in a direct Bun build.
 export function checkTarget(target: unknown, operation: string) {
-  if (target == null) throw Error("Missing target for " + operation + ". Check the target name.");
-  if (typeof target !== "object") throw Error("Invalid target for " + operation + ".");
+  if (target == null) throw Error("Missing target for " + operation + ". Check the target name. Received " + describeInput(target));
+  if (typeof target !== "object") throw Error("Invalid target for " + operation + ", received " + describeInput(target));
 }
 
 export function pickType<K extends string>(pick: { from: { type: K } } | { type: K }): K {
@@ -28,7 +28,7 @@ export function definitionGroups({ groups = {} }: DefinitionFilter) {
   checkDictionary(groups, "Definition filter groups");
   const entries = Object.entries(groups);
   for (const [group, tags] of entries) {
-    if (!Array.isArray(tags)) throw Error("Expected an array of tags for " + group);
+    if (!Array.isArray(tags)) throw Error("Expected an array of tags for " + group + ", received " + describeInput(tags));
   }
   return entries;
 }

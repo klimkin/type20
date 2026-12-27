@@ -1,6 +1,6 @@
-import { integerInRange, checkShape } from "./identity";
+import { integerInRange, checkShape, describeInput } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
-import { Scope, read, key, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
+import { Scope, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
 
 export type Schedule = { phase: string; priority?: number };
@@ -11,7 +11,7 @@ export type Program =
   | { kind: "prerequisite" | "validate"; message: string; tests: readonly Test[]; index?: number; summary?: string; priority?: number };
 
 function checkPriority(priority?: number) {
-  if (priority !== undefined && !Number.isSafeInteger(priority)) throw Error("Expected an integer priority");
+  if (priority !== undefined && !Number.isSafeInteger(priority)) throw Error("Expected an integer priority, received " + describeInput(priority));
 }
 
 export function at(stage: Schedule,body: Effects,options: Options = {}): Program {
@@ -46,6 +46,22 @@ export function distinct(fields: readonly Selection[],name: (pick: Target) => Te
   return rules;
 }
 
+function checkProgram(rule: Program) {
+  if (!rule || typeof rule !== "object") throw Error("Expected a program, received " + describeInput(rule));
+  if (!["run", "require", "prerequisite", "validate"].includes(rule.kind))
+    throw Error("Unknown program kind, received " + describeInput(rule.kind));
+  if (rule.kind === "run") {
+    checkShape(rule, { kind: "string", stage: "value", body: "array", options: "value" }, "Program");
+    at(rule.stage, rule.body, rule.options);
+  } else if (rule.kind === "require") {
+    checkShape(rule, { kind: "string", message: "string", test: "value" }, "Prerequisite program");
+  } else {
+    checkShape(rule, { kind: "string", message: "string", tests: "array", index: "value?", summary: "string?", priority: "value?" },
+      "Validation program");
+    checkPriority(rule.priority);
+  }
+}
+
 function indices(explicit: (number | undefined)[],offset = 0) {
   const used = new Set<number>();
   for (const id of explicit) {
@@ -62,6 +78,7 @@ function indices(explicit: (number | undefined)[],offset = 0) {
 }
 
 export function compilePrograms(programs: readonly Program[],offset = 0,guards: Effects = []): ThingPart[] {
+  for (const rule of programs) checkProgram(rule);
   const evaluation = indices(programs.map(p => p.kind === "run" ? p.options.index : undefined),offset);
   const validation = indices(programs.map(p => p.kind === "validate" ? p.index : undefined));
   return programs.map((rule): ThingPart => {
@@ -75,8 +92,12 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
     const { message } = rule;
     if (typeof message !== "string" || !message.trim())
       throw Error(rule.kind === "validate" ? "Empty validation message" : "Empty prerequisite message");
-    if (rule.kind === "require") return ["exprreq",{ message },read(rule.test,s)];
+    if (rule.kind === "require") {
+      checkTest(rule.test, "Prerequisite condition");
+      return ["exprreq",{ message },read(rule.test,s)];
+    }
     if (!rule.tests.length) throw Error("Empty validation: "+message);
+    for (const condition of rule.tests) checkTest(condition, "Validation condition");
     const code = rule.tests.map(t => s.statement(() => `validif (${read(t,s)})`)).join("\n");
     if (rule.kind === "prerequisite") return ["prereq",{ message },["validate",{},code]];
     const index = validation(rule.index);
@@ -85,7 +106,10 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
   });
 }
 
-export function compileProcedure(p: Procedure): Extract<DataEntry,readonly ["procedure",...unknown[]]> {
+export function compileProcedure(p: Procedure & { shared?: string }): Extract<DataEntry,readonly ["procedure",...unknown[]]> {
+  checkShape(p, { id: "string", context: "string", body: "array", shared: "string?" }, "Procedure");
+  if (p.context !== "pick" && p.context !== "label")
+    throw Error("Unknown procedure context, received " + describeInput(p.context));
   const scope = new Scope(p.context === "label" ? "label" : "procedure");
   return ["procedure",{ id: key(p.id),...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },renderEffects(p.body,scope)];
 }
@@ -94,6 +118,7 @@ export const scheduled = (phase: string,priority: number,body: Effects,index?: n
   at({ phase,priority },body,index === undefined ? { explicitIndex: true } : { index });
 
 export function guarded(programs: readonly Program[],guards: Effects): Program[] {
+  for (const rule of programs) checkProgram(rule);
   return programs.map(p => p.kind === "run" ? { ...p,body: [...guards,...p.body] } : p);
 }
 

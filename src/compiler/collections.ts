@@ -1,4 +1,4 @@
-import { integerInRange } from "./identity";
+import { describeInput, integerInRange } from "./identity";
 import {
   expr, read, local, eq, compareText, format, type Field, type Numeric, type Text, type Local,
 } from "./expressions";
@@ -16,7 +16,7 @@ export const digit = (value: Text,delta = 0) => expr<number>(s => `asc(${read(va
 export const same = (a: Text,b: Text) => eq(compareText(a,b),0);
 
 export function range(index: Local<number>,first: number,last: number,body: Effects) {
-  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first > last) throw Error("Invalid loop bounds");
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first > last) throw Error("Invalid loop bounds: first " + describeInput(first) + ", last " + describeInput(last));
   return effect(s => {
     const name = read(index,s);
     const lines = renderEffects(body,s).replaceAll("\n","\n  ");
@@ -26,10 +26,10 @@ export function range(index: Local<number>,first: number,last: number,body: Effe
 
 export function indexed(source: Text,count: number,width = 1,start = 0) {
   if (!integerInRange(count, 1) || !integerInRange(width, 1) || !integerInRange(start, 0))
-    throw Error("Invalid collection layout");
+    throw Error("Invalid collection layout: count " + describeInput(count) + ", width " + describeInput(width) + ", start " + describeInput(start));
   function at(i: Numeric) {
     if (typeof i === "number") {
-      if (!integerInRange(i, 0, count - 1)) throw Error("Index outside collection");
+      if (!integerInRange(i, 0, count - 1)) throw Error("Index outside collection: index " + describeInput(i) + ", count " + count);
       return mid(source,start+i*width,width);
     }
     return mid(source,expr<number>(s => (start ? start+"+" : "")+read(i,s,41)+(width === 1 ? "" : "*"+width)),width);
@@ -47,7 +47,7 @@ export function indexed(source: Text,count: number,width = 1,start = 0) {
 export function replaceCell(source: Field<string>,count: number,index: Numeric,value: Text | Numeric) {
   if (!integerInRange(count, 1) ||
       (typeof index === "number" && !integerInRange(index, 0, count - 1)))
-    throw Error("Invalid cell");
+    throw Error("Invalid cell: count " + describeInput(count) + ", index " + describeInput(index));
   const tail = typeof index === "number" ? count-1-index : expr<number>(s => (count-1)+"-"+read(index,s,31));
   return set(source,format(left(source,index),value,right(source,tail)));
 }

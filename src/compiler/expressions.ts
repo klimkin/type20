@@ -1,4 +1,4 @@
-import { integerInRange, literal, thingId } from "./identity";
+import { describeInput, integerInRange, literal, thingId } from "./identity";
 
 export function key(id: string) {
   if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
@@ -93,6 +93,8 @@ export function expr<T>(emit: (scope: Scope) => string, precedence = 100): Expr<
   return { [render]: emit, precedence } as Expr<T>;
 }
 export function destination(field: Field<unknown>,scope: Scope) {
+  if (!field || typeof field !== "object" || field.writable !== true || typeof field[render] !== "function")
+    throw Error("Expected a writable field, received " + describeInput(field));
   return field[render](scope,true);
 }
 export function writable<T>(emit: (scope: Scope,writing?: boolean) => string): Field<T> {
@@ -104,8 +106,16 @@ export function read(v: number | string | Expr<unknown>, scope: Scope, min = 0):
     if (!Number.isFinite(v)) throw Error("Invalid numeric constant");
     return String(v);
   }
+  if (!v || typeof v !== "object" || typeof v[render] !== "function")
+    throw Error("Expected a script expression, received " + describeInput(v));
   const code = v[render](scope);
   return v.precedence < min ? "("+code+")" : code;
+}
+
+export function checkTest(value: unknown, context: string): asserts value is Test {
+  if (!value || typeof value !== "object" || !(render in value) || typeof value[render] !== "function" ||
+      !("inverse" in value) || typeof value.inverse !== "function")
+    throw Error(context + " — Expected a condition, received " + describeInput(value));
 }
 
 function operation<T>(op: string, rank: number, args: readonly (Text | Numeric)[]) {
@@ -191,7 +201,11 @@ export const linked = (p: Target,id: string) => target(s => `${prefix(p,s)}linka
 export const attached = (id: string) => target(() => `gizmo.child[${thingId(id)}]`);
 export const child = (id: string) => target(() => `hero.child[${thingId(id)}]`);
 export const find = (id: string) => target(() => `hero.childfound[${thingId(id)}]`);
-export const prefix = (p: Target,s: Scope) => p === self ? "" : read(p,s)+".";
+export function prefix(p: Target,s: Scope) {
+  if (!p || typeof p !== "object" || p.target !== true || typeof p[render] !== "function")
+    throw Error("Expected a pick target, received " + describeInput(p));
+  return p === self ? "" : read(p,s)+".";
+}
 export const declaredText = (id: string,p = self) => writable<string>(s => {
   const path = `${prefix(p,s)}field[${key(id)}]`;
   s.bindField(path,"text");

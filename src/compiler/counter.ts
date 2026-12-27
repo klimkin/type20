@@ -1,4 +1,4 @@
-import { checkShape, integerInRange } from "./identity";
+import { checkShape, describeInput, integerInRange } from "./identity";
 import { digit, mid, position } from "./collections";
 import { sum, type Numeric, type Text } from "./expressions";
 
@@ -10,14 +10,14 @@ export function checkCounter(input: Counter) {
   checkShape(input, { kind: "string", min: "value", max: "value", initial: "value" }, "Counter");
   if (input.kind !== "counter") throw Error("Expected a counter");
   for (const key of ["min", "max", "initial"] as const)
-    if (!Number.isSafeInteger(input[key])) throw Error("Expected an integer counter " + key);
-  if (input.initial < input.min || input.initial > input.max) throw Error("Invalid counter range");
+    if (!Number.isSafeInteger(input[key])) throw Error("Expected an integer counter " + key + ", received " + describeInput(input[key]));
+  if (input.initial < input.min || input.initial > input.max) throw Error("Invalid counter range: min " + input.min + ", max " + input.max + ", initial " + input.initial);
   return input;
 }
 
 export function counterCodec(alphabet: string) {
   if (!/^0[1-9A-Z]+$/.test(alphabet) || new Set(alphabet).size !== alphabet.length)
-    throw Error("Invalid counter alphabet");
+    throw Error("Invalid counter alphabet, received " + describeInput(alphabet));
   const decimal = alphabet === "0123456789";
   const max = alphabet.length-1;
   function encode(value: Numeric) {

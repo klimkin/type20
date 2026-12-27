@@ -1,4 +1,4 @@
-import { integerInRange, checkShape } from "./identity";
+import { integerInRange, checkShape, describeInput } from "./identity";
 import { expr, read, local, eq, format, subtract, each, eachThing, focus, gt, lt, absent, type Filter, type Numeric, type Target } from "./expressions";
 import { concentrate, declare, decrease, exitLoop, forEachThing, forEachPick, sequence, stop, increase, set, when, type Effects, type Query } from "./effects";
 import { character, code, left, length, mid, position, range, right } from "./collections";
@@ -16,8 +16,9 @@ function initialPool(size: number) {
 }
 
 function sampler({ size,count,replacement }: Sampling) {
-  if (!integerInRange(size, 1) || !integerInRange(count, 1) ||
-    (!replacement && count > size)) throw Error("Invalid sample count");
+  if (!integerInRange(size, 1)) throw Error("Invalid sample count: size, received " + describeInput(size));
+  if (!integerInRange(count, 1) || (!replacement && count > size))
+    throw Error("Invalid sample count: count, received " + describeInput(count) + " for size " + size);
   if (!replacement && size+indexBase > 127) {
     const current = local("ordinal");
     return {
@@ -89,7 +90,7 @@ export function sampleNative(options: NativeSample,visit: Visit): Effects {
     insufficient: "array?" }, "Native sample");
   const { count,replacement,source,from,filter,insufficient } = options;
   if (from !== "definitions" && from !== "picks") throw Error("Unknown sampling source: " + from);
-  if (!integerInRange(count, 1)) throw Error("Invalid native sample count");
+  if (!integerInRange(count, 1)) throw Error("Invalid native sample count, received " + describeInput(count));
   const definitions = from === "definitions";
   const scan = (body: Effects) => (definitions ? forEachThing : forEachPick)(source,body,filter);
   const size = local("eligible");

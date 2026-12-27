@@ -1,5 +1,5 @@
 import { checkShape } from "./identity";
-import { absent, loading, present, type Field, type Numeric, type Test } from "./expressions";
+import { absent, checkTest, loading, present, type Field, type Numeric, type Test } from "./expressions";
 import { cases, decrease, increase, stop, stopIf, when, type Effects } from "./effects";
 
 export function initializeOrReset(spec: {
@@ -7,6 +7,8 @@ export function initializeOrReset(spec: {
 }) {
   checkShape(spec, { fresh: "value", restore: "array?", initialize: "array", reset: "value?" }, "Initialization");
   if (spec.reset !== undefined) checkShape(spec.reset, { skipWhen: "value", validate: "array?" }, "Reset");
+  checkTest(spec.fresh, "Initialization fresh");
+  if (spec.reset) checkTest(spec.reset.skipWhen, "Reset skipWhen");
   const { fresh,restore,initialize,reset } = spec;
   const skipLoad = stopIf(present(loading));
   return [
@@ -29,6 +31,11 @@ export function lifecycle(spec: Lifecycle): Effects {
   if (spec.resume !== undefined) checkShape(spec.resume, { pending: "value", effects: "array" }, "Resume");
   if (spec.reset !== undefined) checkShape(spec.reset, { requested: "value", effects: "array" }, "Reset");
   if (spec.available !== undefined) checkShape(spec.available, { exhausted: "value", effects: "array" }, "Availability");
+  for (const key of ["requested", "active", "idle"] as const) checkTest(spec[key], "Lifecycle " + key);
+  for (const guard of spec.canActivate ?? []) checkTest(guard, "Lifecycle canActivate");
+  if (spec.resume) checkTest(spec.resume.pending, "Resume pending");
+  if (spec.reset) checkTest(spec.reset.requested, "Reset requested");
+  if (spec.available) checkTest(spec.available.exhausted, "Availability exhausted");
   const { reset,available,resume,active,requested,activate,deactivate } = spec;
   const guards = [spec.idle,...(spec.canActivate ?? [])];
   const enter = guards.reduceRight<Effects>((body,test) => [when(test,body)],activate);
