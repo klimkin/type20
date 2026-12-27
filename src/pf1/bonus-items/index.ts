@@ -1,4 +1,4 @@
-import { integerInRange, checkOptions, identityKeys, program as p } from "type20/core";
+import { integerInRange, checkShape, identityKeys, identityShape, program as p } from "type20/core";
 import {
   abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, selectionList, sharedProcedure, whileEquipped,
   type CatalogRecord, type ItemAppearance,
@@ -44,21 +44,40 @@ function pick<T extends object, K extends keyof T>(spec: T, ...keys: K[]): Pick<
   return Object.fromEntries(keys.filter(k => Object.hasOwn(spec, k)).map(k => [k, spec[k]])) as Pick<T, K>;
 }
 
+function entries<T>(values: Record<string, T>, label: string) {
+  if (typeof values !== "object" || !values || Array.isArray(values)) throw Error(label + " — Expected a dictionary");
+  return Object.entries(values);
+}
+
 function validate(spec: CustomItem) {
-  const specific = spec.target === "ability" ? ["initial", "choices", "initialPick", "ranks", "naming"] :
-    spec.target === "skill" ? ["min", "max"] : ["min", "max", "label", "controlPrefix", "component", "affinityGroup"];
-  checkOptions(spec, [...identityKeys,
-    "pricing", "caster", "form", "layout", "required", "count", "checkSlot", "affinity", "appearance",
-    "nameEffects", "apply", "bonus", "target", ...specific], spec.name);
-  checkOptions(spec.pricing, ["base", "extra", "offSlot", "formula"], spec.name + " pricing");
-  checkOptions(spec.caster, ["multiplier", "divisor", "extra"], spec.name + " caster level");
-  checkOptions(spec.affinity, ["preferred", "universalSlots", "unrestricted"], spec.name + " affinity");
+  const common = {
+    ...identityShape, target: "string", pricing: "value", caster: "value", form: "value", layout: "value?",
+    required: "string", count: "value?", checkSlot: "string", affinity: "value", appearance: "value?",
+    nameEffects: "value?", apply: "value?", bonus: "string?",
+  } as const;
   if (spec.target === "ability") {
+    checkShape(spec, { ...common, initial: "value", choices: "array", initialPick: "string?", ranks: "value?",
+      naming: "value" }, spec.name);
     if (spec.ranks !== undefined)
-      checkOptions(spec.ranks, ["attribute", "every", "count", "amount"], spec.name + " ranks");
-    checkOptions(spec.naming, ["adjectives", "groups"], spec.name + " naming");
-    for (const names of Object.values(spec.naming.groups)) checkOptions(names, ["pair", "trio"], spec.name + " group");
+      checkShape(spec.ranks, { attribute: "string", every: "value", count: "value", amount: "value" }, spec.name + " ranks");
+    checkShape(spec.naming, { adjectives: "value", groups: "value" }, spec.name + " naming");
+    for (const [key, text] of entries(spec.naming.adjectives, spec.name + " adjectives")) {
+      if (typeof text !== "string") throw Error(spec.name + " — Expected text for " + key);
+    }
+    for (const [key, names] of entries(spec.naming.groups, spec.name + " groups"))
+      checkShape(names, { pair: "string", trio: "string" }, spec.name + " group " + key);
+  } else if (spec.target === "skill") {
+    checkShape(spec, { ...common, min: "value", max: "value" }, spec.name);
+  } else {
+    checkShape(spec, { ...common, min: "value", max: "value", label: "string", controlPrefix: "string?",
+      component: "string", affinityGroup: "string", apply: "value" }, spec.name);
   }
+  checkShape(spec.pricing, { base: "value", extra: "value", offSlot: "value", formula: "value?" }, spec.name + " pricing");
+  checkShape(spec.caster, { multiplier: "value", divisor: "value?", extra: "value" }, spec.name + " caster level");
+  checkShape(spec.affinity, { preferred: "value", universalSlots: "array?", unrestricted: "array?" }, spec.name + " affinity");
+  for (const [key, slots] of entries(spec.affinity.preferred, spec.name + " preferred slots"))
+    if (!Array.isArray(slots)) throw Error(spec.name + " — Expected a list of slots for " + key);
+  if (spec.layout !== undefined && typeof spec.layout !== "function") throw Error(spec.name + " — Expected a layout function");
 }
 
 function prepare(spec: CustomItem,slots: readonly Slot[]) {
@@ -78,7 +97,7 @@ function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: Retur
   const { index: value,name,shortName } = p.state;
   const identity = pick(spec, ...identityKeys);
   return customMagicItem({
-    identity,editor,...(spec.appearance && { appearance: spec.appearance }),
+    identity,editor,...(spec.appearance !== undefined && { appearance: spec.appearance }),
     programs: [
       p.on("display",[
         shared.name.invoke(),...(spec.nameEffects?.(fields) ?? (spec.target === "ability" ? groupedNames(fields,spec.naming) : listNames(fields))),
@@ -105,10 +124,11 @@ export function bonusItems<C extends string = "Wondrous">(spec: {
   name: string; author: string; procedures: ItemProcedures; warning?: (positions: string,plural: boolean) => string;
   slots: readonly Slot[]; items: readonly CustomItem<C>[];
 }) {
-  checkOptions(spec, ["name", "author", "procedures", "warning", "slots", "items"], "Bonus items");
-  checkOptions(spec.procedures, ["warning", "name", "weight"], "Item procedures");
+  checkShape(spec, { name: "string", author: "string", procedures: "value", warning: "value?",
+    slots: "array", items: "array" }, "Bonus items");
+  checkShape(spec.procedures, { warning: "string", name: "string", weight: "string" }, "Item procedures");
   for (const slot of spec.slots) {
-    checkOptions(slot, ["slot", "noun", "weight"], "Item slot");
+    checkShape(slot, { slot: "string", noun: "string", weight: "value?" }, "Item slot");
     if (slot.weight !== undefined && (!Number.isFinite(slot.weight) || slot.weight < 0)) throw Error("Invalid slot weight");
   }
   if (!spec.items.length) throw Error("Empty catalog");
