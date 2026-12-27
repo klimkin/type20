@@ -9,6 +9,8 @@ const native = {
   ArmorCateg: ["Slows", "SlowsEx"],
   AttribCat: ["Physical", "Mental"],
   CalcAttr: scores,
+  CMBOver: scores,
+  RanAttOver: scores,
   DescInfo: ["fClothCold", "gFurs"],
   EquipType: ["Armor", "Shield"],
   HasFeat: ["fImpFamil"],

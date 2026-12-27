@@ -16,13 +16,14 @@ export type Hero = {
   feats: Set<string>;
   armor: PickState[];
   casters: PickState[];
+  maneuvers: PickState[];
   skills: PickState[];
   reductions: Record<string, number>;
   races: PickState[];
   spells: PickState[];
 };
 export function hero(): Hero {
-  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, feats: new Set(), armor: [], casters: [], skills: [], reductions: {}, races: [], spells: [] };
+  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, feats: new Set(), armor: [], casters: [], maneuvers: [], skills: [], reductions: {}, races: [], spells: [] };
 }
 export type Menus = {
   chosen?: PickState;
@@ -64,6 +65,7 @@ export type Options = Menus & {
   trace?: string[];
   bonuses?: { field: string; target: string; amount: number }[];
   notes?: { target: string; text: string; source: string }[];
+  extraDamage?: { target: string; text: string; type: string }[];
   ui?: Fields;
 };
 export type Frame = Options & {
@@ -103,7 +105,7 @@ const heroFields = new Set(["tSize", "tReach", "tHitDice", "tConcCheck"]);
 const movement = new Set(["xClimb", "xSwim", "xFly", "xBurrow"]);
 const nonPicks = new Set([...heroFields, ...movement, "tSpeed", "tACDodge"]);
 function checkTarget(f: Frame, id: string) {
-  if (nonPicks.has(id) || (!builtin.has(id) && !Object.hasOwn(f.hero.sheet, id) && !Object.hasOwn(f.hero.abilities, id)))
+  if (nonPicks.has(id) || (!builtin.has(id) && !Object.hasOwn(f.hero.sheet, id) && !Object.hasOwn(f.hero.abilities, id) && !f.hero.maneuvers.some(p => p.fields.id === id)))
     throw Error("Unknown simulation target: " + id);
   return id;
 }
@@ -167,6 +169,7 @@ function recordField(owner: Slot, id: string, index?: string): [Slot, string] {
 export function modifierTarget(owner: string): (f: Frame) => string {
   const child = /^hero\.child\[(\w+)\]$/.exec(owner);
   if (child) return f => checkTarget(f, child[1]!);
+  if (owner === "focus") return f => String(required(typeof f.focus === "object" ? f.focus.fields.id : undefined, owner));
   if (owner === "eachpick") return f => String(required(f.item?.fields.id, owner));
   const menu = /^(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen$/.exec(owner);
   if (menu) return f => String(required(selected(f, owner, menu[1]!)?.fields.id, owner));
@@ -204,6 +207,7 @@ export function location(token: string): [Slot, string] {
       default: return recordField(f => f.self, id!, index);
     }
   }
+  if (token === "hero.child[Maneuver].field[tManSize].value") return [f => f.hero.sheet, "tManSize"];
   if (token === "@text") return [f => f.self, "output"];
   const value2 = /^#value2\[(\w+)\]$/.exec(token);
   if (value2) return [f => required(f.hero.abilities[value2[1]!], token), "abValue2"];

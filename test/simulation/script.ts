@@ -1,6 +1,17 @@
 import { checkTag, type TagUse } from "./tags";
 import { expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
+function pick(frame: Frame, owner: string): PickState {
+  if (!owner) return { fields: frame.self, tags: frame.tags };
+  if (owner === "focus") return required(typeof frame.focus === "object" ? frame.focus : undefined, owner);
+  if (owner === "eachpick") return required(frame.item, owner);
+  const child = /^hero\.child\[(\w+)\]$/.exec(owner);
+  if (child) return required([...frame.hero.weapons, ...frame.hero.maneuvers].find(p => p.fields.id === child[1]), owner);
+  const menu = /^field\[(pChosen2?)\]\.chosen$/.exec(owner);
+  if (menu) return required(selected(frame, owner, menu[1]!), owner);
+  throw Error("Unsupported pick owner: " + owner);
+}
+
 type Statement = (frame: Frame) => void | "done" | "break" | "valid";
 
 function tagFilter(source: string, use: TagUse) {
@@ -73,11 +84,11 @@ function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState
   if (line === "foreach pick in hero from Spellcast") return f => f.hero.casters;
   if (line === "foreach pick in hero from BaseAttr")
     return () => ["aSTR","aDEX","aCON","aINT","aWIS","aCHA"].map(id => ({ fields: { id }, tags: [] }));
-  const gear = /^foreach pick in hero from (BaseArmor|BaseWep|Ability) where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
+  const gear = /^foreach pick in hero from (BaseArmor|BaseWep|Ability|ManType) where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
   if (gear) {
     const terms = gear[2]!.split(" & ").map(term => ({ id: use(term.replace(/^!/, "")), exclude: term.startsWith("!") }));
     return f => {
-      const items = gear[1] === "Ability" ? f.hero.classAbilities : gear[1] === "BaseArmor" ? f.hero.armor : f.hero.weapons;
+      const items = gear[1] === "ManType" ? f.hero.maneuvers : gear[1] === "Ability" ? f.hero.classAbilities : gear[1] === "BaseArmor" ? f.hero.armor : f.hero.weapons;
       return items.filter(item => terms.every(({ id, exclude }) => item.tags.includes(id) !== exclude));
     };
   }
@@ -153,6 +164,32 @@ function statement(line: string, use: TagUse): Statement {
   if (/^perform delete\[Helper\.(?:AdjSpell|AdjConfer)\]$/.test(line))
     return f => { f.self.shown = 0; };
   if (line === "perform eachpick.setfocus") return f => { f.focus = required(f.item, line); };
+  const pickFocus = /^perform hero\.child\[(\w+)\]\.setfocus$/.exec(line);
+  if (pickFocus) return f => { f.focus = pick(f, "hero.child[" + pickFocus[1] + "]"); };
+  const transfer = /^perform (?:(focus|eachpick|field\[pChosen2?\]\.chosen)\.)?(pulltags|pushtags)\[(\w+)\.\?\]$/.exec(line);
+  if (transfer) {
+    const group = transfer[3]! + ".";
+    use(group + "?");
+    return f => {
+      const target = pick(f, transfer[1] ?? "").tags;
+      const [from, to] = transfer[2] === "pulltags" ? [target, f.tags] : [f.tags, target];
+      for (const tag of from.filter(tag => tag.startsWith(group))) if (!to.includes(tag)) to.push(tag);
+    };
+  }
+  const fixedTag = /^perform (hero\.child\[\w+\]|focus)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
+  if (fixedTag) {
+    const name = use(fixedTag[3]!);
+    if (fixedTag[2] === "assign" && name.endsWith(".?")) throw Error("Cannot assign a wildcard: " + name);
+    return f => {
+      const tags = pick(f, fixedTag[1]!).tags;
+      if (fixedTag[2] === "assign") {
+        if (!tags.includes(name)) tags.push(name);
+      } else {
+        for (let i = tags.length - 1; i >= 0; i--)
+          if (name.endsWith("?") ? tags[i]!.startsWith(name.slice(0, -1)) : tags[i] === name) tags.splice(i, 1);
+      }
+    };
+  }
   const focus = /^perform field\[(usrChosen[1234])\]\.chosen\.setfocus$/.exec(line);
   if (focus) return f => {
     selected(f, line, focus[1]!);
@@ -210,6 +247,12 @@ function statement(line: string, use: TagUse): Statement {
   const typed = /^#(enhancement|competence)bonus\[([^,]+),\s*([^,]+)\]$/.exec(line);
   if (typed) return statement("#applybonus[" + (typed[1] === "enhancement" ? "BonEnhance" : "BonComp") + "," +
     typed[2]!.replace(/^hero\.childfound\[/, "hero.child[") + "," + typed[3] + "]", use);
+  const extra = /^#extradamage\[([^,]+), ?([^,]+), ?([^,]+)\]$/.exec(line);
+  if (extra) {
+    const target = modifierTarget(extra[1]!);
+    const text = macroArgument(extra[2]!, use), type = macroArgument(extra[3]!, use);
+    return f => { f.extraDamage?.push({ target: target(f), text: String(text(f)), type: String(type(f)) }); };
+  }
   // A comma in the value would give Hero Lab an extra macro argument.
   const bonus = /^#apply(bonus|penalty)\[(\w+),\s*([^,]+),\s*([^,]+)\]$/.exec(line);
   if (bonus) {
@@ -217,8 +260,8 @@ function statement(line: string, use: TagUse): Statement {
     const id = modifierTarget(owner!);
     if (field === "ModCirc") throw Error("Circumstance modifiers must stack. Unexpected nonstacking macro: " + line);
     const penalty = operation === "penalty";
-    const supported = penalty ? /^Pen(Luck|Morale)$/ :
-      /^(Bon(Luck|Morale|Enhance|Insight|Alch|Comp|Profane|Sacred|Trait)|svResist|tACDeflect)$/;
+    const supported = penalty ? /^(Pen(Luck|Morale)|cmbPenalty)$/ :
+      /^(Bon(Luck|Morale|Enhance|Insight|Alch|Comp|Profane|Sacred|Trait)|svResist|tACDeflect|cmbBonus)$/;
     if (!field || !supported.test(field)) throw Error("Unsupported modifier: " + line);
     const value = macroArgument(amountText!, use);
     return f => {
