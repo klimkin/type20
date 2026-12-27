@@ -1,6 +1,6 @@
 import { describeInput, integerInRange } from "../compiler/identity";
-import { declare, increase, set, stopIf, when } from "../compiler/effects";
-import { compareText, gt, local, ne } from "./expressions";
+import { declare, increase, procedure, set, stopIf, when } from "../compiler/effects";
+import { compareText, gt, local, lt, ne } from "./expressions";
 import { groups, indexed } from "../compiler/collections";
 import { trackerStore } from "../patterns/tracker-store";
 import type { Plan } from "../patterns/plan";
@@ -64,7 +64,10 @@ export function poolPlan(plan: Plan) {
   });
   const allocated = local("allocated"), occupied = local("occupied");
   const grant = local("checkgrant"), spent = local("checkspent");
-  state.layout.verify.push(
+  // A doneif inside a Hero Lab procedure returns to the caller. Leave
+  // the caller's negative sentinel untouched until every check passes.
+  const validate = procedure(prefix + "Check", { poolTotal: "number" }, ({ poolTotal }) => [
+    ...state.layout.verify,
     declare(allocated),
     ...indexed(state.counts.text, entries.length).total(allocated, entry => state.codec.decode(entry)),
     stopIf(gt(allocated, plan.n)),
@@ -77,10 +80,14 @@ export function poolPlan(plan: Plan) {
       ...indexed(state.status.text, slots).each(status => [when(ne(compareText(status, "R"), 0), [increase(occupied, 1)])]),
       stopIf(gt(occupied, 1)),
     ] : []),
-  );
+    set(poolTotal, allocated),
+  ]);
+  const { poolTotal } = validate.parameters;
+  state.layout.verify = [validate.invoke({ poolTotal: -1 }), stopIf(lt(poolTotal, 0))];
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   return {
-    ...plan, policy,instructions,prefix, choices, state: { ...state, allocated }, size: slots, pools: entries,
+    ...plan, policy,instructions,prefix, choices, state: { ...state, allocated: poolTotal }, size: slots, pools: entries,
+    validator: validate.definition,
     consumables: entries.filter(p => p.consumable), ongoing: entries.filter(p => !p.consumable),
     entity: prefix + "Ent", abilityId: prefix + "Use",
   };

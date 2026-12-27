@@ -1,6 +1,6 @@
 import { trackerTags } from "./placement";
 import { on } from "./timing";
-import { compilePrograms, scheduled } from "../compiler/program";
+import { compileProcedure, compilePrograms, scheduled } from "../compiler/program";
 import type { DataEntry } from "../compiler/document";
 import { poolPlan } from "./pool-plan";
 import { poolScripts } from "./tracker-programs";
@@ -22,6 +22,7 @@ export function poolEntries(plan: Plan): DataEntry[] {
     plan.source.help,
   ].filter(Boolean).join(" ");
   return [
+    compileProcedure(model.validator),
     ["thing", { id: plan.id, name, compset: "InPlay", uniqueness: "useronce", description: help },
       ["fieldval", { field: "pSource", value: name }],
       ["fieldval", { field: "pIsOn", value: 1 }],

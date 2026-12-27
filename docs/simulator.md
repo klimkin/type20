@@ -223,3 +223,35 @@ Attack +2 at that point changed nothing. Two decrement clicks on Attack +1
 left the total at 8/9 and its count at one. Two increment clicks on Attack
 +2 then left the total at 9/9 and its count at one. Thus a valid partial
 allocation stays editable while the spent floor and total cap hold.
+
+### Shared tracker validation
+
+On December 27, 2026, in Classic 8.9h with Pathfinder 14.19, a button
+on an unsaved PC called a pick procedure with two numeric locals. At
+2 the caller saw a total of 2 and a success flag of 1, then advanced to
+4. At 4 the procedure exited early. The caller still ran, saw 4 and a
+flag of 0, and left the value at 4. Every caller must check the result.
+
+All five pooled trackers loaded together with distinct trial IDs and
+panel names. Harrowing repeated the three refusals and the valid edits
+above. Watch Reserve showed 12/12 Initiative. Wild Watch awarded two
+Reflex uses and one Will use. Activating both Ward Practice saves left
+each at 2/4 with a +2 bonus.
+
+Watch Shift's custom editor went from 12/12 to 11/12 and back. A
+separate probe on a fresh PC replaced the valid `P2CR0` with `P2?R0`.
+The editor showed `Check saved data before editing.` and a count of
+−1. Its two buttons stayed visible. Clicking each left `P2?R0` intact.
+The standard editor hides its buttons on damaged data.
+
+Each pooled tracker now has one validation procedure. Harrowing calls
+it from four evaluations and 37 buttons. The other 20 generated files,
+including all companion files, were byte-identical to `32aeeac`.
+
+| Generated `.user` | Before (bytes) | After (bytes) |
+| --- | ---: | ---: |
+| Harrowing | 193,928 | 97,870 |
+| Watch Reserve | 19,235 | 15,163 |
+| Watch Shift | 17,146 | 13,074 |
+| Ward Practice | 22,244 | 17,342 |
+| Wild Watch | 27,878 | 19,650 |

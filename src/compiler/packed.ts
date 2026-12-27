@@ -76,14 +76,17 @@ next`;
     const source = read(backing,s);
     return `if (length(${source}) = 0) then\n  ${source} = "${empty}"\nendif`;
   });
-  const verify = [header,...Object.values(fields).map(f => f.verify)];
+  // Use the same guard as the owner's evaluations, including any checks
+  // the owner adds after allocating the individual fields.
+  const layout = { fields,backing,empty,version,init,header,buttons,reset: set(backing,empty),
+    verify: [header,...Object.values(fields).map(f => f.verify)] };
   type Counter = { [K in keyof S]: S[K]["numeric"] extends true ? K : never }[keyof S];
   function buttons(name: Counter,index: number,max: number,id: string,limits: { minimum?: Numeric; canIncrease?: Test } = {}) {
     checkShape(limits, { minimum: "value?", canIncrease: "value?" }, "Counter limits");
     const field = fields[name];
     if (!integerInRange(index, 0, field.count - 1)) throw Error("Invalid saved counter");
     return stepper({ codec: counterCodec(schema[name]!.alphabet),field: backing,offset: field.start+index,length: empty.length,max,
-      prepare: [init,...verify],id,...limits });
+      prepare: [init,...layout.verify],id,...limits });
   }
-  return { fields,backing,empty,version,init,header,verify,buttons,reset: set(backing,empty) };
+  return layout;
 }

@@ -6,10 +6,35 @@ import { pools } from "../test/simulation/pools";
 import { parseXml } from "../tools/xml";
 import { penalties, rows, zero } from "../test/simulation/reading";
 import harrowing from "../rules/harrowing";
+import shift from "../examples/advanced/watch-editor";
 import wards from "../examples/wards";
 import wild from "../examples/wild-watch";
 import training from "../examples/training";
 import { cards } from "../test/simulation/reading";
+
+// Source: Watch Shift in Classic, docs/simulator.md#shared-tracker-validation.
+test("Watch Shift edits a dozen charges but leaves a damaged save untouched", () => {
+  const { fresh, run, press } = pools(shift, { version: "P2", radix: 36 });
+  const hero = fresh();
+  run(hero);
+  expect(hero.root.Notes).toBe("P2CR0");
+  press(hero, "dec0");
+  run(hero);
+  expect(hero.labels.summary).toContain("11 / 12 assigned");
+  press(hero, "inc0");
+  run(hero);
+  expect(hero.root.Notes).toBe("P2CR0");
+
+  hero.root.Notes = "P2?R0";
+  hero.root.pAdjust = 1;
+  run(hero);
+  for (const button of ["inc0", "dec0"]) {
+    expect(hero.labels.hint).toBe("Check saved data before editing.");
+    press(hero, button);
+    expect(hero.root.Notes).toBe("P2?R0");
+    run(hero);
+  }
+});
 
 test("a saved reading preserves its active attack, spent use and persistent penalties", () => {
   const { fresh, run } = pools(harrowing);

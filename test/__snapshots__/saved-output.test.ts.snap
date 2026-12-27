@@ -180,6 +180,43 @@ exports[`examples/advanced/owner-form.ts builds the same files as before: output
 exports[`examples/advanced/reserve.ts builds the same files as before: output/Type20-Watch-reserve-DSL.user 1`] = `
 "<?xml version="1.0" encoding="UTF-8"?>
 <document signature="Hero Lab Data">
+  <procedure id="T20WaCheck" context="pick"><![CDATA[var poolTotal as number
+doneif (length(field[Notes].text) <> 5)
+doneif (compare(left(field[Notes].text,2),"W1") <> 0)
+var digitidx as number
+for digitidx = 2 to 2
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
+next
+var digitidx2 as number
+for digitidx2 = 3 to 3
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 4 to 4
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
+poolTotal = allocated]]></procedure>
   <thing id="pT20Res" name="Watch reserve" compset="InPlay" uniqueness="useronce" description="Spend a charge to improve initiative for one roll. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Remove manually.">
     <fieldval field="pSource" value="Watch reserve"/>
     <fieldval field="pIsOn" value="1"/>
@@ -227,41 +264,10 @@ var slot as number
 var busy as number
 var amount as number
 field[abText].text = ""
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"W1") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WaCheck
+doneif (poolTotal < 0)
 flags = mid(field[Notes].text,3,1)
 uses = right(field[Notes].text,1)
 amount = (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1)))
@@ -306,41 +312,10 @@ if (field[pMode].value <> 0) then
   field[pMode].value = 0
 endif
 doneif (field[pIsOn].value = 0)
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"W1") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WaCheck
+doneif (poolTotal < 0)
 doneif (length(field[abText].text) <> 1)
 flags = mid(field[Notes].text,3,1)
 if (compare(mid(flags,0,1),"A") = 0) then
@@ -371,41 +346,10 @@ field[abText2].text = "Check saved data before editing."
 var pickmode as number
 pickmode = field[abValue].value
 field[abValue].value = -1
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"W1") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WaCheck
+doneif (poolTotal < 0)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,1)
 spent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(uses,0,1))
@@ -569,41 +513,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "W10R0"
 endif
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"W1") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WaCheck
+doneif (poolTotal < 0)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
 doneif (amount < 0)
 doneif (amount > 12)
@@ -621,46 +534,15 @@ field[Notes].text = left(field[Notes].text,2) & mid("0123456789ABCDEFGHIJKLMNOPQ
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "W10R0"
 endif
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"W1") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WaCheck
+doneif (poolTotal < 0)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
 doneif (amount < 0)
 doneif (amount > 12)
 doneif (amount = 12)
-doneif (allocated >= 12)
+doneif (poolTotal >= 12)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",amount,1) & right(field[Notes].text,2)]]></trigger>
       </action>
@@ -806,6 +688,43 @@ exports[`examples/advanced/reserve.ts builds the same files as before: output/Ty
 exports[`examples/advanced/watch-editor.ts builds the same files as before: output/Type20-Watch-shift-DSL.user 1`] = `
 "<?xml version="1.0" encoding="UTF-8"?>
 <document signature="Hero Lab Data">
+  <procedure id="T20ShCheck" context="pick"><![CDATA[var poolTotal as number
+doneif (length(field[Notes].text) <> 5)
+doneif (compare(left(field[Notes].text,2),"P2") <> 0)
+var digitidx as number
+for digitidx = 2 to 2
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
+next
+var digitidx2 as number
+for digitidx2 = 3 to 3
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 4 to 4
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
+poolTotal = allocated]]></procedure>
   <thing id="pT20Shift" name="Watch shift" compset="InPlay" uniqueness="useronce" description="Enter a dozen charges for the watch. Check Initiative for one roll and uncheck to spend. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Remove manually.">
     <fieldval field="pSource" value="Watch shift"/>
     <fieldval field="pIsOn" value="1"/>
@@ -853,41 +772,10 @@ var slot as number
 var busy as number
 var amount as number
 field[abText].text = ""
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"P2") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20ShCheck
+doneif (poolTotal < 0)
 flags = mid(field[Notes].text,3,1)
 uses = right(field[Notes].text,1)
 amount = (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1)))
@@ -932,41 +820,10 @@ if (field[pMode].value <> 0) then
   field[pMode].value = 0
 endif
 doneif (field[pIsOn].value = 0)
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"P2") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20ShCheck
+doneif (poolTotal < 0)
 doneif (length(field[abText].text) <> 1)
 flags = mid(field[Notes].text,3,1)
 if (compare(mid(flags,0,1),"A") = 0) then
@@ -997,41 +854,10 @@ field[abText2].text = "Check saved data before editing."
 var pickmode as number
 pickmode = field[abValue].value
 field[abValue].value = -1
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"P2") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20ShCheck
+doneif (poolTotal < 0)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,1)
 spent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(uses,0,1))
@@ -1184,41 +1010,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P20R0"
 endif
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"P2") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20ShCheck
+doneif (poolTotal < 0)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
 doneif (amount < 0)
 doneif (amount > 12)
@@ -1236,46 +1031,15 @@ field[Notes].text = left(field[Notes].text,2) & mid("0123456789ABCDEFGHIJKLMNOPQ
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P20R0"
 endif
-doneif (length(field[Notes].text) <> 5)
-doneif (compare(left(field[Notes].text,2),"P2") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
-next
-doneif (allocated > 12)
-var checkgrant as number
-var checkspent as number
-checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
-checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20ShCheck
+doneif (poolTotal < 0)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
 doneif (amount < 0)
 doneif (amount > 12)
 doneif (amount = 12)
-doneif (allocated >= 12)
+doneif (poolTotal >= 12)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",amount,1) & right(field[Notes].text,2)]]></trigger>
       </action>
@@ -2494,6 +2258,37 @@ field[livename].text = "Trample (" & "1d6" & signed(num2) & ", spell DC)"]]></ev
 exports[`examples/wards.ts builds the same files as before: output/Type20-Ward-practice-DSL.user 1`] = `
 "<?xml version="1.0" encoding="UTF-8"?>
 <document signature="Hero Lab Data">
+  <procedure id="T20WdCheck" context="pick"><![CDATA[var poolTotal as number
+doneif (length(field[Notes].text) <> 8)
+doneif (compare(left(field[Notes].text,2),"P1") <> 0)
+var digitidx as number
+for digitidx = 2 to 3
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
+next
+var digitidx2 as number
+for digitidx2 = 4 to 5
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 6 to 7
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 8)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+poolTotal = allocated]]></procedure>
   <thing id="pT20Wards" name="Ward practice" compset="InPlay" uniqueness="useronce" description="Each ward costs two charges when checked. Both wards can be active together. Check to spend 2 uses. Uncheck the adjustment to pause. Remove manually.">
     <fieldval field="pSource" value="Ward practice"/>
     <fieldval field="pIsOn" value="1"/>
@@ -2546,35 +2341,10 @@ var slot as number
 var busy as number
 var amount as number
 field[abText].text = ""
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 8)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
+var poolTotal as number
+poolTotal = -1
+call T20WdCheck
+doneif (poolTotal < 0)
 flags = mid(field[Notes].text,4,2)
 uses = right(field[Notes].text,2)
 amount = (asc(mid(field[Notes].text,2,1)) - 48)
@@ -2617,35 +2387,10 @@ if (field[pMode].value <> 0) then
   field[pMode].value = 0
 endif
 doneif (field[pIsOn].value = 0)
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 8)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
+var poolTotal as number
+poolTotal = -1
+call T20WdCheck
+doneif (poolTotal < 0)
 doneif (length(field[abText].text) <> 2)
 flags = mid(field[Notes].text,4,2)
 if (compare(mid(flags,0,1),"A") = 0) then
@@ -2679,35 +2424,10 @@ field[abText2].text = "Check saved data before editing."
 var pickmode as number
 pickmode = field[abValue].value
 field[abValue].value = -1
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 8)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
+var poolTotal as number
+poolTotal = -1
+call T20WdCheck
+doneif (poolTotal < 0)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,2)
 spent = asc(mid(uses,0,1)) - 48
@@ -2878,35 +2598,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P100RR00"
 endif
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 8)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
+var poolTotal as number
+poolTotal = -1
+call T20WdCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 8)
@@ -2924,40 +2619,15 @@ field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P100RR00"
 endif
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 8)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
+var poolTotal as number
+poolTotal = -1
+call T20WdCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 8)
 doneif (amount = 8)
-doneif (allocated >= 8)
+doneif (poolTotal >= 8)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,5)]]></trigger>
       </action>
@@ -2997,35 +2667,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P100RR00"
 endif
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 8)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
+var poolTotal as number
+poolTotal = -1
+call T20WdCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 8)
@@ -3043,40 +2688,15 @@ field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P100RR00"
 endif
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 8)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
+var poolTotal as number
+poolTotal = -1
+call T20WdCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 8)
 doneif (amount = 8)
-doneif (allocated >= 8)
+doneif (poolTotal >= 8)
 amount += 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,4)]]></trigger>
       </action>
@@ -3248,6 +2868,46 @@ exports[`examples/wards.ts builds the same files as before: output/Type20-Ward-p
 exports[`examples/wild-watch.ts builds the same files as before: output/Type20-Wild-watch-DSL.user 1`] = `
 "<?xml version="1.0" encoding="UTF-8"?>
 <document signature="Hero Lab Data">
+  <procedure id="T20WiCheck" context="pick"><![CDATA[var poolTotal as number
+doneif (length(field[Notes].text) <> 8)
+doneif (compare(left(field[Notes].text,2),"P1") <> 0)
+var digitidx as number
+for digitidx = 2 to 3
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
+next
+var digitidx2 as number
+for digitidx2 = 4 to 5
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 6 to 7
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
+poolTotal = allocated]]></procedure>
   <thing id="pT20Wild" name="Wild watch" compset="InPlay" uniqueness="useronce" description="Draw three different creatures. Animals grant Reflex and magical beasts grant Will. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Remove manually.">
     <fieldval field="pSource" value="Wild watch"/>
     <fieldval field="pIsOn" value="1"/>
@@ -3277,44 +2937,10 @@ if (length(field[Notes].text) = 0) then
   doneif (state.isload <> 0)
 else
   doneif (field[pMode].value <> 1)
-  doneif (length(field[Notes].text) <> 8)
-  doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-  var digitidx as number
-  for digitidx = 2 to 3
-    doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-  next
-  var digitidx2 as number
-  for digitidx2 = 4 to 5
-    doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-  next
-  var digitidx3 as number
-  for digitidx3 = 6 to 7
-    doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-  next
-  var allocated as number
-  allocated = 0
-  var idx as number
-  for idx = 0 to 1
-    allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-  next
-  doneif (allocated > 3)
-  var checkgrant as number
-  var checkspent as number
-  checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-  checkspent = asc(mid(field[Notes].text,6,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-  checkspent = asc(mid(field[Notes].text,7,1)) - 48
-  doneif (checkspent > checkgrant)
-  var occupied as number
-  occupied = 0
-  var idx2 as number
-  for idx2 = 0 to 1
-    if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-      occupied += 1
-    endif
-  next
-  doneif (occupied > 1)
+  var poolTotal as number
+  poolTotal = -1
+  call T20WiCheck
+  doneif (poolTotal < 0)
 endif
 doneif (state.isload <> 0)
 trustme
@@ -3388,44 +3014,10 @@ var slot as number
 var busy as number
 var amount as number
 field[abText].text = ""
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 3)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WiCheck
+doneif (poolTotal < 0)
 flags = mid(field[Notes].text,4,2)
 uses = right(field[Notes].text,2)
 amount = (asc(mid(field[Notes].text,2,1)) - 48)
@@ -3472,44 +3064,10 @@ if (field[pMode].value <> 0) then
   field[pMode].value = 0
 endif
 doneif (field[pIsOn].value = 0)
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 3)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WiCheck
+doneif (poolTotal < 0)
 doneif (length(field[abText].text) <> 2)
 flags = mid(field[Notes].text,4,2)
 if (compare(mid(flags,0,1),"A") = 0) then
@@ -3540,44 +3098,10 @@ field[abText2].text = "Check saved data before editing."
 var pickmode as number
 pickmode = field[abValue].value
 field[abValue].value = -1
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 3)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WiCheck
+doneif (poolTotal < 0)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,2)
 spent = asc(mid(uses,0,1)) - 48
@@ -3713,44 +3237,10 @@ endif
     </portal>
     <portal id="reroll" style="actSmall">
       <action action="trigger" buttontext="Reroll" confirm="Replace all 3 results and reset spent uses? This cannot be undone.">
-        <trigger><![CDATA[doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 3)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+        <trigger><![CDATA[var poolTotal as number
+poolTotal = -1
+call T20WiCheck
+doneif (poolTotal < 0)
 field[pMode].value = 1]]></trigger>
       </action>
     </portal>
@@ -3792,44 +3282,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P100RR00"
 endif
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 3)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WiCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 3)
@@ -3847,49 +3303,15 @@ field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P100RR00"
 endif
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 3)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WiCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 3)
 doneif (amount = 3)
-doneif (allocated >= 3)
+doneif (poolTotal >= 3)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,5)]]></trigger>
       </action>
@@ -3929,44 +3351,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P100RR00"
 endif
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 3)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WiCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 3)
@@ -3984,49 +3372,15 @@ field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P100RR00"
 endif
-doneif (length(field[Notes].text) <> 8)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
-next
-doneif (allocated > 3)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,6,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,7,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20WiCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 3)
 doneif (amount = 3)
-doneif (allocated >= 3)
+doneif (poolTotal >= 3)
 amount += 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,4)]]></trigger>
       </action>
@@ -4325,6 +3679,76 @@ loop]]></eval>
 exports[`rules/harrowing.ts builds the same files as before: output/Type20-Harrowing-DSL.user 1`] = `
 "<?xml version="1.0" encoding="UTF-8"?>
 <document signature="Hero Lab Data">
+  <procedure id="T20HaCheck" context="pick"><![CDATA[var poolTotal as number
+doneif (length(field[Notes].text) <> 44)
+doneif (compare(left(field[Notes].text,2),"P1") <> 0)
+var digitidx as number
+for digitidx = 2 to 19
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
+next
+var digitidx2 as number
+for digitidx2 = 20 to 31
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 32 to 43
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
+poolTotal = allocated]]></procedure>
   <thing id="pT20Harrow" name="Harrowing" compset="InPlay" uniqueness="useronce" description="Open the wrench to review the reading or edit effects. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Effects end with the last use. Set alignment on Background for a nine-card draw, or enter all nine results in the wrench. For true neutral, choose an opposite before drawing. Reroll replaces the reading. Only one bonus applies per roll. Gray entries have no uses left or the spell is paused. Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on. Crown affects attacks, the three saves, skills and initiative on the sheet. Apply other d20 checks manually. Remove after fulfillment or one day per caster level.">
     <fieldval field="pSource" value="Harrowing"/>
     <fieldval field="pIsOn" value="1"/>
@@ -4404,74 +3828,10 @@ if (length(field[Notes].text) = 0) then
   doneif (state.isload <> 0)
 else
   doneif (field[pMode].value <> 1)
-  doneif (length(field[Notes].text) <> 44)
-  doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-  var digitidx as number
-  for digitidx = 2 to 19
-    doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-  next
-  var digitidx2 as number
-  for digitidx2 = 20 to 31
-    doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-  next
-  var digitidx3 as number
-  for digitidx3 = 32 to 43
-    doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-  next
-  var allocated as number
-  allocated = 0
-  var idx as number
-  for idx = 0 to 17
-    allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-  next
-  doneif (allocated > 9)
-  var checkgrant as number
-  var checkspent as number
-  checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-  checkspent = asc(mid(field[Notes].text,32,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-  checkspent = asc(mid(field[Notes].text,33,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-  checkspent = asc(mid(field[Notes].text,34,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-  checkspent = asc(mid(field[Notes].text,35,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-  checkspent = asc(mid(field[Notes].text,36,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-  checkspent = asc(mid(field[Notes].text,37,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-  checkspent = asc(mid(field[Notes].text,38,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-  checkspent = asc(mid(field[Notes].text,39,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-  checkspent = asc(mid(field[Notes].text,40,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-  checkspent = asc(mid(field[Notes].text,41,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-  checkspent = asc(mid(field[Notes].text,42,1)) - 48
-  doneif (checkspent > checkgrant)
-  checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-  checkspent = asc(mid(field[Notes].text,43,1)) - 48
-  doneif (checkspent > checkgrant)
-  var occupied as number
-  occupied = 0
-  var idx2 as number
-  for idx2 = 0 to 11
-    if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-      occupied += 1
-    endif
-  next
-  doneif (occupied > 1)
+  var poolTotal as number
+  poolTotal = -1
+  call T20HaCheck
+  doneif (poolTotal < 0)
 endif
 doneif (state.isload <> 0)
 trustme
@@ -4641,10 +4001,10 @@ endif
 counts = "000000000000000000"
 var poolstr as string
 var rpos as number
-var idx3 as number
+var idx as number
 var nitem as number
 poolstr = "0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[" & chr(92) & "]^_\`abcde"
-for idx3 = 1 to 9
+for idx = 1 to 9
   rpos = random(length(poolstr))
   nitem = asc(mid(poolstr,rpos,1)) - 48
   poolstr = left(poolstr,rpos) & right(poolstr,length(poolstr)-rpos-1)
@@ -4666,74 +4026,10 @@ var slot as number
 var busy as number
 var amount as number
 field[abText].text = ""
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 flags = mid(field[Notes].text,20,12)
 uses = right(field[Notes].text,12)
 amount = (asc(mid(field[Notes].text,2,1)) - 48)
@@ -4807,74 +4103,10 @@ if (field[pMode].value <> 0) then
   field[pMode].value = 0
 endif
 doneif (field[pIsOn].value = 0)
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 var ended as number
 var issued as number
 var payable as number
@@ -5098,74 +4330,10 @@ field[abText2].text = "Check saved data before editing."
 var pickmode as number
 pickmode = field[abValue].value
 field[abValue].value = -1
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,12)
 spent = asc(mid(uses,0,1)) - 48
@@ -5405,74 +4573,10 @@ endif
     </portal>
     <portal id="reroll" style="actSmall">
       <action action="trigger" buttontext="Reroll" confirm="Replace all 9 results and reset spent uses? This cannot be undone.">
-        <trigger><![CDATA[doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+        <trigger><![CDATA[var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 field[pMode].value = 1]]></trigger>
       </action>
     </portal>
@@ -5551,74 +4655,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -5636,79 +4676,15 @@ field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,41)]]></trigger>
       </action>
@@ -5748,74 +4724,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -5833,79 +4745,15 @@ field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,40)]]></trigger>
       </action>
@@ -5945,74 +4793,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,5,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -6030,79 +4814,15 @@ field[Notes].text = left(field[Notes].text,5) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,5,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,5) & amount & right(field[Notes].text,38)]]></trigger>
       </action>
@@ -6142,74 +4862,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,6,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -6227,79 +4883,15 @@ field[Notes].text = left(field[Notes].text,6) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,6,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,6) & amount & right(field[Notes].text,37)]]></trigger>
       </action>
@@ -6339,74 +4931,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,8,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -6424,79 +4952,15 @@ field[Notes].text = left(field[Notes].text,8) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,8,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,8) & amount & right(field[Notes].text,35)]]></trigger>
       </action>
@@ -6536,74 +5000,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,9,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -6621,79 +5021,15 @@ field[Notes].text = left(field[Notes].text,9) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,9,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,9) & amount & right(field[Notes].text,34)]]></trigger>
       </action>
@@ -6733,74 +5069,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,11,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -6818,79 +5090,15 @@ field[Notes].text = left(field[Notes].text,11) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,11,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,11) & amount & right(field[Notes].text,32)]]></trigger>
       </action>
@@ -6930,74 +5138,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,12,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -7015,79 +5159,15 @@ field[Notes].text = left(field[Notes].text,12) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,12,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,12) & amount & right(field[Notes].text,31)]]></trigger>
       </action>
@@ -7127,74 +5207,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,14,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -7212,79 +5228,15 @@ field[Notes].text = left(field[Notes].text,14) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,14,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,14) & amount & right(field[Notes].text,29)]]></trigger>
       </action>
@@ -7324,74 +5276,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,15,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -7409,79 +5297,15 @@ field[Notes].text = left(field[Notes].text,15) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,15,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,15) & amount & right(field[Notes].text,28)]]></trigger>
       </action>
@@ -7521,74 +5345,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,17,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -7606,79 +5366,15 @@ field[Notes].text = left(field[Notes].text,17) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,17,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,17) & amount & right(field[Notes].text,26)]]></trigger>
       </action>
@@ -7718,74 +5414,10 @@ endif
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,18,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -7803,79 +5435,15 @@ field[Notes].text = left(field[Notes].text,18) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,18,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,18) & amount & right(field[Notes].text,25)]]></trigger>
       </action>
@@ -7968,74 +5536,10 @@ remain = amount
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,4,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -8053,79 +5557,15 @@ field[Notes].text = left(field[Notes].text,4) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,4,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,4) & amount & right(field[Notes].text,39)]]></trigger>
       </action>
@@ -8212,74 +5652,10 @@ remain = amount
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,7,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -8297,79 +5673,15 @@ field[Notes].text = left(field[Notes].text,7) & amount & right(field[Notes].text
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,7,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,7) & amount & right(field[Notes].text,36)]]></trigger>
       </action>
@@ -8456,74 +5768,10 @@ remain = amount
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,10,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -8541,79 +5789,15 @@ field[Notes].text = left(field[Notes].text,10) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,10,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,10) & amount & right(field[Notes].text,33)]]></trigger>
       </action>
@@ -8700,74 +5884,10 @@ remain = amount
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,13,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -8785,79 +5905,15 @@ field[Notes].text = left(field[Notes].text,13) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,13,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,13) & amount & right(field[Notes].text,30)]]></trigger>
       </action>
@@ -8944,74 +6000,10 @@ remain = amount
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,16,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -9029,79 +6021,15 @@ field[Notes].text = left(field[Notes].text,16) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,16,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,16) & amount & right(field[Notes].text,27)]]></trigger>
       </action>
@@ -9188,74 +6116,10 @@ remain = amount
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,19,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
@@ -9273,79 +6137,15 @@ field[Notes].text = left(field[Notes].text,19) & amount & right(field[Notes].tex
 if (length(field[Notes].text) = 0) then
   field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
 endif
-doneif (length(field[Notes].text) <> 44)
-doneif (compare(left(field[Notes].text,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
-next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
-next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
-next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
-next
-doneif (allocated > 9)
-var checkgrant as number
-var checkspent as number
-checkgrant = asc(mid(field[Notes].text,2,1)) - 48
-checkspent = asc(mid(field[Notes].text,32,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,3,1)) - 48
-checkspent = asc(mid(field[Notes].text,33,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,5,1)) - 48
-checkspent = asc(mid(field[Notes].text,34,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,6,1)) - 48
-checkspent = asc(mid(field[Notes].text,35,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,8,1)) - 48
-checkspent = asc(mid(field[Notes].text,36,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,9,1)) - 48
-checkspent = asc(mid(field[Notes].text,37,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,11,1)) - 48
-checkspent = asc(mid(field[Notes].text,38,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,12,1)) - 48
-checkspent = asc(mid(field[Notes].text,39,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,14,1)) - 48
-checkspent = asc(mid(field[Notes].text,40,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,15,1)) - 48
-checkspent = asc(mid(field[Notes].text,41,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,17,1)) - 48
-checkspent = asc(mid(field[Notes].text,42,1)) - 48
-doneif (checkspent > checkgrant)
-checkgrant = asc(mid(field[Notes].text,18,1)) - 48
-checkspent = asc(mid(field[Notes].text,43,1)) - 48
-doneif (checkspent > checkgrant)
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 11
-  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
-    occupied += 1
-  endif
-next
-doneif (occupied > 1)
+var poolTotal as number
+poolTotal = -1
+call T20HaCheck
+doneif (poolTotal < 0)
 amount = asc(mid(field[Notes].text,19,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
-doneif (allocated >= 9)
+doneif (poolTotal >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,19) & amount & right(field[Notes].text,24)]]></trigger>
       </action>
