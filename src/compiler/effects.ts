@@ -1,4 +1,4 @@
-import type { Collection } from "../adjustment";
+import type { Collection } from "./references";
 import { checkCollection } from "./queries";
 import {
   expr, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, type Expr, type Numeric, type Text, type Target,

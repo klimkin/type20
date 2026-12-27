@@ -41,6 +41,17 @@ test("shared code, including PF1, has no Harrowing data or rule imports", () => 
   }
 });
 
+function imports(source: string) {
+  // Include type-only imports, which the transpiler erases.
+  return Array.from(source.matchAll(/\b(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)["']([^"']+)["']/g), m => m[1]!);
+}
+
+test("the bonus item preset consumes only public APIs", () => {
+  for (const file of readdirSync("src/pf1/bonus-items"))
+    for (const path of imports(readFileSync("src/pf1/bonus-items/" + file, "utf8")))
+      assert.match(path, /^(?:type20\/(?:core|pf1)|\.\/[\w-]+)$/, file);
+});
+
 test("the Pathfinder primitives do not import the bonus item pattern", () => {
   for (const file of readdirSync("src/pf1", { recursive: true, encoding: "utf8" })) {
     if (file.endsWith(".ts"))
@@ -67,11 +78,10 @@ test("the compiler and generic DSL stay independent of game data and rules", () 
   for (const file of files) {
     const source = readFileSync(file,"utf8");
     assert.doesNotMatch(source, /alignment|bonluck|AdjSpell|AdjConfer|PolyAllow|pIsOn|pDuration|BaseRace/i, file);
-    if (file.startsWith("src/patterns/bonus-items/")) {
-      for (const [,path] of source.matchAll(/\b(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)["']([^"']+)["']/g))
-        assert.match(path!, /^(?:type20\/(?:core|pf1)|\.\/[\w-]+)$/, file);
-    } else {
-      assert.doesNotMatch(source, /pf1\/|\/pf1["']/i, file);
+    assert.doesNotMatch(source, /pf1\/|\/pf1["']/i, file);
+    if (file.startsWith("src/compiler/")) {
+      for (const specifier of imports(source))
+        assert.match(specifier, /^(?:node:|\.\/[\w-]+$)/, file + " imports " + specifier);
     }
   }
   assert.doesNotMatch(

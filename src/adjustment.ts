@@ -1,21 +1,14 @@
 import { checkFlags, checkOptions, ruleLabel } from "./compiler/identity";
 import { checkCollection, checkComponent, checkFilter } from "./compiler/queries";
+import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
+export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 import type { RecordRef } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
 
-export type Minion = Readonly<{
-  id: string;
-  race?: string | Readonly<{ input: DefinitionChoice<"race">; directSpeeds: readonly string[] }>;
-}>;
-export type Component<K extends string = string, C extends string = string> = Readonly<{ type: K; component: C }>;
 export function component<K extends string, C extends string = string>(type: K, id: C): Component<K, C> {
   return { type, component: id };
 }
-export type Collection<K extends string = string> = Component<K> & Readonly<{
-  menu?: string; filters?: readonly Filter<K>[]; minion?: Minion; gizmo?: Gizmo;
-}>;
 export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
-export type Filter<K extends string = string> = Readonly<{ type: K; group: string; tag: string; exclude?: boolean }>;
 type Member<K extends string = string> = Readonly<{ kind: "member"; from: Collection<K> }>;
 export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonly<{ kind: "fixed"; type: K; id: string; displayName?: string }>
   | Host<K>;
@@ -29,12 +22,6 @@ export function where<K extends string>(from: Collection<K>, ...filters: Filter<
 export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
 type TextInput = Readonly<{ kind: "text"; initial: string }>;
 export function text(initial = ""): TextInput { return { kind: "text", initial }; }
-type DefinitionFilter = Readonly<{
-  groups?: Readonly<Record<string, readonly string[]>>;
-  exclude?: readonly Readonly<{ group: string; tag: string }>[];
-}>;
-export type DefinitionChoice<K extends string = string> =
-  Readonly<{ kind: "definitionChoice"; component: string; recordType: K }> & DefinitionFilter;
 export function chooseDefinition<K extends string>(source: Component<K>, filter?: DefinitionFilter): DefinitionChoice<K>;
 export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
 export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {
@@ -53,8 +40,6 @@ export type Control = Choice | DefinitionChoice | Counter | TextInput;
 type Bootstrap = Readonly<{ kind: "bootstrap" }>;
 export type DefinitionRef<K extends string = string> = DefinitionChoice<K> | NativeRecord<K>;
 export type ThingRef = Bootstrap | DefinitionRef;
-export type NativeRecord<K extends string = string, C extends string = string> =
-  Readonly<{ kind: "definition"; id: string; displayName?: string; recordType: K; component: C }>;
 export function record<K extends string, C extends string = string>(source: Component<K, C>, id: string, displayName?: string): NativeRecord<K, C> {
   return { kind: "definition", recordType: source.type, component: source.component, id, ...(displayName && { displayName }) };
 }
@@ -63,7 +48,6 @@ export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {
 }
 export const hasRecord = (ref: NativeRecord): Predicate => ({ kind: "exists", id: ref.id });
 
-export type Gizmo = Readonly<{ entity: string; contents: readonly NativeRecord[] }>;
 export function gizmo(entity: string, ...contents: NativeRecord[]): Gizmo {
   return { entity, contents };
 }
@@ -253,10 +237,6 @@ type Reusable = Readonly<{
 }>;
 export type Ability = Reusable & Readonly<{ effects: readonly Action[] }>;
 type Resource = Reusable & Readonly<{ daily: number }>;
-export type Feature<K extends string = string> = Readonly<{
-  kind: "grant"; id: string; recordType?: K; properties?: Readonly<Record<string, string>>;
-  special?: never;
-}>;
 type Special = Readonly<{
   kind: "grant"; id: string; recordType?: never; properties?: never;
   special: Readonly<{ name: string; description: string; label?: Label }>;

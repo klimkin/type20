@@ -1,4 +1,4 @@
-import type { Collection, Component, Filter } from "../adjustment";
+import type { Collection, Component, Filter } from "./references";
 import { checkOptions } from "./identity";
 
 export function checkFilter(type: string, filter: Filter) {

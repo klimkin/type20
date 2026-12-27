@@ -4,7 +4,7 @@ import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
 import { compilePrograms, compileProcedure, type Program } from "./program";
 import type { Procedure } from "./effects";
-import type { Feature, NativeRecord } from "../adjustment";
+import type { Feature, NativeRecord } from "./references";
 
 // Some installed records can be referenced by ID without a query component.
 export type NamedRef<K extends string> = Readonly<{ kind: "reference"; recordType: K; id: string; name: string }>;

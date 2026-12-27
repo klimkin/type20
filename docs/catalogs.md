@@ -379,7 +379,7 @@ The builders cover the patterns exercised here. A deity accepts the verified LE 
 
 ### Custom magic items
 
-The [bonus item pattern](../src/patterns/bonus-items/index.ts) uses the public
+The [bonus item pattern](../src/pf1/bonus-items/index.ts) uses the public
 `type20/pf1` and `type20/core` APIs. Use the same primitives to build a different type of item.
 For example, these selections drive the editor and validation for a skill amulet.
 
