@@ -211,6 +211,8 @@ test("sequence steps distinguish identical awards on either side of a read", () 
     const sequence = sequenceOf(first, read, second);
     const original = layout([a, b], [independent, sequence]);
     expect(changes(original, layout([a, b], [sequence, independent]))).toBe("");
+    for (const reordered of [sequenceOf(independent, first, read, second), sequenceOf(first, independent, read, second)])
+      expect(changes(original, layout([a, b], [reordered]))).toBe("");
     expect(changes(original, layout([a, b], [independent, sequenceOf(second, read, first)]))).toContain("menu roles");
   }
   const x = text(), y = text();

@@ -6,7 +6,7 @@ import { lower } from "../src/patterns/plan";
 import { poolPlan } from "../src/pf1/pool-plan";
 import { textSlots } from "../src/pf1/adjustment-entries";
 import { Analysis, analyzeAdjustment } from "../src/pf1/analysis";
-import type { Control } from "../src/adjustment";
+import type { Action, Control } from "../src/adjustment";
 import type { CatalogRecord } from "../src/compiler/records";
 import { compilePrograms, type Program } from "../src/compiler/program";
 import { parseXml, type Element } from "./xml";
@@ -53,17 +53,24 @@ function pattern(value: unknown, inputs: readonly Control[], key = ""): Pattern 
 
 function effectRoles(analysis: Analysis, inputs: readonly Control[]): Role[] {
   const roles: Role[] = [];
+  // Analysis visits leaves in declaration order. Only number steps that
+  // use these inputs, once per child even when a guard has several leaves.
+  const positions = new Map<Action, Map<Action, number>>();
   for (const { owner, parents, action } of analysis.effects.values()) {
     const amount = "amount" in action && typeof action.amount === "number" ? action.amount : undefined;
     const effect = amount === undefined ? action : { ...action, amount: "#" };
-    // Independent siblings may move freely. Only sequenceOf gives a
-    // child a step number, including when the step is itself a block.
-    const path = parents.map((block, i) => block.kind === "ordered"
-      ? { kind: block.kind, position: block.effects.indexOf(parents[i + 1] ?? action) + 1 }
-      : block);
+    if (!pattern([...parents, effect], inputs)[1].length) continue;
+    const path = parents.map((block, i) => {
+      if (block.kind !== "ordered") return block;
+      const step = parents[i + 1] ?? action;
+      const used = positions.get(block) ?? new Map<Action, number>();
+      positions.set(block, used);
+      if (!used.has(step)) used.set(step, used.size + 1);
+      return { kind: block.kind, position: used.get(step) };
+    });
     const [operation, slots] = pattern([...path, effect], inputs);
     const role = [owner.entry, owner.profile, operation].filter(Boolean).join(" / ");
-    if (slots.length) roles.push([role, slots.join(","), String(amount ?? "")]);
+    roles.push([role, slots.join(","), String(amount ?? "")]);
   }
   return roles;
 }
