@@ -704,10 +704,10 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
     const ability = abilities[index];
     if (ability) define(ability());
     if (grant.kind === "resource") {
-      if (grant.daily <= 0) throw Error("Expected positive daily uses");
+      if (grant.daily <= 0) throw Error("Expected positive daily uses, received " + grant.daily);
       define(["thing", { id: grant.id, name: grant.name, compset: "Tracker",
         ...(grant.help ? { description: grant.help } : {}) },
-        ["fieldval", { field: "trkMax", value: signedInteger(grant.daily) }],
+        ["fieldval", { field: "trkMax", value: signedInteger(grant.daily, "daily uses") }],
         ["tag", { group: "Usage", tag: "Day" }], ["tag", { group: "User", tag: "Tracker" }],
         ...requirements(grant.requirements)]);
     }

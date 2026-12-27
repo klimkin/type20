@@ -1,5 +1,5 @@
 import { checkCounter, type Counter } from "./compiler/counter";
-import { checkShape, type OptionShape, ruleLabel } from "./compiler/identity";
+import { checkShape, type OptionShape, ruleLabel, withRuleContext } from "./compiler/identity";
 import { pickType, checkCollection, checkComponent, checkFilter, checkTarget, definitionGroups } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
@@ -279,7 +279,7 @@ export function ability(spec: Ability) {
 }
 export function activation(spec: Ability & { amount?: Counter }) {
   checkShape(spec, { ...reusable, effects: "array", amount: "value?" }, entryLabel(spec));
-  if (spec.amount !== undefined) checkCounter(spec.amount);
+  if (spec.amount !== undefined) withRuleContext(entryLabel(spec), () => checkCounter(spec.amount!));
   return { ...spec, kind: "activation" } as const;
 }
 export type Instance = Readonly<{ label: string; value: number }>;
@@ -339,21 +339,21 @@ export function adjustment(input: Spec) {
     requirements: "array?", inputs: "array?", effects: "array?", grants: "array?", profiles: "array?", exclusive: "string?",
   }, entryLabel(input));
   if (spec.minion !== undefined) {
-    checkShape(spec.minion, { id: "string", race: "value?" }, "Attached actor");
+    checkShape(spec.minion, { id: "string", race: "value?" }, entryLabel(input) + " — Attached actor");
     const { race } = spec.minion;
     if (race !== undefined && typeof race !== "string")
-      checkShape(race, { input: "value", directSpeeds: "array" }, "Actor race choices");
+      checkShape(race, { input: "value", directSpeeds: "array" }, entryLabel(input) + " — Actor race choices");
   }
   if (spec.polyForm !== undefined) {
-    checkShape(spec.polyForm, { source: "value", gizmo: "value", procedures: "value", duration: "string" }, "Polymorph");
-    checkShape(spec.polyForm.procedures, { abilities: "value", modifiers: "value", eligibility: "value" }, "Polymorph procedures");
+    checkShape(spec.polyForm, { source: "value", gizmo: "value", procedures: "value", duration: "string" }, entryLabel(input) + " — Polymorph");
+    checkShape(spec.polyForm.procedures, { abilities: "value", modifiers: "value", eligibility: "value" }, entryLabel(input) + " — Polymorph procedures");
     for (const [key, entry] of Object.entries(spec.polyForm.procedures)) {
-      checkShape(entry, { kind: "string", id: "string" }, "Polymorph " + key);
+      checkShape(entry, { kind: "string", id: "string" }, entryLabel(input) + " — Polymorph " + key);
       if (entry.kind !== "procedure") throw Error("Expected a procedure for " + key);
     }
   }
   for (const owner of [spec.gizmo, spec.polyForm?.gizmo])
-    if (owner !== undefined) checkShape(owner, { entity: "string", contents: "array" }, "Gizmo");
+    if (owner !== undefined) checkShape(owner, { entity: "string", contents: "array" }, entryLabel(input) + " — Gizmo");
   for (const profile of profiles ?? [])
     checkShape(profile, { id: "string", name: "string", help: "string?", effects: "array?", grants: "array?" },
       entryLabel(profile));

@@ -1,5 +1,5 @@
 import type { Adjustment, AdjustmentFeature } from "../adjustment";
-import { checkDictionary, thingId } from "../compiler/identity";
+import { checkDictionary, describeInput, thingId } from "../compiler/identity";
 import { link, tag, type Link } from "../compiler/records";
 import { requireLinkKind, reference, type CatalogOf } from "./validation";
 
@@ -53,7 +53,7 @@ function checkedGrant(destination: Destination, target: Link) {
 }
 
 function checkFeature(feature: AdjustmentFeature) {
-  if (feature?.kind !== "grant") throw Error("Expected an existing record to grant or special(...) for a new ability");
+  if (feature?.kind !== "grant") throw Error("Expected an existing record to grant or special(...) for a new ability, received " + describeInput(feature));
   if (feature.special) {
     thingId(feature.id);
     if ("recordType" in feature || "properties" in feature) throw Error("A new special cannot also reference an existing record");

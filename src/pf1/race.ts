@@ -17,6 +17,8 @@ type Movement = keyof typeof movement;
 
 // Experimental. Use only for races with distinct, directly linked movement modes.
 export function chooseRaceActor(id: string, races: readonly string[], modes: readonly Movement[] = []) {
+  checkShape({ races, modes }, { races: "array", modes: "array" }, "Race actor " + id);
+  if (!races.length) throw Error("Empty definition filter for race choices on " + id + ", received []");
   const input = chooseDefinition(components.races, { groups: { thingid: races } });
   return readActor({ id, race: { input, directSpeeds: modes.map(mode => lookup(movement, mode, "movement")) } });
 }
