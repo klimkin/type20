@@ -109,10 +109,13 @@ export function creatureForm(form: CreatureForm): Profile {
       grants.push({ kind: "grant", recordType: "ability", id: "xVul" + (key === "sonic" ? "Sonic" : energy[key]) });
     }
   }
+  let hasTrample = false;
   for (const attack of form.attacks ?? []) {
     checkShape(attack, { kind: "string", damage: "string", count: "value?" }, ruleLabel(form.id, form.name) + " attack");
     if (attack.kind === "trample" && form.polymorph) {
-      if (attack.count !== undefined) attackCount(attack.count);
+      if (hasTrample || (attack.count !== undefined && attackCount(attack.count) !== 1))
+        throw Error(ruleLabel(form.id, form.name) + " — A polymorph can grant only one trample");
+      hasTrample = true;
       grants.push(spellTrample(form.id + "T", attack.damage));
       continue;
     }

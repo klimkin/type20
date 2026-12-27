@@ -77,6 +77,16 @@ test("a shape can grant independent movement, senses, defenses and named special
     .toThrow("Conflicting special");
 });
 
+test("spell trample is a single special, while natural attacks can repeat", () => {
+  const shape = { id: "tCat", name: "Cat", size: "large", speed: 30, polymorph: true } as const;
+  const trample = { kind: "trample", damage: "1d6" } as const;
+  for (const attacks of [[{ ...trample, count: 2 }], [trample, trample]])
+    expect(() => creatureForm({ ...shape, attacks })).toThrow(/only one trample/);
+  expect(() => creatureForm({ ...shape, attacks: [
+    { ...trample, count: 1 }, { kind: "claws", damage: "1d4", count: 4 },
+  ] })).not.toThrow();
+});
+
 test("trample scales with the signed Strength modifier", () => {
   const elephant = creatureForm({ id: "tElephant", name: "Elephant", size: "huge", speed: 40,
     polymorph: true, attacks: [{ kind: "trample", damage: "1d6" }] });
