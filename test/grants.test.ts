@@ -105,6 +105,20 @@ for (const name of Object.keys(helpers) as Helper[]) {
   });
 }
 
+test("authored grant targets keep their kind even with misleading IDs", () => {
+  const subtype = pf.creatureSubtype({ id: "fWolf", name: "Wolf", requiresType: pf.creatureTypes.animal,
+    classSkills: [], grants: [] });
+  const gift = pf.feat({ id: "stHunter", name: "Hunter" });
+  const grants = [innate.ability(pf.catalogRef(subtype)), innate.ability(pf.catalogRef(gift))];
+  const xml = build(pf.creatureSubtype({ ...base, classSkills: [], requiresType: pf.creatureTypes.animal, grants }));
+  const exemption = (thing: string) => xml.one("thing").one("bootstrap", { thing }).all("autotag")
+    .some(t => t.attr("tag") === "skipprereq");
+  expect(exemption("fWolf")).toBe(false);
+  expect(exemption("stHunter")).toBe(true);
+  // @ts-expect-error A subtype isn't a valid feat grant.
+  expect(() => pf.feat({ ...base, grants: [pf.catalogRef(subtype)] })).toThrow(/subtype/);
+});
+
 const profile = { id: "tShape", name: "Shape" };
 const adjustments = {
   adjustment: (ref: Grant<typeof pf.adjustment>) => pf.adjustment({ ...base, grants: [ref] }),

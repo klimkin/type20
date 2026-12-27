@@ -7,6 +7,7 @@ import { effectShape, equipmentEffects, type EquipmentOptions } from "./record-e
 import type { Alignment } from "./alignment";
 
 export { tag, sharedProcedure, type CatalogRecord, type Publication } from "../compiler/records";
+export { catalogRef } from "./validation";
 export type { Identity } from "./validation";
 export { prose } from "../compiler/prose";
 
@@ -48,7 +49,7 @@ function equippedSkill(action: Action) {
 export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions & {
   cost?: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
   slot: BodySlot;
-}): CatalogRecord {
+}): CatalogRecord<"Wondrous"> {
   if (spec.cost !== undefined) nonnegative(spec.cost, "cost", spec);
   if (spec.weight !== undefined) nonnegative(spec.weight, "weight", spec);
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
@@ -84,7 +85,7 @@ export function deity(spec: Identity<"deity"> & {
   portfolio: string; nation: string; symbol: string; worshippers?: string; sacredAnimal?: string;
   alignment: keyof typeof dispositions | { id: string };
   domains: readonly RecordRef<"domain">[]; favoredWeapons: readonly RecordRef<"weapon">[]; category?: string;
-}): CatalogRecord {
+}): CatalogRecord<"Deity"> {
   return {
     ...recordHeader("Deity", spec, {
       portfolio: "string", nation: "string", symbol: "string", worshippers: "string?", sacredAnimal: "string?",
@@ -99,7 +100,7 @@ export function deity(spec: Identity<"deity"> & {
   };
 }
 
-export function animalTrick(spec: Identity<"animalTrick"> & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord {
+export function animalTrick(spec: Identity<"animalTrick"> & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord<"AnimTrick"> {
   return { ...recordHeader("AnimTrick", spec, { dc: "value", requiresFeat: "value" }), uniqueness: "useronce",
     fields: { triDC: quantity(spec.dc, "trick DC", spec) }, tags: [tag("ReqFeat", referenceId(spec.requiresFeat, "feat"))] };
 }

@@ -43,7 +43,7 @@ function needsRecipient(action: Action, host: Host): boolean {
 }
 
 function property<K extends string>(spec: Property<K>, type: K, powerType: string, guards: Effects,
-  spread?: (direct: Effects, passedOn: Effects) => Effects): CatalogRecord {
+  spread?: (direct: Effects, passedOn: Effects) => Effects): CatalogRecord<"ItemPower"> {
   const host: Host<K> = { kind: "host", type };
   const { effects: build, price, ...record } = spec;
   const label = ruleLabel(spec.id, spec.name);

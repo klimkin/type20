@@ -1,6 +1,6 @@
 import { integerInRange, checkOptions, checkShape, type OptionShape, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
-import { checkIdentity, identityShape, recordId, type CatalogRecord, type Link, type RecordIdentity, type RecordRef } from "../compiler/records";
+import { checkIdentity, identityShape, recordId, type CatalogRecord, type Link, type NamedRef, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
 
 // A builder accepts its own kind and any listed broader queries. A
@@ -36,6 +36,12 @@ type ComponentSet = keyof typeof replacements;
 export type CatalogOf<K extends string> = CatalogRecord<{
   [C in ComponentSet]: (typeof replacements)[C]["kind"] extends K ? C : never
 }[ComponentSet]>;
+// Refer to an authored record without guessing its kind from the ID.
+export function catalogRef<C extends ComponentSet>({ component, identity }: CatalogRecord<C>): NamedRef<(typeof replacements)[C]["kind"]> {
+  if (!Object.hasOwn(replacements, component)) throw Error("Unknown catalog component: " + component);
+  return { kind: "reference", recordType: replacements[component].kind, id: identity.id, name: identity.name };
+}
+
 type ReplacementRule = (typeof replacements)[ComponentSet];
 type QueryRef<Q> = Q extends Component<infer K, infer C>
   ? NativeRecord<K, C> & { readonly exactKind?: never } : never;

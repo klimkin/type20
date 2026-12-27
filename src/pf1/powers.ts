@@ -19,7 +19,7 @@ import { components } from "./components";
 export function inheritedTemplate(spec: Identity<"template"> & {
   page: number; summoning: string; challenge: { fromHD: number; increase: number };
   grants: NonNullable<CatalogRecord["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
-}): CatalogRecord {
+}): CatalogRecord<"Template"> {
   checkShape(spec.challenge, { fromHD: "value", increase: "value" }, ruleLabel(spec.id, spec.name) + " challenge");
   quantity(spec.page, "page", spec);
   quantity(spec.challenge.fromHD, "challenge threshold", spec, 1);
@@ -93,7 +93,7 @@ export function stance(spec: Identity<"classAbility"> & {
 
 export function equipmentOccupancy(spec: Identity<"mechanics"> & {
   slot: "offHand" | { id: string }; occupiedBy: readonly ("secondary" | "double")[];
-}): CatalogRecord {
+}): CatalogRecord<"Mechanics"> {
   const slot = namedId({ offHand: "EquipOff" }, spec.slot, "equipment slot", spec);
   const fields = { secondary: "wIs2nd", double: "wIsDouble" };
   return {
@@ -105,7 +105,7 @@ export function equipmentOccupancy(spec: Identity<"mechanics"> & {
 
 export function conferredChecks(spec: Identity<"adjustment"> & {
   duration: string; bonus: CheckBonus; targets: readonly ConferredTarget[];
-}): CatalogRecord {
+}): CatalogRecord<"InPlay"> {
   const { amount } = spec.bonus;
   const { programs, stackingTag, stacking } = withRuleContext(ruleLabel(spec.id, spec.name),
     () => checkModifiers(spec.bonus, spec.targets));
@@ -147,7 +147,7 @@ export function thrownAttack(spec: Identity<"weapon"> & {
 export function casterLevelManeuvers(spec: Identity<"adjustment"> & {
   attack: ReturnType<typeof thrownAttack>; maneuvers: readonly CombatManeuver[]; prefix: string;
   calculate?: Parameters<typeof casterWeapon>[4]; maxProjectiles?: number;
-}): CatalogRecord {
+}): CatalogRecord<"InPlay"> {
   if (spec.attack?.component !== "Weapon" || !spec.attack.identity)
     throw Error(ruleLabel(spec.id, spec.name) + " — Expected a thrown attack record");
   return {

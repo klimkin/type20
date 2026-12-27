@@ -31,7 +31,7 @@ export const magicItemPurchase = () => ({ template: "BuyGeneral",bootstrap: "gCu
 export function customMagicItem<C extends string = "Wondrous">(spec:
   Omit<CatalogRecord,"component" | "transaction" | "editor" | "grants" | "identity" | "analysis"> & EquipmentOptions & {
   identity: ComponentIdentity<NoInfer<C>>; editor: Form; appearance?: ItemAppearance<C>;
-}): CatalogRecord {
+}): CatalogRecord<C | "Wondrous"> {
   const label = ruleLabel(spec.identity.id, spec.identity.name);
   checkShape(spec, { ...effectShape, identity: "value", editor: "value", appearance: "value?", uniqueness: "string?",
     stacking: "string?", fields: "value?", tables: "value?", tags: "array?", programs: "array?",

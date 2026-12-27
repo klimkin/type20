@@ -69,7 +69,7 @@ export const societyExcluded = tag("Helper","NoPathSoc","Not Allowed for Pathfin
 export function creatureSubtype(spec: Identity<"subtype"> & {
   requiresType: RecordRef<"creatureType">; classSkills: readonly RecordRef<"skill">[]; grants: readonly Gift[];
   societyLegal?: boolean; perHitDie?: HitDiceScaling;
-}): CatalogRecord {
+}): CatalogRecord<"Subtype"> {
   return {
     ...recordHeader("Subtype", spec, {
       requiresType: "value", classSkills: "array", grants: "array", societyLegal: "boolean?", perHitDie: "value?",
@@ -138,7 +138,7 @@ type Progression = StatBlock & { naturalArmor?: number; speed?: number; sizeChan
 export function animalCompanion(spec: Creature<"animalCompanion"> & {
   hands: number; quadruped?: boolean; classes: readonly RecordRef<"class">[]; requirements?: readonly Requirement[];
   byLevel: Readonly<Record<number, Progression>>;
-}): CatalogRecord {
+}): CatalogRecord<"AnimalComp"> {
   const type = referenceId(spec.type, "creatureType");
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };

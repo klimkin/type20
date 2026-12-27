@@ -28,7 +28,7 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
     throw Error(spec.name + " needs one matching combined note on " + target + " in the same catalog");
 }
 
-export function gear(spec: Gear): CatalogRecord {
+export function gear(spec: Gear): CatalogRecord<"Gear"> {
   nonnegative(spec.cost, "cost", spec);
   nonnegative(spec.weight, "weight", spec);
   const { combinedNote, supplements, uses, replaces } = spec;
