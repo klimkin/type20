@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { integerInRange, checkShape, checkOptions } from "../compiler/identity";
 import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
@@ -91,7 +92,7 @@ export function defenses(spec: Defenses) {
   }
   for (const save of saves) {
     checkShape(save, { target: "value", amount: "value" }, "Saving throw");
-    if (![checks.saves, checks.fortitude, checks.reflex, checks.will].includes(save.target))
+    if (![checks.saves, checks.fortitude, checks.reflex, checks.will].some(target => isDeepStrictEqual(target, save.target)))
       throw Error("Expected Fortitude, Reflex, Will or all saves in template defenses");
     signedInteger(save.amount, "save modifier");
   }
