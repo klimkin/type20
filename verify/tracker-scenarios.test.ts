@@ -16,32 +16,32 @@ import { checkTraining, checkWards, checkReserve, checkNativeDraw } from "../tes
 
 const dir = verificationWorkspace();
 const file = (name: string) => join(dir, name);
-  const gift = spellAdjustment({
-    id: "pT20Gift",
-    source: { name: "Test conferred effect" },
-    onAdd: [
-      { target: checks.attack, effect: penalty(1).persistent() },
-      { target: checks.attack, effect: penalty(1).persistent() },
-      { target: checks.anyD20, effect: luck(2).consumable() },
-      { target: checks.attack, effect: luck(1).consumable() },
-    ],
-    endWhen: "allConsumed",
-  });
-  const drill = { ...training, layout: effectPools("Drill") } as const;
-  const repeat = spellAdjustment({
-    id: "pRepeat",source: { name: "Repeated choices" },endWhen: "manual",
-    layout: effectPools("Rpt"),
-    onAdd: draw([checks.attack,checks.reflex],4,{ replacement: true })
-      .map(target => ({ target,effect: luck(1).consumable() })),
-  });
-  const expiring = spellAdjustment({
-    id: "pExpire",source: { name: "Expiring wards" },endWhen: "allConsumed",
-    layout: effectPools("Exp",{ policy: { cost: 2,spendOn: "activate" } }),
-    onAdd: [
-      ...[checks.attack,checks.reflex].flatMap(target => Array.from({ length: 3 },() => ({ target,effect: luck(1).consumable() }))),
-      { target: checks.initiative,effect: penalty(1).persistent() },
-    ],
-  });
+const gift = spellAdjustment({
+  id: "pT20Gift",
+  source: { name: "Test conferred effect" },
+  onAdd: [
+    { target: checks.attack, effect: penalty(1).persistent() },
+    { target: checks.attack, effect: penalty(1).persistent() },
+    { target: checks.anyD20, effect: luck(2).consumable() },
+    { target: checks.attack, effect: luck(1).consumable() },
+  ],
+  endWhen: "allConsumed",
+});
+const drill = { ...training, layout: effectPools("Drill") } as const;
+const repeat = spellAdjustment({
+  id: "pRepeat",source: { name: "Repeated choices" },endWhen: "manual",
+  layout: effectPools("Rpt"),
+  onAdd: draw([checks.attack,checks.reflex],4,{ replacement: true })
+    .map(target => ({ target,effect: luck(1).consumable() })),
+});
+const expiring = spellAdjustment({
+  id: "pExpire",source: { name: "Expiring wards" },endWhen: "allConsumed",
+  layout: effectPools("Exp",{ policy: { cost: 2,spendOn: "activate" } }),
+  onAdd: [
+    ...[checks.attack,checks.reflex].flatMap(target => Array.from({ length: 3 },() => ({ target,effect: luck(1).consumable() }))),
+    { target: checks.initiative,effect: penalty(1).persistent() },
+  ],
+});
 
 beforeAll(async () => {
   await Bun.write(file("Type20-legacy.user"), compile(legacy));
@@ -70,4 +70,3 @@ test("prepaid wards charge once and expire after the last activation", () =>
   checkWards(wards, expiring));
 test("base-36 reserves survive reload", () => checkReserve(reserve));
 test("native draws skip undersized catalogs and sample without replacement", () => checkNativeDraw(wild));
-

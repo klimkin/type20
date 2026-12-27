@@ -163,4 +163,3 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
     programs: Array.from(scripts, ([step, blocks]) => analysis.batches.emit(...step, blocks, checks(step[0]))).flat(),
   };
 }
-

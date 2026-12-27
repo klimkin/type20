@@ -83,4 +83,3 @@ test("attached race catalogs reject empty and duplicate choices (docs/commands.m
     expect(() => build(races)).toThrow(message);
   expect(() => build(["rOwl"], ["levitate" as never])).toThrow(/movement.*levitate/);
 });
-

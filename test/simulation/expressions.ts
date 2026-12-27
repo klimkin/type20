@@ -421,4 +421,3 @@ export function expression(source: string, use: TagUse): Expression {
   if (i !== tokens.length) throw Error("Unexpected token in " + source);
   return result;
 }
-

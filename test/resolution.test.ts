@@ -186,5 +186,3 @@ test("description notes retain each requested order (docs/semantics.md Presentat
   for (const names of [["First", "Second"], ["Second", "First"]])
     expect(apply(...names.map(name => appendDescription(name))).text).toBe(names.map(name => "{br}" + name).join(""));
 });
-
-
