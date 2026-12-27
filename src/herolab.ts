@@ -34,10 +34,6 @@ export function compile(input: Input): string {
   const parts = definitions.map(definition => {
     if (definition.kind === "data") return definition.entries;
     if (definition.kind === "adjustment") {
-      if (definition.profiles) {
-        reserve(reserved, "Custom tag", definition.id);
-        for (const profile of definition.profiles) reserve(reserved, "Custom tag", profile.id);
-      }
       return [...adjustmentEntries(definition, reserved, shared), ...counterEditor(definition)];
     }
     const plan = lower(definition);

@@ -553,6 +553,10 @@ adjustment({
 
 ### Custom creature profiles
 
+Profile IDs must be distinct from grant markers and exclusive group names
+in the same file. Hero Lab uses the same Custom tags for all three.
+For example, polymorph attacks use the marker `t20Poly`.
+
 Use [native PolyForm](poly-form.md) for spells such as Beast Shape that use
 the installed race list and Pathfinder's own eligibility rules. For a fixed
 menu of shapes with stats you specify yourself, import `creatureForm` from

@@ -110,6 +110,14 @@ export function reserve(ids: Set<string>, tag: string, id: string) {
   ids.add(key);
 }
 
+// Markers may be shared across definitions, but selectors must stay unique.
+export function reserveShared(ids: Set<string>, tag: string, id: string) {
+  const shared = "shared:" + tag + ":" + id.toLowerCase();
+  if (ids.has(shared)) return;
+  reserve(ids, tag, id);
+  ids.add(shared);
+}
+
 export function renderEntries(entries: readonly (DataEntry | Entity)[], ids: Set<string>,multiline = new Set<DataEntry | Entity>()) {
   if (!entries.length) throw new Error("Empty Hero Lab document");
   return entries.map(entry => {

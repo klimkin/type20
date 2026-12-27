@@ -43,6 +43,21 @@ test("a form penalty stays separate from the additive natural armor field", () =
   expect(h.penalties.mNatural).toBe(-2);
 });
 
+test("shared markers cannot select an extra profile, even in another adjustment", () => {
+  const shape = (id: string, profile: string) => adjustment({ id, name: id, profiles: [
+    creatureForm({ id: profile, name: "Cat", size: "small", speed: 30, polymorph: true,
+      attacks: [{ kind: "bite", damage: "1d4" }] }),
+  ] });
+  const cat = shape("pCat", "tCat");
+  expect(() => compile([cat, shape("pFox", "tFox")])).not.toThrow();
+  expect(() => compile(shape("pFox", "t20Poly"))).toThrow(/Duplicate Custom tag/i);
+  const collision = adjustment({ id: "pOther", name: "Other", profiles: [creatureForm({ id: "T20pOly", name: "Other", size: "small", speed: 30 })] });
+  for (const rules of [[cat, collision], [collision, cat]]) {
+    expect(() => compile(rules)).toThrow(/Duplicate Custom tag/i);
+  }
+  expect(() => compile({ ...cat, exclusive: "tCat" })).toThrow(/Duplicate Custom tag/i);
+});
+
 test("a shape can grant independent movement, senses, defenses and named specials", () => {
   const echo = special("xEchoTest", "Echo", "Pinpoint moving objects.", join("Echo ", signed(bonusOf(checks.initiative))));
   const form = creatureForm({
