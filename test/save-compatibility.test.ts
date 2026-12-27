@@ -122,6 +122,31 @@ test("saved text slots follow the way the rule uses them, including child abilit
   expect(changes(snapshot(a, b), snapshot(b, a))).toContain("text roles");
 });
 
+test("scripted else and elseif bindings retain every preceding condition", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  const branches = (field: string, id: string, mode: "else" | "elseif" | "text") => {
+    const control = p.increase(p.numberField("Bonus", p.child("svWill")), 1);
+    const award = mode === "text" ? p.append(p.state.name, p.textField(field)) :
+      p.increase(p.numberField("Bonus", p.selection(field).chosen), 3);
+    const guard = p.present(p.childLives(p.hero, id));
+    return mode === "elseif"
+      ? p.cases([[guard, [control]], [p.present(p.state.index), [award]]])
+      : p.when(guard, [control], [award]);
+  };
+  for (const mode of ["else", "elseif", "text"] as const) {
+    const layout = (swap: boolean, reverse: boolean) => {
+      const slots = mode === "text" ? ["pSource", "pDuration"] : ["pChosen", "pChosen2"];
+      if (swap) slots.reverse();
+      const steps = ["fDodge", "fMobility"].map((id, i) => branches(slots[i]!, id, mode));
+      return saveLayout(adjustment({ ...root, inputs: mode === "text" ? [text(), text()] : [a, b],
+        programs: [p.on("checkModifiers", reverse ? steps.reverse() : steps)] }));
+    };
+    const original = layout(false, false);
+    expect(changes(original, layout(true, false))).toContain(mode === "text" ? "text roles" : "menu roles");
+    expect(changes(original, layout(false, true))).toBe("");
+  }
+});
+
 test("ordinary effects never hide a separate scripted award on a saved menu", () => {
   const a = choose(hero.skills), b = choose(hero.skills), inputs = [a, b];
   const effects = [add(skillBonus(a), 1)];

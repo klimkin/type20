@@ -108,8 +108,12 @@ function* scopedLines(script: string) {
     const statement = line.trimStart();
     if (!statement) continue;
     const indent = line.length - statement.length;
-    while (parents.length && parents.at(-1)!.indent >= indent) parents.pop();
-    parents.push({ indent, statement });
+    while (parents.length && parents.at(-1)!.indent > indent) parents.pop();
+    const prior = parents.at(-1)?.indent === indent ? parents.pop() : undefined;
+    // Each alternative depends on all earlier tests in this chain failing.
+    const branch = prior && /^else(?:if)?\b/.test(statement)
+      ? prior.statement + " / " + statement : statement;
+    parents.push({ indent, statement: branch });
     yield parents.map(p => p.statement).join(" / ");
   }
 }
