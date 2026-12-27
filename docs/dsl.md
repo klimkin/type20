@@ -53,6 +53,11 @@ A trial that checks whether two menus survive a reload belongs in
 [diagnostics](../diagnostics/feat-menus.ts). Keep automated replays in
 [`verify/`](../verify/). The default build includes only [`rules/`](../rules/).
 
+Rules and ordinary examples use the public Pathfinder, bonus item and
+custom form entry points. Rules can share helpers within `rules/`.
+Diagnostics can reuse rules and import `type20/core` and `type20/herolab`.
+Keep imports of compiler internals inside the library.
+
 In ordinary examples, pass the record or stat itself to the builder.
 Use [named references](catalogs.md#author-a-record) such as `skills.fly`
 or `classes.barbarian`. Keep your own record IDs stable. The

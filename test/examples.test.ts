@@ -56,16 +56,40 @@ function checkVocabulary(source: string, file: string) {
 function checkImports(path: string, source?: string) {
   for (const { file, specifier, target } of imports(path, source)) {
     const advanced = file.startsWith("examples/advanced/");
+    const diagnostic = file.startsWith("diagnostics/");
     if (["type20/pf1", "type20/bonus-items", "type20/custom-forms"].includes(specifier)) continue;
-    if (advanced && specifier === "type20/core") continue;
-    if (target?.startsWith("examples/") && (advanced || !/^examples\/advanced(?:\/|$)/.test(target))) continue;
+    if ((advanced || diagnostic) && specifier === "type20/core") continue;
+    if (diagnostic && specifier === "type20/herolab") continue;
+    if (diagnostic && target?.startsWith("diagnostics/")) continue;
+    if ((diagnostic || file.startsWith("rules/")) && target?.startsWith("rules/")) continue;
+    if (file.startsWith("examples/") && target?.startsWith("examples/") &&
+        (advanced || !/^examples\/advanced(?:\/|$)/.test(target))) continue;
     throw Error(`${file} imports ${specifier}`);
   }
 }
 
+for (const directory of ["rules", "diagnostics", "examples"]) {
+  test(directory + " import only their allowed public APIs and local helpers", () => checkImports(directory));
+}
+
+test("rules and diagnostics cannot reach compiler internals through imports or re-exports", () => {
+  for (const root of ["rules", "diagnostics"]) {
+    const file = root + "/nested/trial.ts";
+    for (const code of [
+      'import type { Program } from "../../src/compiler/program"',
+      'export * from "../../src/pf1/validation"',
+      'await import("../../src/cli" as const)',
+      'require(("type20/src/compiler" satisfies string)!)',
+    ]) expect(() => checkImports(file, code), code).toThrow("trial.ts imports");
+    checkImports(file, 'import "type20/pf1"; export * from "../shared"');
+  }
+  for (const specifier of ["type20/core", "type20/herolab", "../diagnostics/probe"])
+    expect(() => checkImports("rules/trial.ts", `import "${specifier}"`)).toThrow("trial.ts imports");
+  checkImports("diagnostics/trial.ts", 'import "type20/herolab"; import "type20/core"; import "../rules/beast-shape"');
+});
+
 test("ordinary examples use game terms and public Pathfinder builders", () => {
   checkAccess();
-  checkImports("examples");
   for (const path of new Bun.Glob("examples/**/*.ts").scanSync()) {
     const file = path.replaceAll("\\", "/");
     const advanced = file.startsWith("examples/advanced/");
