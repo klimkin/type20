@@ -1,6 +1,6 @@
 import { nonnegative, type Identity, recordHeader } from "./validation";
 import type { Against, NativeRecord } from "../adjustment";
-import { integerInRange, checkFlags, ruleLabel } from "../compiler/identity";
+import { integerInRange, ruleLabel } from "../compiler/identity";
 import { recordId, tag, type CatalogRecord } from "../compiler/records";
 import {
   allowEdits, each, find, forEachPick, format, increase, numberField, on, present,
@@ -8,7 +8,7 @@ import {
 } from "../program";
 import { describeAccess } from "./analysis";
 import { writeTarget } from "./dependencies";
-import { effectKeys, equipmentEffects, worn, type EquipmentOptions } from "./record-effects";
+import { effectShape, equipmentEffects, worn, type EquipmentOptions } from "./record-effects";
 
 type Gear = Identity<"gear"> & EquipmentOptions & {
   cost: number; weight: number; clothing?: boolean; merge?: boolean;
@@ -29,7 +29,6 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
 }
 
 export function gear(spec: Gear): CatalogRecord {
-  checkFlags(spec, "clothing", "merge");
   nonnegative(spec.cost, "cost", spec);
   nonnegative(spec.weight, "weight", spec);
   const { combinedNote, supplements, uses, replaces } = spec;
@@ -65,9 +64,10 @@ export function gear(spec: Gear): CatalogRecord {
   }
   return {
     ...(supplements && { validateCatalog: (records: readonly CatalogRecord[]) => validateSupplement(spec, records) }),
-    ...recordHeader("Gear", spec, [
-      ...effectKeys, "cost", "weight", "clothing", "merge", "combinedNote", "supplements",
-    ]),
+    ...recordHeader("Gear", spec, {
+      ...effectShape, cost: "value", weight: "value", clothing: "boolean?", merge: "boolean?",
+      combinedNote: "value?", supplements: "value?",
+    }),
     analysis: compiled.analysis, ...(spec.merge && { stacking: "merge" }),
     fields: { gCost: spec.cost, gWeight: spec.weight, ...compiled.fields },
     tags: [

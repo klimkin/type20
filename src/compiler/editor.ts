@@ -1,4 +1,4 @@
-import { integerInRange } from "./identity";
+import { checkShape, integerInRange } from "./identity";
 import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
 import { decrease, declare, effect, increase, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
@@ -17,11 +17,14 @@ export function place(control: Control,left: Numeric,top: Numeric,width: Numeric
   return { control,left,top,width,visible };
 }
 
-export function compileEditor({ width,height,content }: Editor) {
+export function compileEditor(editor: Editor) {
+  checkShape(editor, { prefix: "string", title: "string", width: "value", height: "value", content: "array" }, "Editor");
+  const { width, height, content } = editor;
   if (![width,height].every(n => integerInRange(n, 1))) throw Error("Invalid editor dimensions");
   const ids = new Set<string>();
   const controls = content.flatMap(part => {
     if (!("control" in part)) return [];
+    checkShape(part, { control: "value", left: "value", top: "value", width: "value", visible: "value" }, "Editor placement");
     const id = part.control.id.toLowerCase();
     if (ids.has(id)) throw Error("Duplicate control: "+id);
     if (part.control.caption) throw Error("Place captions separately in dynamic editors");

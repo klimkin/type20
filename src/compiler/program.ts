@@ -1,4 +1,4 @@
-import { integerInRange, checkOptions } from "./identity";
+import { integerInRange, checkShape } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
 import { Scope, read, key, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
@@ -15,15 +15,15 @@ function checkPriority(priority?: number) {
 }
 
 export function at(stage: Schedule,body: Effects,options: Options = {}): Program {
-  checkOptions(stage, ["phase", "priority"], "Script stage");
-  checkOptions(options, ["index", "leadingNewline", "explicitIndex"], "Script");
+  checkShape(stage, { phase: "string", priority: "value?" }, "Script stage");
+  checkShape(options, { index: "value?", leadingNewline: "boolean?", explicitIndex: "boolean?" }, "Script");
   checkPriority(stage.priority);
   return { kind: "run",stage,body,options };
 }
 export const requireThat = (message: string,test: Test): Program => ({ kind: "require",message,test });
 export const prerequisite = (message: string,...tests: Test[]): Program => ({ kind: "prerequisite",message,tests });
 export function validate(message: string,tests: readonly Test[],options: { index?: number; summary?: string; priority?: number } = {}): Program {
-  checkOptions(options, ["index", "summary", "priority"], "Validation");
+  checkShape(options, { index: "value?", summary: "string?", priority: "value?" }, "Validation");
   checkPriority(options.priority);
   return { kind: "validate",message,tests,...options };
 }
@@ -33,7 +33,7 @@ export function distinct(fields: readonly Selection[],name: (pick: Target) => Te
   message: (first: number,second: number) => string,options: {
     sequential?: boolean; unless?: (first: number,second: number) => readonly Test[];
   } = {}) {
-  checkOptions(options, ["sequential", "unless"], "Distinct choices");
+  checkShape(options, { sequential: "boolean?", unless: "value?" }, "Distinct choices");
   const { sequential, unless } = options;
   const rules: Program[] = [];
   fields.forEach((b,j) => fields.slice(0,j).forEach((a,i) => {

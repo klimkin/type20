@@ -1,11 +1,9 @@
 import type { Collection, Component, Filter } from "./references";
-import { checkOptions } from "./identity";
+import { checkOptions, checkShape } from "./identity";
 
 export function checkFilter(type: string, filter: Filter) {
-  checkOptions(filter, ["type", "group", "tag", "exclude"], "Pick filter");
+  checkShape(filter, { type: "string", group: "string", tag: "string", exclude: "boolean?" }, "Pick filter");
   if (filter.type !== type) throw Error("Expected a " + type + " filter, received " + filter.type);
-  if (filter.exclude !== undefined && typeof filter.exclude !== "boolean")
-    throw Error("Expected a boolean for filter exclude");
 }
 
 const componentKeys = ["type", "component", "menu"] as const;

@@ -1,6 +1,7 @@
 export const sizes = {
-  diminutive: "Dimin13", tiny: "Tiny12", small: "Small11", medium: "Medium0", large: "Large1", huge: "Huge2",
-};
+  fine: "Fine14", diminutive: "Dimin13", tiny: "Tiny12", small: "Small11", medium: "Medium0",
+  large: "Large1", huge: "Huge2", gargantuan: "Gargant3", colossal: "Colossal4",
+} as const;
 export type Size = keyof typeof sizes;
 export const maneuvers = { clumsy: "Clumsy", poor: "Poor", average: "Average", good: "Good", perfect: "Perfect" };
 export type Maneuver = keyof typeof maneuvers;

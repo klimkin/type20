@@ -2,11 +2,11 @@ import {
   assignText, declare, format, limit, local, numberField, on, present, recordId, self, set, state, tagValue, trimStart, when,
   type Form, type Numeric, type Target,
 } from "../program";
-import { checkOptions, ruleLabel } from "../compiler/identity";
+import { checkShape, ruleLabel } from "../compiler/identity";
 import { lookup, checkReplacement, type ComponentIdentity } from "./validation";
-import { identityKeys, tag, type CatalogRecord } from "../compiler/records";
+import { checkIdentity, identityShape, tag, type CatalogRecord } from "../compiler/records";
 import { bodySlots, type BodySlot } from "./catalog";
-import { effectKeys, equipmentEffects, type EquipmentOptions } from "./record-effects";
+import { effectShape, equipmentEffects, type EquipmentOptions } from "./record-effects";
 
 export const occupies = (slot: BodySlot, item: Target = self) => tagValue(item,"Hero",lookup(bodySlots, slot, "body slot"));
 export function grantSkillRanks(skill: Target, amount: Numeric) {
@@ -33,12 +33,14 @@ export function customMagicItem<C extends string = "Wondrous">(spec:
   identity: ComponentIdentity<NoInfer<C>>; editor: Form; appearance?: ItemAppearance<C>;
 }): CatalogRecord {
   const label = ruleLabel(spec.identity.id, spec.identity.name);
-  checkOptions(spec, [...effectKeys, "identity", "editor", "appearance", "uniqueness", "stacking",
-    "fields", "tables", "tags", "programs", "companion", "validateCatalog"], label);
+  checkShape(spec, { ...effectShape, identity: "value", editor: "value", appearance: "value?", uniqueness: "string?",
+    stacking: "string?", fields: "value?", tables: "value?", tags: "array?", programs: "array?",
+    companion: "value?", validateCatalog: "value?" }, label);
   const { appearance = { component: "Wondrous", type: "Wonder", school: "Enchant" },
     tags = [], editor, grants, ...record } = spec;
-  checkOptions(record.identity, identityKeys, label);
-  checkOptions(appearance, ["component", "type", "school"], label + " appearance");
+  checkIdentity(record.identity);
+  checkShape(record.identity, identityShape, label);
+  checkShape<ItemAppearance>(appearance, { component: "string", type: "string", school: "string" }, label + " appearance");
   checkReplacement(appearance.component, record.identity);
   const compiled = equipmentEffects({ id: record.identity.id, name: record.identity.name, ...record, grants: grants ?? [] });
   return {

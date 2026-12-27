@@ -1,4 +1,4 @@
-import { checkOptions, ruleLabel } from "./compiler/identity";
+import { checkShape, ruleLabel } from "./compiler/identity";
 import type { Effects, Numeric } from "./program";
 export type Check = Readonly<{
   key: string; label: string; picks: readonly string[];
@@ -28,7 +28,7 @@ export function programEffect(key: string,label: string,run: (stacks: Numeric) =
 }
 
 export function checkModifier(base: Modifier) {
-  checkOptions(base, ["key", "label", "field", "operation", "delta"] satisfies (keyof Modifier)[], "Modifier");
+  checkShape(base, { key: "string", label: "string", field: "string", operation: "string", delta: "value" }, "Modifier");
 }
 
 export function modifier(base: Modifier) {
@@ -55,16 +55,12 @@ type NativeDistribution = import("./program").NativeQuery & {
 };
 type Batch = Readonly<{ native?: NativeDistribution; mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
 
-function checkDraw(options: { replacement: boolean }) {
-  if (typeof options?.replacement !== "boolean") throw Error("Specify replacement: true or false for a draw");
-}
-
 export function drawNative(options: Omit<NativeDistribution,"predicates"> & { count: number; replacement: boolean }) {
-  checkDraw(options);
-  checkOptions(options, ["source", "from", "filter", "observe", "count", "replacement"], "Native draw");
+  checkShape(options, { source: "value", from: "string", filter: "value?", observe: "value?", count: "value",
+    replacement: "boolean" }, "Native draw");
   return {
     classify(branches: readonly { when: NativeDistribution["predicates"][number]; row: Row }[],otherwise: Row): Batch {
-      for (const branch of branches) checkOptions(branch, ["when", "row"], "Native draw branch");
+      for (const branch of branches) checkShape(branch, { when: "value", row: "value" }, "Native draw branch");
       const { count,replacement,...query } = options;
       return {
         mode: "sample",count,replacement,pool: [...branches.map(b => b.row),otherwise],
@@ -75,8 +71,7 @@ export function drawNative(options: Omit<NativeDistribution,"predicates"> & { co
 }
 
 export function draw<T>(items: readonly T[],count: number,options: { replacement: boolean }) {
-  checkDraw(options);
-  checkOptions(options, ["replacement"], "Draw");
+  checkShape(options, { replacement: "boolean" }, "Draw");
   const { replacement } = options;
   return {
     map: (fn: (item: T) => Row): Batch => ({ mode: "sample", replacement, pool: items.map(fn), count }),
@@ -125,7 +120,8 @@ type SpellAdjustment = Readonly<{
 
 export function spellAdjustment(input: SpellAdjustment) {
   const { onAdd, ...spec } = input;
-  checkOptions(input, ["id", "source", "layout", "onAdd", "endWhen", "placement"], ruleLabel(spec.id, spec.source.name));
+  checkShape(input, { id: "string", source: "value", layout: "value?", onAdd: "value", endWhen: "string",
+    placement: "string?" }, ruleLabel(spec.id, spec.source?.name));
   const batch: Batch = "pool" in onAdd ? onAdd : { mode: "fixed", pool: onAdd, count: onAdd.length };
   return { ...spec, kind: "rows" as const, batch };
 }

@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { integerInRange, checkOptions,requireValid,id,literal,validateIdentity } from "../compiler/identity";
+import { integerInRange, checkOptions, checkShape,requireValid,id,literal,validateIdentity } from "../compiler/identity";
 import { checkModifier, poolLayout } from "../dsl";
 import type { Check, Effect, Guard, Outcome, Row, RowDefinition, Selector } from "../dsl";
 
@@ -14,29 +14,32 @@ function register<T extends { key: string }>(table: Map<string, T>, item: T) {
 
 function validateLayout(layout: NonNullable<RowDefinition["layout"]>) {
   if (layout?.kind !== "pools") {
-    checkOptions(layout, ["kind", "childPrefix", "tagPrefix", "labelPrefix"], "Row layout");
+    checkShape(layout, { kind: "string?", childPrefix: "string", tagPrefix: "string", labelPrefix: "string" }, "Row layout and Hero Lab ID prefixes");
     requireValid(layout.kind === undefined || layout.kind === "rows", "Invalid row layout");
     return;
   }
   requireValid(layout[poolLayout] === true, "Use effectPools(prefix, options) for a pool layout");
-  checkOptions(layout, ["kind", "prefix", "reroll", "tracking"], "Pool layout");
-  requireValid(typeof layout.reroll === "boolean", "Expected a boolean for reroll");
+  checkShape<Omit<typeof layout, typeof poolLayout>>(layout, {
+    kind: "string", prefix: "string", reroll: "boolean", tracking: "value",
+  }, "Pool layout");
   const { tracking } = layout;
   requireValid(layout.reroll || tracking.onReset === undefined, "onReset requires reroll");
-  checkOptions(tracking, ["editor", "policy", "storage", "title", "instructions", "activation", "onActivate", "onSpend", "onReset"], "Tracker");
+  checkShape(tracking, { editor: "value?", policy: "value?", storage: "value?", title: "string?", instructions: "string?",
+    activation: "string?", onActivate: "value?", onSpend: "value?", onReset: "array?" }, "Tracker");
   if (tracking.policy !== undefined)
-    checkOptions(tracking.policy, ["cost", "spendOn", "concurrency", "disabled", "canActivate"], "Activation policy");
+    checkShape(tracking.policy, { cost: "value?", spendOn: "string?", concurrency: "string?", disabled: "string?",
+      canActivate: "value?" }, "Activation policy");
   if (tracking.storage !== undefined)
-    checkOptions(tracking.storage, ["version", "field", "capacity", "codec"], "Tracker storage");
+    checkShape(tracking.storage, { version: "string", field: "value?", capacity: "value?", codec: "value?" }, "Tracker storage");
 }
 
 function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition) {
-  checkOptions(source, ["name", "reference", "help"], "Spell source");
-  if (source.reference !== undefined) checkOptions(source.reference, ["name", "level", "school"], "Spell reference");
+  checkShape(source, { name: "string", reference: "value?", help: "string?" }, "Spell source");
+  if (source.reference !== undefined) checkShape(source.reference, { name: "string?", level: "value", school: "string" }, "Spell reference");
   if (layout !== undefined) validateLayout(layout);
-  checkOptions(batch, ["native", "mode", "replacement", "pool", "count"], "Draw");
+  checkShape(batch, { native: "value?", mode: "string", replacement: "boolean?", pool: "array", count: "value" }, "Draw");
   const { count, pool, mode } = batch;
-  for (const row of pool) checkOptions(row, ["target", "effect"], "Effect row");
+  for (const row of pool) checkShape(row, { target: "value", effect: "value" }, "Effect row");
   const prefix = layout?.kind === "pools" ? layout.prefix : undefined;
   const prefixes = layout && layout.kind !== "pools" ? layout :
     { childPrefix: prefix ?? parent, tagPrefix: prefix ?? parent, labelPrefix: "#" };

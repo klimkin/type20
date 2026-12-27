@@ -7,7 +7,7 @@ import {
   absent, fieldTest, focus, hasFocus, linked, lt, numberField, present, root, self, sum, tagNumber, tagValue, type Target,
 } from "./expressions";
 import { tag, type RecordRef, type CatalogRecord } from "../compiler/records";
-import { effectKeys, recordEffects, type RecordOptions } from "./record-effects";
+import { effectShape, recordEffects, type RecordOptions } from "./record-effects";
 import { disabled } from "./traits";
 
 const types = { extraordinary: "Extra", supernatural: "Super", spellLike: "SpellLike" };
@@ -33,7 +33,9 @@ function specialAbility(
   const { dc, value, showValue } = spec;
   if (showValue && value === undefined) throw Error("No value to show: " + spec.name);
   return {
-    ...recordHeader(component, spec, [...effectKeys, "dc", "value", "showValue", "type", "kind"]), programs, fields, grants, analysis,
+    ...recordHeader(component, spec, {
+      ...effectShape, dc: "string?", value: "value?", showValue: "string?", type: "string?", kind: "value?",
+    }), programs, fields, grants, analysis,
     tags: [
       ...(spec.type !== undefined ? [tag("AbilType", lookup(types, spec.type, "ability type", spec))] : []),
       ...[spec.kind ?? []].flat().map(kind => tag("SpecType", lookup(kinds, kind, "ability kind", spec))), ...marks, ...tags,

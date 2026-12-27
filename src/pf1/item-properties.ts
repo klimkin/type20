@@ -7,7 +7,7 @@ import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effec
 import { absent, each, heroTagged, numberField, parent, present, tagValue } from "./expressions";
 import { tag, type CatalogRecord } from "../compiler/records";
 import { components } from "./components";
-import { effectKeys, recordEffects, type RecordOptions } from "./record-effects";
+import { effectShape, recordEffects, type RecordOptions } from "./record-effects";
 
 type Property<K extends string> = Identity<"itemProperty"> & Omit<RecordOptions<"equipment">, "effects"> & {
   price: { bonus: number } | { gold: number }; casterLevel?: number;
@@ -90,7 +90,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     };
   }
   return {
-    ...recordHeader("ItemPower", spec, [...effectKeys, "price", "casterLevel"]), analysis: compiled.analysis,
+    ...recordHeader("ItemPower", spec, { ...effectShape, effects: "value?", price: "value", casterLevel: "value?" }), analysis: compiled.analysis,
     fields: { ...("bonus" in price ? { iPrice: price.bonus } : { iPriceCash: price.gold }), iCL: spec.casterLevel, ...compiled.fields },
     tags: [tag("PowerType", powerType), ...(spec.toggle !== undefined ? [tag("Helper", "Shadow")] : []), ...compiled.tags],
     programs: compiled.programs, ...(companion && { companion }),

@@ -1,9 +1,9 @@
-import { checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
+import { checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
 import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, find, numberField, on, present, when, type Effect } from "../program";
 import type { Action } from "../adjustment";
-import { effectKeys, equipmentEffects, type EquipmentOptions } from "./record-effects";
+import { effectShape, equipmentEffects, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
 
 export { tag, sharedProcedure, type CatalogRecord, type Publication } from "../compiler/records";
@@ -12,7 +12,7 @@ export { prose } from "../compiler/prose";
 
 // Custom records can enter a catalog without going through a named builder.
 export function catalog(spec: Parameters<typeof buildCatalog>[0]) {
-  checkOptions(spec, ["name", "author", "records", "procedures"], spec.name);
+  checkShape(spec, { name: "string", author: "string?", records: "array", procedures: "array?" }, spec.name);
   for (const { component, identity, companion } of spec.records) {
     checkReplacement(component, identity);
     if (companion) checkReplacement(companion.component, companion.identity);
@@ -64,9 +64,9 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
   }));
   const effects = equipmentEffects({ ...spec, effects: actions }, nativeSkills);
   return {
-    ...recordHeader("Wondrous", spec, [
-      ...effectKeys, "cost", "weight", "casterLevel", "school", "slot",
-    ]),
+    ...recordHeader("Wondrous", spec, {
+      ...effectShape, cost: "value?", weight: "value?", casterLevel: "value?", school: "string?", slot: "string",
+    }),
     grants: effects.grants, analysis: effects.analysis,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
     tags: [
@@ -86,10 +86,10 @@ export function deity(spec: Identity<"deity"> & {
   domains: readonly RecordRef<"domain">[]; favoredWeapons: readonly RecordRef<"weapon">[]; category?: string;
 }): CatalogRecord {
   return {
-    ...recordHeader("Deity", spec, [
-      "portfolio", "nation", "symbol", "worshippers", "sacredAnimal", "alignment", "domains", "favoredWeapons",
-      "category",
-    ]),
+    ...recordHeader("Deity", spec, {
+      portfolio: "string", nation: "string", symbol: "string", worshippers: "string?", sacredAnimal: "string?",
+      alignment: "value", domains: "array", favoredWeapons: "array", category: "string?",
+    }),
     uniqueness: "unique",
     fields: { deiPortfol: spec.portfolio, deiNation: spec.nation, deiSymbol: spec.symbol,
       deiWorship: spec.worshippers, deiSacAnim: spec.sacredAnimal },
@@ -100,6 +100,6 @@ export function deity(spec: Identity<"deity"> & {
 }
 
 export function animalTrick(spec: Identity<"animalTrick"> & { dc: number; requiresFeat: RecordRef<"feat"> }): CatalogRecord {
-  return { ...recordHeader("AnimTrick", spec, ["dc", "requiresFeat"]), uniqueness: "useronce",
+  return { ...recordHeader("AnimTrick", spec, { dc: "value", requiresFeat: "value" }), uniqueness: "useronce",
     fields: { triDC: quantity(spec.dc, "trick DC", spec) }, tags: [tag("ReqFeat", referenceId(spec.requiresFeat, "feat"))] };
 }

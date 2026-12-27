@@ -1,4 +1,4 @@
-import { checkOptions, ruleLabel } from "./identity";
+import { checkShape, type OptionShape, ruleLabel } from "./identity";
 import { compileForm, type Form } from "./form";
 import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
@@ -19,9 +19,11 @@ export type RecordIdentity<Replacement extends RecordRef = RecordRef> = {
   sources?: readonly Publication[]; editor?: Form; programs?: readonly Program[];
 };
 // Keep runtime validation and projection exhaustive when RecordIdentity grows.
-export const identityKeys = Object.freeze(Object.keys({
-  id: true, name: true, description: true, summary: true, replaces: true, sources: true, editor: true, programs: true,
-} satisfies Record<keyof RecordIdentity, true>) as (keyof RecordIdentity)[]);
+export const identityShape = {
+  id: "string", name: "string", description: "string?", summary: "string?", replaces: "value?",
+  sources: "array?", editor: "value?", programs: "array?",
+} satisfies OptionShape<RecordIdentity>;
+export const identityKeys = Object.freeze(Object.keys(identityShape) as (keyof RecordIdentity)[]);
 
 export type Link<K extends string = string> = RecordRef<K> | Feature<K>;
 type Value = number | string;
@@ -68,12 +70,17 @@ function bootstrap(grant: Grant): Bootstrap {
     ...fields(values).map(v => ["assignval", v] as const)];
 }
 
-function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing {
-  const { id, name, description, summary, replaces, sources } = r.identity;
-  for (const source of sources ?? []) checkOptions(source, ["source", "name", "parent"], ruleLabel(id, name) + " source");
-  if (!name.trim()) throw Error("Missing record name");
-  if (Object.hasOwn(r.identity, "replaces") && replaces == null)
+export function checkIdentity(identity: RecordIdentity) {
+  const { id, name, replaces } = identity;
+  if (typeof name !== "string" || !name.trim()) throw Error("Missing record name");
+  if (Object.hasOwn(identity, "replaces") && replaces == null)
     throw Error(ruleLabel(id, name) + " — Missing replacement target. Check the reference or omit replaces to create a new record.");
+}
+
+function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing {
+  checkIdentity(r.identity);
+  const { id, name, description, summary, replaces, sources } = r.identity;
+  for (const source of sources ?? []) checkShape(source, { source: "string", name: "string?", parent: "string?" }, ruleLabel(id, name) + " source");
   // Hero Lab requires evaluations before validation and prerequisites.
   const order = { run: 0, validate: 1, require: 2, prerequisite: 3 };
   const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);

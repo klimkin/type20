@@ -1,6 +1,6 @@
-import { integerInRange, checkOptions, ruleLabel } from "../compiler/identity";
+import { integerInRange, checkOptions, checkShape, type OptionShape, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
-import { identityKeys, recordId, type CatalogRecord, type Link, type RecordIdentity, type RecordRef } from "../compiler/records";
+import { checkIdentity, identityShape, recordId, type CatalogRecord, type Link, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
 
 // A builder accepts its own kind and any listed broader queries. A
@@ -61,11 +61,11 @@ export function checkReplacement(component: string, identity: Identity) {
 }
 
 // Adding a field to a record also requires declaring it to the runtime validator.
-export function recordHeader<C extends ComponentSet, T extends ComponentIdentity<NoInfer<C>>,
-  const K extends readonly (keyof NoInfer<T> & string)[]>(
-  component: C, identity: T, options: K & (Exclude<keyof T, keyof RecordIdentity | K[number]> extends never ? unknown : never),
+export function recordHeader<C extends ComponentSet, T extends ComponentIdentity<NoInfer<C>>>(
+  component: C, identity: T, options: OptionShape<Omit<NoInfer<T>, keyof RecordIdentity>>,
 ) {
-  checkOptions(identity, [...identityKeys, ...options], ruleLabel(identity.id, identity.name));
+  checkIdentity(identity);
+  checkShape(identity, { ...identityShape, ...options } as OptionShape<T>, ruleLabel(identity.id, identity.name));
   if ("casterLevel" in identity && identity.casterLevel !== undefined)
     quantity(identity.casterLevel, "caster level", identity);
   checkReplacement(component, identity);
@@ -99,9 +99,16 @@ export function lookup<T extends object>(names: T, value: unknown, kind: string,
 }
 
 export function namedId<T extends Record<string, string>>(
-  names: T, value: keyof T | { id: string }, kind: string, rule: Rule,
+  names: T, value: keyof T | { id: string }, kind: string, rule: Rule, options?: { closed: true; labeled?: boolean },
 ) {
-  if (value && typeof value === "object" && "id" in value && typeof value.id === "string") return value.id;
+  if (value && typeof value === "object") {
+    const label = ruleLabel(rule.id, rule.name);
+    if (options?.labeled) checkShape<{ id: string; name?: string }>(value, { id: "string", name: "string?" }, label + " " + kind);
+    else checkOptions(value, ["id"], label + " " + kind);
+    if (typeof value.id !== "string" || (options?.closed && !Object.values(names).includes(value.id)))
+      throw Error(label + " — Unknown " + kind + ": " + value.id);
+    return value.id;
+  }
   return lookup(names, value, kind, rule);
 }
 

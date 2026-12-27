@@ -1,4 +1,4 @@
-import { integerInRange, checkFlags, checkOptions } from "../compiler/identity";
+import { integerInRange, checkShape, checkOptions } from "../compiler/identity";
 import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
 import { checks, type SaveCheck } from "./checks";
@@ -22,8 +22,8 @@ export type HitDiceScaling = {
 const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric) => skills.map(skill => increase(innateRanks(referenceId(skill, "skill")),amount));
 
 export function scaleByHitDice(scale: HitDiceScaling) {
-  checkFlags(scale, "armor", "spellcasting");
-  checkOptions(scale, ["armor", "spellcasting", "ability", "innateSkills", "spellSource", "resistanceBase"], "Hit dice scaling");
+  checkShape(scale, { armor: "boolean?", spellcasting: "boolean?", ability: "value?", innateSkills: "array?",
+    spellSource: "string?", resistanceBase: "value?" }, "Hit dice scaling");
   if (scale.resistanceBase !== undefined) quantity(scale.resistanceBase, "base resistance");
   const rules: Program[] = [];
   if (scale.resistanceBase !== undefined) {
@@ -112,7 +112,8 @@ export type Familiar = {
   levelMessage: string; featMessage: string;
 };
 export function improvedFamiliar(spec: Familiar) {
-  checkOptions(spec, ["minCasterLevel", "feat", "waiveFor", "resistanceBase", "levelMessage", "featMessage"], "Familiar");
+  checkShape(spec, { minCasterLevel: "value", feat: "value", waiveFor: "value", resistanceBase: "value",
+    levelMessage: "string", featMessage: "string" }, "Familiar");
   quantity(spec.minCasterLevel, "minimum caster level");
   quantity(spec.resistanceBase, "base resistance");
   const familiar = tagValue(hero,"CompIs","cArcFamil");

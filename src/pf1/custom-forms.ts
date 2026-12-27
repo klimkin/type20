@@ -10,11 +10,13 @@ import { movement } from "./race";
 import { skills } from "./components";
 import { abilities } from "./references";
 import { abilityNames } from "./checks";
-import { checkFlags, checkOptions, ruleLabel } from "../compiler/identity";
+import { checkShape, ruleLabel } from "../compiler/identity";
 import { lookup, quantity, signedInteger } from "./validation";
 import { abilityModifier } from "./requirements";
 
-const sizes = { diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2 } satisfies Record<Size, number>;
+const sizes = {
+  fine: -4, diminutive: -3, tiny: -2, small: -1, medium: 0, large: 1, huge: 2, gargantuan: 3, colossal: 4,
+} satisfies Record<Size, number>;
 
 const native = { grab: abilities.grab.id, trip: abilities.trip.id, pounce: abilities.pounce.id, ferocity: "raFerocity", web: "raWeb" };
 
@@ -46,11 +48,13 @@ function spellTrample(id: string, damage: NaturalAttack["damage"]) {
 }
 
 export function creatureForm(form: CreatureForm): Profile {
-  checkFlags(form, "polymorph");
-  checkOptions(form, [
-    "id", "name", "help", "size", "speed", "reach", "polymorph", "movement", "maneuver", "ranges", "senses",
-    "attacks", "powers", "resistance", "vulnerable", "grants", "strength", "dexterity", "constitution", "naturalArmor",
-  ] satisfies (keyof CreatureForm)[], ruleLabel(form.id, form.name));
+  const size = lookup(sizes, form.size, "creature size", form);
+  checkShape(form, {
+    id: "string", name: "string", help: "string?", size: "string", speed: "value", reach: "value?", polymorph: "boolean?",
+    movement: "value?", maneuver: "string?", ranges: "value?", senses: "array?", attacks: "array?", powers: "array?",
+    resistance: "value?", vulnerable: "array?", grants: "array?", strength: "value?", dexterity: "value?",
+    constitution: "value?", naturalArmor: "value?",
+  }, ruleLabel(form.id, form.name));
   for (const key of Object.keys(form.movement ?? {})) lookup(movement, key, "movement", form);
   for (const key of Object.keys(form.ranges ?? {})) lookup(rangedSenses, key, "sense", form);
   for (const key of Object.keys(form.resistance ?? {})) lookup(energy, key, "resistance", form);
@@ -60,7 +64,7 @@ export function creatureForm(form: CreatureForm): Profile {
   quantity(form.speed, "movement speed", form);
   if (form.reach !== undefined) quantity(form.reach, "reach", form);
   const effects: Action[] = [
-    { kind: "heroValue", id: "tSize", displayName: "creature size", amount: lookup(sizes, form.size, "creature size", form), step: "form" },
+    { kind: "heroValue", id: "tSize", displayName: "creature size", amount: size, step: "form" },
     set(physical("Speed", "tSpeed"), form.speed),
   ];
   if (form.reach !== undefined) effects.push({ kind: "heroValue", id: "tReach", displayName: "reach", amount: form.reach, step: "reach" });
@@ -106,7 +110,7 @@ export function creatureForm(form: CreatureForm): Profile {
     }
   }
   for (const attack of form.attacks ?? []) {
-    checkOptions(attack, ["kind", "damage", "count"], ruleLabel(form.id, form.name) + " attack");
+    checkShape(attack, { kind: "string", damage: "string", count: "value?" }, ruleLabel(form.id, form.name) + " attack");
     if (attack.kind === "trample" && form.polymorph) {
       if (attack.count !== undefined) attackCount(attack.count);
       grants.push(spellTrample(form.id + "T", attack.damage));

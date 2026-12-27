@@ -1,12 +1,12 @@
-import { checkOptions } from "./identity";
+import { checkShape } from "./identity";
 import { absent, loading, present, type Field, type Numeric, type Test } from "./expressions";
 import { cases, decrease, increase, stop, stopIf, when, type Effects } from "./effects";
 
 export function initializeOrReset(spec: {
   fresh: Test; restore?: Effects; initialize: Effects; reset?: { skipWhen: Test; validate?: Effects };
 }) {
-  checkOptions(spec, ["fresh", "restore", "initialize", "reset"], "Initialization");
-  if (spec.reset !== undefined) checkOptions(spec.reset, ["skipWhen", "validate"], "Reset");
+  checkShape(spec, { fresh: "value", restore: "array?", initialize: "array", reset: "value?" }, "Initialization");
+  if (spec.reset !== undefined) checkShape(spec.reset, { skipWhen: "value", validate: "array?" }, "Reset");
   const { fresh,restore,initialize,reset } = spec;
   const skipLoad = stopIf(present(loading));
   return [
@@ -24,10 +24,11 @@ export type Lifecycle = {
 };
 
 export function lifecycle(spec: Lifecycle): Effects {
-  checkOptions(spec, ["requested", "active", "idle", "activate", "deactivate", "resume", "reset", "available", "canActivate"], "Lifecycle");
-  if (spec.resume !== undefined) checkOptions(spec.resume, ["pending", "effects"], "Resume");
-  if (spec.reset !== undefined) checkOptions(spec.reset, ["requested", "effects"], "Reset");
-  if (spec.available !== undefined) checkOptions(spec.available, ["exhausted", "effects"], "Availability");
+  checkShape(spec, { requested: "value", active: "value", idle: "value", activate: "array", deactivate: "array",
+    resume: "value?", reset: "value?", available: "value?", canActivate: "array?" }, "Lifecycle");
+  if (spec.resume !== undefined) checkShape(spec.resume, { pending: "value", effects: "array" }, "Resume");
+  if (spec.reset !== undefined) checkShape(spec.reset, { requested: "value", effects: "array" }, "Reset");
+  if (spec.available !== undefined) checkShape(spec.available, { exhausted: "value", effects: "array" }, "Availability");
   const { reset,available,resume,active,requested,activate,deactivate } = spec;
   const guards = [spec.idle,...(spec.canActivate ?? [])];
   const enter = guards.reduceRight<Effects>((body,test) => [when(test,body)],activate);

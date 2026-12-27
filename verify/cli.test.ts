@@ -61,6 +61,29 @@ test("a single-file build rejects old catalog names before writing a file", asyn
   await trial.reject("Spell", "Owl (rOwl) — Unknown monster role: Spell");
 });
 
+test("a direct build preserves the last valid creature when a field or native size is wrong", async () => {
+  const trial = directBuild("monster", body => `import { catalog, monster } from ${JSON.stringify(pf1)};
+    export default catalog({ name: "Trial", records: [monster({
+      id: "rOwl", name: "Owl", role: "combat", alignment: "N", type: "tpAnimal", grants: [], pickName: "Owl",
+      organization: "Solitary", treasure: "None", hitDice: 1, hp: 4, challenge: 1, modifiers: {}, ${body}
+    })] });`);
+  await trial.accept('environment: "Forest", size: { id: "Small11" }', 'field="rEnviron" value="Forest"');
+  await trial.reject('size: "small"', /Owl.*environment/);
+  await trial.reject('environment: "Forest", size: { id: "Smal11" }', /Owl.*creature size.*Smal11/);
+});
+
+test("a direct build refuses an editor button with a misspelled confirmation", async () => {
+  const trial = directBuild("button", key => `import { catalog, feat } from ${JSON.stringify(pf1)};
+    import { program } from ${JSON.stringify(pathToFileURL(resolve("src/core.ts")).href)};
+    const button = { id: "reset", kind: "button", label: "Reset", ${key}: "Erase all?", actions: [program.stop] };
+    export default catalog({ name: "Trial", records: [feat({ id: "fTrial", name: "Trial",
+      editor: { id: "Reset", title: "Trial", panel: "Trial", template: "Reset", width: 150, height: 50,
+        rows: [{ controls: [button], top: 5, left: 5 }] }
+    })] });`);
+  await trial.accept("confirm", 'confirm="Erase all?"');
+  await trial.reject("confrim", "Unknown option: confrim");
+});
+
 test("direct builds accept an equipment query but preserve known gear kinds", async () => {
   const trial = directBuild("belt", target => `import { catalog, components, equipment, record, wondrousItem } from ${JSON.stringify(pf1)};
     export default catalog({ name: "Belts", records: [wondrousItem({

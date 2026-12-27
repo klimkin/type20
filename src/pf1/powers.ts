@@ -1,4 +1,4 @@
-import { checkFlags, checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
+import { checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
 import { reads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
@@ -20,15 +20,15 @@ export function inheritedTemplate(spec: Identity<"template"> & {
   page: number; summoning: string; challenge: { fromHD: number; increase: number };
   grants: NonNullable<CatalogRecord["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
 }): CatalogRecord {
-  checkFlags(spec, "societyLegal");
-  checkOptions(spec.challenge, ["fromHD", "increase"], ruleLabel(spec.id, spec.name) + " challenge");
+  checkShape(spec.challenge, { fromHD: "value", increase: "value" }, ruleLabel(spec.id, spec.name) + " challenge");
   quantity(spec.page, "page", spec);
   quantity(spec.challenge.fromHD, "challenge threshold", spec, 1);
   quantity(spec.challenge.increase, "challenge increase", spec);
   return {
-    ...recordHeader("Template", spec, [
-      "page", "summoning", "challenge", "grants", "defenses", "familiar", "societyLegal",
-    ]),
+    ...recordHeader("Template", spec, {
+      page: "value", summoning: "string", challenge: "value", grants: "array", defenses: "value", familiar: "value?",
+      societyLegal: "boolean?",
+    }),
     uniqueness: "useronce",
     fields: { tmInfSumm: spec.summoning, srcPageNum: spec.page },
     tables: { tmCRArray: { [spec.challenge.fromHD]: spec.challenge.increase } },
@@ -59,7 +59,7 @@ export function stance(spec: Identity<"classAbility"> & {
   if (spec.class?.recordType !== "class") throw Error(label + " — Expected a class reference");
   if (!spec.category?.id || !spec.category.requiresState || !spec.category.exclusiveGroup)
     throw Error(label + " — Expected a stance category such as ragePower");
-  checkOptions(spec.category, ["id", "name", "requiresState", "exclusiveGroup"], label + " category");
+  checkShape(spec.category, { id: "string", name: "string", requiresState: "string", exclusiveGroup: "string" }, label + " category");
   if (typeof spec.toggle !== "string" || !spec.toggle.trim()) throw Error(label + " — Expected a toggle label");
   if (typeof spec.duration === "number") quantity(spec.duration, "stance duration", spec, 1);
   schedule("abilityValue", reads(spec.duration), label);
@@ -71,9 +71,9 @@ export function stance(spec: Identity<"classAbility"> & {
   const amount = stanceAmount(spec.bonus, spec);
   analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(amount));
   return {
-    ...recordHeader("CustomSpec", spec, [
-      "class", "category", "conflict", "duration", "toggle", "display", "bonus",
-    ]),
+    ...recordHeader("CustomSpec", spec, {
+      class: "value", category: "value", conflict: "string", duration: "value", toggle: "string", display: "array", bonus: "value",
+    }),
     analysis, uniqueness: "unique", fields: { actName: spec.toggle },
     tags: [
       ...["LvNameApp","SbNameApp"].flatMap(group => [
@@ -97,7 +97,7 @@ export function equipmentOccupancy(spec: Identity<"mechanics"> & {
   const slot = namedId({ offHand: "EquipOff" }, spec.slot, "equipment slot", spec);
   const fields = { secondary: "wIs2nd", double: "wIsDouble" };
   return {
-    ...recordHeader("Mechanics", spec, ["slot", "occupiedBy"]),
+    ...recordHeader("Mechanics", spec, { slot: "value", occupiedBy: "array" }),
     programs: [clearUnusedTag("Hero", slot, components.weapons.component, components.naturalWeapons.component,
       spec.occupiedBy.map(f => lookup(fields, f, "occupancy condition", spec)))],
   };
@@ -114,7 +114,7 @@ export function conferredChecks(spec: Identity<"adjustment"> & {
     t.kind === "ability" ? t.score + " checks" : t.kind).join(", "));
   if (stackingTag) analysis.details.push("Type20 tracks the highest contribution on untyped totals");
   return {
-    ...recordHeader("InPlay", spec, ["duration", "bonus", "targets"]), analysis,
+    ...recordHeader("InPlay", spec, { duration: "string", bonus: "value", targets: "array" }), analysis,
     fields: { pDuration: spec.duration, pMinimum: amount, pMaximum: amount },
     tags: [
       tag("OthAdjCat","Class"), tag("Helper","AdjConfer"),
@@ -130,11 +130,11 @@ export function thrownAttack(spec: Identity<"weapon"> & {
   const label = ruleLabel(spec.id, spec.name);
   const damage = withRuleContext(label, () => weaponDamage(spec.damage));
   if (!spec.critical) throw Error(label + " — Missing critical range");
-  checkOptions(spec.critical, ["minimum", "multiplier"], label + " critical");
+  checkShape(spec.critical, { minimum: "value", multiplier: "value" }, label + " critical");
   quantity(spec.critical.minimum, "critical minimum", spec, 1, 20);
   quantity(spec.critical.multiplier, "critical multiplier", spec, 2);
   return {
-    ...recordHeader("Weapon", spec, ["damage", "damageType", "critical"]),
+    ...recordHeader("Weapon", spec, { damage: "string", damageType: "string", critical: "value" }),
     fields: { wFixRanDam: damage, wIterGap: 0 },
     tags: [
       ...["GearNoSize","FixSizeDmg","NoOutGear","NoSelect","BucklerOK","Proficient","Helper"].map(t => tag("Helper",t)),
@@ -151,9 +151,9 @@ export function casterLevelManeuvers(spec: Identity<"adjustment"> & {
   if (spec.attack?.component !== "Weapon" || !spec.attack.identity)
     throw Error(ruleLabel(spec.id, spec.name) + " — Expected a thrown attack record");
   return {
-    ...recordHeader("InPlay", spec, [
-      "attack", "maneuvers", "prefix", "calculate", "maxProjectiles",
-    ]),
+    ...recordHeader("InPlay", spec, {
+      attack: "value", maneuvers: "array", prefix: "string", calculate: "value?", maxProjectiles: "value?",
+    }),
     validateCatalog(records) {
       const id = spec.attack.identity.id;
       if (!records.some(r => r.component === "Weapon" && r.identity.id === id))

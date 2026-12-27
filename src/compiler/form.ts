@@ -1,4 +1,4 @@
-import { integerInRange } from "./identity";
+import { checkShape, integerInRange, type OptionShape } from "./identity";
 import type { Portal, DataEntry, Entity } from "./document";
 import type { Saved } from "./state";
 import { key, read, Scope, type Test, type Selection, type Filter } from "./expressions";
@@ -28,10 +28,31 @@ export type Form = {
   purchase?: { template: string; bootstrap: string };
 };
 
+// Purchase forms and dynamic editors share these controls. Validate the
+// active variant so e.g. a misspelled confirmation never becomes a one-click action.
+const common = { kind: "string", id: "string", caption: "value?" } as const;
+const controlShapes = {
+  button: { ...common, label: "string", confirm: "string?", actions: "array" },
+  toggle: { ...common, bind: "value", label: "string" },
+  caption: { ...common, text: "string", title: "boolean?" },
+  picker: { ...common, bind: "value", component: "string", initial: "string?", filter: "value?", visible: "value?" },
+  menu: { ...common, bind: "value", choices: "array", visible: "value?" },
+  counter: { ...common, bind: "value" },
+  edit: { ...common, bind: "value", maxLength: "value?" },
+  label: { ...common, body: "array", warning: "boolean?" },
+} satisfies { [K in Control["kind"]]: OptionShape<Extract<Control, { kind: K }>> };
+
 export function input(c: Control): Portal {
+  if (!Object.hasOwn(controlShapes, c.kind)) throw Error("Unknown editor control: " + c.kind);
+  const label = "Editor control " + c.id;
+  checkShape(c, controlShapes[c.kind], label);
+  if (c.caption) checkShape(c.caption, { id: "string", text: "string", showInvalid: "boolean?", left: "value?", top: "value?" },
+    label + " caption");
+  if ("visible" in c && c.visible !== undefined && !integerInRange(c.visible, 1)) throw Error(label + " — Invalid visible count");
   const id = key(c.id);
   switch (c.kind) {
     case "button":
+      if (c.confirm !== undefined && !c.confirm.trim()) throw Error(label + " — Expected confirmation text");
       if (!c.actions.length) throw Error("Empty button: "+id);
       return ["portal",{ id,style: "actSmall" },["action",{ action: "trigger",buttontext: c.label,
         ...(c.confirm && { confirm: c.confirm }) },["trigger",{},renderEffects(c.actions,new Scope("trigger"))]]];
@@ -45,12 +66,15 @@ export function input(c: Control): Portal {
         ? ["menu_things",attrs,["candidate",{},read(c.filter,new Scope())]] : ["menu_things",attrs]];
     }
     case "menu":
+      for (const choice of c.choices) checkShape(choice, { display: "string", value: "value" }, label + " choice");
       if (!c.choices.length || new Set(c.choices.map(c => c.value)).size !== c.choices.length ||
           c.choices.some(c => !Number.isFinite(c.value))) throw Error("Invalid menu choices");
       return ["portal",{ id,style: "menuNormal" },["menu_literal",{ field: key(c.bind.id),maxvisible: c.visible ?? 6 },
         ...c.choices.map(choice => ["choice",choice] as const)]];
     case "counter": return ["portal",{ id,style: "incrSimple" },["incrementer",{ field: key(c.bind.id) }]];
-    case "edit": return ["portal",{ id,style: "editNormal" },["edit",{ field: key(c.bind.id),
+    case "edit":
+      if (c.maxLength !== undefined && !integerInRange(c.maxLength, 1)) throw Error(label + " — Invalid maxLength");
+      return ["portal",{ id,style: "editNormal" },["edit",{ field: key(c.bind.id),
       ...(c.maxLength !== undefined && { maxlength: c.maxLength }) }]];
     case "label": return ["portal",{ id,style: c.warning ? "lblWarning" : "lblNormal" },
       ["label",{},["labeltext",{},renderEffects(c.body,new Scope("label"))]]];
@@ -66,6 +90,8 @@ function position({ rows,visibility }: Form) {
       if (!Number.isFinite(value)) throw Error("Invalid position");
       return String(value);
     }
+    checkShape(value, { relativeTo: "string", edge: "string", offset: "value?" }, "Editor position");
+    if (!["left", "right", "top", "width"].includes(value.edge)) throw Error("Invalid editor edge: " + value.edge);
     if (!placed.has(value.relativeTo)) throw Error("Unplaced control: "+value.relativeTo);
     const n = value.offset ?? 0;
     return portal(value.relativeTo)+"."+value.edge+(n ? (n > 0 ? " + " : " - ")+axis(Math.abs(n)) : "");
@@ -89,6 +115,7 @@ function position({ rows,visibility }: Form) {
     });
   }
   for (const group of visibility ?? []) {
+    checkShape(group, { hide: "array", when: "value" }, "Editor visibility");
     lines.push("if ("+read(group.when,new Scope("position"))+") then");
     for (const control of group.hide) {
       if (!placed.has(control.id)) throw Error("Unknown control: "+control.id);
@@ -118,6 +145,14 @@ export function formSections(spec: {
 }
 
 export function compileForm(form: Form,component: string): { entity: Entity; controls: DataEntry[] } {
+  checkShape(form, {
+    id: "string", title: "string", template: "string", panel: "string", width: "value", height: "value", rows: "array",
+    visibility: "array?", order: "array?", purchase: "value?",
+  }, "Editor");
+  if (form.purchase) checkShape(form.purchase, { template: "string", bootstrap: "string" }, "Purchase record IDs");
+  for (const row of form.rows) checkShape(row, {
+    controls: "array", top: "value", left: "value", width: "value?", gap: "value?", equalWidth: "boolean?",
+  }, "Editor row");
   const id = key(form.id),entity = key("g"+id),panel = key("p"+id),layout = key("l"+id);
   const controls = form.rows.flatMap(r => r.controls);
   const order = form.order ?? controls;

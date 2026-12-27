@@ -1,4 +1,4 @@
-import { integerInRange, checkOptions } from "./identity";
+import { integerInRange, checkShape } from "./identity";
 import { expr, read, local, eq, format, subtract, each, eachThing, focus, gt, lt, absent, type Filter, type Numeric, type Target } from "./expressions";
 import { concentrate, declare, decrease, exitLoop, forEachThing, forEachPick, sequence, stop, increase, set, when, type Effects, type Query } from "./effects";
 import { character, code, left, length, mid, position, range, right } from "./collections";
@@ -40,8 +40,7 @@ function sampler({ size,count,replacement }: Sampling) {
 }
 
 export function sample(options: Sampling,visit: (index: Numeric) => Effects): Effects {
-  checkOptions(options, ["size", "count", "replacement"], "Sample");
-  if (typeof options.replacement !== "boolean") throw Error("Expected a boolean replacement policy");
+  checkShape(options, { size: "value", count: "value", replacement: "boolean" }, "Sample");
   const { declarations,fill,draw } = sampler(options);
   return [...declarations,...fill,draw(visit)];
 }
@@ -86,9 +85,9 @@ function orderedSample(size: Numeric,count: number,replacement: boolean,
 }
 
 export function sampleNative(options: NativeSample,visit: Visit): Effects {
-  checkOptions(options, ["source", "from", "filter", "count", "replacement", "insufficient"], "Native sample");
+  checkShape(options, { source: "value", from: "string", filter: "value?", count: "value", replacement: "boolean",
+    insufficient: "array?" }, "Native sample");
   const { count,replacement,source,from,filter,insufficient } = options;
-  if (typeof replacement !== "boolean") throw Error("Expected a boolean replacement policy");
   if (from !== "definitions" && from !== "picks") throw Error("Unknown sampling source: " + from);
   if (!integerInRange(count, 1)) throw Error("Invalid native sample count");
   const definitions = from === "definitions";

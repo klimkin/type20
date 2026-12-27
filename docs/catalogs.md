@@ -152,10 +152,11 @@ Define a custom source with `userSource("T20Bell", "Bellwater")`.
 Use `userSource("T20Bell")` where the source is already defined.
 The compiler supplies the parent group.
 
-Use `role: "combat"` or `role: "spellcaster"` for a monster. A direct
-build rejects unrecognized names such as `role: "Spell"`. Where the
-builder accepts a native tag, pass an explicit ID such as
-`role: { id: "Spell" }`. Hero Lab resolves that ID when loading the file.
+For a monster, use `role: "combat"`, `"spellcaster"`, `"skill"`, `"special"`
+or `"any"`. Supply the creature's environment, organization and treasure
+even when they are absent from its description. A direct build checks the
+required fields and the native role and size tags. For example, it accepts
+`role: { id: "Spell" }` and rejects `role: "Spell"` or `size: { id: "Smal11" }`.
 
 An innate spell can count as a sense with `innate.atWill(spells.seeAlignment,
 subtype, { sense: true })`. Use `innate.alternateForm(spells.alterSelf,
@@ -370,7 +371,10 @@ The Keel, Hush and Squall variants share the `deepwater` options. They improve
 damage reduction, add ranks in Fly and reduce the number of bonus languages
 by one with `bonusLanguageCountAdjustment: -1`.
 
-The builders cover the patterns exercised here. A deity accepts the verified LE and CE aliases or an explicit native alignment tag ID. A creature size accepts `"medium"` or a native size tag such as `{ id: "Medium0" }`. Type20 checks the format of references used in scripts. Hero Lab resolves records from installed data.
+Monsters and companions accept all nine Pathfinder sizes, from `"fine"`
+to `"colossal"`, or a matching native tag such as `{ id: "Small11" }`.
+A deity accepts the LE and CE aliases or an explicit native alignment tag
+ID. Hero Lab resolves references to installed records.
 
 ### Custom magic items
 

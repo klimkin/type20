@@ -1,4 +1,4 @@
-import { checkOptions } from "../compiler/identity";
+import { checkShape } from "../compiler/identity";
 import type { Adjustment, SavedCounters } from "../adjustment";
 import { declare,set } from "../compiler/effects";
 import { format,labelText,local } from "../compiler/expressions";
@@ -23,11 +23,12 @@ export function renderEditor(editor: Editor) {
 
 export function counterEditor(rule: Adjustment): DataEntry[] {
   if (!rule.editor) return [];
-  const keys = "content" in rule.editor ? ["title", "width", "height", "content"] :
-    "labels" in rule.editor ? ["labels"] : ["label", "input"];
-  checkOptions(rule.editor, ["prefix", ...keys], "Adjustment editor");
   if ("content" in rule.editor) return renderEditor(rule.editor);
-  if ("labels" in rule.editor) return counterList(rule.editor, rule.source.name);
+  if ("labels" in rule.editor) {
+    checkShape(rule.editor, { prefix: "string", labels: "array" }, "Adjustment editor");
+    return counterList(rule.editor, rule.source.name);
+  }
+  checkShape(rule.editor, { prefix: "string", label: "string", input: "value" }, "Adjustment editor");
   const { prefix,label,input } = rule.editor;
   if (!rule.inputs?.includes(input)) throw Error("Undeclared editor counter");
   return renderEditor({ prefix,title: rule.source.name,width: 300,height: 60,content: [

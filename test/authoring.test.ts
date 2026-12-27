@@ -104,6 +104,89 @@ test("bad creature options name the rejected input before Hero Lab sees it", () 
   expect(() => pf.raceDefinition("rEagle").hasNaturalAttack("tallons")).toThrow("tallons");
 });
 
+test("missing monster data and unnamed native size tags cannot silently change a creature", () => {
+  const { environment, ...incomplete } = monster;
+  // @ts-expect-error Omitting a mandatory field must also fail a direct build.
+  expect(() => pf.monster(incomplete)).toThrow(/Trial.*environment/);
+  for (const key of ["environment", "pickName", "organization", "treasure", "grants"])
+    expect(() => pf.monster({ ...monster, [key]: undefined })).toThrow(key);
+  const companion = { ...creature, hands: 2, classes: [pf.classes.druid], byLevel: {} };
+  const typo = { id: "Smal11" } as const;
+  // @ts-expect-error An explicit native size must be one of Pathfinder's size tags.
+  expect(() => pf.monster({ ...monster, size: typo })).toThrow(/creature size.*Smal11/);
+  // @ts-expect-error Companion tags share the same size vocabulary.
+  expect(() => pf.animalCompanion({ ...companion, size: typo })).toThrow(/creature size.*Smal11/);
+  // @ts-expect-error Explicit role tags follow the same policy.
+  expect(() => pf.monster({ ...monster, role: { id: "Speel" } })).toThrow(/monster role.*Speel/);
+  const valid = pf.monster({ ...incomplete, environment, size: { id: "Small11", name: "Small" }, role: { id: "Skill" } });
+  const result = compile(pf.catalog({ name: "Creatures", records: [valid] }));
+  expect(result).toContain('group="RaceSize" tag="Small11" name="Small"');
+  expect(result).toContain('group="RaceRole" tag="Skill"');
+  expect(result).toContain('field="rEnviron" value="Wood"');
+});
+
+test("smallest and largest native sizes work in race filters and creature profiles", () => {
+  const input = pf.chooseRace({ sizes: ["fine", "gargantuan", "colossal"] }).input;
+  const race = compile(pf.adjustment({ ...base, inputs: [input], effects }));
+  expect(race).toContain("RaceSize.Fine14");
+  expect(race).toContain("RaceSize.Gargant3");
+  expect(race).toContain("RaceSize.Colossal4");
+  const shapes = compile(pf.adjustment({ ...base, profiles: [
+    creatureForm({ ...form, id: "tFine", size: "fine" }),
+    creatureForm({ ...form, id: "tColossal", size: "colossal" }),
+  ] }));
+  expect(shapes).toContain("herofield[tSize].value = -4");
+  expect(shapes).toContain("herofield[tSize].value = 4");
+});
+
+test("required choices and text are checked on other builders too", () => {
+  // @ts-expect-error A direct build might leave out a deity's portfolio.
+  expect(() => pf.deity({ ...base, nation: "Here", symbol: "Wolf", alignment: "LE", domains: [], favoredWeapons: [] }))
+    .toThrow(/Trial.*portfolio/);
+  // @ts-expect-error Required grants cannot be silently dropped.
+  expect(() => pf.creatureSubtype({ ...base, requiresType: pf.creatureTypes.animal, classSkills: [] }))
+    .toThrow(/Trial.*grants/);
+  // @ts-expect-error An unset duration must not compile as a blank field.
+  expect(() => pf.conferredChecks({ ...base, bonus: pf.morale(1), targets: [pf.checks.will] }))
+    .toThrow(/Trial.*duration/);
+});
+
+test("both editor types reject button typos without dropping the confirmation", () => {
+  const button = { kind: "button", id: "drop", label: "Drop", actions: [program.stop] } as const;
+  const build = (control: program.Control) => pf.catalog({ name: "Reset", records: [
+    pf.feat({ ...base, editor: { id: "Reset", title: "Check", panel: "Edit", template: "Reset", width: 150, height: 50,
+      rows: [{ controls: [control], top: 10, left: 10 }] } }),
+  ] });
+  const dynamic = (control: program.Control) => pf.adjustment({ ...base, effects,
+    editor: { prefix: "Reset", title: "Check", width: 150, height: 50, content: [program.place(control, 10, 10, 100)] },
+  });
+  for (const editor of [build, dynamic]) {
+    const typo = { ...button, confrim: "Drop all?" };
+    expect(() => compile(editor(typo))).toThrow(/confrim/);
+    // @ts-expect-error Confirmation requires text.
+    expect(() => compile(editor({ ...button, confirm: false }))).toThrow(/confirm/);
+    expect(compile(editor({ ...button, confirm: "Drop all?" }))).toContain('confirm="Drop all?"');
+    // @ts-expect-error Title is a flag on captions.
+    expect(() => compile(editor({ kind: "caption", id: "test", text: "Title", title: "no" }))).toThrow(/title/);
+  }
+});
+
+test("nested captions, literal menus and script flags cannot accept misspelled options", () => {
+  const menu = { id: "mode", kind: "menu", bind: program.state.index, choices: [{ value: 1, display: "Yes" }] } as const;
+  const build = (control: program.Control) => pf.catalog({ name: "Selections", records: [
+    pf.feat({ ...base, editor: { id: "Pick", title: "Choose", panel: "Edit", template: "Pick", width: 100, height: 40,
+      rows: [{ controls: [control], left: 0, top: 0 }] } }),
+  ] });
+  const caption = { id: "caption", text: "Mode", showInvlaid: true };
+  expect(() => build({ ...menu, caption })).toThrow("showInvlaid");
+  const choice = { ...menu.choices[0], dispaly: "No" };
+  expect(() => build({ ...menu, choices: [choice] })).toThrow("dispaly");
+  // @ts-expect-error Truthy strings must not enable script options.
+  expect(() => program.on("level", [program.stop], { explicitIndex: "false" })).toThrow("explicitIndex");
+  // @ts-expect-error A disabled rule must not turn on because a string is truthy.
+  expect(() => pf.adjustment({ ...base, effects, initiallyEnabled: "false" })).toThrow("initiallyEnabled");
+});
+
 test("invalid alignments cannot turn every outcome into the fallback", () => {
   const outcomes = { identical: pf.morale(2).persistent(), opposite: pf.penalty(1).consumable(),
     otherwise: pf.morale(1).persistent() };

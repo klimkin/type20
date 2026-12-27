@@ -1,4 +1,4 @@
-import { checkFlags, checkOptions, ruleLabel } from "./compiler/identity";
+import { checkShape, checkOptions, ruleLabel } from "./compiler/identity";
 import { checkCollection, checkComponent, checkFilter } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
@@ -308,12 +308,12 @@ type Spec = Readonly<{
   exclusive?: string;
 }>;
 export function adjustment(input: Spec) {
-  checkFlags(input, "initiallyEnabled");
   const { name, effects = [], grants = [], profiles, ...spec } = input;
-  checkOptions(input, [
-    "id", "name", "help", "initiallyEnabled", "setup", "programs", "editor", "placement",
-    "category", "minion", "polyForm", "gizmo", "requirements", "inputs", "effects", "grants", "profiles", "exclusive",
-  ] satisfies (keyof Spec)[], ruleLabel(spec.id, name));
+  checkShape(input, {
+    id: "string", name: "string", help: "string?", initiallyEnabled: "boolean?", setup: "array?", programs: "array?",
+    editor: "value?", placement: "string?", category: "string?", minion: "value?", polyForm: "value?", gizmo: "value?",
+    requirements: "array?", inputs: "array?", effects: "array?", grants: "array?", profiles: "array?", exclusive: "string?",
+  }, ruleLabel(spec.id, name));
   if (spec.minion !== undefined) {
     checkOptions(spec.minion, ["id", "race"], "Attached actor");
     if (typeof spec.minion.race === "object") checkOptions(spec.minion.race, ["input", "directSpeeds"], "Actor race choices");

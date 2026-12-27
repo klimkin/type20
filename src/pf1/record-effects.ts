@@ -1,7 +1,7 @@
 import { grantStages } from "./timing";
 import { grantLink, type GrantTarget } from "./grants";
 import { lookup, requireKind } from "./validation";
-import { integerInRange, checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
+import { integerInRange, checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Selection, type Target } from "./expressions";
@@ -39,7 +39,9 @@ export function itemSpell(spell: NativeRecord<"spell">, ...info: [] | [NativeRec
   return { kind: "itemSpell", spell: spellReference(spell), info: info.length ? spellReference(info[0]) : spell };
 }
 
-export const effectKeys = ["requirements", "toggle", "effects", "uses", "grants"] as const;
+export const effectShape = {
+  requirements: "array?", toggle: "value?", effects: "array?", uses: "value?", grants: "array?",
+} as const;
 export type RecordOptions<D extends "record" | "equipment" | "progression" = "record"> = {
   requirements?: readonly Requirement[];
   toggle?: Toggle;
@@ -69,7 +71,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
     if (typeof toggle === "string" && !toggle.trim()) throw Error("Empty toggle label");
     if (!spec.effects?.length) throw Error("Toggle without effects");
   }
-  if (uses !== undefined) checkOptions(uses, ["count", "per"], "Daily uses");
+  if (uses !== undefined) checkShape(uses, { count: "value", per: "string" }, "Daily uses");
   const period = uses && lookup(periods, uses.per, "usage period");
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
   if (constant !== undefined && !integerInRange(constant, 1))

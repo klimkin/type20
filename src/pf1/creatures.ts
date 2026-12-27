@@ -1,4 +1,4 @@
-import { integerInRange, checkFlags, checkOptions } from "../compiler/identity";
+import { integerInRange, checkShape } from "../compiler/identity";
 import { type RecordRef, link, tag, type CatalogRecord } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
@@ -30,16 +30,13 @@ export const innate = {
   flight: (feet: number, maneuver: Maneuver) =>
     link("xFly", [tag("Value", quantity(feet, "flight speed")), tag("Maneuver", lookup(maneuvers, maneuver, "flight maneuverability"))]),
   atWill(spell: GrantTarget<"spell">, subtype: string, options: { sense?: boolean } = {}) {
-    if (!options || typeof options !== "object" || (options.sense !== undefined && typeof options.sense !== "boolean"))
-      throw Error("Expected atWill options such as { sense: true }");
-    checkOptions(options, ["sense"], "At will");
+    checkShape(options, { sense: "boolean?" }, "At will (sense)");
     return grantLink("spell", spell, [
       tag("Helper","SpellLike"), tag("Usage","AtWill"), ...(options.sense ? [tag("SpecType","Sense")] : []), tag("Subtype",subtype),
     ]);
   },
   attack: (a: NaturalAttack & { role?: "primary" | "secondary"; twoHanded?: boolean }) => {
-    checkFlags(a, "twoHanded");
-    checkOptions(a, ["kind", "damage", "count", "role", "twoHanded"], "Natural attack");
+    checkShape(a, { kind: "string", damage: "string", count: "value?", role: "string?", twoHanded: "boolean?" }, "Natural attack");
     return link(lookup(attacks, a.kind, "natural attack"), [
       ...(a.count !== undefined ? [tag("Value",attackCount(a.count))] : []), tag("wMain",naturalDamage(a.damage)),
       ...(a.role !== undefined ? [tag("Helper", lookup({ primary: "NatPrimary", secondary: "NatOverSec" }, a.role, "attack role"))] : []),
@@ -73,11 +70,10 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
   requiresType: RecordRef<"creatureType">; classSkills: readonly RecordRef<"skill">[]; grants: readonly Gift[];
   societyLegal?: boolean; perHitDie?: HitDiceScaling;
 }): CatalogRecord {
-  checkFlags(spec, "societyLegal");
   return {
-    ...recordHeader("Subtype", spec, [
-      "requiresType", "classSkills", "grants", "societyLegal", "perHitDie",
-    ]),
+    ...recordHeader("Subtype", spec, {
+      requiresType: "value", classSkills: "array", grants: "array", societyLegal: "boolean?", perHitDie: "value?",
+    }),
     uniqueness: "unique",
     tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",referenceId(spec.requiresType, "creatureType")),
       tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => referenceId(skill, "skill")).map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
@@ -85,23 +81,29 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
   };
 }
 
-type RaceSize = Size | { id: string; name?: string };
+type RaceSize = Size | { id: (typeof sizes)[Size]; name?: string };
 function sizeTag(spec: Creature, label = false) {
-  const size = namedId(sizes, spec.size, "creature size", spec);
+  const size = namedId(sizes, spec.size, "creature size", spec, { closed: true, labeled: true });
   const name = typeof spec.size === "string" ? (label ? spec.size[0]!.toUpperCase() + spec.size.slice(1) : undefined) : spec.size.name;
   return tag("RaceSize", size, name);
 }
 type StatBlock = Partial<Record<AbilityScore,number>>;
 type Creature<K extends string = string> = Identity<K> & { alignment: Alignment; size: RaceSize; type: RecordRef<"creatureType">; grants: readonly Gift[] };
-const roles = { spellcaster: "Spell", combat: "Combat" };
+const roles = { spellcaster: "Spell", combat: "Combat", skill: "Skill", any: "Any", special: "Special" } as const;
 export type Monster = Creature<"race"> & {
-  role: keyof typeof roles | { id: string }; pickName: string; environment: string; organization: string; treasure: string;
+  role: keyof typeof roles | { id: (typeof roles)[keyof typeof roles] }; pickName: string; environment: string; organization: string; treasure: string;
   hitDice: number; hp: number; challenge: number; modifiers: StatBlock;
   featCountAdjustment?: number; casterLevel?: number; bonusLanguageCountAdjustment?: number;
   improve?: readonly Improvement[]; ranksPerHitDie?: readonly RecordRef<"skill">[];
 };
 
 export function monster(spec: Monster): CatalogRecord {
+  const header = recordHeader("Race", spec, {
+    alignment: "string", size: "value", type: "value", grants: "array", role: "value", pickName: "string",
+    environment: "string", organization: "string", treasure: "string", hitDice: "value", hp: "value", challenge: "value",
+    modifiers: "value", featCountAdjustment: "value?", casterLevel: "value?", bonusLanguageCountAdjustment: "value?",
+    improve: "array?", ranksPerHitDie: "array?",
+  });
   quantity(spec.hitDice, "hit dice", spec, 1);
   quantity(spec.hp, "hit points", spec, 1);
   nonnegative(spec.challenge, "challenge rating", spec);
@@ -119,18 +121,14 @@ export function monster(spec: Monster): CatalogRecord {
     improved.add(id);
   }
   return {
-    ...recordHeader("Race", spec, [
-      "alignment", "size", "type", "grants", "role", "pickName", "environment", "organization", "treasure",
-      "hitDice", "hp", "challenge", "modifiers", "featCountAdjustment", "casterLevel",
-      "bonusLanguageCountAdjustment", "improve", "ranksPerHitDie",
-    ]),
+    ...header,
     fields: {
       pickname: spec.pickName, rHitDice: spec.hitDice, rHPStart: spec.hp, rFeat: spec.featCountAdjustment,
       rEnviron: spec.environment, rOrgan: spec.organization, rTreasure: spec.treasure,
       rSpCastLev: spec.casterLevel, rCR: spec.challenge, rLangBonus: spec.bonusLanguageCountAdjustment,
       ...Object.fromEntries(Object.entries(spec.modifiers).map(([key,value]) => ["r"+key,value])),
     },
-    tags: [sizeTag(spec), tag("HasType",referenceId(spec.type, "creatureType")), tag("RaceRole",namedId(roles, spec.role, "monster role", spec)),
+    tags: [sizeTag(spec), tag("HasType",referenceId(spec.type, "creatureType")), tag("RaceRole",namedId(roles, spec.role, "monster role", spec, { closed: true })),
       tag("RaceType","NPC"), ...lookup(axes, spec.alignment, "alignment", spec).map(a => tag("Alignment",a))],
     grants: spec.grants, programs: racialImprovements(spec.improve ?? [], spec.ranksPerHitDie ?? []),
   };
@@ -142,7 +140,6 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
   byLevel: Readonly<Record<number, Progression>>;
 }): CatalogRecord {
   const type = referenceId(spec.type, "creatureType");
-  checkFlags(spec, "quadruped");
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
   for (const [level, changes] of Object.entries(spec.byLevel)) {
@@ -153,9 +150,10 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
     }
   }
   return {
-    ...recordHeader("AnimalComp", spec, [
-      "alignment", "size", "type", "grants", "hands", "quadruped", "classes", "requirements", "byLevel",
-    ]),
+    ...recordHeader("AnimalComp", spec, {
+      alignment: "string", size: "value", type: "value", grants: "array", hands: "value", quadruped: "boolean?",
+      classes: "array", requirements: "array?", byLevel: "value",
+    }),
     fields: { rNumHands: quantity(spec.hands, "number of hands", spec) }, tables,
     tags: [
       ...lookup(axes, spec.alignment, "alignment", spec).map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),

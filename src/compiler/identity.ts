@@ -32,10 +32,26 @@ export function checkOptions(value: object, allowed: readonly string[], context:
   }
 }
 
-export function checkFlags<T extends object>(options: T, ...names: (keyof T & string)[]) {
-  for (const key of names)
-    if (options[key] !== undefined && typeof options[key] !== "boolean")
-      throw Error("Expected a boolean for " + key);
+// Bun can compile a rule without type checking it. Tie the runtime keys,
+// required fields and primitive checks to the same public options type.
+// Domain checks (a named tag, a valid range, etc.) stay with the builder.
+type Kind<T> = [T] extends [boolean] ? "boolean" : [T] extends [string] ? "string" :
+  [T] extends [readonly unknown[]] ? "array" : "value";
+export type OptionShape<T> = {
+  [K in keyof T]-?: undefined extends T[K] ? `${Kind<Exclude<T[K], undefined>>}?` : Kind<T[K]>;
+};
+
+export function checkShape<T extends object>(value: T, shape: OptionShape<NoInfer<T>>, context: string) {
+  const keys = Object.keys(shape) as (keyof T & string)[];
+  checkOptions(value, keys, context);
+  for (const key of keys) {
+    const rule = shape[key], input = value[key];
+    if (input === undefined && rule.endsWith("?")) continue;
+    if (input == null) throw Error(context + " — Missing " + key);
+    if (rule.startsWith("boolean") && typeof input !== "boolean") throw Error(context + " — Expected a boolean for " + key);
+    if (rule.startsWith("string") && typeof input !== "string") throw Error(context + " — Expected text for " + key);
+    if (rule.startsWith("array") && !Array.isArray(input)) throw Error(context + " — Expected an array for " + key);
+  }
 }
 
 export function withRuleContext<T>(label: string, build: () => T): T {
