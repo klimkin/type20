@@ -6,6 +6,10 @@ import { pools } from "../test/simulation/pools";
 import { parseXml } from "../tools/xml";
 import { penalties, rows, zero } from "../test/simulation/reading";
 import harrowing from "../rules/harrowing";
+import wards from "../examples/wards";
+import wild from "../examples/wild-watch";
+import training from "../examples/training";
+import { cards } from "../test/simulation/reading";
 
 test("a saved reading preserves its active attack, spent use and persistent penalties", () => {
   const { fresh, run } = pools(harrowing);
@@ -186,4 +190,138 @@ test("the tracker cannot share saved storage with a display or scratch field", (
       layout:effectPools("Own",{storage:{version:"F1",field:program.state.savedText(field)}}),
       onAdd:[{target:checks.will,effect:luck(1).consumable()}],
     }))).toThrow("conflicts");
+});
+
+// Sources: examples/wards.ts, docs/simulator.md (Fortitude costs two of four charges),
+// and docs/trackers.md (default disabled policy pauses without spending).
+test("Fortitude pays twice, refuses a third activation and leaves Reflex untouched", () => {
+  const { fresh, run } = pools(wards, { prepaid: true });
+  const hero = fresh(), fort = hero.actions[0]!, reflex = hero.actions[1]!;
+  run(hero);
+  for (const remaining of [2, 0]) {
+    fort.abilActive = 1;
+    expect(run(hero)[1][2]).toBe(2);
+    expect(fort.livename).toContain(`(${remaining}/4)`);
+    const saved = hero.root.Notes;
+    hero.root.pIsOn = 0;
+    expect(run(hero)).toEqual([zero, zero]);
+    hero.root.pIsOn = 1;
+    expect(run(hero)[1][2]).toBe(2);
+    expect(hero.root.Notes).toBe(saved);
+    fort.abilActive = 0;
+    expect(run(hero)).toEqual([zero, zero]);
+    expect(reflex.livename).toContain("(4/4)");
+  }
+  fort.abilActive = 1;
+  expect(run(hero)).toEqual([zero, zero]);
+  expect(fort.shown).toBe(0);
+  expect(reflex.livename).toContain("(4/4)");
+});
+
+// Source: docs/trackers.md, a paused use occupies the exclusive activation slot.
+test("Wild watch refuses Will while a Reflex use is paused", () => {
+  const { fresh, run } = pools(wild);
+  const hero = fresh();
+  const catalog = ["tpAnimal", "tpMagBeast", "tpAnimal"].map((type, i) => ({
+    fields: { name: String(i), id: "race" + i }, tags: ["HasType." + type],
+  }));
+  run(hero, { catalog, random: () => 0 });
+  const reflex = hero.actions[0]!, will = hero.actions[1]!;
+  reflex.abilActive = 1;
+  expect(run(hero)[1][1]).toBe(1);
+  hero.root.pIsOn = 0;
+  expect(run(hero)).toEqual([zero, zero]);
+  const saved = hero.root.Notes;
+  will.abilActive = 1;
+  expect(run(hero)).toEqual([zero, zero]);
+  expect(hero.root.Notes).toBe(saved);
+  hero.root.pIsOn = 1;
+  expect(run(hero)[1]).toEqual([0, 1, 0, 0, 0, 0]);
+  expect(will.abilActive).toBe(0);
+  expect(will.livename).toContain("(1/1)");
+});
+
+// Source: examples/training.ts and docs/trackers.md, separate READY/ACTIVE/USED rows.
+test("Training drill spends separate penalties and history preserves the ongoing initiative", () => {
+  const row = rows(parseXml(compile(training)).all("thing")), hero = row.fresh();
+  expect(row.run(hero)).toEqual([zero, [0, 0, 0, 0, 0, 3]]);
+  const penalties = hero.slice(1).filter(f => String(f.livename).includes("READY"));
+  expect(penalties).toHaveLength(2);
+  for (const penalty of penalties) {
+    penalty.pIsOn = 1;
+    expect(row.run(hero)).toEqual([[-2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 3]]);
+    penalty.pIsOn = 0;
+    expect(row.run(hero)).toEqual([zero, [0, 0, 0, 0, 0, 3]]);
+    expect(penalty.shown).toBe(0);
+    hero[0]!.pAdjust = 1;
+    expect(row.run(hero)).toEqual([zero, [0, 0, 0, 0, 0, 3]]);
+    expect(penalty.shown).toBe(1);
+    expect(penalty.livename).toContain("USED");
+    hero[0]!.pAdjust = 0;
+  }
+});
+
+// Source: docs/trackers.md, initialization creates ready uses without activating them.
+test("both layouts initialize consumables ready", () => {
+  const row = rows(parseXml(compile(training)).all("thing")), list = row.fresh();
+  row.run(list);
+  expect(list.slice(1).filter(f => String(f.livename).includes("READY")).map(f => f.pIsOn)).toEqual([0, 0]);
+  const pool = pools(wards, { prepaid: true }), hero = pool.fresh();
+  expect(pool.run(hero)).toEqual([zero, zero]);
+  expect(hero.actions.map(a => a.abilActive)).toEqual([0, 0]);
+  expect(hero.actions.every(a => String(a.livename).includes("(4/4)"))).toBe(true);
+});
+
+// Source: Harrowing spell text and docs/harrowing.md, all spent ends penalties.
+test("Harrowing ends its penalties after every bonus is spent", () => {
+  const { fresh, run } = pools(harrowing), hero = fresh();
+  expect(run(hero, { draw: cards })[0]).toEqual(penalties);
+  for (const action of hero.actions) {
+    while (action.shown) {
+      action.abilActive = 1;
+      run(hero);
+      action.abilActive = 0;
+      run(hero);
+    }
+  }
+  expect(run(hero)).toEqual([zero, zero]);
+  expect(hero.root.livename).toContain("Ended");
+});
+
+// Source: examples/wild-watch.ts and docs/dsl.md, three distinct draws or no save.
+test("Wild watch draws distinct races at the catalog boundary", () => {
+  const tracker = pools(wild);
+  for (const size of [2, 3, 4, 101]) {
+    const hero = tracker.fresh(), trace: string[] = [];
+    const catalog = Array.from({ length: size }, (_, i) => ({
+      fields: { name: String(i), id: "race" + i }, tags: ["HasType.tpAnimal"],
+    }));
+    tracker.run(hero, { catalog, random: () => 0, trace });
+    if (size === 2) {
+      expect(hero.root.Notes).toBe("");
+      expect(trace).toEqual([]);
+    } else {
+      expect(trace.map(t => t.split(" ").at(-2))).toEqual(["race0", "race1", "race2"]);
+      expect(hero.actions[0]!.livename).toContain("(3/3)");
+    }
+  }
+});
+
+// Source: Harrowing spell text, a neutral caster chooses LG, LE, CG or CE;
+// first suit contains one card of each alignment, hence one penalty and one +2 use.
+test("each neutral opposition gives its penalty and changing it waits for a redraw", () => {
+  const { fresh, run, press, trigger } = pools(harrowing);
+  for (const opposite of ["LG", "LE", "CG", "CE"]) {
+    const hero = fresh();
+    run(hero, { alignment: "N" });
+    press(hero, opposite);
+    expect(run(hero, { alignment: "N", draw: Array.from({ length: 9 }, (_, i) => i) })[0]).toEqual([-1, 0, 0, 0, 0, 0]);
+    const doubled = hero.actions.find(a => a.actName === "Attack +2")!;
+    doubled.abilActive = 1;
+    expect(run(hero, { alignment: "N" })[1]).toEqual([2, 0, 0, 0, 0, 0]);
+    const saved = hero.root.Notes;
+    trigger(hero, opposite === "LG" ? "CE" : "LG");
+    expect(run(hero, { alignment: "N" })[1]).toEqual([2, 0, 0, 0, 0, 0]);
+    expect(hero.root.Notes).toBe(saved);
+  }
 });
