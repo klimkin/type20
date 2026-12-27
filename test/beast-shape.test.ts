@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
+import { parseXml } from "../tools/xml";
 import rules, { outputName } from "../rules/beast-shape";
 
 test("production keeps its four saved IDs and delegates every rank to Pathfinder", () => {
@@ -14,7 +15,13 @@ test("production keeps its four saved IDs and delegates every rank to Pathfinder
     expect(xml).toContain('field="pDuration" value="1 min./level"');
     expect(xml).toContain('<child entity="PolyForm"/>');
     expect(xml).toContain(`state.thing[pBeasShap${rank}].tagids[PolyAllow.?,","]`);
-    expect([...xml.matchAll(/call \w+/g)].map(m => m[0])).toEqual([1, 2, 3].map(n => `call Pha${n}BeaSh${rank}`));
+    expect(xml).toContain('<tag group="Helper" tag="AdjPolymor"/>');
+    const jobs = parseXml(xml).one("thing").all("eval").filter(job => job.text.includes("call Pha"));
+    expect(jobs.map(job => [job.attr("phase"), job.attr("priority"), job.text.trim()])).toEqual([
+      ["First", "200", `call Pha1BeaSh${rank}`],
+      ["First", "250", `call Pha2BeaSh${rank}`],
+      ["First", "10000", `call Pha3BeaSh${rank}`],
+    ]);
     expect(xml).toContain("foreach pick in gizmo from BaseRace");
     expect(xml).toContain('foreach pick in gizmo from BaseNatWep where "Helper.AllwFormAb"');
   }

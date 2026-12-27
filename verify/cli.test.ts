@@ -22,38 +22,52 @@ const file = (name: string) => join(dir, name);
 const output = (name: string) => join(dir, "output", name);
 const harrowingPath = output("Type20-Harrowing-DSL");
 
+const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
+
+// Exercise the actual CLI without a type check. Failure must leave
+// both an absent destination and a previous successful build alone.
+function directBuild(name: string, source: (input: string) => string) {
+  const input = file(name + ".ts"), output = Bun.file(file("Type20-" + name + ".user"));
+  async function run(expression: string) {
+    await Bun.write(input, source(expression));
+    return $`bun ${resolve("src/cli.ts")} ${input} ${file(name + ".user")}`.cwd(dir).quiet().nothrow();
+  }
+  return {
+    async accept(expression: string, expected: string) {
+      const result = await run(expression);
+      expect(result.exitCode, result.stderr.toString()).toBe(0);
+      expect(await output.text()).toContain(expected);
+    },
+    async reject(expression: string, expected: string | RegExp) {
+      const previous = await output.exists() ? await output.text() : undefined;
+      const result = await run(expression);
+      expect(result.exitCode, expression).not.toBe(0);
+      const error = expect(result.stderr.toString(), expression);
+      if (typeof expected === "string") error.toContain(expected);
+      else error.toMatch(expected);
+      if (previous === undefined) expect(await output.exists()).toBe(false);
+      else expect(await output.text()).toBe(previous);
+    },
+  };
+}
+
 test("a single-file build rejects old catalog names before writing a file", async () => {
-  const source = file("old-role.ts");
-  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
-  await Bun.write(source, `import { catalog, monster } from ${JSON.stringify(pf1)};
+  const trial = directBuild("old-role", role => `import { catalog, monster } from ${JSON.stringify(pf1)};
     export default catalog({ name: "Trial", records: [monster({
-      id: "rOwl", name: "Owl", role: "Spell", alignment: "N", size: "medium",
+      id: "rOwl", name: "Owl", role: "${role}", alignment: "N", size: "medium",
       type: "tpAnimal", grants: [], pickName: "Owl", environment: "Forest",
       organization: "Solitary", treasure: "None", hitDice: 1, hp: 4, challenge: 1, modifiers: {},
     })] });`);
-  const result = await $`bun ${resolve("src/cli.ts")} ${source} ${file("old-role.user")}`.quiet().nothrow();
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stderr.toString()).toContain("Owl (rOwl) — Unknown monster role: Spell");
-  expect(await Bun.file(file("Type20-old-role.user")).exists()).toBe(false);
+  await trial.reject("Spell", "Owl (rOwl) — Unknown monster role: Spell");
 });
 
 test("direct builds accept an equipment query but preserve known gear kinds", async () => {
-  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
-  const source = file("belt.ts"), out = file("Type20-belt.user");
-  const buildBelt = async (target: string) => {
-    await Bun.write(source, `import { catalog, components, equipment, record, wondrousItem } from ${JSON.stringify(pf1)};
-      export default catalog({ name: "Belts", records: [wondrousItem({
-        id: "ioTrial", name: "Trial belt", slot: "waist", replaces: ${target},
-      })] });`);
-    return $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
-  };
-  expect((await buildBelt('record(components.gear, "ioBelt")')).exitCode).toBe(0);
-  const previous = await Bun.file(out).text();
-  expect(previous).toContain('replaces="ioBelt"');
-  const failure = await buildBelt("equipment.furs");
-  expect(failure.exitCode).not.toBe(0);
-  expect(failure.stderr.toString()).toContain("Trial belt (ioTrial) — Expected a wondrous item replacement, received gear");
-  expect(await Bun.file(out).text()).toBe(previous);
+  const trial = directBuild("belt", target => `import { catalog, components, equipment, record, wondrousItem } from ${JSON.stringify(pf1)};
+    export default catalog({ name: "Belts", records: [wondrousItem({
+      id: "ioTrial", name: "Trial belt", slot: "waist", replaces: ${target},
+    })] });`);
+  await trial.accept('record(components.gear, "ioBelt")', 'replaces="ioBelt"');
+  await trial.reject("equipment.furs", "Trial belt (ioTrial) — Expected a wondrous item replacement, received gear");
 });
 
 test("explain reads a rule without building artifacts", async () => {
@@ -144,7 +158,7 @@ test("Harrowing has one picker entry, one parameterized ability and no storage p
   expect(xml).toContain('<child entity="T20HaEnt"/>');
 });
 
-test("the default build replaces the old Beast Shape sample in place", async () => {
+test("the default build includes the Beast Shape file", async () => {
   expect(await Bun.file(output("Type20-Beast-Shape.user")).text()).toBe(compile(beasts));
 });
 
@@ -215,10 +229,15 @@ test("base-36 reserves survive reload", () => checkReserve(file("Type20-reserve"
 test("native draws skip undersized catalogs and sample without replacement", () => checkNativeDraw(file("Type20-wild")));
 
 test("direct builds refuse retired options and ambiguous fallbacks without replacing output", async () => {
-  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
-  const source = file("invalid.ts");
-  const out = file("Type20-invalid.user");
-  await Bun.write(out, "previous build");
+  const trial = directBuild("invalid", expression => `import {gear, equipment, against, add, checks, adjustment, wondrousItem, channelDice, damageType, choose, hero,
+      chooseRace, domains, animalTrick, thrownAttack, spellAdjustment, effectPools, luck, catalog, feat, feats, skills} from ${JSON.stringify(pf1)};
+      import {modifier} from ${JSON.stringify(pathToFileURL(resolve("src/core.ts")).href)};
+      const base = { id:"pTest", name:"Test" }, w = choose(hero.weapons);
+      const tracker = policy => spellAdjustment({ id:base.id, source:{name:base.name}, endWhen:"manual",
+        layout:effectPools("Tst",{policy}), onAdd:[{target:checks.will,effect:luck(1).consumable()}] });
+      const rule = ${expression};
+      export default rule.identity ? catalog({name:"Test", records:[rule]}) : rule;`);
+  await trial.accept("adjustment({...base, effects:[add(checks.will, 1)]})", 'id="pTest"');
   for (const [expression, error] of [
     ['thrownAttack({...base, damage:"1x6", damageType:"piercing", critical:{ minimum:20, multiplier:2 }})', "weapon damage"],
     ['gear({...base, cost:1, weight:1, clothing:"no"})', "boolean for clothing"],
@@ -247,91 +266,33 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     ['tracker({concurrency:"exclusvie"})', "Unknown concurrency"],
     ['tracker({disabled:"Pause"})', "Unknown disabled"],
     ['tracker({spendOn:"start"})', "Unknown spending"],
-  ] as const) {
-    await Bun.write(source, `import {gear, equipment, against, add, checks, adjustment, wondrousItem, channelDice, damageType, choose, hero,
-      chooseRace, domains, animalTrick, thrownAttack, spellAdjustment, effectPools, luck, catalog, feat, feats, skills} from ${JSON.stringify(pf1)};
-      import {modifier} from ${JSON.stringify(pathToFileURL(resolve("src/core.ts")).href)};
-      const base = { id:"pTest", name:"Test" }, w = choose(hero.weapons);
-      const tracker = policy => spellAdjustment({ id:base.id, source:{name:base.name}, endWhen:"manual",
-        layout:effectPools("Tst",{policy}), onAdd:[{target:checks.will,effect:luck(1).consumable()}] });
-      const rule = ${expression};
-      export default rule.identity ? catalog({name:"Test", records:[rule]}) : rule;`);
-    const result = await $`bun ${resolve("src/cli.ts")} ${source} ${out}`.cwd(dir).quiet().nothrow();
-    expect(result.exitCode, expression).not.toBe(0);
-    expect(result.stderr.toString(), expression).toContain(error);
-    expect(await Bun.file(out).text()).toBe("previous build");
-  }
-}, 15000);
+  ] as const) await trial.reject(expression, error);
+}, 20000);
 
 test("direct builds reject a missing or unrelated prerequisite before writing XML", async () => {
-  const source = file("prerequisite.ts"), out = file("Type20-prerequisite.user");
-  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
-  for (const ref of ["skills.fly", "feats.missing"]) {
-    await Bun.write(source, `import { catalog, feat, feats, skills, hasFeat, prerequisite } from ${JSON.stringify(pf1)};
-      export default catalog({ name: "Trial", records: [feat({ id: "fDemo", name: "Demo",
-        requirements: [prerequisite("Required", hasFeat(${ref}))] })] });`);
-    const result = await $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr.toString()).toContain("feat reference");
-    expect(await Bun.file(out).exists()).toBe(false);
-  }
+  const trial = directBuild("prerequisite", ref => `import { catalog, feat, feats, skills, hasFeat, prerequisite } from ${JSON.stringify(pf1)};
+    export default catalog({ name: "Trial", records: [feat({ id: "fDemo", name: "Demo",
+      requirements: [prerequisite("Required", hasFeat(${ref}))] })] });`);
+  for (const ref of ["skills.fly", "feats.missing"]) await trial.reject(ref, "feat reference");
 });
 
-test("direct builds reject a skill in place of an alternate form ability", async () => {
-  const source = file("form.ts"), out = file("Type20-form.user");
-  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
-  await Bun.write(source, `import { catalog, creatureSubtype, creatureTypes, innate, skills, spells } from ${JSON.stringify(pf1)};
+test("direct builds validate the ability used for alternate forms and poison", async () => {
+  const trial = directBuild("traits", grant => `import { abilities, catalog, creatureSubtype, creatureTypes, innate, skills, spells } from ${JSON.stringify(pf1)};
     export default catalog({ name: "Forms", records: [creatureSubtype({
-      id: "stFox", name: "Fox", requiresType: creatureTypes.animal, classSkills: [],
-      grants: [innate.alternateForm(spells.alterSelf, "a human", skills.fly)],
+      id: "stFox", name: "Fox", requiresType: creatureTypes.animal, classSkills: [], grants: [${grant}],
     })] });`);
-  const result = await $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stderr.toString()).toContain("Expected ability reference, received skill");
-  expect(await Bun.file(out).exists()).toBe(false);
-});
-
-test("direct builds reject a skill used as a poison and preserve the last good file", async () => {
-  const source = file("sting.ts"), out = file("Type20-sting.user");
-  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
-  const sting = async (target: string) => {
-    await Bun.write(source, `import { abilities, catalog, creatureSubtype, creatureTypes, innate, skills } from ${JSON.stringify(pf1)};
-      export default catalog({ name: "Sting", records: [creatureSubtype({
-        id: "stTrial", name: "Trial", requiresType: creatureTypes.animal, classSkills: [],
-        grants: [innate.poison(${target}, "sting", 2, 4)],
-      })] });`);
-    return $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
-  };
-  expect((await sting("abilities.strengthPoison")).exitCode).toBe(0);
-  const good = await Bun.file(out).text();
-  expect(good).toContain('thing="raPoiSTR"');
-  for (const target of ["skills.fly"]) {
-    const result = await sting(target);
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr.toString()).toContain("Expected ability reference, received skill");
-    expect(await Bun.file(out).text()).toBe(good);
-  }
+  await trial.reject('innate.alternateForm(spells.alterSelf, "a human", skills.fly)', "Expected ability reference, received skill");
+  await trial.accept('innate.poison(abilities.strengthPoison, "sting", 2, 4)', 'thing="raPoiSTR"');
+  await trial.reject('innate.poison(skills.fly, "sting", 2, 4)', "Expected ability reference, received skill");
 });
 
 test("direct builds refuse skill grants in adjustments and forms without replacing output", async () => {
-  const source = file("shape.ts"), out = file("Type20-shape.user");
-  const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
-  const build = async (body: string) => {
-    await Bun.write(source, `import { adjustment, abilities, creatureForm, skills } from ${JSON.stringify(pf1)};
-      export default adjustment({ id: "pShape", name: "Shape", ${body} });`);
-    return $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
-  };
-  expect((await build("grants: [abilities.scent]")).exitCode).toBe(0);
-  const good = await Bun.file(out).text();
-  expect(good).toContain('thing="xScent"');
+  const trial = directBuild("shape", body => `import { adjustment, abilities, creatureForm, skills } from ${JSON.stringify(pf1)};
+    export default adjustment({ id: "pShape", name: "Shape", ${body} });`);
+  await trial.accept("grants: [abilities.scent]", 'thing="xScent"');
   for (const body of [
     "grants: [skills.fly]",
     'profiles: [{ id: "tWing", name: "Wing", grants: [skills.fly] }]',
     'profiles: [creatureForm({ id: "tBat", name: "Bat", size: "small", speed: 20, grants: [skills.fly] })]',
-  ]) {
-    const result = await build(body);
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stderr.toString()).toMatch(/Shape \(pShape\).*?received skill/);
-    expect(await Bun.file(out).text()).toBe(good);
-  }
+  ]) await trial.reject(body, /Shape \(pShape\).*?received skill/);
 });

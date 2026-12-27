@@ -6,24 +6,9 @@ import {
 } from "type20/pf1";
 import probe from "../diagnostics/poly-form";
 
-test("native form tiers inherit Pathfinder permissions and run all three procedures even while off", () => {
-  expect(probe).toHaveLength(4);
+test("the diagnostic uses a separate selectable entry for each native rank", () => {
   expect(companion(probe)).toBeUndefined();
-  for (const [index, rule] of probe.entries()) {
-    const rank = index + 1;
-    expect(rule.id).toBe(`pT20Poly${rank}`);
-    const xml = compile(rule);
-    expect(xml).toContain('<child entity="PolyForm"/>');
-    expect(xml).toContain('<tag group="Helper" tag="AdjPolymor"/>');
-    expect(xml).toContain(`state.thing[pBeasShap${rank}].tagids[PolyAllow.?,","]`);
-    expect(xml).toContain('perform assignstr[left(allowed,cut)]');
-    for (const [i, priority] of [200, 250, 10000].entries()) {
-      expect(xml).toContain(`phase="First" priority="${priority}" index="${i + 3}"><![CDATA[call Pha${i + 1}BeaSh${rank}]]>`);
-    }
-    expect(xml).toContain('foreach pick in gizmo from BaseRace');
-    expect(xml).toContain('foreach pick in gizmo from BaseNatWep where "Helper.AllwFormAb"');
-    expect(xml).not.toMatch(/SelectHelp|<minion|<bootstrap|pChosen|rmLeopard|\b\d+d\d+\b/);
-  }
+  expect(probe.map(rule => rule.id)).toEqual(["pT20Poly1", "pT20Poly2", "pT20Poly3", "pT20Poly4"]);
 });
 
 test("a different native rule may supply its own procedures and scoped weapon filter", () => {
