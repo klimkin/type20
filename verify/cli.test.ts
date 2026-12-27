@@ -1,3 +1,4 @@
+import { parseXml } from "../tools/xml";
 import { $ } from "bun";
 import { beforeAll, expect, test } from "bun:test";
 import { pathToFileURL } from "node:url";
@@ -137,7 +138,9 @@ test("Harrowing has one picker entry, one parameterized ability and no storage p
   expect(xml.match(/<thing [^>]*compset="Ability"/g)).toHaveLength(1);
   expect(xml.match(/<bootstrap thing="T20HaUse"/g)).toHaveLength(12);
   expect(xml.match(/<assignval field="abValue2"/g)).toHaveLength(12);
-  expect(xml).not.toMatch(/T20HaEdit|T20HaC\d\d|gizmo\.child/);
+  const things = parseXml(xml).all("thing");
+  expect(things.map(t => t.attr("name")).sort()).toEqual(["Harrowing", "Harrowing bonus"]);
+  expect(things.flatMap(t => t.all("bootstrap")).map(b => b.attr("thing"))).toEqual(Array(12).fill("T20HaUse"));
   expect(xml).toContain('<child entity="T20HaEnt"/>');
 });
 

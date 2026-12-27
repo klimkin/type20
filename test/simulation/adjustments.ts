@@ -32,18 +32,17 @@ export function checkAdjustments(xml: string) {
   apply("pTuned",fields);
   apply("pT20Volley",fields,options);
   assert.equal(bow.fields.livename,"Bow");
-  options.tags.push("fRapidShot");
   for (const key of ["abilActive","abilAct2","off"]) {
     options.hero.abilities.fRapidShot = { abilActive: 0, abilAct2: 0, [key]: 1 };
     apply("pT20Volley",fields,options);
     assert.equal(bow.fields.livename,key === "off" ? "Bow [RS +10/+10/+5/+0H]" : "Bow");
   }
   for (const pIsOn of [0,1]) {
-    for (const tags of [[],["xChannel"]]) {
+    for (const channel of [true, false]) {
       const h = hero();
-      h.sheet.xChannel = 0;
-      apply("pT20ChanDC",{ pIsOn,pAdjust: 3 },{ hero: h,tags });
-      assert.equal(h.sheet.xChannel,pIsOn && tags.length ? 3 : 0);
+      if (channel) h.sheet.xChannel = 0;
+      apply("pT20ChanDC",{ pIsOn,pAdjust: 3 },{ hero: h });
+      assert.equal(h.sheet.xChannel ?? 0,pIsOn && channel ? 3 : 0);
     }
     for (const abilActive of [0,1]) {
       const h = hero(), child: Fields = { abilActive, actUser: 4 };

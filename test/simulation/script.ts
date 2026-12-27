@@ -99,9 +99,10 @@ function statement(line: string): Statement {
   if (bonus) {
     const [,operation,field,owner,amountText] = bonus;
     const id = modifierTarget(owner!);
+    if (field === "ModCirc") throw Error("Circumstance modifiers must stack. Unexpected nonstacking macro: " + line);
     const penalty = operation === "penalty";
     const supported = penalty ? /^Pen(Luck|Morale)$/ :
-      /^(Bon(Luck|Morale|Enhance|Insight|Alch|Comp|Profane|Sacred|Trait)|ModCirc|svResist|tACDeflect)$/;
+      /^(Bon(Luck|Morale|Enhance|Insight|Alch|Comp|Profane|Sacred|Trait)|svResist|tACDeflect)$/;
     if (!field || !supported.test(field)) throw Error("Unsupported modifier: " + line);
     const value = macroArgument(amountText!);
     return f => {

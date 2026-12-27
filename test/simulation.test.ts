@@ -6,7 +6,8 @@ import { hero } from "./simulation/expressions";
 import { adjustments, granted } from "./simulation/adjustments";
 import { schedule } from "./simulation/schedule";
 import { compile } from "type20/herolab";
-import { abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
+import { pathfinder } from "./simulation/pathfinder";
+import { catalog, feat, hasFeat, hasRecord, feats, when, abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
 
 test("simulation interleaves activation and parent evaluations by phase and priority", () => {
   const apply = adjustments(`<document>
@@ -52,7 +53,7 @@ test("a procedure can return a value without leaking scratch variables or ending
   const fields = { gCost: 0 };
   call(fields);
   expect(fields.gCost).toBe(2.5);
-  expect(() => script("call offer\nfield[gCost].value = scratch", "", procedures)({})).toThrow("Missing simulation input");
+  expect(() => script("call offer\nfield[gCost].value = scratch", "", procedures)({})).toThrow(/Undeclared.*scratch/);
   expect(() => script("call unknown", "", procedures)).toThrow("call unknown");
   expect(() => script("call outer", "", new Map([["outer", "call offer"], ...procedures]))).toThrow("call offer");
 });
@@ -113,4 +114,27 @@ test("only catalog comparison relaxes initializer order and script formatting", 
   expect(() => compareXml(left,doc(field+tag+tag+"<eval>done</eval>"),"catalog",true)).toThrow("child count");
   const a = '<bootstrap thing="a"/>', b = '<bootstrap thing="b"/>';
   expect(() => compareXml(doc(a+b),doc(b+a),"catalog",true)).toThrow("thing differs");
+});
+
+test("the simulator rejects unknown destinations and nonstacking circumstance macros", () => {
+  for (const source of [
+    "hero.child[svWil].field[Bonus].value += 3", "#applybonus[BonLuck,hero.child[svWil],3]",
+    "#skillbonus[skTypo] += 2", "herofield[tTypo].value = 2", "typo = 3",
+    "#applybonus[ModCirc,hero.child[svWill],3]",
+  ]) expect(() => script(source)({})).toThrow(/Unknown|Undeclared|Circumstance/);
+  const h = hero();
+  script("var points as number\npoints = 3\nhero.child[svWill].field[Bonus].value += points")({}, { hero: h });
+  expect(h.sheet.svWill).toBe(3);
+});
+
+test("a parent and its activation see the same hero feats independent of local tags", () => {
+  const trial = adjustment({ id: "pCheck", name: "Check",
+    effects: [when(hasRecord(feats.rapidShot), add(checks.will, 2))],
+    grants: [activation({ id: "aCheck", name: "Call", effects: [when(hasFeat(feats.rapidShot), add(checks.will, 3))] })] });
+  const record = feat({ id: feats.rapidShot.id, name: "Test shot" });
+  const simulate = pathfinder(compile([trial, catalog({ name: "Test", records: [record] })]));
+  const parent = { id: trial.id, tags: [record.identity.id] };
+  const child = { id: "aCheck", parent: parent.id, fields: { abilActive: 1 } };
+  expect(simulate({}, parent, child).totals.svWill).toBe(0);
+  expect(simulate({}, parent, child, { id: record.identity.id }).totals.svWill).toBe(5);
 });

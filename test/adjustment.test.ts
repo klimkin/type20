@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { parseXml } from "../tools/xml";
 import { compile } from "type20/herolab";
 import { adjustments } from "./simulation/adjustments";
 import { hero as makeHero, type Options } from "./simulation/expressions";
@@ -66,8 +67,11 @@ test("conditional grants share the parent toggle and bind activation inputs loca
   expect(() => compile([duel, duel])).toThrow("Duplicate thing");
 });
 
-test("the examples leave out what Hero Lab's own adjustments already do", () => {
-  expect(compile(examples)).not.toMatch(/T20Enemy|Favored Enemy|T20WBon|Weapon Bonus|T20ClsDC/);
+test("each example adds exactly one selectable adjustment", () => {
+  const entries = parseXml(compile(examples)).all("thing").filter(t => t.attr("compset") === "InPlay");
+  expect(entries.map(t => t.attr("name"))).toEqual([
+    "Channel Energy DC", "Keen Weapon", "Weapon Damage Type, Slashing", "Knowledge Skill Bonus", "Weapon Elemental Damage", "Rapid Shot Preview", "Low-Light Vision",
+  ]);
 });
 
 test("another ability can use an Adjust counter alongside a native daily resource", () => {
@@ -113,9 +117,9 @@ test("Rapid Shot previews the extra attack and descending remaining attacks only
   for (const [attack, count, preview] of [[12, 3, "+10/+10/+5/+0"], [7, 2, "+5/+5/+0"], [1, 1, "-1/-1"]] as const) {
     for (const state of ["missing", "off", "abilActive", "abilAct2"]) {
       const hero = makeHero();
-      hero.abilities.fRapidShot = { abilActive: 0, abilAct2: 0, [state]: 1 };
+      if (state !== "missing") hero.abilities.fRapidShot = { abilActive: 0, abilAct2: 0, [state]: 1 };
       const chosen = { fields: { id: "bow", livename: "Bow", wRanAtk: attack, "wNumAttTbl[0]": count }, tags: [] };
-      apply(volley.id, { pIsOn: 1 }, { hero, chosen, tags: state === "missing" ? [] : ["fRapidShot"] });
+      apply(volley.id, { pIsOn: 1 }, { hero, chosen });
       expect(chosen.fields.livename).toBe(state === "off" ? "Bow [RS " + preview + "H]" : "Bow");
       expect(chosen.fields.wRanAtk).toBe(attack);
     }

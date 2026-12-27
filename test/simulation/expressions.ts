@@ -11,11 +11,12 @@ export type Hero = {
   equipment: PickState[];
   classAbilities: PickState[];
   abilities: Record<string, Fields>;
+  feats: Set<string>;
   armor: PickState[];
   casters: PickState[];
 };
 export function hero(): Hero {
-  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, armor: [], casters: [] };
+  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, feats: new Set(), armor: [], casters: [] };
 }
 export type Menus = {
   chosen?: PickState;
@@ -71,10 +72,23 @@ export function selected(frame: Frame, token: string, field: string): PickState 
   if (fields) return { fields, tags: owner.menuTags?.[field] ?? [] };
 }
 
+// These built-in targets exist even in a minimal script fixture. Other
+// picks must be supplied by the character or the test that installed them.
+const builtin = new Set([
+  "svAll", "svFort", "svRef", "svWill", "AllKnow", "AllSkills", "Attack", "Damage", "Initiative",
+  "Maneuver", "ArmorClass", "mNatural", "Speed", "xChannel", "aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA",
+  "skBluff", "skClimb", "skDisguise", "skFly", "skHandleAn", "skPercep", "skSenseMot", "skStealth", "skSurvival", "skSwim",
+]);
+function checkTarget(f: Frame, id: string) {
+  if (!builtin.has(id) && !Object.hasOwn(f.hero.sheet, id) && !Object.hasOwn(f.hero.abilities, id))
+    throw Error("Unknown simulation target: " + id);
+  return id;
+}
+
 // A fixed pick, a menu and a loop can all refer to the same modifier field.
 export function modifierTarget(owner: string): (f: Frame) => string {
   const child = /^hero\.child\[(\w+)\]$/.exec(owner);
-  if (child) return () => child[1]!;
+  if (child) return f => checkTarget(f, child[1]!);
   if (owner === "eachpick") return f => String(required(f.item?.fields.id, owner));
   const menu = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen$/.exec(owner);
   if (menu) return f => String(required(selected(f, owner, menu[1]!)?.fields.id, owner));
@@ -106,7 +120,7 @@ export function location(token: string): [Slot, string] {
   const value2 = /^#value2\[(\w+)\]$/.exec(token);
   if (value2) return [f => required(f.hero.abilities[value2[1]!], token), "abValue2"];
   if ((match = /^#skillbonus\[(sk\w+|AllSkills|AllKnow)\]$/.exec(token)))
-    return [f => f.hero.sheet, match[1]!];
+    return [f => { checkTarget(f, match![1]!); return f.hero.sheet; }, match[1]!];
   if (token === "#dc[xChannel]") return [f => f.hero.sheet, "xChannel"];
   if ((match = /^portal\[(\w+)\]\.(visible|left|top|width)$/.exec(token)))
     return [f => required(f.ui, token), match[1] + "_" + match[2]];
@@ -125,11 +139,22 @@ export function location(token: string): [Slot, string] {
     if (key === "tSpeed" && child === "Speed") return [f => f.hero.sheet, "tSpeed"];
     const field = child === "Damage" ? "tDamBonus" : child === "xChannel" ? "abDC" : "Bonus";
     if (key !== "Penalty" && key !== field) throw Error("Unsupported target field: " + token);
-    return [f => key === "Penalty" ? f.hero.penalties : f.hero.sheet, child!];
+    return [f => {
+      checkTarget(f, child!);
+      return key === "Penalty" ? f.hero.penalties : f.hero.sheet;
+    }, child!];
   }
-  if ((match = /^(?:herofield\[(\w+)\]\.value|#value\[(\w+)\])$/.exec(token)))
-    return [f => f.hero.sheet, (match[1] ?? match[2])!];
-  if (/^[a-z]\w*$/i.test(token)) return [f => f.locals, token];
+  if ((match = /^(?:herofield\[(\w+)\]\.value|#value\[(\w+)\])$/.exec(token))) {
+    const key = (match[1] ?? match[2])!;
+    return [f => {
+      if (!["tSize", "tReach", "tHitDice", "tConcCheck"].includes(key)) checkTarget(f, key);
+      return f.hero.sheet;
+    }, key];
+  }
+  if (/^[a-z]\w*$/i.test(token)) return [f => {
+    if (!Object.hasOwn(f.locals, token)) throw Error("Undeclared simulation variable: " + token);
+    return f.locals;
+  }, token];
   throw Error("Unknown target " + token);
 }
 
@@ -178,8 +203,14 @@ function reference(token: string): Expression {
     const id = owner[field] ?? selected(f, token, field)?.fields.id;
     return selection[2] === "ischosen" ? Number(!!id) : required(id,token);
   };
+  const feat = /^#hasfeat\[(\w+)\]$/.exec(token);
+  if (feat) return f => Number(f.hero.feats.has(feat[1]!));
   const live = /^hero\.childlives\[(\w+)\]$/.exec(token);
-  if (live) return f => Number(f.tags.includes(live[1]!));
+  if (live) return f => {
+    const id = live[1]!;
+    return Number(Object.hasOwn(f.hero.abilities, id) || f.hero.feats.has(id) ||
+      Object.hasOwn(f.hero.sheet, id) || f.hero.equipment.some(pick => pick.fields.id === id));
+  };
   const tag = /^(?:(hero|eachpick|eachthing)\.)?(tagis|tagcount)\[(\w+\.\w+)\]$/.exec(token);
   if (tag) return f => {
     const tags = tag[1] === "hero" ? f.hero.tags : tag[1] ? required(f.item,token).tags : f.tags;
