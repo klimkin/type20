@@ -1,3 +1,4 @@
+import { integerInRange } from "./identity";
 import type { Portal, DataEntry, Entity } from "./document";
 import type { Saved } from "./state";
 import { key, read, Scope, type Test, type Selection, type Filter } from "./expressions";
@@ -122,7 +123,7 @@ export function compileForm(form: Form,component: string): { entity: Entity; con
   const order = form.order ?? controls;
   if (!controls.length || order.length !== controls.length || new Set(order).size !== order.length ||
       !controls.every(c => order.includes(c))) throw Error("Invalid form order");
-  if (![form.width,form.height].every(n => Number.isSafeInteger(n) && n > 0)) throw Error("Invalid form size");
+  if (![form.width,form.height].every(n => integerInRange(n, 1))) throw Error("Invalid form size");
   const portals: Portal[] = [];
   const bindings = new Set<string>(),ids = new Set<string>();
   for (const control of order) {

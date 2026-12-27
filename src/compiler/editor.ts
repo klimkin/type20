@@ -1,3 +1,4 @@
+import { integerInRange } from "./identity";
 import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
 import { decrease, declare, effect, increase, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
@@ -17,7 +18,7 @@ export function place(control: Control,left: Numeric,top: Numeric,width: Numeric
 }
 
 export function compileEditor({ width,height,content }: Editor) {
-  if (![width,height].every(n => Number.isSafeInteger(n) && n > 0)) throw Error("Invalid editor dimensions");
+  if (![width,height].every(n => integerInRange(n, 1))) throw Error("Invalid editor dimensions");
   const ids = new Set<string>();
   const controls = content.flatMap(part => {
     if (!("control" in part)) return [];
@@ -39,7 +40,7 @@ export function compileEditor({ width,height,content }: Editor) {
 export function stepper({ codec = decimal,field,offset,length,max,prepare,id }: {
   codec?: CounterCodec; field: Saved<string>; offset: number; length: number; max: number; prepare: Effects; id: string;
 }): Control[] {
-  if (!Number.isInteger(max) || max < 1 || max > codec.max) throw Error("Invalid counter limit");
+  if (!integerInRange(max, 1, codec.max)) throw Error("Invalid counter limit");
   const amount = local("amount");
   return ([-1,1] as const).map(delta => ({
     kind: "button",id: (delta > 0 ? "inc" : "dec")+id,label: delta > 0 ? "+" : "-",

@@ -1,7 +1,7 @@
 import { grantStages } from "./timing";
 import { grantLink, type GrantTarget } from "./grants";
 import { lookup, requireKind } from "./validation";
-import { checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
+import { integerInRange, checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
 import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Selection, type Target } from "./expressions";
@@ -72,7 +72,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
   if (uses !== undefined) checkOptions(uses, ["count", "per"], "Daily uses");
   const period = uses && lookup(periods, uses.per, "usage period");
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
-  if (constant !== undefined && (!Number.isSafeInteger(constant) || constant < 1))
+  if (constant !== undefined && !integerInRange(constant, 1))
     throw Error("Expected a positive use count: " + spec.name);
   const own: Host = { kind: "host", type: "ability" };
   const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field,

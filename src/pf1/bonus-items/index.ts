@@ -1,4 +1,4 @@
-import { checkOptions, identityKeys, program as p } from "type20/core";
+import { integerInRange, checkOptions, identityKeys, program as p } from "type20/core";
 import {
   abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, selectionList, sharedProcedure, whileEquipped,
   type CatalogRecord, type ItemAppearance,
@@ -24,11 +24,11 @@ type CustomItem<C extends string = string> = Parameters<typeof customMagicItem<C
 function limits(spec: CustomItem,fields: p.Selection[]) {
   const value = p.state.index;
   if (spec.target !== "ability") {
-    if (!Number.isSafeInteger(spec.min) || !Number.isSafeInteger(spec.max) || spec.min < 1 || spec.max < spec.min)
+    if (!integerInRange(spec.min, 1) || !integerInRange(spec.max, spec.min))
       throw Error("Invalid bonus limits");
     return [p.when(p.lt(value,spec.min),[p.set(value,spec.min)]),p.when(p.gt(value,spec.max),[p.set(value,spec.max)])];
   }
-  if (!spec.choices.includes(spec.initial) || spec.choices.some(n => !Number.isSafeInteger(n) || n < 1))
+  if (!spec.choices.includes(spec.initial) || spec.choices.some(n => !integerInRange(n, 1)))
     throw Error("Invalid ability bonus menu");
   const edits = [p.when(p.absent(value),[p.set(value,spec.initial)])];
   if (spec.ranks) {

@@ -1,10 +1,11 @@
+import { integerInRange } from "../compiler/identity";
 import { lookup } from "./validation";
 import type { Feature } from "../adjustment";
 import { abilities } from "./references";
 import type { Energy } from "./creature";
 
 const rated = (id: string, name: string) => (amount: number): Feature<"ability"> => {
-  if (!Number.isSafeInteger(amount) || amount <= 0) throw Error("Expected a positive rating for " + name);
+  if (!integerInRange(amount, 1)) throw Error("Expected a positive rating for " + name);
   return { kind: "grant", id, recordType: "ability", properties: { Value: String(amount) } };
 };
 

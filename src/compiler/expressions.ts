@@ -1,4 +1,4 @@
-import { literal } from "./identity";
+import { integerInRange, literal } from "./identity";
 
 export function key(id: string) {
   if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
@@ -139,7 +139,7 @@ export function select(test: Test,yes: Numeric,no: Numeric): Expr<number> {
 }
 export const signed = (a: Numeric) => expr<string>(s => `signed(${read(a,s)})`);
 export const trimStart = (value: Text,n: number) => {
-  if (!Number.isInteger(n) || n < 0) throw Error("Invalid prefix length");
+  if (!integerInRange(n, 0)) throw Error("Invalid prefix length");
   return expr<string>(s => {
     const text = read(value,s);
     return `right(${text}, length(${text})-${n})`;
@@ -214,7 +214,7 @@ function filter(emit: (s: Scope) => string,precedence = 100): Filter {
   return { ...expr<FilterType>(emit,precedence), filter: true };
 }
 export const tagged = (group: string,id: string | number) => {
-  if (typeof id === "number" && (!Number.isSafeInteger(id) || id < 0)) throw Error("Invalid tag number");
+  if (typeof id === "number" && !integerInRange(id, 0)) throw Error("Invalid tag number");
   return filter(() => key(group)+"."+(typeof id === "number" ? String(id) : key(id)));
 };
 export const heroTagged = (group: string, id: string) => filter(() => "hero#"+key(group)+"."+key(id));

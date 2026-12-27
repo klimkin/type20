@@ -1,3 +1,4 @@
+import { integerInRange } from "../compiler/identity";
 import { groups } from "../compiler/collections";
 import { trackerStore } from "../patterns/tracker-store";
 import type { Plan } from "../patterns/plan";
@@ -11,7 +12,7 @@ export function poolSettings(plan: Plan) {
     throw Error("Reroll needs a sampled pool");
   }
   const { cost = 1,spendOn = "deactivate",concurrency = "exclusive",disabled = "pause",canActivate } = plan.tracking?.policy ?? {};
-  if (!Number.isSafeInteger(cost) || cost < 1 || cost > n) throw Error("Invalid activation cost");
+  if (!integerInRange(cost, 1, n)) throw Error("Invalid activation cost");
   if (spendOn !== "activate" && spendOn !== "deactivate") throw Error("Unknown spending policy: " + spendOn);
   if (concurrency !== "exclusive" && concurrency !== "independent") throw Error("Unknown concurrency policy: " + concurrency);
   if (disabled !== "pause" && disabled !== "release") throw Error("Unknown disabled policy: " + disabled);

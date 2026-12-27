@@ -277,8 +277,11 @@ test("creature counts and ratings reject invalid values while penalties remain s
   expect(() => pf.animalCompanion({ ...creature, classes: [pf.classes.druid], byLevel: {}, hands: -1 })).toThrow("hands");
   expect(() => pf.creatureForm({ ...form, strength: -2, naturalArmor: -1 })).not.toThrow();
   expect(() => pf.creatureForm({ ...form, naturalArmor: NaN })).toThrow("naturalArmor");
-  expect(() => pf.wondrousItem({ ...base, slot: "neck", effects: [pf.channelDice("positive", -1)] }))
-    .toThrow("channel dice");
+  for (const invalid of [0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(() => pf.channelDice("positive", invalid)).toThrow("channel dice");
+    expect(() => pf.senses.darkvision(invalid)).toThrow("rating");
+    expect(() => pf.feat({ ...base, uses: { count: invalid, per: "day" } })).toThrow("use count");
+  }
 });
 
 test("ordinary adjustments accept only known categories and keep the spell default", () => {

@@ -1,3 +1,4 @@
+import { integerInRange } from "./identity";
 import { counterCodec,decimal } from "./counter";
 import { mid } from "./collections";
 import { expr, read, destination, type Numeric, type Text, type Expr } from "./expressions";
@@ -22,19 +23,19 @@ type Fields<S extends Record<string,Segment>> = {
 export function allocate<S extends Record<string,Segment>>(version: string,schema: S,
   backing: Saved<string> = notes,capacity = 64) {
   if (!/^[A-Z][0-9]$/.test(version) || !Object.keys(schema).length ||
-      !Number.isSafeInteger(capacity) || capacity < 3 || (backing.id === "Notes" && capacity > 64))
+      !integerInRange(capacity, 3) || (backing.id === "Notes" && capacity > 64))
     throw Error("Invalid saved state layout");
   let empty = version;
   const fields = Object.fromEntries(Object.entries(schema).map(([name,spec]) => {
     const { count,initial,alphabet,numeric } = spec;
     const start = empty.length;
-    if (!Number.isSafeInteger(count) || count < 0 || start+count > capacity ||
+    if (!integerInRange(count, 0) || start+count > capacity ||
         !/^[A-Z0-9]+$/.test(alphabet) || initial.length !== 1 || !alphabet.includes(initial))
       throw Error("Invalid saved state layout: "+name);
     const codec = numeric ? counterCodec(alphabet) : undefined;
     empty += initial.repeat(count);
     function offset(index: number) {
-      if (!Number.isInteger(index) || index < 0 || index >= count) throw Error("Invalid saved counter: "+name);
+      if (!integerInRange(index, 0, count - 1)) throw Error("Invalid saved counter: "+name);
       return start+index;
     }
     const at = (index = 0) => {
@@ -79,7 +80,7 @@ next`;
   type Counter = { [K in keyof S]: S[K]["numeric"] extends true ? K : never }[keyof S];
   function buttons(name: Counter,index: number,max: number,id: string) {
     const field = fields[name];
-    if (!Number.isInteger(index) || index < 0 || index >= field.count) throw Error("Invalid saved counter");
+    if (!integerInRange(index, 0, field.count - 1)) throw Error("Invalid saved counter");
     return stepper({ codec: counterCodec(schema[name]!.alphabet),field: backing,offset: field.start+index,length: empty.length,max,
       prepare: [init,...verify],id });
   }

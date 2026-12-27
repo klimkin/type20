@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { checkOptions,requireValid,id,literal,validateIdentity } from "../compiler/identity";
+import { integerInRange, checkOptions,requireValid,id,literal,validateIdentity } from "../compiler/identity";
 import { checkModifier, poolLayout } from "../dsl";
 import type { Check, Effect, Guard, Outcome, Row, RowDefinition, Selector } from "../dsl";
 
@@ -46,11 +46,11 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
     if (source.reference.name !== undefined) literal(source.reference.name);
     id(source.reference.school);
     requireValid(
-      Number.isSafeInteger(source.reference.level) && source.reference.level >= 0,
+      integerInRange(source.reference.level, 0),
       "Invalid reference level",
     );
   }
-  requireValid(Number.isSafeInteger(count) && count >= 1 && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count");
+  requireValid(integerInRange(count, 1) && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count");
   requireValid(prefix !== undefined || count * 3 <= stateBudget, "Serialized rows exceed backend budget");
   requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode");
   if (mode === "fixed") requireValid(count === pool.length, "Invalid fixed row count");

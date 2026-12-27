@@ -1,4 +1,4 @@
-import { checkOptions, ruleLabel } from "../compiler/identity";
+import { integerInRange, checkOptions, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
 import { identityKeys, recordId, type CatalogRecord, type Link, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
@@ -110,7 +110,7 @@ export function identifier(value: string) {
   return value;
 }
 export function quantity(value: unknown, name: string, rule?: Rule, minimum = 0, maximum = Number.MAX_SAFE_INTEGER) {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > maximum) {
+  if (!integerInRange(value, minimum, maximum)) {
     const prefix = rule ? ruleLabel(rule.id, rule.name) + " — " : "";
     const range = maximum === Number.MAX_SAFE_INTEGER ? "at least " + minimum : "from " + minimum + " to " + maximum;
     throw Error(prefix + "Expected " + name + " to be an integer " + range);

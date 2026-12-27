@@ -1,6 +1,6 @@
 import { nonnegative, type Identity, recordHeader } from "./validation";
 import type { Against, NativeRecord } from "../adjustment";
-import { checkFlags, ruleLabel } from "../compiler/identity";
+import { integerInRange, checkFlags, ruleLabel } from "../compiler/identity";
 import { recordId, tag, type CatalogRecord } from "../compiler/records";
 import {
   allowEdits, each, find, forEachPick, format, increase, numberField, on, present,
@@ -43,7 +43,7 @@ export function gear(spec: Gear): CatalogRecord {
   if (combinedNote) {
     const { target, contribution, description, situation } = combinedNote;
     const { amount } = contribution;
-    if (target.kind !== "fixed" || typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0)
+    if (target.kind !== "fixed" || !integerInRange(amount, 1))
       throw Error("Combined notes require a fixed target and positive integer bonus: " + spec.name);
     if (uses) throw Error("Combined notes and daily uses share a tracker: " + spec.name);
     compiled.analysis.details.push(`Note: ${describeAccess(writeTarget(contribution)!)} +${amount} ${description}${situation}` +

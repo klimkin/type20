@@ -120,7 +120,7 @@ export const abilityDC = (target: PickRef<"ability">): Stat =>
 
 export function channelDice(channel: "positive" | "negative", dice: number): Action {
   const tag = lookup({ positive: "ChannelPos", negative: "ChannelNeg" }, channel, "channel");
-  quantity(dice, "extra channel dice");
+  quantity(dice, "extra channel dice", undefined, 1);
   return forEach(where(components.abilities, { type: "ability", group: "Helper", tag }), target => [
     increase({ kind: "stat", target, field: "abValue2", displayName: channel + " channel dice", step: "abilities" }, dice),
   ]);

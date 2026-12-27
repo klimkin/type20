@@ -1,7 +1,8 @@
+import { integerInRange } from "../compiler/identity";
 import { modifier, effectTarget, type Check } from "../dsl";
 import { child, each, type Filter } from "./expressions";
 import { forEachPick } from "../compiler/effects";
-import { applyModifier, signedFields } from "./modifiers";
+import { applyModifier, checkMagnitude, signedFields } from "./modifiers";
 import type { Amount, Collection } from "../adjustment";
 
 export function collectionCheck(key: string,label: string,source: Collection,filter?: Filter) {
@@ -65,7 +66,7 @@ export const checks = {
 
 // Keep the one-character keys stable for saved characters.
 function code(keys: string, n: number) {
-  if (!Number.isSafeInteger(n) || n < 1) throw RangeError("Expected a positive magnitude");
+  if (!integerInRange(n, 1)) throw RangeError("Expected a positive magnitude");
   return keys.charAt(n - 1) || keys+"-"+n;
 }
 
@@ -73,7 +74,7 @@ export type CheckBonus = Readonly<{ type: "luck" | "morale"; amount: number }>;
 
 function typedBonus<T extends CheckBonus["type"]>(type: T, keys: string, amount: number) {
   const { bonus } = signedFields[type];
-  if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier");
+  checkMagnitude(amount);
   // Conferred checks accept penalties. A maximum-stacking tracker still needs a positive magnitude.
   const tracker = () => modifier({
     key: code(keys, amount),

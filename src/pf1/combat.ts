@@ -1,5 +1,5 @@
-import { signedFields } from "./modifiers";
-import { checkOptions } from "../compiler/identity";
+import { checkMagnitude, signedFields } from "./modifiers";
+import { integerInRange, checkOptions } from "../compiler/identity";
 import { signedInteger } from "./validation";
 import type { Addition, Against } from "../adjustment";
 import { grantStages } from "./timing";
@@ -19,7 +19,7 @@ export function scaling(spec: Progression) {
   checkOptions(spec, ["base", "everyLevels"], "Level scaling");
   const { base, everyLevels } = spec;
   if (!Number.isSafeInteger(base)) throw Error("Invalid base bonus");
-  if (!Number.isSafeInteger(everyLevels) || everyLevels < 1) throw Error("Invalid level interval");
+  if (!integerInRange(everyLevels, 1)) throw Error("Invalid level interval");
   return { kind: "classScaling", base, everyLevels } as const;
 }
 export type StanceBonus = Addition | Against;
@@ -111,7 +111,7 @@ export function checkModifiers({ amount, type }: CheckBonus, targets: readonly C
   if (type !== "luck" && type !== "morale")
     throw Error(`Conferred checks support luck and morale, received ${String(type)}`);
   const { label: stacking } = signedFields[type];
-  if (!Number.isSafeInteger(amount) || !amount) throw Error("Expected a signed check modifier");
+  checkMagnitude(amount);
   if (!targets.length) throw Error("Expected at least one conferred check target");
   const { picks, scores, allAbilities, concentration, resistance } = checkTargets(targets);
   const positive = amount > 0;
@@ -148,7 +148,7 @@ export const replaceBaseAttack = (level: Numeric) =>
 
 export function casterWeapon(id: string,weapon: string,maneuvers: readonly string[],prefix: string,
   calculate: (level: Numeric) => Numeric = replaceBaseAttack,maxProjectiles?: number) {
-  if (maxProjectiles !== undefined && (!Number.isSafeInteger(maxProjectiles) || maxProjectiles < 1))
+  if (maxProjectiles !== undefined && !integerInRange(maxProjectiles, 1))
     throw Error("Invalid projectile limit");
   const attribute = selection("pChosen"), source = selection("pChosen2");
   const useWeapon = concentrate(child(weapon));

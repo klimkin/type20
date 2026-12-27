@@ -3,6 +3,10 @@ import { child, multiply, numberField, type Numeric, type Target } from "./expre
 import { decrease, increase } from "../compiler/effects";
 import { modify } from "./macros";
 
+export function checkMagnitude(amount: number) {
+  if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier");
+}
+
 // These two modifier types have separate nonstacking penalty fields.
 export const signedFields = {
   luck: { label: "Luck", bonus: "BonLuck", penalty: "PenLuck" },

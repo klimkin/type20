@@ -1,4 +1,4 @@
-import { checkFlags, checkOptions } from "../compiler/identity";
+import { integerInRange, checkFlags, checkOptions } from "../compiler/identity";
 import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
 import { checks, type SaveCheck } from "./checks";
@@ -69,7 +69,7 @@ export function requirement(req: Requirement): Program {
 }
 
 export function companionAdvancement(level: number) {
-  if (!Number.isSafeInteger(level) || level < 1) throw Error("Invalid companion level");
+  if (!integerInRange(level, 1)) throw Error("Invalid companion level");
   return { stage: grantStages.advancement,
     test: matchAll(grouped(fieldTest("anCompLev",v => atLeast(v,level))),grouped(without("Hero","AltAnimAdv"))) };
 }

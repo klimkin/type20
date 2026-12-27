@@ -1,4 +1,4 @@
-import { checkOptions } from "./identity";
+import { integerInRange, checkOptions } from "./identity";
 import { expr, read, local, eq, format, subtract, each, eachThing, focus, gt, lt, absent, type Filter, type Numeric, type Target } from "./expressions";
 import { concentrate, declare, decrease, exitLoop, forEachThing, forEachPick, sequence, stop, increase, set, when, type Effects, type Query } from "./effects";
 import { character, code, left, length, mid, position, range, right } from "./collections";
@@ -16,7 +16,7 @@ function initialPool(size: number) {
 }
 
 function sampler({ size,count,replacement }: Sampling) {
-  if (!Number.isSafeInteger(size) || size < 1 || !Number.isSafeInteger(count) || count < 1 ||
+  if (!integerInRange(size, 1) || !integerInRange(count, 1) ||
     (!replacement && count > size)) throw Error("Invalid sample count");
   if (!replacement && size+indexBase > 127) {
     const current = local("ordinal");
@@ -90,7 +90,7 @@ export function sampleNative(options: NativeSample,visit: Visit): Effects {
   const { count,replacement,source,from,filter,insufficient } = options;
   if (typeof replacement !== "boolean") throw Error("Expected a boolean replacement policy");
   if (from !== "definitions" && from !== "picks") throw Error("Unknown sampling source: " + from);
-  if (!Number.isSafeInteger(count) || count < 1) throw Error("Invalid native sample count");
+  if (!integerInRange(count, 1)) throw Error("Invalid native sample count");
   const definitions = from === "definitions";
   const scan = (body: Effects) => (definitions ? forEachThing : forEachPick)(source,body,filter);
   const size = local("eligible");

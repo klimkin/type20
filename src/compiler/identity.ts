@@ -1,3 +1,7 @@
+export function integerInRange(value: unknown, minimum: number, maximum = Number.MAX_SAFE_INTEGER): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && minimum <= value && value <= maximum;
+}
+
 export function requireValid(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
 }

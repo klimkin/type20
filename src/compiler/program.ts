@@ -1,4 +1,4 @@
-import { checkOptions } from "./identity";
+import { integerInRange, checkOptions } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
 import { Scope, read, key, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
@@ -50,7 +50,7 @@ function indices(explicit: (number | undefined)[],offset = 0) {
   const used = new Set<number>();
   for (const id of explicit) {
     if (id === undefined) continue;
-    if (!Number.isSafeInteger(id) || id <= offset || used.has(id)) throw Error("Invalid or duplicate script index: "+id);
+    if (!integerInRange(id, offset + 1) || used.has(id)) throw Error("Invalid or duplicate script index: "+id);
     used.add(id);
   }
   let next = offset+1;

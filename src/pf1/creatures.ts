@@ -1,4 +1,4 @@
-import { checkFlags, checkOptions } from "../compiler/identity";
+import { integerInRange, checkFlags, checkOptions } from "../compiler/identity";
 import { type RecordRef, link, tag, type CatalogRecord } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
@@ -146,7 +146,7 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
   for (const [level, changes] of Object.entries(spec.byLevel)) {
-    if (!Number.isSafeInteger(+level) || +level < 1) throw Error("Invalid companion level");
+    if (!integerInRange(+level, 1)) throw Error("Invalid companion level");
     for (const [key,value] of Object.entries(changes)) {
       if (!Object.hasOwn(properties, key)) lookup(abilityNames, key, "companion ability score", spec);
       (tables["an"+(properties[key] ?? key)] ??= {})[+level-1] = signedInteger(value, key, spec);

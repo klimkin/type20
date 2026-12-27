@@ -1,4 +1,4 @@
-import { checkFlags, checkOptions } from "../compiler/identity";
+import { integerInRange, checkFlags, checkOptions } from "../compiler/identity";
 import {
   absent, distinct, format, labelText, matchAll, multiply, repeat, set, state, textField, without,
   type Control, type Effect, type Filter, type Form, type Row, type Test, type Visibility,
@@ -37,7 +37,7 @@ export function selectionList(spec: SelectionSpec) {
     ...(spec.target === "custom" ? ["component", "label"] : [])], "Purchase selections");
   if (!["ability", "skill", "custom"].includes(spec.target)) throw Error("Unknown selection target: " + spec.target);
   const count = spec.count ?? 3;
-  if (!Number.isSafeInteger(count) || count < 1 || count > 3) throw Error("Expected one to three item picks");
+  if (!integerInRange(count, 1, 3)) throw Error("Expected one to three item picks");
   const ability = spec.target === "ability";
   const label = spec.target === "custom" ? spec.label : spec.target;
   const component = spec.target === "custom" ? spec.component : ability ? "BaseAttr" : "BaseSkill";
