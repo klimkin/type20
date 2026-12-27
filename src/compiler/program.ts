@@ -4,7 +4,7 @@ import { Scope, read, key, absent, compareText, present, type Test, type Text, t
 import { renderEffects, type Procedure, type Effects } from "./effects";
 
 export type Schedule = { phase: string; priority?: number };
-export type Options = { index?: number; before?: string; leadingNewline?: boolean; explicitIndex?: boolean };
+export type Options = { index?: number; leadingNewline?: boolean; explicitIndex?: boolean };
 export type Program =
   | { kind: "run"; stage: Schedule; body: Effects; options: Options }
   | { kind: "require"; message: string; test: Test }
@@ -16,7 +16,7 @@ function checkPriority(priority?: number) {
 
 export function at(stage: Schedule,body: Effects,options: Options = {}): Program {
   checkOptions(stage, ["phase", "priority"], "Script stage");
-  checkOptions(options, ["index", "before", "leadingNewline", "explicitIndex"], "Script");
+  checkOptions(options, ["index", "leadingNewline", "explicitIndex"], "Script");
   checkPriority(stage.priority);
   return { kind: "run",stage,body,options };
 }
@@ -67,11 +67,10 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
   return programs.map((rule): ThingPart => {
     const s = new Scope(({ run:"eval", require:"exprreq", prerequisite:"validate", validate:"evalrule" } as const)[rule.kind]);
     if (rule.kind === "run") {
-      const { before } = rule.options;
       const id = evaluation(rule.options.index);
       const timing = { ...rule.stage,...(id !== 1 || rule.options.index || rule.options.explicitIndex ? { index: id } : {}) };
       const body = (rule.options.leadingNewline ? "\n" : "")+renderEffects([...guards,...rule.body],s);
-      return ["eval",timing,body,...(before ? [["before",{ name: before }] as const] : [])];
+      return ["eval",timing,body];
     }
     const { message } = rule;
     if (rule.kind === "require") return ["exprreq",{ message },read(rule.test,s)];

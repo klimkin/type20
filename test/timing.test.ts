@@ -1,10 +1,11 @@
+import { program as p } from "type20/core";
 import { test, expect } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   bonusOf, abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
   damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, skills, skillBonus,
-  sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
+  weaponProficiency, melee, sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
 } from "type20/pf1";
 import { pathfinder } from "./simulation/pathfinder";
 import { parseXml } from "../tools/xml";
@@ -152,7 +153,7 @@ test("damage and ability bonuses keep their order when they share a priority", (
 
 test("a final score or modifier cannot read past a later change to that ability", () => {
   const strength = abilityScore("STR");
-  for (const value of [strength, abilityModifier("STR"), abilityModifier("STR", { minimum: 1 })]) {
+  for (const value of [strength, abilityModifier("STR"), maximum(abilityModifier("STR"), 1)]) {
     const use = add(checks.attack, value);
     expect(() => evaluations(sequenceOf(use, add(strength, 2)))).toThrow(/Timing.*step 2.*ability score bonuses/);
     expect(() => evaluations(sequenceOf(use, add(strength, morale(2))))).toThrow(/Timing.*step 2.*ability score bonuses/);
@@ -200,4 +201,16 @@ test("loop filters and tag lists follow changes to their group", () => {
     forEach(hero.weapons, w => [appendDescription(tagIds(w, "wType"))]),
   );
   expect(rule.one("eval").text).toMatch(/assign\[wType.S\][^]*where "wType.S"[^]*field\[Bonus\][^]*DescAppend/);
+});
+
+test("explicit program stages with effect names use the ordinary effect schedule", () => {
+  for (const [stage, change] of [
+    ["equipment", weaponProficiency(melee)], ["checks", add(checks.will, 2)], ["damage", add(damageBonus, 3)],
+  ] as const) {
+    const explicit = p.on(stage, [p.stop]);
+    const xml = compile(adjustment({ id: "pTime", name: "Time", programs: [explicit], effects: [change] }));
+    const jobs = parseXml(xml).one("thing").all("eval");
+    expect(jobs).toHaveLength(2);
+    expect(new Set(jobs.map(job => job.attr("phase") + "/" + job.attr("priority"))).size).toBe(1);
+  }
 });

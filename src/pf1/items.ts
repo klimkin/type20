@@ -29,11 +29,11 @@ export type ItemAppearance<C extends string = string> = { component: C; type: st
 export const magicItemPurchase = () => ({ template: "BuyGeneral",bootstrap: "gCustMagic" });
 
 export function customMagicItem<C extends string = "Wondrous">(spec:
-  Omit<CatalogRecord,"component" | "transaction" | "editor" | "grants" | "identity"> & EquipmentOptions & {
+  Omit<CatalogRecord,"component" | "transaction" | "editor" | "grants" | "identity" | "analysis"> & EquipmentOptions & {
   identity: ComponentIdentity<NoInfer<C>>; editor: Form; appearance?: ItemAppearance<C>;
 }): CatalogRecord {
   const label = ruleLabel(spec.identity.id, spec.identity.name);
-  checkOptions(spec, [...effectKeys, "identity", "editor", "appearance", "analysis", "uniqueness", "stacking",
+  checkOptions(spec, [...effectKeys, "identity", "editor", "appearance", "uniqueness", "stacking",
     "fields", "tables", "tags", "programs", "companion", "validateCatalog"], label);
   const { appearance = { component: "Wondrous", type: "Wonder", school: "Enchant" },
     tags = [], editor, grants, ...record } = spec;

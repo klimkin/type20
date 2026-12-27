@@ -74,7 +74,7 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
       tag("Helper", "EquipMag", "EquipMag"),
       ...(spec.school !== undefined ? [lookup(schools, spec.school, "school", spec)] : []), ...(spec.uses ? [tag("Helper","ShowSpec"), tag("Helper","EquipAvail")] : []), ...effects.tags,
     ],
-    programs: [...(equipped.length ? [on("equipment",[whileEquipped(equipped)])] : []), ...effects.programs],
+    programs: [...(equipped.length ? [on("equippedSkills",[whileEquipped(equipped)])] : []), ...effects.programs],
   };
 }
 

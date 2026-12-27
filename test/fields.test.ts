@@ -13,7 +13,7 @@ test("finalized text follows the emitted script kind, including both validation 
   expect(() => build(p.on("display",[p.append(p.state.name,crit)]))).toThrow("wCrit.text in eval:");
   expect(() => build(p.validate("Check",[check]))).toThrow("wCrit.text in evalrule");
   expect(build(p.prerequisite("Check",check))).toContain("hero.child[wTest].field[wCrit].text");
-  expect(build(p.on("checks",[p.set(p.state.value(),p.numberField("wCrit",target))]))).toContain("field[wCrit].value");
+  expect(build(p.on("checkModifiers",[p.set(p.state.value(),p.numberField("wCrit",target))]))).toContain("field[wCrit].value");
   const body = [p.set(p.labelText,crit)];
   expect(JSON.stringify(input({ kind:"label", id:"range", body }))).toContain("field[wCrit].text");
   expect(JSON.stringify(input({ kind:"button", label:"Read", id:"read", actions:[p.set(p.state.name,crit)] }))).toContain("field[wCrit].text");
@@ -23,7 +23,7 @@ test("finalized text follows the emitted script kind, including both validation 
 });
 
 test("field types apply to nested reads, writes, filters and indexed fields", () => {
-  const run = (action: p.Effect) => build(p.on("checks",[action]));
+  const run = (action: p.Effect) => build(p.on("checkModifiers",[action]));
   expect(() => run(p.increase(p.numberField("Notes"),1))).toThrow("write Notes.value");
   expect(() => run(p.append(p.textField("pAdjust"),"1"))).toThrow("write pAdjust.text");
   expect(() => run(p.set(p.state.name,p.format("x",p.textField("BONUS"))))).toThrow("BONUS.text");

@@ -1,8 +1,7 @@
 import { recordId, type CatalogRecord, type RecordRef } from "../compiler/records";
-import { checkOptions } from "../compiler/identity";
-import { type CatalogOf, requireKind, signedInteger } from "./validation";
+import { type CatalogOf, requireKind } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
-import { above, maximum, type Amount, type NativeRecord, type Predicate } from "../adjustment";
+import { above, type Amount, type NativeRecord, type Predicate } from "../adjustment";
 
 // Hero Lab macros own these checks. Type20 only names them.
 const read = (name: string, ref?: RecordRef | CatalogRecord,
@@ -29,12 +28,7 @@ export const abilityScore = (score: AbilityScore) => ({
   field: "Bonus", step: "attributeBonus",
 } as const);
 // Ready once Hero Lab has worked out attributes: in the value and uses of an ability.
-export function abilityModifier(score: AbilityScore, options: { minimum?: number } = {}): Amount {
-  checkOptions(options, ["minimum"], "Ability modifier");
-  const { minimum } = options;
-  if (minimum !== undefined) signedInteger(minimum, "minimum modifier");
-  const id = abilityId(score);
-  if (minimum === 1) return read("attrbonus1", id, abilityNames[score]);
-  const value = read("attrmod", id, abilityNames[score]);
-  return minimum === undefined ? value : maximum(value, minimum);
+export function abilityModifier(score: AbilityScore): Amount {
+  if (arguments.length !== 1) throw Error("Use maximum(abilityModifier(score), minimum) for a lower bound");
+  return read("attrmod", abilityId(score), abilityNames[score]);
 }

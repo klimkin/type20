@@ -138,7 +138,7 @@ export function checkModifiers({ amount, type }: CheckBonus, targets: readonly C
     if (allAbilities) effects.push(forEachPick("BaseAttr",[annotate(each)]));
     else for (const score of scores) effects.push(annotate(find(abilityId(score))));
   }
-  if (effects.length) rules.push(on("checks",[...start,...effects]));
+  if (effects.length) rules.push(on("checkModifiers",[...start,...effects]));
   return { programs: rules, stacking, stackingTag: concentration || resistance ? stackingTag : undefined };
 }
 
@@ -166,7 +166,7 @@ export function casterWeapon(id: string,weapon: string,maneuvers: readonly strin
         when(gt(modifier,0),[modify("bonus","cmbBonus",each,modifier)],[modify("penalty","cmbPenalty",each,modifier)]),
       ],tagged("DescInfo",id)),
     ]),
-    on("damage",[
+    on("damageSummary",[
       inactive,stopIf(absent(source.selected)),useWeapon,removeTag(focus,"wType"),
       collectTags(source.chosen,"wType"),giveTags(focus,"wType"),
       set(textField("wFixRanDam",focus),tableText(source.chosen,"wDamNoATbl",0)),

@@ -19,7 +19,6 @@ export const note = (kind: "situational" | "extradamage",p: Target,label: Text,s
   macro(kind,[p,{text:label},{text:source}],true);
 export const totalLevels = macroValue("totallevelcount");
 export const baseAttackValue = macroValue("BAB");
-export const attributeBonus = (id: string) => macroValue("attrbonus1",id);
 export const innateRanks = (id: string) => macroField("skillinnate",id);
 export const abilityValue = (id: string) => macroField("value",id);
 

@@ -125,7 +125,7 @@ test("saved text slots follow the way the rule uses them, including child abilit
 test("ordinary effects never hide a separate scripted award on a saved menu", () => {
   const a = choose(hero.skills), b = choose(hero.skills), inputs = [a, b];
   const effects = [add(skillBonus(a), 1)];
-  const award = (field: string) => p.on("checks", [
+  const award = (field: string) => p.on("checkModifiers", [
     p.increase(p.numberField("Bonus", p.selection(field).chosen), 3),
   ]);
   for (const channel of ["programs", "setup"] as const) {

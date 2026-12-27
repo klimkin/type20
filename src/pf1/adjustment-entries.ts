@@ -235,7 +235,12 @@ export class Context {
         if (value.divisor <= 0) throw Error("Expected positive divisor");
         return materialize(x.floor(x.divide(operand(value.value),signedInteger(value.divisor))));
       case "minimum":
-      case "maximum": return materialize(x.limit(value.kind,operand(value.left),operand(value.right)));
+      case "maximum": {
+        const other = value.left === 1 ? value.right : value.right === 1 ? value.left : undefined;
+        if (value.kind === "maximum" && typeof other === "object" && other.kind === "macro" && other.name === "attrmod" && other.id)
+          return x.macroValue("attrbonus1", identifier(other.id));
+        return materialize(x.limit(value.kind,operand(value.left),operand(value.right)));
+      }
       default: {
         const op = { plus: x.sum,minus: x.subtract,times: x.multiply }[value.kind];
         return materialize(x.parens(op(this.number(value.left),this.number(value.right))));

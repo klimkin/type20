@@ -5,7 +5,7 @@ import {
   abilities, books, classAbilities, classAbility, classes, gear, equipment, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
   add, abilityDC, itemSpell, competence, components, pickOf, record, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
-  abilityModifier, against, dodgeBonus, scaling, floorDivide, sourceClassLevel, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem, channelDice,
+  maximum, abilityModifier, against, dodgeBonus, scaling, floorDivide, sourceClassLevel, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem, channelDice,
 } from "type20/pf1";
 
 import bellwater from "../examples/bellwater";
@@ -121,7 +121,7 @@ test("class abilities and stances can replace native abilities by ID", () => {
     classAbility({ id: "cPath", name: "Path", optionFor: [classes.ranger],
       replaces: record(components.abilities, "cTrail") }),
     stance({ id: "cGuard", name: "Guard", class: classes.barbarian, category: trialCategory,
-      activation: "Guard", duration: 2, conflict: "One only", display: ["Gain ", " dodge"],
+      toggle: "Guard", duration: 2, conflict: "One only", display: ["Gain ", " dodge"],
       bonus: add(dodgeBonus, 1), replaces: record(components.abilities, "cBbnGuardS") }),
   ));
   expect(doc.one("thing", { id: "cStudy" }).attr("replaces")).toBe("cFoo");
@@ -289,7 +289,7 @@ test("defense tiers, stance progression and check modifiers use the supplied val
   const xml = generate(
     inheritedTemplate({ ...fixture, page: 5, challenge: { fromHD: 2, increase: 2 }, summoning: "Test", grants: [],
       defenses: { reduction: { ability: "xDR", tiers: [{ fromHD: 1, amount: 2 }, { fromHD: 8, amount: 4 }] }, saves: [{ target: checks.reflex, amount: 1 }] } }),
-    stance({ id: "cOther", name: "Other", class: classes.barbarian, category: trialCategory, activation: "Act", duration: abilityModifier("STR", { minimum: 2 }),
+    stance({ id: "cOther", name: "Other", class: classes.barbarian, category: trialCategory, toggle: "Act", duration: maximum(abilityModifier("STR"), 2),
       conflict: "One only", bonus: add(dodgeBonus, scaling({ base: 3, everyLevels: 4 })), display: ["Receive ", " dodge"] }),
     conferredChecks({ id: "pOther", name: "Other", duration: "1 min.", bonus: morale(-3), targets: [checks.saves] }),
   );
@@ -388,7 +388,7 @@ test("kind-specific catalog fields reject unrelated records before emitting tags
 test("stance duration follows the effective class level including odd levels", () => {
   const xml = generate(stance({
     id: "cEndure", name: "Endure", class: classes.barbarian, category: trialCategory,
-    activation: "Endure", conflict: "One only", display: ["Gain ", " dodge"],
+    toggle: "Endure", conflict: "One only", display: ["Gain ", " dodge"],
     duration: floorDivide(sourceClassLevel, 2), bonus: add(dodgeBonus, 1),
   }));
   const duration = script(parseXml(xml).one("thing").one("eval", { phase: "PostAttr" }).text);

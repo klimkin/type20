@@ -8,18 +8,17 @@ const stages = {
   propertyGrants: { phase: "First", priority: 496 },
   companion: { phase: "First", priority: 501 },
   prepare: { phase: "PreLevel" },
-  equipment: { phase: "PreLevel", priority: 5000 },
+  equippedSkills: { phase: "PreLevel", priority: 5000 },
   occupancy: { phase: "PreLevel", priority: 10010 },
-  checks: { phase: "PreLevel", priority: 10100 },
+  checkModifiers: { phase: "PreLevel", priority: 10100 },
   level: { phase: "PostLevel" },
   supplement: { phase: "PostLevel", priority: 9999 },
   scaling: { phase: "PostLevel", priority: 10000 },
   combat: { phase: "PostLevel", priority: 10001 },
-  abilities: { phase: "PostLevel", priority: 19000 },
   attributes: { phase: "PostAttr", priority: 10000 },
   finish: { phase: "Final", priority: 10000 },
   resistanceChecks: { phase: "Final", priority: 10100 },
-  damage: { phase: "Final", priority: 500010 },
+  damageSummary: { phase: "Final", priority: 500010 },
   summary: { phase: "Render", priority: 10000 },
   display: { phase: "Render", priority: 150000 },
 };
@@ -29,9 +28,13 @@ export const grantStages = {
   advancement: { phase: "First", priority: 502 },
 };
 
-export type Stage = keyof typeof stages | Schedule;
+export type Stage = keyof typeof stages | Step | Schedule;
 export function on(stage: Stage,body: Effects,options: Options = {}) {
-  return typeof stage === "string" ? at(stages[stage],body,options) : at(stage,body,{ explicitIndex: true,...options });
+  if (typeof stage !== "string") return at(stage,body,{ explicitIndex: true,...options });
+  if (Object.hasOwn(stages, stage)) return at(stages[stage as keyof typeof stages],body,options);
+  if (!Object.hasOwn(timing, stage)) throw Error("Unknown program stage: " + stage);
+  const [phase, priority] = timing[stage as Step];
+  return at({ phase, priority }, body, options);
 }
 
 export const timing: Record<Step, [string, number]> = {

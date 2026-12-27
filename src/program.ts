@@ -24,5 +24,5 @@ export { place, type Editor, type Placement } from "./compiler/editor";
 export type { Control, Form, Row, Visibility } from "./compiler/form";
 export { counterCodec, decimal, base36, type CounterCodec } from "./compiler/counter";
 export { on,type Stage } from "./pf1/timing";
-export { totalLevels,attributeBonus,innateRanks,type Bonus,bonus,modify,situational,extraDamage,
+export { totalLevels,innateRanks,type Bonus,bonus,modify,situational,extraDamage,
   spellResistance,damageReduction,applyValue } from "./pf1/macros";

@@ -38,7 +38,7 @@ const builders = {
   classAbility: trial(pf.classAbility, base),
   classOption: trial(pf.classAbility, { ...base, optionFor: [pf.classes.ranger] }),
   stance: trial(pf.stance, { ...base, class: pf.classes.barbarian, category: pf.ragePower, conflict: "One",
-    activation: "Guard", duration: 2, display: ["Gain ", " dodge"], bonus: pf.add(pf.dodgeBonus, 1) }),
+    toggle: "Guard", duration: 2, display: ["Gain ", " dodge"], bonus: pf.add(pf.dodgeBonus, 1) }),
   equipmentOccupancy: trial(pf.equipmentOccupancy, { ...base, slot: "offHand", occupiedBy: ["double"] }),
   conferredChecks: trial(pf.conferredChecks, { ...base, duration: "1 min.", bonus: pf.luck(1), targets: [pf.checks.will] }),
   thrownAttack: trial(pf.thrownAttack, weapon),

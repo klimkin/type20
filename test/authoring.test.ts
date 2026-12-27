@@ -149,7 +149,7 @@ test("a bonus must be a safe integer with or without an equipment shortcut or st
   const stance = (n: number, note: boolean) => {
     const bonus = pf.add(pf.dodgeBonus, n);
     return pf.stance({ ...base, class: pf.classes.barbarian, category: pf.ragePower,
-      conflict: "One", duration: 1, activation: "Act", display: ["Gain ", " AC"],
+      conflict: "One", duration: 1, toggle: "Act", display: ["Gain ", " AC"],
       bonus: note ? pf.against("melee", bonus) : bonus });
   };
   for (const amount of [1.5, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity]) {
@@ -215,7 +215,7 @@ test("draws require an explicit replacement policy in direct builds", () => {
 test("empty notes and zero-round stances fail during authoring", () => {
   expect(() => pf.situational(pf.choose(pf.hero.skills), "  ")).toThrow("situation");
   expect(() => pf.stance({ ...base, class: pf.classes.barbarian, category: pf.ragePower,
-    conflict: "One", duration: 0, activation: "Act", display: ["Gain ", " AC"],
+    conflict: "One", duration: 0, toggle: "Act", display: ["Gain ", " AC"],
     bonus: pf.against("melee", pf.add(pf.dodgeBonus, pf.scaling({ base: 1, everyLevels: 6 }))),
   })).toThrow("stance duration");
 });
@@ -227,8 +227,8 @@ test("misspelled menu and draw options cannot silently widen the choices", () =>
   expect(() => pf.drawRaces(draw)).toThrow(/Unknown option: size/);
   const query = { groups: { RaceSize: ["Small11"] }, excludes: [] };
   expect(() => pf.chooseDefinition(pf.components.races, query)).toThrow("excludes");
-  const modifier = { minimum: 1, min: 3 };
-  expect(() => pf.abilityModifier("CON", modifier)).toThrow("Unknown option: min");
+  // @ts-expect-error A direct build must reject retired modifier options.
+  expect(() => pf.abilityModifier("CON", { minimum: 1 })).toThrow("maximum");
   const range = { min: 1, maximum: 2 };
   expect(() => pf.counter(range)).toThrow("maximum");
 
@@ -291,4 +291,11 @@ test("ordinary adjustments accept only known categories and keep the spell defau
   expect(() => build({ category: "Equipmnt" })).toThrow(/Trial.*category.*Equipmnt/);
   // @ts-expect-error A misspelled export must not silently select the default.
   expect(() => build({ placement: "spell", category: pf.categories.spells })).toThrow(/category/);
+});
+
+test("the custom item builder owns its analysis", () => {
+  const editor = pf.purchaseEditor({ id: "Boot", title: "Boot", panel: "Fit", template: "Skills",
+    defaultSlot: "feet", excludedSlots: [] }, pf.selectionList({ target: "skill" }));
+  // @ts-expect-error Compiler results cannot be passed back as authoring options.
+  expect(() => pf.customMagicItem({ identity: base, editor, analysis: {} })).toThrow("analysis");
 });

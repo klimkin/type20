@@ -24,7 +24,7 @@ export function reads(value: Amount | Label | Predicate, onRead?: (access: Acces
       switch (value.name) {
         case "levelcount": case "totallevelcount": case "BAB":
           return { step: "afterLevels", source: value.name };
-        case "attrmod": case "attrbonus1": case "attrvalue":
+        case "attrmod": case "attrvalue":
           if (value.id) onRead?.(scoreAccess(value.id, value.displayName));
           return { step: "scoresReady", source: value.name };
         case "skillranks": return { step: "afterAttributes", source: value.name };
@@ -95,7 +95,7 @@ export function schedule(step: Step, input: Read, id: string): Step {
   };
   const sources: Record<string, string> = {
     abilityScore: "the final ability score", attrvalue: "the final ability score", attrmod: "the ability modifier",
-    attrbonus1: "the ability modifier", skillranks: "skill ranks", BAB: "base attack bonus",
+    skillranks: "skill ranks", BAB: "base attack bonus",
     levelcount: "class level", totallevelcount: "character level", sourceClassLevel: "class level",
     "preceding sequence step": "the preceding sequence step",
   };

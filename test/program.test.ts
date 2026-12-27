@@ -48,7 +48,7 @@ test("nested expressions preserve precedence and materialize conditional values 
 
 test("macro arguments use typed locals for commas and preserve simple arguments", () => {
   const existing = p.local("macroArg");
-  const xml = generate(p.on("checks",[
+  const xml = generate(p.on("checkModifiers",[
     p.declare(existing),p.set(existing,3),
     p.when(p.present(p.state.index),[
       p.bonus("luck",p.child("svFort"),p.floor(p.divide(existing,2))),
@@ -73,9 +73,9 @@ test("macro arguments use typed locals for commas and preserve simple arguments"
 
 test("one effect works in an equipped item, a feat, a race and an adjustment", () => {
   const protect = p.modify("bonus","BonResist",p.child("svFort"),2);
-  const programs = [p.on("checks",[protect])];
+  const programs = [p.on("checkModifiers",[protect])];
   const xml = compile([catalog({ name: "Defense", records: [
-    wondrousItem({ id: "ioWard",name: "Ward",slot: "neck",cost: 800,programs: [p.on("equipment", [whileEquipped([protect])])] }),
+    wondrousItem({ id: "ioWard",name: "Ward",slot: "neck",cost: 800,programs: [p.on("equippedSkills", [whileEquipped([protect])])] }),
     feat({ ...fixture,programs }),
     monster({ id: "rWolf",name: "Wolf",alignment: "N",size: "medium",type: "tpAnimal",grants: [],
       role: "combat",pickName: "Wolf",environment: "Forest",organization: "Pack",treasure: "None",

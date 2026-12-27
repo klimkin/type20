@@ -10,7 +10,7 @@ import { script } from "../test/simulation/script";
 import { property } from "./property";
 
 function emitted(body: p.Effects) {
-  const xml = compile(adjustment({ id:"pGenerated",name:"Generated",programs:[p.on("checks",body)] }));
+  const xml = compile(adjustment({ id:"pGenerated",name:"Generated",programs:[p.on("checkModifiers",body)] }));
   return parseXml(xml).one("thing").one("eval").text;
 }
 
@@ -150,7 +150,7 @@ property("rule bundles and companion files compile deterministically",fc.record(
     id:"pRoll",source:{name:"Roll"},layout:effectPools("Roll",{title:"Rolls"}),endWhen:"manual",
     onAdd:draw(amounts,amounts.length,{replacement}).map(n => ({target:checks.attack,effect:luck(n).consumable()})),
   });
-  const input = bundled ? [rule,adjustment({id:"pTwo",name:"Two",programs:[p.on("checks",[p.set(p.state.value(),1)])]})] : rule;
+  const input = bundled ? [rule,adjustment({id:"pTwo",name:"Two",programs:[p.on("checkModifiers",[p.set(p.state.value(),1)])]})] : rule;
   const build = () => [compile(input),compile(companion(input)!)];
   assert.deepEqual(build(),build());
 });

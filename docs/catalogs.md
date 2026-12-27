@@ -306,12 +306,12 @@ In `stance()`, wrap `add(dodgeBonus, amount)` in `against` for a note
 that leaves the displayed Armor Class unchanged.
 
 ```ts
-import { abilityModifier, add, against, classes, dodgeBonus, ragePower, scaling, stance } from "type20/pf1";
+import { maximum, abilityModifier, add, against, classes, dodgeBonus, ragePower, scaling, stance } from "type20/pf1";
 
 stance({
   id: "cGuard", name: "Guarded Stance", class: classes.barbarian,
-  category: ragePower, activation: "Active", conflict: "Choose one rage stance.",
-  duration: abilityModifier("CON", { minimum: 1 }),
+  category: ragePower, toggle: "Active", conflict: "Choose one rage stance.",
+  duration: maximum(abilityModifier("CON"), 1),
   bonus: against("melee attacks", add(dodgeBonus, scaling({ base: 1, everyLevels: 6 }))),
   display: ["Gain a ", " dodge bonus to AC against melee attacks."],
 })
