@@ -9,6 +9,7 @@ descriptions or script bodies are committed.
 | --- | --- |
 | Fourteen fighter weapon groups | Literal `wFtrGroup.*` references in `C:/ProgramData/Hero Lab/data/pathfinder/data.hlz` |
 | Seventeen natural attacks | `dist/Type20-Editor-Things.htm` and `Type20-Thing-IDs.txt` |
+| Seventeen damage dice | Live Armory labels and the matching weapon tags below |
 | Enhancement and competence bonus macros | Literal native calls in `data.hlz` |
 | Resistance, morale, insight, dodge and luck program bonuses | The live macro parsing trial below, with field IDs shared by ordinary DSL additions |
 | Five energy resistance IDs | The Editor Thing export and ID list |
@@ -18,12 +19,19 @@ descriptions or script bodies are committed.
 The [tests](../test/native-names.test.ts) retain only the expected IDs and
 exercise the DSL builders or compiler output that uses each mapping.
 
-## Pending sources
+## Damage dice
 
-The seventeen damage-die tags still need an independent native source.
-Their IDs were not present literally in the readable `data.hlz`, installed
-`.user` files or Editor Thing export. The installed `.stock` portfolios
-contained saved fields and references, but no tag elements.
+On a new Medium PC with Strength 10, a temporary creature form granted
+17 different natural weapons, one per die. Its description listed the
+runtime tag names and IDs for each weapon. I matched these against
+the actual damage in Armory, from a bite dealing 1 to spikes dealing
+6d6. The tag IDs are in the test. For example, the talon showed 1d10
+and the live pick reported `wMain.1d10_304`.
+
+The Editor's Equipment → Weapon → Damage Dice control also accepts
+1d10. Its Tags dialog showed the short ID `wMain.1d10`. Plain dice
+are valid for [innate race attacks](native-race.md). The form test
+checks the expanded IDs used on the live weapons.
 
 ## Macro parsing trial
 

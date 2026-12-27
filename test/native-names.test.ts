@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { program as p } from "type20/core";
+import { creatureForm } from "type20/custom-forms";
 import * as pf from "type20/pf1";
 import { movement } from "../src/pf1/race";
 import { rangedSenses } from "../src/pf1/senses";
@@ -56,6 +57,23 @@ test("native equipment macros and energy types retain their installed names", ()
     ["fire", "xDamRsFire"], ["sonic", "xDamRsSoni"]] as const) {
     const rule = pf.adjustment({ id: "pEnergy", name: "Energy", grants: [pf.energyResistance(name, 5)] });
     expect(parseXml(compile(rule)).one("thing").one("bootstrap").attr("thing")).toBe(id);
+  }
+});
+
+test("each creature form damage die resolves to the matching native damage label", () => {
+  // Classic's live wMain tag IDs paired with the Armory labels in docs/native-name-verification.md.
+  const dice = [
+    ["1", "1_1"], ["1d2", "1d2_2"], ["1d3", "1d3_3"], ["1d4", "1d4_4"],
+    ["1d6", "1d6_5"], ["1d8", "1d8_6"], ["1d10", "1d10_304"], ["1d12", "1d12_404"],
+    ["2d4", "2d4_6"], ["2d6", "2d6_104"], ["2d8", "2d8_204"], ["2d10", "2d10_504"],
+    ["3d6", "3d6_8"], ["3d8", "3d8_306"], ["4d6", "4d6_106"], ["4d8", "4d8_206"], ["6d6", "6d6_107"],
+  ] as const;
+  for (const [damage, tag] of dice) {
+    const form = creatureForm({ id: "tNative", name: "Test form", size: "medium", speed: 30,
+      attacks: [{ kind: "bite", damage }] });
+    const rule = pf.adjustment({ id: "pNative", name: "Test dice", profiles: [form] });
+    const bite = parseXml(compile(rule)).one("thing", { id: rule.id }).one("bootstrap", { thing: "wBite" });
+    expect(bite.one("autotag", { group: "wMain" }).attr("tag"), damage).toBe(tag);
   }
 });
 
