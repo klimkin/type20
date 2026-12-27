@@ -323,6 +323,12 @@ test("each neutral opposition gives its penalty and changing it waits for a redr
     trigger(hero, opposite === "LG" ? "CE" : "LG");
     expect(run(hero, { alignment: "N" })[1]).toEqual([2, 0, 0, 0, 0, 0]);
     expect(hero.root.Notes).toBe(saved);
+    press(hero, "Reroll");
+    // This reading has LG and neutral cards in the first four suits and a neutral Will card.
+    // A new LG opposition penalizes those four suits; a new CE opposition penalizes none.
+    expect(run(hero, { alignment: "N", draw: [0, 4, 9, 13, 18, 22, 27, 31, 40] }))
+      .toEqual([opposite === "LG" ? zero : [-1, -1, -1, -1, 0, 0], zero]);
+    expect(hero.actions.find(action => action.actName === "Attack +1")!.shown).toBe(Number(opposite === "LG"));
   }
 });
 
