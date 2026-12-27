@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { imports } from "./imports";
+import { imports, lintOutput } from "./imports";
 import { ragePower, senses, skills } from "type20/pf1";
 import * as references from "../src/pf1/references";
 
@@ -31,10 +31,10 @@ function checkAccess(source?: string) {
   rules.push("MemberExpression[computed=true] > TemplateLiteral[expressions.length=0] > TemplateElement[value.raw=" + internal + "]");
   const args = source === undefined ? ["examples", "--ignore-pattern=examples/advanced/**"] :
     ["--stdin", "--stdin-filename=trial.ts"];
-  const result = Bun.spawnSync([process.execPath, "lint",
+  const result = Bun.spawnSync([process.execPath, "lint", "--format=json", "--no-inline-config",
     "--rule", "no-restricted-syntax: " + JSON.stringify(["error", ...rules]), ...args],
     source === undefined ? {} : { stdin: Buffer.from(source) });
-  if (result.exitCode) throw Error(result.stdout.toString() + result.stderr.toString());
+  if (!JSON.parse(lintOutput(result)).length) throw Error("Lint examined no examples");
 }
 
 function checkVocabulary(source: string, file: string) {

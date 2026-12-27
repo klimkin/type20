@@ -6,6 +6,15 @@ type Report = {
   messages: { ruleId: string | null; message: string; line: number; column: number; endLine: number; endColumn: number }[];
 };
 
+export function lintOutput(result: { exitCode: number | null; stdout: Buffer; stderr: Buffer }, allowDiagnostics = false) {
+  const { exitCode, stdout, stderr } = result;
+  if (exitCode === null) throw Error("Lint process terminated before completion");
+  if (exitCode !== 0 && !(allowDiagnostics && exitCode === 1))
+    throw Error("Lint failed (" + exitCode + ") " + stdout.toString() + stderr.toString());
+  if (!stdout.length) throw Error("Lint produced no report");
+  return stdout.toString();
+}
+
 const ts = new Bun.Transpiler({ loader: "ts" });
 
 // The transpiler drops type-only dependencies, and scanning source text also
@@ -22,8 +31,8 @@ export function* imports(path: string, source?: string) {
   const result = Bun.spawnSync([process.execPath, "lint", "--format=json", "--no-inline-config",
     "--rule", "no-restricted-syntax: " + JSON.stringify(["warn", ...selectors]), ...args],
     source === undefined ? {} : { stdin: Buffer.from(source) });
-  if (result.exitCode === null || result.exitCode > 1 || !result.stdout.length) throw Error(result.stderr.toString());
-  const reports: Report[] = JSON.parse(result.stdout.toString());
+  const reports: Report[] = JSON.parse(lintOutput(result, true));
+  if (!reports.length) throw Error("Lint examined no files in " + path);
   for (const report of reports) {
     const file = relative(".", report.filePath).replaceAll("\\", "/");
     const lines = report.source?.split("\n");

@@ -9,7 +9,8 @@ import { draw, modifier, select, spellAdjustment } from "../src/dsl";
 import training from "../examples/training";
 import probe from "../diagnostics/probe";
 import harrowing from "../rules/harrowing";
-import { imports } from "./imports";
+import { exports as entryPoints } from "../package.json";
+import { imports, lintOutput } from "./imports";
 
 const base = { id: "pTrial", source: { name: "Trial & test" }, endWhen: "manual" } as const;
 const target = { key: "T", label: "Trial", picks: ["Example"] };
@@ -45,6 +46,7 @@ test("shared code, including PF1, has no Harrowing data or rule imports", () => 
 // Edges between layers, including references in public type signatures.
 // The bonus item preset is a client of the public API even though it ships
 // alongside the Pathfinder primitives.
+const pf1Dependencies = ["compiler", "patterns", "program", "adjustment", "dsl"];
 const dependencies: Record<string, readonly string[]> = {
   compiler: [],
   patterns: ["compiler", "dsl"],
@@ -52,15 +54,22 @@ const dependencies: Record<string, readonly string[]> = {
   adjustment: ["compiler", "program", "pf1"],
   dsl: ["compiler", "patterns", "program", "adjustment"],
   core: ["compiler", "patterns", "program", "dsl"],
-  pf1: ["compiler", "patterns", "program", "adjustment", "dsl"],
+  pf1: pf1Dependencies,
+  "pf1-entry": ["pf1", ...pf1Dependencies],
   herolab: ["compiler", "patterns", "pf1", "dsl"],
   explain: ["compiler", "pf1", "adjustment", "herolab"],
   cli: ["herolab", "explain"],
 };
 
+// Public entry points can use implementation modules, never the reverse.
+const pf1Entries = new Set(Object.values(entryPoints).filter(path => path.startsWith("./src/pf1/"))
+  .map(path => path.slice(2).replace(/(?:\/index)?\.ts$/, "")));
+
 function layer(file?: string) {
   if (!file?.startsWith("src/")) return;
   if (/^src\/pf1\/bonus-items(?:\/|$)/.test(file)) return "preset";
+  const module = file.replace(/\.[jt]s$/, "").replace(/\/index$/, "");
+  if (pf1Entries.has(module)) return "pf1-entry";
   return file.split("/")[1]!.replace(/\.[jt]s$/, "");
 }
 
@@ -69,13 +78,28 @@ function checkLayers(path: string, source?: string) {
     const from = layer(file)!, to = layer(target);
     if (from === "preset") {
       if (to === "preset" || specifier === "type20/core" || specifier === "type20/pf1") continue;
-    } else if (specifier.startsWith("node:") || (to && (to === from || dependencies[from]?.includes(to)))) continue;
+    } else if (specifier.startsWith("node:") || (to && dependencies[from]?.includes(to)) ||
+      (to === from && from !== "pf1-entry")) continue;
     throw Error(`${file} imports ${specifier}`);
   }
 }
 
 test("source dependencies point toward the compiler and away from entry points and presets", () => {
   checkLayers("src");
+});
+
+test("lint checks fail closed on an interrupted process or missing report", () => {
+  const result = { stdout: Buffer.from("[]"), stderr: Buffer.alloc(0) };
+  for (const allowDiagnostics of [true, false]) {
+    for (const exitCode of [null, 2])
+      assert.throws(() => lintOutput({ ...result, exitCode }, allowDiagnostics), /Lint/);
+    assert.throws(() => lintOutput({ ...result, exitCode: 0, stdout: Buffer.alloc(0) }, allowDiagnostics), /no report/);
+  }
+});
+
+test("PF1 modules cannot import public entry points even in the same folder", () => {
+  for (const path of ["./custom-forms", "./custom-forms.ts", "./index.js", "../pf1"])
+    assert.throws(() => checkLayers("src/pf1/timing.ts", `import type * as T from "${path}"`), /timing.ts imports/);
 });
 
 test("source boundaries apply to type references, re-exports and runtime imports", () => {
