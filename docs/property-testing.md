@@ -88,6 +88,31 @@ The generated Harrowing sequences use a lawful good hero. Both [row](../test/sim
 
 A faulty critical range adjustment could narrow an 18–20 range to 19–20. A check that a bonus never makes a weapon worse would miss an omitted assignment. During the initial rollout, temporary defects triggered counterexamples for all ten properties tested at the time. The Keen test caught a missing assignment, a wrong target and a missing enable guard separately.
 
+## Check what the tests can detect
+
+Start from a passing checkout. In a disposable copy, introduce one defect,
+run the linked test, and check that it failed for the intended reason.
+Restore the source between trials. Also try a behavior-preserving edit.
+
+| Test | Deliberate defects caught |
+| --- | --- |
+| [Invalid rules](../verify/invalid-rules.test.ts) | Skip a nested option check, accept a negative price, overlook a missing replacement, accept malformed fields or lose the role of an invalid condition in the error. Each trial first builds the valid rule. |
+| [Substitution](../verify/substitution.test.ts) | Expose an internal ID in an explanation or apply a disabled feat's bonus. Compare equivalent references and the active and inactive states of six builders. |
+| [Composition](../verify/composition.test.ts) | Alias the second menu to the first, ignore conflicts across bonus fields or take the highest circumstance bonus. Changing the compiler and the simulator separately exposed both stacking errors. |
+| [Saved selections](../verify/evolution.test.ts) | Ignore compound conditions, text bindings or existing tracker buttons. Predict compatibility from the edit and replay saved skill choices at two levels. |
+| [Grant matrix](../test/grants.test.ts) and [ID boundaries](../test/record-ids.test.ts) | Misclassify authored feats or allow 20-character record IDs. |
+
+The trial used seed `20261223` and `FC_RUNS=80`. Reversing the operands
+of integer addition passed. With the nested check removed, filtering to
+`a single bad option` and setting `FC_PATH=6:0:0` reproduced the same
+minimal typo. Replay paths depend on the generator version.
+
+Use [reference fixtures](../test/fixtures/references.ts) for finite cases.
+The grant, [replacement](../test/replacements.test.ts) and
+[condition](../test/record-conditions.test.ts) tests enumerate the
+representations and keep the expected kinds independent of the compiler's
+compatibility table. Run `bun test` to include these matrices.
+
 ## Live calibration
 
 Generated cases can miss an incorrect assumption shared by the compiler
