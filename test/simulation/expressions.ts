@@ -126,6 +126,7 @@ fieldsOn(["Wondrous", "ItemPower"], "iCL");
 fieldsOn(["Wondrous"], "gInnaSkl1", "gInnaSkl2", "gInnaSkl3");
 fieldsOn(["Weapon"], "wFixRanDam", "wSizeMod");
 fieldsOn(["Skill"], "skItem");
+fieldsOn(["CustomSpec"], "xTotalLev");
 fieldsOn(["Weapon", "Armor", "Skill", "Attribute", "Save"], "Bonus", "Penalty");
 const commonFields = new Set(["DescAppend", "CustDesc", "Notes", "livename", "shortname"]);
 

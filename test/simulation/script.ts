@@ -138,7 +138,7 @@ function statement(line: string, use: TagUse): Statement {
     return f => {
       const tags = target === "hero" ? f.hero.tags : required(target === "eachpick" ? f.item : selected(f, target!, slot!),line).tags;
       if (op === "assign") {
-        if (id.startsWith("Custom.") || !tags.includes(id)) tags.push(id);
+        if (id.startsWith("Custom.") || id === "Hero.RageStance" || !tags.includes(id)) tags.push(id);
       } else {
         for (let i = tags.length - 1; i >= 0; i--)
           if (id.endsWith("?") ? tags[i]!.startsWith(id.slice(0,-1)) : tags[i] === id) tags.splice(i,1);

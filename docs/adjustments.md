@@ -296,7 +296,7 @@ separate fields, so `bonusOf` excludes them.
 | Adjustments and ordinary record effects | Attack, initiative, individual or all saves, all skills, Knowledge skills and individual skills via `skillBonus` | Plain amounts and applicable typed bonuses |
 | `conferredChecks` | Fixed `checks` targets including `anyD20`, plus concentration, overcoming spell resistance and ability checks | Fixed, nonzero integer luck or morale |
 | Spell tracker rows and pools | Fixed `checks` targets including `anyD20`, plus custom tracker targets | Positive luck or morale, `penalty(n)` with a positive magnitude, or tracker programs |
-| `stance` | Dodge to Armor Class, optionally limited to a situation | Fixed amounts or `scaling` |
+| `ragePower`, `barbarianStance` | Dodge to Armor Class, optionally limited to a situation | Fixed amounts or `scaling` |
 
 `checks.anyD20` covers attacks, initiative, the three saves and skills.
 It does not include concentration or ability checks. For an adjustment

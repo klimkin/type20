@@ -41,10 +41,11 @@ function stanceEffect(bonus: StanceBonus, value: Numeric): Effects {
 export const stanceLevel = numberField("xTotalLev");
 
 export function stancePrograms(spec: {
-  bonus: StanceBonus; amount: ReturnType<typeof stanceAmount>; duration: Numeric; requiresState: string; exclusiveGroup: string;
-  conflict: string; display: readonly [string,string];
+  bonus: StanceBonus; amount: ReturnType<typeof stanceAmount>; duration: Numeric | undefined;
+  display: readonly [string,string];
 }) {
-  const { bonus,amount,exclusiveGroup,conflict,display } = spec;
+  const { bonus,amount,display } = spec;
+  const conflict = "Only one Stance rage power may be active at a time!";
   const inactive = absent(numberField("abilActive"));
   const value = numberField("abValue");
   return [
@@ -53,11 +54,13 @@ export function stancePrograms(spec: {
     ]),
     on("summary",[set(textField("abSumm"),format(display[0],signed(value),display[1]))]),
     on("attributes",[
-      increase(numberField("abDuration"),spec.duration),
-      disabled,stopIf(absent(tagValue(hero,"Hero",spec.requiresState))),stopIf(inactive),...stanceEffect(bonus,value),
+      ...(spec.duration === undefined ? [] : [increase(numberField("abDuration"),spec.duration)]),
+      disabled,stopIf(absent(tagValue(hero,"Hero","Raging"))),stopIf(inactive),...stanceEffect(bonus,value),
     ]),
-    on("activation",[stopIf(inactive),assignTag(hero,"Hero",exclusiveGroup)]),
-    validate(conflict,[lt(tagCount(hero,"Hero",exclusiveGroup),2),inactive],{ priority: 5000,summary: conflict }),
+    ...(spec.duration === undefined ? [
+      on("activation",[stopIf(inactive),assignTag(hero,"Hero","RageStance")]),
+      validate(conflict,[lt(tagCount(hero,"Hero","RageStance"),2),inactive],{ priority: 5000,summary: conflict }),
+    ] : []),
   ];
 }
 

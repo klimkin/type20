@@ -11,8 +11,9 @@ function named<K extends string>(recordType: K, id: string, name: string): Named
   return { kind: "reference", recordType, id, name };
 }
 
-const pathfinderClass = (id: string, name: string) => named("class", id, name);
+const pathfinderClass = <I extends string>(id: I, name: string) => ({ ...named("class", id, name), id });
 export const classes = {
+  unchainedBarbarian: pathfinderClass("cHelpBbnUn", "Barbarian (Unchained)"),
   barbarian: pathfinderClass("cHelpBbn", "Barbarian"),
   druid: pathfinderClass("cHelpDrd", "Druid"),
   hunter: pathfinderClass("cHelpHnt", "Hunter"),
@@ -87,6 +88,7 @@ export const abilities = {
 
 export const classAbilities = {
   animalCompanion: named("classAbility", "cAnimComp", "Animal Companion"),
+  unchainedGuardedStance: named("classAbility", "cBbnGuStUn", "Guarded Stance (Unchained)"),
   guardedStance: named("classAbility", "cBbnGuardS", "Guarded Stance"),
 };
 export const archetypes = { firstWorldCaller: named("archetype", "arWizFirstWorldCa", "First World Caller") };

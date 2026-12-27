@@ -257,7 +257,9 @@ against(coldWeather, add(checks.fortitude, circumstance(2)))
 against(meleeAttacks, add(dodgeBonus, 2))
 ```
 
-Use the same form for gear and stances. For [combined gear notes](catalogs.md),
+Use the same form for gear, rage powers and barbarian stances. Only
+`barbarianStance` counts toward the Unchained one-stance limit. An
+ordinary `ragePower` has a duration in rounds and may run alongside it. For [combined gear notes](catalogs.md),
 `supplements` names the other item explicitly. This link is specific to
 that note and gives no general ordering guarantee between records.
 

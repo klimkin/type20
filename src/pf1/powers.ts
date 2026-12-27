@@ -2,7 +2,8 @@ import { checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
 import { amountReads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
-import { tag, type CatalogRecord, type NamedRef } from "../compiler/records";
+import { classes } from "./references";
+import { tag, type CatalogRecord } from "../compiler/records";
 import {
   defenses, type Defenses, type Familiar, improvedFamiliar,
 } from "./traits";
@@ -42,54 +43,62 @@ export function inheritedTemplate(spec: Identity<"template"> & {
   };
 }
 
-type StanceCategory = {
-  id: string; name: string; requiresState: string; exclusiveGroup: string;
+type Power = Identity<"classAbility"> & {
+  toggle: string; display: readonly [string, string]; bonus: StanceBonus;
 };
+type Barbarian = typeof classes.barbarian | typeof classes.unchainedBarbarian;
+type TimedPower = Power & { class: Barbarian; duration: Amount };
+const powerOptions = { toggle: "string", display: "array", bonus: "value" } as const;
 
-export const ragePower: StanceCategory = {
-  id: "BbnRagePow", name: "Barbarian Rage Power", requiresState: "Raging", exclusiveGroup: "RageStance",
-};
-
-export function stance(spec: Identity<"classAbility"> & {
-  class: NamedRef<"class">; category: StanceCategory;
-  conflict: string; duration: Amount; toggle: string;
-  display: readonly [string,string];
-  bonus: StanceBonus;
-}): CatalogRecord<"CustomSpec"> {
-  const header = recordHeader("CustomSpec", spec, {
-    class: "value", category: "value", conflict: "string", duration: "value", toggle: "string", display: "array", bonus: "value",
-  });
+export function ragePower(spec: TimedPower) {
+  recordHeader("CustomSpec", spec, { ...powerOptions, class: "value", duration: "value" });
   const label = ruleLabel(spec.id, spec.name);
-  if (spec.class?.recordType !== "class") throw Error(label + " — Expected a class reference");
-  if (!spec.category?.id || !spec.category.requiresState || !spec.category.exclusiveGroup)
-    throw Error(label + " — Expected a stance category such as ragePower");
-  checkShape(spec.category, { id: "string", name: "string", requiresState: "string", exclusiveGroup: "string" }, label + " category");
-  if (typeof spec.toggle !== "string" || !spec.toggle.trim()) throw Error(label + " — Expected a toggle label");
-  if (typeof spec.duration === "number") quantity(spec.duration, "stance duration", spec, 1);
-  schedule("abilityValue", withRuleContext(label, () => amountReads(spec.duration)), label);
+  return withRuleContext(label, () => {
+    if (spec.class.recordType !== "class" ||
+        (spec.class.id !== classes.barbarian.id && spec.class.id !== classes.unchainedBarbarian.id))
+      throw Error("Expected a barbarian class, received " + (spec.class.name ?? spec.class.id ?? spec.class));
+    if (typeof spec.duration === "number") quantity(spec.duration, "rage power duration", spec, 1);
+    schedule("abilityValue", amountReads(spec.duration), label);
+    return buildPower(spec, spec.class, spec.duration);
+  });
+}
+
+export function barbarianStance(spec: Power) {
+  recordHeader("CustomSpec", spec, powerOptions);
+  return withRuleContext(ruleLabel(spec.id, spec.name), () => buildPower(spec, classes.unchainedBarbarian));
+}
+
+// Native Unchained stances last for the rage. Only timed powers have
+// a duration in rounds, including ordinary powers of that same class.
+function buildPower(spec: Power, source: Barbarian, duration?: Amount): CatalogRecord<"CustomSpec"> {
+  if (!spec.toggle.trim()) throw Error("Expected a toggle label");
+  if (spec.display.length !== 2 || spec.display.some(part => typeof part !== "string"))
+    throw Error("Expected two pieces of display text");
   const analysis = new Analysis(spec.id, spec.name);
-  analysis.details.push("Duration reads " + describeAmount(spec.duration), "Requires " + spec.category.requiresState + " and activation");
+  if (duration !== undefined) analysis.details.push("Duration reads " + describeAmount(duration));
+  analysis.details.push("Requires rage and activation");
   const context = new Context([], spec.id);
   context.sourceLevel = stanceLevel;
   const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
   const amount = stanceAmount(spec.bonus, spec);
   analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(amount));
   return {
-    ...header,
+    component: "CustomSpec", identity: spec,
     analysis, uniqueness: "unique", fields: { actName: spec.toggle },
     tags: [
       ...["LvNameApp","SbNameApp"].flatMap(group => [
         tag(group,"AppValue",'Append "field[abValue].value"'), tag(group,"SignAppVal","Sign appended value"),
       ]),
-      tag("LvNamePar","IncDurati","Include Duration text"), tag("SpecSource",spec.class.id,spec.class.name),
-      tag("abAction","Move","Move","mv"), tag("abCategory",spec.category.id,spec.category.name),
-      tag("abDuration","Round","Round","rd"), tag("abRange","Personal","Personal","pers"),
+      ...(duration === undefined ? [] : [tag("LvNamePar","IncDurati","Include Duration text")]),
+      tag("SpecSource",source.id,source.name), tag("abAction","Move","Move","mv"),
+      ...(duration === undefined ? [tag("abCategory","BbnRaPoSta","Barbarian Stance Rage Power")] : []),
+      source.id === classes.barbarian.id ? tag("abCategory","BbnRagePow","Barbarian Rage Power")
+        : tag("abCategory","BbnRaPowUn","Barbarian (Unchained) Rage Power"),
+      ...(duration === undefined ? [] : [tag("abDuration","Round","Round","rd")]),
+      tag("abRange","Personal","Personal","pers"),
       tag("User","Activation"), tag("AbilType","Extra","Extraordinary Ability","Ex"),
     ],
-    programs: stancePrograms({
-      ...spec, amount, requiresState: spec.category.requiresState, exclusiveGroup: spec.category.exclusiveGroup,
-      duration: context.number(spec.duration),
-    }),
+    programs: stancePrograms({ ...spec, amount, duration: duration === undefined ? undefined : context.number(duration) }),
   };
 }
 

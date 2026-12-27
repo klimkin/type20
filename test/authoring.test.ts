@@ -401,8 +401,8 @@ test("a bonus must be a safe integer with or without an equipment shortcut or st
   const stealth = pf.skillBonus(pf.pickOf(pf.skills.stealth));
   const stance = (n: number, note: boolean) => {
     const bonus = pf.add(pf.dodgeBonus, n);
-    return pf.stance({ ...base, class: pf.classes.barbarian, category: pf.ragePower,
-      conflict: "One", duration: 1, toggle: "Act", display: ["Gain ", " AC"],
+    return pf.ragePower({ ...base, class: pf.classes.barbarian,
+      duration: 1, toggle: "Act", display: ["Gain ", " AC"],
       bonus: note ? pf.against("melee", bonus) : bonus });
   };
   for (const amount of [1.5, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity]) {
@@ -478,10 +478,10 @@ test("race draws and menu filters check names, kinds and required fields", () =>
 
 test("empty notes and zero-round stances fail during authoring", () => {
   expect(() => pf.situational(pf.choose(pf.hero.skills), "  ")).toThrow("situation");
-  expect(() => pf.stance({ ...base, class: pf.classes.barbarian, category: pf.ragePower,
-    conflict: "One", duration: 0, toggle: "Act", display: ["Gain ", " AC"],
+  expect(() => pf.ragePower({ ...base, class: pf.classes.barbarian,
+    duration: 0, toggle: "Act", display: ["Gain ", " AC"],
     bonus: pf.against("melee", pf.add(pf.dodgeBonus, pf.scaling({ base: 1, everyLevels: 6 }))),
-  })).toThrow("stance duration");
+  })).toThrow("rage power duration");
 });
 
 test("abilityModifier accepts exactly one score even when mapping an array", () => {

@@ -5,7 +5,7 @@ import {
   abilities, books, classAbilities, classAbility, classes, gear, equipment, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
   add, abilityDC, itemSpell, competence, components, pickOf, record, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
-  maximum, abilityModifier, against, dodgeBonus, scaling, floorDivide, sourceClassLevel, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem, channelDice,
+  maximum, abilityModifier, against, dodgeBonus, scaling, floorDivide, sourceClassLevel, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, thrownAttack, wondrousItem, channelDice,
 } from "type20/pf1";
 
 import bellwater from "../examples/bellwater";
@@ -15,7 +15,6 @@ import { hero } from "./simulation/expressions";
 import { saveLayout, incompatibilities } from "../tools/save-compatibility";
 import { parseXml } from "../tools/xml";
 
-const trialCategory = { id: "test", name: "Test", exclusiveGroup: "Trial", requiresState: "Test" };
 const fixture = { id: "demo", name: "Demo" };
 const generate = (...records: Parameters<typeof catalog>[0]["records"]) =>
   compile(catalog({ name: "Fixture", records }));
@@ -120,8 +119,8 @@ test("class abilities and stances can replace native abilities by ID", () => {
     classAbility({ id: "cStudy", name: "Study", replaces: record(components.abilities, "cFoo") }),
     classAbility({ id: "cPath", name: "Path", optionFor: [classes.ranger],
       replaces: record(components.abilities, "cTrail") }),
-    stance({ id: "cGuard", name: "Guard", class: classes.barbarian, category: trialCategory,
-      toggle: "Guard", duration: 2, conflict: "One only", display: ["Gain ", " dodge"],
+    ragePower({ id: "cGuard", name: "Guard", class: classes.barbarian,
+      toggle: "Guard", duration: 2, display: ["Gain ", " dodge"],
       bonus: add(dodgeBonus, 1), replaces: record(components.abilities, "cBbnGuardS") }),
   ));
   expect(doc.one("thing", { id: "cStudy" }).attr("replaces")).toBe("cFoo");
@@ -289,15 +288,15 @@ test("defense tiers, stance progression and check modifiers use the supplied val
   const xml = generate(
     inheritedTemplate({ ...fixture, page: 5, challenge: { fromHD: 2, increase: 2 }, summoning: "Test", grants: [],
       defenses: { reduction: { ability: "xDR", tiers: [{ fromHD: 1, amount: 2 }, { fromHD: 8, amount: 4 }] }, saves: [{ target: checks.reflex, amount: 1 }] } }),
-    stance({ id: "cOther", name: "Other", class: classes.barbarian, category: trialCategory, toggle: "Act", duration: maximum(abilityModifier("STR"), 2),
-      conflict: "One only", bonus: add(dodgeBonus, scaling({ base: 3, everyLevels: 4 })), display: ["Receive ", " dodge"] }),
+    ragePower({ id: "cOther", name: "Other", class: classes.barbarian, toggle: "Act", duration: maximum(abilityModifier("STR"), 2),
+      bonus: add(dodgeBonus, scaling({ base: 3, everyLevels: 4 })), display: ["Receive ", " dodge"] }),
     conferredChecks({ id: "pOther", name: "Other", duration: "1 min.", bonus: morale(-3), targets: [checks.saves] }),
   );
   expect(xml).toContain("herofield[tHitDice].value < 8");
   expect(xml).toContain("hero.child[svRef].field[Bonus].value += 1");
   expect(xml).not.toContain("MinionSR");
   expect(xml).toContain("round(field[xTotalLev].value / 4,0,-1) + 3");
-  expect(xml).toContain("hero.tagcount[Hero.Trial]");
+  expect(xml).not.toContain("Hero.RageStance");
   const other = parseXml(xml).one("thing", { id: "cOther" });
   expect(other.one("eval", { phase: "PostAttr" }).text).toContain("field[abDuration].value += maximum(#attrmod[aSTR],2)");
   expect(xml).toContain("hero.childfound[ArmorClass].field[tACDodge].value += field[abValue].value");
@@ -386,15 +385,15 @@ test("kind-specific catalog fields reject unrelated records before emitting tags
 });
 
 test("stance duration follows the effective class level including odd levels", () => {
-  const xml = generate(stance({
-    id: "cEndure", name: "Endure", class: classes.barbarian, category: trialCategory,
-    toggle: "Endure", conflict: "One only", display: ["Gain ", " dodge"],
+  const xml = generate(ragePower({
+    id: "cEndure", name: "Endure", class: classes.barbarian,
+    toggle: "Endure", display: ["Gain ", " dodge"],
     duration: floorDivide(sourceClassLevel, 2), bonus: add(dodgeBonus, 1),
   }));
   const duration = script(parseXml(xml).one("thing").one("eval", { phase: "PostAttr" }).text);
   for (const [xTotalLev, rounds] of [[5, 2], [6, 3]] as const) {
     const fields = { xTotalLev, abDuration: 0, abilActive: 0 };
-    duration(fields, { level: 12, knownTags: ["Hero.Test", "Hero.Trial"] });
+    duration(fields, { level: 12 });
     expect(fields.abDuration).toBe(rounds);
   }
 });

@@ -291,7 +291,7 @@ The [program tests](../test/program.test.ts) include a two-choice item with line
 | `inheritedTemplate` | Damage reduction thresholds, saves, familiar and master updates, prerequisite exceptions |
 | `thrownAttack`, `casterLevelManeuvers` | A spell-granted attack, attribute and weapon menus, maneuver adjustments and selected weapon damage |
 | `conferredChecks` | Signed modifiers, concentration checks, situational notes and spell resistance checks after class initialization |
-| `equipmentOccupancy`, `stance` | Stale equipment tags, level progression, duration and mutually exclusive activations |
+| `equipmentOccupancy`, `ragePower`, `barbarianStance` | Stale equipment tags, level progression, duration and mutually exclusive activations |
 
 Use the same names in catalog attacks and ordinary effects. For example,
 `thrownAttack` takes `damageType: "bludgeoning"` and `casterLevelManeuvers`
@@ -302,32 +302,51 @@ Use `byLevel` with human-readable levels. For example, the Trollhound’s level 
 Use save targets in template defenses, for example
 `saves: [{ target: checks.will, amount: 2 }]`. Use `checks.saves` for all three saves.
 
-#### Scale a stance bonus
+#### Scale a rage power or stance
 
-Guarded Stance uses `class: classes.barbarian` and `category: ragePower`.
-The category requires rage and prevents simultaneous rage stances.
-In `stance()`, wrap `add(dodgeBonus, amount)` in `against` for a note
+In Hero Lab Classic 8.9h with Pathfinder 14.19 the editor lists
+`cBbnGuStUn` under both `BbnRaPowUn` and `BbnRaPoSta`, with no duration
+tag. On a disposable level 6 Unchained barbarian with all scores at 10,
+rage lowered AC from 10 to 8. A timed melee power left AC at 8. A
+Type20 stance raised it to 10. Adding native Accurate Stance flagged
+both stances with “Only one Stance rage power may be active at a time!”
+The ordinary power had no warning. Raising Constitution to 16 changed
+its duration from one round to three.
+
+Core Guarded Stance is an ordinary rage power. Multiple powers can be
+active together. Supply `classes.barbarian` or `classes.unchainedBarbarian`
+and a duration in rounds. Wrap `add(dodgeBonus, amount)` in `against` for a note
 that leaves the displayed Armor Class unchanged.
 
 ```ts
-import { maximum, abilityModifier, add, against, classes, dodgeBonus, ragePower, scaling, stance } from "type20/pf1";
+import { maximum, abilityModifier, add, against, classes, dodgeBonus, ragePower, scaling, barbarianStance } from "type20/pf1";
 
-stance({
+ragePower({
   id: "cGuard", name: "Guarded Stance", class: classes.barbarian,
-  category: ragePower, toggle: "Active", conflict: "Choose one rage stance.",
+  toggle: "Active",
   duration: maximum(abilityModifier("CON"), 1),
   bonus: against("melee attacks", add(dodgeBonus, scaling({ base: 1, everyLevels: 6 }))),
   display: ["Gain a ", " dodge bonus to AC against melee attacks."],
 })
+
+barbarianStance({
+  id: "cGuardUn", name: "Guarded Stance (Unchained)", toggle: "Active",
+  bonus: add(dodgeBonus, scaling({ base: 1, everyLevels: 4 })),
+  display: ["Gain a ", " dodge bonus to AC while raging."],
+})
 ```
 
-The duration is the Constitution modifier in rounds, with a minimum of one.
-A stance bonus takes a fixed amount or `scaling` for a base plus 1 every N
+Only the second counts against the one active stance allowed by
+Pathfinder Unchained, including Hero Lab's own stances. It lasts until
+rage ends. Neither a class nor a duration can be supplied for it.
+
+The first power's duration is the Constitution modifier in rounds, with a minimum of one.
+A rage power bonus takes a fixed amount or `scaling` for a base plus 1 every N
 class levels. Its duration can also use a formula such as
 `floorDivide(sourceClassLevel, 2)`. Both use the effective class level.
 The bonus starts at +1 and increases by one every six levels. Hero Lab
 cannot tell whether an incoming attack is melee. `against` displays the dodge
-bonus as a note while the stance is active and the barbarian is raging.
+bonus as a note while the power is active and the barbarian is raging.
 Use `bonus: add(dodgeBonus, 2)` for
 a stance that raises AC against all attacks.
 

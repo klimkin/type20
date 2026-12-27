@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { imports, lintOutput } from "./imports";
-import { ragePower, senses, skills } from "type20/pf1";
+import { senses, skills } from "type20/pf1";
 import * as references from "../src/pf1/references";
 
 const ts = new Bun.Transpiler({ loader: "ts" });
@@ -10,7 +10,7 @@ const ts = new Bun.Transpiler({ loader: "ts" });
 // An author can still assign local IDs and reference unlisted external records.
 const nativeIds = new Set([
   senses.darkvision(60).id, senses.blindsense(30).id, senses.tremorsense(30).id,
-  "EquipOff", "AlterSelf", "UserParent", ragePower.id, ragePower.requiresState, ragePower.exclusiveGroup,
+  "EquipOff", "AlterSelf", "UserParent", "BbnRagePow", "BbnRaPowUn", "BbnRaPoSta", "Raging", "RageStance",
 ]);
 for (const group of [skills, ...Object.values(references)]) {
   if (typeof group === "function") continue;
