@@ -1,7 +1,14 @@
 import type { Collection, Component, DefinitionFilter, Filter } from "./references";
 import { checkShape, checkDictionary } from "./identity";
 
+// A misspelled property becomes undefined in a direct Bun build.
+export function checkTarget(target: unknown, operation: string) {
+  if (target == null) throw Error("Missing target for " + operation + ". Check the target name.");
+  if (typeof target !== "object") throw Error("Invalid target for " + operation + ".");
+}
+
 export function pickType<K extends string>(pick: { from: { type: K } } | { type: K }): K {
+  checkTarget(pick, "a pick lookup");
   return "from" in pick ? pick.from.type : pick.type;
 }
 

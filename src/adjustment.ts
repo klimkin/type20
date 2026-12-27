@@ -1,6 +1,6 @@
 import { checkCounter, type Counter } from "./compiler/counter";
 import { checkShape, type OptionShape, ruleLabel } from "./compiler/identity";
-import { pickType, checkCollection, checkComponent, checkFilter, definitionGroups } from "./compiler/queries";
+import { pickType, checkCollection, checkComponent, checkFilter, checkTarget, definitionGroups } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export { component, record } from "./compiler/references";
@@ -45,6 +45,8 @@ type Bootstrap = Readonly<{ kind: "bootstrap" }>;
 export type DefinitionRef<K extends string = string> = DefinitionChoice<K> | NativeRecord<K>;
 export type ThingRef = Bootstrap | DefinitionRef;
 export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {
+  checkTarget(ref, "pickOf");
+  if (ref.kind !== "definition") throw Error("Expected a native record reference for pickOf");
   return { kind: "fixed", type: ref.recordType, id: ref.id, ...(ref.displayName && { displayName: ref.displayName }) };
 }
 function namedTarget(ref: Reference) {
@@ -86,6 +88,7 @@ export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
 export function definitionIs<K extends string>(target: DefinitionRef<K>, ref: Reference<NoInfer<K>>): Predicate;
 export function definitionIs(target: ThingRef, id: string): Predicate;
 export function definitionIs(target: ThingRef, input: Reference): Predicate {
+  checkTarget(target, "definitionIs");
   const ref = reference(input);
   if (!ref) throw Error("Missing definition reference");
   if (typeof ref !== "string" && "recordType" in target && target.recordType !== ref.recordType)

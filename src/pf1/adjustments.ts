@@ -6,7 +6,7 @@ import {
 import { naturalAttacks } from "./natural-attacks";
 import { proficiencyWeapons, damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
 import { lookup, quantity } from "./validation";
-import { pickType } from "../compiler/queries";
+import { checkTarget, pickType } from "../compiler/queries";
 import { components } from "./components";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
@@ -68,6 +68,7 @@ export const trait = typed("trait");
 export function add(stat: Stat, value: Amount | TypedBonus): Addition;
 export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Addition;
 export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Addition {
+  checkTarget(stat, "add");
   if (stat.kind !== "stat") {
     const item = pickType(stat);
     if (item !== "weapon" && item !== "armor")
@@ -135,6 +136,7 @@ export const skillBonus = (target: PickRef<"skill">) =>
   ({ kind: "stat", check: true, target: checkedPick(target, "skill"), field: "Bonus", step: "checks" } as const);
 
 export function bonusOf(stat: CheckTarget): Amount {
+  checkTarget(stat, "bonusOf");
   if (!stat.check) throw Error("Expected a check or skill bonus target");
   return { kind: "bonusOf", stat };
 }
@@ -142,6 +144,7 @@ export function bonusOf(stat: CheckTarget): Amount {
 type Individual = ReturnType<typeof skillBonus> | (typeof import("./checks").checks)["will" | "reflex" | "fortitude"];
 
 export function totalOf(stat: Individual): Amount {
+  checkTarget(stat, "totalOf");
   if (!stat.check) throw Error("Only individual skills and saves have a readable total");
   const target = stat.target;
   const type = pickType(target);
@@ -205,6 +208,7 @@ export function against(situation: string, contribution: Addition): Against {
 // Read this only after checking that the hero has the ability.
 // Some abilities offer two ways to activate, as Rapid Shot does with its mythic version.
 export function switchedOff(ability: { id: string }): Predicate {
+  checkTarget(ability, "switchedOff");
   const active = (field: string) => fixed("ability", ability.id, field, "presentation");
   return equal(plus(active("abilActive"), active("abilAct2")), 0);
 }

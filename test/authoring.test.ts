@@ -12,6 +12,32 @@ const creature = { ...base, size: "medium", type: pf.creatureTypes.animal, align
 const monster = { ...creature, role: "combat", pickName: "Fox", environment: "Wood", organization: "Pair",
   treasure: "None", hitDice: 1, hp: 5, challenge: 1, modifiers: {} } as const;
 
+test("a missing effect target names the operation even without a type check", () => {
+  // @ts-expect-error A missing target is a direct-build error too.
+  expect(() => pf.add(undefined, 1)).toThrow(/Missing target for add/);
+  for (const missing of [undefined, null] as const) {
+    for (const [name, change] of Object.entries({
+      add: pf.add, set: pf.set, multiply: pf.multiply, capAt: pf.capAt, floorAt: pf.floorAt,
+    })) {
+      const bad = change(pf.checks.will, 1);
+      Reflect.set(bad, "stat", missing);
+      for (const build of [
+        () => compile(pf.adjustment({ ...base, effects: [pf.when(pf.hasFeat(pf.feats.rapidShot), bad)] })),
+        () => pf.feat({ ...base, effects: [bad] }),
+      ]) expect(build).toThrow("Trial (xTrial) — Missing target for " + name);
+    }
+    for (const invalid of [
+      pf.title(pf.nameOf(missing as never)),
+      pf.add(pf.checks.will, pf.tagMax(missing as never, "Value")),
+      pf.when(pf.hasBootstrap(missing as never, pf.abilities.scent), ...effects),
+      pf.annotate(missing as never, "Note"),
+    ]) expect(() => compile(pf.adjustment({ ...base, effects: [invalid] }))).toThrow(/Trial .*Missing target/);
+    expect(() => pf.add(missing as never, pf.morale(2))).toThrow(/Missing target for add/);
+    for (const read of [pf.skillBonus, pf.weaponBonus, pf.abilityDC, pf.pickOf, pf.bonusOf, pf.totalOf])
+      expect(() => read(missing as never)).toThrow(/Missing target/);
+  }
+});
+
 test("direct builds diagnose wrong expressions inside rules, including nested terms", () => {
   const errors: [pf.Action, string][] = [
     // @ts-expect-error A string cannot supply a numeric amount.

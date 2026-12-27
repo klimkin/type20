@@ -5,6 +5,8 @@ import { grantCases, references } from "./fixtures/references";
 
 test("rated grants cannot lose their rating in a lookup or replacement", () => {
   for (const gift of [pf.senses.darkvision(60), pf.energyResistance("fire", 10)]) {
+    // @ts-expect-error A rating cannot select a live pick.
+    expect(() => pf.pickOf(gift)).toThrow(/reference/);
     // @ts-expect-error An ability check cannot test a grant's rating.
     expect(() => pf.hasAbility(gift)).toThrow(/reference/);
     // @ts-expect-error A bootstrap lookup accepts a reference.

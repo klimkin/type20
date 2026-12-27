@@ -266,6 +266,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     ['gear({...base, cost:1, weight:1, clothing:"no"})', "boolean for clothing"],
     ['gear({...base, cost:1, weight:1, merge:1})', "boolean for merge"],
     ['gear({...base, cost:-5, weight:1})', "nonnegative cost"],
+    ['adjustment({...base, effects:[add(checks.wil,1)]})', "Missing target for add"],
     ['feat({...base, grant:[]})', "Unknown option: grant"],
     ['feat({...base, requirments:[]})', "Unknown option: requirments"],
     ['adjustment({...base, category:"Equipmnt", effects:[add(checks.will,1)]})', "Unknown adjustment category: Equipmnt"],

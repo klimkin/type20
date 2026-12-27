@@ -1,4 +1,4 @@
-import { pickType } from "../compiler/queries";
+import { checkTarget, pickType } from "../compiler/queries";
 import type { Action, Amount, Label, PickRef, Predicate, Stat, Step } from "../adjustment";
 import { timing } from "./timing";
 
@@ -27,6 +27,16 @@ function invalid(expected: string, input: unknown): never {
   throw Error("Expected " + expected + ", received " + actual);
 }
 
+function checkExpressionTarget(node: Amount | Label | Predicate | Action) {
+  if (!node || typeof node !== "object") return;
+  if ("target" in node && node.kind !== "appendDescription") checkTarget(node.target, node.kind);
+  if ("stat" in node) {
+    checkTarget(node.stat, node.kind);
+    if (node.stat.kind !== "stat") throw Error("Expected a numeric target for " + node.kind);
+    checkTarget(node.stat.target, node.kind);
+  }
+}
+
 function tagReads(value: Extract<Amount | Label, { group: string }>, onRead?: Observe) {
   const { target, group } = value;
   if (target.kind === "definition" || target.kind === "definitionChoice" || target.kind === "bootstrap") return;
@@ -39,6 +49,7 @@ export function amountReads(value: Amount, onRead?: Observe): Read {
     if (!Number.isSafeInteger(value)) throw Error("Expected an integer amount");
     return;
   }
+  checkExpressionTarget(value);
   switch (value?.kind) {
     case "counter": case "parameter": case "savedCount": case "definitionValue": return;
     case "macro": {
@@ -78,6 +89,7 @@ export function amountReads(value: Amount, onRead?: Observe): Read {
 
 function labelReads(value: Label, onRead: Observe): Read {
   if (typeof value === "string") return;
+  checkExpressionTarget(value);
   switch (value?.kind) {
     case "text": case "name": case "id": case "definitionCount": return;
     case "tagIds": case "tagNames": return tagReads(value, onRead);
@@ -91,6 +103,7 @@ function labelReads(value: Label, onRead: Observe): Read {
 }
 
 export function conditionReads(test: Predicate, onRead?: Observe): Read {
+  checkExpressionTarget(test);
   switch (test?.kind) {
     case "hasBootstrap": case "definitionIs": case "exists": return;
     case "matches": return onRead?.(tagAccess(test.target, test.filter.group, test.filter.tag));
@@ -217,6 +230,7 @@ export function inputsOf(action: Action, guard: Inputs = { ready: undefined, fie
     return undefined;
   };
   let ready = guard.ready;
+  checkExpressionTarget(action);
   switch (action.kind) {
     case "add": case "set": case "multiply": case "capAt": case "floorAt":
     case "bonus": case "abilityValue": case "heroValue":
