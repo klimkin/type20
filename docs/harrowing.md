@@ -1,11 +1,9 @@
 # Harrowing
 
-**Using the old `pTsH9Rows` adjustment?** Follow [Upgrading](#upgrading)
-first to keep your effect counts and spent uses.
-
-Run `bun run install --rule rules/harrowing.ts` to build and install both `Type20-Harrowing-DSL.user` and `Type20-Harrowing-DSL.aug`. Keep the files together. The installer renames matching copies of `Harrowing-DSL.user` and `Harrowing-DSL.aug` so Hero Lab loads each definition once. If an older file differs, review it and move it outside the data directory before upgrading.
-
-The numbered trials have been retired. If upgrading another installation, remove the old `Harrowing-Designs-DSL.user` and `Harrowing-Designs-DSL.aug` together after removing those previews from saved portfolios.
+Run `bun run install --rule rules/harrowing.ts` from the repository root.
+Keep `Type20-Harrowing-DSL.user` and `Type20-Harrowing-DSL.aug` together.
+If the installer reports a conflicting file, review it and move the duplicate
+outside the data directory before installing.
 
 ## Start a reading
 
@@ -44,11 +42,3 @@ Matching alignment gives +2 luck, the opposite gives an ongoing −1, and other 
 - **Spending the last bonus ends the penalties.** Harrowing stays switched on and the wrench shows them in gray. If you restore a use under **Edit effects**, they apply again. Remove the adjustment when you no longer need the reading.
 - **A reading with only penalties never ends by itself.** It has no bonus to spend. A nine-card draw has at most six penalties, so this can only come from counts you enter. Switch Harrowing off to stop them.
 - **Reroll** in the wrench starts another reading. Confirm to replace all nine results, including manual edits, and reset active and spent uses. Cancelling preserves everything. The spell switch and Duration note stay as they were. If the button is missing, set an alignment on Background and choose an opposite for True Neutral. Once a reading exists, changing the selection only affects the next draw.
-
-## Upgrading
-
-Hero Lab treats the old `pTsH9Rows` and current `pT20Harrow` as separate entries.
-If you still use the old ID, open a copy of the portfolio with the old
-version installed. Record the counts and spent uses, remove the old
-entry and save the copy. After upgrading, [enter the reading by hand](#enter-a-paper-reading)
-and spend the recorded uses again.

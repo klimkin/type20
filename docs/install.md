@@ -2,17 +2,9 @@
 
 Start from a [working checkout](../README.md#quick-start) and an existing
 Pathfinder 1e data directory. Save your work in Hero Lab and make a copy
-of any portfolio you plan to upgrade.
-
-## Check existing characters first
-
-- [Beast Shape](beast-shape.md#moving-an-existing-portfolio-to-native-forms)
-  requires you to record choices from the old profile menus.
-- [Harrowing](harrowing.md#upgrading) needs a manual transfer if the
-  character still uses the old adjustment ID.
-- For optional examples, check [catalog upgrades](catalogs.md#install-or-upgrade)
-  and [equipment replacements](catalogs.md#equipment-and-daily-uses) for
-  duplicate IDs or competing replacements.
+of the portfolio before testing changes. For optional examples, check for
+[duplicate catalog IDs](catalogs.md#install) and
+[competing replacements](catalogs.md#equipment-and-daily-uses).
 
 ## Choose what to install
 

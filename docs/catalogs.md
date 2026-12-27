@@ -9,12 +9,7 @@ bun run build:catalogs
 | `output/Type20-Bellwater.user` | Kell, Rusk, the Bellskate subtype and five NPC races |
 | `output/Type20-Gear.user` | Ghost cape, a Strength belt, furs and a cold weather outfit |
 
-## Install or upgrade
-
-**Existing portfolios** may refer to the eight records in the retired setting
-example or an older combined catalog. Bellwater uses new IDs. Back up those
-portfolios and their data files before upgrading. Keep the original files
-with portfolios that still depend on them.
+## Install
 
 ## Write a description
 

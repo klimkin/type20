@@ -107,40 +107,16 @@ when referring to the declared controls.
 
 ## Resolve bonuses and dependencies
 
-- `add(checks.will, 2)` increases an additive field. Typed contributions
-  use separate fields. Two circumstance bonuses of +3 and +2 stack to +5.
-  Two morale bonuses of those amounts give +3.
-- `minimum(amount, 5)` limits one amount. `capAt(stealth, 5)` limits the
-  additive Stealth bonus field after additions. The compiler rejects a cap
-  combined with a separately stored typed or group bonus to Stealth in
-  the same record. Other records can still raise the total.
-- `bonusOf(stealth)` reads the additive field at the scheduled stage.
-  `totalOf(stealth)` reads the displayed skill total at render time.
-  Use final skill and save totals for display. They arrive too late to
-  calculate another bonus.
-- Independent mechanical declarations can appear in any order. When Will
-  reads a field that the same rule changes, choose which value Will sees.
-
-```ts
-import { add, bonusOf, checks, pickOf, sequenceOf, skillBonus, skills } from "type20/pf1";
-
-const stealth = skillBonus(pickOf(skills.stealth));
-sequenceOf(add(stealth, 1), add(checks.will, bonusOf(stealth)))
-```
-
-Here Will uses the increased bonus. Reverse the two steps for the earlier
-value. Without the sequence the build reports both conflicting effects.
-The same check covers tags, conditions, filters and an adjustment's
-activations. Hero Lab may still make an explicit order impossible.
+Write independent effects in any order. Use [an explicit sequence](semantics.md#explicit-order)
+when one effect needs the result of another. Before you calculate or cap a
+bonus, [choose the field you mean](semantics.md#targets-and-values).
+Hero Lab stores typed modifiers separately. Two circumstance bonuses of
++3 and +2 stack to +5. Two morale bonuses of those amounts give +3.
 
 Use `when` for a condition Hero Lab can evaluate. When the player must
 judge the situation, use `against("traps", add(checks.reflex, 2))`.
 The player sees a +2 note on Reflex and the save stays unchanged.
 Only `add` can go inside `against`.
-
-Notes read final available field values. Text appended to one destination
-keeps its presentation order. See [Effect semantics](semantics.md) for
-sequence boundaries, stable conditions, limits and record scope.
 
 ## Inspect a rule
 

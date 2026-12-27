@@ -75,7 +75,7 @@ The Test portfolio had eight of nine uses left with Will +1 spent.
 Fortitude +1 raised the save from +4 to +5. Selecting +2 at the same time
 did not change the save. Unchecking +1 restored +4 and left one of two
 uses. Saving and reloading showed seven of nine uses without further
-orphan warnings. See [the upgrade steps](harrowing.md#upgrading).
+orphan warnings.
 
 A fresh hero with no alignment showed the 18 counters and no Reroll
 button. Manual Reflex −1 changed the save from zero to −1 and disabling

@@ -336,22 +336,10 @@ a different Hero Lab record. Type20 cannot verify arbitrary installed tag names.
 
 ## Calculate bonuses from other values
 
-Use `bonusOf` for the current additive field. Use `totalOf` in a title or
-annotation for an individual skill or save including typed bonuses.
-Hero Lab calculates that total too late to feed a bonus to another check.
-If the same rule adds a typed bonus, `bonusOf` cannot include it.
-Use `sequenceOf` to read the field before the typed bonus if you need
-the earlier value. Later or unordered reads fail the build.
-
-```ts
-import { add, bonusOf, checks, join, pickOf, sequenceOf, signed, skillBonus, skills, title, totalOf } from "type20/pf1";
-
-const stealth = skillBonus(pickOf(skills.stealth));
-const effects = [
-  sequenceOf(add(stealth, 2), add(checks.will, bonusOf(stealth))),
-  title(join("Stealth ", signed(totalOf(stealth)))),
-];
-```
+For calculations, [choose a value that Hero Lab has ready](semantics.md#targets-and-values).
+Use [explicit order](semantics.md#explicit-order) when an effect reads a field
+or tag changed by the same rule. See [limits](semantics.md#limits-and-ability-scores)
+for the difference between bounding a contribution and bounding a field.
 
 The compiler checks the inputs to each effect, including nested arithmetic,
 labels and enclosing conditions. It waits for character and class levels and
@@ -369,30 +357,11 @@ Natural armor can use an ability modifier because Hero Lab finishes ability
 scores before it collects armor. Skill ranks become available too late for
 natural armor, so Type20 rejects that combination.
 
-When an effect reads a value or tag another effect changes, the compiler
-checks the parent, its selected profile and its Type20-defined activations
-together. An ambiguous read fails the build. Use `sequenceOf` inside one
-effect list when one effect must see another effect's result.
-For example, `sequenceOf(add(stealth, 1), add(checks.will, bonusOf(stealth)))` uses
-the increased Stealth bonus. Reversing the steps uses the earlier bonus.
-
-The same sequencing applies to tags. If you give a weapon Keen and then
-test for Keen, the test sees the new tag. This also applies to filters
-in `forEach(where(...))`. For example, suppose a rule grants a Charisma
-bonus to attacks with slashing weapons, then makes a weapon slashing.
-The check must wait for Charisma, but the damage type must change earlier.
-Type20 rejects the rule because the check would see the new damage type.
-
-Notes read the final available field value even inside a sequence.
-Descriptions appended to one destination retain their written order.
-
-`set` and `multiply` affect only the additive bonus on their target.
-Use [`sequenceOf`](semantics.md#separately-stored-bonuses) to put either
-operation before any group or typed bonus that also affects that target.
-When setting or multiplying a group, put the operation before any
-bonus to an individual member too.
-For example, `sequenceOf(set(checks.will, 3), add(checks.saves, 2))`
-contributes +5 to Will.
+The same timing checks apply to filters in `forEach(where(...))`.
+For example, a rule might add Charisma to attacks with slashing weapons,
+then make a weapon slashing. The bonus must wait for Charisma, but the
+damage type must change earlier. Type20 rejects that order because the
+filter would see the new type.
 
 Hero Lab applies `add(weapon, enhancement(1))` before ordinary weapon
 bonuses. To apply an enhancement after `multiply` or `set`, target the
@@ -408,15 +377,8 @@ sequenceOf(
 )
 ```
 
-`capAt` and `floorAt` bound only the field you pass in. For example,
-`capAt(skillBonus(skill), 5)` caps the additive bonus after additions unless
-you order those operations explicitly. Within a record, combining this limit with
-a typed bonus to that skill or a bonus to all skills fails the build.
-The reverse also fails. For example, a cap on all saves cannot limit
-a separate +9 to Will.
-Changes from other records can still raise the total above 5.
-See [related targets that remain independent](semantics.md#related-targets-that-remain-independent)
-for AC and dodge, maneuvers, and bonuses to one weapon.
+See [separately stored bonuses](semantics.md#separately-stored-bonuses)
+for the same restriction on group and typed bonuses.
 
 These checks apply to DSL actions. Authors of explicit `program.on` blocks
 still choose their own timing.

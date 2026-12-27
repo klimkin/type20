@@ -137,6 +137,10 @@ always counts as a final read.
 
 ## Conditions
 
+Compound conditions short-circuit from left to right. For example,
+`all(hasRecord(feat), switchedOff(feat))` checks the switch only if the
+hero has the feat. An `any` stops after its first true test.
+
 A condition is **stable** if no ordinary effect in the same record can
 change a field or tag it reads. Include changes from the parent and its
 activations, even through overlapping selections. Ignore writes from
@@ -229,7 +233,8 @@ fields also leaves the other field independent.
   limit. If that test and the final display would require splitting a
   changing guard, the build fails in either order.
 - Text appended to the same destination appears in declaration order,
-  even when its values become available at different stages. Competing
+  even when its values become available at different stages. An adjustment's
+  own annotations precede the selected profile's annotations. Competing
   assignments such as two calls to `title` require an explicit sequence.
   Swapping two appends requests a different display order. The compiler
   rejects a display order that would violate a dependency.

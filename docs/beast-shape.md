@@ -21,23 +21,10 @@ determine the menu. Type20 reads no stock files, portfolios or generated reports
    combat conditions before using a special attack such as rake.
 6. Uncheck the adjustment to revert. The wrench keeps the choice for later.
 
-## Moving an existing portfolio to native forms
-
-**Before installing**, note the old choices, switch the adjustments off and
-save a backup. The filename and adjustment IDs `pT20Beast1` through
-`pT20Beast4` are unchanged. The former `t20B…` menu selections cannot
-populate the native editor. On first load Classic can report both new child
-objects and missing menu selections. The existing adjustment rows remain.
-
-Reselect each form in its wrench, review the resulting stats and save as a
-new portfolio. Reload that copy to check the choices. If a form is missing,
-check enabled sources and the native rank's eligibility. The old catalog
-and its special power notes have been removed.
-
 ## Live verification
 
-On a disposable human in Classic 8.9h with Pathfinder 14.19, all four
-production rows survived conversion. Each rank was enabled separately.
+Each rank was enabled separately on a disposable human in Classic 8.9h
+with Pathfinder 14.19.
 
 | Rank | Form | Observed result |
 | --- | --- | --- |
