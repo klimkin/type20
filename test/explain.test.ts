@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, abilityScore, add, adjustment, against, all, any, atLeast, baseAttack, bonusOf, capAt, characterLevel, checks,
-  choose, components, dodgeBonus, enhancement, hero, multiply, naturalArmorBonus, pickOf, record, skills, sequenceOf, set,
+  annotate, extraDamage, matches, choose, components, dodgeBonus, enhancement, hero, multiply, naturalArmorBonus, pickOf, record, skills, sequenceOf, set,
   skillBonus, skillRanks, weaponBonus, when,
 } from "type20/pf1";
 import { explain } from "../src/explain";
@@ -14,6 +14,17 @@ import shared from "../examples/shared-abilities";
 import { parseXml } from "../tools/xml";
 
 const identity = { id: "pT20X", name: "Night Hunter" };
+
+test("weapon notes explain the change, the chosen weapon and its damage type", () => {
+  const weapon = choose(hero.weapons);
+  const description = explain(adjustment({ ...identity, inputs: [weapon], effects: [
+    annotate(weapon, " (sharp)"),
+    when(matches(weapon, { type: "weapon", group: "wType", tag: "S" }), extraDamage(weapon, "1d6")),
+  ] }));
+  expect(description).toContain("appends to the name of the chosen weapon");
+  expect(description).toContain("when the chosen weapon has slashing damage");
+  expect(description).toContain("shows extra damage for the chosen weapon");
+});
 
 test("conflicts name the rule, ID and targets consistently with explain", () => {
   const survival = skillBonus(pickOf(skills.survival));

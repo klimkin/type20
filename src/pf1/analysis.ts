@@ -2,7 +2,7 @@ import { damageName } from "./combat-terms";
 import { BatchSchedule } from "../compiler/program";
 import { ruleLabel } from "../compiler/identity";
 import type { Action, Adjustment, Amount, Counter, Predicate, Step } from "../adjustment";
-import { finalValue, inputsOf, overlaps, pickAccess, writeTarget, type Access, type Inputs } from "./dependencies";
+import { finalValue, inputsOf, overlaps, pickAccess, pickName, writeTarget, type Access, type Inputs } from "./dependencies";
 import { timing } from "./timing";
 
 type Owner = { name: string; profile?: string; entry: string; localCounter?: Counter; native?: boolean };
@@ -71,12 +71,18 @@ export function describeEffect({action, target, owner}: Effect, omitOwner?: stri
         const { contribution, description, situation } = action;
         text += " on " + describeAccess(writeTarget(contribution)!) + " for " + describeAmount(contribution.amount) +
           " " + description + situation;
-      }
+      } else text += " on " + pickName(action.target);
       break;
     }
-    case "appendDescription": text = "appends to the description"; break;
+    case "annotate": text = "appends to the name of " + pickName(action.target); break;
+    case "damageNote": text = "shows extra damage for " + pickName(action.target); break;
+    case "proficiency": text = "grants proficiency with matching weapons"; break;
+    case "appendDescription": text = "appends to the description" +
+      (action.target ? " of " + pickName(action.target) : ""); break;
     case "title": text = "sets the title" + (typeof action.label === "string" ? " to " + action.label : ""); break;
-    default: text = action.kind;
+    case "when": case "each": case "eachBootstrap": case "ordered":
+      throw Error("Expected an individual effect");
+    default: throw Error("Unknown effect: " + (action satisfies never));
   }
   return owner.name === omitOwner ? text : owner.name + " " + text;
 }

@@ -1,15 +1,24 @@
 import { ruleLabel } from "./compiler/identity";
-import type { Action, Predicate } from "./adjustment";
+import { pickName } from "./pf1/dependencies";
+import { damageName } from "./pf1/combat-terms";
+import type { Action, Filter, Predicate } from "./adjustment";
 import type { CatalogRecord } from "./compiler/records";
 import type { Input } from "./herolab";
 import { adjustmentEntries } from "./pf1/adjustment-entries";
 import { Analysis, describeAccess, describeAmount, describeEffect } from "./pf1/analysis";
 import { timing } from "./pf1/timing";
 
+function property({ group, tag }: Filter) {
+  if (group === "wType") return damageName(tag);
+  if (group === "Helper" && tag === "Keen") return "Keen";
+  return group + "." + tag;
+}
+
 function condition(p: Predicate): string {
   switch (p.kind) {
     case "compare": return [describeAmount(p.left), p.op, describeAmount(p.right)].join(" ");
-    case "matches": return (p.filter.exclude ? "without " : "has ") + p.filter.group + "." + p.filter.tag;
+    case "matches": return pickName(p.target) + (p.filter.exclude ? " lacks " : " has ") + property(p.filter) +
+      (p.filter.group === "wType" ? " damage" : "");
     case "all": case "any": return p.kind + "(" + p.terms.map(condition).join(", ") + ")";
     default: return p.kind + " " + p.id;
   }
@@ -20,9 +29,10 @@ function context(parent: Action, child: Action) {
     case "ordered": return "sequence step " + (parent.effects.indexOf(child) + 1) + "/" + parent.effects.length;
     case "when": return "when " + condition(parent.test);
     case "each": {
-      const filters = parent.item.from.filters?.map(f => (f.exclude ? "!" : "") + f.group + "." + f.tag);
+      const filters = parent.item.from.filters?.map(f => (f.exclude ? "!" : "") + property(f));
       return "each " + [parent.item.from.type, ...filters ?? []].join(" ");
     }
+    case "eachBootstrap": return "each grant from " + ("id" in parent.target ? parent.target.id : "the chosen definition");
     default: return parent.kind;
   }
 }

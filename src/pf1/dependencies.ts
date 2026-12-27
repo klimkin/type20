@@ -122,11 +122,16 @@ export function overlaps(a: Access, b: Access) {
     (!a.tag || !b.tag || a.tag === b.tag);
 }
 
+export function pickName(target: PickRef) {
+  const type = pickType(target);
+  return target.kind === "fixed" ? target.displayName ?? target.id :
+    target.kind === "choice" ? "the chosen " + type : target.kind === "member" ? "each " + type : "the " + type;
+}
+
 export function pickAccess(target: PickRef, name: string): Access {
   const type = pickType(target);
   const owner = "from" in target ? target.from.minion?.id ?? target.from.gizmo?.entity : undefined;
-  const displayName = target.kind === "fixed" ? target.displayName ?? target.id :
-    target.kind === "choice" ? "the chosen " + type : target.kind === "member" ? "each " + type : "the " + type;
+  const displayName = pickName(target);
   return { group: (owner ? owner + "/" : "") + type + "." + name, displayName,
     ...(target.kind === "fixed" && { id: target.id }) };
 }
