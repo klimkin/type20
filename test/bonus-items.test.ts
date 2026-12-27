@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { bonusItems } from "type20/bonus-items";
 import { compile } from "type20/herolab";
+import { program as p } from "type20/core";
 
 const item = {
   id: "ioCrown", name: "Crown", target: "ability", initial: 2, choices: [2, 4],
@@ -18,6 +19,24 @@ test("an unknown bonus cannot become a nonexistent Hero Lab macro", () => {
   // @ts-expect-error The preset and the underlying program must reject a misspelling.
   expect(() => compile(bonusItems({ ...crown, items: [{ ...item, bonus: "enhancemnt" }] }))).toThrow(/Unknown bonus.*enhancemnt/);
   expect(compile(bonusItems({ ...crown, items: [{ ...item, bonus: "enhancement" }] }))).toContain("#enhancementbonus[");
+});
+
+test("ability and skill items reject bonus types restricted to saves or Armor Class", () => {
+  // Native resistance is a save's svResist, while dodge is ArmorClass.tACDodge; neither belongs to a chosen ability or skill.
+  const skill = { id: "ioSkill", name: "Skill item", target: "skill", min: 1, max: 5,
+    form: item.form, required: "Pick a skill", pricing: item.pricing, caster: item.caster,
+    checkSlot: item.checkSlot, affinity: { preferred: {} },
+  } as const;
+  for (const entry of [item, skill]) for (const bonus of ["resistance", "dodge"] as const) {
+    // @ts-expect-error Restricted bonuses need an explicit target-specific application.
+    expect(() => bonusItems({ ...crown, items: [{ ...entry, bonus }] }))
+      .toThrow(bonus === "resistance" ? /resistance.*saving throw/ : /dodge.*Armor Class/);
+  }
+  for (const bonus of ["morale", "insight", "luck"] as const)
+    expect(compile(bonusItems({ ...crown, items: [{ ...item, bonus }] }))).toContain("#applybonus[Bon");
+  const resistance = { ...item, bonus: "resistance", apply: (_target: p.Target, amount: p.Numeric) =>
+    [p.bonus("resistance", p.child("svWill"), amount)] } as const;
+  expect(compile(bonusItems({ ...crown, items: [resistance] }))).toContain("#applybonus[svResist, hero.child[svWill]");
 });
 
 test("a direct bonus item build requires the text used in generated names", () => {

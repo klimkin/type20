@@ -7,6 +7,7 @@ import { program as p } from "type20/core";
 import { adjustment, counter, title, signed, catalog, feat, monster, wondrousItem, whileEquipped } from "type20/pf1";
 import { bonusItems } from "type20/bonus-items";
 import { compile, companion } from "type20/herolab";
+import { pathfinder } from "./simulation/pathfinder";
 
 const fixture = { id: "fDemo", name: "Example", requirements: [] };
 const generate = (...programs: p.Program[]) => compile(catalog({
@@ -53,6 +54,32 @@ test("programs only accept known Pathfinder bonus and modifier names", () => {
   expect(() => p.modify("penality", "BonLuck", p.self, 1)).toThrow(/Unknown modifier.*penality/);
 });
 
+test("program bonuses use native equipment macros or the same fields as ordinary additions", () => {
+  // docs/native-name-verification.md, live macro parsing trial; the six Will bonuses have different types and sum to 22.
+  const rule = adjustment({ id: "pBonuses", name: "Bonuses", programs: [p.on("gear", [
+    p.bonus("enhancement", p.child("svWill"), 1), p.bonus("competence", p.child("svWill"), 2),
+    p.bonus("resistance", p.child("svWill"), 3), p.bonus("morale", p.child("svWill"), 4),
+    p.bonus("insight", p.child("svWill"), 5), p.bonus("dodge", p.child("ArmorClass"), 6),
+    p.bonus("luck", p.child("svWill"), 7),
+  ])] });
+  const xml = compile(rule);
+  expect(xml).not.toMatch(/#(?:resistance|morale|insight|dodge|luck)bonus\[/);
+  const run = pathfinder(xml);
+  const off = run({}, { id: rule.id, fields: { pIsOn: 0 } });
+  expect(off.totals).toMatchObject({ svWill: 0, ac: 10, touch: 10, flatFooted: 10 });
+  const on = run({}, { id: rule.id });
+  expect(on.totals).toMatchObject({ svWill: 22, svFort: 0, svRef: 0, ac: 16, touch: 16, flatFooted: 10 });
+  expect(on.hero.bonuses).toEqual({ svWill: {
+    BonEnhance: 1, BonComp: 2, svResist: 3, BonMorale: 4, BonInsight: 5, BonLuck: 7,
+  } });
+});
+
+test("the simulator refuses the five macro names rejected by native Pathfinder", () => {
+  // docs/native-name-verification.md, Classic 8.9h / Pathfinder 14.19 rejected each during parsing.
+  for (const name of ["resistance", "morale", "insight", "dodge", "luck"])
+    expect(() => script(`#${name}bonus[hero.child[svWill], 2]`)).toThrow("Unsupported statement");
+});
+
 test("macro arguments use typed locals for commas and preserve simple arguments", () => {
   const existing = p.local("macroArg");
   const xml = generate(p.on("checkModifiers",[
@@ -68,7 +95,7 @@ test("macro arguments use typed locals for commas and preserve simple arguments"
   const locals = [...body.matchAll(/var (\w+) as (number|string)/g)].map(([, id, type]) => [id, type] as const);
   const types = new Map(locals);
   expect(types.size).toBe(locals.length);
-  const amount = /#luckbonus\[hero.child\[svFort\],\s*(\w+)\]/.exec(body)?.[1];
+  const amount = /#applybonus\[BonLuck,\s*hero.child\[svFort\],\s*(\w+)\]/.exec(body)?.[1];
   const extra = /#extradamage\[focus,\s*(\w+),\s*(\w+)\]/.exec(body);
   expect(types.get(amount)).toBe("number");
   expect(amount).not.toBe("macroArg");

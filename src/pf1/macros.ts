@@ -1,20 +1,27 @@
-import { each,macroField,macroValue,type Numeric,type Target,type Text } from "../compiler/expressions";
+import { each,macroField,macroValue,numberField,type Numeric,type Target,type Text } from "./expressions";
 import { thingId } from "../compiler/identity";
-import { macro } from "../compiler/effects";
+import { increase, macro } from "../compiler/effects";
 import type { PickRef } from "../adjustment";
 import { lookup, signedInteger } from "./validation";
+import { bonusFields, dodgeField, restrictedBonusFields } from "./bonus-fields";
 
 const bonusMacros = {
-  enhancement: "enhancementbonus", competence: "competencebonus", resistance: "resistancebonus",
-  morale: "moralebonus", insight: "insightbonus", dodge: "dodgebonus", luck: "luckbonus",
+  enhancement: "enhancementbonus", competence: "competencebonus",
+};
+const programBonusFields = {
+  resistance: restrictedBonusFields.resistance[1], morale: bonusFields.morale, insight: bonusFields.insight, luck: bonusFields.luck,
 };
 const modifierMacros = { bonus: "applybonus", penalty: "applypenalty" };
-export type Bonus = keyof typeof bonusMacros;
+export type Bonus = keyof typeof bonusMacros | keyof typeof programBonusFields | "dodge";
 
 // Native bonus macros can bypass the ordinary adjustment expression compiler.
 const modifierAmount = (value: Numeric) => typeof value === "number" ? signedInteger(value, "modifier") : value;
-export const bonus = (kind: Bonus,p: Target,amount: Numeric) =>
-  macro(lookup(bonusMacros,kind,"bonus"),[p,{number:modifierAmount(amount)}]);
+export function bonus(kind: Bonus,p: Target,amount: Numeric) {
+  const value = modifierAmount(amount);
+  if (kind === "enhancement" || kind === "competence") return macro(bonusMacros[kind],[p,{number:value}]);
+  if (kind === "dodge") return increase(numberField(dodgeField,p),value);
+  return modify("bonus",lookup(programBonusFields,kind,"bonus"),p,value);
+}
 export const modify = (kind: keyof typeof modifierMacros,field: string,p: Target,amount: Numeric,compact = false) =>
   macro(lookup(modifierMacros,kind,"modifier"),[{symbol:field},p,{number:modifierAmount(amount)}],compact);
 export const situational = (p: Target,note: Text,source: Text) =>

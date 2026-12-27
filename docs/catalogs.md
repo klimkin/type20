@@ -456,6 +456,10 @@ uses item primitives from `type20/pf1` and `program` from `type20/core`.
 
 `bonusItems` groups editors that share slot names, weights, ring handling and warning text. Each editor specifies its target, bonus choices or range, pricing, caster level, naming and preferred slots. Using the same check procedure ID with the same slot policy shares the procedure. Conflicting policies fail the build.
 
+Ability and skill presets cannot apply resistance or dodge directly. Resistance
+belongs to saving throws and dodge to Armor Class. Use an explicit `apply`
+callback when an editor's choices control a bonus to one of those targets.
+
 The bonus-item preset supports one to three targets. It reserves the fourth saved choice for the item slot. The example specifies the bonus kind, pricing formula, naming groups and an optional rank policy that grants one skill selection per two points of Intelligence enhancement. The editor, required selections, rank grants and item name share the same thresholds. Reducing an Intelligence bonus from +6 to +2 leaves only the first skill eligible, even when Hero Lab retains all three selections. The preset accepts a custom target, effect, price formula and layout. The form ID determines its template, layout, panel and companion entity.
 
 Use ability abbreviations such as `"DEX"` for the initial ability, `"INT"`

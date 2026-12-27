@@ -14,8 +14,7 @@ type Apply = (pick: p.Target,amount: p.Numeric) => p.Effects;
 type CustomItem<C extends string = string> = Parameters<typeof customMagicItem<C>>[0]["identity"] & ItemPricing & BonusEditor & {
   checkSlot: string; affinity: Affinities; appearance?: ItemAppearance<C>;
   nameEffects?: (choices: readonly p.Selection[]) => p.Effects;
-  apply?: Apply; bonus?: p.Bonus;
-} & (
+} & ({ apply: Apply; bonus?: p.Bonus } | { apply?: never; bonus?: Exclude<p.Bonus, "resistance" | "dodge"> }) & (
   | { target: "ability"; naming: GroupNames }
   | { target: "skill" }
   | { target: "custom"; affinityGroup: string; apply: Apply }
@@ -76,6 +75,10 @@ function validate(spec: CustomItem) {
 
 function prepare(spec: CustomItem,slots: readonly Slot[]) {
   validate(spec);
+  const { bonus, name } = spec;
+  if (!spec.apply && (bonus === "resistance" || bonus === "dodge"))
+    throw Error(name + " — A " + bonus + " bonus requires " +
+      (bonus === "resistance" ? "a saving throw" : "Armor Class") + " target. Provide an explicit apply callback.");
   const group = spec.target === "custom" ? spec.affinityGroup : spec.target === "ability" ? "AttribCat" : "ClassSkill";
   const list = selectionList(spec.target === "custom"
     ? pick(spec, "target", "count", "label", "component", "controlPrefix")

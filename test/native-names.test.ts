@@ -44,6 +44,14 @@ test("native equipment macros and energy types retain their installed names", ()
     const rule = pf.adjustment({ id: "pNative", name: "Native", programs: [p.on("checkModifiers", [p.bonus(name, p.child("svWill"), 2)])] });
     expect(/#(\w+)\[/.exec(parseXml(compile(rule)).one("thing").one("eval").text)?.[1]).toBe(macro);
   }
+  // docs/native-name-verification.md: the other five types use fields, because their supposed native macros are rejected.
+  for (const [name, field] of [["resistance", "svResist"], ["morale", "BonMorale"], ["insight", "BonInsight"], ["luck", "BonLuck"]] as const) {
+    const rule = pf.adjustment({ id: "pNative", name: "Native", programs: [p.on("gear", [p.bonus(name, p.child("svWill"), 2)])] });
+    const text = parseXml(compile(rule)).one("thing").one("eval").text;
+    expect(text).toContain(`#applybonus[${field}, hero.child[svWill], 2]`);
+  }
+  const dodge = pf.adjustment({ id: "pNative", name: "Native", programs: [p.on("gear", [p.bonus("dodge", p.child("ArmorClass"), 2)])] });
+  expect(parseXml(compile(dodge)).one("thing").one("eval").text).toContain("hero.child[ArmorClass].field[tACDodge].value += 2");
   for (const [name, id] of [["acid", "xDamRsAcid"], ["cold", "xDamRsCold"], ["electricity", "xDamRsElec"],
     ["fire", "xDamRsFire"], ["sonic", "xDamRsSoni"]] as const) {
     const rule = pf.adjustment({ id: "pEnergy", name: "Energy", grants: [pf.energyResistance(name, 5)] });

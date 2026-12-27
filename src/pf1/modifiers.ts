@@ -8,15 +8,7 @@ export function checkMagnitude(amount: number) {
   if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier amount, received " + describeInput(amount));
 }
 
-// These two modifier types have separate nonstacking penalty fields.
-export const signedFields = {
-  luck: { label: "Luck", bonus: "BonLuck", penalty: "PenLuck" },
-  morale: { label: "Morale", bonus: "BonMorale", penalty: "PenMorale" },
-} as const;
-
-export function signedField(type: string) {
-  return Object.hasOwn(signedFields, type) ? signedFields[type as keyof typeof signedFields] : undefined;
-}
+export { signedFields, signedField } from "./bonus-fields";
 
 export function applyModifier(target: Target, mod: Modifier, stacks: Numeric) {
   if (mod.operation === "maximum") return modify("bonus", mod.field, target, mod.delta, true);

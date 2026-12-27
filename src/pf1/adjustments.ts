@@ -1,4 +1,4 @@
-import { signedField, signedFields } from "./modifiers";
+import { bonusFields, dodgeField, restrictedBonusFields as onlyOn, signedField } from "./bonus-fields";
 import {
   add as increase, equal, forEach, join, maximum, plus, sequenceOf, signed, when, where,
   type Action, type Addition, type Against, type Amount, type CheckTarget, type Filter, type Label, type PickRef, type Predicate, type Stat,
@@ -23,7 +23,7 @@ export const flankingBonus = fixed("condition", "pstFlankin", "abValue2", "condi
 
 export const armorClassBonus = fixed("armorClass", "ArmorClass", "Bonus", "checks", "Armor Class");
 
-export const dodgeBonus = fixed("armorClass", "ArmorClass", "tACDodge", "checks", "dodge bonus to AC");
+export const dodgeBonus = fixed("armorClass", "ArmorClass", dodgeField, "checks", "dodge bonus to AC");
 export const naturalArmorBonus = fixed("armor", "mNatural", "Bonus", "naturalArmor", "natural armor");
 export const speedBonus = fixed("speed", "Speed", "Bonus", "checks");
 
@@ -45,13 +45,7 @@ export const fighterGroup = (id: keyof typeof fighterGroups): Filter<"weapon"> =
 export const weaponProficiency = (...filters: [Filter<"weapon">, ...Filter<"weapon">[]]): Action =>
   ({ kind: "proficiency", weapons: proficiencyWeapons(where(components.weapons, ...filters)) });
 
-// Each type has a separate field, including additive circumstance modifiers.
-const bonusFields = {
-  alchemical: "BonAlch", circumstance: "ModCirc", competence: "BonComp", enhancement: "BonEnhance", insight: "BonInsight",
-  luck: signedFields.luck.bonus, morale: signedFields.morale.bonus, profane: "BonProfane", sacred: "BonSacred", trait: "BonTrait",
-};
 export type BonusType = keyof typeof bonusFields | "resistance" | "deflection";
-const onlyOn = { resistance: ["save", "svResist"], deflection: ["armorClass", "tACDeflect"] } as const;
 type TypedBonus<T extends BonusType = BonusType> = { type: T; amount: Amount };
 const typed = <T extends BonusType>(type: T) => <A extends Amount>(amount: A) => ({ type, amount });
 export const enhancement = typed("enhancement");
@@ -76,7 +70,7 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
     if (!value || typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
       throw Error("Expected an equipment enhancement");
     if (typeof value.amount === "number" && value.amount < 0) throw Error("Unsupported typed penalty: enhancement");
-    return { kind: "bonus", bonusType: value.type, target: stat, field: "BonEnhance", additiveField: "Bonus",
+    return { kind: "bonus", bonusType: value.type, target: stat, field: bonusFields.enhancement, additiveField: "Bonus",
       step: "enhancement", amount: value.amount };
   }
   if (!value || typeof value !== "object" || !("type" in value)) return increase(stat, value);
