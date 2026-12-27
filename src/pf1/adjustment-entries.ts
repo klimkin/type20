@@ -1,3 +1,4 @@
+import { checkCounter } from "../compiler/counter";
 import { signedField } from "./modifiers";
 import { inputsOf, reads, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
@@ -113,10 +114,10 @@ export class Context {
       } else {
         if (hasCounter) throw Error("Only one adjustment counter is available");
         hasCounter = true;
-        if (input.initial < input.min || input.initial > input.max) throw Error("Invalid counter range");
+        checkCounter(input);
         for (const [field, value] of Object.entries({
           pMinimum: input.min, pMaximum: input.max, pAdjust: input.initial,
-        })) this.fields.push(["fieldval", { field, value: signedInteger(value) }]);
+        })) this.fields.push(["fieldval", { field, value }]);
         this.bindings.set(input,{ field: "pAdjust",owner: x.self });
       }
     }
@@ -136,12 +137,11 @@ export class Context {
       child.tags.push(["tag", { group: "Helper", tag: "SpecUp" }], ["tag", { group: "User", tag: "Activation" }]);
     }
     if (grant.kind === "activation" && grant.amount) {
-      const n = grant.amount;
+      const n = checkCounter(grant.amount);
       if (child.bindings.has(n)) throw Error("Counter already owned by parent");
-      if (n.initial < n.min || n.initial > n.max) throw Error("Invalid activation range");
-      child.fields.push(["fieldval", { field: "actUserMin", value: signedInteger(n.min) }],
-        ["fieldval", { field: "actUserMax", value: signedInteger(n.max) }],
-        ["fieldval", { field: "actUser", value: signedInteger(n.initial) }]);
+      child.fields.push(["fieldval", { field: "actUserMin", value: n.min }],
+        ["fieldval", { field: "actUserMax", value: n.max }],
+        ["fieldval", { field: "actUser", value: n.initial }]);
       child.tags.push(["tag", { group: "Helper", tag: "UserAdjust" }]);
       child.bindings.set(n,{ field: "actUser",owner: x.self });
     }

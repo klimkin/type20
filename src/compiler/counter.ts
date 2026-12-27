@@ -1,6 +1,19 @@
-import { integerInRange } from "./identity";
+import { checkShape, integerInRange } from "./identity";
 import { digit, mid, position } from "./collections";
 import { sum, type Numeric, type Text } from "./expressions";
+
+export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
+
+// The adjustment and its activations can each have a counter. A direct
+// build can supply either control without calling the DSL constructor.
+export function checkCounter(input: Counter) {
+  checkShape(input, { kind: "string", min: "value", max: "value", initial: "value" }, "Counter");
+  if (input.kind !== "counter") throw Error("Expected a counter");
+  for (const key of ["min", "max", "initial"] as const)
+    if (!Number.isSafeInteger(input[key])) throw Error("Expected an integer counter " + key);
+  if (input.initial < input.min || input.initial > input.max) throw Error("Invalid counter range");
+  return input;
+}
 
 export function counterCodec(alphabet: string) {
   if (!/^0[1-9A-Z]+$/.test(alphabet) || new Set(alphabet).size !== alphabet.length)

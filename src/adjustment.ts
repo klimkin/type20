@@ -1,4 +1,5 @@
-import { checkShape, checkOptions, ruleLabel } from "./compiler/identity";
+import { checkCounter, type Counter } from "./compiler/counter";
+import { checkShape, type OptionShape, ruleLabel } from "./compiler/identity";
 import { checkCollection, checkComponent, checkFilter } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
@@ -19,15 +20,15 @@ export function where<K extends string>(from: Collection<K>, ...filters: Filter<
   for (const filter of filters) checkFilter(from.type, filter);
   return { ...from, filters: [...(from.filters ?? []), ...filters] };
 }
-export type Counter = Readonly<{ kind: "counter"; min: number; max: number; initial: number }>;
+export type { Counter };
 type TextInput = Readonly<{ kind: "text"; initial: string }>;
 export function text(initial = ""): TextInput { return { kind: "text", initial }; }
 export function chooseDefinition<K extends string>(source: Component<K>, filter?: DefinitionFilter): DefinitionChoice<K>;
 export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
 export function chooseDefinition(source: string | Component, filter: DefinitionFilter = {}): DefinitionChoice {
   checkComponent(source);
-  checkOptions(filter, ["groups", "exclude"], "Definition filter");
-  for (const entry of filter.exclude ?? []) checkOptions(entry, ["group", "tag"], "Definition exclusion");
+  checkShape(filter, { groups: "value?", exclude: "array?" }, "Definition filter");
+  for (const entry of filter.exclude ?? []) checkShape(entry, { group: "string", tag: "string" }, "Definition exclusion");
   const { component, type } = typeof source === "string" ? { component: source, type: source } : source;
   if (!type) throw Error("Expected a query component");
   return { kind: "definitionChoice", component, recordType: type, ...filter };
@@ -91,9 +92,9 @@ export function choose<K extends string>(from: Collection<K>): Choice<K> {
   return { kind: "choice", from };
 }
 export function counter(options: { min?: number; max?: number; initial?: number } = {}): Counter {
-  checkOptions(options, ["min", "max", "initial"], "Counter");
+  checkShape(options, { min: "value?", max: "value?", initial: "value?" }, "Counter");
   const { min = -99, max = 99, initial = Math.min(max, Math.max(min, 0)) } = options;
-  return { kind: "counter", min, max, initial };
+  return checkCounter({ kind: "counter", min, max, initial });
 }
 export function counterForm(prefix: string, label: string, input: Counter) {
   return { prefix, label, input } as const;
@@ -251,24 +252,32 @@ export type Grant =
 export function special(id: string, name: string, description: string, label?: Label): Special {
   return { kind: "grant", id, special: { name, description, ...(label !== undefined ? { label } : {}) } };
 }
-function reusableOptions(spec: Reusable, ...keys: string[]) {
-  checkOptions(spec, ["id", "name", "help", "requirements", ...keys], ruleLabel(spec.id, spec.name));
+function entryLabel({ id, name }: Pick<Reusable, "id" | "name">) {
+  if (typeof id !== "string") throw Error("Expected a record ID");
+  return ruleLabel(id, typeof name === "string" ? name : undefined);
 }
+const reusable = {
+  id: "string", name: "string", help: "string?", requirements: "array?",
+} satisfies OptionShape<Reusable>;
 export function ability(spec: Ability) {
-  reusableOptions(spec, "effects");
+  checkShape(spec, { ...reusable, effects: "array" }, entryLabel(spec));
   return { ...spec, kind: "ability" } as const;
 }
 export function activation(spec: Ability & { amount?: Counter }) {
-  reusableOptions(spec, "effects", "amount");
+  checkShape(spec, { ...reusable, effects: "array", amount: "value?" }, entryLabel(spec));
+  if (spec.amount !== undefined) checkCounter(spec.amount);
   return { ...spec, kind: "activation" } as const;
 }
 export type Instance = Readonly<{ label: string; value: number }>;
 export function activations(spec: Reusable & { amount?: Counter; instances: readonly Instance[]; effects: (value: Amount) => readonly Action[] }) {
-  reusableOptions(spec, "effects", "amount", "instances");
+  const label = entryLabel(spec);
+  checkShape(spec, { ...reusable, effects: "value", amount: "value?", instances: "array" }, label);
+  if (typeof spec.effects !== "function") throw Error(label + " — Expected an effects function");
+  if (spec.amount !== undefined) checkCounter(spec.amount);
   return { ...spec, kind: "activation", effects: spec.effects({ kind: "parameter" }) } as const;
 }
 export function resource(spec: Resource) {
-  reusableOptions(spec, "daily");
+  checkShape(spec, { ...reusable, daily: "value" }, entryLabel(spec));
   return { ...spec, kind: "resource" } as const;
 }
 
@@ -313,19 +322,26 @@ export function adjustment(input: Spec) {
     id: "string", name: "string", help: "string?", initiallyEnabled: "boolean?", setup: "array?", programs: "array?",
     editor: "value?", placement: "string?", category: "string?", minion: "value?", polyForm: "value?", gizmo: "value?",
     requirements: "array?", inputs: "array?", effects: "array?", grants: "array?", profiles: "array?", exclusive: "string?",
-  }, ruleLabel(spec.id, name));
+  }, entryLabel(input));
   if (spec.minion !== undefined) {
-    checkOptions(spec.minion, ["id", "race"], "Attached actor");
-    if (typeof spec.minion.race === "object") checkOptions(spec.minion.race, ["input", "directSpeeds"], "Actor race choices");
+    checkShape(spec.minion, { id: "string", race: "value?" }, "Attached actor");
+    const { race } = spec.minion;
+    if (race !== undefined && typeof race !== "string")
+      checkShape(race, { input: "value", directSpeeds: "array" }, "Actor race choices");
   }
   if (spec.polyForm !== undefined) {
-    checkOptions(spec.polyForm, ["source", "gizmo", "procedures", "duration"], "Polymorph");
-    checkOptions(spec.polyForm.procedures, ["abilities", "modifiers", "eligibility"], "Polymorph procedures");
+    checkShape(spec.polyForm, { source: "value", gizmo: "value", procedures: "value", duration: "string" }, "Polymorph");
+    checkShape(spec.polyForm.procedures, { abilities: "value", modifiers: "value", eligibility: "value" }, "Polymorph procedures");
+    for (const [key, entry] of Object.entries(spec.polyForm.procedures)) {
+      checkShape(entry, { kind: "string", id: "string" }, "Polymorph " + key);
+      if (entry.kind !== "procedure") throw Error("Expected a procedure for " + key);
+    }
   }
   for (const owner of [spec.gizmo, spec.polyForm?.gizmo])
-    if (owner !== undefined) checkOptions(owner, ["entity", "contents"], "Gizmo");
+    if (owner !== undefined) checkShape(owner, { entity: "string", contents: "array" }, "Gizmo");
   for (const profile of profiles ?? [])
-    checkOptions(profile, ["id", "name", "help", "effects", "grants"], ruleLabel(profile.id, profile.name));
+    checkShape(profile, { id: "string", name: "string", help: "string?", effects: "array?", grants: "array?" },
+      entryLabel(profile));
   function normalize<T extends Grant>(ref: T | Existing): T | Feature<GrantKind<"adjustment">> {
     if (typeof ref === "string" || ref?.kind === "definition" || ref?.kind === "reference") return asFeature(ref);
     return ref;

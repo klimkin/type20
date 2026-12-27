@@ -187,6 +187,40 @@ test("nested captions, literal menus and script flags cannot accept misspelled o
   expect(() => pf.adjustment({ ...base, effects, initiallyEnabled: "false" })).toThrow("initiallyEnabled");
 });
 
+test("reusable adjustments require complete definitions in direct builds", () => {
+  // @ts-expect-error An ability needs a display name.
+  expect(() => pf.ability({ id: base.id, effects })).toThrow(/xTrial.*name/);
+  // @ts-expect-error An activation needs its effects.
+  expect(() => pf.activation(base)).toThrow(/Trial.*effects/);
+  // @ts-expect-error A resource needs a daily limit.
+  expect(() => pf.resource(base)).toThrow(/Trial.*daily/);
+  // @ts-expect-error The plural form requires a list of instances.
+  expect(() => pf.activations({ ...base, effects: () => effects })).toThrow(/Trial.*instances/);
+  // @ts-expect-error Each instance needs a label.
+  const child = pf.activations({ ...base, effects: () => effects, instances: [{ value: 2 }] });
+  expect(() => compile(pf.adjustment({ id: "pDemo", name: "Demo", grants: [child] }))).toThrow(/instance.*label/);
+  // @ts-expect-error A counter amount must be an integer.
+  expect(() => pf.counter({ max: "2" })).toThrow(/counter.*max/i);
+  // @ts-expect-error A truthy flag cannot stand in for a counter.
+  expect(() => pf.activation({ ...base, effects, amount: true })).toThrow(/counter/i);
+});
+
+test("nested form and actor options fail with the missing field's name", () => {
+  // @ts-expect-error A selected profile must have a name.
+  expect(() => pf.adjustment({ ...base, profiles: [{ id: "tTrial", effects }] })).toThrow(/tTrial.*name/);
+  // @ts-expect-error Only a list can provide gizmo contents.
+  expect(() => pf.adjustment({ ...base, gizmo: { entity: "Slots", contents: "slot" } })).toThrow(/Gizmo.*contents/);
+  // @ts-expect-error The attached actor needs a stable ID.
+  expect(() => pf.adjustment({ ...base, minion: { race: "rOwl" } })).toThrow(/actor.*id/);
+  const { polyForm } = pf.beastShape(1);
+  // @ts-expect-error Duration must be text.
+  expect(() => pf.adjustment({ ...base, polyForm: { ...polyForm, duration: 2 } })).toThrow(/Polymorph.*duration/);
+  expect(() => pf.adjustment({ ...base, polyForm: { ...polyForm,
+    // @ts-expect-error A missing native procedure cannot be skipped.
+    procedures: { abilities: polyForm.procedures.abilities, eligibility: polyForm.procedures.eligibility } } }))
+    .toThrow(/procedures.*modifiers/);
+});
+
 test("invalid alignments cannot turn every outcome into the fallback", () => {
   const outcomes = { identical: pf.morale(2).persistent(), opposite: pf.penalty(1).consumable(),
     otherwise: pf.morale(1).persistent() };

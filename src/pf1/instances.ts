@@ -1,5 +1,5 @@
 import { grantStages } from "./timing";
-import { checkOptions } from "../compiler/identity";
+import { checkShape } from "../compiler/identity";
 import { identifier } from "./validation";
 import type { Instance } from "../adjustment";
 import type { Bootstrap } from "../compiler/document";
@@ -9,7 +9,7 @@ export function instances(id: string, entries: readonly Instance[]): Bootstrap[]
   if (!entries.length) throw Error("Invalid activation instances");
   const seen = new Set<number>();
   return entries.map(entry => {
-    checkOptions(entry, ["value", "label"], "Activation instance");
+    checkShape(entry, { value: "value", label: "string" }, "Activation instance");
     const { value, label } = entry;
     if (!Number.isSafeInteger(value) || seen.has(value)) throw Error("Expected distinct integer parameters");
     if (!label.trim()) throw Error("Empty instance label");
