@@ -13,3 +13,13 @@ Design new primitives for reuse beyond the motivating rule. Demonstrate each wit
 ## Bug fixes
 
 Trace each bug from the public API through type checking, direct builds, compilation and observable behavior. Review other builders and entry points that share the same assumptions. Fix the underlying cause at the shared boundary and test both the reported case and related cases that should succeed or fail. Check existing rules for regressions.
+
+## Tests
+
+Run `bun test` (unit tests) while you work and `bun run test:all` before every commit. `test:all` adds types, lint and `bun run verify`, which holds the property tests. Don't run mutation testing. The reviewer does that separately after a task is finished.
+
+Take expected results from the Pathfinder rules, the rule's own text or a recorded Hero Lab observation, and name the source beside the test. Never copy them from what the code prints today.
+
+When a new test fails, don't change the expected result, the library or the simulator yet. Check the same case in live Hero Lab on a new, unsaved hero and record what it shows in `docs/`. Only then fix the side that is wrong: the library, the simulator or the test. If you can't reach Hero Lab, report the case and leave both sides alone.
+
+Update the saved copies in `test/__snapshots__` only for an intended change to the output. Do it in the same commit as the change and give the reason in the commit message.
