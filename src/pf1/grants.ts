@@ -1,5 +1,5 @@
 import type { Adjustment, AdjustmentFeature } from "../adjustment";
-import { checkDictionary, describeInput, thingId } from "../compiler/identity";
+import { checkDictionary, describeInput, thingId, withRuleContext } from "../compiler/identity";
 import { link, tag, type Link } from "../compiler/records";
 import { requireLinkKind, reference, type CatalogOf } from "./validation";
 
@@ -65,12 +65,13 @@ function checkFeature(feature: AdjustmentFeature) {
 // Validate before analysis and profile deduplication. Only adjustments
 // can also define their own abilities, activations and resources.
 export function checkAdjustmentGrants(rule: Adjustment) {
-  for (const grant of rule.grants) {
+  for (const [index, grant] of rule.grants.entries()) {
     if (grant?.kind === "ability" || grant?.kind === "activation" || grant?.kind === "resource") continue;
-    checkFeature(grant);
+    withRuleContext("grants[" + index + "]", () => checkFeature(grant));
   }
   for (const profile of rule.profiles ?? []) {
-    for (const feature of profile.grants ?? []) checkFeature(feature);
+    for (const [index, feature] of (profile.grants ?? []).entries())
+      withRuleContext("profile " + profile.name + " grants[" + index + "]", () => checkFeature(feature));
   }
 }
 

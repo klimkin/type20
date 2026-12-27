@@ -37,7 +37,11 @@ export function describeInput(value: unknown): string {
   if (typeof value === "string") return JSON.stringify(value.length > 80 ? value.slice(0, 77) + "..." : value);
   if (value === null || typeof value !== "object") return String(value);
   if (Array.isArray(value)) return value.length ? "array with " + value.length + " entries" : "[]";
-  return "object";
+  const entries = Object.entries(value).slice(0, 4).map(([key, item]) => {
+    const shown = item !== null && typeof item === "object" ? (Array.isArray(item) ? "array" : "object") : describeInput(item);
+    return key + ": " + shown;
+  });
+  return ("object {" + entries.join(", ") + "}").slice(0, 180);
 }
 
 export function checkDictionary(value: unknown, label: string) {

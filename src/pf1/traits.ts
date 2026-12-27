@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { integerInRange, checkShape, describeInput } from "../compiler/identity";
+import { integerInRange, checkShape, describeInput, withRuleContext } from "../compiler/identity";
 import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
 import { checks, type SaveCheck } from "./checks";
@@ -20,7 +20,8 @@ export type HitDiceScaling = {
   armor?: boolean; spellcasting?: boolean; ability?: RecordRef<"ability">;
   innateSkills?: readonly RecordRef<"skill">[]; spellSource?: string; resistanceBase?: number;
 };
-const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric) => skills.map(skill => increase(innateRanks(referenceId(skill, "skill")),amount));
+const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric,label: string) =>
+  skills.map((skill, index) => increase(innateRanks(withRuleContext(label + "[" + index + "]", () => referenceId(skill, "skill"))),amount));
 
 export function scaleByHitDice(scale: HitDiceScaling) {
   checkShape(scale, { armor: "boolean?", spellcasting: "boolean?", ability: "value?", innateSkills: "array?",
@@ -39,8 +40,8 @@ export function scaleByHitDice(scale: HitDiceScaling) {
       ...(scale.armor ? [increase(numberField("rAC",each),dice)] : []),
       ...(scale.spellcasting ? [set(numberField("rSpCastLev",each),dice)] : []),exitLoop,
     ]),
-    ...(Object.hasOwn(scale, "ability") ? [applyValue(referenceId(scale.ability!, "ability"),dice)] : []),
-    ...ranks(scale.innateSkills ?? [],dice),
+    ...(Object.hasOwn(scale, "ability") ? [applyValue(withRuleContext("perHitDie.ability", () => referenceId(scale.ability!, "ability")),dice)] : []),
+    ...ranks(scale.innateSkills ?? [],dice,"perHitDie.innateSkills"),
     ...(scale.spellSource ? [forEachPick("BaseSpell",[set(numberField("sCL",each),dice)],tagged("Subtype",scale.spellSource))] : []),
   ]));
   return rules;
@@ -54,7 +55,7 @@ export function racialImprovements(improve: readonly Improvement[], skills: read
   }
   const changes = [
     ...improve.map(({ ability, amount }) => set(numberField("abImprove",child(referenceId(ability, "ability"))),amount)),
-    ...ranks(skills,numberField("rHitDice")),
+    ...ranks(skills,numberField("rHitDice"),"ranksPerHitDie"),
   ];
   return changes.length ? [on("initialize",changes)] : [];
 }
@@ -64,14 +65,14 @@ export function requirement(req: Requirement): Program {
   if ("test" in req) return checkPrerequisite(req);
   if ("masterHas" in req) {
     checkShape(req, { message: "string", masterHas: "value" }, "Requirement");
-    return requireThat(req.message, present(hasChild(master, referenceId(req.masterHas, "feat"))));
+    return requireThat(req.message, present(hasChild(master, withRuleContext("requirements.masterHas", () => referenceId(req.masterHas, "feat")))));
   }
   if ("companion" in req) {
     checkShape(req, { message: "string", companion: "value" }, "Requirement");
-    return requireThat(req.message, present(tagValue(hero, "CompAvail", referenceId(req.companion, "classAbility"))));
+    return requireThat(req.message, present(tagValue(hero, "CompAvail", withRuleContext("requirements.companion", () => referenceId(req.companion, "classAbility")))));
   }
   checkShape(req, { message: "string", raceGroup: "value" }, "Requirement");
-  return requireThat(req.message, present(tagValue(hero, "RaceGroup", referenceId(req.raceGroup, "raceGroup"))));
+  return requireThat(req.message, present(tagValue(hero, "RaceGroup", withRuleContext("requirements.raceGroup", () => referenceId(req.raceGroup, "raceGroup")))));
 }
 
 export function companionAdvancement(level: number) {
@@ -98,7 +99,7 @@ export function defenses(spec: Defenses) {
   for (const save of saves) {
     checkShape(save, { target: "value", amount: "value" }, "Saving throw");
     if (![checks.saves, checks.fortitude, checks.reflex, checks.will].some(target => isDeepStrictEqual(target, save.target)))
-      throw Error("Expected Fortitude, Reflex, Will or all saves in template defenses, received " +
+      throw Error("Expected Fortitude, Reflex, Will or all saves in template defenses for saves.target, received " +
         (save.target && typeof save.target === "object" && "label" in save.target ? save.target.label : describeInput(save.target)));
     signedInteger(save.amount, "save modifier");
   }
@@ -124,7 +125,7 @@ export function improvedFamiliar(spec: Familiar) {
   quantity(spec.minCasterLevel, "minimum caster level");
   quantity(spec.resistanceBase, "base resistance");
   const familiar = tagValue(hero,"CompIs","cArcFamil");
-  const waived = [absent(familiar),present(tagValue(hero,"CompPower",referenceId(spec.waiveFor, "archetype")))];
+  const waived = [absent(familiar),present(tagValue(hero,"CompPower",withRuleContext("familiar.waiveFor", () => referenceId(spec.waiveFor, "archetype"))))];
   const resistance = callable("MinionSR",{ srBonus: "number" });
   return [
     on("companion",[when(present(isMinion),[when(present(familiar),[
@@ -132,6 +133,6 @@ export function improvedFamiliar(spec: Familiar) {
     ])])]),
     on("finish",[resistance.invoke({ srBonus: spec.resistanceBase })]),
     prerequisite(spec.levelMessage,...waived,atLeast(numberField("CompLevBas",anchor),spec.minCasterLevel)),
-    prerequisite(spec.featMessage,...waived,present(tagValue(master,"HasFeat",referenceId(spec.feat, "feat")))),
+    prerequisite(spec.featMessage,...waived,present(tagValue(master,"HasFeat",withRuleContext("familiar.feat", () => referenceId(spec.feat, "feat"))))),
   ];
 }

@@ -1,6 +1,6 @@
 import { nonnegative, type Identity, recordHeader } from "./validation";
 import type { Against, NativeRecord } from "../adjustment";
-import { integerInRange, ruleLabel } from "../compiler/identity";
+import { describeInput, integerInRange, ruleLabel } from "../compiler/identity";
 import { recordId, tag, type CatalogRecord } from "../compiler/records";
 import {
   allowEdits, each, find, forEachPick, format, increase, numberField, on, present,
@@ -40,11 +40,13 @@ export function gear(spec: Gear): CatalogRecord<"Gear"> {
   nonnegative(spec.weight, "weight", spec);
   const { combinedNote, supplements, uses, replaces } = spec;
   if (supplements && (supplements.kind !== "definition" || supplements.recordType !== "gear"))
-    throw Error(ruleLabel(spec.id, spec.name) + " — Expected a gear reference for supplements.");
+    throw Error(ruleLabel(spec.id, spec.name) + " — Expected a gear reference for supplements, received " + describeInput(supplements));
   if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + spec.name);
   const compiled = equipmentEffects(spec);
   const programs = [...compiled.programs];
   if (combinedNote) {
+    if (combinedNote.kind !== "situational" || !combinedNote.contribution || !combinedNote.target)
+      throw Error(ruleLabel(spec.id, spec.name) + " — Expected combinedNote from against(...), received " + describeInput(combinedNote));
     const { target, contribution, description, situation } = combinedNote;
     const { amount } = contribution;
     if (target.kind !== "fixed" || !integerInRange(amount, 1))

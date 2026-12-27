@@ -1,5 +1,5 @@
 import { grantStages } from "./timing";
-import { checkShape, ruleLabel } from "../compiler/identity";
+import { checkShape, describeInput, ruleLabel } from "../compiler/identity";
 import { quantity, nonnegative, type Identity, recordHeader } from "./validation";
 import { type Action, type Host, type Label } from "../adjustment";
 import { on, assignTag, hero, when } from "../program";
@@ -50,7 +50,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   const label = ruleLabel(spec.id, spec.name);
   if (!price || typeof price !== "object") throw Error(label + " — Expected a property price");
   if (("bonus" in price && "gold" in price) || !Object.keys(price).length)
-    throw Error(label + " — Specify exactly one price in bonus or gold");
+    throw Error(label + " — Specify exactly one price in bonus or gold, received " + describeInput(price));
   if ("bonus" in price) {
     checkShape(price, { bonus: "value" }, label + " price");
     quantity(price.bonus, "price bonus", spec, 1);
@@ -59,8 +59,8 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     nonnegative(price.gold, "gold price", spec);
   }
   const effects = build ? build(host) : [];
-  if (!Array.isArray(effects)) throw Error(label + " — Expected an array from effects");
-  if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.name);
+  if (!Array.isArray(effects)) throw Error(label + " — Expected an array from effects, received " + describeInput(effects));
+  if (!effects.length && !spec.grants?.length && !spec.uses) throw Error(label + " — Property without effects: " + spec.name + ", effects received []");
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
     ...(spread && { spread: (action: Action) => {
       if (!needsRecipient(action, host)) return;

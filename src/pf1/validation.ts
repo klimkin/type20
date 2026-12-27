@@ -91,18 +91,19 @@ export function recordHeader<C extends ComponentSet, T extends ComponentIdentity
 
 export function requireKind<T extends RecordRef | CatalogRecord>(ref: T, ...expected: string[]): T {
   if (ref && typeof ref === "object" && !("identity" in ref) && !isRecordRef(ref))
-    throw Error("Expected a record reference");
+    throw Error("Expected a record reference, received " + describeInput(ref));
   return requireLinkKind(ref, ...expected);
 }
 
 export function requireLinkKind<T extends Link | CatalogRecord>(ref: T, ...expected: string[]): T {
   if (typeof ref === "string" && ref.trim()) return ref;
   const label = expected.map(words).join(" or ");
-  if (!ref || typeof ref !== "object") throw Error("Missing " + label + " reference");
+  if (!ref || typeof ref !== "object") throw Error("Missing " + label + " reference, received " + describeInput(ref));
   const kind = "identity" in ref ? replacements[ref.component as ComponentSet]?.kind : ref.recordType;
   const id = "identity" in ref ? ref.identity.id : ref.id;
   if (!kind || !expected.includes(kind) || !id)
-    throw Error("Expected " + label + " reference, received " + (kind ? words(kind) : "an untyped reference"));
+    throw Error("Expected " + label + " reference, received " + (typeof kind === "string" ? words(kind) : "an untyped reference") +
+      (id ? " (" + id + ")" : "") + ", value " + describeInput(ref));
   return ref;
 }
 

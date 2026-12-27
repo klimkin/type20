@@ -1,6 +1,6 @@
 import { type Identity, recordHeader } from "./validation";
 import type { Choice } from "../adjustment";
-import { ruleLabel, withRuleContext } from "../compiler/identity";
+import { describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { type CatalogRecord, tag } from "../compiler/records";
 import { present, self, stopIf, tagValue, type Selection } from "../program";
 import { pickCriteria } from "./adjustment-entries";
@@ -14,13 +14,14 @@ export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: readonl
     const candidates: Record<string, string> = {};
     const sources = [];
     for (const input of spec.inputs ?? []) {
-      if (input.kind !== "choice") throw Error("Feat inputs only accept choose(...) menus");
+      if (!input || input.kind !== "choice") throw Error("Feat inputs only accept choose(...) menus, received " + describeInput(input));
+      const criteria = withRuleContext("inputs.from", () => pickCriteria(input.from));
       if (input.from.minion || input.from.gizmo) throw Error("Pick menus require the current hero");
       if (choices.has(input)) throw Error("Duplicate feat input");
       const slot = choices.size + 1;
       if (slot > 2) throw Error("Only two selections fit on a feat");
       choices.set(input, state.choice(slot));
-      candidates["usrCandid" + slot] = pickCriteria(input.from);
+      candidates["usrCandid" + slot] = criteria;
       sources.push(tag("ChooseSrc" + slot, "Hero"));
     }
     const { programs, tags, fields, grants, analysis } = recordEffects(spec, {

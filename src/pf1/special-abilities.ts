@@ -1,3 +1,4 @@
+import { describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { referenceId, recordHeader, type Identity, lookup } from "./validation";
 import { abilityId, type AbilityScore } from "./checks";
 import type { Amount } from "../adjustment";
@@ -37,13 +38,13 @@ function specialAbility(
   });
   const { fields, tags, programs, grants, analysis } = recordEffects(spec, options);
   const { dc, value, showValue } = spec;
-  if (showValue && value === undefined) throw Error("No value to show: " + spec.name);
+  if (showValue && value === undefined) throw Error(ruleLabel(spec.id, spec.name) + " — No value to show: " + spec.name + ", showValue " + describeInput(showValue) + ", value undefined");
   return {
     ...header, programs, fields, grants, analysis,
     tags: [
       ...(spec.type !== undefined ? [tag("AbilType", lookup(types, spec.type, "ability type", spec))] : []),
       ...[spec.kind ?? []].flat().map(kind => tag("SpecType", lookup(kinds, kind, "ability kind", spec))), ...marks, ...tags,
-      ...(dc !== undefined ? [tag("StandardDC", abilityId(dc))] : []),
+      ...(dc !== undefined ? [tag("StandardDC", withRuleContext(ruleLabel(spec.id, spec.name) + " dc", () => abilityId(dc)))] : []),
       ...(showValue !== undefined ? [tag("LvNameApp", lookup(shown, showValue, "display format", spec))] : []),
     ],
   };
@@ -63,7 +64,7 @@ const effectiveLevel = (source: Target) =>
 
 export function classAbility(input: ClassAbility): CatalogRecord<"CustomSpec" | "ClSpecial"> {
   const { optionFor, ...spec } = input;
-  if ("optionFor" in input && (!Array.isArray(optionFor) || !optionFor.length)) throw Error("Expected a class menu: " + spec.name);
+  if ("optionFor" in input && (!Array.isArray(optionFor) || !optionFor.length)) throw Error(ruleLabel(spec.id, spec.name) + " — Expected a class menu: " + spec.name + ", optionFor received " + describeInput(optionFor));
   const source = linked(root, optionFor ? "table" : "varies");
   const sourceLevel = effectiveLevel(source);
   const reached = (phase: string) => stopIf(beforeLevels.has(phase)
@@ -71,7 +72,7 @@ export function classAbility(input: ClassAbility): CatalogRecord<"CustomSpec" | 
   const result = specialAbility(optionFor ? "CustomSpec" : "ClSpecial", spec,
     { sourceLevel, grantSource: optionFor ? "record" : "progression",
       guards: phase => [disabled, ...(optionFor ? [] : [reached(phase)])] },
-    (optionFor ?? []).map(menu => tag("SpecSource", referenceId(menu, "class", "archetype"))));
+    (optionFor ?? []).map(menu => tag("SpecSource", withRuleContext(ruleLabel(spec.id, spec.name) + " optionFor", () => referenceId(menu, "class", "archetype")))));
   if (optionFor || !result.grants?.length) return result;
 
   // Archetypes mark replaced entries during First. Languages initialize

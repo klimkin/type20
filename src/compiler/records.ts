@@ -1,4 +1,4 @@
-import { checkDictionary, checkShape, type OptionShape, ruleLabel, thingId } from "./identity";
+import { checkDictionary, checkShape, describeInput, withRuleContext, type OptionShape, ruleLabel, thingId } from "./identity";
 import { compileForm, type Form } from "./form";
 import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
@@ -76,7 +76,7 @@ function fields(owner: string, values: Fields = {}) {
   return Object.entries(values).flatMap(([field, value]) => {
     if (value === undefined) return [];
     if (typeof value !== "string" && !Number.isFinite(value))
-      throw Error(owner + " — Expected text or a finite number for field " + field);
+      throw Error(owner + " — Expected text or a finite number for field " + field + ", received " + describeInput(value));
     return [{ field: key(field), value }];
   });
 }
@@ -87,7 +87,7 @@ function tables(owner: string, values: NonNullable<CatalogRecord["tables"]> = {}
     checkDictionary(entries, owner + " table " + field);
     return Object.entries(entries).map(([index, value]) => {
       if (!Number.isSafeInteger(+index) || +index < 0 || String(+index) !== index || !Number.isFinite(value))
-        throw Error(owner + " — Expected a nonnegative integer index and finite number for " + field + "[" + index + "]");
+        throw Error(owner + " — Expected a nonnegative integer index and finite number for " + field + "[" + index + "], received " + describeInput(value));
       return ["arrayval", { field: key(field), index, value }] as const;
     });
   });
@@ -113,25 +113,33 @@ export function checkIdentity(identity: RecordIdentity) {
 }
 
 function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing {
-  checkIdentity(r.identity);
-  const { id, name, description, summary, replaces, sources } = r.identity;
-  for (const source of sources ?? []) checkShape(source, { source: "string", name: "string?", parent: "string?" }, ruleLabel(id, name) + " source");
-  // Hero Lab requires evaluations before validation and prerequisites.
-  const order = { run: 0, validate: 1, require: 2, prerequisite: 3 };
-  const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);
-  return ["thing", { id: thingId(id), name, compset: key(r.component),
-    ...(description !== undefined && { description }), ...(summary !== undefined && { summary }),
-    ...(replaces !== undefined && { replaces: thingId(recordId(replaces)) }),
-    ...(r.uniqueness && { uniqueness: r.uniqueness }),
-    ...(r.stacking && { stacking: r.stacking }),
-    ...(r.transaction !== undefined && { xactspecial: r.transaction }) },
-    ...fields(ruleLabel(id, name), r.fields).map(f => ["fieldval", f] as const),
-    ...tables(ruleLabel(id, name), r.tables),
-    ...(sources ?? []).map(s => ["usesource", s] as const),
-    ...(r.tags ?? []).map(t => ["tag", t] as const),
-    ...(r.grants ?? []).map(bootstrap), ...compilePrograms(programs),
-    ...(editor ? [["child", { entity: editor.entity[1].id }] as const] : []),
-  ];
+  return withRuleContext<Thing>(ruleLabel(r.identity.id, r.identity.name), () => {
+    checkIdentity(r.identity);
+    const { id, name, description, summary, replaces, sources } = r.identity;
+    checkShape({ tags: r.tags }, { tags: "array?" }, "Record tags");
+    for (const [index, value] of (r.tags ?? []).entries()) {
+      const context = "tags[" + index + "]";
+      checkShape(value, { group: "string", tag: "string", name: "string?", abbrev: "string?" }, context);
+      withRuleContext(context, () => tag(value.group, value.tag, value.name, value.abbrev));
+    }
+    for (const source of sources ?? []) checkShape(source, { source: "string", name: "string?", parent: "string?" }, ruleLabel(id, name) + " source");
+    // Hero Lab requires evaluations before validation and prerequisites.
+    const order = { run: 0, validate: 1, require: 2, prerequisite: 3 };
+    const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);
+    return ["thing", { id: thingId(id), name, compset: key(r.component),
+      ...(description !== undefined && { description }), ...(summary !== undefined && { summary }),
+      ...(replaces !== undefined && { replaces: thingId(recordId(replaces)) }),
+      ...(r.uniqueness && { uniqueness: r.uniqueness }),
+      ...(r.stacking && { stacking: r.stacking }),
+      ...(r.transaction !== undefined && { xactspecial: r.transaction }) },
+      ...fields(ruleLabel(id, name), r.fields).map(f => ["fieldval", f] as const),
+      ...tables(ruleLabel(id, name), r.tables),
+      ...(sources ?? []).map(s => ["usesource", s] as const),
+      ...(r.tags ?? []).map(t => ["tag", t] as const),
+      ...(r.grants ?? []).map(bootstrap), ...compilePrograms(programs),
+      ...(editor ? [["child", { entity: editor.entity[1].id }] as const] : []),
+    ];
+  });
 }
 
 type CatalogProcedure = Procedure & { shared?: string };

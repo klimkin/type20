@@ -1,3 +1,4 @@
+import { describeInput } from "../compiler/identity";
 import { checkTarget, pickType } from "../compiler/queries";
 import type { Action, Amount, Label, PickRef, Predicate, Stat, Step } from "../adjustment";
 import { timing } from "./timing";
@@ -24,7 +25,7 @@ type Observe = (access: Access) => Read;
 function invalid(expected: string, input: unknown): never {
   const actual = input == null ? String(input) : typeof input === "object" && "kind" in input
     ? String(input.kind) : typeof input;
-  throw Error("Expected " + expected + ", received " + actual);
+  throw Error("Expected " + expected + ", received " + actual + " (" + describeInput(input) + ")");
 }
 
 function checkExpressionTarget(node: Amount | Label | Predicate | Action) {

@@ -43,7 +43,7 @@ test("field types apply to nested reads, writes, filters and indexed fields", ()
 
 test("registered numeric expression fields reject text reads on direct builds (docs/property-testing.md Compiler checks)", () => {
   const fields = [
-    "abDuration", "abilActive", "abilAct2", "abDC", "abImprove", "abUserVal", "abValue", "abValue2", "abValue5", "actUser",
+    "abDuration", "abilActive", "abilAct2", "abDC", "abImprove", "abUserVal", "abValue", "abValue2", "abValue3", "abValue5", "actUser",
     "Bonus", "Penalty", "ModCirc", "CompLevBas", "cOverSplRs", "cTotalLev", "gCost", "gIsEquip", "gWeight", "iCL",
     "pAdjust", "pIsOn", "pMode", "pUsePicks", "pUsePicks2", "rAC", "rHitDice", "rSpCastLev", "sCL",
     "skItem", "tACDodge", "tAtkBase", "tManSize", "trkUsed", "usrIndex", "wRanAtk", "wSizeMod",
