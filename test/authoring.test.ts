@@ -27,6 +27,15 @@ test("malformed dictionaries cannot silently broaden menus or discard creature t
   expect(() => pf.chooseDefinition(pf.components.races, { groups: { HasType: "tpAnimal" } })).toThrow(/array/);
 });
 
+test("a malformed class menu cannot turn an option into a fixed ability", () => {
+  for (const optionFor of [false, null, 0, "", [], { length: 1 }]) {
+    // @ts-expect-error Direct builds can bypass the option type.
+    expect(() => pf.classAbility({ ...base, optionFor })).toThrow(/class menu/);
+  }
+  expect(pf.classAbility(base).component).toBe("ClSpecial");
+  expect(pf.classAbility({ ...base, optionFor: [pf.classes.rogue] }).component).toBe("CustomSpec");
+});
+
 test("unknown options in variables and spreads cannot silently remove a rule", () => {
   const options = { ...base, grant: [pf.languages.auran] };
   expect(() => pf.feat(options)).toThrow(/Trial.*grant/);

@@ -57,8 +57,9 @@ const beforeLevels = new Set(["First", "PreLevel"]);
 const effectiveLevel = (source: Target) =>
   sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
 
-export function classAbility({ optionFor, ...spec }: ClassAbility): CatalogRecord {
-  if (optionFor && !optionFor.length) throw Error("Expected a class menu: " + spec.name);
+export function classAbility(input: ClassAbility): CatalogRecord {
+  const { optionFor, ...spec } = input;
+  if ("optionFor" in input && (!Array.isArray(optionFor) || !optionFor.length)) throw Error("Expected a class menu: " + spec.name);
   const source = linked(root, optionFor ? "table" : "varies");
   const sourceLevel = effectiveLevel(source);
   const reached = (phase: string) => stopIf(beforeLevels.has(phase)
