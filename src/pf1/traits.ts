@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { integerInRange, checkShape } from "../compiler/identity";
+import { integerInRange, checkShape, describeInput } from "../compiler/identity";
 import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
 import { checks, type SaveCheck } from "./checks";
@@ -98,11 +98,12 @@ export function defenses(spec: Defenses) {
   for (const save of saves) {
     checkShape(save, { target: "value", amount: "value" }, "Saving throw");
     if (![checks.saves, checks.fortitude, checks.reflex, checks.will].some(target => isDeepStrictEqual(target, save.target)))
-      throw Error("Expected Fortitude, Reflex, Will or all saves in template defenses");
+      throw Error("Expected Fortitude, Reflex, Will or all saves in template defenses, received " +
+        (save.target && typeof save.target === "object" && "label" in save.target ? save.target.label : describeInput(save.target)));
     signedInteger(save.amount, "save modifier");
   }
   if (tiers.length < 2 || tiers[0]!.fromHD !== 1 ||
-      tiers.some((t,i) => i > 0 && t.fromHD <= tiers[i-1]!.fromHD)) throw Error("Expected ascending HD tiers from 1");
+      tiers.some((t,i) => i > 0 && t.fromHD <= tiers[i-1]!.fromHD)) throw Error("Expected ascending HD tiers from 1, received " + describeInput(tiers));
   const resist = local("resist");
   return on("scaling",[
     declare(resist),

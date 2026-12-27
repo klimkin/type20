@@ -39,7 +39,8 @@ export function inheritedTemplate(spec: Identity<"template"> & {
       tag("Hero","HasSumTem","Character Has Summon Template"), tag("TemplHelp","Inherited","Inherited"),
       tag("ClVaryName","Prepend","Prepend"),
     ],
-    grants: spec.grants, programs: [defenses(spec.defenses), ...(spec.familiar ? improvedFamiliar(spec.familiar) : [])],
+    grants: spec.grants, programs: withRuleContext(ruleLabel(spec.id, spec.name),
+      () => [defenses(spec.defenses), ...(spec.familiar ? improvedFamiliar(spec.familiar) : [])]),
   };
 }
 

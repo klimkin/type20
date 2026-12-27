@@ -1,4 +1,4 @@
-import { integerInRange, checkShape, checkDictionary } from "../compiler/identity";
+import { integerInRange, checkShape, checkDictionary, ruleLabel, withRuleContext } from "../compiler/identity";
 import { type RecordRef, link, tag, type CatalogRecord } from "../compiler/records";
 import {
   companionAdvancement, racialImprovements, requirement, scaleByHitDice,
@@ -77,7 +77,7 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
     uniqueness: "unique",
     tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",referenceId(spec.requiresType, "creatureType")),
       tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => referenceId(skill, "skill")).map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
-    grants: spec.grants, programs: spec.perHitDie ? scaleByHitDice(spec.perHitDie) : [],
+    grants: spec.grants, programs: spec.perHitDie ? withRuleContext(ruleLabel(spec.id, spec.name), () => scaleByHitDice(spec.perHitDie!)) : [],
   };
 }
 
@@ -115,7 +115,7 @@ export function monster(spec: Monster): CatalogRecord<"Race"> {
   if (spec.bonusLanguageCountAdjustment !== undefined) signedInteger(spec.bonusLanguageCountAdjustment, "bonus language adjustment", spec);
   const improved = new Set<string>();
   for (const { ability } of spec.improve ?? []) {
-    const name = referenceId(ability, "ability");
+    const name = withRuleContext(ruleLabel(spec.id, spec.name), () => referenceId(ability, "ability"));
     const id = name.toLowerCase();
     if (improved.has(id)) throw Error(spec.name + " (" + spec.id + ") — Duplicate improvement for " + name);
     improved.add(id);
@@ -130,7 +130,7 @@ export function monster(spec: Monster): CatalogRecord<"Race"> {
     },
     tags: [sizeTag(spec), tag("HasType",referenceId(spec.type, "creatureType")), tag("RaceRole",namedId(roles, spec.role, "monster role", spec)),
       tag("RaceType","NPC"), ...lookup(axes, spec.alignment, "alignment", spec).map(a => tag("Alignment",a))],
-    grants: spec.grants, programs: racialImprovements(spec.improve ?? [], spec.ranksPerHitDie ?? []),
+    grants: spec.grants, programs: withRuleContext(ruleLabel(spec.id, spec.name), () => racialImprovements(spec.improve ?? [], spec.ranksPerHitDie ?? [])),
   };
 }
 
