@@ -111,7 +111,7 @@ function macroArgument(text: string, use: TagUse) {
 }
 
 function statement(line: string, use: TagUse): Statement {
-  const assignText = /^perform assignstr\[(left\(.+\))\]$/.exec(line);
+  const assignText = /^perform assignstr\[(left\(.+\)|\w+)\]$/.exec(line);
   if (assignText) {
     const value = expression(assignText[1]!, use);
     return f => {

@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { program as p } from "type20/core";
-import { add, adjustment, catalog, checks, counter, customMagicItem, feat } from "type20/pf1";
+
+import { add, adjustment, catalog, checks, counter, feat } from "type20/pf1";
 import shared from "../examples/shared-abilities";
 import gear from "../examples/gear";
 
 import { pathfinder, type Entry } from "./simulation/pathfinder";
-import { valid } from "./simulation/script";
+import { script, valid } from "./simulation/script";
 import { hero } from "./simulation/expressions";
 import { parseXml } from "../tools/xml";
 
@@ -17,29 +17,29 @@ const hasTag = (id: string, group: string, tag: string) => document.one("thing",
 test("Scout and Watch keep their Focus switches and daily trackers independent", () => {
   // examples/shared-abilities.ts and docs/adjustments.md, shared abilities belong to each granting parent.
   const run = pathfinder(compile(shared));
-  const scout = { id: "pT20Scout" }, watch = { id: "pT20Watch" };
-  const base = { initiative: 3, skills: { skPercep: { base: 2 } } };
-  for (const both of [false, true]) for (const scoutOn of [0, 1]) for (const watchOn of [0, 1]) {
-    const entries: Entry[] = [scout, { id: "aT20Aware", parent: scout.id },
-      { id: "aT20Focus", instance: "scoutFocus", parent: scout.id, fields: { abilActive: scoutOn } },
-      { id: "tT20Focus", instance: "scoutUses", parent: scout.id }];
-    if (both) entries.push(watch,
-      { id: "aT20Focus", instance: "watchFocus", parent: watch.id, fields: { abilActive: watchOn } },
-      { id: "tT20Focus", instance: "watchUses", parent: watch.id });
-    const result = run(base, ...entries);
-    expect(result.totals.skPercep).toBe(3);
-    expect(result.totals.Initiative).toBe(3 + 2 * scoutOn + (both ? 2 * watchOn : 0));
-    expect(result.entries.scoutUses!.trkMax).toBe(3);
-    if (both) {
-      expect(result.entries.watchUses!.trkMax).toBe(3);
-      expect(result.entries.scoutUses).not.toBe(result.entries.watchUses);
-      expect(result.entries.scoutFocus).not.toBe(result.entries.watchFocus);
-    }
+  function granted(parent: string, active: number, used: number): Entry[] {
+    const grants = document.one("thing", { id: parent }).all("bootstrap");
+    return [{ id: parent }, ...grants.map(grant => {
+      const id = grant.attr("thing");
+      const fields: Entry["fields"] = id === "aT20Focus" ? { abilActive: active } : id === "tT20Focus" ? { trkUsed: used } : {};
+      return { id, parent, instance: parent + "." + id, fields };
+    })];
   }
-  for (const parent of [scout, watch]) {
-    const grants = document.one("thing", { id: parent.id }).all("bootstrap").map(grant => grant.attr("thing"));
-    expect(grants).toContain("aT20Focus");
-    expect(grants).toContain("tT20Focus");
+  const base = { initiative: 3, skills: { skPercep: { base: 2 } } };
+  for (const scoutOn of [0, 1]) for (const watchOn of [0, 1]) {
+    const solo = run(base, ...granted("pT20Scout", scoutOn, 0));
+    expect(solo.totals.skPercep).toBe(3);
+    expect(solo.totals.Initiative).toBe(3 + 2 * scoutOn);
+    expect(solo.entries["pT20Scout.tT20Focus"]).toMatchObject({ trkUsed: 0, trkMax: 3 });
+
+    // Replay independent spending from saved entries. Classic handles the daily reset.
+    for (const [scoutSpent, watchSpent] of [[1, 0], [0, 1], [1, 2]] as const) {
+      const both = run(base, ...granted("pT20Scout", scoutOn, scoutSpent), ...granted("pT20Watch", watchOn, watchSpent));
+      expect(both.totals.skPercep).toBe(3);
+      expect(both.totals.Initiative).toBe(3 + 2 * scoutOn + 2 * watchOn);
+      expect(both.entries["pT20Scout.tT20Focus"]).toMatchObject({ trkUsed: scoutSpent, trkMax: 3 });
+      expect(both.entries["pT20Watch.tT20Focus"]).toMatchObject({ trkUsed: watchSpent, trkMax: 3 });
+    }
   }
   for (const id of ["aT20Focus", "tT20Focus"])
     expect(document.one("thing", { id }).attributes.uniqueness).toBeUndefined();
