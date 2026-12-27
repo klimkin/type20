@@ -298,7 +298,7 @@ Low-level programs and tracker editors live in `type20/core`.
 | Persistent fields | `allocate("S1", { stores: digits(2), mode: flags("AB") })` assigns offsets in declaration order. Run `init` and the checks in `verify` before reading or updating individual cells. |
 | Collections | `groups` groups input data at build time. `indexed` reads fixed-width entries in Hero Lab and provides `each` and `total`. `lookup` dispatches by runtime key. |
 | Lifecycle | `initializeOrReset` gates setup on fresh state or a reset request. `lifecycle` compares requested and previous states, checks availability and handles resume. Use `spend` on the transition that consumes a charge. |
-| Interaction | A dynamic `Editor` combines `place`, buttons, toggles and labels. A named counter's `buttons` use its allocated slot. Catalog forms support the same controls. |
+| Interaction | A dynamic `Editor` combines `place`, buttons, toggles and labels. A named counter's `buttons` use its allocated slot. Their optional `minimum` and `canIncrease` limits can depend on other counters. Catalog forms support the same controls. |
 | Sampling | `program.sample` visits drawn indexes. `program.samplePick` selects one eligible pick from a component on the current character and skips the callback for an empty collection. |
 
 ### Choose a policy and an editor

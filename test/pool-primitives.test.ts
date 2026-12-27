@@ -246,3 +246,37 @@ test("second and third value text and skill slots keep their own fields", () => 
   expect(fields).toEqual({ abValue: 11, abValue2: 22, abValue3: 33, abText: "first", abText2: "second", abText3: "third" });
   expect(skills).toEqual({ gInnaSkl1: { Bonus: 1 }, gInnaSkl2: { Bonus: 2 }, gInnaSkl3: { Bonus: 3 } });
 });
+
+// Source: docs/dsl.md, dependent counter limits preserve a minimum and a shared cap.
+test("allocated counter controls support a dynamic floor and a shared increase guard", () => {
+  const inventory = p.allocate("S1", { stock: p.digits(2, 1) });
+  const stock = inventory.fields.stock;
+  // @ts-expect-error Direct builds must reject misspelled dependent limits.
+  expect(() => inventory.buttons("stock", 0, 9, "bad", { minimums: 1 })).toThrow("minimums");
+  const content = [0, 1].flatMap(index => inventory.buttons("stock", index, 9, String(index), {
+    minimum: 1, canIncrease: p.lt(p.sum(stock.at(0), stock.at(1)), 3),
+  }).map((button, j) => p.place(button, 10 + 40 * j, 10 + 30 * index, 30)));
+  const doc = parseXml(compile(adjustment({ id: "pStock", name: "Stock",
+    editor: { prefix: "Stock", title: "Stock", width: 150, height: 90, content },
+  })));
+  const portals = doc.all("template")[0]!.all("portal");
+  const fields = { Notes: "" };
+  const click = (id: string) => script(portals.find(portal => portal.attr("id") === id)!.one("action").one("trigger").text, "Trigger")(fields);
+  click("inc0");
+  expect(fields.Notes).toBe("S121");
+  click("inc1");
+  expect(fields.Notes).toBe("S121");
+  click("dec0");
+  expect(fields.Notes).toBe("S111");
+  click("dec0");
+  expect(fields.Notes).toBe("S111");
+});
+
+// Source: docs/simulator.md, Classic refused the first stricter-validation probes.
+test("pool validation avoids the decoded-counter comparison rejected by Classic", () => {
+  const award = { target: checks.will, effect: morale(1).consumable() };
+  const output = compile(spellAdjustment({ id: "pValid", source: { name: "Validation" }, endWhen: "manual",
+    layout: effectPools("Valid"), onAdd: [award, award],
+  }));
+  expect(output).not.toMatch(/(?:>|<|>=|<=) \(asc\(mid/);
+});

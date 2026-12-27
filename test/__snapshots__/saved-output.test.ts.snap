@@ -233,6 +233,35 @@ var digitidx as number
 for digitidx = 2 to 2
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
 next
+var digitidx2 as number
+for digitidx2 = 3 to 3
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 4 to 4
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 flags = mid(field[Notes].text,3,1)
 uses = right(field[Notes].text,1)
 amount = (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1)))
@@ -291,6 +320,27 @@ var digitidx3 as number
 for digitidx3 = 4 to 4
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 doneif (length(field[abText].text) <> 1)
 flags = mid(field[Notes].text,3,1)
 if (compare(mid(flags,0,1),"A") = 0) then
@@ -335,6 +385,27 @@ var digitidx3 as number
 for digitidx3 = 4 to 4
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,1)
 spent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(uses,0,1))
@@ -384,6 +455,12 @@ if (length(root.field[abText].text) = 1) then
   remain = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(root.field[abText].text,slot,1)) - spent
 endif
 trustme
+if (length(root.field[abText].text) <> 1) then
+  field[abilActive].value = 0
+  perform delete[User.Activation]
+  perform delete[Helper.ShowSpec]
+  done
+endif
 if (root.field[pMode].value = 2) then
   field[abilActive].value = 0
 endif
@@ -506,10 +583,34 @@ var digitidx3 as number
 for digitidx3 = 4 to 4
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
 doneif (amount < 0)
 doneif (amount > 12)
 doneif (amount = 0)
+var mincount as number
+mincount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,2) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",amount,1) & right(field[Notes].text,2)]]></trigger>
       </action>
@@ -534,10 +635,32 @@ var digitidx3 as number
 for digitidx3 = 4 to 4
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
 doneif (amount < 0)
 doneif (amount > 12)
 doneif (amount = 12)
+doneif (allocated >= 12)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",amount,1) & right(field[Notes].text,2)]]></trigger>
       </action>
@@ -736,6 +859,35 @@ var digitidx as number
 for digitidx = 2 to 2
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx,1)) = -1)
 next
+var digitidx2 as number
+for digitidx2 = 3 to 3
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 4 to 4
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 flags = mid(field[Notes].text,3,1)
 uses = right(field[Notes].text,1)
 amount = (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1)))
@@ -794,6 +946,27 @@ var digitidx3 as number
 for digitidx3 = 4 to 4
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 doneif (length(field[abText].text) <> 1)
 flags = mid(field[Notes].text,3,1)
 if (compare(mid(flags,0,1),"A") = 0) then
@@ -838,6 +1011,27 @@ var digitidx3 as number
 for digitidx3 = 4 to 4
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,1)
 spent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(uses,0,1))
@@ -887,6 +1081,12 @@ if (length(root.field[abText].text) = 1) then
   remain = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(root.field[abText].text,slot,1)) - spent
 endif
 trustme
+if (length(root.field[abText].text) <> 1) then
+  field[abilActive].value = 0
+  perform delete[User.Activation]
+  perform delete[Helper.ShowSpec]
+  done
+endif
 if (root.field[pMode].value = 2) then
   field[abilActive].value = 0
 endif
@@ -998,10 +1198,34 @@ var digitidx3 as number
 for digitidx3 = 4 to 4
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
 doneif (amount < 0)
 doneif (amount > 12)
 doneif (amount = 0)
+var mincount as number
+mincount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,2) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",amount,1) & right(field[Notes].text,2)]]></trigger>
       </action>
@@ -1026,10 +1250,32 @@ var digitidx3 as number
 for digitidx3 = 4 to 4
   doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 0
+  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(mid(field[Notes].text,2,1),idx,1))
+next
+doneif (allocated > 12)
+var checkgrant as number
+var checkspent as number
+checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
+checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,4,1))
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 0
+  if (compare(mid(mid(field[Notes].text,3,1),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
 doneif (amount < 0)
 doneif (amount > 12)
 doneif (amount = 12)
+doneif (allocated >= 12)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",amount,1) & right(field[Notes].text,2)]]></trigger>
       </action>
@@ -2306,6 +2552,29 @@ var digitidx as number
 for digitidx = 2 to 3
   doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
 next
+var digitidx2 as number
+for digitidx2 = 4 to 5
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 6 to 7
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 8)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
 flags = mid(field[Notes].text,4,2)
 uses = right(field[Notes].text,2)
 amount = (asc(mid(field[Notes].text,2,1)) - 48)
@@ -2362,6 +2631,21 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 8)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
 doneif (length(field[abText].text) <> 2)
 flags = mid(field[Notes].text,4,2)
 if (compare(mid(flags,0,1),"A") = 0) then
@@ -2409,6 +2693,21 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 8)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,2)
 spent = asc(mid(uses,0,1)) - 48
@@ -2593,10 +2892,28 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 8)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 8)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,6,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,5)]]></trigger>
       </action>
@@ -2621,10 +2938,26 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 8)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 8)
 doneif (amount = 8)
+doneif (allocated >= 8)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,5)]]></trigger>
       </action>
@@ -2678,10 +3011,28 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 8)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 8)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,7,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,4)]]></trigger>
       </action>
@@ -2706,10 +3057,26 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 8)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 8)
 doneif (amount = 8)
+doneif (allocated >= 8)
 amount += 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,4)]]></trigger>
       </action>
@@ -2924,6 +3291,30 @@ else
   for digitidx3 = 6 to 7
     doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
   next
+  var allocated as number
+  allocated = 0
+  var idx as number
+  for idx = 0 to 1
+    allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+  next
+  doneif (allocated > 3)
+  var checkgrant as number
+  var checkspent as number
+  checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+  checkspent = asc(mid(field[Notes].text,6,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+  checkspent = asc(mid(field[Notes].text,7,1)) - 48
+  doneif (checkspent > checkgrant)
+  var occupied as number
+  occupied = 0
+  var idx2 as number
+  for idx2 = 0 to 1
+    if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+      occupied += 1
+    endif
+  next
+  doneif (occupied > 1)
 endif
 doneif (state.isload <> 0)
 trustme
@@ -3003,6 +3394,38 @@ var digitidx as number
 for digitidx = 2 to 3
   doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
 next
+var digitidx2 as number
+for digitidx2 = 4 to 5
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 6 to 7
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 flags = mid(field[Notes].text,4,2)
 uses = right(field[Notes].text,2)
 amount = (asc(mid(field[Notes].text,2,1)) - 48)
@@ -3063,6 +3486,30 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 doneif (length(field[abText].text) <> 2)
 flags = mid(field[Notes].text,4,2)
 if (compare(mid(flags,0,1),"A") = 0) then
@@ -3107,6 +3554,30 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,2)
 spent = asc(mid(uses,0,1)) - 48
@@ -3163,6 +3634,12 @@ if (length(root.field[abText].text) = 2) then
   remain = asc(mid(root.field[abText].text,slot,1)) - 48 - spent
 endif
 trustme
+if (length(root.field[abText].text) <> 2) then
+  field[abilActive].value = 0
+  perform delete[User.Activation]
+  perform delete[Helper.ShowSpec]
+  done
+endif
 if (root.field[pMode].value = 2) then
   field[abilActive].value = 0
 endif
@@ -3236,7 +3713,45 @@ endif
     </portal>
     <portal id="reroll" style="actSmall">
       <action action="trigger" buttontext="Reroll" confirm="Replace all 3 results and reset spent uses? This cannot be undone.">
-        <trigger><![CDATA[field[pMode].value = 1]]></trigger>
+        <trigger><![CDATA[doneif (length(field[Notes].text) <> 8)
+doneif (compare(left(field[Notes].text,2),"P1") <> 0)
+var digitidx as number
+for digitidx = 2 to 3
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
+next
+var digitidx2 as number
+for digitidx2 = 4 to 5
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 6 to 7
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
+field[pMode].value = 1]]></trigger>
       </action>
     </portal>
     <portal id="uses" style="lblTitle">
@@ -3291,10 +3806,37 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 3)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,6,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,5)]]></trigger>
       </action>
@@ -3319,10 +3861,35 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 3)
 doneif (amount = 3)
+doneif (allocated >= 3)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,5)]]></trigger>
       </action>
@@ -3376,10 +3943,37 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 3)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,7,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,4)]]></trigger>
       </action>
@@ -3404,10 +3998,35 @@ var digitidx3 as number
 for digitidx3 = 6 to 7
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 1
+  allocated += asc(mid(mid(field[Notes].text,2,2),idx,1)) - 48
+next
+doneif (allocated > 3)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,6,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,7,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 1
+  if (compare(mid(mid(field[Notes].text,4,2),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 3)
 doneif (amount = 3)
+doneif (allocated >= 3)
 amount += 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,4)]]></trigger>
       </action>
@@ -3799,6 +4418,60 @@ else
   for digitidx3 = 32 to 43
     doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
   next
+  var allocated as number
+  allocated = 0
+  var idx as number
+  for idx = 0 to 17
+    allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+  next
+  doneif (allocated > 9)
+  var checkgrant as number
+  var checkspent as number
+  checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+  checkspent = asc(mid(field[Notes].text,32,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+  checkspent = asc(mid(field[Notes].text,33,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+  checkspent = asc(mid(field[Notes].text,34,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+  checkspent = asc(mid(field[Notes].text,35,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+  checkspent = asc(mid(field[Notes].text,36,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+  checkspent = asc(mid(field[Notes].text,37,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+  checkspent = asc(mid(field[Notes].text,38,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+  checkspent = asc(mid(field[Notes].text,39,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+  checkspent = asc(mid(field[Notes].text,40,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+  checkspent = asc(mid(field[Notes].text,41,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+  checkspent = asc(mid(field[Notes].text,42,1)) - 48
+  doneif (checkspent > checkgrant)
+  checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+  checkspent = asc(mid(field[Notes].text,43,1)) - 48
+  doneif (checkspent > checkgrant)
+  var occupied as number
+  occupied = 0
+  var idx2 as number
+  for idx2 = 0 to 11
+    if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+      occupied += 1
+    endif
+  next
+  doneif (occupied > 1)
 endif
 doneif (state.isload <> 0)
 trustme
@@ -3968,10 +4641,10 @@ endif
 counts = "000000000000000000"
 var poolstr as string
 var rpos as number
-var idx as number
+var idx3 as number
 var nitem as number
 poolstr = "0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[" & chr(92) & "]^_\`abcde"
-for idx = 1 to 9
+for idx3 = 1 to 9
   rpos = random(length(poolstr))
   nitem = asc(mid(poolstr,rpos,1)) - 48
   poolstr = left(poolstr,rpos) & right(poolstr,length(poolstr)-rpos-1)
@@ -3999,6 +4672,68 @@ var digitidx as number
 for digitidx = 2 to 19
   doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
 next
+var digitidx2 as number
+for digitidx2 = 20 to 31
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 32 to 43
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 flags = mid(field[Notes].text,20,12)
 uses = right(field[Notes].text,12)
 amount = (asc(mid(field[Notes].text,2,1)) - 48)
@@ -4086,6 +4821,60 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 var ended as number
 var issued as number
 var payable as number
@@ -4323,6 +5112,60 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 field[abValue].value = pickmode
 uses = right(field[Notes].text,12)
 spent = asc(mid(uses,0,1)) - 48
@@ -4467,6 +5310,12 @@ if (length(root.field[abText].text) = 12) then
   remain = asc(mid(root.field[abText].text,slot,1)) - 48 - spent
 endif
 trustme
+if (length(root.field[abText].text) <> 12) then
+  field[abilActive].value = 0
+  perform delete[User.Activation]
+  perform delete[Helper.ShowSpec]
+  done
+endif
 if (root.field[pMode].value = 2) then
   field[abilActive].value = 0
 endif
@@ -4556,7 +5405,75 @@ endif
     </portal>
     <portal id="reroll" style="actSmall">
       <action action="trigger" buttontext="Reroll" confirm="Replace all 9 results and reset spent uses? This cannot be undone.">
-        <trigger><![CDATA[field[pMode].value = 1]]></trigger>
+        <trigger><![CDATA[doneif (length(field[Notes].text) <> 44)
+doneif (compare(left(field[Notes].text,2),"P1") <> 0)
+var digitidx as number
+for digitidx = 2 to 19
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx,1)) = -1)
+next
+var digitidx2 as number
+for digitidx2 = 20 to 31
+  doneif (pos("RAP",mid(field[Notes].text,digitidx2,1)) = -1)
+next
+var digitidx3 as number
+for digitidx3 = 32 to 43
+  doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
+next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
+field[pMode].value = 1]]></trigger>
       </action>
     </portal>
     <portal id="selection" style="lblNormal">
@@ -4648,10 +5565,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,32,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,41)]]></trigger>
       </action>
@@ -4676,10 +5650,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,41)]]></trigger>
       </action>
@@ -4733,10 +5762,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,33,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,40)]]></trigger>
       </action>
@@ -4761,10 +5847,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,3,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,40)]]></trigger>
       </action>
@@ -4818,10 +5959,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,5,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,34,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,5) & amount & right(field[Notes].text,38)]]></trigger>
       </action>
@@ -4846,10 +6044,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,5,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,5) & amount & right(field[Notes].text,38)]]></trigger>
       </action>
@@ -4903,10 +6156,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,6,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,35,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,6) & amount & right(field[Notes].text,37)]]></trigger>
       </action>
@@ -4931,10 +6241,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,6,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,6) & amount & right(field[Notes].text,37)]]></trigger>
       </action>
@@ -4988,10 +6353,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,8,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,36,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,8) & amount & right(field[Notes].text,35)]]></trigger>
       </action>
@@ -5016,10 +6438,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,8,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,8) & amount & right(field[Notes].text,35)]]></trigger>
       </action>
@@ -5073,10 +6550,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,9,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,37,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,9) & amount & right(field[Notes].text,34)]]></trigger>
       </action>
@@ -5101,10 +6635,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,9,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,9) & amount & right(field[Notes].text,34)]]></trigger>
       </action>
@@ -5158,10 +6747,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,11,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,38,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,11) & amount & right(field[Notes].text,32)]]></trigger>
       </action>
@@ -5186,10 +6832,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,11,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,11) & amount & right(field[Notes].text,32)]]></trigger>
       </action>
@@ -5243,10 +6944,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,12,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,39,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,12) & amount & right(field[Notes].text,31)]]></trigger>
       </action>
@@ -5271,10 +7029,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,12,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,12) & amount & right(field[Notes].text,31)]]></trigger>
       </action>
@@ -5328,10 +7141,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,14,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,40,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,14) & amount & right(field[Notes].text,29)]]></trigger>
       </action>
@@ -5356,10 +7226,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,14,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,14) & amount & right(field[Notes].text,29)]]></trigger>
       </action>
@@ -5413,10 +7338,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,15,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,41,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,15) & amount & right(field[Notes].text,28)]]></trigger>
       </action>
@@ -5441,10 +7423,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,15,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,15) & amount & right(field[Notes].text,28)]]></trigger>
       </action>
@@ -5498,10 +7535,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,17,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,42,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,17) & amount & right(field[Notes].text,26)]]></trigger>
       </action>
@@ -5526,10 +7620,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,17,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,17) & amount & right(field[Notes].text,26)]]></trigger>
       </action>
@@ -5583,10 +7732,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,18,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = asc(mid(field[Notes].text,43,1)) - 48
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,18) & amount & right(field[Notes].text,25)]]></trigger>
       </action>
@@ -5611,10 +7817,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,18,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,18) & amount & right(field[Notes].text,25)]]></trigger>
       </action>
@@ -5721,10 +7982,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,4,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = 0
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,4) & amount & right(field[Notes].text,39)]]></trigger>
       </action>
@@ -5749,10 +8067,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,4,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,4) & amount & right(field[Notes].text,39)]]></trigger>
       </action>
@@ -5853,10 +8226,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,7,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = 0
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,7) & amount & right(field[Notes].text,36)]]></trigger>
       </action>
@@ -5881,10 +8311,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,7,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,7) & amount & right(field[Notes].text,36)]]></trigger>
       </action>
@@ -5985,10 +8470,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,10,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = 0
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,10) & amount & right(field[Notes].text,33)]]></trigger>
       </action>
@@ -6013,10 +8555,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,10,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,10) & amount & right(field[Notes].text,33)]]></trigger>
       </action>
@@ -6117,10 +8714,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,13,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = 0
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,13) & amount & right(field[Notes].text,30)]]></trigger>
       </action>
@@ -6145,10 +8799,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,13,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,13) & amount & right(field[Notes].text,30)]]></trigger>
       </action>
@@ -6249,10 +8958,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,16,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = 0
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,16) & amount & right(field[Notes].text,27)]]></trigger>
       </action>
@@ -6277,10 +9043,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,16,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,16) & amount & right(field[Notes].text,27)]]></trigger>
       </action>
@@ -6381,10 +9202,67 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,19,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 0)
+var mincount as number
+mincount = 0
+doneif (amount <= mincount)
 amount -= 1
 field[Notes].text = left(field[Notes].text,19) & amount & right(field[Notes].text,24)]]></trigger>
       </action>
@@ -6409,10 +9287,65 @@ var digitidx3 as number
 for digitidx3 = 32 to 43
   doneif (pos("0123456789",mid(field[Notes].text,digitidx3,1)) = -1)
 next
+var allocated as number
+allocated = 0
+var idx as number
+for idx = 0 to 17
+  allocated += asc(mid(mid(field[Notes].text,2,18),idx,1)) - 48
+next
+doneif (allocated > 9)
+var checkgrant as number
+var checkspent as number
+checkgrant = asc(mid(field[Notes].text,2,1)) - 48
+checkspent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,3,1)) - 48
+checkspent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,5,1)) - 48
+checkspent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,6,1)) - 48
+checkspent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,8,1)) - 48
+checkspent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,9,1)) - 48
+checkspent = asc(mid(field[Notes].text,37,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,11,1)) - 48
+checkspent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,12,1)) - 48
+checkspent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,14,1)) - 48
+checkspent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,15,1)) - 48
+checkspent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,17,1)) - 48
+checkspent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (checkspent > checkgrant)
+checkgrant = asc(mid(field[Notes].text,18,1)) - 48
+checkspent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (checkspent > checkgrant)
+var occupied as number
+occupied = 0
+var idx2 as number
+for idx2 = 0 to 11
+  if (compare(mid(mid(field[Notes].text,20,12),idx2,1),"R") <> 0) then
+    occupied += 1
+  endif
+next
+doneif (occupied > 1)
 amount = asc(mid(field[Notes].text,19,1)) - 48
 doneif (amount < 0)
 doneif (amount > 9)
 doneif (amount = 9)
+doneif (allocated >= 9)
 amount += 1
 field[Notes].text = left(field[Notes].text,19) & amount & right(field[Notes].text,24)]]></trigger>
       </action>

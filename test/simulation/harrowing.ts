@@ -108,9 +108,10 @@ export function checkSpending(path: string | Input) {
   assert(f.ui.edit_visible);
   root.pAdjust = 1;
   run(f);
+  // docs/simulator.md, live counter-cap and spent-floor retest on December 27.
   press(f,"inc0");
-  assert.deepEqual(run(f),[penalties,zero]);
-  assert.match(String(root.abText2),/Remove 1/);
+  assert.deepEqual(run(f),[zero,zero]);
+  assert.equal(root.Notes,spent);
   press(f,"dec0");
   assert.deepEqual(run(f),[zero,zero]);
   assert.equal(root.Notes,spent);

@@ -1,7 +1,7 @@
-import { integerInRange } from "./identity";
+import { checkShape, integerInRange } from "./identity";
 import { counterCodec,decimal } from "./counter";
 import { mid } from "./collections";
-import { expr, read, destination, type Numeric, type Text, type Expr } from "./expressions";
+import { expr, read, destination, type Numeric, type Text, type Test, type Expr } from "./expressions";
 import { effect, set, type Effect } from "./effects";
 import { stepper } from "./editor";
 import { notes, type Saved } from "./state";
@@ -78,11 +78,12 @@ next`;
   });
   const verify = [header,...Object.values(fields).map(f => f.verify)];
   type Counter = { [K in keyof S]: S[K]["numeric"] extends true ? K : never }[keyof S];
-  function buttons(name: Counter,index: number,max: number,id: string) {
+  function buttons(name: Counter,index: number,max: number,id: string,limits: { minimum?: Numeric; canIncrease?: Test } = {}) {
+    checkShape(limits, { minimum: "value?", canIncrease: "value?" }, "Counter limits");
     const field = fields[name];
     if (!integerInRange(index, 0, field.count - 1)) throw Error("Invalid saved counter");
     return stepper({ codec: counterCodec(schema[name]!.alphabet),field: backing,offset: field.start+index,length: empty.length,max,
-      prepare: [init,...verify],id });
+      prepare: [init,...verify],id,...limits });
   }
   return { fields,backing,empty,version,init,header,verify,buttons,reset: set(backing,empty) };
 }

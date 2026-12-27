@@ -19,7 +19,7 @@ export function prepare({ state,consumables,ongoing,size,n,policy }: PoolPlan) {
   const count = (i: number) => parens(state.counts.at(i));
   return [
     ...[flags,uses,spent,total,awards,slot,busy,amount].map(declare),set(grants,""),
-    state.layout.header,state.counts.verify,
+    ...state.layout.verify,
     set(flags,state.status.text),set(uses,state.readUses(saved)),
     ...consumables.flatMap(p => [set(amount,count(p.index)),set(awards,format(awards,state.codec.encode(amount)))]),
     ...ongoing.map(p => increase(total,count(p.index))),
@@ -80,7 +80,8 @@ export function activation({ size,state,policy,tracking,source: { name } }: Pool
       set(remain,subtract(award,spent)),
     ]),
     allowEdits,
-    ...(prepaid ? [when(ne(length(grants),size),[...clear,stop]),when(same(flag,"R"),[when(unavailable,[...clear,stop])])] : []),
+    when(ne(length(grants),size),[...clear,stop]),
+    ...(prepaid ? [when(same(flag,"R"),[when(unavailable,[...clear,stop])])] : []),
     ...lifecycle({
       requested: present(active),active: same(flag,"A"),idle: exclusive ? eq(position(flags,"A"),-1) : same(flag,"R"),
       canActivate: [...(exclusive ? [eq(position(flags,"P"),-1)] : []),...(canActivate?.(slot,remain) ?? [])],

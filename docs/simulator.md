@@ -180,3 +180,46 @@ counter 0 and increment/decrement arrows for live/history, +3 initiative,
 and two ready, unchecked penalty rows. Harrowing showed a wrench and no
 increment/decrement arrows. With no alignment selected it displayed Set up.
 The disposable hero was closed without saving.
+
+### Additional state bindings and malformed pool saves
+
+On December 27, 2026, Hero Lab Classic 8.9h with Pathfinder 14.19 ran the
+state probes on a new, unsaved blank PC with both adjustments enabled.
+The state probe showed `AAA State 22/33 second/third`, confirming separate
+second and third numeric and text fields. With no purchased weapons the
+sample probe showed `AAA Picked wTouch`; native touch attacks are eligible
+weapon picks even when no weapon has been bought.
+
+On the same versions, three separate Harrowing probes on a new, unsaved
+PC without an alignment exposed insufficient validation of saved Notes.
+The full records were 44 characters long. The first increased a granted
+count so the allocation became 10/9. The editor said `Remove 1 to reach 9`
+and its minus button reduced the total to 9/9. The second had nine spent
+Attack +1 uses but only two grants. The editor said `Attack +1 needs at
+least 9`; its plus button still increased the allocation to 10/9. The third
+had two active statuses under an exclusive activation policy. It showed
+no warning at 9/9 and its plus button increased the allocation to 10/9.
+
+These observations motivate a stricter saved-state contract. Loaded counts
+must total at most the draw size, spending cannot exceed its pool's grants,
+and exclusive trackers permit at most one active or paused status. Invalid
+records preserve their saved text, apply no effects and lock editing and
+redraw. Valid partial allocations remain editable. Incrementing a pool
+cannot exceed the total draw size; decrementing cannot reduce its grants
+below its spent uses. Activation transitions retain their existing policy.
+
+The first stricter-validation probes were refused during Classic compilation
+with `Error parsing right-side expression in relational comparison` in the
+initialization, preparation, application and display scripts. They compared
+two parenthesized decoded counters directly. The generator now assigns
+each decoded value to a numeric local before comparing them, including
+the dependent floor in decrement controls.
+
+The repaired probes compiled successfully in Classic 8.9h / Pathfinder
+14.19 on a new, unsaved PC. Each of the three bad seeds displayed
+`Check saved data before editing.` and exposed no edit controls. The valid
+seed started at 9/9 with Attack +1 granted twice and spent once. Increasing
+Attack +2 at that point changed nothing. Two decrement clicks on Attack +1
+left the total at 8/9 and its count at one. Two increment clicks on Attack
++2 then left the total at 9/9 and its count at one. Thus a valid partial
+allocation stays editable while the spent floor and total cap hold.

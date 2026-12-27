@@ -464,3 +464,63 @@ test("row trackers label ongoing lasting results and ended history", () => {
   expect(tracker.run(mixed)).toEqual([zero, zero]);
   expect(mixed[1]!.livename).toContain("ENDED");
 });
+
+// Source: docs/simulator.md, malformed pool save trials and the stricter saved-state contract.
+test("semantic damage preserves saves and locks effects editing and redraw", () => {
+  const tracker = pools(harrowing);
+  const valid = "P1201011001001000011ARRRRRRRRRRR100000000000";
+  const damaged = [valid.slice(0, 2) + "3" + valid.slice(3),
+    valid.slice(0, 32) + "9" + valid.slice(33),
+    valid.slice(0, 22) + "A" + valid.slice(23)];
+  for (const saved of damaged) {
+    for (const loading of [false, true]) {
+      const hero = tracker.fresh();
+      hero.root.Notes = saved;
+      hero.root.pAdjust = 1;
+      expect(tracker.run(hero, { loading }), saved).toEqual([zero, zero]);
+      expect(hero.root.abText2).toContain("Check saved data");
+      expect(hero.actions.every(a => !a.shown)).toBe(true);
+      for (const id of ["edit", "dec0", "inc1", "reroll"]) expect(hero.ui[id + "_visible"]).toBe(0);
+      for (const button of ["dec0", "inc1", "Reroll"]) tracker.trigger(hero, button);
+      hero.root.pMode = 1;
+      tracker.run(hero, { random: () => { throw Error("rerolled invalid data"); } });
+      expect(hero.root.Notes).toBe(saved);
+      for (const pIsOn of [0, 1]) {
+        hero.root.pIsOn = pIsOn;
+        expect(tracker.run(hero)).toEqual([zero, zero]);
+        expect(hero.root.Notes).toBe(saved);
+      }
+    }
+  }
+});
+
+// Source: docs/trackers.md, valid partial allocations remain editable;
+// docs/simulator.md, grant totals are capped and existing spending is preserved.
+test("manual pool edits preserve spending and cannot overfill the allocation", () => {
+  const tracker = pools(harrowing), hero = tracker.fresh();
+  tracker.run(hero, { alignment: null });
+  for (let i = 0; i < 9; i++) tracker.press(hero, "inc0");
+  tracker.run(hero, { alignment: null });
+  const full = hero.root.Notes;
+  tracker.press(hero, "inc1");
+  expect(hero.root.Notes).toBe(full);
+  hero.root.pAdjust = 0;
+  tracker.run(hero, { alignment: null });
+  hero.actions[0]!.abilActive = 1;
+  tracker.run(hero, { alignment: null });
+  hero.actions[0]!.abilActive = 0;
+  tracker.run(hero, { alignment: null });
+  hero.root.pAdjust = 1;
+  tracker.run(hero, { alignment: null });
+  for (let i = 0; i < 12; i++) tracker.press(hero, "dec0");
+  tracker.run(hero, { alignment: null });
+  expect(hero.labels.row0).toMatch(/\s1$/);
+  expect(hero.labels.summary).toBe("1 / 9 assigned");
+  expect(hero.ui.inc1_visible).toBe(1);
+  for (let i = 0; i < 8; i++) tracker.press(hero, "inc1");
+  tracker.run(hero, { alignment: null });
+  expect(hero.labels.summary).toBe("9 / 9 assigned");
+  hero.root.pAdjust = 0;
+  expect(tracker.run(hero, { alignment: null })).toEqual([zero, zero]);
+  expect(hero.actions[1]!.livename).toContain("(8/8)");
+});

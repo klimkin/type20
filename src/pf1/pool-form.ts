@@ -55,7 +55,10 @@ function bindings(plan: PoolPlan): TrackerView {
     count: parens(state.counts.at(pool.index)),
     spent: pool.consumable ? state.spent.at(pool.slot) : 0,
     caption: caption(plan,pool),
-    buttons: state.layout.buttons("counts",pool.index,n,String(pool.index)),
+    buttons: state.layout.buttons("counts",pool.index,n,String(pool.index), {
+      minimum: pool.consumable ? state.spent.at(pool.slot) : 0,
+      canIncrease: lt(state.allocated, n),
+    }),
   }));
   return {
     name,title: plan.tracking?.title ?? name,limit: n,initialized,total,totals,rows,
@@ -65,7 +68,7 @@ function bindings(plan: PoolPlan): TrackerView {
     hint: label("hint",[set(labelText,textField("abText2"))]),
     summary: label("summary",[declare(total),when(initialized,totals),set(labelText,format(total," / "+n+" assigned"))]),
     reroll: reroll ? {
-      id: "reroll",kind: "button",label: "Reroll",actions: [set(numberField("pMode"),1)],
+      id: "reroll",kind: "button",label: "Reroll",actions: [...state.layout.verify,set(numberField("pMode"),1)],
       confirm: "Replace all "+n+" results and reset spent uses? This cannot be undone.",
     } as const : undefined,
     selection: label("selection",[

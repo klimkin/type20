@@ -1,5 +1,7 @@
 import { integerInRange } from "../compiler/identity";
-import { groups } from "../compiler/collections";
+import { declare, increase, set, stopIf, when } from "../compiler/effects";
+import { compareText, gt, local, ne } from "./expressions";
+import { groups, indexed } from "../compiler/collections";
 import { trackerStore } from "../patterns/tracker-store";
 import type { Plan } from "../patterns/plan";
 
@@ -55,9 +57,25 @@ export function poolPlan(plan: Plan) {
     const label = ambiguous ? pool.target+" "+pool.mod.label : pool.label;
     return { ...pool,index,label,ambiguous };
   });
+  const allocated = local("allocated"), occupied = local("occupied");
+  const grant = local("checkgrant"), spent = local("checkspent");
+  state.layout.verify.push(
+    declare(allocated),
+    ...indexed(state.counts.text, entries.length).total(allocated, entry => state.codec.decode(entry)),
+    stopIf(gt(allocated, plan.n)),
+    ...(slots ? [declare(grant), declare(spent)] : []),
+    ...entries.filter(p => p.consumable).flatMap(p => [
+      set(grant, state.counts.at(p.index)), set(spent, state.spent.at(p.slot)), stopIf(gt(spent, grant)),
+    ]),
+    ...(policy.exclusive && slots ? [
+      declare(occupied), set(occupied, 0),
+      ...indexed(state.status.text, slots).each(status => [when(ne(compareText(status, "R"), 0), [increase(occupied, 1)])]),
+      stopIf(gt(occupied, 1)),
+    ] : []),
+  );
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   return {
-    ...plan, policy,instructions,prefix, choices, state, size: slots, pools: entries,
+    ...plan, policy,instructions,prefix, choices, state: { ...state, allocated }, size: slots, pools: entries,
     consumables: entries.filter(p => p.consumable), ongoing: entries.filter(p => !p.consumable),
     entity: prefix + "Ent", abilityId: prefix + "Use",
   };
