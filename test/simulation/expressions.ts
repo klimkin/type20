@@ -37,6 +37,7 @@ export type Options = Menus & {
   carrier?: Fields;
   children?: Record<string, Fields>;
   tags?: string[];
+  tagGroups?: readonly string[];
   hero?: Hero;
   skills?: Record<string, Fields>;
   catalog?: PickState[];
@@ -87,6 +88,38 @@ function checkTarget(f: Frame, id: string, known = builtin) {
   return id;
 }
 
+// Only these native fields can start absent in a sparse fixture. Initialize
+// any additional field on its own pick, just as for an extra hero target.
+const implicitFields = new Set([
+  "Bonus", "Penalty", "DescAppend", "CustDesc", "Notes", "livename", "shortname",
+  "abDuration", "abImprove", "abSumm", "abText", "abText2", "abUserVal", "abValue", "abValue2", "abValue5",
+  "abilActive", "abilAct2", "actName", "actUser", "trkMax", "trkUsed",
+  "pAdjust", "pCandExpr", "pCandExpr2", "pDuration", "pIsOn", "pMode", "pModeTable", "pSource", "pUsePicks", "pUsePicks2",
+  "gCost", "gIsEquip", "gSizeMod", "gWeight", "iCL", "skItem", "wFixRanDam", "wSizeMod",
+  "usrCandid1", "usrCandid2", "usrCandid3", "usrCandid4", "usrIndex",
+]);
+
+function recordField(owner: Slot, id: string, index?: string): [Slot, string] {
+  const key = index === undefined ? id : id + "[" + index + "]";
+  if (implicitFields.has(id)) return [owner, key];
+  return [f => {
+    const fields = owner(f);
+    if (!Object.hasOwn(fields, key)) throw Error("Unknown simulation field[" + key + "]");
+    return fields;
+  }, key];
+}
+
+const groups = new Set([
+  "Ability", "Alignment", "ArmorCateg", "AttribCat", "CalcAttr", "ClSpecWhen", "Custom", "DescInfo",
+  "EquipType", "HasFeat", "HasType", "Helper", "Hero", "Hide", "IsAttr", "Maneuver", "RaceGroup", "Save",
+  "SpecialTab", "User", "Value", "WepProf", "component", "gType", "thingid", "wCategory", "wFtrGroup", "wType",
+]);
+export function checkedTag(f: Frame, tag: string) {
+  const group = tag.slice(0, tag.indexOf("."));
+  if (!groups.has(group) && !f.tagGroups?.includes(group)) throw Error("Unknown simulation tag group: " + group);
+  return tag;
+}
+
 // A fixed pick, a menu and a loop can all refer to the same modifier field.
 export function modifierTarget(owner: string): (f: Frame) => string {
   const child = /^hero\.child\[(\w+)\]$/.exec(owner);
@@ -105,17 +138,16 @@ export function location(token: string): [Slot, string] {
   }
   if (/^hero\.child(?:found)?\[ArmorClass\]\.field\[tACDodge\]\.value$/.test(token)) return [f => f.hero.sheet, "tACDodge"];
   const skill = /^field\[(gInnaSkl\d)\]\.chosen\.field\[(\w+)\]\.(?:text|value)$/.exec(token);
-  if (skill) return [f => required(f.skills?.[skill[1]!],token),skill[2]!];
+  if (skill) return recordField(f => required(f.skills?.[skill[1]!],token), skill[2]!);
   let match = /^(?:(root|parent|eachpick|eachthing|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.)?field\[(\w+)\]\.(?:text|value|array(?:text|value)\[(\d+)\])$/.exec(token);
   if (match) {
     const [,owner,menu,id,index] = match;
-    const key = index === undefined ? id! : id + "[" + index + "]";
-    if (menu) return [f => required(selected(f, token, menu), token).fields, key];
+    if (menu) return recordField(f => required(selected(f, token, menu), token).fields, id!, index);
     switch (owner) {
-      case "root": return [f => required(f.parent, token), key];
-      case "parent": return [f => required(f.carrier, token), key];
-      case "eachpick": case "eachthing": return [f => required(f.item, token).fields, key];
-      default: return [f => f.self, key];
+      case "root": return recordField(f => required(f.parent, token), id!, index);
+      case "parent": return recordField(f => required(f.carrier, token), id!, index);
+      case "eachpick": case "eachthing": return recordField(f => required(f.item, token).fields, id!, index);
+      default: return recordField(f => f.self, id!, index);
     }
   }
   if (token === "@text") return [f => f.self, "output"];
@@ -128,7 +160,7 @@ export function location(token: string): [Slot, string] {
     return [f => required(f.ui, token), match[1] + "_" + match[2]];
   if ((match = /^(?:root\.)?gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(?:value|text)$/.exec(token))) {
     const [,child,key] = match;
-    return [f => required(f.children?.[child!], token), key!];
+    return recordField(f => required(f.children?.[child!], token), key!);
   }
   if ((match = /^hero\.child\[(\w+)\]\.field\[(abValue2|abilActive|abilAct2)\]\.value$/.exec(token))
     || (match = /^hero\.child\[(\w+)\]\.field\[(DescAppend|livename)\]\.text$/.exec(token))) {
@@ -187,13 +219,14 @@ function reference(token: string): Expression {
   if (token === "eachthing.idstring") return f => required(f.item?.fields.id, token);
   const chosenTag = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen\.tagis\[(\w+\.\w+)\]$/.exec(token);
   if (chosenTag) return f => {
+    const tag = checkedTag(f, chosenTag[2]!);
     const tags = selected(f, token, chosenTag[1]!)?.tags;
-    return Number(!!tags?.includes(chosenTag[2]!));
+    return Number(!!tags?.includes(tag));
   };
   const chosenName = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen\.livename$/.exec(token);
   if (chosenName) return f => required(selected(f, token, chosenName[1]!)?.fields.livename, token);
   const focused = /^focus\.tagis\[(\w+\.\w+)\]$/.exec(token);
-  if (focused) return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(focused[1]!));
+  if (focused) return f => Number(required(f.menuTags?.[required(f.focus, token)], token).includes(checkedTag(f, focused[1]!)));
   const skill = /^field\[(gInnaSkl\d)\]\.ischosen$/.exec(token);
   if (skill) return f => Number(!!f.skills?.[skill[1]!]);
   const selection = /^(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.(ischosen|chosen.idstring)$/.exec(token);
@@ -214,7 +247,8 @@ function reference(token: string): Expression {
   const tag = /^(?:(hero|eachpick|eachthing)\.)?(tagis|tagcount)\[(\w+\.\w+)\]$/.exec(token);
   if (tag) return f => {
     const tags = tag[1] === "hero" ? f.hero.tags : tag[1] ? required(f.item,token).tags : f.tags;
-    return tag[2] === "tagis" ? Number(tags.includes(tag[3]!)) : tags.filter(t => t === tag[3]).length;
+    const id = checkedTag(f, tag[3]!);
+    return tag[2] === "tagis" ? Number(tags.includes(id)) : tags.filter(t => t === id).length;
   };
   const [owner,key] = location(token);
   return f => required(owner(f)[key],token);

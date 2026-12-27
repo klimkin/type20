@@ -6,6 +6,7 @@ import { hero } from "./simulation/expressions";
 import { adjustments, granted } from "./simulation/adjustments";
 import { schedule } from "./simulation/schedule";
 import { compile } from "type20/herolab";
+import { program as p } from "type20/core";
 import { pathfinder } from "./simulation/pathfinder";
 import { catalog, feat, hasFeat, hasRecord, feats, when, abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
 
@@ -63,7 +64,7 @@ test("the simulator rejects unknown instructions even in unreachable branches", 
   expect(() => script("field[x].value = mystery(42)")).toThrow("Unsupported function");
   expect(() => script("if (1 = 1) then\ndone")).toThrow("Missing endif");
   expect(() => script("for i = 1 to 3\nloop")).toThrow("Expected next");
-  expect(() => script("field[x].value = field[y].value")({})).toThrow("field[y]");
+  expect(() => script("field[x].value = field[y].value")({ x: 0 })).toThrow("field[y]");
 });
 
 test("the simulator rejects nested macro arguments even in inactive branches", () => {
@@ -87,7 +88,7 @@ test("one script can run repeatedly with independent locals and a nested early e
     'field[result].text = "finished"',
   ].join("\n"));
   for (const [stop,expected] of [[2,"count & total = 8"],[1,"count & total = 3"],[6,"finished"]] as const) {
-    const fields: Fields = {stop};
+    const fields: Fields = {stop, result: ""};
     evaluate(fields);
     expect(fields.result).toBe(expected);
   }
@@ -125,6 +126,48 @@ test("the simulator rejects unknown destinations and nonstacking circumstance ma
   const h = hero();
   script("var points as number\npoints = 3\nhero.child[svWill].field[Bonus].value += points")({}, { hero: h });
   expect(h.sheet.svWill).toBe(3);
+});
+
+test("simulated writes cannot create a misspelled field on any record", () => {
+  const fields = { abValue: 4 }, pick = { fields, tags: [] }, h = hero();
+  h.weapons.push(pick);
+  const options = { hero: h, parent: fields, carrier: fields, chosen: pick, menus: { usrChosen2: fields },
+    skills: { gInnaSkl1: fields }, children: { child: fields } };
+  for (const path of ["", "root.", "parent.", "field[pChosen].chosen.", "field[usrChosen2].chosen.",
+    "field[gInnaSkl1].chosen.", "gizmo.child[child].", "root.gizmo.child[child]."]) {
+    expect(() => script(path + "field[abVaule].value += 2")(fields, options)).toThrow(/abVaule/);
+  }
+  expect(() => script("foreach pick in hero from BaseWep\neachpick.field[livname].text &= \"!\"\nnexteach")
+    (fields, options)).toThrow(/livname/);
+  expect(() => script('field[pModeTabel].arraytext[1] = "Mode"')(fields)).toThrow(/pModeTabel/);
+  expect(fields).toEqual({ abValue: 4 });
+});
+
+test("tag group typos cannot create tags, hide choices or silently fail a condition", () => {
+  const h = hero(), chosen = { fields: {}, tags: ["Helper.Keen"] };
+  h.weapons.push(chosen);
+  for (const line of [
+    "perform hero.assign[Helpr.Keen]", "perform field[pChosen].chosen.delete[Helpr.?]",
+    "foreach pick in hero from BaseWep\nperform eachpick.assign[Helpr.Keen]\nnexteach",
+    'foreach pick in hero from BaseWep where "Helpr.Keen"\ndone\nnexteach',
+    "doneif (tagis[Helpr.ShowSpec] = 0)", "doneif (hero.tagcount[Helpr.Keen] = 0)",
+    "doneif (field[pChosen].chosen.tagis[Helpr.Keen] = 0)",
+  ]) expect(() => script(line)({}, { hero: h, chosen })).toThrow(/Helpr/);
+  expect(h.tags).toEqual([]);
+  expect(chosen.tags).toEqual(["Helper.Keen"]);
+});
+
+test("a fixture can supply an extra field and a tag group to a compiled rule", () => {
+  const rule = adjustment({ id: "pTrial", name: "Trial", programs: [p.on("checks", [
+    p.increase(p.numberField("usrCount"), 2), p.assignTag(p.hero, "Campaign", "Trained"),
+  ])] });
+  const apply = adjustments(compile(rule));
+  expect(() => apply(rule.id, { pIsOn: 1 })).toThrow("usrCount");
+  expect(() => apply(rule.id, { pIsOn: 1, usrCount: 3 })).toThrow("Campaign");
+  const h = hero(), fields = { pIsOn: 1, usrCount: 3 };
+  apply(rule.id, fields, { hero: h, tagGroups: ["Campaign"] });
+  expect(fields.usrCount).toBe(5);
+  expect(h.tags).toEqual(["Campaign.Trained"]);
 });
 
 test("a creature can have four distinct movement speeds", () => {

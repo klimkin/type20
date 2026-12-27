@@ -49,6 +49,10 @@ regression test at the lowest tier that can reproduce it.
   adjustments and feats, for example `menus: ["wRapier", "skStealth"]`.
   Supply tags and switches explicitly. See the
   [character scenarios](../verify/sheet.test.ts) for examples.
+- A sparse fixture can omit modeled native fields. Initialize any additional
+  field on the pick that owns it. For custom tag groups, supply `tagGroups`
+  in the script options. The simulator checks group names on reads, writes
+  and filters. It has no catalog of individual tags within those groups.
 - Scores default to 10. Save bases exclude the ability modifier. Skill
   bases exclude ranks and any linked ability modifier. Supply the skill's
   ability and Knowledge membership when applicable.

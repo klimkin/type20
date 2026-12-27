@@ -1,4 +1,4 @@
-import { expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
+import { checkedTag, expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
 type Statement = (frame: Frame) => void | "done" | "break";
 
@@ -18,9 +18,12 @@ function collection(line: string): (f: Frame) => Iterable<PickState> {
     return () => ["aSTR","aDEX","aCON","aINT","aWIS","aCHA"].map(id => ({ fields: { id }, tags: [] }));
   const gear = /^foreach pick in hero from (BaseArmor|BaseWep|Ability) where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
   if (gear) {
-    const terms = gear[2]!.split(" & ");
-    return f => (gear[1] === "Ability" ? f.hero.classAbilities : gear[1] === "BaseArmor" ? f.hero.armor : f.hero.weapons).filter(item => terms.every(term =>
-      item.tags.includes(term.replace(/^!/,"")) !== term.startsWith("!")));
+    const terms = gear[2]!.split(" & ").map(term => ({ id: term.replace(/^!/, ""), exclude: term.startsWith("!") }));
+    return f => {
+      for (const term of terms) checkedTag(f, term.id);
+      const items = gear[1] === "Ability" ? f.hero.classAbilities : gear[1] === "BaseArmor" ? f.hero.armor : f.hero.weapons;
+      return items.filter(item => terms.every(({ id, exclude }) => item.tags.includes(id) !== exclude));
+    };
   }
   // The harness supplies the matching installed definitions.
   if (line === 'foreach thing in BaseSpell where "sLevel.3 & sSchool.Divination"' ||
@@ -72,14 +75,15 @@ function statement(line: string): Statement {
   if (description) return f => { f.tags = f.tags.filter(tag => tag !== description[1]); };
   const tag = /^perform (hero|eachpick|(?:root\.)?field\[(pChosen2?|usrChosen[123])\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
   if (tag) {
-    const [,target,slot,op,id] = tag;
+    const [,target,slot,op] = tag;
     return f => {
+      const id = checkedTag(f, tag[4]!);
       const tags = target === "hero" ? f.hero.tags : required(target === "eachpick" ? f.item : selected(f, target!, slot!),line).tags;
       if (op === "assign") {
-        if (id!.startsWith("Custom.") || !tags.includes(id!)) tags.push(id!);
+        if (id.startsWith("Custom.") || !tags.includes(id)) tags.push(id);
       } else {
         for (let i = tags.length - 1; i >= 0; i--)
-          if (id!.endsWith("?") ? tags[i]!.startsWith(id!.slice(0,-1)) : tags[i] === id) tags.splice(i,1);
+          if (id.endsWith("?") ? tags[i]!.startsWith(id.slice(0,-1)) : tags[i] === id) tags.splice(i,1);
       }
     };
   }
