@@ -74,7 +74,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
   const period = uses && lookup(periods, uses.per, "usage period");
   const constant = typeof uses?.count === "number" ? uses.count : undefined;
   if (constant !== undefined && !integerInRange(constant, 1))
-    throw Error("Expected a positive use count: " + spec.name);
+    throw Error("Expected a positive use count: " + spec.name + ", received " + constant);
   const own: Host = { kind: "host", type: "ability" };
   const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field,
     displayName: field === "trkMax" ? "daily uses" : "ability value", step: "abilityValue" }, amount);
@@ -162,3 +162,4 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
     programs: Array.from(scripts, ([step, blocks]) => analysis.batches.emit(...step, blocks, checks(step[0]))).flat(),
   };
 }
+

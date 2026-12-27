@@ -32,17 +32,24 @@ export function ruleLabel(id: string, name?: string) {
   return name?.trim() && name !== id ? `${name} (${id})` : id;
 }
 
+export function describeInput(value: unknown): string {
+  if (typeof value === "string") return JSON.stringify(value.length > 80 ? value.slice(0, 77) + "..." : value);
+  if (value === null || typeof value !== "object") return String(value);
+  if (Array.isArray(value)) return value.length ? "array with " + value.length + " entries" : "[]";
+  return "object";
+}
+
 export function checkDictionary(value: unknown, label: string) {
   if (typeof value !== "object" || !value ||
       (Object.getPrototypeOf(value) !== null && Object.getPrototypeOf(value) !== Object.prototype))
-    throw Error(label + " — Expected a dictionary");
+    throw Error(label + " — Expected a dictionary, received " + describeInput(value));
 }
 
 // Also check variables and spreads, which bypass excess-property checks.
 function checkOptions(value: object, allowed: readonly string[], context: string) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw Error(context + " — Expected an options object");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw Error(context + " — Expected an options object, received " + describeInput(value));
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw Error(context + " — Unknown option: " + key);
+    if (!allowed.includes(key)) throw Error(context + " — Unknown option: " + key + ", received " + describeInput((value as Record<string, unknown>)[key]));
   }
 }
 
@@ -64,12 +71,12 @@ export function checkShape<T extends object>(value: T, shape: OptionShape<NoInfe
   for (const key of keys) {
     const rule = shape[key], input = value[key];
     if (input === undefined && rule.endsWith("?")) continue;
-    if (input == null) throw Error(context + " — Missing " + key);
+    if (input == null) throw Error(context + " — Missing " + key + ", received " + describeInput(input));
     if (rule.startsWith("dictionary")) checkDictionary(input, context + " " + key);
-    if (rule.startsWith("boolean") && typeof input !== "boolean") throw Error(context + " — Expected a boolean for " + key);
-    if (rule.startsWith("string") && typeof input !== "string") throw Error(context + " — Expected text for " + key);
-    if (rule.startsWith("function") && typeof input !== "function") throw Error(context + " — Expected a function for " + key);
-    if (rule.startsWith("array") && !Array.isArray(input)) throw Error(context + " — Expected an array for " + key);
+    if (rule.startsWith("boolean") && typeof input !== "boolean") throw Error(context + " — Expected a boolean for " + key + ", received " + describeInput(input));
+    if (rule.startsWith("string") && typeof input !== "string") throw Error(context + " — Expected text for " + key + ", received " + describeInput(input));
+    if (rule.startsWith("function") && typeof input !== "function") throw Error(context + " — Expected a function for " + key + ", received " + describeInput(input));
+    if (rule.startsWith("array") && !Array.isArray(input)) throw Error(context + " — Expected an array for " + key + ", received " + describeInput(input));
   }
 }
 

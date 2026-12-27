@@ -592,3 +592,27 @@ test("race menus and monster builders share creature type and size names", () =>
   // @ts-expect-error A bare name cannot be mistaken for a typed reference.
   expect(() => pf.chooseRace({ types: ["animal"] })).toThrow("race type");
 });
+
+test("numeric expression constructors reject nonnumeric nested values in direct builds (docs/commands.md)", () => {
+  const expressions: [string, (value: pf.Amount) => pf.Amount][] = [
+    ["plus", value => pf.plus(2, value)], ["minus", value => pf.minus(2, value)],
+    ["times", value => pf.times(2, value)], ["minimum", value => pf.minimum(2, value)],
+    ["maximum", value => pf.maximum(2, value)], ["quotient", value => pf.floorDivide(value, 2)],
+  ];
+  for (const [, expression] of expressions) {
+    expect(() => compile(pf.adjustment({ ...base, effects: [pf.add(pf.checks.will, expression(2))] }))).not.toThrow();
+    for (const invalid of [undefined, null, "unknown", [], false])
+      expect(() => compile(pf.adjustment({ ...base, effects: [pf.add(pf.checks.will, expression(invalid as never))] })))
+        .toThrow(/Trial.*Expected a number or numeric expression, received/);
+  }
+});
+
+test("shared option diagnostics include the rule, option and rejected value (docs/commands.md)", () => {
+  const build = (toggle: unknown) => pf.feat({ ...base, effects, toggle: toggle as never });
+  expect(() => build(true)).not.toThrow();
+  for (const invalid of [false, 5, [], null])
+    expect(() => build(invalid)).toThrow(/Trial/);
+  expect(() => pf.gear({ ...base, effects, cost: -1, weight: 0 })).toThrow(/Trial.*cost.*-1/);
+  expect(() => pf.feat({ ...base, effects, uses: { count: -1, per: "day" } })).toThrow(/Trial.*use count.*-1/);
+  expect(() => pf.monster({ ...monster, pickName: false as never })).toThrow(/Trial.*pickName.*false/);
+});

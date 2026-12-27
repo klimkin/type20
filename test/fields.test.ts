@@ -40,3 +40,18 @@ test("field types apply to nested reads, writes, filters and indexed fields", ()
   expect(run(p.append(custom,custom))).toContain("field[usrData].text &= field[usrData].text");
   expect(() => run(p.set(p.state.name,p.textField("usrData")))).toThrow("Declare");
 });
+
+test("registered numeric expression fields reject text reads on direct builds (docs/property-testing.md Compiler checks)", () => {
+  const fields = [
+    "abDuration", "abilActive", "abilAct2", "abDC", "abImprove", "abUserVal", "abValue", "abValue2", "abValue5", "actUser",
+    "Bonus", "Penalty", "ModCirc", "CompLevBas", "cOverSplRs", "cTotalLev", "gCost", "gIsEquip", "gWeight", "iCL",
+    "pAdjust", "pIsOn", "pMode", "pUsePicks", "pUsePicks2", "rAC", "rHitDice", "rSpCastLev", "sCL",
+    "skItem", "tACDodge", "tAtkBase", "tManSize", "trkUsed", "usrIndex", "wRanAtk", "wSizeMod",
+    "xEffectLev", "xExtraLev", "xTotalLev",
+  ];
+  for (const id of fields) {
+    expect(() => build(p.on("checkModifiers", [p.set(p.state.value(), p.numberField(id))]))).not.toThrow();
+    expect(() => build(p.on("checkModifiers", [p.set(p.state.name, p.textField(id))])))
+      .toThrow(new RegExp(id + "\\.text.*value"));
+  }
+});

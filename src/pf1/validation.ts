@@ -1,4 +1,4 @@
-import { integerInRange, checkShape, type OptionShape, ruleLabel } from "../compiler/identity";
+import { integerInRange, checkShape, describeInput, type OptionShape, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
 import { checkIdentity, identityShape, isRecordRef, recordId, type CatalogRecord, type Link, type NamedRef, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
@@ -145,7 +145,7 @@ export function quantity(value: unknown, name: string, rule?: Rule, minimum = 0,
   if (!integerInRange(value, minimum, maximum)) {
     const prefix = rule ? ruleLabel(rule.id, rule.name) + " — " : "";
     const range = maximum === Number.MAX_SAFE_INTEGER ? "at least " + minimum : "from " + minimum + " to " + maximum;
-    throw Error(prefix + "Expected " + name + " to be an integer " + range);
+    throw Error(prefix + "Expected " + name + " to be an integer " + range + ", received " + describeInput(value));
   }
   return value;
 }
@@ -153,13 +153,13 @@ export function quantity(value: unknown, name: string, rule?: Rule, minimum = 0,
 // Prices and weights can be fractional.
 export function nonnegative(value: number, name: string, rule: Rule) {
   if (!Number.isFinite(value) || value < 0)
-    throw Error(ruleLabel(rule.id, rule.name) + " — Expected a nonnegative " + name);
+    throw Error(ruleLabel(rule.id, rule.name) + " — Expected a nonnegative " + name + ", received " + describeInput(value));
 }
 
 export function signedInteger(value: number, name = "", rule?: Rule) {
   if (!Number.isSafeInteger(value)) {
     const prefix = rule ? ruleLabel(rule.id, rule.name) + " — " : "";
-    throw Error(prefix + "Expected integer" + (name ? " for " + name : ""));
+    throw Error(prefix + "Expected integer" + (name ? " for " + name : "") + ", received " + describeInput(value));
   }
   return value;
 }
