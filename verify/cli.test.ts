@@ -292,7 +292,7 @@ test("direct builds reject a skill used as a poison and preserve the last good f
   const source = file("sting.ts"), out = file("Type20-sting.user");
   const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
   const sting = async (target: string) => {
-    await Bun.write(source, `import { abilities, catalog, creatureSubtype, creatureTypes, grant, innate, skills } from ${JSON.stringify(pf1)};
+    await Bun.write(source, `import { abilities, catalog, creatureSubtype, creatureTypes, innate, skills } from ${JSON.stringify(pf1)};
       export default catalog({ name: "Sting", records: [creatureSubtype({
         id: "stTrial", name: "Trial", requiresType: creatureTypes.animal, classSkills: [],
         grants: [innate.poison(${target}, "sting", 2, 4)],
@@ -302,7 +302,7 @@ test("direct builds reject a skill used as a poison and preserve the last good f
   expect((await sting("abilities.strengthPoison")).exitCode).toBe(0);
   const good = await Bun.file(out).text();
   expect(good).toContain('thing="raPoiSTR"');
-  for (const target of ["skills.fly", "grant(skills.fly)"]) {
+  for (const target of ["skills.fly"]) {
     const result = await sting(target);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr.toString()).toContain("Expected ability reference, received skill");
@@ -314,21 +314,21 @@ test("direct builds refuse skill grants in adjustments and forms without replaci
   const source = file("shape.ts"), out = file("Type20-shape.user");
   const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
   const build = async (body: string) => {
-    await Bun.write(source, `import { adjustment, abilities, creatureForm, grant, skills } from ${JSON.stringify(pf1)};
+    await Bun.write(source, `import { adjustment, abilities, creatureForm, skills } from ${JSON.stringify(pf1)};
       export default adjustment({ id: "pShape", name: "Shape", ${body} });`);
     return $`bun ${resolve("src/cli.ts")} ${source} ${out}`.quiet().nothrow();
   };
-  expect((await build("grants: [grant(abilities.scent)]")).exitCode).toBe(0);
+  expect((await build("grants: [abilities.scent]")).exitCode).toBe(0);
   const good = await Bun.file(out).text();
   expect(good).toContain('thing="xScent"');
   for (const body of [
-    "grants: [grant(skills.fly)]",
+    "grants: [skills.fly]",
     'profiles: [{ id: "tWing", name: "Wing", grants: [skills.fly] }]',
-    'profiles: [creatureForm({ id: "tBat", name: "Bat", size: "small", speed: 20, grants: [grant(skills.fly)] })]',
+    'profiles: [creatureForm({ id: "tBat", name: "Bat", size: "small", speed: 20, grants: [skills.fly] })]',
   ]) {
     const result = await build(body);
     expect(result.exitCode).not.toBe(0);
-    expect(result.stderr.toString()).toMatch(/Shape \(pShape\).*?(received skill|Expected grant\()/);
+    expect(result.stderr.toString()).toMatch(/Shape \(pShape\).*?received skill/);
     expect(await Bun.file(out).text()).toBe(good);
   }
 });

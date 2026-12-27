@@ -1,3 +1,4 @@
+import { asFeature } from "../src/compiler/records";
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import * as pf from "type20/pf1";
@@ -68,7 +69,7 @@ const allowed = {
   gear: worn, wondrousItem: worn, customMagicItem: worn, weaponProperty: worn, armorProperty: worn,
 } as const satisfies { [H in Helper]: readonly Accepts<H>[] };
 
-type Wrapped<R extends Reference> = ReturnType<typeof pf.grant<(typeof references)[R]>>;
+type Wrapped<R extends Reference> = ReturnType<typeof asFeature<(typeof references)[R]>>;
 type Unexpected = { [H in Helper]: Exclude<Accepts<H>, (typeof allowed)[H][number]> }[Helper];
 type WrongWrapper = { [H in Helper]: {
   [R in Reference]: Wrapped<R> extends First<(typeof helpers)[H]>
@@ -78,21 +79,23 @@ type AssertNever<T extends never> = T;
 export type ExactSignatures = [AssertNever<Unexpected>, AssertNever<WrongWrapper>];
 
 for (const name of Object.keys(helpers) as Helper[]) {
-  test(name + " checks every grant kind with and without grant()", () => {
+  test(name + " checks every grant kind including features with properties", () => {
     const valid = new Set<Reference>(allowed[name]);
     // Direct builds execute JavaScript even for invalid TypeScript inputs.
     const create = helpers[name] as (ref: unknown) => pf.CatalogRecord;
     for (const key of Object.keys(references) as Reference[]) {
       const ref = references[key];
       const id = typeof ref === "string" ? ref : ref.id;
-      for (const target of [ref, pf.grant(ref)]) {
+      for (const target of [ref, asFeature(ref)]) {
         const compileTarget = () => build(create(target));
         if (!valid.has(key)) {
           expect(compileTarget, key).toThrow(/reference|weapons initialize before|fixed class ability/);
           continue;
         }
         const grants = compileTarget().all("thing").flatMap(thing => thing.all("bootstrap"));
-        expect(grants.filter(b => b.attr("thing") === id), key).toHaveLength(1);
+        const gifts = grants.filter(b => b.attr("thing") === id);
+        expect(gifts, key).toHaveLength(1);
+        if (key === "feats") expect(gifts[0]!.one("autotag", { group: "thing" }).attr("tag")).toBe("skipprereq");
       }
     }
     for (const ref of [undefined, null, "", pf.special("xOther", "Other", "Text"), pf.procedure("Call")])
@@ -109,43 +112,42 @@ const adjustments = {
     pf.adjustment({ ...base, profiles: [pf.creatureForm({ ...profile, size: "small", speed: 20, grants: [ref] })] }),
 };
 
-// These three lists require grant(), even for an external ID. Check both
-// directions so a widened type cannot silently admit another kind.
+// Check both directions so a widened signature cannot admit another kind.
 type AdjustmentPath = keyof typeof adjustments;
 type Valid = (typeof withWeapons)[number];
 export type AdjustmentSignatures = AssertNever<{
   [H in AdjustmentPath]: {
-    [R in Reference]: (typeof references)[R] extends First<(typeof adjustments)[H]> ? R :
-      Wrapped<R> extends First<(typeof adjustments)[H]> ? Exclude<R, Valid> : Extract<R, Valid>
+    [R in Reference]: (typeof references)[R] extends First<(typeof adjustments)[H]> ? Exclude<R, Valid> : Extract<R, Valid>
   }[Reference]
 }[AdjustmentPath]>;
 
 for (const name of Object.keys(adjustments) as AdjustmentPath[]) {
-  test(name + " grants only compatible wrapped records while active", () => {
+  test(name + " grants only compatible records while active", () => {
     const create = adjustments[name] as (ref: unknown) => pf.Adjustment;
     const valid = new Set<Reference>(withWeapons);
     for (const key of Object.keys(references) as Reference[]) {
       const ref = references[key];
-      expect(() => compile(create(ref)), key).toThrow(/grant\(\.\.\.\)/);
-      const build = () => compile(create(pf.grant(ref)));
+      const build = () => compile(create(ref));
       if (!valid.has(key)) {
         expect(build, key).toThrow(/Trial .*reference, received/);
         continue;
       }
       const owner = parseXml(build()).one("thing", { id: base.id });
       const target = typeof ref === "string" ? ref : ref.id;
-      const guard = owner.one("bootstrap", { thing: target }).one("containerreq");
+      const grant = owner.one("bootstrap", { thing: target });
+      if (key === "feats") expect(grant.one("autotag", { group: "thing" }).attr("tag")).toBe("skipprereq");
+      const guard = grant.one("containerreq");
       expect(guard.text).toContain(name === "adjustment" ? "pIsOn" : profile.id);
     }
     for (const bad of [null, undefined, "", pf.procedure("Trial")])
-      expect(() => compile(create(bad))).toThrow(/grant/);
+      expect(() => compile(create(bad))).toThrow(/grant|reference/);
   });
 }
 
 test("form weapons initialize after selection and before Hero Lab evaluates weapons", () => {
   const rule = pf.adjustment({ ...base, profiles: [
     pf.creatureForm({ ...profile, size: "medium", speed: 30, attacks: [{ kind: "bite", damage: "1d6" }] }),
-    { id: "tBlade", name: "Blade", grants: [pf.grant(pf.weapons.dagger)] },
+    { id: "tBlade", name: "Blade", grants: [pf.weapons.dagger] },
   ] });
   const owner = parseXml(compile(rule)).one("thing", { id: base.id });
   const selection = owner.all("eval").find(e => e.text.includes("pulltags"))!;
@@ -162,7 +164,7 @@ test("direct grants attach to the correct owner and keep ordinary spells distinc
   const rules = [
     pf.feat({ id: "fLamp", name: "Lamplighter", grants: [pf.equipment.furs, pf.spells.light] }),
     pf.racialAbility({ id: "raWinter", name: "Winter", grants: [
-      pf.grant(pf.equipment.coldWeatherOutfit), pf.grant(pf.spells.charmPerson),
+      pf.equipment.coldWeatherOutfit, pf.spells.charmPerson,
     ] }),
     pf.classAbility({ id: "cFright", name: "Fright", optionFor: [pf.classes.rogue],
       grants: [pf.equipment.furs, pf.spells.scare] }),
@@ -170,7 +172,7 @@ test("direct grants attach to the correct owner and keep ordinary spells distinc
       grants: [innate.ability(pf.weapons.longspear), innate.atWill(pf.spells.seeInvisibility, "stGuard")] }),
     pf.monster({ id: "rGuard", name: "Guardian", pickName: "Guardian", role: "combat", alignment: "N",
       size: "medium", type: pf.creatureTypes.outsider, organization: "Solo", environment: "Any", treasure: "None",
-      hitDice: 2, hp: 11, challenge: 1, modifiers: {}, grants: [innate.ability(pf.grant(pf.weapons.dagger))] }),
+      hitDice: 2, hp: 11, challenge: 1, modifiers: {}, grants: [innate.ability(pf.weapons.dagger)] }),
   ];
   const xml = parseXml(compile(pf.catalog({ name: "Guards", records: rules })));
   const expected = {
@@ -189,7 +191,7 @@ test("direct grants attach to the correct owner and keep ordinary spells distinc
 });
 
 test("a fixed ability refuses early grants and untyped IDs even alongside a valid language", () => {
-  for (const target of [pf.equipment.furs, pf.grant(pf.spells.command), "lAuran", pf.grant("fDodge")]) {
+  for (const target of [pf.equipment.furs, pf.spells.command, "lAuran", "fDodge"]) {
     // @ts-expect-error An untyped or early grant cannot be scheduled safely.
     expect(() => pf.classAbility({ ...base, grants: [pf.languages.auran, target] }))
       .toThrow(/Trial .*fixed class ability.*language reference.*archetype/);
@@ -197,7 +199,7 @@ test("a fixed ability refuses early grants and untyped IDs even alongside a vali
 });
 
 test("a language is granted by each earned, enabled entry of the granting class", () => {
-  const thing = build(pf.classAbility({ ...base, grants: [pf.grant(pf.languages.auran)] })).one("thing");
+  const thing = build(pf.classAbility({ ...base, grants: [pf.languages.auran] })).one("thing");
   const condition = thing.one("bootstrap", { thing: "lAuran" }).one("containerreq");
   const check = timing(condition);
   const flag = required(/^fieldval:(\w+) <> 0$/.exec(condition.text)?.[1], "conditional field check");
@@ -232,13 +234,13 @@ test("a language is granted by each earned, enabled entry of the granting class"
 });
 
 test("a poison keeps its attack, amount and duration when wrapped", () => {
-  const xml = build(helpers.poison(pf.grant(pf.abilities.strengthPoison)));
+  const xml = build(helpers.poison(pf.abilities.strengthPoison));
   const effect = xml.one("thing").one("bootstrap", { thing: "raPoiSTR" });
   expect(effect.one("autotag", { group: "Target" }).attr("tag")).toBe("wSting");
   expect(effect.one("assignval", { field: "abValue" }).attr("value")).toBe("2");
   expect(effect.one("assignval", { field: "abDuration" }).attr("value")).toBe("4");
   // @ts-expect-error A wrapped skill still identifies a skill.
-  expect(() => innate.poison(pf.grant(pf.skills.fly), "bite", 1, 2)).toThrow(/ability reference.*skill/);
+  expect(() => innate.poison(pf.skills.fly, "bite", 1, 2)).toThrow(/ability reference.*skill/);
 });
 
 test("a raw record cannot masquerade as an already compiled creature grant", () => {

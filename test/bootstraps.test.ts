@@ -1,3 +1,4 @@
+import { asFeature } from "../src/compiler/records";
 import { expect, test } from "bun:test";
 import { compile, dataFile, structureFile } from "type20/herolab";
 import * as pf from "type20/pf1";
@@ -43,7 +44,7 @@ for (const [name, builder] of Object.entries(creatures)) {
     const xml = parseXml(catalog(create(pf.innate.ability(pf.abilities.scent))));
     expect(xml.one("thing").one("bootstrap").attr("thing")).toBe("xScent");
     for (const [key, ref] of Object.entries(references)) {
-      for (const target of [ref, pf.grant(ref)])
+      for (const target of [ref, asFeature(ref)])
         expect(() => catalog(create(target)), key).toThrow(/innate helper/);
     }
   });
@@ -61,7 +62,7 @@ test("caster-level maneuvers need a defined attack, even when the reference is a
   // @ts-expect-error Another catalog entry also has an identity, but cannot supply this attack.
   expect(() => build(pf.feat({ ...base, effects: [pf.add(pf.checks.will, 1)] }))).toThrow(/thrown attack/);
   for (const [key, ref] of Object.entries(references)) {
-    for (const target of [ref, pf.grant(ref)]) {
+    for (const target of [ref, asFeature(ref)]) {
       // @ts-expect-error Direct compilation bypasses the attack type.
       expect(() => build(target), key).toThrow(/thrown attack/);
     }
@@ -79,7 +80,7 @@ test("custom gizmos take native definitions, including custom components, never 
       expect(() => build(ref), key).toThrow(/native record/);
     }
     // @ts-expect-error A conditional grant cannot be a gizmo child.
-    expect(() => build(pf.grant(ref)), key).toThrow(/native record/);
+    expect(() => build(asFeature(ref)), key).toThrow(/native record/);
   }
 });
 
@@ -122,7 +123,7 @@ for (const [name, build] of Object.entries(idOnly)) {
     const links = [...parseXml(build(id)).walk()].filter(node => node.tag === "bootstrap");
     expect(links.map(link => link.attr("thing"))).toEqual([id]);
     for (const [key, ref] of Object.entries(references)) {
-      for (const target of [ref, pf.grant(ref)]) {
+      for (const target of [ref, asFeature(ref)]) {
         if (typeof target === "string") continue;
         // @ts-expect-error Direct builds can supply a reference in a string slot.
         expect(() => build(target), key).toThrow(/identifier|record ID|race choices/);
@@ -147,7 +148,7 @@ test("each generated row links to its own adjustment in the same file", () => {
   expect(links.length).toBeGreaterThan(1);
   expect(links.sort()).toEqual(children.map(node => node.attr("id")).sort());
   for (const [key, ref] of Object.entries(references)) {
-    for (const childPrefix of [ref, pf.grant(ref)]) {
+    for (const childPrefix of [ref, asFeature(ref)]) {
       if (typeof childPrefix === "string") continue;
       // @ts-expect-error Row IDs are generated from a prefix, never from a reference.
       expect(() => compile({ ...legacy, layout: { ...legacy.layout, childPrefix } }), key).toThrow(/Hero Lab ID/);

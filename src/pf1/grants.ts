@@ -25,7 +25,7 @@ export type GrantTarget<D extends Destination> = D extends "progression"
   ? Link<GrantKind<D>> & { readonly recordType: GrantKind<D> } : Link<GrantKind<D>>;
 
 function checkedGrant(destination: Destination, target: Link) {
-  // Raw IDs (including grant("id")) give us no initialization deadline.
+  // Raw IDs give us no initialization deadline.
   if (destination === "progression" && target &&
       (typeof target === "string" || !kinds.progression.some(kind => kind === target.recordType))) {
     throw Error("A fixed class ability can grant only a typed language reference. " +
@@ -36,7 +36,7 @@ function checkedGrant(destination: Destination, target: Link) {
     throw Error("Expected an existing record to grant");
   if (target.kind === "grant") {
     if (target.special) throw Error("Expected an existing ability");
-    // grant("id") carries the same information as a bare ID.
+    // An external ID may have no known kind.
     if (!("recordType" in target)) {
       requireKind(target.id, ...kinds[destination]);
       return target;
@@ -51,7 +51,7 @@ function checkedGrant(destination: Destination, target: Link) {
 }
 
 function checkFeature(feature: AdjustmentFeature) {
-  if (feature?.kind !== "grant") throw Error("Expected grant(...) for an existing record or special(...) for a new ability");
+  if (feature?.kind !== "grant") throw Error("Expected an existing record to grant or special(...) for a new ability");
   if (feature.special) {
     identifier(feature.id);
     if ("recordType" in feature || "properties" in feature) throw Error("A new special cannot also reference an existing record");
@@ -72,11 +72,18 @@ export function checkAdjustmentGrants(rule: Adjustment) {
   }
 }
 
+// A granted feat is a benefit, not a purchase. Keep this independent
+// of the parent or the condition that makes it available.
+export function benefitTags(kind?: string) {
+  return kind === "feat" ? [tag("thing", "skipprereq")] : [];
+}
+
 export function grantLink<D extends Destination>(
   destination: D, target: GrantTarget<NoInfer<D>>, tags: Parameters<typeof link>[1] = [], values?: Parameters<typeof link>[2],
 ) {
   const ref = checkedGrant(destination, target);
   const properties = typeof ref !== "string" && ref.kind === "grant" ? ref.properties : undefined;
   const inherited = Object.entries(properties ?? {}).map(([group, value]) => tag(group, value));
-  return link(recordId(ref), [...inherited, ...tags], values);
+  const kind = typeof ref === "string" ? undefined : ref.recordType;
+  return link(recordId(ref), [...inherited, ...benefitTags(kind), ...tags], values);
 }

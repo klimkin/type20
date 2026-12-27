@@ -2,7 +2,7 @@ import { checkFlags, checkOptions, ruleLabel } from "./compiler/identity";
 import { checkCollection, checkComponent, checkFilter } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
-import type { RecordRef } from "./compiler/records";
+import { asFeature, type RecordRef } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
 
 export function component<K extends string, C extends string = string>(type: K, id: C): Component<K, C> {
@@ -248,15 +248,6 @@ export type Grant =
   | (Ability & { readonly kind: "activation"; readonly amount?: Counter; readonly instances?: readonly Instance[] })
   | (Resource & { readonly kind: "resource" });
 
-// Keep a known kind required so an external ID cannot pass as a typed grant.
-type Granted<T> = T extends { recordType: infer K extends string }
-  ? Feature<K> & { readonly recordType: K } : Feature<never>;
-export function grant<T extends RecordRef>(target: T): Granted<T>;
-export function grant(target: RecordRef): Feature {
-  if (typeof target === "string") return { kind: "grant", id: target };
-  if (target?.kind !== "definition" && target?.kind !== "reference") throw Error("Expected a record to grant");
-  return { kind: "grant", id: target.id, recordType: target.recordType };
-}
 export function special(id: string, name: string, description: string, label?: Label): Special {
   return { kind: "grant", id, special: { name, description, ...(label !== undefined ? { label } : {}) } };
 }
@@ -281,10 +272,11 @@ export function resource(spec: Resource) {
   return { ...spec, kind: "resource" } as const;
 }
 
+type Existing = RecordRef<GrantKind<"adjustment">>;
 export type Profile = Readonly<{
   id: string; name: string; help?: string;
   effects?: readonly Action[];
-  grants?: readonly AdjustmentFeature[];
+  grants?: readonly (AdjustmentFeature | Existing)[];
 }>;
 
 // A native polymorph delegates eligibility, ability limits and bonuses to Pathfinder.
@@ -311,13 +303,13 @@ type Spec = Readonly<{
   requirements?: readonly Prerequisite[];
   inputs?: readonly Control[];
   effects?: readonly Action[];
-  grants?: readonly Grant[];
+  grants?: readonly (Grant | Existing)[];
   profiles?: readonly Profile[];
   exclusive?: string;
 }>;
 export function adjustment(input: Spec) {
   checkFlags(input, "initiallyEnabled");
-  const { name, effects = [], grants = [], ...spec } = input;
+  const { name, effects = [], grants = [], profiles, ...spec } = input;
   checkOptions(input, [
     "id", "name", "help", "initiallyEnabled", "setup", "programs", "editor", "placement",
     "category", "minion", "polyForm", "gizmo", "requirements", "inputs", "effects", "grants", "profiles", "exclusive",
@@ -332,8 +324,16 @@ export function adjustment(input: Spec) {
   }
   for (const owner of [spec.gizmo, spec.polyForm?.gizmo])
     if (owner !== undefined) checkOptions(owner, ["entity", "contents"], "Gizmo");
-  for (const profile of spec.profiles ?? [])
+  for (const profile of profiles ?? [])
     checkOptions(profile, ["id", "name", "help", "effects", "grants"], ruleLabel(profile.id, profile.name));
-  return { ...spec, effects, grants, kind: "adjustment" as const, source: { name } };
+  function normalize<T extends Grant>(ref: T | Existing): T | Feature<GrantKind<"adjustment">> {
+    if (typeof ref === "string" || ref?.kind === "definition" || ref?.kind === "reference") return asFeature(ref);
+    return ref;
+  }
+  return { ...spec, effects, grants: grants.map(ref => normalize(ref)),
+    ...(profiles && { profiles: profiles.map(({ grants, ...p }) => ({
+      ...p, ...(grants && { grants: grants.map(ref => normalize(ref)) }),
+    })) }),
+    kind: "adjustment" as const, source: { name } };
 }
 export type Adjustment = ReturnType<typeof adjustment>;

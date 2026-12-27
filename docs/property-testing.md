@@ -175,3 +175,16 @@ entry's eligibility at `PreLevel/9999`. The saved Phantom Thief had no
 Auran on reload. Removing the archetype restored one entry. Adding and
 removing the third rogue level changed the count to two and back to one.
 The [grant tests](../test/grants.test.ts) replay these cases.
+
+### Granted feats and item toggles
+
+A level-one cleric with Strength and Dexterity 10 received Improved
+Overrun from an adjustment and Rapid Shot from a worn wondrous item.
+Neither feat produced a prerequisite warning. The adjustment guarded a
+Rapid Shot state check with `all(hasRecord(...), switchedOff(...))`.
+It showed the reminder only after the item was worn.
+
+The same item's toggle raised positive channel energy from 1d6 to 3d6
+and Will from +2 to +9. Switching it off restored both values while
+Rapid Shot remained available. A toggle controls `effects`. Equipment
+grants follow the item's worn state.

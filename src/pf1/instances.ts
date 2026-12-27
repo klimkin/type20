@@ -1,3 +1,4 @@
+import { grantStages } from "./timing";
 import { checkOptions } from "../compiler/identity";
 import { identifier } from "./validation";
 import type { Instance } from "../adjustment";
@@ -14,7 +15,7 @@ export function instances(id: string, entries: readonly Instance[]): Bootstrap[]
     if (!label.trim()) throw Error("Empty instance label");
     seen.add(value);
     return ["bootstrap", { thing: id },
-      ["containerreq", { phase: "First", priority: 500 }, "fieldval:pIsOn <> 0"],
+      ["containerreq", grantStages.conditional, "fieldval:pIsOn <> 0"],
       ["assignval", { field: "abValue2", value }],
       ["assignval", { field: "actName", value: label }]];
   });

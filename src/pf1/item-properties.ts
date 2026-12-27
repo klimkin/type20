@@ -1,3 +1,4 @@
+import { grantStages } from "./timing";
 import { checkOptions, ruleLabel } from "../compiler/identity";
 import { quantity, nonnegative, type Identity, recordHeader } from "./validation";
 import { type Action, type Host, type Label } from "../adjustment";
@@ -82,7 +83,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     compiled.programs.unshift(on("propertyGrants", [
       when(present(numberField("gIsEquip", parent)), [assignTag(hero, "Custom", id)]),
     ]));
-    const condition = { stage: { phase: "First", priority: 500 }, test: heroTagged("Custom", id) };
+    const condition = { stage: grantStages.conditional, test: heroTagged("Custom", id) };
     companion = {
       identity: { id, name: spec.name + " grants" }, component: "Mechanics",
       grants: compiled.grants.map(grant => ({ ...grant, condition })),

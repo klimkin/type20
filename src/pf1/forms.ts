@@ -1,6 +1,6 @@
 import {
   add, floorDivide, forEach, gizmo, inGizmo, join, minus, procedure, record, set, signed, special, times, where,
-  pickOf, sequenceOf, type Action, type AdjustmentFeature, type PolyForm, type Profile, type Stat,
+  pickOf, sequenceOf, type Action, type PolyForm, type Profile, type Stat,
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, naturalArmorBonus, senses, shields, skillBonus } from "./adjustments";
 import { maneuvers, type Energy, type Maneuver, type NaturalAttack, type Size } from "./creature";
@@ -29,7 +29,7 @@ export type CreatureForm = Readonly<{
   powers?: readonly (keyof typeof native)[];
   resistance?: Partial<Record<Energy, number>>;
   vulnerable?: readonly Energy[];
-  grants?: readonly AdjustmentFeature[];
+  grants?: NonNullable<Profile["grants"]>;
   strength?: number; dexterity?: number; constitution?: number; naturalArmor?: number;
 }>;
 
@@ -89,7 +89,7 @@ export function creatureForm(form: CreatureForm): Profile {
     ));
   }
   const basicSenses = { lowLight: senses.lowLight, scent: senses.scent };
-  const grants: AdjustmentFeature[] = [...form.grants ?? []];
+  const grants: NonNullable<Profile["grants"]>[number][] = [...form.grants ?? []];
   for (const sense of form.senses ?? []) grants.push(lookup(basicSenses, sense, "sense", form));
   for (const power of form.powers ?? []) {
     grants.push({ kind: "grant", recordType: "ability", id: lookup(native, power, "form power", form) });

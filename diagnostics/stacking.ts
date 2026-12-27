@@ -1,7 +1,7 @@
 import {
   abilityModifier, abilityScore, add, adjustment, alchemical, armorClassBonus, checks, choose, circumstance,
   competence, components, counter, damageBonus, deflection, dodgeBonus, enhancement, equal, forEach,
-  grant, hero, insight, luck, morale, naturalArmorBonus, pickOf, profane, record, skills, resistance,
+  hero, insight, luck, morale, naturalArmorBonus, pickOf, profane, record, skills, resistance,
   sacred, skillBonus, speedBonus, trait, weaponBonus, when, type Amount, type BonusType,
 } from "type20/pf1";
 
@@ -17,7 +17,7 @@ export const bonuses: { [K in General]: (amount: Amount) => { type: K; amount: A
 export const stacking = adjustment({
   id: "pT20Stack", name: "Type20 Stacking", inputs: [mode],
   help: "Disposable hero only. See docs/bonus-verification.md for the expected sheet at each step.",
-  grants: ["wLongsword", "wRapier"].map(id => grant(record(components.weapons, id))),
+  grants: ["wLongsword", "wRapier"].map(id => record(components.weapons, id)),
   effects: [
     add(abilityScore("CHA"), 6),
     ...Object.values(bonuses).map((bonus, i) => when(equal(mode, i + 1),

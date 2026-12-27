@@ -3,14 +3,14 @@ import { compile } from "type20/herolab";
 import {
   armorProperty, gear, innate, weapons, weaponProperty, wondrousItem,
   ability, activation, add, adjustment, appendDescription, call, chooseDefinition, component, components,
-  counter, definitionIs, equal, forEach, gizmo, grant, hasRecord, checks, inGizmo, nameOf, pickOf, prerequisite,
+  counter, definitionIs, equal, forEach, gizmo, hasRecord, checks, inGizmo, nameOf, pickOf, prerequisite,
   procedure, record, resource, skillBonus, weaponBonus, when,
 } from "type20/pf1";
 import examples from "../examples/shared-abilities";
 
 test("native weapon grants precede weapon initialization while ordinary grants keep their schedule", () => {
   const xml = compile(adjustment({id:"pArm",name:"Arm",grants:[
-    grant(record(components.weapons,"wLongspear")), grant(record(components.abilities,"xScent")),
+    record(components.weapons,"wLongspear"), record(components.abilities,"xScent"),
   ]}));
   expect(xml).toMatch(/thing="wLongspear">\s*<containerreq phase="First" priority="400"/);
   expect(xml).toMatch(/thing="xScent">\s*<containerreq phase="First" priority="500"/);
@@ -26,7 +26,7 @@ test("typed records distinguish a definition, a pick, a component and a procedur
       when(definitionIs(menu, skill), appendDescription("Chosen skill")),
       when(hasRecord(skill), add(skillBonus(pickOf(skill)), 1)),
     ],
-    grants: [grant(record(components.abilities, "xScent"))],
+    grants: [record(components.abilities, "xScent")],
   }));
   expect(xml).toContain("component.BaseSkill");
   expect(xml).toContain('compare(field[pChosen].chosen.idstring,"skPercep")');
@@ -43,7 +43,7 @@ test("typed records distinguish a definition, a pick, a component and a procedur
   // @ts-expect-error Native definitions cannot run as procedures.
   expect(() => call(skill, "checks")).toThrow("procedure");
   // @ts-expect-error A procedure is not a reference to a thing.
-  expect(() => grant(procedure("TestProc"))).toThrow("record to grant");
+  expect(() => compile(adjustment({ id: "pTest", name: "Test", grants: [procedure("TestProc")] }))).toThrow("record to grant");
 });
 
 test("an independent gizmo can bootstrap native records and scope a typed collection", () => {
@@ -95,7 +95,7 @@ test("reusing a child cannot silently change its parent bindings", () => {
 });
 
 test("conditional grants cannot introduce weapons after initialization", () => {
-  for (const target of [weapons.longspear, grant(weapons.longspear)]) {
+  for (const target of [weapons.longspear]) {
     const spec = { id: "iLance", name: "Lance", grants: [target], cost: 1, weight: 1,
       price: { gold: 1 }, casterLevel: 1 };
     for (const build of [

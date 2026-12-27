@@ -24,6 +24,7 @@ const stages = {
   display: { phase: "Render", priority: 150000 },
 };
 export const grantStages = {
+  conditional: { phase: "First", priority: 500 },
   activated: { phase: "First", priority: 400 },
   advancement: { phase: "First", priority: 502 },
 };

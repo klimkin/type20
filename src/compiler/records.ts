@@ -137,3 +137,13 @@ export function catalog({ name, author, records, procedures = [] }: {
   ], editors.map(e => e.entity));
   return { ...file, records };
 }
+
+// Keep a known kind required so an external ID cannot pass as a typed grant.
+type Granted<T> = T extends { recordType: infer K extends string }
+  ? Feature<K> & { readonly recordType: K } : Feature<never>;
+export function asFeature<T extends RecordRef>(target: T): Granted<T>;
+export function asFeature(target: RecordRef): Feature {
+  if (typeof target === "string") return { kind: "grant", id: target };
+  if (target?.kind !== "definition" && target?.kind !== "reference") throw Error("Expected a record to grant");
+  return { kind: "grant", id: target.id, recordType: target.recordType };
+}

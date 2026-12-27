@@ -188,14 +188,13 @@ Declare the menu in `inputs`. Use `nameOf(skills.perception)` to inspect the
 definition, `hasRecord(skills.perception)` to check for a live pick, and
 `pickOf` to address that pick. Guard optional picks with `when`.
 
-In adjustments, profiles and creature forms, wrap an existing record in
-`grant(...)`. You can grant abilities, class abilities, feats, languages,
-trackers and weapons. For example, use `grant(abilities.scent)` or
-`grant(weapons.longspear)`. To improve Fly, use
-`add(skillBonus(pickOf(skills.fly)), 2)`. A skill cannot be granted.
+In adjustments, profiles and creature forms, pass existing records directly. You can grant abilities, class abilities, feats, languages,
+trackers and weapons. For example, use `grants: [abilities.scent]` or
+`grants: [weapons.longspear]`. To improve Fly, use
+`add(skillBonus(pickOf(skills.fly)), 2)`. A skill cannot be granted. Typed feat grants skip purchase prerequisites, including on equipment.
 
 The weapon kind lets the compiler [schedule the grant before weapon initialization](property-testing.md#live-calibration).
-A plain ID such as `grant("xExternal")` has no kind to check or use for timing.
+A plain ID such as `"xExternal"` has no kind to check or use for timing.
 Equipment, item properties and companion advancement cannot conditionally
 grant a weapon. Hero Lab initializes weapons before those conditions are ready.
 
@@ -560,14 +559,14 @@ For example, a rogue talent can use `optionFor: [classes.rogue]` and
 `grants: [equipment.furs, spells.scare]`.
 
 A fixed class ability has no `optionFor`. It accepts only typed languages,
-such as `grants: [languages.auran]` or `grants: [grant(languages.auran)]`.
+such as `grants: [languages.auran]`.
 Each enabled entry grants the language when the granting class reaches
 that entry's level. If the class earns the same ability twice, Hero Lab
 lists the language twice. For a single grant, use a one-time ability.
 
 Other [tested grants](property-testing.md#fixed-class-abilities) initialize
 before Hero Lab reports that an archetype removed the ability. Type20 also
-rejects bare IDs and `grant("id")` here because their kind is unknown.
+rejects bare IDs here because their kind is unknown.
 
 ## Change forms
 

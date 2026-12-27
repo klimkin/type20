@@ -1,5 +1,5 @@
 import { lookup } from "./validation";
-import { grant, type Feature } from "../adjustment";
+import type { Feature } from "../adjustment";
 import { abilities } from "./references";
 import type { Energy } from "./creature";
 
@@ -13,7 +13,7 @@ export const rangedSenses = {
   tremorsense: rated("xTremorsen", "tremorsense"), jet: rated("raJet", "jet"),
 };
 export const senses = {
-  lowLight: grant(abilities.lowLight), scent: grant(abilities.scent),
+  lowLight: abilities.lowLight, scent: abilities.scent,
   darkvision: rangedSenses.darkvision, blindsense: rangedSenses.blindsense, tremorsense: rangedSenses.tremorsense,
 };
 export const energy = { acid: "Acid", cold: "Cold", electricity: "Elec", fire: "Fire", sonic: "Soni" };

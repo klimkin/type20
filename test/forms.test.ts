@@ -49,7 +49,7 @@ test("a shape can grant independent movement, senses, defenses and named special
     attacks: [{ kind: "sting", damage: "1d2" }], grants: [echo], ranges: { blindsense: 20 },
     resistance: { fire: 10 }, vulnerable: ["cold"],
   });
-  const xml = compile({ ...styles, profiles: [form, { ...form, id: "tEcho2" }] });
+  const xml = compile(adjustment({ id: styles.id, name: "Echoes", profiles: [form, { ...form, id: "tEcho2" }] }));
   expect(xml).toContain("herofield[tSize].value = -2");
   expect(xml).toContain("Maneuver.Poor");
   for (const id of ["xEchoTest", "wSting", "rBlindsen", "xDamRsFire", "xVulCold"]) {
@@ -120,7 +120,7 @@ test("large profile groups use bounded conditions and retain action order and re
     effects: [add(checks.initiative, 2), add(checks.attack, 1), add(checks.initiative, 2)],
     grants: [senses.scent, senses.scent],
   }));
-  const xml = compile({ ...styles, profiles, exclusive: "t20Stances" });
+  const xml = compile(adjustment({ id: styles.id, name: "Styles", profiles, exclusive: "t20Stances" }));
   expect(xml.match(/bootstrap thing="xScent"/g)).toHaveLength(2);
   expect(xml.match(/hero\.child\[Initiative\]/g)).toHaveLength(2);
   expect(xml.match(/hero\.child\[Attack\]/g)).toHaveLength(1);

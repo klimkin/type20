@@ -1,3 +1,4 @@
+import { grantStages } from "./timing";
 import { grantLink, type GrantTarget } from "./grants";
 import { lookup, requireKind } from "./validation";
 import { checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
@@ -105,10 +106,9 @@ function compileRecord(spec: EffectSpec, options: Options) {
       tags.push(tag("SpInfo", spellReference(target.info).id));
       return grantLink("spell", spellReference(target.spell), [tag("Helper", "ItemSpell"), tag("Usage", period)], { trkMax: constant });
     }
-    const grant = grantLink(destination, target,
-      options.equipped ? [] : [tag("thing", "skipprereq")]);
+    const grant = grantLink(destination, target);
     if (!options.equipped) return grant;
-    return { ...grant, condition: { stage: { phase: "First", priority: 500 }, test: fieldTest("gIsEquip", present) } };
+    return { ...grant, condition: { stage: grantStages.conditional, test: fieldTest("gIsEquip", present) } };
   });
   if (period) {
     if (!tags.some(t => t.group === "SpInfo")) tags.push(tag("User", "Tracker"));

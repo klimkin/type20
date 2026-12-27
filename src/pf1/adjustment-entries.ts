@@ -4,7 +4,7 @@ import { base, OrderingError, resolve, type Slot } from "./resolution";
 import { definitionCriteria } from "./definition-filter";
 import { adjustmentCategory, adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
-import { checkAdjustmentGrants } from "./grants";
+import { benefitTags, checkAdjustmentGrants } from "./grants";
 import { requireKind, identifier, signedInteger } from "./validation";
 import { abilityValue,nativeField,note,modify } from "./macros";
 import type {
@@ -421,11 +421,12 @@ function selectionGuard(field: string,owner = x.self) {
 function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): ThingPart {
   const properties = grant.kind === "grant" ? grant.properties ?? {} : {};
   // Native weapons can run as early as First/495.
-  const stage = grant.kind === "grant" && grant.recordType === "weapon" ? grantStages.activated : { phase:"First",priority:500 };
+  const stage = grant.kind === "grant" && grant.recordType === "weapon" ? grantStages.activated : grantStages.conditional;
   const tags = Object.entries(properties).map(([group, tag]) => {
     if (typeof tag !== "string" || !/^[a-zA-Z0-9_]{1,10}$/.test(tag)) throw Error("Invalid granted property");
     return ["autotag", { group: identifier(group), tag }] as const;
   });
+  if (grant.kind === "grant") for (const benefit of benefitTags(grant.recordType)) tags.push(["autotag", benefit]);
   return ["bootstrap", { thing: identifier(grant.id) }, ["containerreq", stage, requirement], ...tags];
 }
 
