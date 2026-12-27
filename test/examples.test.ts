@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { posix } from "node:path";
+import { imports } from "./imports";
 import { ragePower, senses, skills } from "type20/pf1";
 import * as references from "../src/pf1/references";
 
@@ -53,22 +53,39 @@ function checkVocabulary(source: string, file: string) {
   expect(code, file).not.toMatch(/\b(?:classId|className|categoryName|requiresState|exclusiveGroup|parent|editor|storage|programs|setup)\s*:/);
 }
 
+function checkImports(path: string, source?: string) {
+  for (const { file, specifier, target } of imports(path, source)) {
+    const advanced = file.startsWith("examples/advanced/");
+    if (["type20/pf1", "type20/bonus-items", "type20/custom-forms"].includes(specifier)) continue;
+    if (advanced && specifier === "type20/core") continue;
+    if (target?.startsWith("examples/") && (advanced || !/^examples\/advanced(?:\/|$)/.test(target))) continue;
+    throw Error(`${file} imports ${specifier}`);
+  }
+}
+
 test("ordinary examples use game terms and public Pathfinder builders", () => {
   checkAccess();
+  checkImports("examples");
   for (const path of new Bun.Glob("examples/**/*.ts").scanSync()) {
     const file = path.replaceAll("\\", "/");
     const advanced = file.startsWith("examples/advanced/");
     const source = readFileSync(file, "utf8");
-    expect(source, file).not.toMatch(/type20\/herolab|dataFile|<thing|#apply|field\[|hero\.child|\.user|\.aug|Bun\.|node:/);
+    expect(source, file).not.toMatch(/dataFile|<thing|#apply|field\[|hero\.child|\.user|\.aug|Bun\./);
     if (!advanced) checkVocabulary(source, file);
-    for (const { path: specifier } of ts.scanImports(source)) {
-      if (["type20/pf1", "type20/bonus-items", "type20/custom-forms"].includes(specifier)) continue;
-      if (advanced && specifier === "type20/core") continue;
-      const target = posix.join(posix.dirname(file), specifier);
-      expect(specifier.startsWith(".") && target.startsWith("examples/") &&
-        (advanced || !target.startsWith("examples/advanced/")), `${file} imports ${specifier}`).toBe(true);
-    }
   }
+});
+
+test("type-only dependencies respect the same boundaries as example values", () => {
+  const file = "examples/trial.ts";
+  const hidden = 'import type { Program } from "../src/compiler/program"; export type { Program };';
+  expect(() => checkImports(file, hidden)).toThrow("trial.ts imports ../src/compiler/program");
+  expect(() => checkImports(file, 'export type * from "./advanced/watch-editor"')).toThrow("imports ./advanced/");
+  checkImports(file, `// import type { Program } from "../src/compiler/program"
+    export const label = "from '../src/program'";
+    export type { Action } from "type20/pf1";
+    export * from "./bellwater";
+  `);
+  checkImports("examples/advanced/trial.ts", 'export type { TrackerEditor } from "type20/core"');
 });
 
 test("the example check distinguishes references from authored IDs and prose", () => {

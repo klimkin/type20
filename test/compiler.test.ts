@@ -9,6 +9,7 @@ import { draw, modifier, select, spellAdjustment } from "../src/dsl";
 import training from "../examples/training";
 import probe from "../diagnostics/probe";
 import harrowing from "../rules/harrowing";
+import { imports } from "./imports";
 
 const base = { id: "pTrial", source: { name: "Trial & test" }, endWhen: "manual" } as const;
 const target = { key: "T", label: "Trial", picks: ["Example"] };
@@ -41,22 +42,48 @@ test("shared code, including PF1, has no Harrowing data or rule imports", () => 
   }
 });
 
-function imports(source: string) {
-  // Include type-only imports, which the transpiler erases.
-  return Array.from(source.matchAll(/\b(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)["']([^"']+)["']/g), m => m[1]!);
+// Edges between layers, including references in public type signatures.
+// The bonus item preset is a client of the public API even though it ships
+// alongside the Pathfinder primitives.
+const dependencies: Record<string, readonly string[]> = {
+  compiler: [],
+  patterns: ["compiler", "dsl"],
+  program: ["compiler", "pf1"],
+  adjustment: ["compiler", "program", "pf1"],
+  dsl: ["compiler", "patterns", "program", "adjustment"],
+  core: ["compiler", "patterns", "program", "dsl"],
+  pf1: ["compiler", "patterns", "program", "adjustment", "dsl"],
+  herolab: ["compiler", "patterns", "pf1", "dsl"],
+  explain: ["compiler", "pf1", "adjustment", "herolab"],
+  cli: ["herolab", "explain"],
+};
+
+function layer(file?: string) {
+  if (!file?.startsWith("src/")) return;
+  if (/^src\/pf1\/bonus-items(?:\/|$)/.test(file)) return "preset";
+  return file.split("/")[1]!.replace(/\.[jt]s$/, "");
 }
 
-test("the bonus item preset consumes only public APIs", () => {
-  for (const file of readdirSync("src/pf1/bonus-items"))
-    for (const path of imports(readFileSync("src/pf1/bonus-items/" + file, "utf8")))
-      assert.match(path, /^(?:type20\/(?:core|pf1)|\.\/[\w-]+)$/, file);
+function checkLayers(path: string, source?: string) {
+  for (const { file, specifier, target } of imports(path, source)) {
+    const from = layer(file)!, to = layer(target);
+    if (from === "preset") {
+      if (to === "preset" || specifier === "type20/core" || specifier === "type20/pf1") continue;
+    } else if (specifier.startsWith("node:") || (to && (to === from || dependencies[from]?.includes(to)))) continue;
+    throw Error(`${file} imports ${specifier}`);
+  }
+}
+
+test("source dependencies point toward the compiler and away from entry points and presets", () => {
+  checkLayers("src");
 });
 
-test("the Pathfinder primitives do not import the bonus item pattern", () => {
-  for (const file of readdirSync("src/pf1", { recursive: true, encoding: "utf8" })) {
-    if (file.endsWith(".ts"))
-      assert.doesNotMatch(readFileSync("src/pf1/" + file,"utf8"), /["'][^"']*\/bonus-items(?:\/|["'])/, file);
-  }
+test("source boundaries apply to type references, re-exports and runtime imports", () => {
+  assert.throws(() => checkLayers("src/pf1/timing.ts", 'import "../cli"'), /timing.ts imports ..\/cli/);
+  assert.throws(() => checkLayers("src/patterns/plan.ts", 'export * from "../herolab"'), /plan.ts imports ..\/herolab/);
+  assert.throws(() => checkLayers("src/compiler/queries.ts", 'export type X = import("../pf1").Action'), /imports ..\/pf1/);
+  assert.throws(() => checkLayers("src/pf1/bonus-items/index.ts", 'export type * from "../index"'), /imports ..\/index/);
+  checkLayers("src/compiler/sub/queries.ts", 'export type * from "../program"');
 });
 
 test("core and Pathfinder provide distinct authoring tools", () => {
@@ -78,11 +105,6 @@ test("the compiler and generic DSL stay independent of game data and rules", () 
   for (const file of files) {
     const source = readFileSync(file,"utf8");
     assert.doesNotMatch(source, /alignment|bonluck|AdjSpell|AdjConfer|PolyAllow|pIsOn|pDuration|BaseRace/i, file);
-    assert.doesNotMatch(source, /pf1\/|\/pf1["']/i, file);
-    if (file.startsWith("src/compiler/")) {
-      for (const specifier of imports(source))
-        assert.match(specifier, /^(?:node:|\.\/[\w-]+$)/, file + " imports " + specifier);
-    }
   }
   assert.doesNotMatch(
     compile(training),
