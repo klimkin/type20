@@ -1,5 +1,5 @@
 import { checkMagnitude, signedFields } from "./modifiers";
-import { integerInRange, checkOptions } from "../compiler/identity";
+import { integerInRange, checkShape } from "../compiler/identity";
 import { signedInteger } from "./validation";
 import type { Addition, Against } from "../adjustment";
 import { grantStages } from "./timing";
@@ -16,7 +16,7 @@ import { abilityId, type AbilityScore, type CheckBonus, type ConferredTarget } f
 
 type Progression = Readonly<{ base: number; everyLevels: number }>;
 export function scaling(spec: Progression) {
-  checkOptions(spec, ["base", "everyLevels"], "Level scaling");
+  checkShape(spec, { base: "value", everyLevels: "value" }, "Level scaling");
   const { base, everyLevels } = spec;
   if (!Number.isSafeInteger(base)) throw Error("Invalid base bonus");
   if (!integerInRange(everyLevels, 1)) throw Error("Invalid level interval");

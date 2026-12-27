@@ -48,7 +48,7 @@ export function scaleByHitDice(scale: HitDiceScaling) {
 export type Improvement = { ability: RecordRef<"ability">; amount: number };
 export function racialImprovements(improve: readonly Improvement[], skills: readonly RecordRef<"skill">[]) {
   for (const entry of improve) {
-    checkOptions(entry, ["ability", "amount"], "Ability improvement");
+    checkShape(entry, { ability: "value", amount: "value" }, "Ability improvement");
     signedInteger(entry.amount, "ability improvement");
   }
   const changes = [
@@ -80,17 +80,17 @@ export type Defenses = {
   saves: readonly { target: SaveCheck; amount: number }[];
 };
 export function defenses(spec: Defenses) {
-  checkOptions(spec, ["reduction", "saves"], "Defenses");
+  checkShape(spec, { reduction: "value", saves: "array" }, "Defenses");
   const { reduction, saves } = spec;
-  checkOptions(reduction, ["ability", "tiers"], "Damage reduction");
+  checkShape(reduction, { ability: "value", tiers: "array" }, "Damage reduction");
   const { tiers } = reduction;
   for (const tier of tiers) {
-    checkOptions(tier, ["fromHD", "amount"], "Damage reduction tier");
+    checkShape(tier, { fromHD: "value", amount: "value" }, "Damage reduction tier");
     quantity(tier.fromHD, "hit dice threshold", undefined, 1);
     quantity(tier.amount, "damage reduction");
   }
   for (const save of saves) {
-    checkOptions(save, ["target", "amount"], "Saving throw");
+    checkShape(save, { target: "value", amount: "value" }, "Saving throw");
     if (![checks.saves, checks.fortitude, checks.reflex, checks.will].includes(save.target))
       throw Error("Expected Fortitude, Reflex, Will or all saves in template defenses");
     signedInteger(save.amount, "save modifier");

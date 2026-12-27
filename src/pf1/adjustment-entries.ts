@@ -14,7 +14,7 @@ import type {
   Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
 } from "../adjustment";
 import { reserve, type Bootstrap, type Thing, type ThingPart } from "../compiler/document";
-import { checkOptions, ruleLabel, validateIdentity, withRuleContext } from "../compiler/identity";
+import { checkShape, ruleLabel, validateIdentity, withRuleContext } from "../compiler/identity";
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
 import { savedState } from "../compiler/saved-state";
@@ -572,9 +572,8 @@ function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[]) {
 }
 
 export function checkPrerequisite(spec: Prerequisite): Program {
-  checkOptions(spec, ["message", "test"], "Prerequisite");
+  checkShape(spec, { message: "string", test: "value" }, "Prerequisite");
   const { message, test } = spec;
-  if (!message.trim()) throw Error("Empty prerequisite message");
   reads(test);
   return prerequisite(message,new Context([],"").condition(test));
 }

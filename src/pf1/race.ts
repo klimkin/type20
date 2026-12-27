@@ -1,4 +1,4 @@
-import { checkOptions } from "../compiler/identity";
+import { checkShape } from "../compiler/identity";
 import { abilities, creatureTypes } from "./references";
 import {
   above, chooseDefinition, record, definitionIs, definitionValue, forEach, forEachBootstrap, hasBootstrap,
@@ -60,11 +60,7 @@ function typeId(type: RaceKind) {
 }
 type RaceFilter = { types?: readonly RaceKind[]; sizes?: readonly Size[] };
 
-const raceFilterKeys = ["types", "sizes"] as const;
 function raceQuery(filter: RaceFilter) {
-  for (const key of raceFilterKeys) {
-    if (filter[key] !== undefined && !Array.isArray(filter[key])) throw Error("Expected an array of race " + key);
-  }
   return chooseDefinition(components.races, {
     groups: {
       ...(filter.types && { HasType: filter.types.map(typeId) }),
@@ -75,7 +71,7 @@ function raceQuery(filter: RaceFilter) {
 }
 
 export function chooseRace(filter: RaceFilter = {}) {
-  checkOptions(filter, raceFilterKeys, "Race filter");
+  checkShape(filter, { types: "array?", sizes: "array?" }, "Race filter");
   const input = raceQuery(filter);
   return { input, ...readRace(input) };
 }
@@ -83,7 +79,7 @@ export function chooseRace(filter: RaceFilter = {}) {
 export function drawRaces<K extends RaceKind>(options: {
   types: readonly K[]; sizes?: readonly Size[]; count: number; replacement: boolean; trace?: string;
 }) {
-  checkOptions(options, [...raceFilterKeys, "count", "replacement", "trace"], "Race draw");
+  checkShape(options, { types: "array", sizes: "array?", count: "value", replacement: "boolean", trace: "string?" }, "Race draw");
   const query = raceQuery(options);
   const { types: kinds,count,replacement,trace } = options;
   if (!kinds?.length || new Set(kinds.map(typeId)).size !== kinds.length) throw Error("Expected distinct race types");

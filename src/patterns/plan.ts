@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { integerInRange, checkOptions, checkShape,requireValid,id,literal,validateIdentity } from "../compiler/identity";
+import { integerInRange, checkShape, requireValid, id, literal, validateIdentity } from "../compiler/identity";
 import { checkModifier, poolLayout } from "../dsl";
 import type { Check, Effect, Guard, Outcome, Row, RowDefinition, Selector } from "../dsl";
 
@@ -73,10 +73,10 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
 }
 
 function guardsOf(selector: Selector) {
-  checkOptions(selector, ["branches", "prompt", "hints"], "Selector");
-  if (selector.hints !== undefined) checkOptions(selector.hints, ["missing", "choice"], "Selector hints");
+  checkShape(selector, { branches: "array", prompt: "string", hints: "value?" }, "Selector");
+  if (selector.hints !== undefined) checkShape(selector.hints, { missing: "string", choice: "string" }, "Selector hints");
   const { branches } = selector;
-  for (const branch of branches) checkOptions(branch, ["tags", "input", "effect"], "Selector branch");
+  for (const branch of branches) checkShape(branch, { tags: "array", input: "string?", effect: "value" }, "Selector branch");
   return branches.map(({ tags, input = "DRAW" }) => ({ tags: [...tags].sort(), input }));
 }
 
@@ -117,7 +117,7 @@ function calculation({ lifetime, ...mod }: Effect): Outcome {
   literal(mod.label);
   requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime");
   if (mod.operation === "program") {
-    checkOptions(mod, ["key", "label", "operation", "run"], "Program effect");
+    checkShape(mod, { key: "string", label: "string", operation: "string", run: "value" }, "Program effect");
     return mod;
   }
   checkModifier(mod);

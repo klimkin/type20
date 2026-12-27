@@ -11,7 +11,7 @@ export function id(value: string) {
 }
 
 export function literal(value: string) {
-  requireValid(/^[ -~]+$/.test(value) && !/["\\]|\]\]>/.test(value), `Unsafe script literal: ${value}`);
+  requireValid(typeof value === "string" && /^[ -~]+$/.test(value) && !/["\\]|\]\]>/.test(value), `Unsafe script literal: ${value}`);
   return value;
 }
 

@@ -159,6 +159,19 @@ test("mixed fixed rows and symbolic guards select independent lifetimes", () => 
   );
 });
 
+test("direct builds refuse missing tracker prompts and incomplete selection hints", () => {
+  const branches = [{ tags: ["State.Day"], effect: once.effect }];
+  const build = (effect: ReturnType<typeof select>) =>
+    compile(spellAdjustment({ ...base, onAdd: [{ target, effect }] }));
+  // @ts-expect-error A handcrafted selector has no default prompt.
+  assert.throws(() => build({ branches }), /prompt/);
+  // @ts-expect-error Both hints are required.
+  assert.throws(() => build(select(branches, "Check day", { missing: "Choose" })), /choice/);
+  // @ts-expect-error A falsy argument must not silently remove hints.
+  assert.throws(() => build(select(branches, "Check day", false)), /hints/);
+  assert.doesNotThrow(() => build(select(branches)));
+});
+
 test("invalid definitions fail before writing XML", () => {
   const build = (onAdd: Parameters<typeof spellAdjustment>[0]["onAdd"]) =>
     compile(spellAdjustment({ ...base, onAdd }));

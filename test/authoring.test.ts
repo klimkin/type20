@@ -224,6 +224,8 @@ test("nested form and actor options fail with the missing field's name", () => {
 test("invalid alignments cannot turn every outcome into the fallback", () => {
   const outcomes = { identical: pf.morale(2).persistent(), opposite: pf.penalty(1).consumable(),
     otherwise: pf.morale(1).persistent() };
+  // @ts-expect-error A missing branch must fail even when no selected alignment uses it.
+  expect(() => pf.byAlignment({ identical: outcomes.identical, otherwise: outcomes.otherwise })).toThrow("opposite");
   // @ts-expect-error The alignment key is N.
   expect(() => pf.byAlignment(outcomes)("Neutral")).toThrow(/alignment.*Neutral/);
   // @ts-expect-error Neutral cannot oppose itself.
@@ -328,6 +330,17 @@ test("typed and plain race comparisons agree and reject unrelated records", () =
 test("draws require an explicit replacement policy in direct builds", () => {
   // @ts-expect-error A string such as "false" is truthy in JavaScript.
   expect(() => pf.draw([1, 2], 2, { replacement: "false" })).toThrow("replacement");
+});
+
+test("race draws and menu filters check names, kinds and required fields", () => {
+  const draw = { types: [pf.creatureTypes.animal], count: 1 };
+  // @ts-expect-error Race draws require an explicit replacement policy.
+  expect(() => pf.drawRaces(draw)).toThrow("replacement");
+  // @ts-expect-error A numeric trace silently leaks into a generated debugging message.
+  expect(() => pf.drawRaces({ ...draw, replacement: false, trace: 5 })).toThrow("trace");
+  // @ts-expect-error A collection needs a record kind even with a valid menu.
+  expect(() => pf.choose({ component: "BaseWep" })).toThrow("type");
+  expect(pf.drawRaces({ ...draw, replacement: true, trace: "trial" })).toBeDefined();
 });
 
 test("empty notes and zero-round stances fail during authoring", () => {

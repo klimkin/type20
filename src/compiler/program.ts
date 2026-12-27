@@ -73,6 +73,8 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
       return ["eval",timing,body];
     }
     const { message } = rule;
+    if (typeof message !== "string" || !message.trim())
+      throw Error(rule.kind === "validate" ? "Empty validation message" : "Empty prerequisite message");
     if (rule.kind === "require") return ["exprreq",{ message },read(rule.test,s)];
     if (!rule.tests.length) throw Error("Empty validation: "+message);
     const code = rule.tests.map(t => s.statement(() => `validif (${read(t,s)})`)).join("\n");

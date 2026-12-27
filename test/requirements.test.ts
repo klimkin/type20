@@ -69,6 +69,7 @@ test("requirements combine and work alongside the existing kinds on feats and ad
 test("requirements reject malformed references and empty messages", () => {
   expect(() => withFeat(prerequisite("Bad", hasFeat("bad]")))).toThrow();
   expect(() => withFeat(prerequisite(" ", hasFeat("fDodge")))).toThrow("Empty prerequisite message");
+  expect(() => withFeat({ message: " ", raceGroup: "Troll" })).toThrow("Empty prerequisite message");
   // @ts-expect-error A racial ability has no skill ranks.
   expect(() => skillRanks(abilities.pounce)).toThrow("skill reference");
 });

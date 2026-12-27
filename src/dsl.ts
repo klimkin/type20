@@ -45,7 +45,7 @@ type Branch = Guard & { readonly effect: Effect };
 type SelectionHints = Readonly<{ missing: string; choice: string }>;
 export type Selector = Readonly<{ branches: readonly Branch[]; prompt: string; hints?: SelectionHints }>;
 export function select(branches: readonly Branch[], prompt = "Check selection", hints?: SelectionHints): Selector {
-  return hints ? { branches, prompt, hints } : { branches, prompt };
+  return hints === undefined ? { branches, prompt } : { branches, prompt, hints };
 }
 
 export type Row = Readonly<{ target: Check; effect: Effect | Selector }>;
