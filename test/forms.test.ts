@@ -6,7 +6,7 @@ import { parseXml } from "../tools/xml";
 import { script } from "./simulation/script";
 import { adjustments } from "./simulation/adjustments";
 import { hero as makeHero } from "./simulation/expressions";
-import shapes from "./fixtures/forms";
+import shapes from "../examples/twilight-forms";
 import { styles } from "./fixtures/documents";
 import { capAt, floorAt, join, multiply, naturalArmorBonus, set, signed, special } from "type20/pf1";
 
@@ -146,7 +146,7 @@ test("a standalone form declares every custom tag needed by its natural attacks"
 
 test("custom profiles share senses and specialize attack dice by form", () => {
   const xml = compile(shapes);
-  expect(xml.match(/compset="SelectHelp"/g)).toHaveLength(3);
+  expect(xml.match(/compset="SelectHelp"/g)).toHaveLength(4);
   expect(xml.match(/bootstrap thing="raLowLight"/g)).toHaveLength(1);
   expect(xml).toContain('phase="First" priority="50"');
   expect(xml).toContain('phase="First" priority="500"');

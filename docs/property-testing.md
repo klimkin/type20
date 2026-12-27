@@ -191,6 +191,16 @@ the final term (1) and a match on the first (2) raised only Will.
 Disabling the adjustment restored both saves. A separate title condition
 skipped a nested read of the missing Rapid Shot feat without error.
 
+### Fixed creature profiles
+
+On a disposable Medium hero, [Twilight forms](../examples/twilight-forms.ts)
+gave Crag cat a bite, two claws, scent and a 20-foot climb speed. Dusk fox
+kept only a 1d4 bite and changed the hero to Small. Four-clawed kite had
+two pairs of claws and a 30-foot fly speed. Moon bull had a 40-foot land
+speed, a gore attack and Trample (1d6+3, spell DC). All four granted
+low-light vision and +10 Disguise. Disabling the spell removed those
+benefits and restored Medium size and a 30-foot land speed.
+
 ### Granted feats and item toggles
 
 A level-one cleric with Strength and Dexterity 10 received Improved

@@ -9,7 +9,7 @@ import { parseXml } from "../tools/xml";
 import { adjustments, checkForms, checkAdjustments, checkStacking } from "../test/simulation/adjustments";
 import { hero } from "../test/simulation/expressions";
 import { duel, focused, tuned } from "../test/fixtures/adjustments";
-import shapes from "../test/fixtures/forms";
+import shapes from "../examples/twilight-forms";
 import { rally, styles } from "../test/fixtures/documents";
 import examples from "../examples/adjustments";
 import flanking from "../examples/flanking";

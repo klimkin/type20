@@ -558,21 +558,14 @@ the installed race list and Pathfinder's own eligibility rules. For a fixed
 menu of shapes with stats you specify yourself, import `creatureForm` from
 `type20/custom-forms`. Each shape becomes an ordinary profile.
 
-```ts
-import { adjustment } from "type20/pf1";
-import { creatureForm } from "type20/custom-forms";
+Build [Twilight forms](../examples/twilight-forms.ts) with
+`bun src/cli.ts examples/twilight-forms.ts`. The spell offers four profiles
+to Small or Medium heroes. Each has low-light vision. Choosing Crag cat
+adds a bite, two claws, scent and a climb speed. Switching to Moon bull
+replaces those benefits with a gore attack, trample and a faster land speed.
 
-adjustment({
-  id: "pShapes", name: "Animal aspects",
-  profiles: [
-    creatureForm({ id: "tClimber", name: "Climber", size: "small", speed: 20, movement: { climb: 20 } }),
-    creatureForm({ id: "tSwimmer", name: "Swimmer", size: "medium", speed: 30, movement: { swim: 30 } }),
-  ],
-})
-```
-
-Hero Lab stores a negative `naturalArmor`
-as a separate penalty. Change the value on the form to replace the penalty.
+Hero Lab stores a negative `naturalArmor` as a separate penalty.
+Change the value on the form to replace the penalty.
 Use `add(naturalArmorBonus, 1)` to offset it by 1. A rule that sets,
 multiplies, limits or reads the bonus alone would miss the penalty, so
 Type20 rejects that combination.

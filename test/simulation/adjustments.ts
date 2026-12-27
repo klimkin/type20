@@ -91,8 +91,9 @@ export function checkForms(xml: string) {
       options.chosen = { fields: { id: selection, name: form.attr("name") }, tags };
     }
     h.armor = ["ArmorCateg.Slows","Ability.iWild","thingid.mNatural"].map(tag =>
-      ({ tags: ["EquipType.Armor",tag], fields: { gWeight: 25 } }));
-    h.armor.push({ tags: ["EquipType.Shield"],fields: { gWeight: 10 } });
+      ({ tags: ["EquipType.Armor",tag], fields: { gWeight: 25, gSize: 0 } }));
+    h.armor.push({ tags: ["EquipType.Shield"],fields: { gWeight: 10, gSize: 0 } });
+    h.weapons.push({ fields: {}, tags: ["thingid.wLongsword"] });
     const fields = { name: thing.attr("name"),pIsOn };
     const grants: Record<string,Record<string,string>[]> = {};
     const events = [...thing.all("eval"),...thing.all("bootstrap").map(b => b.one("containerreq"))];
@@ -100,29 +101,46 @@ export function checkForms(xml: string) {
       if (event.tag === "eval") script(event.text,label)(fields,options);
       else if (granted(event.text, h.tags)) {
         const boot = thing.all("bootstrap").find(b => b.children.includes(event))!;
-        (grants[boot.attr("thing")] ??= []).push(Object.fromEntries(boot.all("autotag").map(t => [t.attr("group"),t.attr("tag")])));
+        const id = boot.attr("thing");
+        const properties = Object.fromEntries(boot.all("autotag").map(t => [t.attr("group"),t.attr("tag")]));
+        (grants[id] ??= []).push(properties);
+        if (["wClaw", "wBite", "wGore"].includes(id)) {
+          const tags = Object.entries(properties).map(([group, tag]) => group + "." + tag);
+          h.weapons.push({ fields: {}, tags: ["thingid." + id, ...tags] });
+        }
       }
     }
-    return { sheet: h.sheet, grants, armor: h.armor };
+    const visible = h.weapons.filter(w => !w.tags.includes("Hide.Weapon")).map(w => w.tags[0]);
+    return { sheet: h.sheet, grants, armor: h.armor, visible };
   }
-  for (const state of [transform("pCustom"),transform("pCustom","tClimb",0)]) {
+  for (const state of [transform("pT20Dusk"),transform("pT20Dusk","tT20Cat",0)]) {
     assert.deepEqual(state.sheet,{});
     assert.deepEqual(state.grants,{});
     assert.equal(state.armor[0]!.fields.gWeight,25);
+    assert.deepEqual(state.visible, ["thingid.wLongsword"]);
   }
-  const climb = transform("pCustom","tClimb");
-  assert.deepEqual(climb.sheet,{ tSize: 0, tSpeed: 30, aSTR: 2, mNatural: 2, xClimb: 20 });
-  const claw = { Value: "2", wMain: "1d3_3" };
-  assert.deepEqual(climb.grants.wClaw,[claw]);
+  const climb = transform("pT20Dusk","tT20Cat");
+  assert.deepEqual(climb.sheet,{ tSize: 0, tSpeed: 30, aSTR: 2, mNatural: 2, xClimb: 20, skDisguise: 10 });
+  assert.deepEqual(new Set(climb.visible), new Set(["thingid.wBite", "thingid.wClaw"]));
+  const claws = (state: ReturnType<typeof transform>) =>
+    state.grants.wClaw?.map(({ Value, wMain }) => [Number(Value), wMain]);
+  assert.deepEqual(claws(climb), [[2, "1d3_3"]]);
   assert.equal(climb.grants.wBite![0]!.wMain,"1d6_5");
   assert(climb.grants.xScent);
   assert.deepEqual(climb.armor.map(a => a.fields.gWeight),[0,25,25,0]);
   assert.deepEqual(climb.armor[0]!.tags,["EquipType.Armor","Helper.PolyMelded"]);
-  const agile = transform("pCustom","tAgile");
+  const agile = transform("pT20Dusk","tT20Fox");
   assert.equal(agile.sheet.aDEX,2);
   assert.equal(agile.grants.wBite![0]!.wMain,"1d4_4");
   assert(!agile.grants.xScent);
-  assert.deepEqual(transform("pCustom","tGlide").grants.wClaw,[claw,claw]);
+  const kite = transform("pT20Dusk","tT20Kite");
+  assert.equal(kite.sheet.xFly, 30);
+  assert.deepEqual(claws(kite), [[2, "1d3_3"], [2, "1d3_3"]]);
+  const bull = transform("pT20Dusk","tT20Bull");
+  assert.equal(bull.sheet.aSTR, 4);
+  assert.equal(bull.sheet.tSpeed, 40);
+  assert(bull.grants.tT20BullT);
+  assert.deepEqual(bull.visible, ["thingid.wGore"]);
   assert.deepEqual(transform("pStyles","stQuick").sheet,{ Initiative: 2 });
   assert.deepEqual(transform("pStyles","stSharp").sheet,{ Attack: 1 });
 }
