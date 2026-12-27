@@ -36,6 +36,18 @@ test("a malformed class menu cannot turn an option into a fixed ability", () => 
   expect(pf.classAbility({ ...base, optionFor: [pf.classes.rogue] }).component).toBe("CustomSpec");
 });
 
+test("every price and prerequisite variant checks its own options on a direct build", () => {
+  for (const price of [{ bonus: 1, cost: 3 }, { gold: 2, cost: 3 }])
+    expect(() => pf.weaponProperty({ ...base, price, grants: [pf.senses.scent] })).toThrow(/Unknown option: cost/);
+  for (const condition of [{ masterHas: pf.feats.powerAttack }, { companion: pf.classAbilities.guardedStance },
+    { raceGroup: pf.raceGroups.troll }]) {
+    const requirement = { ...condition, message: "Trial", extra: true };
+    expect(() => pf.feat({ ...base, requirements: [requirement] })).toThrow(/Unknown option: extra/);
+    // @ts-expect-error Bun can load a non-text message without a type check.
+    expect(() => pf.feat({ ...base, requirements: [{ ...condition, message: 42 }] })).toThrow(/text for message/);
+  }
+});
+
 test("unknown options in variables and spreads cannot silently remove a rule", () => {
   const options = { ...base, grant: [pf.languages.auran] };
   expect(() => pf.feat(options)).toThrow(/Trial.*grant/);

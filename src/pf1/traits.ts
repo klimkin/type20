@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { integerInRange, checkShape, checkOptions } from "../compiler/identity";
+import { integerInRange, checkShape } from "../compiler/identity";
 import { quantity, signedInteger, referenceId } from "./validation";
 import { type CatalogRecord, type RecordRef } from "../compiler/records";
 import { checks, type SaveCheck } from "./checks";
@@ -62,11 +62,16 @@ export function racialImprovements(improve: readonly Improvement[], skills: read
 export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord<"Feat"> | RecordRef<"feat"> } | { companion: RecordRef<"classAbility"> } | { raceGroup: RecordRef<"raceGroup"> });
 export function requirement(req: Requirement): Program {
   if ("test" in req) return checkPrerequisite(req);
-  const key = "masterHas" in req ? "masterHas" : "companion" in req ? "companion" : "raceGroup";
-  checkOptions(req, ["message", key], "Requirement");
-  const value = "masterHas" in req ? hasChild(master,referenceId(req.masterHas, "feat")) : "companion" in req ?
-    tagValue(hero,"CompAvail",referenceId(req.companion, "classAbility")) : tagValue(hero,"RaceGroup",referenceId(req.raceGroup, "raceGroup"));
-  return requireThat(req.message,present(value));
+  if ("masterHas" in req) {
+    checkShape(req, { message: "string", masterHas: "value" }, "Requirement");
+    return requireThat(req.message, present(hasChild(master, referenceId(req.masterHas, "feat"))));
+  }
+  if ("companion" in req) {
+    checkShape(req, { message: "string", companion: "value" }, "Requirement");
+    return requireThat(req.message, present(tagValue(hero, "CompAvail", referenceId(req.companion, "classAbility"))));
+  }
+  checkShape(req, { message: "string", raceGroup: "value" }, "Requirement");
+  return requireThat(req.message, present(tagValue(hero, "RaceGroup", referenceId(req.raceGroup, "raceGroup"))));
 }
 
 export function companionAdvancement(level: number) {

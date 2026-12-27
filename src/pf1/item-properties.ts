@@ -1,5 +1,5 @@
 import { grantStages } from "./timing";
-import { checkOptions, ruleLabel } from "../compiler/identity";
+import { checkShape, ruleLabel } from "../compiler/identity";
 import { quantity, nonnegative, type Identity, recordHeader } from "./validation";
 import { type Action, type Host, type Label } from "../adjustment";
 import { on, assignTag, hero, when } from "../program";
@@ -48,11 +48,15 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   const { effects: build, price, ...record } = spec;
   const label = ruleLabel(spec.id, spec.name);
   if (!price || typeof price !== "object") throw Error(label + " — Expected a property price");
-  checkOptions(price, ["bonus", "gold"], label + " price");
-  if (Object.hasOwn(price, "bonus") === Object.hasOwn(price, "gold"))
+  if (("bonus" in price && "gold" in price) || !Object.keys(price).length)
     throw Error(label + " — Specify exactly one price in bonus or gold");
-  if ("bonus" in price) quantity(price.bonus, "price bonus", spec, 1);
-  else nonnegative(price.gold, "gold price", spec);
+  if ("bonus" in price) {
+    checkShape(price, { bonus: "value" }, label + " price");
+    quantity(price.bonus, "price bonus", spec, 1);
+  } else {
+    checkShape(price, { gold: "value" }, label + " price");
+    nonnegative(price.gold, "gold price", spec);
+  }
   const effects = build?.(host) ?? [];
   if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.name);
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },

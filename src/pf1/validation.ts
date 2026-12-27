@@ -1,4 +1,4 @@
-import { integerInRange, checkOptions, checkShape, type OptionShape, ruleLabel } from "../compiler/identity";
+import { integerInRange, checkShape, type OptionShape, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
 import { checkIdentity, identityShape, recordId, type CatalogRecord, type Link, type NamedRef, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
@@ -110,7 +110,7 @@ export function namedId<T extends Record<string, string>>(
   if (value && typeof value === "object") {
     const label = ruleLabel(rule.id, rule.name);
     if (options?.labeled) checkShape<{ id: string; name?: string }>(value, { id: "string", name: "string?" }, label + " " + kind);
-    else checkOptions(value, ["id"], label + " " + kind);
+    else checkShape(value, { id: "string" }, label + " " + kind);
     if (typeof value.id !== "string" || (options?.closed && !Object.values(names).includes(value.id)))
       throw Error(label + " — Unknown " + kind + ": " + value.id);
     return value.id;

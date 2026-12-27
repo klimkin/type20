@@ -31,7 +31,7 @@ export function checkDictionary(value: unknown, label: string) {
 }
 
 // Also check variables and spreads, which bypass excess-property checks.
-export function checkOptions(value: object, allowed: readonly string[], context: string) {
+function checkOptions(value: object, allowed: readonly string[], context: string) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw Error(context + " — Expected an options object");
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) throw Error(context + " — Unknown option: " + key);
