@@ -378,8 +378,9 @@ by one with `bonusLanguageCountAdjustment: -1`.
 
 Monsters and companions accept all nine Pathfinder sizes, from `"fine"`
 to `"colossal"`, or a matching native tag such as `{ id: "Small11" }`.
-A deity accepts the LE and CE aliases or an explicit native alignment tag
-ID. Hero Lab resolves references to installed records.
+A deity accepts all nine alignment abbreviations (`LG`, `NG`, `CG`, `LN`,
+`N`, `CN`, `LE`, `NE`, `CE`) or a matching native ID such as
+`{ id: "LawEvil" }`. Unknown IDs fail the build.
 
 ### Custom magic items
 

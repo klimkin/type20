@@ -104,14 +104,16 @@ export function lookup<T extends object>(names: T, value: unknown, kind: string,
   return names[value as keyof T];
 }
 
+export type NamedChoice<T extends Record<string, string>> = keyof T | { id: T[keyof T] };
+
 export function namedId<T extends Record<string, string>>(
-  names: T, value: keyof T | { id: string }, kind: string, rule: Rule, options?: { closed: true; labeled?: boolean },
+  names: T, value: NamedChoice<NoInfer<T>>, kind: string, rule: Rule, options?: { labeled: true },
 ) {
   if (value && typeof value === "object") {
     const label = ruleLabel(rule.id, rule.name);
     if (options?.labeled) checkShape<{ id: string; name?: string }>(value, { id: "string", name: "string?" }, label + " " + kind);
-    else checkShape(value, { id: "string" }, label + " " + kind);
-    if (typeof value.id !== "string" || (options?.closed && !Object.values(names).includes(value.id)))
+    else checkShape<{ id: string }>(value, { id: "string" }, label + " " + kind);
+    if (!Object.values(names).includes(value.id))
       throw Error(label + " — Unknown " + kind + ": " + value.id);
     return value.id;
   }

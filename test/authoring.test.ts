@@ -48,6 +48,23 @@ test("every price and prerequisite variant checks its own options on a direct bu
   }
 });
 
+test("deities accept all nine alignments and only known native IDs", () => {
+  const shrine = { ...base, portfolio: "Travel", symbol: "Bridge", nation: "Town", domains: [], favoredWeapons: [] };
+  const codes = { LG: "LawGood", NG: "NeutGood", CG: "ChaotGood", LN: "LawNeut", N: "NeutNeut",
+    CN: "ChaotNeut", LE: "LawEvil", NE: "NeutEvil", CE: "ChaotEvil" } as const;
+  for (const alignment of pf.alignments) {
+    const render = (value: Parameters<typeof pf.deity>[0]["alignment"]) =>
+      compile(pf.catalog({ name: "Trial", records: [pf.deity({ ...shrine, alignment: value })] }));
+    const id = codes[alignment];
+    expect(render(alignment)).toContain(`group="AlignTemp" tag="${id}"`);
+    expect(render({ id })).toBe(render(alignment));
+  }
+  // @ts-expect-error A misspelled native tag breaks Hero Lab data loading.
+  expect(() => pf.deity({ ...shrine, alignment: { id: "LawEvl" } })).toThrow(/deity alignment.*LawEvl/);
+  // @ts-expect-error Explicit equipment tags must match a supported slot too.
+  expect(() => pf.equipmentOccupancy({ ...base, slot: { id: "EqipOff" }, occupiedBy: ["double"] })).toThrow(/equipment slot/);
+});
+
 test("unknown options in variables and spreads cannot silently remove a rule", () => {
   const options = { ...base, grant: [pf.languages.auran] };
   expect(() => pf.feat(options)).toThrow(/Trial.*grant/);

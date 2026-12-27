@@ -12,7 +12,7 @@ import { Context } from "./adjustment-entries";
 export { replaceBaseAttack, scaling } from "./combat";
 import { societyExcluded } from "./creatures";
 import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
-import { quantity, recordHeader, type Identity, lookup, namedId } from "./validation";
+import { quantity, recordHeader, type NamedChoice, type Identity, lookup, namedId } from "./validation";
 import { weaponDamage } from "./natural-attacks";
 import { components } from "./components";
 
@@ -91,10 +91,11 @@ export function stance(spec: Identity<"classAbility"> & {
   };
 }
 
+const occupancySlots = { offHand: "EquipOff" } as const;
 export function equipmentOccupancy(spec: Identity<"mechanics"> & {
-  slot: "offHand" | { id: string }; occupiedBy: readonly ("secondary" | "double")[];
+  slot: NamedChoice<typeof occupancySlots>; occupiedBy: readonly ("secondary" | "double")[];
 }): CatalogRecord<"Mechanics"> {
-  const slot = namedId({ offHand: "EquipOff" }, spec.slot, "equipment slot", spec);
+  const slot = namedId(occupancySlots, spec.slot, "equipment slot", spec);
   const fields = { secondary: "wIs2nd", double: "wIsDouble" };
   return {
     ...recordHeader("Mechanics", spec, { slot: "value", occupiedBy: "array" }),

@@ -9,7 +9,7 @@ import { abilityNames, type AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import { sizes, type Size, maneuvers, type Energy, type Maneuver, type NaturalAttack } from "./creature";
 import { abilities } from "./references";
-import { quantity, signedInteger, nonnegative, referenceId, type Identity, recordHeader, lookup, namedId } from "./validation";
+import { quantity, signedInteger, nonnegative, referenceId, type Identity, type NamedChoice, recordHeader, lookup, namedId } from "./validation";
 import { grantLink, type GrantTarget } from "./grants";
 import { attacks, attackCount, naturalDamage } from "./natural-attacks";
 import { energy } from "./senses";
@@ -83,7 +83,7 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
 
 type RaceSize = Size | { id: (typeof sizes)[Size]; name?: string };
 function sizeTag(spec: Creature, label = false) {
-  const size = namedId(sizes, spec.size, "creature size", spec, { closed: true, labeled: true });
+  const size = namedId(sizes, spec.size, "creature size", spec, { labeled: true });
   const name = typeof spec.size === "string" ? (label ? spec.size[0]!.toUpperCase() + spec.size.slice(1) : undefined) : spec.size.name;
   return tag("RaceSize", size, name);
 }
@@ -91,7 +91,7 @@ type StatBlock = Partial<Record<AbilityScore,number>>;
 type Creature<K extends string = string> = Identity<K> & { alignment: Alignment; size: RaceSize; type: RecordRef<"creatureType">; grants: readonly Gift[] };
 const roles = { spellcaster: "Spell", combat: "Combat", skill: "Skill", any: "Any", special: "Special" } as const;
 export type Monster = Creature<"race"> & {
-  role: keyof typeof roles | { id: (typeof roles)[keyof typeof roles] }; pickName: string; environment: string; organization: string; treasure: string;
+  role: NamedChoice<typeof roles>; pickName: string; environment: string; organization: string; treasure: string;
   hitDice: number; hp: number; challenge: number; modifiers: StatBlock;
   featCountAdjustment?: number; casterLevel?: number; bonusLanguageCountAdjustment?: number;
   improve?: readonly Improvement[]; ranksPerHitDie?: readonly RecordRef<"skill">[];
@@ -128,7 +128,7 @@ export function monster(spec: Monster): CatalogRecord<"Race"> {
       rSpCastLev: spec.casterLevel, rCR: spec.challenge, rLangBonus: spec.bonusLanguageCountAdjustment,
       ...Object.fromEntries(Object.entries(spec.modifiers).map(([key,value]) => ["r"+key,value])),
     },
-    tags: [sizeTag(spec), tag("HasType",referenceId(spec.type, "creatureType")), tag("RaceRole",namedId(roles, spec.role, "monster role", spec, { closed: true })),
+    tags: [sizeTag(spec), tag("HasType",referenceId(spec.type, "creatureType")), tag("RaceRole",namedId(roles, spec.role, "monster role", spec)),
       tag("RaceType","NPC"), ...lookup(axes, spec.alignment, "alignment", spec).map(a => tag("Alignment",a))],
     grants: spec.grants, programs: racialImprovements(spec.improve ?? [], spec.ranksPerHitDie ?? []),
   };

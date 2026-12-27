@@ -1,5 +1,5 @@
 import { checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
-import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
+import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, type NamedChoice, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, find, numberField, on, present, when, type Effect } from "../program";
 import type { Action } from "../adjustment";
@@ -79,11 +79,15 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
   };
 }
 
-const dispositions = { LE: "LawEvil", CE: "ChaotEvil" } satisfies Partial<Record<Alignment, string>>;
+const dispositions = {
+  LG: "LawGood", NG: "NeutGood", CG: "ChaotGood",
+  LN: "LawNeut", N: "NeutNeut", CN: "ChaotNeut",
+  LE: "LawEvil", NE: "NeutEvil", CE: "ChaotEvil",
+} as const satisfies Record<Alignment, string>;
 
 export function deity(spec: Identity<"deity"> & {
   portfolio: string; nation: string; symbol: string; worshippers?: string; sacredAnimal?: string;
-  alignment: keyof typeof dispositions | { id: string };
+  alignment: NamedChoice<typeof dispositions>;
   domains: readonly RecordRef<"domain">[]; favoredWeapons: readonly RecordRef<"weapon">[]; category?: string;
 }): CatalogRecord<"Deity"> {
   return {
