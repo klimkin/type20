@@ -1,34 +1,29 @@
-import { modify } from "./macros";
+import { applyOutcome } from "./modifiers";
 import {
-  absent, child, gt, local, multiply, ne, numberField, parens, present, textField,
+  absent, gt, local, ne, numberField, parens, present, textField,
 } from "./expressions";
-import { allowEdits, declare, decrease, increase, set, stopIf, when } from "../compiler/effects";
+import { allowEdits, declare, set, stopIf, when } from "../compiler/effects";
 import { indexed, length, same } from "../compiler/collections";
 import { expiry } from "./pool-expiry";
 import type { PoolPlan } from "./pool-plan";
 
 export function apply(plan: PoolPlan) {
   const { state,size,consumables,ongoing,endWhen } = plan;
-  const bonus = local("bonus"),amount = local("amount"),flags = local("flags","string");
+  const amount = local("amount"),flags = local("flags","string");
   const request = numberField("pMode"),grants = textField("abText");
-  function write({ mod,picks,consumable,slot,index,apply }: PoolPlan["pools"][number]) {
-    const stacks = consumable ? 1 : amount;
-    const changes = mod.operation === "program" ? mod.run(stacks) : apply ? apply(mod,stacks) : picks.map(id => {
-      if (mod.operation === "maximum") return modify("bonus",mod.field,child(id),bonus,true);
-      const magnitude = consumable ? Math.abs(mod.delta) : multiply(amount,Math.abs(mod.delta));
-      const change = mod.delta < 0 ? decrease : increase;
-      return change(numberField(mod.field,child(id)),magnitude);
-    });
+  function write(pool: PoolPlan["pools"][number]) {
+    const { mod, consumable, slot, index } = pool;
+    const changes = applyOutcome(pool, mod, consumable ? 1 : amount);
     const eligible = consumable ? same(indexed(flags,size).at(slot),"A") : gt(amount,0);
     return [
       ...(consumable ? [] : [set(amount,parens(state.counts.at(index)))]),
-      when(eligible,[...(!apply && mod.operation === "maximum" ? [set(bonus,mod.delta)] : []),...changes]),
+      when(eligible,changes),
     ];
   }
   const persistent = ongoing.flatMap(write);
   const expires = endWhen === "allConsumed" ? expiry(plan) : undefined;
   return [
-    declare(bonus),declare(amount),declare(flags),
+    declare(amount),declare(flags),
     when(present(request),[allowEdits,set(request,0)]),stopIf(absent(numberField("pIsOn"))),
     ...state.layout.verify,
     ...(expires ? [...expires.effects,when(absent(expires.ended),persistent)] : persistent),

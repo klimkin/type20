@@ -1,13 +1,8 @@
-import { modifier, effectTarget, type Check, type Modifier } from "../dsl";
-import { child,each,multiply,numberField,type Numeric,type Target,type Filter } from "./expressions";
-import { decrease,forEachPick,increase } from "../compiler/effects";
-import { modify } from "./macros";
+import { modifier, effectTarget, type Check } from "../dsl";
+import { child, each, type Filter } from "./expressions";
+import { forEachPick } from "../compiler/effects";
+import { applyModifier, signedFields } from "./modifiers";
 import type { Amount, Collection } from "../adjustment";
-
-function applyModifier(target: Target,mod: Modifier,stacks: Numeric) {
-  if (mod.operation === "maximum") return modify("bonus",mod.field,target,mod.delta,true);
-  return (mod.delta < 0 ? decrease : increase)(numberField(mod.field,target),multiply(stacks,Math.abs(mod.delta)));
-}
 
 export function collectionCheck(key: string,label: string,source: Collection,filter?: Filter) {
   return effectTarget(key,label,(mod,stacks) => [forEachPick(source,[applyModifier(each,mod,stacks)],filter)]);
@@ -77,15 +72,15 @@ function code(keys: string, n: number) {
 export type CheckBonus = Readonly<{ type: "luck" | "morale"; amount: number }>;
 
 function typedBonus<T extends CheckBonus["type"]>(type: T, keys: string, amount: number) {
-  const stacking = type === "luck" ? "Luck" : "Morale";
+  const { bonus } = signedFields[type];
   if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier");
   // Conferred checks accept penalties. A maximum-stacking tracker still needs a positive magnitude.
   const tracker = () => modifier({
     key: code(keys, amount),
-    field: "Bon" + stacking,
+    field: bonus,
     operation: "maximum",
     delta: amount,
-    label: `+${amount} ${stacking.toLowerCase()}`,
+    label: `+${amount} ${type}`,
   });
   return {
     type, amount,

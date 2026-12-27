@@ -1,3 +1,4 @@
+import { signedFields } from "./modifiers";
 import { checkOptions } from "../compiler/identity";
 import { signedInteger } from "./validation";
 import type { Addition, Against } from "../adjustment";
@@ -109,13 +110,13 @@ function checkTargets(targets: readonly ConferredTarget[]) {
 export function checkModifiers({ amount, type }: CheckBonus, targets: readonly ConferredTarget[]) {
   if (type !== "luck" && type !== "morale")
     throw Error(`Conferred checks support luck and morale, received ${String(type)}`);
-  const stacking = type === "luck" ? "Luck" : "Morale";
+  const { label: stacking } = signedFields[type];
   if (!Number.isSafeInteger(amount) || !amount) throw Error("Expected a signed check modifier");
   if (!targets.length) throw Error("Expected at least one conferred check target");
   const { picks, scores, allAbilities, concentration, resistance } = checkTargets(targets);
   const positive = amount > 0;
   const kind = positive ? "bonus" : "penalty";
-  const field = (positive ? "Bon" : "Pen")+stacking;
+  const field = signedFields[type][kind];
   const stackingTag = "t20"+field;
   const value = local(kind);
   const start = [disabled,inactive,declare(value),set(value,adjustment)];

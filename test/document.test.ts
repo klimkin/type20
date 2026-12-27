@@ -31,13 +31,13 @@ test("a fixed pool rule generates one ability for duplicate bonuses and a linked
   expect(user).toContain("Open the wrench to review or edit effects.");
   expect(user).not.toContain("reading");
   expect(user.match(/compset="Ability"/g)).toHaveLength(1);
-  expect(user).toContain("#applybonus[BonMorale,hero.child[Initiative],bonus]");
+  expect(user).toMatch(/#applybonus\[BonMorale,\s*hero\.child\[Initiative\],/);
   expect(user).toContain("hero.child[svWill].field[Penalty].value -= amount * 2");
   expect(user).not.toContain("BonLuck");
   expect(companion(training)).toBeUndefined();
   const drill = compile({ ...training, layout: rally.layout! });
   expect(drill).toContain("hero.child[Attack].field[Penalty].value -= 2");
-  expect(drill).toContain("#applybonus[BonMorale,hero.child[Initiative],bonus]");
+  expect(drill).toMatch(/#applybonus\[BonMorale,\s*hero\.child\[Initiative\],/);
 });
 
 test("sampled pools can opt into a confirmed reroll independently of expiry", () => {
@@ -108,7 +108,7 @@ test("a permanent aura needs no activation, usage slot or child ability", () => 
     onAdd: [{ target: checks.will,effect: morale(2).persistent() }],endWhen: "manual",
   });
   expect(compile(aura)).not.toMatch(/<bootstrap|compset="Ability"|abilActive/);
-  expect(compile(aura)).toContain("#applybonus[BonMorale,hero.child[svWill],bonus]");
+  expect(compile(aura)).toMatch(/#applybonus\[BonMorale,\s*hero\.child\[svWill\],/);
   expect(() => compile({ ...aura,endWhen: "allConsumed" })).toThrow("Expiry");
   expect(() => compile(spellAdjustment({
     id: "pRows", source: { name: "Aura" }, endWhen: "allConsumed",

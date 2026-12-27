@@ -1,11 +1,11 @@
 import { adjustmentTag } from "./placement";
-import { modify } from "./macros";
+import { applyOutcome } from "./modifiers";
 import {
-  allowEdits,assignTag,assignText,cases,choose,declare,decrease,forEachThing,increase,removeTag,set,stop,stopIf,when,type Effects,
+  allowEdits,assignTag,assignText,cases,choose,declare,forEachThing,increase,removeTag,set,stop,stopIf,when,type Effects,
 } from "../compiler/effects";
 import { left,length,mid,position,range,right,same } from "../compiler/collections";
 import {
-  absent,child,compareText,eachThing,eq,format,hero,isRoot,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
+  absent,compareText,eachThing,eq,format,hero,isRoot,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
   root,self,sum,tagged,textField,uppercase,
 } from "./expressions";
 import { drawPlan } from "../patterns/draw";
@@ -46,15 +46,11 @@ export function scripts(d: Plan) {
   const nleft = local("nleft"),hist = local("hist","string"),val = local("valstr","string"),mode = local("md","string");
   const flag = local("flag","string"),amount = local("amount","string"),cur = local("cur","string");
   const prev = local("prev","string"),armed = local("armed"),now = local("onnow");
-  const bonus = local("bonus"),enabled = local("enabled"),gone = local("gone"),status = local("status","string");
+  const enabled = local("enabled"),gone = local("gone"),status = local("status","string");
   const writes = mods.map(m => when(same(amount,d.modifierCode(m.key)),[
-    ...(m.operation === "maximum" ? [set(bonus,m.delta)] : []),
     ...checks.flatMap((check,k) => {
       if (!d.pairs.has(d.pairKey(check.key,m.key))) return [];
-      const changes = m.operation === "program" ? m.run(1) : check.apply ? check.apply(m,1) : check.picks.map(id => m.operation === "maximum"
-        ? modify("bonus",m.field,child(id),bonus,true)
-        : (m.delta < 0 ? decrease : increase)(numberField(m.field,child(id)),Math.abs(m.delta)));
-      return [when(eq(which,k),changes)];
+      return [when(eq(which,k),applyOutcome(check,m,1))];
     }),stop,
   ]));
   const expires = d.endWhen === "allConsumed";
@@ -119,7 +115,7 @@ export function scripts(d: Plan) {
     set(cur,mid(flags,row-1,1)),set(which,position(codes,mid(buf,2*row-2,1))),set(amount,mid(buf,2*row-1,1)),...life,
   ];
   const apply = (row: number) => [
-    ...read(row),...[bonus,enabled,gone].map(declare),set(enabled,parent),set(gone,0),
+    ...read(row),...[enabled,gone].map(declare),set(enabled,parent),set(gone,0),
     when(same(cur,"X"),[set(gone,1)]),...(expires ? [when(absent(alive),[set(gone,1)])] : []),allowEdits,
     when(present(gone),[set(on,0),when(absent(numberField("pAdjust",root)),[removeTag(self,"Helper",adjustmentTag(d.placement))]),stop]),
     when(same(cur,"P"),[set(on,enabled)]),stopIf(absent(enabled)),

@@ -1,3 +1,4 @@
+import { signedField, signedFields } from "./modifiers";
 import {
   add as increase, equal, forEach, join, maximum, plus, sequenceOf, signed, when, where,
   type Action, type Addition, type Against, type Amount, type CheckTarget, type Filter, type Label, type PickRef, type Predicate, type Stat,
@@ -46,7 +47,7 @@ export const weaponProficiency = (...filters: [Filter<"weapon">, ...Filter<"weap
 // Each type has a separate field, including additive circumstance modifiers.
 const bonusFields = {
   alchemical: "BonAlch", circumstance: "ModCirc", competence: "BonComp", enhancement: "BonEnhance", insight: "BonInsight",
-  luck: "BonLuck", morale: "BonMorale", profane: "BonProfane", sacred: "BonSacred", trait: "BonTrait",
+  luck: signedFields.luck.bonus, morale: signedFields.morale.bonus, profane: "BonProfane", sacred: "BonSacred", trait: "BonTrait",
 };
 export type BonusType = keyof typeof bonusFields | "resistance" | "deflection";
 const onlyOn = { resistance: ["save", "svResist"], deflection: ["armorClass", "tACDeflect"] } as const;
@@ -83,9 +84,10 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
   const { target, field, step } = stat;
   const bonus = { kind: "bonus", bonusType: type, target, additiveField: field, step, amount } as const;
   if (typeof amount === "number" && amount < 0) {
-    if (type !== "morale" && type !== "luck") throw Error("Unsupported typed penalty: " + type);
+    const signed = signedField(type);
+    if (!signed) throw Error("Unsupported typed penalty: " + type);
     if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
-    return { ...bonus, penalty: true, field: "Pen" + bonusFields[type].slice(3) };
+    return { ...bonus, penalty: true, field: signed.penalty };
   }
   const kind = target.kind === "choice" || target.kind === "member" ? target.from.type : target.type;
   if (type === "resistance" || type === "deflection") {

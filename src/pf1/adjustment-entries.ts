@@ -1,3 +1,4 @@
+import { signedField } from "./modifiers";
 import { inputsOf, reads, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
 import { base, OrderingError, resolve, type Slot } from "./resolution";
@@ -396,9 +397,10 @@ export class Context {
           ? e.increase(x.numberField(field,target),amount)
           : modify(action.penalty ? "penalty" : "bonus",field,target,amount,true);
         if (typeof action.amount === "number") return emit(apply);
-        if (action.bonusType !== "morale" && action.bonusType !== "luck")
+        const signed = signedField(action.bonusType);
+        if (!signed)
           return emit(e.when(x.gt(amount,0),[apply]));
-        const penalty = modify("penalty","Pen" + field.slice(3),target,amount,true);
+        const penalty = modify("penalty",signed.penalty,target,amount,true);
         return emit(e.cases([[x.gt(amount,0),[apply]],[x.lt(amount,0),[penalty]]]));
       }
       default: {

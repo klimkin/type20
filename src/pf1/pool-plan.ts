@@ -44,7 +44,7 @@ export function poolPlan(plan: Plan) {
       const consumable = !persistent(mod.key);
       const amount = mod.operation === "program" ? "" : (mod.delta > 0 ? "+" : "") + mod.delta;
       return {
-        consumable, picks, apply, mod, key: pair, slot: consumable ? slots++ : -1,
+        consumable, picks, ...(apply && { apply }), mod, key: pair, slot: consumable ? slots++ : -1,
         target: label, label: amount ? label + " " + amount : label,
       };
     });
