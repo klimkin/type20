@@ -63,7 +63,6 @@ export function recordEffects(spec: EffectSpec, options: Options) {
 }
 
 function compileRecord(spec: EffectSpec, options: Options) {
-  if ("inputs" in spec && !options.choices) throw Error("Only feats and adjustments support inputs");
   const { id, uses, value, toggle, grants = [] } = spec;
   if (toggle !== undefined) {
     if (toggle !== true && typeof toggle !== "string")

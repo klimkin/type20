@@ -71,6 +71,8 @@ export function recordHeader<C extends ComponentSet, T extends ComponentIdentity
   component: C, identity: T, options: OptionShape<Omit<NoInfer<T>, keyof RecordIdentity>>,
 ) {
   checkIdentity(identity);
+  if ("inputs" in identity && !Object.hasOwn(options, "inputs"))
+    throw Error(ruleLabel(identity.id, identity.name) + " — Only feats and adjustments support inputs");
   checkShape(identity, { ...identityShape, ...options } as OptionShape<T>, ruleLabel(identity.id, identity.name));
   if ("casterLevel" in identity && identity.casterLevel !== undefined)
     quantity(identity.casterLevel, "caster level", identity);
