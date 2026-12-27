@@ -86,23 +86,28 @@ export const note = (a: Action) => a.kind === "annotate" || a.kind === "appendDe
   a.kind === "title" || a.kind === "damageNote" || a.kind === "situational";
 const assigned = (a: Action) => a.kind === "set" || a.kind === "heroValue" || a.kind === "title";
 
-function equality(test: Predicate) {
-  if (test.kind !== "compare" || test.op !== "equal" || typeof test.right !== "number") return;
-  if (typeof test.left === "object" && test.left.kind === "counter") return test;
+function requiredCounters(test: Predicate): [Counter, number][] {
+  if (test.kind === "all") return test.terms.flatMap(requiredCounters);
+  if (test.kind !== "compare" || test.op !== "equal") return [];
+  const { left, right } = test;
+  if (typeof left === "object" && left.kind === "counter" && typeof right === "number") return [[left, right]];
+  if (typeof right === "object" && right.kind === "counter" && typeof left === "number") return [[right, left]];
+  return [];
+}
+
+function requirements(effect: Effect) {
+  return effect.parents.flatMap(block => block.kind === "when" ? requiredCounters(block.test) : []);
 }
 
 // Only prove disjointness when the two branches cannot run together.
 export function concurrent(a: Effect, b: Effect) {
   if (a.owner.profile && b.owner.profile && a.owner.profile !== b.owner.profile) return false;
-  for (const guard of a.parents) {
-    const test = guard.kind === "when" && equality(guard.test);
-    if (!test) continue;
-    for (const other of b.parents) {
-      const t = other.kind === "when" && equality(other.test);
-      if (!t || test.left !== t.left || test.right === t.right) continue;
+  for (const [counter, value] of requirements(a)) {
+    for (const [other, amount] of requirements(b)) {
+      if (counter !== other || value === amount) continue;
       // Each activation instance owns its amount. Other controls resolve
       // to the same parent adjustment across all its children.
-      if (a.owner === b.owner || (a.owner.localCounter !== test.left && b.owner.localCounter !== test.left))
+      if (a.owner === b.owner || (a.owner.localCounter !== counter && b.owner.localCounter !== counter))
         return false;
     }
   }

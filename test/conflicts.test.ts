@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  bonusOf, abilityModifier, abilityScore, activation, activations, counter, equal, add, adjustment, below, capAt, checks, choose,
+  all, any, bonusOf, abilityModifier, abilityScore, activation, activations, counter, equal, add, adjustment, below, capAt, checks, choose,
   damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, skills, sequenceOf,
   set, skillBonus, title, weaponBonus, when, where, type Action,
 } from "type20/pf1";
@@ -96,4 +96,14 @@ test("exclusive counter values require the same runtime owner", () => {
     .not.toThrow();
   expect(() => compile(adjustment({ ...base, inputs: [amount], grants: [activation(left), activation(right)] })))
     .not.toThrow();
+});
+
+test("equivalent counter guards prove exclusivity only when every branch requires the value", () => {
+  const amount = counter({ min: 1, max: 2 });
+  const active = equal(1, 1);
+  const trial = (other: Action) => compile(adjustment({ ...base, inputs: [amount],
+    effects: [when(equal(amount, 1), raise), other] }));
+  for (const test of [equal(2, amount), all(active, all(equal(amount, 2), active))])
+    expect(() => trial(when(test, read))).not.toThrow();
+  expect(() => trial(when(any(active, equal(2, amount)), read))).toThrow(/Stealth/);
 });

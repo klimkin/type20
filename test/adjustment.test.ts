@@ -122,6 +122,19 @@ test("Rapid Shot previews the extra attack and descending remaining attacks only
   }
 });
 
+test("a missing feat is never read after a decisive all or any term", () => {
+  const feat = feats.powerAttack;
+  for (const [guard, shown] of [
+    [all(hasRecord(feat), switchedOff(feat)), false],
+    [any(equal(2, 2), all(switchedOff(feat), equal(1, 1))), true],
+  ] as const) {
+    const rule = adjustment({ id: "pSafe", name: "Safe", effects: [when(guard, title("Visible"))] });
+    const fields = { pIsOn: 1, livename: "" };
+    adjustments(compile(rule))(rule.id, fields, { hero: makeHero(), tags: [] });
+    expect(fields.livename).toBe(shown ? "Visible" : "");
+  }
+});
+
 test("a reminder can disappear while the matching ability is active", () => {
   const xml = compile(adjustment({ id: "pHint", name: "Hint",
     effects: [when(hasRecord(feats.powerAttack), when(switchedOff(feats.powerAttack), title("Power Attack is off")))] }));

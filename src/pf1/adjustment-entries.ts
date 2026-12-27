@@ -297,7 +297,12 @@ export class Context {
         if (!test.terms.length) throw Error("Empty predicate");
         const name = "hits"+ ++this.conditions,terms = test.terms.map(t => this.condition(t));
         const hits = e.calculated<number>(name,"number",dest => [
-          e.set(dest,0),...terms.map(term => e.when(term,[e.increase(dest,1)])),
+          e.set(dest,0),
+          ...terms.map((term, i) => {
+            const check = e.when(term,[e.increase(dest,1)]);
+            // Later terms may dereference a pick whose existence was just tested.
+            return i === 0 ? check : e.when(x.eq(dest, test.kind === "all" ? i : 0), [check]);
+          }),
         ]);
         return test.kind === "all" ? x.eq(hits,terms.length) : x.gt(hits,0);
       }
