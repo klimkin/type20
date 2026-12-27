@@ -15,7 +15,7 @@ type Weapon = {
   damageAbility: Attribute | null;
   tags?: string[];
 };
-export type Character = {
+export type Character = Pick<Options, "races" | "creatureTypes"> & {
   knownTags?: readonly string[];
   scores?: Partial<Record<Attribute, number>>;
   saves?: Partial<Record<keyof typeof saves, number>>;
@@ -130,6 +130,11 @@ function native(base: Character) {
   // Do not expose finalized values to earlier scripts, even as zero.
   const at = (phase: string, priority: number, run: () => void) => ({ ...point(phase, priority), run });
   const events = [
+    // The live trial first observed both predicates at this point.
+    at("PreLevel", 10000, () => {
+      if (base.races) options.races = base.races;
+      if (base.creatureTypes) options.creatureTypes = base.creatureTypes;
+    }),
     at("PostLevel", 7500, () => {
       if (base.level !== undefined) options.level = base.level;
       if (base.bab !== undefined) options.bab = base.bab;

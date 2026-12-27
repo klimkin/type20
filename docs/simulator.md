@@ -64,6 +64,10 @@ regression test at the lowest tier that can reproduce it.
   `knownTags: ["Campaign.Trained"]` on the character or script options.
   This declares a name without assigning it. A tag present on a character
   does not by itself establish that its spelling is valid.
+- Supply matching race IDs in `races` and creature type IDs in `creatureTypes`
+  for `hasRace` and `hasType`. Use an empty array for no matches. The
+  simulator doesn't infer types or ability scores from a race. Both inputs
+  become available at the [first tested stage](property-testing.md#race-and-creature-type-checks).
 - Scores default to 10. Save bases exclude the ability modifier. Skill
   bases exclude ranks and any linked ability modifier. Supply the skill's
   ability and Knowledge membership when applicable.

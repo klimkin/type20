@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import * as pf from "type20/pf1";
 import { grantCases, references } from "./fixtures/references";
+import { pathfinder } from "./simulation/pathfinder";
 
 test("rated grants cannot lose their rating in a lookup or replacement", () => {
   for (const gift of [pf.senses.darkvision(60), pf.energyResistance("fire", 10)]) {
@@ -31,6 +32,31 @@ test("ability eligibility arrives after bonuses but is available to titles and p
     for (const amount of [3, pf.plus(3, pf.skillRanks(pf.skills.fly))])
       expect(() => build(pf.when(check, pf.add(pf.checks.reflex, amount)))).toThrow(/hasAbility.*hasRecord/);
   }
+});
+
+test("race and type checks match the live hero before and after skill ranks", () => {
+  const human = pf.hasRace(pf.record(pf.components.races, "rHuman", "Human"));
+  const humanoid = pf.hasType("tpHumanoid");
+  const ranks = pf.skillRanks(pf.skills.fly);
+  const trial = pf.feat({ id: "fT20RaceQ", name: "Lineage timing", effects: [
+    pf.when(human, pf.add(pf.checks.fortitude, 2)),
+    pf.when(humanoid, pf.add(pf.checks.reflex, 3)),
+    pf.when(pf.hasRace("rElf"), pf.add(pf.checks.will, 7)),
+    pf.when(pf.hasType(pf.creatureTypes.animal), pf.add(pf.checks.will, 9)),
+    pf.when(human, pf.add(pf.checks.fortitude, pf.plus(4, ranks))),
+    pf.when(humanoid, pf.add(pf.checks.reflex, pf.plus(5, ranks))),
+    pf.when(pf.all(human, humanoid), pf.title("Both lineage checks passed")),
+  ] });
+  const run = pathfinder(compile(pf.catalog({ name: "Trial", records: [trial] })));
+  const entry = { id: trial.identity.id };
+  const skills = { skFly: { base: 0 } };
+  expect(run({ skills, races: [], creatureTypes: [] }, entry).totals).toMatchObject({ svFort: 0, svRef: 0, svWill: 0 });
+  const result = run({ skills, races: ["rHuman"], creatureTypes: ["tpHumanoid"] }, entry);
+  expect(result.totals).toMatchObject({ svFort: 6, svRef: 8, svWill: 0 });
+  expect(result.entries[entry.id]!.livename).toBe("Both lineage checks passed");
+  const elf = run({ skills, races: ["rElf"], creatureTypes: ["tpHumanoid"], scores: { aCON: 8, aDEX: 12 } }, entry);
+  expect(elf.totals).toMatchObject({ svFort: -1, svRef: 9, svWill: 7 });
+  expect(elf.entries[entry.id]!.livename).toBeUndefined();
 });
 
 const predicates = {

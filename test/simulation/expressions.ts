@@ -35,6 +35,8 @@ export type Options = Menus & {
   checkTotal?: (id: string, field: string) => number | undefined;
   level?: number;
   classLevel?: number;
+  races?: readonly string[];
+  creatureTypes?: readonly string[];
   bab?: number;
   ranks?: Record<string, number>;
   minions?: Record<string, string[]>;
@@ -282,6 +284,10 @@ function reference(token: string, use: TagUse): Expression {
     const id = owner[field] ?? pick?.fields.id;
     return selection[2] === "ischosen" ? Number(!!id) : required(id,token);
   };
+  const race = /^#hasrace\[(\w+)\]$/.exec(token);
+  if (race) return f => Number(required(f.races, token).includes(race[1]!));
+  const type = /^#hastype\[(\w+)\]$/.exec(token);
+  if (type) return f => Number(required(f.creatureTypes, token).includes(type[1]!));
   const feat = /^#hasfeat\[(\w+)\]$/.exec(token);
   if (feat) return f => Number(f.hero.feats.has(feat[1]!));
   const live = /^hero\.childlives\[(\w+)\]$/.exec(token);

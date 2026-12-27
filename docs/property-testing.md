@@ -157,6 +157,24 @@ prerequisite failed. Pathfinder forwards HasAbility at Final/900000000.
 The [condition tests](../test/record-conditions.test.ts) require the
 compiler to refuse the early reads, including inside compound conditions.
 
+### Race and creature type checks
+
+On a disposable hero with no Fly ranks, a feat checked Human for +2
+Fortitude and Humanoid for +3 Reflex at PreLevel/10000. It checked them
+again at PostAttr/12000 for +4 and +5 respectively, each plus Fly ranks.
+The early Elf and Animal checks gave +7 and +9 Will respectively.
+
+| Race | Fortitude | Reflex | Will | Failed feat prerequisites |
+| --- | ---: | ---: | ---: | --- |
+| Unselected | +0 | +0 | +0 | Human and Humanoid |
+| Human | +6 | +8 | +0 | None |
+| Elf | −1 | +9 | +7 | Human |
+
+The Elf totals include −1 from Constitution and +1 from Dexterity.
+Only the Human displayed the title requiring both matches. The
+[offline replay](../test/record-conditions.test.ts) covers the saves and
+title. These results establish availability at the tested stages only.
+
 ## Extending coverage
 
 Use the Authoring Kit for script permissions, [field trials](adjustment-storage.md) and the Pathfinder editor for storage, and `timing.xml` for execution order. Record the Classic and game data versions alongside new observations. Keep rule-specific limits such as the Telekinesis cap and Guarded Stance's situational bonus in [catalog tests](../test/catalog.test.ts).
