@@ -4,7 +4,7 @@ import { compile } from "type20/herolab";
 import * as pf from "type20/pf1";
 import { parseXml } from "../tools/xml";
 
-import { queries, references } from "./fixtures/references";
+import { queries, referenceCases, references } from "./fixtures/references";
 
 const base = { id: "xTrial", name: "Trial" };
 const creature = { ...base, grants: [], size: "medium", alignment: "N", type: pf.creatureTypes.animal } as const;
@@ -81,14 +81,17 @@ for (const name of Object.keys(builders) as Builder[]) {
   test(name + " checks all replacement kinds and preserves the target ID", () => {
     const valid = new Set<Reference>(["external", ...allowed[name]]);
     // Exercise the direct build path even for inputs TypeScript rejects.
-    const create = builders[name] as (ref: (typeof references)[Reference]) => ReturnType<typeof pf.catalog>;
-    for (const key of Object.keys(references) as Reference[]) {
-      const ref = references[key];
+    const create = builders[name] as (ref: unknown) => ReturnType<typeof pf.catalog>;
+    for (const { key, ref, exact, label, id } of referenceCases) {
       const build = () => compile(create(ref));
-      if (valid.has(key)) {
+      const broadOnly = (key === "races" && name === "animalCompanion") ||
+        (key === "abilities" && name !== "racialAbility") ||
+        ((key === "gear" || key === "belt") && name !== "gear");
+      const direct = typeof ref === "object" && "identity" in ref;
+      if (valid.has(key) && !(exact && broadOnly) && !direct) {
         const thing = parseXml(build()).one("thing", { id: base.id });
-        expect(thing.attr("replaces"), key).toBe(typeof ref === "string" ? ref : ref.id);
-      } else expect(build, key).toThrow(/Trial \(xTrial\).*replacement/);
+        expect(thing.attr("replaces"), label).toBe(id);
+      } else expect(build, label).toThrow(/Trial \(xTrial\).*replacement/);
     }
   });
 }

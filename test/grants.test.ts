@@ -4,7 +4,7 @@ import { compile } from "type20/herolab";
 import * as pf from "type20/pf1";
 import { creatureForm } from "type20/custom-forms";
 import { parseXml } from "../tools/xml";
-import { references } from "./fixtures/references";
+import { grantCases, references } from "./fixtures/references";
 import { required, type Fields, type Options } from "./simulation/expressions";
 import { chronological, point, schedule, timing } from "./simulation/schedule";
 
@@ -84,21 +84,17 @@ for (const name of Object.keys(helpers) as Helper[]) {
     const valid = new Set<Reference>(allowed[name]);
     // Direct builds execute JavaScript even for invalid TypeScript inputs.
     const create = helpers[name] as (ref: unknown) => pf.CatalogRecord;
-    for (const key of Object.keys(references) as Reference[]) {
-      const ref = references[key];
-      const id = typeof ref === "string" ? ref : ref.id;
-      for (const target of [ref, asFeature(ref)]) {
-        const compileTarget = () => build(create(target));
-        if (!valid.has(key)) {
-          expect(compileTarget, key).toThrow(/reference|weapons initialize before|fixed class ability/);
-          continue;
-        }
-        const grants = compileTarget().all("thing").flatMap(thing => thing.all("bootstrap"));
-        const gifts = grants.filter(b => b.attr("thing") === id);
-        expect(gifts, key).toHaveLength(1);
-        const exempt = key === "feats" || (key === "external" && valid.has("feats"));
-        expect(gifts[0]!.all("autotag").some(t => t.attr("tag") === "skipprereq"), key).toBe(exempt);
+    for (const { key, id, ref, label } of grantCases) {
+      const compileTarget = () => build(create(ref));
+      if (!valid.has(key)) {
+        expect(compileTarget, label).toThrow(/reference|weapons initialize before|fixed class ability/);
+        continue;
       }
+      const grants = compileTarget().all("thing").flatMap(thing => thing.all("bootstrap"));
+      const gifts = grants.filter(b => b.attr("thing") === id);
+      expect(gifts, label).toHaveLength(1);
+      const exempt = key === "feats" || (key === "external" && valid.has("feats"));
+      expect(gifts[0]!.all("autotag").some(t => t.attr("tag") === "skipprereq"), label).toBe(exempt);
     }
     for (const ref of [undefined, null, "", pf.special("xOther", "Other", "Text"), pf.procedure("Call")])
       expect(() => create(ref)).toThrow(/record|reference|existing ability/);
@@ -143,15 +139,13 @@ for (const name of Object.keys(adjustments) as AdjustmentPath[]) {
   test(name + " grants only compatible records while active", () => {
     const create = adjustments[name] as (ref: unknown) => pf.Adjustment;
     const valid = new Set<Reference>(withWeapons);
-    for (const key of Object.keys(references) as Reference[]) {
-      const ref = references[key];
+    for (const { key, id: target, ref, label } of grantCases) {
       const build = () => compile(create(ref));
       if (!valid.has(key)) {
-        expect(build, key).toThrow(/Trial .*reference, received/);
+        expect(build, label).toThrow(/Trial .*reference, received/);
         continue;
       }
       const owner = parseXml(build()).one("thing", { id: base.id });
-      const target = typeof ref === "string" ? ref : ref.id;
       const grant = owner.one("bootstrap", { thing: target });
       if (key === "feats" || key === "external") expect(grant.one("autotag", { group: "thing" }).attr("tag")).toBe("skipprereq");
       const guard = grant.one("containerreq");
