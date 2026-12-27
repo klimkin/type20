@@ -82,8 +82,9 @@ const builtin = new Set([
 ]);
 const heroFields = new Set(["tSize", "tReach", "tHitDice", "tConcCheck"]);
 const movement = new Set(["xClimb", "xSwim", "xFly", "xBurrow"]);
-function checkTarget(f: Frame, id: string, known = builtin) {
-  if (!known.has(id) && !Object.hasOwn(f.hero.sheet, id) && !Object.hasOwn(f.hero.abilities, id))
+const nonPicks = new Set([...heroFields, ...movement, "tSpeed", "tACDodge"]);
+function checkTarget(f: Frame, id: string) {
+  if (nonPicks.has(id) || (!builtin.has(id) && !Object.hasOwn(f.hero.sheet, id) && !Object.hasOwn(f.hero.abilities, id)))
     throw Error("Unknown simulation target: " + id);
   return id;
 }
@@ -180,8 +181,15 @@ export function location(token: string): [Slot, string] {
   }
   if ((match = /^(?:herofield\[(\w+)\]\.value|#value\[(\w+)\])$/.exec(token))) {
     const key = (match[1] ?? match[2])!;
-    const known = match[1] ? heroFields : movement;
-    return [f => { checkTarget(f, key, known); return f.hero.sheet; }, key];
+    // A slot in the flattened sheet does not imply that every access
+    // path exists. #value reads an ability's abValue, never a pick bonus.
+    if (match[2] && !movement.has(key)) return [f => {
+      const ability = f.hero.abilities[key];
+      if (!ability || !Object.hasOwn(ability, "abValue")) throw Error("Unknown simulation target: " + token);
+      return ability;
+    }, "abValue"];
+    if (match[1] && !heroFields.has(key)) throw Error("Unknown simulation target: " + token);
+    return [f => f.hero.sheet, key];
   }
   if (/^[a-z]\w*$/i.test(token)) return [f => {
     if (!Object.hasOwn(f.locals, token)) throw Error("Undeclared simulation variable: " + token);

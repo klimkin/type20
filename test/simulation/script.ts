@@ -100,7 +100,8 @@ function statement(line: string): Statement {
     const target = modifierTarget(owner === "each" ? "eachpick" : owner.replace(/^hero\.childfound\[/, "hero.child["));
     const text = macroArgument(note[2]!);
     return f => {
-      f.notes?.push({ target: target(f), text: String(text(f)), source: String(required(f.self[note[3]!],line)) });
+      const entry = { target: target(f), text: String(text(f)), source: String(required(f.self[note[3]!],line)) };
+      f.notes?.push(entry);
     };
   }
   const enhance = /^#enhancementbonus\[((?:root\.)?field\[(?:pChosen2?|usrChosen[123])\]\.chosen),\s*([^,]+)\]$/.exec(line);

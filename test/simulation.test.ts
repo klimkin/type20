@@ -128,6 +128,21 @@ test("the simulator rejects unknown destinations and nonstacking circumstance ma
   expect(h.sheet.svWill).toBe(3);
 });
 
+test("a populated field cannot authorize the wrong path or hide a bad note", () => {
+  const h = hero();
+  h.sheet.svWill = 4;
+  h.sheet.tSize = 0;
+  h.abilities.xFocus = { abValue: 3 };
+  for (const source of [
+    "herofield[svWill].value += 2", "#value[svWill] += 3", "herofield[xFocus].value += 2",
+    "hero.child[tSize].field[Bonus].value += 1",
+    '#situational[hero.child[svWil],"Trial",field[name].text]',
+  ]) expect(() => script(source)({ name: "Trial" }, { hero: h })).toThrow(/Unknown simulation target/);
+  script("hero.child[svWill].field[Bonus].value += 5\n#value[xFocus] += 1")({}, { hero: h });
+  expect(h.sheet).toEqual({ svWill: 9, tSize: 0 });
+  expect(h.abilities.xFocus!.abValue).toBe(4);
+});
+
 test("simulated writes cannot create a misspelled field on any record", () => {
   const fields = { abValue: 4 }, pick = { fields, tags: [] }, h = hero();
   h.weapons.push(pick);
