@@ -5,7 +5,7 @@ import {
   abilities, books, classAbilities, classAbility, classes, gear, equipment, creatureTypes, domains, feats, ragePower, skills, spells, userSource, weapons,
   add, abilityDC, itemSpell, competence, components, pickOf, record, skillBonus,
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
-  abilityModifier, against, dodgeBonus, scaling, floorDivide, sourceClassLevel, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem,
+  abilityModifier, against, dodgeBonus, scaling, floorDivide, sourceClassLevel, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, stance, thrownAttack, wondrousItem, channelDice,
 } from "type20/pf1";
 
 import bellwater from "../examples/bellwater";
@@ -85,8 +85,7 @@ test("a different skill item controls its slot policy, price, limits and linked 
 test("catalog fields, equipment timing and requirements vary independently", () => {
   const xml = generate(
     wondrousItem({ ...fixture, cost: 15, slot: "neck",
-      effects: [add(skillBonus(pickOf(skills.perception)), competence(3))],
-      equipped: [{ channel: "negative", extraDice: 1 }],
+      effects: [add(skillBonus(pickOf(skills.perception)), competence(3)), channelDice("negative", 1)],
     }),
     animalTrick({ id: "tJump", name: "Jump", dc: 12, requiresFeat: "fJump" }),
     deity({ id: "dT", name: "Test", alignment: "LE", symbol: "Y", nation: "T", portfolio: "Life",

@@ -45,6 +45,7 @@ export const timing: Record<Step, [string, number]> = {
   checks: ["PreLevel", 10000],
   naturalArmor: ["PreLevel", 10000],
   conditionBonus: ["PreLevel", 10000],
+  abilities: ["PostLevel", 19000],
   afterLevels: ["PostLevel", 12000],
   attributeBonus: ["PreAttr", 10000],
   scoresReady: ["PostAttr", 1000],

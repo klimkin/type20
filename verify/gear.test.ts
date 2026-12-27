@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { abilityModifier, add, against, catalog, checks, circumstance, gear } from "type20/pf1";
+import { abilityModifier, add, against, catalog, checks, circumstance, gear, channelDice, wondrousItem } from "type20/pf1";
 import gearExample from "../examples/gear";
 import { hero } from "../test/simulation/expressions";
 import { script } from "../test/simulation/script";
@@ -62,4 +62,17 @@ test("the cape and its granted spell share the same once-per-day limit", () => {
   expect(cape.one("tag", { group: "Usage" }).attr("tag")).toBe("Day");
   expect(spell.one("autotag", { group: "Usage" }).attr("tag")).toBe("Day");
   expect(spell.one("autotag", { group: "Helper" }).attr("tag")).toBe("ItemSpell");
+});
+
+test("channel dice require both the worn item and its toggle", () => {
+  const cloak = wondrousItem({ id: "ioFocus", name: "Focus", slot: "shoulders", toggle: true,
+    effects: [channelDice("positive", 2), add(checks.will, 1)] });
+  const xml = parseXml(compile(catalog({ name: "Faith", records: [cloak] })));
+  const steps = schedule([xml.one("thing")]);
+  for (const gIsEquip of [0, 1]) for (const abilActive of [0, 1]) {
+    const h = hero();
+    h.classAbilities = ["Pos", "Neg"].map(kind => ({ fields: { abValue2: 3 }, tags: ["Helper.Channel" + kind] }));
+    for (const step of steps) step.evaluate({ gIsEquip, abilActive }, { hero: h });
+    expect(h.classAbilities.map(a => a.fields.abValue2)).toEqual(gIsEquip && abilActive ? [5, 3] : [3, 3]);
+  }
 });

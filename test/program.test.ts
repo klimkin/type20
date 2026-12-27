@@ -4,7 +4,7 @@ import { adjustments } from "./simulation/adjustments";
 import { parseXml } from "../tools/xml";
 import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
-import { adjustment, counter, title, signed, catalog, feat, monster, wondrousItem } from "type20/pf1";
+import { adjustment, counter, title, signed, catalog, feat, monster, wondrousItem, whileEquipped } from "type20/pf1";
 import { bonusItems } from "type20/bonus-items";
 import { compile, companion } from "type20/herolab";
 
@@ -75,7 +75,7 @@ test("one effect works in an equipped item, a feat, a race and an adjustment", (
   const protect = p.modify("bonus","BonResist",p.child("svFort"),2);
   const programs = [p.on("checks",[protect])];
   const xml = compile([catalog({ name: "Defense", records: [
-    wondrousItem({ id: "ioWard",name: "Ward",slot: "neck",cost: 800,equipped: [protect] }),
+    wondrousItem({ id: "ioWard",name: "Ward",slot: "neck",cost: 800,programs: [p.on("equipment", [whileEquipped([protect])])] }),
     feat({ ...fixture,programs }),
     monster({ id: "rWolf",name: "Wolf",alignment: "N",size: "medium",type: "tpAnimal",grants: [],
       role: "combat",pickName: "Wolf",environment: "Forest",organization: "Pack",treasure: "None",

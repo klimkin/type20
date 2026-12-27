@@ -1,10 +1,10 @@
 import {
-  add as increase, equal, join, maximum, plus, sequenceOf, signed, when, where,
+  add as increase, equal, forEach, join, maximum, plus, sequenceOf, signed, when, where,
   type Action, type Addition, type Against, type Amount, type CheckTarget, type Filter, type Label, type PickRef, type Predicate, type Stat,
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
 import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
-import { lookup } from "./validation";
+import { lookup, quantity } from "./validation";
 import { components } from "./components";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
@@ -115,6 +115,14 @@ export const weaponBonus = (target: PickRef<"weapon">): Stat =>
   ({ kind: "stat", target: checkedPick(target, "weapon"), field: "Bonus", step: "weaponAttack" });
 export const abilityDC = (target: PickRef<"ability">): Stat =>
   ({ kind: "stat", target: checkedPick(target, "ability"), field: "abDC", step: "difficulty" });
+
+export function channelDice(channel: "positive" | "negative", dice: number): Action {
+  const tag = lookup({ positive: "ChannelPos", negative: "ChannelNeg" }, channel, "channel");
+  quantity(dice, "extra channel dice");
+  return forEach(where(components.abilities, { type: "ability", group: "Helper", tag }), target => [
+    increase({ kind: "stat", target, field: "abValue2", displayName: channel + " channel dice", step: "abilities" }, dice),
+  ]);
+}
 
 // Every channeling class ability displays the DC of one shared resource, so raising
 // the DC of the ability itself has no effect.

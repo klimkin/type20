@@ -1,8 +1,7 @@
 import { checkOptions, ruleLabel, withRuleContext } from "../compiler/identity";
 import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
-import { bonus, each, find, forEachPick, increase, numberField, on, present, tagged, when,
-  type Effect } from "../program";
+import { bonus, find, numberField, on, present, when, type Effect } from "../program";
 import type { Action } from "../adjustment";
 import { effectKeys, equipmentEffects, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
@@ -21,27 +20,7 @@ export function catalog(spec: Parameters<typeof buildCatalog>[0]) {
   return buildCatalog(spec);
 }
 
-type EquippedEffect =
-  | { channel: "positive" | "negative"; extraDice: number }
-  | Effect;
-
 export const whileEquipped = (changes: readonly Effect[]) => when(present(numberField("gIsEquip")),changes);
-
-function equippedEffects(effects: readonly EquippedEffect[]) {
-  const early: Effect[] = [], late: Effect[] = [];
-  for (const effect of effects) {
-    if ("channel" in effect) {
-      checkOptions(effect, ["channel", "extraDice"], "Channel");
-      quantity(effect.extraDice, "extra channel dice");
-      late.push(forEachPick("Ability",[increase(numberField("abValue2",each),effect.extraDice)],
-        tagged("Helper",lookup({ positive: "ChannelPos", negative: "ChannelNeg" }, effect.channel, "channel"))));
-    } else early.push(effect);
-  }
-  return [
-    ...(early.length ? [on("equipment",[whileEquipped(early)])] : []),
-    ...(late.length ? [on("abilities",[whileEquipped(late)])] : []),
-  ];
-}
 
 export const bodySlots = {
   waist: "EqpWaist", body: "EqpBody", torso: "EqpTorso", eyes: "EqpEyes", feet: "EqpFoot",
@@ -68,12 +47,12 @@ function equippedSkill(action: Action) {
 
 export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions & {
   cost?: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
-  slot: BodySlot; equipped?: readonly EquippedEffect[];
+  slot: BodySlot;
 }): CatalogRecord {
   if (spec.cost !== undefined) nonnegative(spec.cost, "cost", spec);
   if (spec.weight !== undefined) nonnegative(spec.weight, "weight", spec);
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
-  const equipped = [...spec.equipped ?? []];
+  const equipped: Effect[] = [];
   const nativeSkills: Action[] = [];
   const actions = withRuleContext(ruleLabel(spec.id, spec.name), () => (spec.effects ?? []).filter(action => {
     const skill = spec.toggle === undefined && equippedSkill(action);
@@ -86,7 +65,7 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
   const effects = equipmentEffects({ ...spec, effects: actions }, nativeSkills);
   return {
     ...recordHeader("Wondrous", spec, [
-      ...effectKeys, "cost", "weight", "casterLevel", "school", "slot", "equipped",
+      ...effectKeys, "cost", "weight", "casterLevel", "school", "slot",
     ]),
     grants: effects.grants, analysis: effects.analysis,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
@@ -95,7 +74,7 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
       tag("Helper", "EquipMag", "EquipMag"),
       ...(spec.school !== undefined ? [lookup(schools, spec.school, "school", spec)] : []), ...(spec.uses ? [tag("Helper","ShowSpec"), tag("Helper","EquipAvail")] : []), ...effects.tags,
     ],
-    programs: [...equippedEffects(equipped), ...effects.programs],
+    programs: [...(equipped.length ? [on("equipment",[whileEquipped(equipped)])] : []), ...effects.programs],
   };
 }
 

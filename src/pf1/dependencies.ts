@@ -91,7 +91,7 @@ export function schedule(step: Step, input: Read, id: string): Step {
     attributeBonus: "ability score bonuses", conditionBonus: "condition bonuses",
     replaceType: "damage type replacements", extendType: "damage type additions",
     checks: "check bonuses", damage: "damage bonuses", weaponAttack: "weapon bonuses",
-    abilityValue: "ability values", enhancement: "equipment enhancements",
+    abilities: "class abilities", abilityValue: "ability values", enhancement: "equipment enhancements",
   };
   const sources: Record<string, string> = {
     abilityScore: "the final ability score", attrvalue: "the final ability score", attrmod: "the ability modifier",

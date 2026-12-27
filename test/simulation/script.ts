@@ -16,10 +16,10 @@ function collection(line: string): (f: Frame) => Iterable<PickState> {
   if (line === "foreach pick in hero from Spellcast") return f => f.hero.casters;
   if (line === "foreach pick in hero from BaseAttr")
     return () => ["aSTR","aDEX","aCON","aINT","aWIS","aCHA"].map(id => ({ fields: { id }, tags: [] }));
-  const gear = /^foreach pick in hero from (BaseArmor|BaseWep) where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
+  const gear = /^foreach pick in hero from (BaseArmor|BaseWep|Ability) where "(!?\w+\.\w+(?: & !?\w+\.\w+)*)"$/.exec(line);
   if (gear) {
     const terms = gear[2]!.split(" & ");
-    return f => (gear[1] === "BaseArmor" ? f.hero.armor : f.hero.weapons).filter(item => terms.every(term =>
+    return f => (gear[1] === "Ability" ? f.hero.classAbilities : gear[1] === "BaseArmor" ? f.hero.armor : f.hero.weapons).filter(item => terms.every(term =>
       item.tags.includes(term.replace(/^!/,"")) !== term.startsWith("!")));
   }
   // The harness supplies the matching installed definitions.

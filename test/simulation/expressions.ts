@@ -9,12 +9,13 @@ export type Hero = {
   bonuses: Record<string, Record<string, number>>;
   weapons: PickState[];
   equipment: PickState[];
+  classAbilities: PickState[];
   abilities: Record<string, Fields>;
   armor: PickState[];
   casters: PickState[];
 };
 export function hero(): Hero {
-  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], abilities: {}, armor: [], casters: [] };
+  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, armor: [], casters: [] };
 }
 export type Menus = {
   chosen?: PickState;

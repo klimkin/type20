@@ -231,7 +231,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
       "Test (pTest) — Missing supplement target"],
     ['gear({...base, cost:1, weight:1, protection: { save: checks.will }})', "Unknown option: protection"],
     ['wondrousItem({...base, slot: "neck", inputs: [choose(hero.skills)]})', "support inputs"],
-    ['wondrousItem({...base, slot: "neck", equipped: [{channel:"Positive",extraDice:1}]})', "Unknown channel"],
+    ['wondrousItem({...base, slot: "neck", effects: [channelDice("Positive",1)]})', "Unknown channel"],
     ['adjustment({...base, inputs:[w], effects:damageType(w,"piercing","Add")})', "mode add or replace"],
     ['adjustment({...base, inputs:[w], effects:damageType(w,"piercing")})', "mode add or replace"],
     ['animalTrick({...base, dc:12, requiresFeat:domains.law})', "feat reference"],
@@ -245,7 +245,7 @@ test("direct builds refuse retired options and ambiguous fallbacks without repla
     ['tracker({disabled:"Pause"})', "Unknown disabled"],
     ['tracker({spendOn:"start"})', "Unknown spending"],
   ] as const) {
-    await Bun.write(source, `import {gear, equipment, against, add, checks, adjustment, wondrousItem, damageType, choose, hero,
+    await Bun.write(source, `import {gear, equipment, against, add, checks, adjustment, wondrousItem, channelDice, damageType, choose, hero,
       chooseRace, domains, animalTrick, thrownAttack, spellAdjustment, effectPools, luck, catalog, feat, feats, skills} from ${JSON.stringify(pf1)};
       import {modifier} from ${JSON.stringify(pathToFileURL(resolve("src/core.ts")).href)};
       const base = { id:"pTest", name:"Test" }, w = choose(hero.weapons);
