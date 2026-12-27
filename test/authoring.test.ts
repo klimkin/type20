@@ -616,3 +616,10 @@ test("shared option diagnostics include the rule, option and rejected value (doc
   expect(() => pf.feat({ ...base, effects, uses: { count: -1, per: "day" } })).toThrow(/Trial.*use count.*-1/);
   expect(() => pf.monster({ ...monster, pickName: false as never })).toThrow(/Trial.*pickName.*false/);
 });
+
+
+test("invalid function options report their type without exposing their source (docs/commands.md)", () => {
+  const invalid = () => "body that does not belong in a diagnostic";
+  expect(() => pf.monster({ ...monster, pickName: invalid as never }))
+    .toThrow("Trial (xTrial) — Expected text for pickName, received function");
+});

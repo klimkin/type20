@@ -33,6 +33,7 @@ export function ruleLabel(id: string, name?: string) {
 }
 
 export function describeInput(value: unknown): string {
+  if (typeof value === "function") return "function";
   if (typeof value === "string") return JSON.stringify(value.length > 80 ? value.slice(0, 77) + "..." : value);
   if (value === null || typeof value !== "object") return String(value);
   if (Array.isArray(value)) return value.length ? "array with " + value.length + " entries" : "[]";
