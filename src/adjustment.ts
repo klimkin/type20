@@ -48,8 +48,8 @@ export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {
   return { kind: "fixed", type: ref.recordType, id: ref.id, ...(ref.displayName && { displayName: ref.displayName }) };
 }
 function namedTarget(ref: Reference) {
-  const displayName = recordName(ref);
-  return { id: recordId(ref), ...(displayName && { displayName }) };
+  const id = recordId(ref), displayName = recordName(ref);
+  return { id, ...(displayName && { displayName }) };
 }
 
 export function hasRecord(target: Exclude<Reference, string>): Predicate {

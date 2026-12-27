@@ -9,8 +9,17 @@ import type { Feature, NativeRecord } from "./references";
 // Some installed records can be referenced by ID without a query component.
 export type NamedRef<K extends string> = Readonly<{ kind: "reference"; recordType: K; id: string; name: string }>;
 export type RecordRef<K extends string = string> = string | NativeRecord<K> | NamedRef<K>;
-export function recordId(ref: Link | CatalogRecord) {
-  return typeof ref === "string" ? ref : "identity" in ref ? ref.identity.id : ref.id;
+// Grants can carry a range or rating. Reading just their ID would silently
+// discard that information in replacements, predicates and lookups.
+export function isRecordRef(ref: unknown): ref is RecordRef {
+  return typeof ref === "string" || !!ref && typeof ref === "object" && "kind" in ref &&
+    (ref.kind === "definition" || ref.kind === "reference");
+}
+
+export function recordId(ref: RecordRef | CatalogRecord) {
+  if (ref && typeof ref === "object" && "identity" in ref) return ref.identity.id;
+  if (!isRecordRef(ref)) throw Error("Expected a record reference");
+  return typeof ref === "string" ? ref : ref.id;
 }
 
 export function recordName(ref: RecordRef | CatalogRecord) {
@@ -99,6 +108,8 @@ export function checkIdentity(identity: RecordIdentity) {
   if (typeof name !== "string" || !name.trim()) throw Error("Missing record name");
   if (Object.hasOwn(identity, "replaces") && replaces == null)
     throw Error(ruleLabel(id, name) + " — Missing replacement target. Check the reference or omit replaces to create a new record.");
+  if (replaces !== undefined && !isRecordRef(replaces))
+    throw Error(ruleLabel(id, name) + " — Expected a replacement reference. Use catalogRef for an authored record.");
 }
 
 function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing {

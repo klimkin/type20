@@ -1,7 +1,7 @@
 import type { Adjustment, AdjustmentFeature } from "../adjustment";
 import { checkDictionary, thingId } from "../compiler/identity";
-import { link, recordId, tag, type Link } from "../compiler/records";
-import { requireKind, reference, type CatalogOf } from "./validation";
+import { link, tag, type Link } from "../compiler/records";
+import { requireLinkKind, reference, type CatalogOf } from "./validation";
 
 const benefits = ["ability", "classAbility", "feat", "language"] as const;
 const creatureTraits = [...benefits, "subtype"] as const;
@@ -32,7 +32,7 @@ function checkedGrant(destination: Destination, target: Link) {
     throw Error("A fixed class ability can grant only a typed language reference. " +
       "Other grants can take effect before Hero Lab knows an archetype has disabled the ability.");
   }
-  if (!target || typeof target === "string") return requireKind(target, ...kinds[destination]);
+  if (!target || typeof target === "string") return requireLinkKind(target, ...kinds[destination]);
   if (!["grant", "definition", "reference"].includes(target.kind))
     throw Error("Expected an existing record to grant");
   if (target.kind === "grant") {
@@ -40,7 +40,7 @@ function checkedGrant(destination: Destination, target: Link) {
     if (target.properties !== undefined) checkDictionary(target.properties, target.id + " grant properties");
     // An external ID may have no known kind.
     if (!("recordType" in target)) {
-      requireKind(target.id, ...kinds[destination]);
+      requireLinkKind(target.id, ...kinds[destination]);
       return target;
     }
   }
@@ -49,7 +49,7 @@ function checkedGrant(destination: Destination, target: Link) {
     const condition = destination === "equipment" ? "equipment status" : "companion advancement";
     throw Error("Cannot grant " + target.id + " because weapons initialize before " + condition + " is known");
   }
-  return requireKind(target, ...kinds[destination]);
+  return requireLinkKind(target, ...kinds[destination]);
 }
 
 function checkFeature(feature: AdjustmentFeature) {
@@ -87,5 +87,5 @@ export function grantLink<D extends Destination>(
   const properties = typeof ref !== "string" && ref.kind === "grant" ? ref.properties : undefined;
   const inherited = Object.entries(properties ?? {}).map(([group, value]) => tag(group, value));
   const kind = typeof ref === "string" ? undefined : ref.recordType;
-  return link(recordId(ref), [...inherited, ...benefitTags(destination, kind), ...tags], values);
+  return link(typeof ref === "string" ? ref : ref.id, [...inherited, ...benefitTags(destination, kind), ...tags], values);
 }

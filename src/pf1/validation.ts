@@ -1,6 +1,6 @@
 import { integerInRange, checkShape, type OptionShape, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
-import { checkIdentity, identityShape, recordId, type CatalogRecord, type Link, type NamedRef, type RecordIdentity, type RecordRef } from "../compiler/records";
+import { checkIdentity, identityShape, isRecordRef, recordId, type CatalogRecord, type Link, type NamedRef, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
 
 // A builder accepts its own kind and any listed broader queries. A
@@ -89,12 +89,18 @@ export function recordHeader<C extends ComponentSet, T extends ComponentIdentity
   return { component, identity };
 }
 
-export function requireKind<T extends Link | CatalogRecord>(ref: T, ...expected: string[]): T {
+export function requireKind<T extends RecordRef | CatalogRecord>(ref: T, ...expected: string[]): T {
+  if (ref && typeof ref === "object" && !("identity" in ref) && !isRecordRef(ref))
+    throw Error("Expected a record reference");
+  return requireLinkKind(ref, ...expected);
+}
+
+export function requireLinkKind<T extends Link | CatalogRecord>(ref: T, ...expected: string[]): T {
   if (typeof ref === "string" && ref.trim()) return ref;
   const label = expected.map(words).join(" or ");
   if (!ref || typeof ref !== "object") throw Error("Missing " + label + " reference");
   const kind = "identity" in ref ? replacements[ref.component as ComponentSet]?.kind : ref.recordType;
-  const id = recordId(ref);
+  const id = "identity" in ref ? ref.identity.id : ref.id;
   if (!kind || !expected.includes(kind) || !id)
     throw Error("Expected " + label + " reference, received " + (kind ? words(kind) : "an untyped reference"));
   return ref;
