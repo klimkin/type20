@@ -48,6 +48,15 @@ a fresh **Used** count is red. **Drawn** uses the same control but reads
 `abUserVal`, which has no such formatting. The `Helper.AdjNoPlus` tag only
 affects the sign of positive adjustments. Zero uses spent is valid.
 
+Classic stopped compilation when the Used portal bound `trkUser` on
+an `InPlay` template. It reported “Reference to portal 'used' using a
+field for a different component set”. The Community Pack's generic
+tracker (`trkS2Trck1`) gives these fields their own `Tracker` record.
+The revised grid follows that pattern. Pathfinder's `timing.xml` bounds
+`trkUser` at Render 1000, so the grid publishes `trkMax` and `trkUser`
+at Render 999. The player confirmed that the revised Used counter works
+in Hero Lab after reloading Harrowing.
+
 ## 1. Persistence
 
 On Classic 8.9h with Pathfinder 14.19, **Show Debug Fields** on Harrowing
@@ -112,8 +121,9 @@ the next selection and pMode for a reroll request. Notes belongs to the
 rule. Duration and Source remain user-editable. Changing the saved pool
 order requires a migration.
 
-The counters editor uses one private child per pool. Harrowing has 18
-children sharing two templates, one with Used arrows and one without.
+The counters editor uses a private InPlay child for each Drawn count
+and a private Tracker child for each Used count. Harrowing has 18 Drawn
+and 12 Used controls, with one shared template per column type.
 On load and reroll, the parent fills these controls from Notes. On other
 evaluations it validates edits before writing back to Notes. Changing
 `targetOrder` moves labels and controls together without changing the save.

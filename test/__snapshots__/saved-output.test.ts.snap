@@ -3852,24 +3852,24 @@ doneif (gizmo.child[T20HaC16].field[pMode].value = 0)
 doneif (gizmo.child[T20HaC17].field[pMode].value = 0)
 doneif (gizmo.child[T20HaC0].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC0].field[abUserVal].value
-doneif (gizmo.child[T20HaC0].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC0].field[pAdjust].value > gizmo.child[T20HaC0].field[abUserVal].value)
+doneif (gizmo.child[T20HaU0].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU0].field[trkUser].value > gizmo.child[T20HaC0].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,20,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,32,1)) - 48
-    doneif (gizmo.child[T20HaC0].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU0].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,2,1)) - 48
     doneif (gizmo.child[T20HaC0].field[abUserVal].value <> previous)
   endif
 endif
 doneif (gizmo.child[T20HaC1].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC1].field[abUserVal].value
-doneif (gizmo.child[T20HaC1].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC1].field[pAdjust].value > gizmo.child[T20HaC1].field[abUserVal].value)
+doneif (gizmo.child[T20HaU1].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU1].field[trkUser].value > gizmo.child[T20HaC1].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,21,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,33,1)) - 48
-    doneif (gizmo.child[T20HaC1].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU1].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,3,1)) - 48
     doneif (gizmo.child[T20HaC1].field[abUserVal].value <> previous)
   endif
@@ -3878,24 +3878,24 @@ doneif (gizmo.child[T20HaC2].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC2].field[abUserVal].value
 doneif (gizmo.child[T20HaC3].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC3].field[abUserVal].value
-doneif (gizmo.child[T20HaC3].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC3].field[pAdjust].value > gizmo.child[T20HaC3].field[abUserVal].value)
+doneif (gizmo.child[T20HaU3].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU3].field[trkUser].value > gizmo.child[T20HaC3].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,22,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,34,1)) - 48
-    doneif (gizmo.child[T20HaC3].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU3].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,5,1)) - 48
     doneif (gizmo.child[T20HaC3].field[abUserVal].value <> previous)
   endif
 endif
 doneif (gizmo.child[T20HaC4].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC4].field[abUserVal].value
-doneif (gizmo.child[T20HaC4].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC4].field[pAdjust].value > gizmo.child[T20HaC4].field[abUserVal].value)
+doneif (gizmo.child[T20HaU4].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU4].field[trkUser].value > gizmo.child[T20HaC4].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,23,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,35,1)) - 48
-    doneif (gizmo.child[T20HaC4].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU4].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,6,1)) - 48
     doneif (gizmo.child[T20HaC4].field[abUserVal].value <> previous)
   endif
@@ -3904,24 +3904,24 @@ doneif (gizmo.child[T20HaC5].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC5].field[abUserVal].value
 doneif (gizmo.child[T20HaC6].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC6].field[abUserVal].value
-doneif (gizmo.child[T20HaC6].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC6].field[pAdjust].value > gizmo.child[T20HaC6].field[abUserVal].value)
+doneif (gizmo.child[T20HaU6].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU6].field[trkUser].value > gizmo.child[T20HaC6].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,24,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,36,1)) - 48
-    doneif (gizmo.child[T20HaC6].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU6].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,8,1)) - 48
     doneif (gizmo.child[T20HaC6].field[abUserVal].value <> previous)
   endif
 endif
 doneif (gizmo.child[T20HaC7].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC7].field[abUserVal].value
-doneif (gizmo.child[T20HaC7].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC7].field[pAdjust].value > gizmo.child[T20HaC7].field[abUserVal].value)
+doneif (gizmo.child[T20HaU7].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU7].field[trkUser].value > gizmo.child[T20HaC7].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,25,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,37,1)) - 48
-    doneif (gizmo.child[T20HaC7].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU7].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,9,1)) - 48
     doneif (gizmo.child[T20HaC7].field[abUserVal].value <> previous)
   endif
@@ -3930,24 +3930,24 @@ doneif (gizmo.child[T20HaC8].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC8].field[abUserVal].value
 doneif (gizmo.child[T20HaC9].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC9].field[abUserVal].value
-doneif (gizmo.child[T20HaC9].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC9].field[pAdjust].value > gizmo.child[T20HaC9].field[abUserVal].value)
+doneif (gizmo.child[T20HaU9].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU9].field[trkUser].value > gizmo.child[T20HaC9].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,26,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,38,1)) - 48
-    doneif (gizmo.child[T20HaC9].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU9].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,11,1)) - 48
     doneif (gizmo.child[T20HaC9].field[abUserVal].value <> previous)
   endif
 endif
 doneif (gizmo.child[T20HaC10].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC10].field[abUserVal].value
-doneif (gizmo.child[T20HaC10].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC10].field[pAdjust].value > gizmo.child[T20HaC10].field[abUserVal].value)
+doneif (gizmo.child[T20HaU10].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU10].field[trkUser].value > gizmo.child[T20HaC10].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,27,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,39,1)) - 48
-    doneif (gizmo.child[T20HaC10].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU10].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,12,1)) - 48
     doneif (gizmo.child[T20HaC10].field[abUserVal].value <> previous)
   endif
@@ -3956,24 +3956,24 @@ doneif (gizmo.child[T20HaC11].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC11].field[abUserVal].value
 doneif (gizmo.child[T20HaC12].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC12].field[abUserVal].value
-doneif (gizmo.child[T20HaC12].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC12].field[pAdjust].value > gizmo.child[T20HaC12].field[abUserVal].value)
+doneif (gizmo.child[T20HaU12].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU12].field[trkUser].value > gizmo.child[T20HaC12].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,28,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,40,1)) - 48
-    doneif (gizmo.child[T20HaC12].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU12].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,14,1)) - 48
     doneif (gizmo.child[T20HaC12].field[abUserVal].value <> previous)
   endif
 endif
 doneif (gizmo.child[T20HaC13].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC13].field[abUserVal].value
-doneif (gizmo.child[T20HaC13].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC13].field[pAdjust].value > gizmo.child[T20HaC13].field[abUserVal].value)
+doneif (gizmo.child[T20HaU13].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU13].field[trkUser].value > gizmo.child[T20HaC13].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,29,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,41,1)) - 48
-    doneif (gizmo.child[T20HaC13].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU13].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,15,1)) - 48
     doneif (gizmo.child[T20HaC13].field[abUserVal].value <> previous)
   endif
@@ -3982,24 +3982,24 @@ doneif (gizmo.child[T20HaC14].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC14].field[abUserVal].value
 doneif (gizmo.child[T20HaC15].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC15].field[abUserVal].value
-doneif (gizmo.child[T20HaC15].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC15].field[pAdjust].value > gizmo.child[T20HaC15].field[abUserVal].value)
+doneif (gizmo.child[T20HaU15].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU15].field[trkUser].value > gizmo.child[T20HaC15].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,30,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,42,1)) - 48
-    doneif (gizmo.child[T20HaC15].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU15].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,17,1)) - 48
     doneif (gizmo.child[T20HaC15].field[abUserVal].value <> previous)
   endif
 endif
 doneif (gizmo.child[T20HaC16].field[abUserVal].value < 0)
 alloc += gizmo.child[T20HaC16].field[abUserVal].value
-doneif (gizmo.child[T20HaC16].field[pAdjust].value < 0)
-doneif (gizmo.child[T20HaC16].field[pAdjust].value > gizmo.child[T20HaC16].field[abUserVal].value)
+doneif (gizmo.child[T20HaU16].field[trkUser].value < 0)
+doneif (gizmo.child[T20HaU16].field[trkUser].value > gizmo.child[T20HaC16].field[abUserVal].value)
 if (length(field[Notes].text) <> 0) then
   if (compare(mid(field[Notes].text,31,1),"R") <> 0) then
     previous = asc(mid(field[Notes].text,43,1)) - 48
-    doneif (gizmo.child[T20HaC16].field[pAdjust].value <> previous)
+    doneif (gizmo.child[T20HaU16].field[trkUser].value <> previous)
     previous = asc(mid(field[Notes].text,18,1)) - 48
     doneif (gizmo.child[T20HaC16].field[abUserVal].value <> previous)
   endif
@@ -4010,7 +4010,7 @@ doneif (alloc > 9)
 if (alloc = 0) then
   doneif (length(field[Notes].text) = 0)
 endif
-candidate = "P1" & gizmo.child[T20HaC0].field[abUserVal].value & gizmo.child[T20HaC1].field[abUserVal].value & gizmo.child[T20HaC2].field[abUserVal].value & gizmo.child[T20HaC3].field[abUserVal].value & gizmo.child[T20HaC4].field[abUserVal].value & gizmo.child[T20HaC5].field[abUserVal].value & gizmo.child[T20HaC6].field[abUserVal].value & gizmo.child[T20HaC7].field[abUserVal].value & gizmo.child[T20HaC8].field[abUserVal].value & gizmo.child[T20HaC9].field[abUserVal].value & gizmo.child[T20HaC10].field[abUserVal].value & gizmo.child[T20HaC11].field[abUserVal].value & gizmo.child[T20HaC12].field[abUserVal].value & gizmo.child[T20HaC13].field[abUserVal].value & gizmo.child[T20HaC14].field[abUserVal].value & gizmo.child[T20HaC15].field[abUserVal].value & gizmo.child[T20HaC16].field[abUserVal].value & gizmo.child[T20HaC17].field[abUserVal].value & flags & gizmo.child[T20HaC0].field[pAdjust].value & gizmo.child[T20HaC1].field[pAdjust].value & gizmo.child[T20HaC3].field[pAdjust].value & gizmo.child[T20HaC4].field[pAdjust].value & gizmo.child[T20HaC6].field[pAdjust].value & gizmo.child[T20HaC7].field[pAdjust].value & gizmo.child[T20HaC9].field[pAdjust].value & gizmo.child[T20HaC10].field[pAdjust].value & gizmo.child[T20HaC12].field[pAdjust].value & gizmo.child[T20HaC13].field[pAdjust].value & gizmo.child[T20HaC15].field[pAdjust].value & gizmo.child[T20HaC16].field[pAdjust].value
+candidate = "P1" & gizmo.child[T20HaC0].field[abUserVal].value & gizmo.child[T20HaC1].field[abUserVal].value & gizmo.child[T20HaC2].field[abUserVal].value & gizmo.child[T20HaC3].field[abUserVal].value & gizmo.child[T20HaC4].field[abUserVal].value & gizmo.child[T20HaC5].field[abUserVal].value & gizmo.child[T20HaC6].field[abUserVal].value & gizmo.child[T20HaC7].field[abUserVal].value & gizmo.child[T20HaC8].field[abUserVal].value & gizmo.child[T20HaC9].field[abUserVal].value & gizmo.child[T20HaC10].field[abUserVal].value & gizmo.child[T20HaC11].field[abUserVal].value & gizmo.child[T20HaC12].field[abUserVal].value & gizmo.child[T20HaC13].field[abUserVal].value & gizmo.child[T20HaC14].field[abUserVal].value & gizmo.child[T20HaC15].field[abUserVal].value & gizmo.child[T20HaC16].field[abUserVal].value & gizmo.child[T20HaC17].field[abUserVal].value & flags & gizmo.child[T20HaU0].field[trkUser].value & gizmo.child[T20HaU1].field[trkUser].value & gizmo.child[T20HaU3].field[trkUser].value & gizmo.child[T20HaU4].field[trkUser].value & gizmo.child[T20HaU6].field[trkUser].value & gizmo.child[T20HaU7].field[trkUser].value & gizmo.child[T20HaU9].field[trkUser].value & gizmo.child[T20HaU10].field[trkUser].value & gizmo.child[T20HaU12].field[trkUser].value & gizmo.child[T20HaU13].field[trkUser].value & gizmo.child[T20HaU15].field[trkUser].value & gizmo.child[T20HaU16].field[trkUser].value
 doneif (length(candidate) <> 44)
 doneif (compare(candidate,field[Notes].text) = 0)
 trustme
@@ -4289,181 +4289,6 @@ if (compare(flags,mid(field[Notes].text,20,12)) <> 0) then
   trustme
   field[Notes].text = left(field[Notes].text,20) & flags & uses
 endif]]></eval>
-    <eval phase="PreLevel" priority="9999" index="7"><![CDATA[if (length(field[Notes].text) <> 0) then
-  var poolTotal as number
-  poolTotal = -1
-  call T20HaCheck
-  doneif (poolTotal < 0)
-endif
-trustme
-gizmo.child[T20HaC0].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC0].field[abUserVal].value = asc(mid(field[Notes].text,2,1)) - 48
-  gizmo.child[T20HaC0].field[pMaximum].value = gizmo.child[T20HaC0].field[abUserVal].value
-  gizmo.child[T20HaC0].field[pAdjust].value = asc(mid(field[Notes].text,32,1)) - 48
-else
-  gizmo.child[T20HaC0].field[abUserVal].value = 0
-  gizmo.child[T20HaC0].field[pMaximum].value = 0
-  gizmo.child[T20HaC0].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC1].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC1].field[abUserVal].value = asc(mid(field[Notes].text,3,1)) - 48
-  gizmo.child[T20HaC1].field[pMaximum].value = gizmo.child[T20HaC1].field[abUserVal].value
-  gizmo.child[T20HaC1].field[pAdjust].value = asc(mid(field[Notes].text,33,1)) - 48
-else
-  gizmo.child[T20HaC1].field[abUserVal].value = 0
-  gizmo.child[T20HaC1].field[pMaximum].value = 0
-  gizmo.child[T20HaC1].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC2].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC2].field[abUserVal].value = asc(mid(field[Notes].text,4,1)) - 48
-else
-  gizmo.child[T20HaC2].field[abUserVal].value = 0
-  gizmo.child[T20HaC2].field[pMaximum].value = 0
-  gizmo.child[T20HaC2].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC3].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC3].field[abUserVal].value = asc(mid(field[Notes].text,5,1)) - 48
-  gizmo.child[T20HaC3].field[pMaximum].value = gizmo.child[T20HaC3].field[abUserVal].value
-  gizmo.child[T20HaC3].field[pAdjust].value = asc(mid(field[Notes].text,34,1)) - 48
-else
-  gizmo.child[T20HaC3].field[abUserVal].value = 0
-  gizmo.child[T20HaC3].field[pMaximum].value = 0
-  gizmo.child[T20HaC3].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC4].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC4].field[abUserVal].value = asc(mid(field[Notes].text,6,1)) - 48
-  gizmo.child[T20HaC4].field[pMaximum].value = gizmo.child[T20HaC4].field[abUserVal].value
-  gizmo.child[T20HaC4].field[pAdjust].value = asc(mid(field[Notes].text,35,1)) - 48
-else
-  gizmo.child[T20HaC4].field[abUserVal].value = 0
-  gizmo.child[T20HaC4].field[pMaximum].value = 0
-  gizmo.child[T20HaC4].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC5].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC5].field[abUserVal].value = asc(mid(field[Notes].text,7,1)) - 48
-else
-  gizmo.child[T20HaC5].field[abUserVal].value = 0
-  gizmo.child[T20HaC5].field[pMaximum].value = 0
-  gizmo.child[T20HaC5].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC6].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC6].field[abUserVal].value = asc(mid(field[Notes].text,8,1)) - 48
-  gizmo.child[T20HaC6].field[pMaximum].value = gizmo.child[T20HaC6].field[abUserVal].value
-  gizmo.child[T20HaC6].field[pAdjust].value = asc(mid(field[Notes].text,36,1)) - 48
-else
-  gizmo.child[T20HaC6].field[abUserVal].value = 0
-  gizmo.child[T20HaC6].field[pMaximum].value = 0
-  gizmo.child[T20HaC6].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC7].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC7].field[abUserVal].value = asc(mid(field[Notes].text,9,1)) - 48
-  gizmo.child[T20HaC7].field[pMaximum].value = gizmo.child[T20HaC7].field[abUserVal].value
-  gizmo.child[T20HaC7].field[pAdjust].value = asc(mid(field[Notes].text,37,1)) - 48
-else
-  gizmo.child[T20HaC7].field[abUserVal].value = 0
-  gizmo.child[T20HaC7].field[pMaximum].value = 0
-  gizmo.child[T20HaC7].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC8].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC8].field[abUserVal].value = asc(mid(field[Notes].text,10,1)) - 48
-else
-  gizmo.child[T20HaC8].field[abUserVal].value = 0
-  gizmo.child[T20HaC8].field[pMaximum].value = 0
-  gizmo.child[T20HaC8].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC9].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC9].field[abUserVal].value = asc(mid(field[Notes].text,11,1)) - 48
-  gizmo.child[T20HaC9].field[pMaximum].value = gizmo.child[T20HaC9].field[abUserVal].value
-  gizmo.child[T20HaC9].field[pAdjust].value = asc(mid(field[Notes].text,38,1)) - 48
-else
-  gizmo.child[T20HaC9].field[abUserVal].value = 0
-  gizmo.child[T20HaC9].field[pMaximum].value = 0
-  gizmo.child[T20HaC9].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC10].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC10].field[abUserVal].value = asc(mid(field[Notes].text,12,1)) - 48
-  gizmo.child[T20HaC10].field[pMaximum].value = gizmo.child[T20HaC10].field[abUserVal].value
-  gizmo.child[T20HaC10].field[pAdjust].value = asc(mid(field[Notes].text,39,1)) - 48
-else
-  gizmo.child[T20HaC10].field[abUserVal].value = 0
-  gizmo.child[T20HaC10].field[pMaximum].value = 0
-  gizmo.child[T20HaC10].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC11].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC11].field[abUserVal].value = asc(mid(field[Notes].text,13,1)) - 48
-else
-  gizmo.child[T20HaC11].field[abUserVal].value = 0
-  gizmo.child[T20HaC11].field[pMaximum].value = 0
-  gizmo.child[T20HaC11].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC12].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC12].field[abUserVal].value = asc(mid(field[Notes].text,14,1)) - 48
-  gizmo.child[T20HaC12].field[pMaximum].value = gizmo.child[T20HaC12].field[abUserVal].value
-  gizmo.child[T20HaC12].field[pAdjust].value = asc(mid(field[Notes].text,40,1)) - 48
-else
-  gizmo.child[T20HaC12].field[abUserVal].value = 0
-  gizmo.child[T20HaC12].field[pMaximum].value = 0
-  gizmo.child[T20HaC12].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC13].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC13].field[abUserVal].value = asc(mid(field[Notes].text,15,1)) - 48
-  gizmo.child[T20HaC13].field[pMaximum].value = gizmo.child[T20HaC13].field[abUserVal].value
-  gizmo.child[T20HaC13].field[pAdjust].value = asc(mid(field[Notes].text,41,1)) - 48
-else
-  gizmo.child[T20HaC13].field[abUserVal].value = 0
-  gizmo.child[T20HaC13].field[pMaximum].value = 0
-  gizmo.child[T20HaC13].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC14].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC14].field[abUserVal].value = asc(mid(field[Notes].text,16,1)) - 48
-else
-  gizmo.child[T20HaC14].field[abUserVal].value = 0
-  gizmo.child[T20HaC14].field[pMaximum].value = 0
-  gizmo.child[T20HaC14].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC15].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC15].field[abUserVal].value = asc(mid(field[Notes].text,17,1)) - 48
-  gizmo.child[T20HaC15].field[pMaximum].value = gizmo.child[T20HaC15].field[abUserVal].value
-  gizmo.child[T20HaC15].field[pAdjust].value = asc(mid(field[Notes].text,42,1)) - 48
-else
-  gizmo.child[T20HaC15].field[abUserVal].value = 0
-  gizmo.child[T20HaC15].field[pMaximum].value = 0
-  gizmo.child[T20HaC15].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC16].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC16].field[abUserVal].value = asc(mid(field[Notes].text,18,1)) - 48
-  gizmo.child[T20HaC16].field[pMaximum].value = gizmo.child[T20HaC16].field[abUserVal].value
-  gizmo.child[T20HaC16].field[pAdjust].value = asc(mid(field[Notes].text,43,1)) - 48
-else
-  gizmo.child[T20HaC16].field[abUserVal].value = 0
-  gizmo.child[T20HaC16].field[pMaximum].value = 0
-  gizmo.child[T20HaC16].field[pAdjust].value = 0
-endif
-gizmo.child[T20HaC17].field[pMode].value = 1
-if (length(field[Notes].text) <> 0) then
-  gizmo.child[T20HaC17].field[abUserVal].value = asc(mid(field[Notes].text,19,1)) - 48
-else
-  gizmo.child[T20HaC17].field[abUserVal].value = 0
-  gizmo.child[T20HaC17].field[pMaximum].value = 0
-  gizmo.child[T20HaC17].field[pAdjust].value = 0
-endif]]></eval>
     <eval phase="PreLevel" priority="10001" index="4"><![CDATA[var amount as number
 var flags as string
 if (field[pMode].value <> 0) then
@@ -4623,6 +4448,169 @@ nexteach
 if (found = 1) then
   perform assignstr["SpInfo." & sref]
 endif]]></eval>
+    <eval phase="Render" priority="999" index="7"><![CDATA[if (length(field[Notes].text) <> 0) then
+  var poolTotal as number
+  poolTotal = -1
+  call T20HaCheck
+  doneif (poolTotal < 0)
+endif
+trustme
+gizmo.child[T20HaC0].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC0].field[abUserVal].value = asc(mid(field[Notes].text,2,1)) - 48
+  gizmo.child[T20HaU0].field[trkMax].value = gizmo.child[T20HaC0].field[abUserVal].value
+  gizmo.child[T20HaU0].field[trkUser].value = asc(mid(field[Notes].text,32,1)) - 48
+else
+  gizmo.child[T20HaC0].field[abUserVal].value = 0
+  gizmo.child[T20HaU0].field[trkMax].value = 0
+  gizmo.child[T20HaU0].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC1].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC1].field[abUserVal].value = asc(mid(field[Notes].text,3,1)) - 48
+  gizmo.child[T20HaU1].field[trkMax].value = gizmo.child[T20HaC1].field[abUserVal].value
+  gizmo.child[T20HaU1].field[trkUser].value = asc(mid(field[Notes].text,33,1)) - 48
+else
+  gizmo.child[T20HaC1].field[abUserVal].value = 0
+  gizmo.child[T20HaU1].field[trkMax].value = 0
+  gizmo.child[T20HaU1].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC2].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC2].field[abUserVal].value = asc(mid(field[Notes].text,4,1)) - 48
+else
+  gizmo.child[T20HaC2].field[abUserVal].value = 0
+endif
+gizmo.child[T20HaC3].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC3].field[abUserVal].value = asc(mid(field[Notes].text,5,1)) - 48
+  gizmo.child[T20HaU3].field[trkMax].value = gizmo.child[T20HaC3].field[abUserVal].value
+  gizmo.child[T20HaU3].field[trkUser].value = asc(mid(field[Notes].text,34,1)) - 48
+else
+  gizmo.child[T20HaC3].field[abUserVal].value = 0
+  gizmo.child[T20HaU3].field[trkMax].value = 0
+  gizmo.child[T20HaU3].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC4].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC4].field[abUserVal].value = asc(mid(field[Notes].text,6,1)) - 48
+  gizmo.child[T20HaU4].field[trkMax].value = gizmo.child[T20HaC4].field[abUserVal].value
+  gizmo.child[T20HaU4].field[trkUser].value = asc(mid(field[Notes].text,35,1)) - 48
+else
+  gizmo.child[T20HaC4].field[abUserVal].value = 0
+  gizmo.child[T20HaU4].field[trkMax].value = 0
+  gizmo.child[T20HaU4].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC5].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC5].field[abUserVal].value = asc(mid(field[Notes].text,7,1)) - 48
+else
+  gizmo.child[T20HaC5].field[abUserVal].value = 0
+endif
+gizmo.child[T20HaC6].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC6].field[abUserVal].value = asc(mid(field[Notes].text,8,1)) - 48
+  gizmo.child[T20HaU6].field[trkMax].value = gizmo.child[T20HaC6].field[abUserVal].value
+  gizmo.child[T20HaU6].field[trkUser].value = asc(mid(field[Notes].text,36,1)) - 48
+else
+  gizmo.child[T20HaC6].field[abUserVal].value = 0
+  gizmo.child[T20HaU6].field[trkMax].value = 0
+  gizmo.child[T20HaU6].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC7].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC7].field[abUserVal].value = asc(mid(field[Notes].text,9,1)) - 48
+  gizmo.child[T20HaU7].field[trkMax].value = gizmo.child[T20HaC7].field[abUserVal].value
+  gizmo.child[T20HaU7].field[trkUser].value = asc(mid(field[Notes].text,37,1)) - 48
+else
+  gizmo.child[T20HaC7].field[abUserVal].value = 0
+  gizmo.child[T20HaU7].field[trkMax].value = 0
+  gizmo.child[T20HaU7].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC8].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC8].field[abUserVal].value = asc(mid(field[Notes].text,10,1)) - 48
+else
+  gizmo.child[T20HaC8].field[abUserVal].value = 0
+endif
+gizmo.child[T20HaC9].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC9].field[abUserVal].value = asc(mid(field[Notes].text,11,1)) - 48
+  gizmo.child[T20HaU9].field[trkMax].value = gizmo.child[T20HaC9].field[abUserVal].value
+  gizmo.child[T20HaU9].field[trkUser].value = asc(mid(field[Notes].text,38,1)) - 48
+else
+  gizmo.child[T20HaC9].field[abUserVal].value = 0
+  gizmo.child[T20HaU9].field[trkMax].value = 0
+  gizmo.child[T20HaU9].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC10].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC10].field[abUserVal].value = asc(mid(field[Notes].text,12,1)) - 48
+  gizmo.child[T20HaU10].field[trkMax].value = gizmo.child[T20HaC10].field[abUserVal].value
+  gizmo.child[T20HaU10].field[trkUser].value = asc(mid(field[Notes].text,39,1)) - 48
+else
+  gizmo.child[T20HaC10].field[abUserVal].value = 0
+  gizmo.child[T20HaU10].field[trkMax].value = 0
+  gizmo.child[T20HaU10].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC11].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC11].field[abUserVal].value = asc(mid(field[Notes].text,13,1)) - 48
+else
+  gizmo.child[T20HaC11].field[abUserVal].value = 0
+endif
+gizmo.child[T20HaC12].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC12].field[abUserVal].value = asc(mid(field[Notes].text,14,1)) - 48
+  gizmo.child[T20HaU12].field[trkMax].value = gizmo.child[T20HaC12].field[abUserVal].value
+  gizmo.child[T20HaU12].field[trkUser].value = asc(mid(field[Notes].text,40,1)) - 48
+else
+  gizmo.child[T20HaC12].field[abUserVal].value = 0
+  gizmo.child[T20HaU12].field[trkMax].value = 0
+  gizmo.child[T20HaU12].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC13].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC13].field[abUserVal].value = asc(mid(field[Notes].text,15,1)) - 48
+  gizmo.child[T20HaU13].field[trkMax].value = gizmo.child[T20HaC13].field[abUserVal].value
+  gizmo.child[T20HaU13].field[trkUser].value = asc(mid(field[Notes].text,41,1)) - 48
+else
+  gizmo.child[T20HaC13].field[abUserVal].value = 0
+  gizmo.child[T20HaU13].field[trkMax].value = 0
+  gizmo.child[T20HaU13].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC14].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC14].field[abUserVal].value = asc(mid(field[Notes].text,16,1)) - 48
+else
+  gizmo.child[T20HaC14].field[abUserVal].value = 0
+endif
+gizmo.child[T20HaC15].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC15].field[abUserVal].value = asc(mid(field[Notes].text,17,1)) - 48
+  gizmo.child[T20HaU15].field[trkMax].value = gizmo.child[T20HaC15].field[abUserVal].value
+  gizmo.child[T20HaU15].field[trkUser].value = asc(mid(field[Notes].text,42,1)) - 48
+else
+  gizmo.child[T20HaC15].field[abUserVal].value = 0
+  gizmo.child[T20HaU15].field[trkMax].value = 0
+  gizmo.child[T20HaU15].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC16].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC16].field[abUserVal].value = asc(mid(field[Notes].text,18,1)) - 48
+  gizmo.child[T20HaU16].field[trkMax].value = gizmo.child[T20HaC16].field[abUserVal].value
+  gizmo.child[T20HaU16].field[trkUser].value = asc(mid(field[Notes].text,43,1)) - 48
+else
+  gizmo.child[T20HaC16].field[abUserVal].value = 0
+  gizmo.child[T20HaU16].field[trkMax].value = 0
+  gizmo.child[T20HaU16].field[trkUser].value = 0
+endif
+gizmo.child[T20HaC17].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC17].field[abUserVal].value = asc(mid(field[Notes].text,19,1)) - 48
+else
+  gizmo.child[T20HaC17].field[abUserVal].value = 0
+endif]]></eval>
     <eval phase="Render" priority="150000" index="6"><![CDATA[var uses as string
 var spent as number
 var remain as number
@@ -4773,23 +4761,35 @@ if (total <> 9) then
   field[livename].text = "Harrowing (" & total & "/9 assigned)"
 endif]]></eval>
     <child entity="T20HaEnt">
-      <bootstrap thing="T20HaC0"/>
-      <bootstrap thing="T20HaC1"/>
-      <bootstrap thing="T20HaC2"/>
-      <bootstrap thing="T20HaC3"/>
-      <bootstrap thing="T20HaC4"/>
-      <bootstrap thing="T20HaC5"/>
       <bootstrap thing="T20HaC6"/>
+      <bootstrap thing="T20HaU6"/>
       <bootstrap thing="T20HaC7"/>
-      <bootstrap thing="T20HaC8"/>
-      <bootstrap thing="T20HaC9"/>
-      <bootstrap thing="T20HaC10"/>
-      <bootstrap thing="T20HaC11"/>
+      <bootstrap thing="T20HaU7"/>
+      <bootstrap thing="T20HaC3"/>
+      <bootstrap thing="T20HaU3"/>
+      <bootstrap thing="T20HaC4"/>
+      <bootstrap thing="T20HaU4"/>
       <bootstrap thing="T20HaC12"/>
+      <bootstrap thing="T20HaU12"/>
       <bootstrap thing="T20HaC13"/>
-      <bootstrap thing="T20HaC14"/>
+      <bootstrap thing="T20HaU13"/>
+      <bootstrap thing="T20HaC0"/>
+      <bootstrap thing="T20HaU0"/>
+      <bootstrap thing="T20HaC1"/>
+      <bootstrap thing="T20HaU1"/>
+      <bootstrap thing="T20HaC9"/>
+      <bootstrap thing="T20HaU9"/>
+      <bootstrap thing="T20HaC10"/>
+      <bootstrap thing="T20HaU10"/>
       <bootstrap thing="T20HaC15"/>
+      <bootstrap thing="T20HaU15"/>
       <bootstrap thing="T20HaC16"/>
+      <bootstrap thing="T20HaU16"/>
+      <bootstrap thing="T20HaC8"/>
+      <bootstrap thing="T20HaC5"/>
+      <bootstrap thing="T20HaC14"/>
+      <bootstrap thing="T20HaC2"/>
+      <bootstrap thing="T20HaC11"/>
       <bootstrap thing="T20HaC17"/>
     </child>
   </thing>
@@ -4871,153 +4871,141 @@ remain = granted - spent
 doneif (remain <= 0)
 field[livename].text = "Harrowing - " & field[actName].text & " (" & remain & "/" & granted & ")"]]></eval>
   </thing>
-  <thing id="T20HaC0" name="Attack +1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
-  </thing>
-  <thing id="T20HaC1" name="Attack +2" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
-  </thing>
-  <thing id="T20HaC2" name="Attack -1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
-  </thing>
-  <thing id="T20HaC3" name="Reflex +1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
-  </thing>
-  <thing id="T20HaC4" name="Reflex +2" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
-  </thing>
-  <thing id="T20HaC5" name="Reflex -1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
-  </thing>
   <thing id="T20HaC6" name="Fortitude +1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaU6" name="Fortitude +1" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC7" name="Fortitude +2" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
   </thing>
-  <thing id="T20HaC8" name="Fortitude -1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
+  <thing id="T20HaU7" name="Fortitude +2" compset="Tracker">
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
   </thing>
-  <thing id="T20HaC9" name="Skills +1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
+  <thing id="T20HaC3" name="Reflex +1" compset="InPlay">
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
   </thing>
-  <thing id="T20HaC10" name="Skills +2" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
+  <thing id="T20HaU3" name="Reflex +1" compset="Tracker">
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
   </thing>
-  <thing id="T20HaC11" name="Skills -1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
+  <thing id="T20HaC4" name="Reflex +2" compset="InPlay">
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaU4" name="Reflex +2" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC12" name="Will +1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaU12" name="Will +1" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC13" name="Will +2" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
   </thing>
-  <thing id="T20HaC14" name="Will -1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
+  <thing id="T20HaU13" name="Will +2" compset="Tracker">
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC0" name="Attack +1" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaU0" name="Attack +1" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC1" name="Attack +2" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaU1" name="Attack +2" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC9" name="Skills +1" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaU9" name="Skills +1" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC10" name="Skills +2" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaU10" name="Skills +2" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC15" name="Any d20 +1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaU15" name="Any d20 +1" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC16" name="Any d20 +2" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaU16" name="Any d20 +2" compset="Tracker">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC8" name="Fortitude -1" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC5" name="Reflex -1" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC14" name="Will -1" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC2" name="Attack -1" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC11" name="Skills -1" compset="InPlay">
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC17" name="Any d20 -1" compset="InPlay">
-    <fieldval field="pMinimum" value="0"/>
-    <fieldval field="pMaximum" value="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
-    <tag group="Helper" tag="AdjNoPlus"/>
   </thing>
-  <template id="T20HaRoll" name="Counters" compset="InPlay">
-    <portal id="max" style="incrSimple">
+  <template id="T20HaC" name="Counters" compset="InPlay">
+    <portal id="count" style="incrSimple">
       <incrementer field="abUserVal"/>
     </portal>
-    <portal id="used" style="incrSimple">
-      <incrementer field="pAdjust"/>
-    </portal>
-    <position><![CDATA[portal[max].left = 0
-portal[max].top = 3
-portal[max].visible = 1
-portal[used].left = 68
-portal[used].top = 3
-portal[used].visible = 1]]></position>
+    <position><![CDATA[portal[count].left = 0
+portal[count].top = 3
+portal[count].visible = 1]]></position>
   </template>
-  <template id="T20HaLast" name="Counters" compset="InPlay">
-    <portal id="max" style="incrSimple">
-      <incrementer field="abUserVal"/>
+  <template id="T20HaU" name="Counters" compset="Tracker">
+    <portal id="count" style="incrSimple">
+      <incrementer field="trkUser"/>
     </portal>
-    <position><![CDATA[portal[max].left = 0
-portal[max].top = 3
-portal[max].visible = 1]]></position>
+    <position><![CDATA[portal[count].left = 0
+portal[count].top = 3
+portal[count].visible = 1]]></position>
   </template>
   <template id="T20HaBody" name="Harrowing reading" compset="InPlay">
     <portal id="heading" style="lblNormal">
@@ -5655,97 +5643,157 @@ portal[remaining].visible = result10]]></position>
   </template>
   <layout id="T20HaView">
     <templateref template="T20HaBody" dynamic="yes"/>
-    <templateref template="T20HaRoll" thing="T20HaC6" reference="T20HaC6" taborder="1"/>
-    <templateref template="T20HaRoll" thing="T20HaC7" reference="T20HaC7" taborder="2"/>
-    <templateref template="T20HaRoll" thing="T20HaC3" reference="T20HaC3" taborder="3"/>
-    <templateref template="T20HaRoll" thing="T20HaC4" reference="T20HaC4" taborder="4"/>
-    <templateref template="T20HaRoll" thing="T20HaC12" reference="T20HaC12" taborder="5"/>
-    <templateref template="T20HaRoll" thing="T20HaC13" reference="T20HaC13" taborder="6"/>
-    <templateref template="T20HaRoll" thing="T20HaC0" reference="T20HaC0" taborder="7"/>
-    <templateref template="T20HaRoll" thing="T20HaC1" reference="T20HaC1" taborder="8"/>
-    <templateref template="T20HaRoll" thing="T20HaC9" reference="T20HaC9" taborder="9"/>
-    <templateref template="T20HaRoll" thing="T20HaC10" reference="T20HaC10" taborder="10"/>
-    <templateref template="T20HaRoll" thing="T20HaC15" reference="T20HaC15" taborder="11"/>
-    <templateref template="T20HaRoll" thing="T20HaC16" reference="T20HaC16" taborder="12"/>
-    <templateref template="T20HaLast" thing="T20HaC8" reference="T20HaC8" taborder="13"/>
-    <templateref template="T20HaLast" thing="T20HaC5" reference="T20HaC5" taborder="14"/>
-    <templateref template="T20HaLast" thing="T20HaC14" reference="T20HaC14" taborder="15"/>
-    <templateref template="T20HaLast" thing="T20HaC2" reference="T20HaC2" taborder="16"/>
-    <templateref template="T20HaLast" thing="T20HaC11" reference="T20HaC11" taborder="17"/>
-    <templateref template="T20HaLast" thing="T20HaC17" reference="T20HaC17" taborder="18"/>
+    <templateref template="T20HaC" thing="T20HaC6" reference="T20HaC6" taborder="1"/>
+    <templateref template="T20HaU" thing="T20HaU6" reference="T20HaU6" taborder="2"/>
+    <templateref template="T20HaC" thing="T20HaC7" reference="T20HaC7" taborder="3"/>
+    <templateref template="T20HaU" thing="T20HaU7" reference="T20HaU7" taborder="4"/>
+    <templateref template="T20HaC" thing="T20HaC3" reference="T20HaC3" taborder="5"/>
+    <templateref template="T20HaU" thing="T20HaU3" reference="T20HaU3" taborder="6"/>
+    <templateref template="T20HaC" thing="T20HaC4" reference="T20HaC4" taborder="7"/>
+    <templateref template="T20HaU" thing="T20HaU4" reference="T20HaU4" taborder="8"/>
+    <templateref template="T20HaC" thing="T20HaC12" reference="T20HaC12" taborder="9"/>
+    <templateref template="T20HaU" thing="T20HaU12" reference="T20HaU12" taborder="10"/>
+    <templateref template="T20HaC" thing="T20HaC13" reference="T20HaC13" taborder="11"/>
+    <templateref template="T20HaU" thing="T20HaU13" reference="T20HaU13" taborder="12"/>
+    <templateref template="T20HaC" thing="T20HaC0" reference="T20HaC0" taborder="13"/>
+    <templateref template="T20HaU" thing="T20HaU0" reference="T20HaU0" taborder="14"/>
+    <templateref template="T20HaC" thing="T20HaC1" reference="T20HaC1" taborder="15"/>
+    <templateref template="T20HaU" thing="T20HaU1" reference="T20HaU1" taborder="16"/>
+    <templateref template="T20HaC" thing="T20HaC9" reference="T20HaC9" taborder="17"/>
+    <templateref template="T20HaU" thing="T20HaU9" reference="T20HaU9" taborder="18"/>
+    <templateref template="T20HaC" thing="T20HaC10" reference="T20HaC10" taborder="19"/>
+    <templateref template="T20HaU" thing="T20HaU10" reference="T20HaU10" taborder="20"/>
+    <templateref template="T20HaC" thing="T20HaC15" reference="T20HaC15" taborder="21"/>
+    <templateref template="T20HaU" thing="T20HaU15" reference="T20HaU15" taborder="22"/>
+    <templateref template="T20HaC" thing="T20HaC16" reference="T20HaC16" taborder="23"/>
+    <templateref template="T20HaU" thing="T20HaU16" reference="T20HaU16" taborder="24"/>
+    <templateref template="T20HaC" thing="T20HaC8" reference="T20HaC8" taborder="25"/>
+    <templateref template="T20HaC" thing="T20HaC5" reference="T20HaC5" taborder="26"/>
+    <templateref template="T20HaC" thing="T20HaC14" reference="T20HaC14" taborder="27"/>
+    <templateref template="T20HaC" thing="T20HaC2" reference="T20HaC2" taborder="28"/>
+    <templateref template="T20HaC" thing="T20HaC11" reference="T20HaC11" taborder="29"/>
+    <templateref template="T20HaC" thing="T20HaC17" reference="T20HaC17" taborder="30"/>
     <position><![CDATA[width = 564
 height = 454
 template[T20HaC6].left = 130
 template[T20HaC6].top = 96
-template[T20HaC6].width = 132
+template[T20HaC6].width = 50
 template[T20HaC6].height = 30
+template[T20HaU6].left = 198
+template[T20HaU6].top = 96
+template[T20HaU6].width = 50
+template[T20HaU6].height = 30
 template[T20HaC7].left = 402
 template[T20HaC7].top = 96
-template[T20HaC7].width = 132
+template[T20HaC7].width = 50
 template[T20HaC7].height = 30
+template[T20HaU7].left = 470
+template[T20HaU7].top = 96
+template[T20HaU7].width = 50
+template[T20HaU7].height = 30
 template[T20HaC3].left = 130
 template[T20HaC3].top = 128
-template[T20HaC3].width = 132
+template[T20HaC3].width = 50
 template[T20HaC3].height = 30
+template[T20HaU3].left = 198
+template[T20HaU3].top = 128
+template[T20HaU3].width = 50
+template[T20HaU3].height = 30
 template[T20HaC4].left = 402
 template[T20HaC4].top = 128
-template[T20HaC4].width = 132
+template[T20HaC4].width = 50
 template[T20HaC4].height = 30
+template[T20HaU4].left = 470
+template[T20HaU4].top = 128
+template[T20HaU4].width = 50
+template[T20HaU4].height = 30
 template[T20HaC12].left = 130
 template[T20HaC12].top = 160
-template[T20HaC12].width = 132
+template[T20HaC12].width = 50
 template[T20HaC12].height = 30
+template[T20HaU12].left = 198
+template[T20HaU12].top = 160
+template[T20HaU12].width = 50
+template[T20HaU12].height = 30
 template[T20HaC13].left = 402
 template[T20HaC13].top = 160
-template[T20HaC13].width = 132
+template[T20HaC13].width = 50
 template[T20HaC13].height = 30
+template[T20HaU13].left = 470
+template[T20HaU13].top = 160
+template[T20HaU13].width = 50
+template[T20HaU13].height = 30
 template[T20HaC0].left = 130
 template[T20HaC0].top = 192
-template[T20HaC0].width = 132
+template[T20HaC0].width = 50
 template[T20HaC0].height = 30
+template[T20HaU0].left = 198
+template[T20HaU0].top = 192
+template[T20HaU0].width = 50
+template[T20HaU0].height = 30
 template[T20HaC1].left = 402
 template[T20HaC1].top = 192
-template[T20HaC1].width = 132
+template[T20HaC1].width = 50
 template[T20HaC1].height = 30
+template[T20HaU1].left = 470
+template[T20HaU1].top = 192
+template[T20HaU1].width = 50
+template[T20HaU1].height = 30
 template[T20HaC9].left = 130
 template[T20HaC9].top = 224
-template[T20HaC9].width = 132
+template[T20HaC9].width = 50
 template[T20HaC9].height = 30
+template[T20HaU9].left = 198
+template[T20HaU9].top = 224
+template[T20HaU9].width = 50
+template[T20HaU9].height = 30
 template[T20HaC10].left = 402
 template[T20HaC10].top = 224
-template[T20HaC10].width = 132
+template[T20HaC10].width = 50
 template[T20HaC10].height = 30
+template[T20HaU10].left = 470
+template[T20HaU10].top = 224
+template[T20HaU10].width = 50
+template[T20HaU10].height = 30
 template[T20HaC15].left = 130
 template[T20HaC15].top = 256
-template[T20HaC15].width = 132
+template[T20HaC15].width = 50
 template[T20HaC15].height = 30
+template[T20HaU15].left = 198
+template[T20HaU15].top = 256
+template[T20HaU15].width = 50
+template[T20HaU15].height = 30
 template[T20HaC16].left = 402
 template[T20HaC16].top = 256
-template[T20HaC16].width = 132
+template[T20HaC16].width = 50
 template[T20HaC16].height = 30
+template[T20HaU16].left = 470
+template[T20HaU16].top = 256
+template[T20HaU16].width = 50
+template[T20HaU16].height = 30
 template[T20HaC8].left = 130
 template[T20HaC8].top = 320
-template[T20HaC8].width = 132
+template[T20HaC8].width = 50
 template[T20HaC8].height = 30
 template[T20HaC5].left = 130
 template[T20HaC5].top = 352
-template[T20HaC5].width = 132
+template[T20HaC5].width = 50
 template[T20HaC5].height = 30
 template[T20HaC14].left = 130
 template[T20HaC14].top = 384
-template[T20HaC14].width = 132
+template[T20HaC14].width = 50
 template[T20HaC14].height = 30
 template[T20HaC2].left = 402
 template[T20HaC2].top = 320
-template[T20HaC2].width = 132
+template[T20HaC2].width = 50
 template[T20HaC2].height = 30
 template[T20HaC11].left = 402
 template[T20HaC11].top = 352
-template[T20HaC11].width = 132
+template[T20HaC11].width = 50
 template[T20HaC11].height = 30
 template[T20HaC17].left = 402
 template[T20HaC17].top = 384
-template[T20HaC17].width = 132
+template[T20HaC17].width = 50
 template[T20HaC17].height = 30]]></position>
   </layout>
   <panel id="T20HaForm" name="Harrowing reading" entity="T20HaEnt">

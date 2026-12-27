@@ -4,6 +4,7 @@ import { saved,calculated,notes,series } from "../compiler/state";
 export const state = {
   adjustment: saved("pAdjust",numberField("pAdjust")),
   userValue: saved("abUserVal",numberField("abUserVal")),
+  trackerUsed: saved("trkUser",numberField("trkUser")),
   index: saved("usrIndex",numberField("usrIndex")),
   savedText: (id: string) => saved(key(id),savedTextField(id)),
   notes,

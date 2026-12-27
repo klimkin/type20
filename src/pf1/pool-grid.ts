@@ -11,11 +11,17 @@ import { state as fields } from "./state";
 import { dim } from "../patterns/pool-form";
 
 type Pool = PoolPlan["pools"][number];
+// A template can only bind fields owned by its pick. Keep the control,
+// component set and child identifier together for each column.
+const drawnColumn = { key:"C",compset:"InPlay",field:fields.userValue } as const;
+const usedColumn = { key:"U",compset:"Tracker",field:fields.trackerUsed } as const;
+type Column = typeof drawnColumn | typeof usedColumn;
+const childId = (plan: PoolPlan,pool: Pool,column: Column) => plan.prefix+column.key+pool.index;
 const counter = (plan: PoolPlan,pool: Pool) => {
-  const id = plan.prefix+"C"+pool.index;
-  const pick = attached(id);
-  return { id,max: numberField("abUserVal",pick),used: numberField("pAdjust",pick),
-    ready: numberField("pMode",pick),bound: numberField("pMaximum",pick) };
+  const pick = attached(childId(plan,pool,drawnColumn));
+  const tracker = attached(childId(plan,pool,usedColumn));
+  return { max: numberField(drawnColumn.field.id,pick),used: numberField(usedColumn.field.id,tracker),
+    ready: numberField("pMode",pick),bound: numberField("trkMax",tracker) };
 };
 
 // The controls are an editable copy. Only accept a complete, valid edit
@@ -58,7 +64,7 @@ function changes(plan: PoolPlan) {
         set(ready,1),when(exists,[
           set(max,state.counts.at(p.index)),
           ...(p.consumable ? [set(bound,max),set(used,state.spent.at(p.slot))] : []),
-        ],[set(max,0),set(bound,0),set(used,0)]),
+        ],[set(max,0),...(p.consumable ? [set(bound,0),set(used,0)] : [])]),
       ];
     }),
   ];
@@ -67,13 +73,12 @@ function changes(plan: PoolPlan) {
 
 // Center the headings over Classic's native incrSimple controls.
 const counterWidth = 50, usedLeft = 68;
-function template(plan: PoolPlan,consumable: boolean): DataEntry {
+function template(plan: PoolPlan,column: Column): DataEntry {
   const { prefix } = plan;
-  const {controls,position} = compileEditor({prefix,title:"Counters",width:132,height:30,content:[
-    place({id:"max",kind:"counter",bind:fields.userValue},0,3,"native"),
-    ...(consumable ? [place({id:"used",kind:"counter",bind:fields.adjustment},usedLeft,3,"native")] : []),
+  const {controls,position} = compileEditor({prefix,title:"Counters",width:counterWidth,height:30,content:[
+    place({id:"count",kind:"counter",bind:column.field},0,3,"native"),
   ]});
-  return ["template",{id:prefix+(consumable ? "Roll" : "Last"),name:"Counters",compset:"InPlay"},
+  return ["template",{id:prefix+column.key,name:"Counters",compset:column.compset},
     ...controls,["position",{},position]];
 }
 
@@ -92,11 +97,18 @@ function rowLabel(plan: PoolPlan,p: Pool): Effects {
 }
 
 export function counterGrid(plan: PoolPlan) {
-  const { prefix,pools,consumables,ongoing,n,state } = plan;
+  const { prefix,consumables,ongoing,state } = plan;
   const view = bindings(plan);
   const width = 564, stride = 272, step = 32;
   const content: Placement[] = [];
   const cells: { template:string; thing:string; left:number; top:number; width:number; height:number }[] = [];
+  const records: Thing[] = [];
+  function cell(pool: Pool,column: Column,left: number,top: number) {
+    const id = childId(plan,pool,column);
+    records.push(["thing",{id,name:pool.label,compset:column.compset},
+      ["tag",{group:"Helper",tag:"NoSelect"}],["tag",{group:"Helper",tag:"Helper"}]]);
+    cells.push({template:prefix+column.key,thing:id,left,top,width:counterWidth,height:30});
+  }
   const caption = (id:string,text:string,x:number,y:number,w:number,title = false) =>
     content.push(place({kind:"caption",id,text,title},x,y,w));
   const visible = (test: ReturnType<typeof eq>): Numeric => select(test,1,0);
@@ -115,7 +127,7 @@ export function counterGrid(plan: PoolPlan) {
     y += step*(Math.ceil(view.choices.length/columns)-1);
   }
   const order = plan.tracking?.targetOrder?.map(target => target.key);
-  function section(items: typeof pools,bonus: boolean) {
+  function section(items: PoolPlan["pools"],bonus: boolean) {
     if (!items.length) return;
     const id = bonus ? "uses" : "lasting";
     const penalties = items.every(p => p.mod.operation !== "program" && p.mod.delta < 0);
@@ -139,8 +151,8 @@ export function counterGrid(plan: PoolPlan) {
       const row = bonus ? Math.floor(i/2) : i%rows;
       const left = 10+column*stride,top = y+row*step;
       content.push(place({kind:"label",id:"row"+p.index,body:rowLabel(plan,p)},left,top+4,114));
-      cells.push({template:prefix+(bonus ? "Roll" : "Last"),thing:counter(plan,p).id,
-        left:left+120,top,width:132,height:30});
+      cell(p,drawnColumn,left+120,top);
+      if (bonus) cell(p,usedColumn,left+120+usedLeft,top);
     });
     y += rows*step;
   }
@@ -154,13 +166,9 @@ export function counterGrid(plan: PoolPlan) {
       increase(total,parens(state.counts.at(p.index))),increase(used,parens(state.spent.at(p.slot))),
     ])),set(labelText,format(subtract(total,used)," / ",total," remaining")),
   ]},width-248,y+5,238,valid));
-  const rows: Thing[] = pools.map(p => ["thing",{id:counter(plan,p).id,name:p.label,compset:"InPlay"},
-    ["fieldval",{field:"pMinimum",value:0}],["fieldval",{field:"pMaximum",value:n}],
-    ["tag",{group:"Helper",tag:"NoSelect"}],["tag",{group:"Helper",tag:"Helper"}],
-    ["tag",{group:"Helper",tag:"AdjNoPlus"}]]);
   const entries: DataEntry[] = [
-    ...rows,...(consumables.length ? [template(plan,true)] : []),...(ongoing.length ? [template(plan,false)] : []),
+    ...records,template(plan,drawnColumn),...(consumables.length ? [template(plan,usedColumn)] : []),
     ...renderEditor({prefix,title:view.title,width,height:y+38,content},cells),
   ];
-  return { ...changes(plan),entries,children:rows.map(([,row]) => ["bootstrap",{thing:row.id}] as const) };
+  return { ...changes(plan),entries,children:records.map(([,row]) => ["bootstrap",{thing:row.id}] as const) };
 }

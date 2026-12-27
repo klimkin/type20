@@ -20,39 +20,43 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   const panel = doc.one("panel",{id:entity.attr("form"),entity:entity.attr("id")});
   const layout = doc.one("layout",{id:panel.one("layoutref").attr("layout")});
   const ref = layout.one("templateref",{dynamic:"yes"});
-  const controls = new Map<string,{id:string;max:string;used?:string}>();
+  type Binding = {id:string;field:string};
+  const controls = new Map<string,{max?:Binding;used?:Binding}>();
+  const childComponents = new Map<string,string>();
   const children: Record<string,Fields> = {};
   for (const boot of child.all("bootstrap")) {
     const id = boot.attr("thing"), thing = doc.one("thing",{id});
     const row = layout.one("templateref",{thing:id});
     const rowTemplate = doc.one("template",{id:row.attr("template")});
-    const fields = rowTemplate.all("portal");
-    const ui: Fields = {};
-    script(rowTemplate.one("position").text,"Position")({}, {ui});
-    const left = (id: string) => Number(ui[id+"_left"]);
-    const [max,used] = fields.sort((a,b) => left(a.attr("id"))-left(b.attr("id"))).map(portal => {
-      // Classic's original counter appearance, see docs/adjustment-storage.md.
-      assert.equal(portal.attr("style"),"incrSimple");
-      return portal.one("incrementer");
-    });
-    assert(max);
-    controls.set(thing.attr("name"),{id,max:max.attr("field"),...(used && {used:used.attr("field")})});
-    children[id] = {pMode:0,pAdjust:0,abUserVal:0,...Object.fromEntries(
+    const component = thing.attr("compset"), label = thing.attr("name");
+    assert.equal(rowTemplate.attr("compset"),component);
+    childComponents.set(id,component);
+    // Classic validates portal fields against the template's component set.
+    // See the failed InPlay trial in docs/adjustment-storage.md.
+    const portal = rowTemplate.one("portal");
+    assert.equal(portal.attr("style"),"incrSimple");
+    const field = portal.one("incrementer").attr("field");
+    const role = field === "trkUser" ? "used" : "max";
+    assert.equal(component,role === "used" ? "Tracker" : "InPlay");
+    const pair = controls.get(label) ?? {};
+    assert(!pair[role],"Duplicate "+role+" on "+label);
+    pair[role] = {id,field};
+    controls.set(label,pair);
+    const defaults = component === "Tracker" ? {trkUser:0,trkMax:0} : {pMode:0,abUserVal:0};
+    children[id] = {...defaults,...Object.fromEntries(
       thing.all("fieldval").map(v => [v.attr("field"),Number(v.attr("value"))]))};
   }
   function field(hero: Tracker,label: string,control: "max"|"used",value?: number) {
-    const row = controls.get(label);
-    assert(row,"No row for "+label);
-    const key = row[control];
-    assert(key,"No "+control+" on "+label);
-    const data = hero.children[row.id]!;
-    if (value !== undefined) data[key] = value;
-    return data[key];
+    const binding = controls.get(label)?.[control];
+    assert(binding,"No "+control+" on "+label);
+    const data = hero.children[binding.id]!;
+    if (value !== undefined) data[binding.field] = value;
+    return data[binding.field];
   }
   function useLimit(hero: Tracker, label: string) {
     const row = controls.get(label);
     assert(row?.used, "No Used counter on " + label);
-    return hero.limits[row.id];
+    return hero.limits[row.used.id];
   }
   const template = doc.one("template",{id:ref.attr("template")});
   const position = script(template.one("position").text,"Position");
@@ -81,9 +85,9 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   instances.forEach((a,i) => assert.equal(a.abValue2,i+1));
   const initialTags = ability?.all("tag").map(t => t.attr("group") + "." + t.attr("tag")) ?? [];
   const jobs = schedule([master,...(ability ? instances.map(() => ability) : [])], undefined, procedures);
-  // Pathfinder timing.xml, Field pAdjust: Bound pAdjust. Reading pMaximum
+  // Pathfinder timing.xml, Field trkUser: Bound (User Value). Reading trkMax
   // at the end of a pass hides late changes that Classic has already missed.
-  const bound = point("PreLevel",10000);
+  const bound = point("Render",1000);
   const afterBound = jobs.find(job => chronological(job,bound) >= 0);
   function fresh(pDuration = ""): Tracker {
     return { root:{ pDuration,pIsOn:1,pAdjust:0,pMode:0,Notes:"",abUserVal:0 },
@@ -98,12 +102,14 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   function run({root,actions,ui,labels:captions,children,limits}: Tracker, options: Run = {}) {
     const {context,totals} = session({...options,parent:root,parentComponent:master.attr("compset")});
     const tags = actions.map(() => [...initialTags]);
+    const components = new Map(Object.entries(children).map(([id,row]) => [row,childComponents.get(id)!]));
     for (const job of jobs) {
       if (job === afterBound) {
-        for (const [id,row] of Object.entries(children)) limits[id] = row.pMaximum!;
+        for (const [id,row] of Object.entries(children))
+          if (childComponents.get(id) === "Tracker") limits[id] = row.trkMax!;
       }
       const {index,evaluate} = job;
-      if (!index) evaluate(root, { ...context,children });
+      if (!index) evaluate(root, { ...context,children,components });
       else if (root.pIsOn) evaluate(actions[index-1]!, { ...context, tags: tags[index-1]! });
     }
     for (const [i,a] of actions.entries()) {

@@ -78,6 +78,15 @@ test("the simulator rejects unsupported grant conditions and misdirected field w
     expect(() => script(`hero.child[${target}].field[${field}].value += 4`)).toThrow("Unsupported target field");
 });
 
+// Classic rejected this binding on the Harrowing row (docs/adjustment-storage.md).
+test("a tracker counter cannot be bound to an adjustment", () => {
+  const publish = script("field[trkUser].value = 1");
+  const fields = { trkUser: 0 };
+  expect(() => publish(fields, { component: "InPlay" })).toThrow("field[trkUser] on InPlay");
+  publish(fields, { component: "Tracker" });
+  expect(fields.trkUser).toBe(1);
+});
+
 test("a procedure can return a value without leaking scratch variables or ending its caller", () => {
   const procedures = new Map([["offer", "var price as number\nvar scratch as number\nscratch = 0.5\nprice += scratch\ndone"]]);
   const call = script("var price as number\nprice = 2\ncall offer\nfield[gCost].value = price", "", procedures);

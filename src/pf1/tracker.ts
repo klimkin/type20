@@ -40,10 +40,11 @@ export function poolEntries(plan: Plan): DataEntry[] {
         ...(grid ? [scheduled("PreLevel",9899,grid.read,2)] : []),
         scheduled("PreLevel",9900,init,1),
         scheduled("PreLevel",9902,prepare,3),
-        // After spending (9950–9951), before Pathfinder binds pAdjust at 10000.
-        ...(grid ? [scheduled("PreLevel",9999,grid.publish,7)] : []),
         scheduled("PreLevel",10001,apply,4),
-        ...(reference.length ? [on({ phase: "PreLevel",priority: 11000 },reference,{ index: 5,leadingNewline: true })] : []),scheduled("Render",150000,display,6),
+        ...(reference.length ? [on({ phase: "PreLevel",priority: 11000 },reference,{ index: 5,leadingNewline: true })] : []),
+        // After Pathfinder computes trkMax, before it bounds trkUser at Render 1000.
+        ...(grid ? [scheduled("Render",999,grid.publish,7)] : []),
+        scheduled("Render",150000,display,6),
       ]),
       ["child", { entity }, ...grid?.children ?? []],
     ],

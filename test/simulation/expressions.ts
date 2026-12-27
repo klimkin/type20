@@ -122,8 +122,9 @@ const equipment = ["Gear", "Wondrous", "Weapon", "Armor"];
 fieldsOn(["InPlay"], "pChosen", "pChosen2", "pAdjust", "pCandExpr", "pCandExpr2", "pDuration", "pIsOn", "pMode", "pModeTable",
   "pSource", "pUsePicks", "pUsePicks2");
 fieldsOn(abilities, "abDuration", "abImprove", "abSumm", "abText", "abText2", "abText3", "abUserVal", "abValue",
-  "abValue2", "abValue3", "abValue5", "abilActive", "abilAct2", "actName", "actUser", "trkMax", "trkUsed",
+  "abValue2", "abValue3", "abValue5", "abilActive", "abilAct2", "actName", "actUser",
   "usrChosen1", "usrChosen2", "usrChosen3", "usrChosen4", "usrCandid1", "usrCandid2", "usrCandid3", "usrCandid4", "usrIndex");
+fieldsOn(["Tracker", ...abilities.filter(name => name !== "InPlay")], "trkMax", "trkUsed", "trkUser");
 fieldsOn(equipment, "gCost", "gIsEquip", "gSizeMod", "gWeight");
 fieldsOn(["Wondrous", "ItemPower"], "iCL");
 fieldsOn(["Wondrous"], "gInnaSkl1", "gInnaSkl2", "gInnaSkl3");

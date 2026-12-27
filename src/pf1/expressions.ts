@@ -12,7 +12,7 @@ const values = [
   "abDuration","abilActive","abilAct2","abDC","abImprove","abUserVal","abValue","abValue2","abValue3","abValue5","actUser",
   "Bonus","Penalty","ModCirc","CompLevBas","cOverSplRs","cTotalLev","gCost","gIsEquip","gWeight","iCL",
   "pAdjust","pIsOn","pMode","pUsePicks","pUsePicks2","rAC","rHitDice","rSpCastLev","sCL",
-  "skItem","tACDodge","tAtkBase","tManSize","trkUsed","usrIndex","wRanAtk","wSizeMod",
+  "skItem","tACDodge","tAtkBase","tManSize","trkMax","trkUsed","trkUser","usrIndex","wRanAtk","wSizeMod",
   "xEffectLev","xExtraLev","xTotalLev",
 ];
 export const { numberField,textField,savedTextField,heroValue,fieldTest,tableText,tableNumber } =
