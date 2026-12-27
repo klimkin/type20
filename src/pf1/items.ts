@@ -35,7 +35,7 @@ export function customMagicItem<C extends string = "Wondrous">(spec:
   const label = ruleLabel(spec.identity.id, spec.identity.name);
   checkShape(spec, { ...effectShape, identity: "value", editor: "value", appearance: "value?", uniqueness: "string?",
     stacking: "string?", fields: "value?", tables: "value?", tags: "array?", programs: "array?",
-    companion: "value?", validateCatalog: "value?" }, label);
+    companion: "value?", validateCatalog: "function?" }, label);
   const { appearance = { component: "Wondrous", type: "Wonder", school: "Enchant" },
     tags = [], editor, grants, ...record } = spec;
   checkIdentity(record.identity);

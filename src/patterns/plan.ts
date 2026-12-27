@@ -24,11 +24,11 @@ function validateLayout(layout: NonNullable<RowDefinition["layout"]>) {
   }, "Pool layout");
   const { tracking } = layout;
   requireValid(layout.reroll || tracking.onReset === undefined, "onReset requires reroll");
-  checkShape(tracking, { editor: "value?", policy: "value?", storage: "value?", title: "string?", instructions: "string?",
-    activation: "string?", onActivate: "value?", onSpend: "value?", onReset: "array?" }, "Tracker");
+  checkShape(tracking, { editor: "function?", policy: "value?", storage: "value?", title: "string?", instructions: "string?",
+    activation: "string?", onActivate: "function?", onSpend: "function?", onReset: "array?" }, "Tracker");
   if (tracking.policy !== undefined)
     checkShape(tracking.policy, { cost: "value?", spendOn: "string?", concurrency: "string?", disabled: "string?",
-      canActivate: "value?" }, "Activation policy");
+      canActivate: "function?" }, "Activation policy");
   if (tracking.storage !== undefined)
     checkShape(tracking.storage, { version: "string", field: "value?", capacity: "value?", codec: "value?" }, "Tracker storage");
 }
@@ -117,7 +117,7 @@ function calculation({ lifetime, ...mod }: Effect): Outcome {
   literal(mod.label);
   requireValid(lifetime === "persistent" || lifetime === "consumable", "Invalid lifetime");
   if (mod.operation === "program") {
-    checkShape(mod, { key: "string", label: "string", operation: "string", run: "value" }, "Program effect");
+    checkShape(mod, { key: "string", label: "string", operation: "string", run: "function" }, "Program effect");
     return mod;
   }
   checkModifier(mod);

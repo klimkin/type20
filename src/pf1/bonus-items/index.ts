@@ -46,9 +46,9 @@ function pick<T extends object, K extends keyof T>(spec: T, ...keys: K[]): Pick<
 
 function validate(spec: CustomItem) {
   const common = {
-    ...identityShape, target: "string", pricing: "value", caster: "value", form: "value", layout: "value?",
+    ...identityShape, target: "string", pricing: "value", caster: "value", form: "value", layout: "function?",
     required: "string", count: "value?", checkSlot: "string", affinity: "value", appearance: "value?",
-    nameEffects: "value?", apply: "value?", bonus: "string?",
+    nameEffects: "function?", apply: "function?", bonus: "string?",
   } as const;
   if (spec.target === "ability") {
     checkShape(spec, { ...common, initial: "value", choices: "array", initialPick: "string?", ranks: "value?",
@@ -65,14 +65,13 @@ function validate(spec: CustomItem) {
     checkShape(spec, { ...common, min: "value", max: "value" }, spec.name);
   } else {
     checkShape(spec, { ...common, min: "value", max: "value", label: "string", controlPrefix: "string?",
-      component: "string", affinityGroup: "string", apply: "value" }, spec.name);
+      component: "string", affinityGroup: "string", apply: "function" }, spec.name);
   }
-  checkShape(spec.pricing, { base: "value", extra: "value", offSlot: "value", formula: "value?" }, spec.name + " pricing");
+  checkShape(spec.pricing, { base: "value", extra: "value", offSlot: "value", formula: "function?" }, spec.name + " pricing");
   checkShape(spec.caster, { multiplier: "value", divisor: "value?", extra: "value" }, spec.name + " caster level");
   checkShape(spec.affinity, { preferred: "dictionary", universalSlots: "array?", unrestricted: "array?" }, spec.name + " affinity");
   for (const [key, slots] of Object.entries(spec.affinity.preferred))
     if (!Array.isArray(slots)) throw Error(spec.name + " — Expected a list of slots for " + key);
-  if (spec.layout !== undefined && typeof spec.layout !== "function") throw Error(spec.name + " — Expected a layout function");
 }
 
 function prepare(spec: CustomItem,slots: readonly Slot[]) {
@@ -119,7 +118,7 @@ export function bonusItems<C extends string = "Wondrous">(spec: {
   name: string; author: string; procedures: ItemProcedures; warning?: (positions: string,plural: boolean) => string;
   slots: readonly Slot[]; items: readonly CustomItem<C>[];
 }) {
-  checkShape(spec, { name: "string", author: "string", procedures: "value", warning: "value?",
+  checkShape(spec, { name: "string", author: "string", procedures: "value", warning: "function?",
     slots: "array", items: "array" }, "Bonus items");
   checkShape(spec.procedures, { warning: "string", name: "string", weight: "string" }, "Item procedures");
   for (const slot of spec.slots) {

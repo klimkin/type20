@@ -11,6 +11,21 @@ const creature = { ...base, size: "medium", type: pf.creatureTypes.animal, align
 const monster = { ...creature, role: "combat", pickName: "Fox", environment: "Wood", organization: "Pair",
   treasure: "None", hitDice: 1, hp: 5, challenge: 1, modifiers: {} } as const;
 
+test("direct builds check options before using inputs or compiling effects", () => {
+  const malformed = { ...base, effects: {} as never };
+  for (const build of [
+    () => pf.feat(malformed), () => pf.racialAbility(malformed), () => pf.classAbility(malformed),
+    () => pf.gear({ ...malformed, cost: 1, weight: 1 }),
+    () => pf.wondrousItem({ ...malformed, slot: "hands" }),
+  ]) expect(build).toThrow("Trial (xTrial) — Expected an array for effects");
+  expect(() => pf.feat({ ...base, inputs: {} as never })).toThrow("Trial (xTrial) — Expected an array for inputs");
+  for (const build of [pf.weaponProperty, pf.armorProperty]) {
+    const spec = { ...malformed, price: { gold: 1 } };
+    expect(() => build(spec)).toThrow("Trial (xTrial) — Expected a function for effects");
+    expect(() => build({ ...spec, effects: () => ({} as never) })).toThrow("Trial (xTrial) — Expected an array from effects");
+  }
+});
+
 test("malformed dictionaries cannot silently broaden menus or discard creature traits", () => {
   for (const invalid of [false, 4, [], new Map(), ""] as unknown[]) {
     // @ts-expect-error Direct builds can bypass the filter type.

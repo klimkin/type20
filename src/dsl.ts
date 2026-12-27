@@ -56,11 +56,11 @@ type NativeDistribution = import("./program").NativeQuery & {
 type Batch = Readonly<{ native?: NativeDistribution; mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
 
 export function drawNative(options: Omit<NativeDistribution,"predicates"> & { count: number; replacement: boolean }) {
-  checkShape(options, { source: "value", from: "string", filter: "value?", observe: "value?", count: "value",
+  checkShape(options, { source: "value", from: "string", filter: "value?", observe: "function?", count: "value",
     replacement: "boolean" }, "Native draw");
   return {
     classify(branches: readonly { when: NativeDistribution["predicates"][number]; row: Row }[],otherwise: Row): Batch {
-      for (const branch of branches) checkShape(branch, { when: "value", row: "value" }, "Native draw branch");
+      for (const branch of branches) checkShape(branch, { when: "function", row: "value" }, "Native draw branch");
       const { count,replacement,...query } = options;
       return {
         mode: "sample",count,replacement,pool: [...branches.map(b => b.row),otherwise],

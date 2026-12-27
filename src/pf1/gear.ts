@@ -29,11 +29,15 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
 }
 
 export function gear(spec: Gear): CatalogRecord<"Gear"> {
+  if (Object.hasOwn(spec, "supplements") && !spec.supplements)
+    throw Error(ruleLabel(spec.id, spec.name) + " — Missing supplement target. Check the gear reference or omit supplements.");
+  const header = recordHeader("Gear", spec, {
+    ...effectShape, cost: "value", weight: "value", clothing: "boolean?", merge: "boolean?",
+    combinedNote: "value?", supplements: "value?",
+  });
   nonnegative(spec.cost, "cost", spec);
   nonnegative(spec.weight, "weight", spec);
   const { combinedNote, supplements, uses, replaces } = spec;
-  if (Object.hasOwn(spec, "supplements") && !supplements)
-    throw Error(ruleLabel(spec.id, spec.name) + " — Missing supplement target. Check the gear reference or omit supplements.");
   if (supplements && (supplements.kind !== "definition" || supplements.recordType !== "gear"))
     throw Error(ruleLabel(spec.id, spec.name) + " — Expected a gear reference for supplements.");
   if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + spec.name);
@@ -64,10 +68,7 @@ export function gear(spec: Gear): CatalogRecord<"Gear"> {
   }
   return {
     ...(supplements && { validateCatalog: (records: readonly CatalogRecord[]) => validateSupplement(spec, records) }),
-    ...recordHeader("Gear", spec, {
-      ...effectShape, cost: "value", weight: "value", clothing: "boolean?", merge: "boolean?",
-      combinedNote: "value?", supplements: "value?",
-    }),
+    ...header,
     analysis: compiled.analysis, ...(spec.merge && { stacking: "merge" }),
     fields: { gCost: spec.cost, gWeight: spec.weight, ...compiled.fields },
     tags: [

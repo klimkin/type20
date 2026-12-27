@@ -275,10 +275,11 @@ export function activation(spec: Ability & { amount?: Counter }) {
 export type Instance = Readonly<{ label: string; value: number }>;
 export function activations(spec: Reusable & { amount?: Counter; instances: readonly Instance[]; effects: (value: Amount) => readonly Action[] }) {
   const label = entryLabel(spec);
-  checkShape(spec, { ...reusable, effects: "value", amount: "value?", instances: "array" }, label);
-  if (typeof spec.effects !== "function") throw Error(label + " — Expected an effects function");
+  checkShape(spec, { ...reusable, effects: "function", amount: "value?", instances: "array" }, label);
   if (spec.amount !== undefined) checkCounter(spec.amount);
-  return { ...spec, kind: "activation", effects: spec.effects({ kind: "parameter" }) } as const;
+  const effects = spec.effects({ kind: "parameter" });
+  if (!Array.isArray(effects)) throw Error(label + " — Expected an array from effects");
+  return { ...spec, kind: "activation", effects } as const;
 }
 export function resource(spec: Resource) {
   checkShape(spec, { ...reusable, daily: "value" }, entryLabel(spec));

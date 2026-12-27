@@ -33,7 +33,7 @@ export function distinct(fields: readonly Selection[],name: (pick: Target) => Te
   message: (first: number,second: number) => string,options: {
     sequential?: boolean; unless?: (first: number,second: number) => readonly Test[];
   } = {}) {
-  checkShape(options, { sequential: "boolean?", unless: "value?" }, "Distinct choices");
+  checkShape(options, { sequential: "boolean?", unless: "function?" }, "Distinct choices");
   const { sequential, unless } = options;
   const rules: Program[] = [];
   fields.forEach((b,j) => fields.slice(0,j).forEach((a,i) => {

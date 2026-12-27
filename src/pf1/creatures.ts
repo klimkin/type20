@@ -139,6 +139,10 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
   hands: number; quadruped?: boolean; classes: readonly RecordRef<"class">[]; requirements?: readonly Requirement[];
   byLevel: Readonly<Record<number, Progression>>;
 }): CatalogRecord<"AnimalComp"> {
+  const header = recordHeader("AnimalComp", spec, {
+    alignment: "string", size: "value", type: "value", grants: "array", hands: "value", quadruped: "boolean?",
+    classes: "array", requirements: "array?", byLevel: "value",
+  });
   const type = referenceId(spec.type, "creatureType");
   const tables: Record<string,Record<number,number>> = {};
   const properties: Record<string,string> = { naturalArmor: "Natural", speed: "Speed", sizeChange: "SizeMod" };
@@ -152,10 +156,7 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
     }
   }
   return {
-    ...recordHeader("AnimalComp", spec, {
-      alignment: "string", size: "value", type: "value", grants: "array", hands: "value", quadruped: "boolean?",
-      classes: "array", requirements: "array?", byLevel: "value",
-    }),
+    ...header,
     fields: { rNumHands: quantity(spec.hands, "number of hands", spec) }, tables,
     tags: [
       ...lookup(axes, spec.alignment, "alignment", spec).map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),

@@ -50,6 +50,9 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
   cost?: number; weight?: number; casterLevel?: number; school?: keyof typeof schools;
   slot: BodySlot;
 }): CatalogRecord<"Wondrous"> {
+  const header = recordHeader("Wondrous", spec, {
+    ...effectShape, cost: "value?", weight: "value?", casterLevel: "value?", school: "string?", slot: "string",
+  });
   if (spec.cost !== undefined) nonnegative(spec.cost, "cost", spec);
   if (spec.weight !== undefined) nonnegative(spec.weight, "weight", spec);
   const names: Partial<Record<BodySlot, string>> = { hands: "Hands", feet: "Feet" };
@@ -65,9 +68,7 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
   }));
   const effects = equipmentEffects({ ...spec, effects: actions }, nativeSkills);
   return {
-    ...recordHeader("Wondrous", spec, {
-      ...effectShape, cost: "value?", weight: "value?", casterLevel: "value?", school: "string?", slot: "string",
-    }),
+    ...header,
     grants: effects.grants, analysis: effects.analysis,
     fields: { gCost: spec.cost, gWeight: spec.weight, iCL: spec.casterLevel, ...effects.fields },
     tags: [

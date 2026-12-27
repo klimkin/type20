@@ -42,7 +42,7 @@ function checkOptions(value: object, allowed: readonly string[], context: string
 // required fields and primitive checks to the same public options type.
 // Domain checks (a named tag, a valid range, etc.) stay with the builder.
 type Kind<T> = [T] extends [boolean] ? "boolean" : [T] extends [string] ? "string" :
-  [T] extends [readonly unknown[]] ? "array" : [T] extends [object] ? "value" | "dictionary" : "value";
+  [T] extends [(...args: never[]) => unknown] ? "function" : [T] extends [readonly unknown[]] ? "array" : [T] extends [object] ? "value" | "dictionary" : "value";
 export type OptionShape<T> = {
   [K in keyof T]-?: undefined extends T[K] ? `${Kind<Exclude<T[K], undefined>>}?` : Kind<T[K]>;
 };
@@ -57,6 +57,7 @@ export function checkShape<T extends object>(value: T, shape: OptionShape<NoInfe
     if (rule.startsWith("dictionary")) checkDictionary(input, context + " " + key);
     if (rule.startsWith("boolean") && typeof input !== "boolean") throw Error(context + " — Expected a boolean for " + key);
     if (rule.startsWith("string") && typeof input !== "string") throw Error(context + " — Expected text for " + key);
+    if (rule.startsWith("function") && typeof input !== "function") throw Error(context + " — Expected a function for " + key);
     if (rule.startsWith("array") && !Array.isArray(input)) throw Error(context + " — Expected an array for " + key);
   }
 }

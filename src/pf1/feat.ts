@@ -9,6 +9,7 @@ import { state } from "./state";
 
 export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: readonly Choice[] }): CatalogRecord<"Feat"> {
   return withRuleContext(ruleLabel(spec.id, spec.name), () => {
+    const header = recordHeader("Feat", spec, { ...effectShape, inputs: "array?" });
     const choices = new Map<Choice, Selection>();
     const candidates: Record<string, string> = {};
     const sources = [];
@@ -26,7 +27,7 @@ export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: readonl
       guards: [stopIf(present(tagValue(self, "Helper", "FtDisable")))], choices,
     });
     return {
-      ...recordHeader("Feat", spec, { ...effectShape, inputs: "array?" }), fields: { ...fields, ...candidates }, grants, analysis,
+      ...header, fields: { ...fields, ...candidates }, grants, analysis,
       tags: [...(spec.toggle !== undefined || spec.uses ? [tag("Helper", "ShowSpec")] : []), ...tags, ...sources],
       programs,
     };

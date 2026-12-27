@@ -44,6 +44,7 @@ function needsRecipient(action: Action, host: Host): boolean {
 
 function property<K extends string>(spec: Property<K>, type: K, powerType: string, guards: Effects,
   spread?: (direct: Effects, passedOn: Effects) => Effects): CatalogRecord<"ItemPower"> {
+  const header = recordHeader("ItemPower", spec, { ...effectShape, effects: "function?", price: "value", casterLevel: "value?" });
   const host: Host<K> = { kind: "host", type };
   const { effects: build, price, ...record } = spec;
   const label = ruleLabel(spec.id, spec.name);
@@ -57,7 +58,8 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     checkShape(price, { gold: "value" }, label + " price");
     nonnegative(price.gold, "gold price", spec);
   }
-  const effects = build?.(host) ?? [];
+  const effects = build ? build(host) : [];
+  if (!Array.isArray(effects)) throw Error(label + " — Expected an array from effects");
   if (!effects.length && !spec.grants?.length && !spec.uses) throw Error("Property without effects: " + spec.name);
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
     ...(spread && { spread: (action: Action) => {
@@ -94,7 +96,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     };
   }
   return {
-    ...recordHeader("ItemPower", spec, { ...effectShape, effects: "value?", price: "value", casterLevel: "value?" }), analysis: compiled.analysis,
+    ...header, analysis: compiled.analysis,
     fields: { ...("bonus" in price ? { iPrice: price.bonus } : { iPriceCash: price.gold }), iCL: spec.casterLevel, ...compiled.fields },
     tags: [tag("PowerType", powerType), ...(spec.toggle !== undefined ? [tag("Helper", "Shadow")] : []), ...compiled.tags],
     programs: compiled.programs, ...(companion && { companion }),
