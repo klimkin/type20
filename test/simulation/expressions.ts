@@ -17,9 +17,12 @@ export type Hero = {
   armor: PickState[];
   casters: PickState[];
   skills: PickState[];
+  reductions: Record<string, number>;
+  races: PickState[];
+  spells: PickState[];
 };
 export function hero(): Hero {
-  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, feats: new Set(), armor: [], casters: [], skills: [] };
+  return { tags: [], sheet: {}, penalties: {}, bonuses: {}, weapons: [], equipment: [], classAbilities: [], abilities: {}, feats: new Set(), armor: [], casters: [], skills: [], reductions: {}, races: [], spells: [] };
 }
 export type Menus = {
   chosen?: PickState;
@@ -43,6 +46,10 @@ export type Options = Menus & {
   minions?: Record<string, string[]>;
   parent?: Fields;
   carrier?: Fields;
+  anchor?: Fields;
+  master?: PickState;
+  definitions?: Record<string, PickState>;
+  tagNames?: Record<string, string>;
   children?: Record<string, Fields>;
   tags?: string[];
   knownTags?: readonly string[];
@@ -164,6 +171,10 @@ export function modifierTarget(owner: string): (f: Frame) => string {
 }
 
 export function location(token: string): [Slot, string] {
+  const anchor = /^anchor\.field\[(\w+)\]\.value$/.exec(token);
+  if (anchor) return recordField(f => required(f.anchor, token), anchor[1]!);
+  const definition = /^state\.thing\[(\w+)\]\.field\[(\w+)\]\.text$/.exec(token);
+  if (definition) return recordField(f => required(f.definitions?.[definition[1]!], token).fields, definition[2]!);
   const circumstance = /^(.+)\.field\[ModCirc\]\.value$/.exec(token);
   if (circumstance) {
     const id = modifierTarget(circumstance[1]!);
@@ -189,7 +200,7 @@ export function location(token: string): [Slot, string] {
   if (token === "@text") return [f => f.self, "output"];
   const value2 = /^#value2\[(\w+)\]$/.exec(token);
   if (value2) return [f => required(f.hero.abilities[value2[1]!], token), "abValue2"];
-  if ((match = /^#skillbonus\[(sk\w+|AllSkills|AllKnow)\]$/.exec(token)))
+  if ((match = /^#skill(?:bonus|innate)\[(sk\w+|AllSkills|AllKnow)\]$/.exec(token)))
     return [f => { checkTarget(f, match![1]!); return f.hero.sheet; }, match[1]!];
   if (token === "#dc[xChannel]") return [f => f.hero.sheet, "xChannel"];
   if ((match = /^portal\[(\w+)\]\.(visible|left|top|width)$/.exec(token)))
@@ -199,6 +210,7 @@ export function location(token: string): [Slot, string] {
     return recordField(f => required(f.children?.[child!], token), key!);
   }
   if ((match = /^hero\.child\[(\w+)\]\.field\[(abValue2|abilActive|abilAct2)\]\.value$/.exec(token))
+    || (match = /^hero\.child\[(\w+)\]\.field\[(abImprove)\]\.value$/.exec(token))
     || (match = /^hero\.child\[(\w+)\]\.field\[(DescAppend|livename)\]\.text$/.exec(token))) {
     const [,child,key] = match;
     return [f => required(f.hero.abilities[child!], token), key!];
@@ -234,6 +246,17 @@ export function location(token: string): [Slot, string] {
 }
 
 function reference(token: string, use: TagUse): Expression {
+  const definitionTags = /^state\.thing\[(\w+)\]\.tagids\[(\w+)\.\?,"([^"]*)"\]$/.exec(token);
+  if (definitionTags) {
+    use(definitionTags[2] + ".?");
+    return f => required(f.definitions?.[definitionTags[1]!], token).tags
+      .filter(tag => tag.startsWith(definitionTags[2] + ".")).join(definitionTags[3]);
+  }
+  const tagNames = /^tagnames\[(\w+)\.\?,"([^"]*)"\]$/.exec(token);
+  if (tagNames) {
+    use(tagNames[1] + ".?");
+    return f => f.tags.filter(tag => tag.startsWith(tagNames[1] + ".")).map(tag => required(f.tagNames?.[tag], tag + " name")).join(tagNames[2]);
+  }
   const score = /^#(attrvalue|attrmod|attrbonus1)\[(a[A-Z]{3})\]$/.exec(token);
   if (score) return f => {
     const values = score[1] === "attrvalue" ? f.scores : f.modifiers;
@@ -297,11 +320,11 @@ function reference(token: string, use: TagUse): Expression {
     return Number(Object.hasOwn(f.hero.abilities, id) || f.hero.feats.has(id) ||
       Object.hasOwn(f.hero.sheet, id) || f.hero.equipment.some(pick => pick.fields.id === id));
   };
-  const tag = /^(?:(hero|eachpick|eachthing)\.)?(tagis|tagcount)\[(\w+\.\w+)\]$/.exec(token);
+  const tag = /^(?:(hero|master|eachpick|eachthing)\.)?(tagis|tagcount)\[(\w+\.\w+)\]$/.exec(token);
   if (tag) {
     const id = use(tag[3]!);
     return f => {
-      const tags = tag[1] === "hero" ? f.hero.tags : tag[1] ? required(f.item,token).tags : f.tags;
+      const tags = tag[1] === "hero" ? f.hero.tags : tag[1] === "master" ? required(f.master, token).tags : tag[1] ? required(f.item,token).tags : f.tags;
       return tag[2] === "tagis" ? Number(tags.includes(id)) : tags.filter(t => t === id).length;
     };
   }
@@ -348,7 +371,7 @@ function call(name: string, args: Expression[]): Expression {
 }
 
 export function expression(source: string, use: TagUse): Expression {
-  const tokens = source.match(/"[^"]*"|[\w#@.]+(?:\[[\w.?]*\][\w.]*)*|<>|<=|>=|\S/g) ?? [];
+  const tokens = source.match(/"[^"]*"|[\w#@.]+(?:\[[^\]]*\][\w.]*)*|<>|<=|>=|\S/g) ?? [];
   let i = 0;
   function close() {
     if (tokens[i++] !== ")") throw Error("Expected ')' in " + source);

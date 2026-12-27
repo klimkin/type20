@@ -12,6 +12,12 @@ function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState
       }
     };
   if (line === "foreach pick in hero from BaseWep") return f => f.hero.weapons;
+  if (line === "foreach pick in hero from BaseRace") return f => f.hero.races;
+  const spells = /^foreach pick in hero from BaseSpell where "Subtype\.(\w+)"$/.exec(line);
+  if (spells) {
+    const tag = use("Subtype." + spells[1]);
+    return f => f.hero.spells.filter(spell => spell.tags.includes(tag));
+  }
   if (line === 'foreach pick in hero from BaseSkill where "Helper.SkCatKnow"') {
     use("Helper.SkCatKnow");
     return f => f.hero.skills.filter(skill => skill.tags.includes("Helper.SkCatKnow"));
@@ -45,6 +51,30 @@ function macroArgument(text: string, use: TagUse) {
 }
 
 function statement(line: string, use: TagUse): Statement {
+  const assignText = /^perform assignstr\[(left\(.+\))\]$/.exec(line);
+  if (assignText) {
+    const value = expression(assignText[1]!, use);
+    return f => {
+      const tag = String(value(f));
+      checkTag(tag, f.knownTags);
+      if (!f.tags.includes(tag)) f.tags.push(tag);
+    };
+  }
+  const reduction = /^#applydr\[(\w+), (\w+)\]$/.exec(line);
+  if (reduction) {
+    const amount = expression(reduction[2]!, use);
+    return f => { f.hero.reductions[reduction[1]!] = Math.max(f.hero.reductions[reduction[1]!] ?? 0, Number(amount(f))); };
+  }
+  const apply = /^#applyvalue\[(\w+), (\w+)\]$/.exec(line);
+  if (apply) {
+    const amount = expression(apply[2]!, use);
+    return f => { required(f.hero.abilities[apply[1]!], line).abValue = Number(amount(f)); };
+  }
+  const resistance = /^#applysr\[(\w+)\]$/.exec(line);
+  if (resistance) {
+    const amount = expression(resistance[1]!, use);
+    return f => { f.hero.sheet.spellResistance = Math.max(f.hero.sheet.spellResistance ?? 0, Number(amount(f))); };
+  }
   if (line === "done") return () => "done";
   if (line === "break") return () => "break";
   if (line.startsWith("validif ")) {
