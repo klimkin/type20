@@ -184,6 +184,24 @@ test("validations and presence checks retain the menu they test", () => {
   }
 });
 
+test("repeated awards cannot reuse a single matching saved binding", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  const first = add(skillBonus(a), 1), second = add(skillBonus(b), 1);
+  for (const layout of [adjustmentSlots, featSlots]) {
+    const original = layout([a, b], [first, second, first]);
+    expect(changes(original, layout([b, a], [first, second, first]))).toContain("menu roles");
+    expect(changes(original, layout([a, b], [second, first, first]))).toBe("");
+    expect(changes(original, layout([a, b], [add(skillBonus(a), 2), second, first]))).toBe("");
+    expect(changes(original, layout([a, b], [first, second, first, second]))).toBe("");
+    const distinct = layout([a, b], [first, add(skillBonus(b), 2)]);
+    expect(changes(distinct, layout([b, a], [first, add(skillBonus(b), 2)]))).toContain("menu roles");
+  }
+  const x = text(), y = text();
+  const labels = (extra: typeof x) => saveLayout(adjustment({ ...root, inputs: [x, y],
+    effects: [appendDescription(x), appendDescription(y), appendDescription(extra)] }));
+  expect(changes(labels(x), labels(y))).toContain("text roles");
+});
+
 test("saved rows keep each target, modifier and lifetime together", () => {
   const will = { target: checks.will, effect: luck(2).persistent() };
   const reflex = { target: checks.reflex, effect: luck(1).persistent() };

@@ -148,11 +148,19 @@ function scriptRoles(thing: Element, records: Map<string, Element>) {
 function retainedRoles(previous: string, next: string) {
   const before: Role[] = JSON.parse(previous);
   const after: Role[] = JSON.parse(next);
-  return before.every(([role, slots, amount]) => {
-    const sameRole = after.filter(([key]) => key === role);
-    const exact = sameRole.filter(([, , value]) => value === amount);
-    return (exact.length ? exact : sameRole).some(([, binding]) => binding === slots);
-  });
+  function take([role, slots, amount]: Role, exact: boolean) {
+    const i = after.findIndex(([key, binding, value]) =>
+      key === role && binding === slots && (!exact || value === amount));
+    if (i < 0) return false;
+    after.splice(i, 1);
+    return true;
+  }
+  // Reserve exact matches first. Otherwise a changed amount can take
+  // the only match for another occurrence of the same award.
+  const unmatched = before.filter(role => !take(role, true));
+  if (unmatched.some(([role, , amount]) => after.some(([key, , value]) => key === role && value === amount)))
+    return false;
+  return unmatched.every(role => take(role, false));
 }
 
 function controls(thing: Element, layout: Layout, records: Map<string, Element>) {
