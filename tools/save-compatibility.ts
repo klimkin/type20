@@ -51,7 +51,12 @@ function effectRoles(analysis: Analysis, inputs: readonly Control[]): Role[] {
   for (const { owner, parents, action } of analysis.effects.values()) {
     const amount = "amount" in action && typeof action.amount === "number" ? action.amount : undefined;
     const effect = amount === undefined ? action : { ...action, amount: "#" };
-    const [operation, slots] = pattern([...parents, effect], inputs);
+    // Independent siblings may move freely. Only sequenceOf gives a
+    // child a step number, including when the step is itself a block.
+    const path = parents.map((block, i) => block.kind === "ordered"
+      ? { kind: block.kind, position: block.effects.indexOf(parents[i + 1] ?? action) + 1 }
+      : block);
+    const [operation, slots] = pattern([...path, effect], inputs);
     const role = [owner.entry, owner.profile, operation].filter(Boolean).join(" / ");
     if (slots.length) roles.push([role, slots.join(","), String(amount ?? "")]);
   }

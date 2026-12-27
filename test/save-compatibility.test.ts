@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   ability, activation, add, adjustment, above, bonusOf, catalog, characterLevel, checks, choose, chooseDefinition, components, effectPools, feat, hero, knowledge, luck, morale, when,
-  all, any, appendDescription, equal, join, nameOf, savedCounters, skillBonus, spellAdjustment, text, title, where, type Action, type Choice, type Control,
+  all, any, appendDescription, equal, join, nameOf, savedCounters, sequenceOf, skillBonus, spellAdjustment, text, title, where, type Action, type Choice, type Control,
 } from "type20/pf1";
 import { program as p, select } from "type20/core";
 import { incompatibilities, saveLayout } from "../tools/save-compatibility";
@@ -200,6 +200,24 @@ test("repeated awards cannot reuse a single matching saved binding", () => {
   const labels = (extra: typeof x) => saveLayout(adjustment({ ...root, inputs: [x, y],
     effects: [appendDescription(x), appendDescription(y), appendDescription(extra)] }));
   expect(changes(labels(x), labels(y))).toContain("text roles");
+});
+
+test("sequence steps distinguish identical awards on either side of a read", () => {
+  const a = choose(hero.skills), b = choose(hero.skills);
+  const first = add(skillBonus(a), 1), second = add(skillBonus(b), 1);
+  const read = add(checks.will, bonusOf(skillBonus(a)));
+  const independent = add(checks.reflex, 1);
+  for (const layout of [adjustmentSlots, featSlots]) {
+    const sequence = sequenceOf(first, read, second);
+    const original = layout([a, b], [independent, sequence]);
+    expect(changes(original, layout([a, b], [sequence, independent]))).toBe("");
+    expect(changes(original, layout([a, b], [independent, sequenceOf(second, read, first)]))).toContain("menu roles");
+  }
+  const x = text(), y = text();
+  const nested = (...inputs: Control[]) => saveLayout(adjustment({ ...root, inputs, effects: [
+    sequenceOf(independent, when(above(characterLevel, 1), sequenceOf(appendDescription(x), appendDescription(y)))),
+  ] }));
+  expect(changes(nested(x, y), nested(y, x))).toContain("text roles");
 });
 
 test("saved rows keep each target, modifier and lifetime together", () => {
