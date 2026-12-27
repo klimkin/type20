@@ -59,7 +59,7 @@ export function session({ alignment = "LG", draw, existing = 0, ...options }: Ru
       "Alignment." + ["Good","NeutralGE","Evil"][Math.floor(i/3)]);
   }
   const context = {
-    hero: h, tags: [] as string[], catalog: [{ fields: { name: "Harrowing", id: "mockID" },tags: [] }],
+    hero: h, tags: [] as string[], catalog: [{ fields: { name: "Harrowing", id: "mockID" }, tags: ["sLevel.3", "sSchool.Divination"] }],
     ...options, ...(draw && { random: fixed(draw) }),
   };
   for (const key of rolls) {

@@ -32,6 +32,8 @@ const native = {
   User: ["Activation"],
   component: ["BaseArmor", "BaseComp", "BaseNatWep", "BaseRace", "BaseSkill", "BaseWep", "SelectHelp"],
   gType: ["Wonder", "Ring"],
+  sLevel: ["3"],
+  sSchool: ["Divination"],
   thingid: ["mNatural", "wUnarmed", "fClothCold", "xClimb", "xFly", "xSwim", "xBurrow"],
   wCategory: ["Melee", "Range"],
   wFtrGroup: [

@@ -97,14 +97,11 @@ function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState
     const matches = tagFilter(compound[1]!, use);
     return f => f.hero.weapons.filter(matches);
   }
-  if (line === 'foreach thing in BaseRace where "HasType.tpAnimal & !component.BaseComp & !Helper.Obsolete"') {
-    const matches = tagFilter("HasType.tpAnimal & !component.BaseComp & !Helper.Obsolete", use);
+  const definitions = /^foreach thing in (?:BaseRace|BaseSpell) where "([^"]+)"$/.exec(line);
+  if (definitions) {
+    const matches = tagFilter(definitions[1]!, use);
     return f => required(f.catalog, line).filter(matches);
   }
-  // The harness supplies the matching installed definitions.
-  if (line === 'foreach thing in BaseSpell where "sLevel.3 & sSchool.Divination"' ||
-      line === 'foreach thing in BaseRace where "(HasType.tpAnimal | HasType.tpMagBeast) & !component.BaseComp & !Helper.Obsolete"')
-    return f => required(f.catalog,line);
   throw Error("Unsupported collection: " + line);
 }
 
