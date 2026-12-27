@@ -7,13 +7,13 @@ import { mid,replaceCell } from "./collections";
 import type { Saved } from "./state";
 
 export type Placement = {
-  control: Control; left: Numeric; top: Numeric; width: Numeric; visible: Numeric;
+  control: Control; left: Numeric; top: Numeric; width: Numeric | "native"; visible: Numeric;
 };
 export type Editor = {
   prefix: string; title: string; width: number; height: number;
   content: readonly (Placement | Effect)[];
 };
-export function place(control: Control,left: Numeric,top: Numeric,width: Numeric,visible: Numeric = 1): Placement {
+export function place(control: Control,left: Numeric,top: Numeric,width: Placement["width"],visible: Numeric = 1): Placement {
   return { control,left,top,width,visible };
 }
 
@@ -35,7 +35,10 @@ export function compileEditor(editor: Editor) {
   const position = renderEffects(content.map(part => {
     if (!("control" in part)) return part;
     const axes = ["left","top","width","visible"] as const;
-    return effect(s => axes.map(axis => `portal[${part.control.id}].${axis} = ${read(part[axis],s)}`).join("\n"));
+    return effect(s => axes.flatMap(axis => {
+      const value = part[axis];
+      return axis === "width" && value === "native" ? [] : [`portal[${part.control.id}].${axis} = ${read(value,s)}`];
+    }).join("\n"));
   }),new Scope("position"));
   return { controls,position };
 }

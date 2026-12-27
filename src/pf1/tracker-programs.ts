@@ -35,7 +35,8 @@ function initialize(plan: PoolPlan) {
   const fresh = absent(length(state.layout.backing));
   const choose = choices.map((name,i) => when(eq(choice,i+1),[set(input,name)]));
   const selection = choices.length ? [...choiceDisplay(plan),when(atLeast(mode,2),choose)] : [];
-  const validate = when(ne(matches,1),[when(fresh,[set(fields.adjustment,1)]),stop]);
+  const counters = plan.tracking?.editor === "counters";
+  const validate = when(ne(matches,1),[...(!counters ? [when(fresh,[set(fields.adjustment,1)])] : []),stop]);
   return [
     ...declarations,
     ...initializeOrReset({
@@ -43,7 +44,7 @@ function initialize(plan: PoolPlan) {
       ...(reroll && { reset: { skipWhen: ne(request,1),validate: state.layout.verify } }),
       initialize: [
         allowEdits,set(input,"DRAW"),...selection,...resolve,validate,...draw,
-        set(fields.adjustment,0),
+        ...(!counters ? [set(fields.adjustment,0)] : []),
         set(state.layout.backing,result),
         ...(reroll ? [when(eq(request,1),[set(request,2),...(plan.tracking?.onReset ?? [])])] : []),
       ],
@@ -77,19 +78,26 @@ function display(plan: PoolPlan) {
   const selectionMode = local("pickmode");
   // For one use paid on release the totals below already tell us if
   // every charge is spent. Other policies need the per-slot eligibility check.
-  const endedTitle = set(title,format(name+" (",left,"/",granted,") - Ended"));
+  const grid = plan.tracking?.editor === "counters";
+  const endedTitle = [set(title,format(name+" (",left,"/",granted,") - Ended")),
+    ...(grid ? [set(fields.value(3),1)] : [])];
   function endStatus() {
     if (plan.endWhen !== "allConsumed") return [];
     if (!plan.policy.prepaid && plan.policy.cost === 1)
-      return [when(present(granted),[when(absent(left),[endedTitle])])];
+      return [when(present(granted),[when(absent(left),endedTitle)])];
     const expires = expiry(plan);
-    return [...expires.effects,when(present(expires.ended),[endedTitle])];
+    return [...expires.effects,when(present(expires.ended),endedTitle)];
   }
   return [
-    ...[uses,spent,remain,granted,total,left,lasting,warn].map(declare),
-    ...choiceDisplay(plan),set(title,name+" - Set up"),set(hint,plan.hints?.missing ?? plan.prompt),
-    when(eq(mode,2),[set(hint,"Choose an option below or enter the effects manually.")]),
-    stopIf(absent(length(state.layout.backing))),set(hint,"Check saved data before editing."),
+    ...[uses,spent,remain,granted,total,left,lasting,...(grid ? [] : [warn])].map(declare),
+    ...(grid ? [set(fields.value(3),0)] : []),
+    ...choiceDisplay(plan),set(title,name+" - Set up"),
+    ...(grid ? [] : [
+      set(hint,plan.hints?.missing ?? plan.prompt),
+      when(eq(mode,2),[set(hint,"Choose an option below or enter the effects manually.")]),
+    ]),
+    stopIf(absent(length(state.layout.backing))),
+    grid ? set(title,name+" - Check saved data") : set(hint,"Check saved data before editing."),
     // A failed verification exits the script. Leave the editor locked
     // until all three segments have passed, even in an open edit session.
     declare(selectionMode),set(selectionMode,mode),set(mode,-1),
@@ -97,7 +105,7 @@ function display(plan: PoolPlan) {
     ...consumables.flatMap(({ slot,index,label }) => [
       set(spent,state.read(uses,slot)),set(remain,subtract(count(index),spent)),
       increase(left,remain),increase(granted,count(index)),
-      when(lt(remain,0),[set(warn,format(label+" needs at least ",spent,"."))]),
+      ...(grid ? [] : [when(lt(remain,0),[set(warn,format(label+" needs at least ",spent,"."))])]),
     ]),
     ...ongoing.map(p => increase(lasting,count(p.index))),
     set(total,sum(granted,lasting)),set(title,format(name+" (",left,"/",granted,")")),
@@ -108,12 +116,14 @@ function display(plan: PoolPlan) {
         [gt(lasting,1),[set(title,format(name+" (",lasting,penalties ? " penalties)" : " effects)"))]],
       ])]),
     ] : []),
-    when(absent(length(warn)),[cases([
-      [gt(total,n),[set(remain,subtract(total,n)),set(warn,format("Remove ",remain," to reach "+n+"."))]],
-      [lt(total,n),[set(remain,subtract(n,total)),set(warn,format("Add ",remain," to reach "+n+"."))]],
-    ])]),
-    when(present(length(warn)),[set(title,format(name+" - Edit ",total,"/"+n))]),
-    set(hint,warn),
+    ...(grid ? [when(ne(total,n),[set(title,format(name+" (",total,"/"+n+" assigned)"))])] : [
+      when(absent(length(warn)),[cases([
+        [gt(total,n),[set(remain,subtract(total,n)),set(warn,format("Remove ",remain," to reach "+n+"."))]],
+        [lt(total,n),[set(remain,subtract(n,total)),set(warn,format("Add ",remain," to reach "+n+"."))]],
+      ])]),
+      when(present(length(warn)),[set(title,format(name+" - Edit ",total,"/"+n))]),
+      set(hint,warn),
+    ]),
   ];
 }
 

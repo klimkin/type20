@@ -5,6 +5,7 @@ import { key, read, Scope, type Test, type Selection, type Filter } from "./expr
 import { renderEffects, type Effects } from "./effects";
 
 type Input =
+  | { kind: "info" }
   | { kind: "button"; label: string; confirm?: string; actions: Effects }
   | { kind: "toggle"; bind: Saved<number>; label: string }
   | { kind: "caption"; text: string; title?: boolean }
@@ -32,6 +33,7 @@ export type Form = {
 // active variant so e.g. a misspelled confirmation never becomes a one-click action.
 const common = { kind: "string", id: "string", caption: "value?" } as const;
 const controlShapes = {
+  info: common,
   button: { ...common, label: "string", confirm: "string?", actions: "array" },
   toggle: { ...common, bind: "value", label: "string" },
   caption: { ...common, text: "string", title: "boolean?" },
@@ -51,6 +53,8 @@ export function input(c: Control): Portal {
   if ("visible" in c && c.visible !== undefined && !integerInRange(c.visible, 1)) throw Error(label + " — Invalid visible count");
   const id = key(c.id);
   switch (c.kind) {
+    // With an empty mouseinfo Classic uses the owning record's description.
+    case "info": return ["portal",{ id,style: "actInfo" },["action",{ action: "info" }],["mouseinfo",{}]];
     case "button":
       if (c.confirm !== undefined && !c.confirm.trim()) throw Error(label + " — Expected confirmation text");
       if (!c.actions.length) throw Error("Empty button: "+id);
@@ -132,13 +136,20 @@ export function formSections(spec: {
   template: string; name: string; component: string; layout: string;
   panel: string; panelName: string; entity: string; width: number; height: number;
   portals: Portal[]; position: string; heading?: string;
+  cells?: readonly { template: string; thing: string; left: number; top: number; width: number; height: number }[];
 }): DataEntry[] {
   const { template, name, component, layout, panel, panelName, entity, width, height, portals, position, heading } = spec;
+  if (portals.length > 100) throw Error(name+" has "+portals.length+" controls. Hero Lab allows up to 100 per template.");
   const title = heading ? `portal[${heading}].width = ${width}\n` : "";
+  const cells = spec.cells ?? [];
+  const positions = cells.map(({thing,left,top,width,height}) =>
+    `\ntemplate[${thing}].left = ${left}\ntemplate[${thing}].top = ${top}\ntemplate[${thing}].width = ${width}\ntemplate[${thing}].height = ${height}`).join("");
   return [
     ["template", { id: template, name, compset: key(component) }, ...portals, ["position", {}, position]],
     ["layout", { id: layout }, ...(heading ? [["portalref", { portal: heading }] as const] : []),
-      ["templateref", { template, dynamic: "yes" }], ["position", {}, `${title}width = ${width}\nheight = ${height}`]],
+      ["templateref", { template, dynamic: "yes" }],
+      ...cells.map(({ template,thing },i) => ["templateref",{ template,thing,reference: thing,taborder: i+1 }] as const),
+      ["position", {}, `${title}width = ${width}\nheight = ${height}${positions}`]],
     ["panel", { id: panel, name: panelName, entity }, ["layoutref", { layout }],
       ["position", {}, `perform layout[${layout}].render\nwidth = layout[${layout}].width\nheight = layout[${layout}].height`]],
   ];

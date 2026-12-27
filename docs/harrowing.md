@@ -7,15 +7,19 @@ outside the data directory before installing.
 
 ## Start a reading
 
-1. Choose the recipient’s alignment on **Background**, then add **Harrowing** under **Adjust → Spell Adjustments**. Hero Lab draws nine distinct cards from a 54-card deck. For True Neutral, open the wrench and select **LG**, **LE**, **CG** or **CE** as the opposite to start the draw.
+1. Choose the recipient’s alignment on **Background**, then add **Harrowing** under **Adjust → Spell Adjustments**. Hero Lab draws nine distinct cards from a 54-card deck. For True Neutral, open the wrench and select **LG**, **LE**, **CG** or **CE** in the header as the opposite to start the draw.
 2. Use the checkbox on **Adjust** to switch the spell on or off. **Harrowing (6/8)** means six of eight one-use bonuses remain. When those run out, the title shows **Harrowing (0/8) - Ended** and the penalties stop. **Duration** is free for your notes.
-3. Open the **wrench** to see the reading. Each bonus shows remaining uses divided by the original count. **Reflex +1** with **2 / 2** gives two separate rolls at +1. **Reflex +2** with **1 / 1** gives one roll at +2. Each ongoing penalty shows its combined modifier once.
+3. Open the **wrench** to see or correct the reading. Use **?** for the spell memo. The bonus rows run from **Fortitude** through **Reflex**, **Will**, **Attack**, **Skills** and **Any d20**. Each row has +1 on the left and +2 on the right.
 
-## Enter a paper reading
+## Enter or correct a reading
 
-If alignment is missing, the wrench opens directly on the paper counters. For an existing draw, open the wrench and check **Edit effects**. The top section has twelve bonus counters. The bottom section has six penalty counters. Each counter counts cards. For example, set **Reflex −1** to **2** for a total penalty of −2.
+You can enter a paper reading even without an alignment. The controls are always available in the wrench.
 
-Replace the generated counts with your paper results, including zeros. You can also enter counts without choosing an alignment. Aim for **9 / 9 assigned** across both sections. A message tells you how many to add or remove. Spending pauses during an invalid edit, and enabled penalties continue to apply. Each bonus count must cover all uses already spent. Uncheck **Edit effects** to return to the compact reading.
+- Use the **Drawn** arrows to count cards from **0** to **9**. For example, two **Reflex +1** cards give two rolls at +1. Two **Reflex −1** cards give an ongoing −2 penalty.
+- Use the **Used** arrows to spend or restore rolls. Used must stay between zero and Drawn. Finish an active roll before correcting that bonus, even if the spell is paused.
+- Aim for **9 / 9 assigned** across bonuses and penalties. Lower one count before raising another. Spending pauses while the reading is incomplete. Enabled penalties still apply.
+
+Check the totals at the bottom after a correction.
 
 | Suit | Sheet checks |
 | --- | --- |
@@ -39,6 +43,6 @@ Matching alignment gives +2 luck, the opposite gives an ongoing −1, and other 
 ## Pause, end or replace the reading
 
 - **Pause** by unchecking Harrowing on Adjust. This suspends every effect. Rechecking restores the reading, including any active roll, without spending or refilling a use.
-- **Spending the last bonus ends the penalties.** Harrowing stays switched on and the wrench shows them in gray. If you restore a use under **Edit effects**, they apply again. Remove the adjustment when you no longer need the reading.
+- **Spending the last bonus ends the penalties.** Harrowing stays switched on and the wrench shows them in gray. If you reduce **Used** to restore a roll, the penalties apply again. Remove the adjustment when you no longer need the reading.
 - **A reading with only penalties never ends by itself.** It has no bonus to spend. A nine-card draw has at most six penalties, so this can only come from counts you enter. Switch Harrowing off to stop them.
 - **Reroll** in the wrench starts another reading. Confirm to replace all nine results, including manual edits, and reset active and spent uses. Cancelling preserves everything. The spell switch and Duration note stay as they were. If the button is missing, set an alignment on Background and choose an opposite for True Neutral. Once a reading exists, changing the selection only affects the next draw.

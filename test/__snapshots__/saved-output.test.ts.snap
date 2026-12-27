@@ -3749,7 +3749,7 @@ for idx2 = 0 to 11
 next
 doneif (occupied > 1)
 poolTotal = allocated]]></procedure>
-  <thing id="pT20Harrow" name="Harrowing" compset="InPlay" uniqueness="useronce" description="Open the wrench to review the reading or edit effects. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Effects end with the last use. Set alignment on Background for a nine-card draw, or enter all nine results in the wrench. For true neutral, choose an opposite before drawing. Reroll replaces the reading. Only one bonus applies per roll. Gray entries have no uses left or the spell is paused. Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on. Crown affects attacks, the three saves, skills and initiative on the sheet. Apply other d20 checks manually. Remove after fulfillment or one day per caster level.">
+  <thing id="pT20Harrow" name="Harrowing" compset="InPlay" uniqueness="useronce" description="Open the wrench to enter or correct the reading. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Effects end with the last use. Set alignment on Background for a nine-card draw, or enter all nine results in the wrench. For true neutral, choose an opposite before drawing. Reroll replaces the reading. Drawn counts cards. Used counts rolls already spent. Finish an active roll before correcting it. Only one bonus applies per roll. Gray entries have no uses left or the spell is paused. Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on. Crown affects attacks, the three saves, skills and initiative on the sheet. Apply other d20 checks manually. Remove after fulfillment or one day per caster level.">
     <fieldval field="pSource" value="Harrowing"/>
     <fieldval field="pIsOn" value="1"/>
     <fieldval field="pMinimum" value="0"/>
@@ -3811,13 +3811,210 @@ poolTotal = allocated]]></procedure>
     <bootstrap thing="T20HaUse">
       <containerreq phase="First" priority="500"><![CDATA[fieldval:pIsOn <> 0]]></containerreq>
       <assignval field="abValue2" value="11"/>
-      <assignval field="actName" value="Crown (any d20) +1"/>
+      <assignval field="actName" value="Any d20 +1"/>
     </bootstrap>
     <bootstrap thing="T20HaUse">
       <containerreq phase="First" priority="500"><![CDATA[fieldval:pIsOn <> 0]]></containerreq>
       <assignval field="abValue2" value="12"/>
-      <assignval field="actName" value="Crown (any d20) +2"/>
+      <assignval field="actName" value="Any d20 +2"/>
     </bootstrap>
+    <eval phase="PreLevel" priority="9899" index="2"><![CDATA[doneif (state.isload <> 0)
+doneif (field[pMode].value <> 0)
+var alloc as number
+var candidate as string
+var flags as string
+var previous as number
+flags = "RRRRRRRRRRRR"
+if (length(field[Notes].text) <> 0) then
+  var poolTotal as number
+  poolTotal = -1
+  call T20HaCheck
+  doneif (poolTotal < 0)
+  flags = mid(field[Notes].text,20,12)
+endif
+doneif (gizmo.child[T20HaC0].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC1].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC2].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC3].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC4].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC5].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC6].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC7].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC8].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC9].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC10].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC11].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC12].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC13].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC14].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC15].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC16].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC17].field[pMode].value = 0)
+doneif (gizmo.child[T20HaC0].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC0].field[abUserVal].value
+doneif (gizmo.child[T20HaC0].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC0].field[pAdjust].value > gizmo.child[T20HaC0].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,20,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,32,1)) - 48
+    doneif (gizmo.child[T20HaC0].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,2,1)) - 48
+    doneif (gizmo.child[T20HaC0].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC1].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC1].field[abUserVal].value
+doneif (gizmo.child[T20HaC1].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC1].field[pAdjust].value > gizmo.child[T20HaC1].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,21,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,33,1)) - 48
+    doneif (gizmo.child[T20HaC1].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,3,1)) - 48
+    doneif (gizmo.child[T20HaC1].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC2].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC2].field[abUserVal].value
+doneif (gizmo.child[T20HaC3].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC3].field[abUserVal].value
+doneif (gizmo.child[T20HaC3].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC3].field[pAdjust].value > gizmo.child[T20HaC3].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,22,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,34,1)) - 48
+    doneif (gizmo.child[T20HaC3].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,5,1)) - 48
+    doneif (gizmo.child[T20HaC3].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC4].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC4].field[abUserVal].value
+doneif (gizmo.child[T20HaC4].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC4].field[pAdjust].value > gizmo.child[T20HaC4].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,23,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,35,1)) - 48
+    doneif (gizmo.child[T20HaC4].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,6,1)) - 48
+    doneif (gizmo.child[T20HaC4].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC5].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC5].field[abUserVal].value
+doneif (gizmo.child[T20HaC6].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC6].field[abUserVal].value
+doneif (gizmo.child[T20HaC6].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC6].field[pAdjust].value > gizmo.child[T20HaC6].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,24,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,36,1)) - 48
+    doneif (gizmo.child[T20HaC6].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,8,1)) - 48
+    doneif (gizmo.child[T20HaC6].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC7].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC7].field[abUserVal].value
+doneif (gizmo.child[T20HaC7].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC7].field[pAdjust].value > gizmo.child[T20HaC7].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,25,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,37,1)) - 48
+    doneif (gizmo.child[T20HaC7].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,9,1)) - 48
+    doneif (gizmo.child[T20HaC7].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC8].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC8].field[abUserVal].value
+doneif (gizmo.child[T20HaC9].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC9].field[abUserVal].value
+doneif (gizmo.child[T20HaC9].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC9].field[pAdjust].value > gizmo.child[T20HaC9].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,26,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,38,1)) - 48
+    doneif (gizmo.child[T20HaC9].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,11,1)) - 48
+    doneif (gizmo.child[T20HaC9].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC10].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC10].field[abUserVal].value
+doneif (gizmo.child[T20HaC10].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC10].field[pAdjust].value > gizmo.child[T20HaC10].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,27,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,39,1)) - 48
+    doneif (gizmo.child[T20HaC10].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,12,1)) - 48
+    doneif (gizmo.child[T20HaC10].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC11].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC11].field[abUserVal].value
+doneif (gizmo.child[T20HaC12].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC12].field[abUserVal].value
+doneif (gizmo.child[T20HaC12].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC12].field[pAdjust].value > gizmo.child[T20HaC12].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,28,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,40,1)) - 48
+    doneif (gizmo.child[T20HaC12].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,14,1)) - 48
+    doneif (gizmo.child[T20HaC12].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC13].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC13].field[abUserVal].value
+doneif (gizmo.child[T20HaC13].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC13].field[pAdjust].value > gizmo.child[T20HaC13].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,29,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,41,1)) - 48
+    doneif (gizmo.child[T20HaC13].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,15,1)) - 48
+    doneif (gizmo.child[T20HaC13].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC14].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC14].field[abUserVal].value
+doneif (gizmo.child[T20HaC15].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC15].field[abUserVal].value
+doneif (gizmo.child[T20HaC15].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC15].field[pAdjust].value > gizmo.child[T20HaC15].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,30,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,42,1)) - 48
+    doneif (gizmo.child[T20HaC15].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,17,1)) - 48
+    doneif (gizmo.child[T20HaC15].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC16].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC16].field[abUserVal].value
+doneif (gizmo.child[T20HaC16].field[pAdjust].value < 0)
+doneif (gizmo.child[T20HaC16].field[pAdjust].value > gizmo.child[T20HaC16].field[abUserVal].value)
+if (length(field[Notes].text) <> 0) then
+  if (compare(mid(field[Notes].text,31,1),"R") <> 0) then
+    previous = asc(mid(field[Notes].text,43,1)) - 48
+    doneif (gizmo.child[T20HaC16].field[pAdjust].value <> previous)
+    previous = asc(mid(field[Notes].text,18,1)) - 48
+    doneif (gizmo.child[T20HaC16].field[abUserVal].value <> previous)
+  endif
+endif
+doneif (gizmo.child[T20HaC17].field[abUserVal].value < 0)
+alloc += gizmo.child[T20HaC17].field[abUserVal].value
+doneif (alloc > 9)
+if (alloc = 0) then
+  doneif (length(field[Notes].text) = 0)
+endif
+candidate = "P1" & gizmo.child[T20HaC0].field[abUserVal].value & gizmo.child[T20HaC1].field[abUserVal].value & gizmo.child[T20HaC2].field[abUserVal].value & gizmo.child[T20HaC3].field[abUserVal].value & gizmo.child[T20HaC4].field[abUserVal].value & gizmo.child[T20HaC5].field[abUserVal].value & gizmo.child[T20HaC6].field[abUserVal].value & gizmo.child[T20HaC7].field[abUserVal].value & gizmo.child[T20HaC8].field[abUserVal].value & gizmo.child[T20HaC9].field[abUserVal].value & gizmo.child[T20HaC10].field[abUserVal].value & gizmo.child[T20HaC11].field[abUserVal].value & gizmo.child[T20HaC12].field[abUserVal].value & gizmo.child[T20HaC13].field[abUserVal].value & gizmo.child[T20HaC14].field[abUserVal].value & gizmo.child[T20HaC15].field[abUserVal].value & gizmo.child[T20HaC16].field[abUserVal].value & gizmo.child[T20HaC17].field[abUserVal].value & flags & gizmo.child[T20HaC0].field[pAdjust].value & gizmo.child[T20HaC1].field[pAdjust].value & gizmo.child[T20HaC3].field[pAdjust].value & gizmo.child[T20HaC4].field[pAdjust].value & gizmo.child[T20HaC6].field[pAdjust].value & gizmo.child[T20HaC7].field[pAdjust].value & gizmo.child[T20HaC9].field[pAdjust].value & gizmo.child[T20HaC10].field[pAdjust].value & gizmo.child[T20HaC12].field[pAdjust].value & gizmo.child[T20HaC13].field[pAdjust].value & gizmo.child[T20HaC15].field[pAdjust].value & gizmo.child[T20HaC16].field[pAdjust].value
+doneif (length(candidate) <> 44)
+doneif (compare(candidate,field[Notes].text) = 0)
+trustme
+field[Notes].text = candidate]]></eval>
     <eval phase="PreLevel" priority="9900" index="1"><![CDATA[var buf as string
 var matches as number
 var counts as string
@@ -3993,9 +4190,6 @@ if (hero.tagis[Alignment.Chaotic] + hero.tagis[Alignment.Evil] = 2) then
   endif
 endif
 if (matches <> 1) then
-  if (length(field[Notes].text) = 0) then
-    field[pAdjust].value = 1
-  endif
   done
 endif
 counts = "000000000000000000"
@@ -4012,7 +4206,6 @@ for idx = 1 to 9
   amount = asc(mid(counts,slot,1)) - 47
   counts = left(counts,slot) & amount & right(counts,17-slot)
 next
-field[pAdjust].value = 0
 field[Notes].text = "P1" & counts & "RRRRRRRRRRRR" & "000000000000"
 if (field[pMode].value = 1) then
   field[pMode].value = 2
@@ -4095,6 +4288,181 @@ endif
 if (compare(flags,mid(field[Notes].text,20,12)) <> 0) then
   trustme
   field[Notes].text = left(field[Notes].text,20) & flags & uses
+endif]]></eval>
+    <eval phase="PreLevel" priority="9999" index="7"><![CDATA[if (length(field[Notes].text) <> 0) then
+  var poolTotal as number
+  poolTotal = -1
+  call T20HaCheck
+  doneif (poolTotal < 0)
+endif
+trustme
+gizmo.child[T20HaC0].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC0].field[abUserVal].value = asc(mid(field[Notes].text,2,1)) - 48
+  gizmo.child[T20HaC0].field[pMaximum].value = gizmo.child[T20HaC0].field[abUserVal].value
+  gizmo.child[T20HaC0].field[pAdjust].value = asc(mid(field[Notes].text,32,1)) - 48
+else
+  gizmo.child[T20HaC0].field[abUserVal].value = 0
+  gizmo.child[T20HaC0].field[pMaximum].value = 0
+  gizmo.child[T20HaC0].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC1].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC1].field[abUserVal].value = asc(mid(field[Notes].text,3,1)) - 48
+  gizmo.child[T20HaC1].field[pMaximum].value = gizmo.child[T20HaC1].field[abUserVal].value
+  gizmo.child[T20HaC1].field[pAdjust].value = asc(mid(field[Notes].text,33,1)) - 48
+else
+  gizmo.child[T20HaC1].field[abUserVal].value = 0
+  gizmo.child[T20HaC1].field[pMaximum].value = 0
+  gizmo.child[T20HaC1].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC2].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC2].field[abUserVal].value = asc(mid(field[Notes].text,4,1)) - 48
+else
+  gizmo.child[T20HaC2].field[abUserVal].value = 0
+  gizmo.child[T20HaC2].field[pMaximum].value = 0
+  gizmo.child[T20HaC2].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC3].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC3].field[abUserVal].value = asc(mid(field[Notes].text,5,1)) - 48
+  gizmo.child[T20HaC3].field[pMaximum].value = gizmo.child[T20HaC3].field[abUserVal].value
+  gizmo.child[T20HaC3].field[pAdjust].value = asc(mid(field[Notes].text,34,1)) - 48
+else
+  gizmo.child[T20HaC3].field[abUserVal].value = 0
+  gizmo.child[T20HaC3].field[pMaximum].value = 0
+  gizmo.child[T20HaC3].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC4].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC4].field[abUserVal].value = asc(mid(field[Notes].text,6,1)) - 48
+  gizmo.child[T20HaC4].field[pMaximum].value = gizmo.child[T20HaC4].field[abUserVal].value
+  gizmo.child[T20HaC4].field[pAdjust].value = asc(mid(field[Notes].text,35,1)) - 48
+else
+  gizmo.child[T20HaC4].field[abUserVal].value = 0
+  gizmo.child[T20HaC4].field[pMaximum].value = 0
+  gizmo.child[T20HaC4].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC5].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC5].field[abUserVal].value = asc(mid(field[Notes].text,7,1)) - 48
+else
+  gizmo.child[T20HaC5].field[abUserVal].value = 0
+  gizmo.child[T20HaC5].field[pMaximum].value = 0
+  gizmo.child[T20HaC5].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC6].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC6].field[abUserVal].value = asc(mid(field[Notes].text,8,1)) - 48
+  gizmo.child[T20HaC6].field[pMaximum].value = gizmo.child[T20HaC6].field[abUserVal].value
+  gizmo.child[T20HaC6].field[pAdjust].value = asc(mid(field[Notes].text,36,1)) - 48
+else
+  gizmo.child[T20HaC6].field[abUserVal].value = 0
+  gizmo.child[T20HaC6].field[pMaximum].value = 0
+  gizmo.child[T20HaC6].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC7].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC7].field[abUserVal].value = asc(mid(field[Notes].text,9,1)) - 48
+  gizmo.child[T20HaC7].field[pMaximum].value = gizmo.child[T20HaC7].field[abUserVal].value
+  gizmo.child[T20HaC7].field[pAdjust].value = asc(mid(field[Notes].text,37,1)) - 48
+else
+  gizmo.child[T20HaC7].field[abUserVal].value = 0
+  gizmo.child[T20HaC7].field[pMaximum].value = 0
+  gizmo.child[T20HaC7].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC8].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC8].field[abUserVal].value = asc(mid(field[Notes].text,10,1)) - 48
+else
+  gizmo.child[T20HaC8].field[abUserVal].value = 0
+  gizmo.child[T20HaC8].field[pMaximum].value = 0
+  gizmo.child[T20HaC8].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC9].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC9].field[abUserVal].value = asc(mid(field[Notes].text,11,1)) - 48
+  gizmo.child[T20HaC9].field[pMaximum].value = gizmo.child[T20HaC9].field[abUserVal].value
+  gizmo.child[T20HaC9].field[pAdjust].value = asc(mid(field[Notes].text,38,1)) - 48
+else
+  gizmo.child[T20HaC9].field[abUserVal].value = 0
+  gizmo.child[T20HaC9].field[pMaximum].value = 0
+  gizmo.child[T20HaC9].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC10].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC10].field[abUserVal].value = asc(mid(field[Notes].text,12,1)) - 48
+  gizmo.child[T20HaC10].field[pMaximum].value = gizmo.child[T20HaC10].field[abUserVal].value
+  gizmo.child[T20HaC10].field[pAdjust].value = asc(mid(field[Notes].text,39,1)) - 48
+else
+  gizmo.child[T20HaC10].field[abUserVal].value = 0
+  gizmo.child[T20HaC10].field[pMaximum].value = 0
+  gizmo.child[T20HaC10].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC11].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC11].field[abUserVal].value = asc(mid(field[Notes].text,13,1)) - 48
+else
+  gizmo.child[T20HaC11].field[abUserVal].value = 0
+  gizmo.child[T20HaC11].field[pMaximum].value = 0
+  gizmo.child[T20HaC11].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC12].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC12].field[abUserVal].value = asc(mid(field[Notes].text,14,1)) - 48
+  gizmo.child[T20HaC12].field[pMaximum].value = gizmo.child[T20HaC12].field[abUserVal].value
+  gizmo.child[T20HaC12].field[pAdjust].value = asc(mid(field[Notes].text,40,1)) - 48
+else
+  gizmo.child[T20HaC12].field[abUserVal].value = 0
+  gizmo.child[T20HaC12].field[pMaximum].value = 0
+  gizmo.child[T20HaC12].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC13].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC13].field[abUserVal].value = asc(mid(field[Notes].text,15,1)) - 48
+  gizmo.child[T20HaC13].field[pMaximum].value = gizmo.child[T20HaC13].field[abUserVal].value
+  gizmo.child[T20HaC13].field[pAdjust].value = asc(mid(field[Notes].text,41,1)) - 48
+else
+  gizmo.child[T20HaC13].field[abUserVal].value = 0
+  gizmo.child[T20HaC13].field[pMaximum].value = 0
+  gizmo.child[T20HaC13].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC14].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC14].field[abUserVal].value = asc(mid(field[Notes].text,16,1)) - 48
+else
+  gizmo.child[T20HaC14].field[abUserVal].value = 0
+  gizmo.child[T20HaC14].field[pMaximum].value = 0
+  gizmo.child[T20HaC14].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC15].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC15].field[abUserVal].value = asc(mid(field[Notes].text,17,1)) - 48
+  gizmo.child[T20HaC15].field[pMaximum].value = gizmo.child[T20HaC15].field[abUserVal].value
+  gizmo.child[T20HaC15].field[pAdjust].value = asc(mid(field[Notes].text,42,1)) - 48
+else
+  gizmo.child[T20HaC15].field[abUserVal].value = 0
+  gizmo.child[T20HaC15].field[pMaximum].value = 0
+  gizmo.child[T20HaC15].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC16].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC16].field[abUserVal].value = asc(mid(field[Notes].text,18,1)) - 48
+  gizmo.child[T20HaC16].field[pMaximum].value = gizmo.child[T20HaC16].field[abUserVal].value
+  gizmo.child[T20HaC16].field[pAdjust].value = asc(mid(field[Notes].text,43,1)) - 48
+else
+  gizmo.child[T20HaC16].field[abUserVal].value = 0
+  gizmo.child[T20HaC16].field[pMaximum].value = 0
+  gizmo.child[T20HaC16].field[pAdjust].value = 0
+endif
+gizmo.child[T20HaC17].field[pMode].value = 1
+if (length(field[Notes].text) <> 0) then
+  gizmo.child[T20HaC17].field[abUserVal].value = asc(mid(field[Notes].text,19,1)) - 48
+else
+  gizmo.child[T20HaC17].field[abUserVal].value = 0
+  gizmo.child[T20HaC17].field[pMaximum].value = 0
+  gizmo.child[T20HaC17].field[pAdjust].value = 0
 endif]]></eval>
     <eval phase="PreLevel" priority="10001" index="4"><![CDATA[var amount as number
 var flags as string
@@ -4262,7 +4630,7 @@ var granted as number
 var total as number
 var nleft as number
 var nperm as number
-var warn as string
+field[abValue3].value = 0
 field[abValue].value = 0
 if (hero.tagis[Alignment.Good] + hero.tagis[Alignment.Lawful] = 2) then
   field[abValue].value = 1
@@ -4321,12 +4689,8 @@ if (hero.tagis[Alignment.Chaotic] + hero.tagis[Alignment.Evil] = 2) then
   field[abValue].value = 1
 endif
 field[livename].text = "Harrowing - Set up"
-field[abText2].text = "Choose an alignment on Background or enter effects manually."
-if (field[abValue].value = 2) then
-  field[abText2].text = "Choose an option below or enter the effects manually."
-endif
 doneif (length(field[Notes].text) = 0)
-field[abText2].text = "Check saved data before editing."
+field[livename].text = "Harrowing - Check saved data"
 var pickmode as number
 pickmode = field[abValue].value
 field[abValue].value = -1
@@ -4340,86 +4704,50 @@ spent = asc(mid(uses,0,1)) - 48
 remain = (asc(mid(field[Notes].text,2,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,2,1)) - 48)
-if (remain < 0) then
-  warn = "Attack +1 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,1,1)) - 48
 remain = (asc(mid(field[Notes].text,3,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,3,1)) - 48)
-if (remain < 0) then
-  warn = "Attack +2 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,2,1)) - 48
 remain = (asc(mid(field[Notes].text,5,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,5,1)) - 48)
-if (remain < 0) then
-  warn = "Reflex +1 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,3,1)) - 48
 remain = (asc(mid(field[Notes].text,6,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,6,1)) - 48)
-if (remain < 0) then
-  warn = "Reflex +2 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,4,1)) - 48
 remain = (asc(mid(field[Notes].text,8,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,8,1)) - 48)
-if (remain < 0) then
-  warn = "Fortitude +1 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,5,1)) - 48
 remain = (asc(mid(field[Notes].text,9,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,9,1)) - 48)
-if (remain < 0) then
-  warn = "Fortitude +2 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,6,1)) - 48
 remain = (asc(mid(field[Notes].text,11,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,11,1)) - 48)
-if (remain < 0) then
-  warn = "Skills +1 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,7,1)) - 48
 remain = (asc(mid(field[Notes].text,12,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,12,1)) - 48)
-if (remain < 0) then
-  warn = "Skills +2 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,8,1)) - 48
 remain = (asc(mid(field[Notes].text,14,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,14,1)) - 48)
-if (remain < 0) then
-  warn = "Will +1 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,9,1)) - 48
 remain = (asc(mid(field[Notes].text,15,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,15,1)) - 48)
-if (remain < 0) then
-  warn = "Will +2 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,10,1)) - 48
 remain = (asc(mid(field[Notes].text,17,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,17,1)) - 48)
-if (remain < 0) then
-  warn = "Crown (any d20) +1 needs at least " & spent & "."
-endif
 spent = asc(mid(uses,11,1)) - 48
 remain = (asc(mid(field[Notes].text,18,1)) - 48) - spent
 nleft += remain
 granted += (asc(mid(field[Notes].text,18,1)) - 48)
-if (remain < 0) then
-  warn = "Crown (any d20) +2 needs at least " & spent & "."
-endif
 nperm += (asc(mid(field[Notes].text,4,1)) - 48)
 nperm += (asc(mid(field[Notes].text,7,1)) - 48)
 nperm += (asc(mid(field[Notes].text,10,1)) - 48)
@@ -4431,6 +4759,7 @@ field[livename].text = "Harrowing (" & nleft & "/" & granted & ")"
 if (granted <> 0) then
   if (nleft = 0) then
     field[livename].text = "Harrowing (" & nleft & "/" & granted & ") - Ended"
+    field[abValue3].value = 1
   endif
 endif
 if (granted = 0) then
@@ -4440,20 +4769,29 @@ if (granted = 0) then
     field[livename].text = "Harrowing (" & nperm & " penalties)"
   endif
 endif
-if (length(warn) = 0) then
-  if (total > 9) then
-    remain = total - 9
-    warn = "Remove " & remain & " to reach 9."
-  elseif (total < 9) then
-    remain = 9 - total
-    warn = "Add " & remain & " to reach 9."
-  endif
-endif
-if (length(warn) <> 0) then
-  field[livename].text = "Harrowing - Edit " & total & "/9"
-endif
-field[abText2].text = warn]]></eval>
-    <child entity="T20HaEnt"/>
+if (total <> 9) then
+  field[livename].text = "Harrowing (" & total & "/9 assigned)"
+endif]]></eval>
+    <child entity="T20HaEnt">
+      <bootstrap thing="T20HaC0"/>
+      <bootstrap thing="T20HaC1"/>
+      <bootstrap thing="T20HaC2"/>
+      <bootstrap thing="T20HaC3"/>
+      <bootstrap thing="T20HaC4"/>
+      <bootstrap thing="T20HaC5"/>
+      <bootstrap thing="T20HaC6"/>
+      <bootstrap thing="T20HaC7"/>
+      <bootstrap thing="T20HaC8"/>
+      <bootstrap thing="T20HaC9"/>
+      <bootstrap thing="T20HaC10"/>
+      <bootstrap thing="T20HaC11"/>
+      <bootstrap thing="T20HaC12"/>
+      <bootstrap thing="T20HaC13"/>
+      <bootstrap thing="T20HaC14"/>
+      <bootstrap thing="T20HaC15"/>
+      <bootstrap thing="T20HaC16"/>
+      <bootstrap thing="T20HaC17"/>
+    </child>
   </thing>
   <thing id="T20HaUse" name="Harrowing bonus" compset="Ability" description="Activate for one roll. Uncheck to spend one use.">
     <tag group="Helper" tag="ShowSpec"/>
@@ -4533,43 +4871,161 @@ remain = granted - spent
 doneif (remain <= 0)
 field[livename].text = "Harrowing - " & field[actName].text & " (" & remain & "/" & granted & ")"]]></eval>
   </thing>
+  <thing id="T20HaC0" name="Attack +1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC1" name="Attack +2" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC2" name="Attack -1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC3" name="Reflex +1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC4" name="Reflex +2" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC5" name="Reflex -1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC6" name="Fortitude +1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC7" name="Fortitude +2" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC8" name="Fortitude -1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC9" name="Skills +1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC10" name="Skills +2" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC11" name="Skills -1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC12" name="Will +1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC13" name="Will +2" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC14" name="Will -1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC15" name="Any d20 +1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC16" name="Any d20 +2" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <thing id="T20HaC17" name="Any d20 -1" compset="InPlay">
+    <fieldval field="pMinimum" value="0"/>
+    <fieldval field="pMaximum" value="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="Helper" tag="AdjNoPlus"/>
+  </thing>
+  <template id="T20HaRoll" name="Counters" compset="InPlay">
+    <portal id="max" style="incrSimple">
+      <incrementer field="abUserVal"/>
+    </portal>
+    <portal id="used" style="incrSimple">
+      <incrementer field="pAdjust"/>
+    </portal>
+    <position><![CDATA[portal[max].left = 0
+portal[max].top = 3
+portal[max].visible = 1
+portal[used].left = 68
+portal[used].top = 3
+portal[used].visible = 1]]></position>
+  </template>
+  <template id="T20HaLast" name="Counters" compset="InPlay">
+    <portal id="max" style="incrSimple">
+      <incrementer field="abUserVal"/>
+    </portal>
+    <position><![CDATA[portal[max].left = 0
+portal[max].top = 3
+portal[max].visible = 1]]></position>
+  </template>
   <template id="T20HaBody" name="Harrowing reading" compset="InPlay">
     <portal id="heading" style="lblNormal">
       <label text="{size 44}{b}Harrowing"/>
     </portal>
-    <portal id="edit" style="chkNormal">
-      <checkbox field="pAdjust" message="Edit effects"/>
-    </portal>
-    <portal id="hint" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[@text = field[abText2].text]]></labeltext>
-      </label>
-    </portal>
-    <portal id="summary" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var total as number
-if (length(field[Notes].text) = 44) then
-  total += (asc(mid(field[Notes].text,2,1)) - 48)
-  total += (asc(mid(field[Notes].text,3,1)) - 48)
-  total += (asc(mid(field[Notes].text,4,1)) - 48)
-  total += (asc(mid(field[Notes].text,5,1)) - 48)
-  total += (asc(mid(field[Notes].text,6,1)) - 48)
-  total += (asc(mid(field[Notes].text,7,1)) - 48)
-  total += (asc(mid(field[Notes].text,8,1)) - 48)
-  total += (asc(mid(field[Notes].text,9,1)) - 48)
-  total += (asc(mid(field[Notes].text,10,1)) - 48)
-  total += (asc(mid(field[Notes].text,11,1)) - 48)
-  total += (asc(mid(field[Notes].text,12,1)) - 48)
-  total += (asc(mid(field[Notes].text,13,1)) - 48)
-  total += (asc(mid(field[Notes].text,14,1)) - 48)
-  total += (asc(mid(field[Notes].text,15,1)) - 48)
-  total += (asc(mid(field[Notes].text,16,1)) - 48)
-  total += (asc(mid(field[Notes].text,17,1)) - 48)
-  total += (asc(mid(field[Notes].text,18,1)) - 48)
-  total += (asc(mid(field[Notes].text,19,1)) - 48)
-endif
-@text = total & " / 9 assigned"]]></labeltext>
-      </label>
+    <portal id="info" style="actInfo">
+      <action action="info"/>
+      <mouseinfo/>
     </portal>
     <portal id="reroll" style="actSmall">
       <action action="trigger" buttontext="Reroll" confirm="Replace all 9 results and reset spent uses? This cannot be undone.">
@@ -4620,2149 +5076,677 @@ endif]]></labeltext>
     <portal id="uses" style="lblTitle">
       <label text="One-use bonuses" istitle="yes"/>
     </portal>
-    <portal id="row0" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Attack +1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,2,1)) - 48)
-@text = "Attack +1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,32,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Attack +1    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,20,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Attack +1    " & remain & " / " & amount & mark]]></labeltext>
-      </label>
+    <portal id="cap0" style="lblNormal">
+      <label text="Drawn"/>
     </portal>
-    <portal id="dec0" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,2,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,32,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,41)]]></trigger>
-      </action>
+    <portal id="spent0" style="lblNormal">
+      <label text="Used"/>
     </portal>
-    <portal id="inc0" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,2,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,2) & amount & right(field[Notes].text,41)]]></trigger>
-      </action>
+    <portal id="cap1" style="lblNormal">
+      <label text="Drawn"/>
     </portal>
-    <portal id="row1" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Attack +2    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,3,1)) - 48)
-@text = "Attack +2    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,33,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Attack +2    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,21,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Attack +2    " & remain & " / " & amount & mark]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec1" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,3,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,33,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,40)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc1" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,3,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,3) & amount & right(field[Notes].text,40)]]></trigger>
-      </action>
-    </portal>
-    <portal id="row3" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Reflex +1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,5,1)) - 48)
-@text = "Reflex +1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,34,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Reflex +1    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,22,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Reflex +1    " & remain & " / " & amount & mark]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec3" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,5,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,34,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,5) & amount & right(field[Notes].text,38)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc3" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,5,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,5) & amount & right(field[Notes].text,38)]]></trigger>
-      </action>
-    </portal>
-    <portal id="row4" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Reflex +2    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,6,1)) - 48)
-@text = "Reflex +2    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,35,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Reflex +2    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,23,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Reflex +2    " & remain & " / " & amount & mark]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec4" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,6,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,35,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,6) & amount & right(field[Notes].text,37)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc4" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,6,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,6) & amount & right(field[Notes].text,37)]]></trigger>
-      </action>
+    <portal id="spent1" style="lblNormal">
+      <label text="Used"/>
     </portal>
     <portal id="row6" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Fortitude +1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,8,1)) - 48)
-@text = "Fortitude +1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,36,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Fortitude +1    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,24,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Fortitude +1    " & remain & " / " & amount & mark]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec6" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
+        <labeltext><![CDATA[@text = "{text 746c61}Fortitude +1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
 amount = asc(mid(field[Notes].text,8,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
 doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,36,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,8) & amount & right(field[Notes].text,35)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc6" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,24,1),"A") = 0) then
+  @text = "{text 005a50}{b}Fortitude +1 " & chr(149)
+  done
 endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,8,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,8) & amount & right(field[Notes].text,35)]]></trigger>
-      </action>
+var spent as number
+spent = asc(mid(field[Notes].text,36,1)) - 48
+doneif (amount = spent)
+@text = "Fortitude +1"]]></labeltext>
+      </label>
     </portal>
     <portal id="row7" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Fortitude +2    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,9,1)) - 48)
-@text = "Fortitude +2    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
+        <labeltext><![CDATA[@text = "{text 746c61}Fortitude +2"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,9,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,25,1),"A") = 0) then
+  @text = "{text 005a50}{b}Fortitude +2 " & chr(149)
+  done
 endif
+var spent as number
 spent = asc(mid(field[Notes].text,37,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Fortitude +2    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,25,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Fortitude +2    " & remain & " / " & amount & mark]]></labeltext>
+doneif (amount = spent)
+@text = "Fortitude +2"]]></labeltext>
       </label>
     </portal>
-    <portal id="dec7" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,9,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,37,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,9) & amount & right(field[Notes].text,34)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc7" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,9,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,9) & amount & right(field[Notes].text,34)]]></trigger>
-      </action>
-    </portal>
-    <portal id="row9" style="lblNormal">
+    <portal id="row3" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Skills +1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,11,1)) - 48)
-@text = "Skills +1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,38,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Skills +1    Min " & spent
+        <labeltext><![CDATA[@text = "{text 746c61}Reflex +1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,5,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,22,1),"A") = 0) then
+  @text = "{text 005a50}{b}Reflex +1 " & chr(149)
   done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,26,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
 endif
-@text = style & "Skills +1    " & remain & " / " & amount & mark]]></labeltext>
+var spent as number
+spent = asc(mid(field[Notes].text,34,1)) - 48
+doneif (amount = spent)
+@text = "Reflex +1"]]></labeltext>
       </label>
     </portal>
-    <portal id="dec9" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,11,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,38,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,11) & amount & right(field[Notes].text,32)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc9" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,11,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,11) & amount & right(field[Notes].text,32)]]></trigger>
-      </action>
-    </portal>
-    <portal id="row10" style="lblNormal">
+    <portal id="row4" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Skills +2    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,12,1)) - 48)
-@text = "Skills +2    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,39,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Skills +2    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,27,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Skills +2    " & remain & " / " & amount & mark]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec10" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,12,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
+        <labeltext><![CDATA[@text = "{text 746c61}Reflex +2"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,6,1)) - 48
 doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,39,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,12) & amount & right(field[Notes].text,31)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc10" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,23,1),"A") = 0) then
+  @text = "{text 005a50}{b}Reflex +2 " & chr(149)
+  done
 endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,12,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,12) & amount & right(field[Notes].text,31)]]></trigger>
-      </action>
+var spent as number
+spent = asc(mid(field[Notes].text,35,1)) - 48
+doneif (amount = spent)
+@text = "Reflex +2"]]></labeltext>
+      </label>
     </portal>
     <portal id="row12" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Will +1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,14,1)) - 48)
-@text = "Will +1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,40,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Will +1    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,28,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Will +1    " & remain & " / " & amount & mark]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec12" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
+        <labeltext><![CDATA[@text = "{text 746c61}Will +1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
 amount = asc(mid(field[Notes].text,14,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
 doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,40,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,14) & amount & right(field[Notes].text,29)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc12" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,28,1),"A") = 0) then
+  @text = "{text 005a50}{b}Will +1 " & chr(149)
+  done
 endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,14,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,14) & amount & right(field[Notes].text,29)]]></trigger>
-      </action>
+var spent as number
+spent = asc(mid(field[Notes].text,40,1)) - 48
+doneif (amount = spent)
+@text = "Will +1"]]></labeltext>
+      </label>
     </portal>
     <portal id="row13" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Will +2    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,15,1)) - 48)
-@text = "Will +2    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,41,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Will +2    Min " & spent
+        <labeltext><![CDATA[@text = "{text 746c61}Will +2"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,15,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,29,1),"A") = 0) then
+  @text = "{text 005a50}{b}Will +2 " & chr(149)
   done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,29,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
 endif
-@text = style & "Will +2    " & remain & " / " & amount & mark]]></labeltext>
+var spent as number
+spent = asc(mid(field[Notes].text,41,1)) - 48
+doneif (amount = spent)
+@text = "Will +2"]]></labeltext>
       </label>
     </portal>
-    <portal id="dec13" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,15,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
+    <portal id="row0" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[@text = "{text 746c61}Attack +1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,2,1)) - 48
 doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,41,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,15) & amount & right(field[Notes].text,28)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc13" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,20,1),"A") = 0) then
+  @text = "{text 005a50}{b}Attack +1 " & chr(149)
+  done
 endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,15,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,15) & amount & right(field[Notes].text,28)]]></trigger>
-      </action>
+var spent as number
+spent = asc(mid(field[Notes].text,32,1)) - 48
+doneif (amount = spent)
+@text = "Attack +1"]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row1" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[@text = "{text 746c61}Attack +2"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,3,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,21,1),"A") = 0) then
+  @text = "{text 005a50}{b}Attack +2 " & chr(149)
+  done
+endif
+var spent as number
+spent = asc(mid(field[Notes].text,33,1)) - 48
+doneif (amount = spent)
+@text = "Attack +2"]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row9" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[@text = "{text 746c61}Skills +1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,11,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,26,1),"A") = 0) then
+  @text = "{text 005a50}{b}Skills +1 " & chr(149)
+  done
+endif
+var spent as number
+spent = asc(mid(field[Notes].text,38,1)) - 48
+doneif (amount = spent)
+@text = "Skills +1"]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row10" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[@text = "{text 746c61}Skills +2"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,12,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,27,1),"A") = 0) then
+  @text = "{text 005a50}{b}Skills +2 " & chr(149)
+  done
+endif
+var spent as number
+spent = asc(mid(field[Notes].text,39,1)) - 48
+doneif (amount = spent)
+@text = "Skills +2"]]></labeltext>
+      </label>
     </portal>
     <portal id="row15" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Crown (any d20) +1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,17,1)) - 48)
-@text = "Crown (any d20) +1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,42,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Crown (any d20) +1    Min " & spent
-  done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,30,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-endif
-@text = style & "Crown (any d20) +1    " & remain & " / " & amount & mark]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec15" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
+        <labeltext><![CDATA[@text = "{text 746c61}Any d20 +1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
 amount = asc(mid(field[Notes].text,17,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
 doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,42,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,17) & amount & right(field[Notes].text,26)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc15" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,30,1),"A") = 0) then
+  @text = "{text 005a50}{b}Any d20 +1 " & chr(149)
+  done
 endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,17,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,17) & amount & right(field[Notes].text,26)]]></trigger>
-      </action>
+var spent as number
+spent = asc(mid(field[Notes].text,42,1)) - 48
+doneif (amount = spent)
+@text = "Any d20 +1"]]></labeltext>
+      </label>
     </portal>
     <portal id="row16" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-@text = "Crown (any d20) +2    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,18,1)) - 48)
-@text = "Crown (any d20) +2    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-spent = asc(mid(field[Notes].text,43,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = "Crown (any d20) +2    Min " & spent
+        <labeltext><![CDATA[@text = "{text 746c61}Any d20 +2"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,18,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+if (compare(mid(field[Notes].text,31,1),"A") = 0) then
+  @text = "{text 005a50}{b}Any d20 +2 " & chr(149)
   done
-elseif (remain = 0) then
-  style = "{text 746c61}"
-elseif (compare(mid(field[Notes].text,31,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
 endif
-@text = style & "Crown (any d20) +2    " & remain & " / " & amount & mark]]></labeltext>
+var spent as number
+spent = asc(mid(field[Notes].text,43,1)) - 48
+doneif (amount = spent)
+@text = "Any d20 +2"]]></labeltext>
       </label>
     </portal>
-    <portal id="dec16" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,18,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 0)
-var mincount as number
-mincount = asc(mid(field[Notes].text,43,1)) - 48
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,18) & amount & right(field[Notes].text,25)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc16" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,18,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,18) & amount & right(field[Notes].text,25)]]></trigger>
-      </action>
-    </portal>
-    <portal id="uses0" style="lblNormal">
-      <label text="{text 746c61}None"/>
-    </portal>
     <portal id="lasting" style="lblTitle">
-      <label text="Ongoing effects" istitle="yes"/>
+      <label text="Ongoing penalties" istitle="yes"/>
     </portal>
     <portal id="row2" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var remain as number
-var style as string
-@text = "Attack -1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,4,1)) - 48)
-@text = "Attack -1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-var ended as number
-var issued as number
-var payable as number
-issued += (asc(mid(field[Notes].text,2,1)) - 48)
-if ((asc(mid(field[Notes].text,2,1)) - 48) - (asc(mid(field[Notes].text,32,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,3,1)) - 48)
-if ((asc(mid(field[Notes].text,3,1)) - 48) - (asc(mid(field[Notes].text,33,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,5,1)) - 48)
-if ((asc(mid(field[Notes].text,5,1)) - 48) - (asc(mid(field[Notes].text,34,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,6,1)) - 48)
-if ((asc(mid(field[Notes].text,6,1)) - 48) - (asc(mid(field[Notes].text,35,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,8,1)) - 48)
-if ((asc(mid(field[Notes].text,8,1)) - 48) - (asc(mid(field[Notes].text,36,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,9,1)) - 48)
-if ((asc(mid(field[Notes].text,9,1)) - 48) - (asc(mid(field[Notes].text,37,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,11,1)) - 48)
-if ((asc(mid(field[Notes].text,11,1)) - 48) - (asc(mid(field[Notes].text,38,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,12,1)) - 48)
-if ((asc(mid(field[Notes].text,12,1)) - 48) - (asc(mid(field[Notes].text,39,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,14,1)) - 48)
-if ((asc(mid(field[Notes].text,14,1)) - 48) - (asc(mid(field[Notes].text,40,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,15,1)) - 48)
-if ((asc(mid(field[Notes].text,15,1)) - 48) - (asc(mid(field[Notes].text,41,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,17,1)) - 48)
-if ((asc(mid(field[Notes].text,17,1)) - 48) - (asc(mid(field[Notes].text,42,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,18,1)) - 48)
-if ((asc(mid(field[Notes].text,18,1)) - 48) - (asc(mid(field[Notes].text,43,1)) - 48) >= 1) then
-  payable += 1
-endif
-if (payable = 0) then
-  if (issued <> 0) then
-    ended = 1
-  endif
-endif
-if (ended <> 0) then
-  style = "{text 746c61}"
-endif
-remain = amount
-@text = style & "Attack    -" & remain]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec2" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
+        <labeltext><![CDATA[@text = "{text 746c61}Attack -1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
 amount = asc(mid(field[Notes].text,4,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
 doneif (amount = 0)
-var mincount as number
-mincount = 0
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,4) & amount & right(field[Notes].text,39)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc2" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,4,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,4) & amount & right(field[Notes].text,39)]]></trigger>
-      </action>
+doneif (field[pIsOn].value = 0)
+doneif (field[abValue3].value <> 0)
+@text = "Attack -1"]]></labeltext>
+      </label>
     </portal>
     <portal id="row5" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var remain as number
-var style as string
-@text = "Reflex -1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,7,1)) - 48)
-@text = "Reflex -1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-var ended as number
-var issued as number
-var payable as number
-issued += (asc(mid(field[Notes].text,2,1)) - 48)
-if ((asc(mid(field[Notes].text,2,1)) - 48) - (asc(mid(field[Notes].text,32,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,3,1)) - 48)
-if ((asc(mid(field[Notes].text,3,1)) - 48) - (asc(mid(field[Notes].text,33,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,5,1)) - 48)
-if ((asc(mid(field[Notes].text,5,1)) - 48) - (asc(mid(field[Notes].text,34,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,6,1)) - 48)
-if ((asc(mid(field[Notes].text,6,1)) - 48) - (asc(mid(field[Notes].text,35,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,8,1)) - 48)
-if ((asc(mid(field[Notes].text,8,1)) - 48) - (asc(mid(field[Notes].text,36,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,9,1)) - 48)
-if ((asc(mid(field[Notes].text,9,1)) - 48) - (asc(mid(field[Notes].text,37,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,11,1)) - 48)
-if ((asc(mid(field[Notes].text,11,1)) - 48) - (asc(mid(field[Notes].text,38,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,12,1)) - 48)
-if ((asc(mid(field[Notes].text,12,1)) - 48) - (asc(mid(field[Notes].text,39,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,14,1)) - 48)
-if ((asc(mid(field[Notes].text,14,1)) - 48) - (asc(mid(field[Notes].text,40,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,15,1)) - 48)
-if ((asc(mid(field[Notes].text,15,1)) - 48) - (asc(mid(field[Notes].text,41,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,17,1)) - 48)
-if ((asc(mid(field[Notes].text,17,1)) - 48) - (asc(mid(field[Notes].text,42,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,18,1)) - 48)
-if ((asc(mid(field[Notes].text,18,1)) - 48) - (asc(mid(field[Notes].text,43,1)) - 48) >= 1) then
-  payable += 1
-endif
-if (payable = 0) then
-  if (issued <> 0) then
-    ended = 1
-  endif
-endif
-if (ended <> 0) then
-  style = "{text 746c61}"
-endif
-remain = amount
-@text = style & "Reflex    -" & remain]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec5" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
+        <labeltext><![CDATA[@text = "{text 746c61}Reflex -1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
 amount = asc(mid(field[Notes].text,7,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
 doneif (amount = 0)
-var mincount as number
-mincount = 0
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,7) & amount & right(field[Notes].text,36)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc5" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,7,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,7) & amount & right(field[Notes].text,36)]]></trigger>
-      </action>
+doneif (field[pIsOn].value = 0)
+doneif (field[abValue3].value <> 0)
+@text = "Reflex -1"]]></labeltext>
+      </label>
     </portal>
     <portal id="row8" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var remain as number
-var style as string
-@text = "Fortitude -1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,10,1)) - 48)
-@text = "Fortitude -1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-var ended as number
-var issued as number
-var payable as number
-issued += (asc(mid(field[Notes].text,2,1)) - 48)
-if ((asc(mid(field[Notes].text,2,1)) - 48) - (asc(mid(field[Notes].text,32,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,3,1)) - 48)
-if ((asc(mid(field[Notes].text,3,1)) - 48) - (asc(mid(field[Notes].text,33,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,5,1)) - 48)
-if ((asc(mid(field[Notes].text,5,1)) - 48) - (asc(mid(field[Notes].text,34,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,6,1)) - 48)
-if ((asc(mid(field[Notes].text,6,1)) - 48) - (asc(mid(field[Notes].text,35,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,8,1)) - 48)
-if ((asc(mid(field[Notes].text,8,1)) - 48) - (asc(mid(field[Notes].text,36,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,9,1)) - 48)
-if ((asc(mid(field[Notes].text,9,1)) - 48) - (asc(mid(field[Notes].text,37,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,11,1)) - 48)
-if ((asc(mid(field[Notes].text,11,1)) - 48) - (asc(mid(field[Notes].text,38,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,12,1)) - 48)
-if ((asc(mid(field[Notes].text,12,1)) - 48) - (asc(mid(field[Notes].text,39,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,14,1)) - 48)
-if ((asc(mid(field[Notes].text,14,1)) - 48) - (asc(mid(field[Notes].text,40,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,15,1)) - 48)
-if ((asc(mid(field[Notes].text,15,1)) - 48) - (asc(mid(field[Notes].text,41,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,17,1)) - 48)
-if ((asc(mid(field[Notes].text,17,1)) - 48) - (asc(mid(field[Notes].text,42,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,18,1)) - 48)
-if ((asc(mid(field[Notes].text,18,1)) - 48) - (asc(mid(field[Notes].text,43,1)) - 48) >= 1) then
-  payable += 1
-endif
-if (payable = 0) then
-  if (issued <> 0) then
-    ended = 1
-  endif
-endif
-if (ended <> 0) then
-  style = "{text 746c61}"
-endif
-remain = amount
-@text = style & "Fortitude    -" & remain]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec8" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
+        <labeltext><![CDATA[@text = "{text 746c61}Fortitude -1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
 amount = asc(mid(field[Notes].text,10,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
 doneif (amount = 0)
-var mincount as number
-mincount = 0
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,10) & amount & right(field[Notes].text,33)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc8" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,10,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,10) & amount & right(field[Notes].text,33)]]></trigger>
-      </action>
+doneif (field[pIsOn].value = 0)
+doneif (field[abValue3].value <> 0)
+@text = "Fortitude -1"]]></labeltext>
+      </label>
     </portal>
     <portal id="row11" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var remain as number
-var style as string
-@text = "Skills -1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,13,1)) - 48)
-@text = "Skills -1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-var ended as number
-var issued as number
-var payable as number
-issued += (asc(mid(field[Notes].text,2,1)) - 48)
-if ((asc(mid(field[Notes].text,2,1)) - 48) - (asc(mid(field[Notes].text,32,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,3,1)) - 48)
-if ((asc(mid(field[Notes].text,3,1)) - 48) - (asc(mid(field[Notes].text,33,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,5,1)) - 48)
-if ((asc(mid(field[Notes].text,5,1)) - 48) - (asc(mid(field[Notes].text,34,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,6,1)) - 48)
-if ((asc(mid(field[Notes].text,6,1)) - 48) - (asc(mid(field[Notes].text,35,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,8,1)) - 48)
-if ((asc(mid(field[Notes].text,8,1)) - 48) - (asc(mid(field[Notes].text,36,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,9,1)) - 48)
-if ((asc(mid(field[Notes].text,9,1)) - 48) - (asc(mid(field[Notes].text,37,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,11,1)) - 48)
-if ((asc(mid(field[Notes].text,11,1)) - 48) - (asc(mid(field[Notes].text,38,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,12,1)) - 48)
-if ((asc(mid(field[Notes].text,12,1)) - 48) - (asc(mid(field[Notes].text,39,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,14,1)) - 48)
-if ((asc(mid(field[Notes].text,14,1)) - 48) - (asc(mid(field[Notes].text,40,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,15,1)) - 48)
-if ((asc(mid(field[Notes].text,15,1)) - 48) - (asc(mid(field[Notes].text,41,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,17,1)) - 48)
-if ((asc(mid(field[Notes].text,17,1)) - 48) - (asc(mid(field[Notes].text,42,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,18,1)) - 48)
-if ((asc(mid(field[Notes].text,18,1)) - 48) - (asc(mid(field[Notes].text,43,1)) - 48) >= 1) then
-  payable += 1
-endif
-if (payable = 0) then
-  if (issued <> 0) then
-    ended = 1
-  endif
-endif
-if (ended <> 0) then
-  style = "{text 746c61}"
-endif
-remain = amount
-@text = style & "Skills    -" & remain]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec11" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
+        <labeltext><![CDATA[@text = "{text 746c61}Skills -1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
 amount = asc(mid(field[Notes].text,13,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
 doneif (amount = 0)
-var mincount as number
-mincount = 0
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,13) & amount & right(field[Notes].text,30)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc11" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,13,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,13) & amount & right(field[Notes].text,30)]]></trigger>
-      </action>
+doneif (field[pIsOn].value = 0)
+doneif (field[abValue3].value <> 0)
+@text = "Skills -1"]]></labeltext>
+      </label>
     </portal>
     <portal id="row14" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var remain as number
-var style as string
-@text = "Will -1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,16,1)) - 48)
-@text = "Will -1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-var ended as number
-var issued as number
-var payable as number
-issued += (asc(mid(field[Notes].text,2,1)) - 48)
-if ((asc(mid(field[Notes].text,2,1)) - 48) - (asc(mid(field[Notes].text,32,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,3,1)) - 48)
-if ((asc(mid(field[Notes].text,3,1)) - 48) - (asc(mid(field[Notes].text,33,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,5,1)) - 48)
-if ((asc(mid(field[Notes].text,5,1)) - 48) - (asc(mid(field[Notes].text,34,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,6,1)) - 48)
-if ((asc(mid(field[Notes].text,6,1)) - 48) - (asc(mid(field[Notes].text,35,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,8,1)) - 48)
-if ((asc(mid(field[Notes].text,8,1)) - 48) - (asc(mid(field[Notes].text,36,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,9,1)) - 48)
-if ((asc(mid(field[Notes].text,9,1)) - 48) - (asc(mid(field[Notes].text,37,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,11,1)) - 48)
-if ((asc(mid(field[Notes].text,11,1)) - 48) - (asc(mid(field[Notes].text,38,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,12,1)) - 48)
-if ((asc(mid(field[Notes].text,12,1)) - 48) - (asc(mid(field[Notes].text,39,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,14,1)) - 48)
-if ((asc(mid(field[Notes].text,14,1)) - 48) - (asc(mid(field[Notes].text,40,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,15,1)) - 48)
-if ((asc(mid(field[Notes].text,15,1)) - 48) - (asc(mid(field[Notes].text,41,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,17,1)) - 48)
-if ((asc(mid(field[Notes].text,17,1)) - 48) - (asc(mid(field[Notes].text,42,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,18,1)) - 48)
-if ((asc(mid(field[Notes].text,18,1)) - 48) - (asc(mid(field[Notes].text,43,1)) - 48) >= 1) then
-  payable += 1
-endif
-if (payable = 0) then
-  if (issued <> 0) then
-    ended = 1
-  endif
-endif
-if (ended <> 0) then
-  style = "{text 746c61}"
-endif
-remain = amount
-@text = style & "Will    -" & remain]]></labeltext>
-      </label>
-    </portal>
-    <portal id="dec14" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
+        <labeltext><![CDATA[@text = "{text 746c61}Will -1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
 amount = asc(mid(field[Notes].text,16,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
 doneif (amount = 0)
-var mincount as number
-mincount = 0
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,16) & amount & right(field[Notes].text,27)]]></trigger>
-      </action>
-    </portal>
-    <portal id="inc14" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
-endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,16,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,16) & amount & right(field[Notes].text,27)]]></trigger>
-      </action>
+doneif (field[pIsOn].value = 0)
+doneif (field[abValue3].value <> 0)
+@text = "Will -1"]]></labeltext>
+      </label>
     </portal>
     <portal id="row17" style="lblNormal">
       <label>
-        <labeltext><![CDATA[var amount as number
-var remain as number
-var style as string
-@text = "Crown (any d20) -1    0"
-doneif (length(field[Notes].text) <> 44)
-amount = (asc(mid(field[Notes].text,19,1)) - 48)
-@text = "Crown (any d20) -1    " & amount
-doneif (field[pAdjust].value <> 0)
-if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
-endif
-var ended as number
-var issued as number
-var payable as number
-issued += (asc(mid(field[Notes].text,2,1)) - 48)
-if ((asc(mid(field[Notes].text,2,1)) - 48) - (asc(mid(field[Notes].text,32,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,3,1)) - 48)
-if ((asc(mid(field[Notes].text,3,1)) - 48) - (asc(mid(field[Notes].text,33,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,5,1)) - 48)
-if ((asc(mid(field[Notes].text,5,1)) - 48) - (asc(mid(field[Notes].text,34,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,6,1)) - 48)
-if ((asc(mid(field[Notes].text,6,1)) - 48) - (asc(mid(field[Notes].text,35,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,8,1)) - 48)
-if ((asc(mid(field[Notes].text,8,1)) - 48) - (asc(mid(field[Notes].text,36,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,9,1)) - 48)
-if ((asc(mid(field[Notes].text,9,1)) - 48) - (asc(mid(field[Notes].text,37,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,11,1)) - 48)
-if ((asc(mid(field[Notes].text,11,1)) - 48) - (asc(mid(field[Notes].text,38,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,12,1)) - 48)
-if ((asc(mid(field[Notes].text,12,1)) - 48) - (asc(mid(field[Notes].text,39,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,14,1)) - 48)
-if ((asc(mid(field[Notes].text,14,1)) - 48) - (asc(mid(field[Notes].text,40,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,15,1)) - 48)
-if ((asc(mid(field[Notes].text,15,1)) - 48) - (asc(mid(field[Notes].text,41,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,17,1)) - 48)
-if ((asc(mid(field[Notes].text,17,1)) - 48) - (asc(mid(field[Notes].text,42,1)) - 48) >= 1) then
-  payable += 1
-endif
-issued += (asc(mid(field[Notes].text,18,1)) - 48)
-if ((asc(mid(field[Notes].text,18,1)) - 48) - (asc(mid(field[Notes].text,43,1)) - 48) >= 1) then
-  payable += 1
-endif
-if (payable = 0) then
-  if (issued <> 0) then
-    ended = 1
-  endif
-endif
-if (ended <> 0) then
-  style = "{text 746c61}"
-endif
-remain = amount
-@text = style & "Crown (any d20)    -" & remain]]></labeltext>
+        <labeltext><![CDATA[@text = "{text 746c61}Any d20 -1"
+doneif (field[abValue].value < 0)
+doneif (length(field[Notes].text) = 0)
+var amount as number
+amount = asc(mid(field[Notes].text,19,1)) - 48
+doneif (amount = 0)
+doneif (field[pIsOn].value = 0)
+doneif (field[abValue3].value <> 0)
+@text = "Any d20 -1"]]></labeltext>
       </label>
     </portal>
-    <portal id="dec17" style="actSmall">
-      <action action="trigger" buttontext="-">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
+    <portal id="summary" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[var total as number
+if (length(field[Notes].text) = 44) then
+  total += (asc(mid(field[Notes].text,2,1)) - 48)
+  total += (asc(mid(field[Notes].text,3,1)) - 48)
+  total += (asc(mid(field[Notes].text,4,1)) - 48)
+  total += (asc(mid(field[Notes].text,5,1)) - 48)
+  total += (asc(mid(field[Notes].text,6,1)) - 48)
+  total += (asc(mid(field[Notes].text,7,1)) - 48)
+  total += (asc(mid(field[Notes].text,8,1)) - 48)
+  total += (asc(mid(field[Notes].text,9,1)) - 48)
+  total += (asc(mid(field[Notes].text,10,1)) - 48)
+  total += (asc(mid(field[Notes].text,11,1)) - 48)
+  total += (asc(mid(field[Notes].text,12,1)) - 48)
+  total += (asc(mid(field[Notes].text,13,1)) - 48)
+  total += (asc(mid(field[Notes].text,14,1)) - 48)
+  total += (asc(mid(field[Notes].text,15,1)) - 48)
+  total += (asc(mid(field[Notes].text,16,1)) - 48)
+  total += (asc(mid(field[Notes].text,17,1)) - 48)
+  total += (asc(mid(field[Notes].text,18,1)) - 48)
+  total += (asc(mid(field[Notes].text,19,1)) - 48)
 endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,19,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 0)
-var mincount as number
-mincount = 0
-doneif (amount <= mincount)
-amount -= 1
-field[Notes].text = left(field[Notes].text,19) & amount & right(field[Notes].text,24)]]></trigger>
-      </action>
+@text = total & " / 9 assigned"]]></labeltext>
+      </label>
     </portal>
-    <portal id="inc17" style="actSmall">
-      <action action="trigger" buttontext="+">
-        <trigger><![CDATA[var amount as number
-if (length(field[Notes].text) = 0) then
-  field[Notes].text = "P1000000000000000000RRRRRRRRRRRR000000000000"
+    <portal id="remaining" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[var granted as number
+var spent as number
+if (length(field[Notes].text) = 44) then
+  granted += (asc(mid(field[Notes].text,2,1)) - 48)
+  spent += (asc(mid(field[Notes].text,32,1)) - 48)
+  granted += (asc(mid(field[Notes].text,3,1)) - 48)
+  spent += (asc(mid(field[Notes].text,33,1)) - 48)
+  granted += (asc(mid(field[Notes].text,5,1)) - 48)
+  spent += (asc(mid(field[Notes].text,34,1)) - 48)
+  granted += (asc(mid(field[Notes].text,6,1)) - 48)
+  spent += (asc(mid(field[Notes].text,35,1)) - 48)
+  granted += (asc(mid(field[Notes].text,8,1)) - 48)
+  spent += (asc(mid(field[Notes].text,36,1)) - 48)
+  granted += (asc(mid(field[Notes].text,9,1)) - 48)
+  spent += (asc(mid(field[Notes].text,37,1)) - 48)
+  granted += (asc(mid(field[Notes].text,11,1)) - 48)
+  spent += (asc(mid(field[Notes].text,38,1)) - 48)
+  granted += (asc(mid(field[Notes].text,12,1)) - 48)
+  spent += (asc(mid(field[Notes].text,39,1)) - 48)
+  granted += (asc(mid(field[Notes].text,14,1)) - 48)
+  spent += (asc(mid(field[Notes].text,40,1)) - 48)
+  granted += (asc(mid(field[Notes].text,15,1)) - 48)
+  spent += (asc(mid(field[Notes].text,41,1)) - 48)
+  granted += (asc(mid(field[Notes].text,17,1)) - 48)
+  spent += (asc(mid(field[Notes].text,42,1)) - 48)
+  granted += (asc(mid(field[Notes].text,18,1)) - 48)
+  spent += (asc(mid(field[Notes].text,43,1)) - 48)
 endif
-var poolTotal as number
-poolTotal = -1
-call T20HaCheck
-doneif (poolTotal < 0)
-amount = asc(mid(field[Notes].text,19,1)) - 48
-doneif (amount < 0)
-doneif (amount > 9)
-doneif (amount = 9)
-doneif (poolTotal >= 9)
-amount += 1
-field[Notes].text = left(field[Notes].text,19) & amount & right(field[Notes].text,24)]]></trigger>
-      </action>
+var part as number
+part = granted - spent
+@text = part & " / " & granted & " remaining"]]></labeltext>
+      </label>
     </portal>
-    <portal id="lasting0" style="lblNormal">
-      <label text="{text 746c61}None"/>
-    </portal>
-    <position><![CDATA[var editmode as number
-var ypos as number
-var xpos as number
-var startrow as number
-var stepwidth as number
-var total as number
-var rowwidth as number
-var showrow as number
-var valid as number
-var choose as number
-var roll as number
-if (field[abValue].value >= 0) then
-  editmode = field[pAdjust].value
-  if (length(field[Notes].text) = 44) then
-    valid = 1
-    total += (asc(mid(field[Notes].text,2,1)) - 48)
-    total += (asc(mid(field[Notes].text,3,1)) - 48)
-    total += (asc(mid(field[Notes].text,4,1)) - 48)
-    total += (asc(mid(field[Notes].text,5,1)) - 48)
-    total += (asc(mid(field[Notes].text,6,1)) - 48)
-    total += (asc(mid(field[Notes].text,7,1)) - 48)
-    total += (asc(mid(field[Notes].text,8,1)) - 48)
-    total += (asc(mid(field[Notes].text,9,1)) - 48)
-    total += (asc(mid(field[Notes].text,10,1)) - 48)
-    total += (asc(mid(field[Notes].text,11,1)) - 48)
-    total += (asc(mid(field[Notes].text,12,1)) - 48)
-    total += (asc(mid(field[Notes].text,13,1)) - 48)
-    total += (asc(mid(field[Notes].text,14,1)) - 48)
-    total += (asc(mid(field[Notes].text,15,1)) - 48)
-    total += (asc(mid(field[Notes].text,16,1)) - 48)
-    total += (asc(mid(field[Notes].text,17,1)) - 48)
-    total += (asc(mid(field[Notes].text,18,1)) - 48)
-    total += (asc(mid(field[Notes].text,19,1)) - 48)
-  endif
+    <position><![CDATA[var result as number
+if (field[abValue].value < 2) then
+  result = 1
+else
+  result = 0
 endif
-stepwidth = 512
-if (editmode <> 0) then
-  stepwidth = 256
-elseif (total > 9) then
-  stepwidth = 256
-endif
-rowwidth = stepwidth - 12
-if (editmode <> 0) then
-  rowwidth = 180
-endif
-if (field[abValue].value >= 2) then
-  choose = 1
-endif
-if (field[abValue].value = 1) then
-  roll = 1
-elseif (field[abValue].value = 3) then
-  roll = 1
-endif
-ypos = 70
-portal[heading].left = 14
+portal[heading].left = 6
 portal[heading].top = 6
-portal[heading].width = 196
-portal[heading].visible = 1
-portal[edit].left = 221
-portal[edit].top = 10
-portal[edit].width = 137
-portal[edit].visible = valid
-portal[hint].left = 14
-portal[hint].top = 39
-portal[hint].width = 510
-portal[hint].visible = 1
-portal[summary].left = 360
-portal[summary].top = 509
-portal[summary].width = 165
-portal[summary].visible = editmode
-portal[reroll].left = 463
-portal[reroll].top = 9
-portal[reroll].width = 50
-portal[reroll].visible = roll
-portal[selection].left = 14
-portal[selection].top = 66
-portal[selection].width = 500
-portal[selection].visible = choose
-portal[pick0].left = 14
-portal[pick0].top = 94
-portal[pick0].width = 50
-portal[pick0].visible = choose
-portal[pick1].left = 94
-portal[pick1].top = 94
-portal[pick1].width = 50
-portal[pick1].visible = choose
-portal[pick2].left = 174
-portal[pick2].top = 94
-portal[pick2].width = 50
-portal[pick2].visible = choose
-portal[pick3].left = 254
-portal[pick3].top = 94
-portal[pick3].width = 50
-portal[pick3].visible = choose
-if (choose <> 0) then
-  ypos += 58
+portal[heading].width = 218
+portal[heading].visible = result
+portal[info].left = 226
+portal[info].top = 7
+portal[info].visible = 1
+var result2 as number
+if (field[abValue].value = 1) then
+  result2 = 1
+else
+  var result3 as number
+  if (field[abValue].value = 3) then
+    result3 = 1
+  else
+    result3 = 0
+  endif
+  result2 = result3
 endif
-showrow = valid
-if (editmode <> 0) then
-  showrow = 1
+portal[reroll].left = 492
+portal[reroll].top = 7
+portal[reroll].visible = result2
+var result4 as number
+if (field[abValue].value >= 2) then
+  result4 = 1
+else
+  result4 = 0
 endif
+portal[selection].left = 4
+portal[selection].top = 8
+portal[selection].width = 220
+portal[selection].visible = result4
+var result5 as number
+if (field[abValue].value >= 2) then
+  result5 = 1
+else
+  result5 = 0
+endif
+portal[pick0].left = 252
+portal[pick0].top = 7
+portal[pick0].width = 52
+portal[pick0].visible = result5
+var result6 as number
+if (field[abValue].value >= 2) then
+  result6 = 1
+else
+  result6 = 0
+endif
+portal[pick1].left = 310
+portal[pick1].top = 7
+portal[pick1].width = 52
+portal[pick1].visible = result6
+var result7 as number
+if (field[abValue].value >= 2) then
+  result7 = 1
+else
+  result7 = 0
+endif
+portal[pick2].left = 368
+portal[pick2].top = 7
+portal[pick2].width = 52
+portal[pick2].visible = result7
+var result8 as number
+if (field[abValue].value >= 2) then
+  result8 = 1
+else
+  result8 = 0
+endif
+portal[pick3].left = 426
+portal[pick3].top = 7
+portal[pick3].width = 52
+portal[pick3].visible = result8
 portal[uses].left = 4
-portal[uses].top = ypos
-portal[uses].width = 528
-portal[uses].visible = showrow
-if (showrow <> 0) then
-  ypos += 32
-endif
-startrow = ypos
-xpos = 12
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,2,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row0].left = xpos
-portal[row0].top = ypos
-portal[row0].width = rowwidth
-portal[row0].visible = showrow
-portal[dec0].left = xpos + 182
-portal[dec0].top = ypos
-portal[dec0].width = 30
-portal[dec0].visible = editmode
-portal[inc0].left = xpos + 214
-portal[inc0].top = ypos
-portal[inc0].width = 30
-portal[inc0].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,3,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row1].left = xpos
-portal[row1].top = ypos
-portal[row1].width = rowwidth
-portal[row1].visible = showrow
-portal[dec1].left = xpos + 182
-portal[dec1].top = ypos
-portal[dec1].width = 30
-portal[dec1].visible = editmode
-portal[inc1].left = xpos + 214
-portal[inc1].top = ypos
-portal[inc1].width = 30
-portal[inc1].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,5,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row3].left = xpos
-portal[row3].top = ypos
-portal[row3].width = rowwidth
-portal[row3].visible = showrow
-portal[dec3].left = xpos + 182
-portal[dec3].top = ypos
-portal[dec3].width = 30
-portal[dec3].visible = editmode
-portal[inc3].left = xpos + 214
-portal[inc3].top = ypos
-portal[inc3].width = 30
-portal[inc3].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,6,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row4].left = xpos
-portal[row4].top = ypos
-portal[row4].width = rowwidth
-portal[row4].visible = showrow
-portal[dec4].left = xpos + 182
-portal[dec4].top = ypos
-portal[dec4].width = 30
-portal[dec4].visible = editmode
-portal[inc4].left = xpos + 214
-portal[inc4].top = ypos
-portal[inc4].width = 30
-portal[inc4].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,8,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row6].left = xpos
-portal[row6].top = ypos
-portal[row6].width = rowwidth
-portal[row6].visible = showrow
-portal[dec6].left = xpos + 182
-portal[dec6].top = ypos
-portal[dec6].width = 30
-portal[dec6].visible = editmode
-portal[inc6].left = xpos + 214
-portal[inc6].top = ypos
-portal[inc6].width = 30
-portal[inc6].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,9,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row7].left = xpos
-portal[row7].top = ypos
-portal[row7].width = rowwidth
-portal[row7].visible = showrow
-portal[dec7].left = xpos + 182
-portal[dec7].top = ypos
-portal[dec7].width = 30
-portal[dec7].visible = editmode
-portal[inc7].left = xpos + 214
-portal[inc7].top = ypos
-portal[inc7].width = 30
-portal[inc7].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,11,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row9].left = xpos
-portal[row9].top = ypos
-portal[row9].width = rowwidth
-portal[row9].visible = showrow
-portal[dec9].left = xpos + 182
-portal[dec9].top = ypos
-portal[dec9].width = 30
-portal[dec9].visible = editmode
-portal[inc9].left = xpos + 214
-portal[inc9].top = ypos
-portal[inc9].width = 30
-portal[inc9].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,12,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row10].left = xpos
-portal[row10].top = ypos
-portal[row10].width = rowwidth
-portal[row10].visible = showrow
-portal[dec10].left = xpos + 182
-portal[dec10].top = ypos
-portal[dec10].width = 30
-portal[dec10].visible = editmode
-portal[inc10].left = xpos + 214
-portal[inc10].top = ypos
-portal[inc10].width = 30
-portal[inc10].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,14,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row12].left = xpos
-portal[row12].top = ypos
-portal[row12].width = rowwidth
-portal[row12].visible = showrow
-portal[dec12].left = xpos + 182
-portal[dec12].top = ypos
-portal[dec12].width = 30
-portal[dec12].visible = editmode
-portal[inc12].left = xpos + 214
-portal[inc12].top = ypos
-portal[inc12].width = 30
-portal[inc12].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,15,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row13].left = xpos
-portal[row13].top = ypos
-portal[row13].width = rowwidth
-portal[row13].visible = showrow
-portal[dec13].left = xpos + 182
-portal[dec13].top = ypos
-portal[dec13].width = 30
-portal[dec13].visible = editmode
-portal[inc13].left = xpos + 214
-portal[inc13].top = ypos
-portal[inc13].width = 30
-portal[inc13].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,17,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row15].left = xpos
-portal[row15].top = ypos
-portal[row15].width = rowwidth
-portal[row15].visible = showrow
-portal[dec15].left = xpos + 182
-portal[dec15].top = ypos
-portal[dec15].width = 30
-portal[dec15].visible = editmode
-portal[inc15].left = xpos + 214
-portal[inc15].top = ypos
-portal[inc15].width = 30
-portal[inc15].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,18,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row16].left = xpos
-portal[row16].top = ypos
-portal[row16].width = rowwidth
-portal[row16].visible = showrow
-portal[dec16].left = xpos + 182
-portal[dec16].top = ypos
-portal[dec16].width = 30
-portal[dec16].visible = editmode
-portal[inc16].left = xpos + 214
-portal[inc16].top = ypos
-portal[inc16].width = 30
-portal[inc16].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-if (xpos > 12) then
-  ypos += 32
-endif
-showrow = 0
-if (ypos = startrow) then
-  if (valid <> 0) then
-    showrow = 1
-  endif
-endif
-portal[uses0].left = 14
-portal[uses0].top = ypos
-portal[uses0].width = 508
-portal[uses0].visible = showrow
-if (showrow <> 0) then
-  ypos += 32
-endif
-showrow = valid
-if (editmode <> 0) then
-  showrow = 1
-endif
+portal[uses].top = 38
+portal[uses].width = 556
+portal[uses].visible = 1
+portal[cap0].left = 130
+portal[cap0].top = 70
+portal[cap0].width = 50
+portal[cap0].visible = 1
+portal[spent0].left = 198
+portal[spent0].top = 70
+portal[spent0].width = 50
+portal[spent0].visible = 1
+portal[cap1].left = 402
+portal[cap1].top = 70
+portal[cap1].width = 50
+portal[cap1].visible = 1
+portal[spent1].left = 470
+portal[spent1].top = 70
+portal[spent1].width = 50
+portal[spent1].visible = 1
+portal[row6].left = 10
+portal[row6].top = 100
+portal[row6].width = 114
+portal[row6].visible = 1
+portal[row7].left = 282
+portal[row7].top = 100
+portal[row7].width = 114
+portal[row7].visible = 1
+portal[row3].left = 10
+portal[row3].top = 132
+portal[row3].width = 114
+portal[row3].visible = 1
+portal[row4].left = 282
+portal[row4].top = 132
+portal[row4].width = 114
+portal[row4].visible = 1
+portal[row12].left = 10
+portal[row12].top = 164
+portal[row12].width = 114
+portal[row12].visible = 1
+portal[row13].left = 282
+portal[row13].top = 164
+portal[row13].width = 114
+portal[row13].visible = 1
+portal[row0].left = 10
+portal[row0].top = 196
+portal[row0].width = 114
+portal[row0].visible = 1
+portal[row1].left = 282
+portal[row1].top = 196
+portal[row1].width = 114
+portal[row1].visible = 1
+portal[row9].left = 10
+portal[row9].top = 228
+portal[row9].width = 114
+portal[row9].visible = 1
+portal[row10].left = 282
+portal[row10].top = 228
+portal[row10].width = 114
+portal[row10].visible = 1
+portal[row15].left = 10
+portal[row15].top = 260
+portal[row15].width = 114
+portal[row15].visible = 1
+portal[row16].left = 282
+portal[row16].top = 260
+portal[row16].width = 114
+portal[row16].visible = 1
 portal[lasting].left = 4
-portal[lasting].top = ypos
-portal[lasting].width = 528
-portal[lasting].visible = showrow
-if (showrow <> 0) then
-  ypos += 32
+portal[lasting].top = 288
+portal[lasting].width = 556
+portal[lasting].visible = 1
+portal[row2].left = 10
+portal[row2].top = 324
+portal[row2].width = 114
+portal[row2].visible = 1
+portal[row5].left = 282
+portal[row5].top = 324
+portal[row5].width = 114
+portal[row5].visible = 1
+portal[row8].left = 10
+portal[row8].top = 356
+portal[row8].width = 114
+portal[row8].visible = 1
+portal[row11].left = 282
+portal[row11].top = 356
+portal[row11].width = 114
+portal[row11].visible = 1
+portal[row14].left = 10
+portal[row14].top = 388
+portal[row14].width = 114
+portal[row14].visible = 1
+portal[row17].left = 282
+portal[row17].top = 388
+portal[row17].width = 114
+portal[row17].visible = 1
+var result9 as number
+if (field[abValue].value >= 0) then
+  result9 = 1
+else
+  result9 = 0
 endif
-startrow = ypos
-xpos = 12
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,4,1)) - 48) > 0) then
-    showrow = 1
-  endif
+portal[summary].left = 10
+portal[summary].top = 421
+portal[summary].width = 238
+portal[summary].visible = result9
+var result10 as number
+if (field[abValue].value >= 0) then
+  result10 = 1
+else
+  result10 = 0
 endif
-portal[row2].left = xpos
-portal[row2].top = ypos
-portal[row2].width = rowwidth
-portal[row2].visible = showrow
-portal[dec2].left = xpos + 182
-portal[dec2].top = ypos
-portal[dec2].width = 30
-portal[dec2].visible = editmode
-portal[inc2].left = xpos + 214
-portal[inc2].top = ypos
-portal[inc2].width = 30
-portal[inc2].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,7,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row5].left = xpos
-portal[row5].top = ypos
-portal[row5].width = rowwidth
-portal[row5].visible = showrow
-portal[dec5].left = xpos + 182
-portal[dec5].top = ypos
-portal[dec5].width = 30
-portal[dec5].visible = editmode
-portal[inc5].left = xpos + 214
-portal[inc5].top = ypos
-portal[inc5].width = 30
-portal[inc5].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,10,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row8].left = xpos
-portal[row8].top = ypos
-portal[row8].width = rowwidth
-portal[row8].visible = showrow
-portal[dec8].left = xpos + 182
-portal[dec8].top = ypos
-portal[dec8].width = 30
-portal[dec8].visible = editmode
-portal[inc8].left = xpos + 214
-portal[inc8].top = ypos
-portal[inc8].width = 30
-portal[inc8].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,13,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row11].left = xpos
-portal[row11].top = ypos
-portal[row11].width = rowwidth
-portal[row11].visible = showrow
-portal[dec11].left = xpos + 182
-portal[dec11].top = ypos
-portal[dec11].width = 30
-portal[dec11].visible = editmode
-portal[inc11].left = xpos + 214
-portal[inc11].top = ypos
-portal[inc11].width = 30
-portal[inc11].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,16,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row14].left = xpos
-portal[row14].top = ypos
-portal[row14].width = rowwidth
-portal[row14].visible = showrow
-portal[dec14].left = xpos + 182
-portal[dec14].top = ypos
-portal[dec14].width = 30
-portal[dec14].visible = editmode
-portal[inc14].left = xpos + 214
-portal[inc14].top = ypos
-portal[inc14].width = 30
-portal[inc14].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-showrow = editmode
-if (valid <> 0) then
-  if ((asc(mid(field[Notes].text,19,1)) - 48) > 0) then
-    showrow = 1
-  endif
-endif
-portal[row17].left = xpos
-portal[row17].top = ypos
-portal[row17].width = rowwidth
-portal[row17].visible = showrow
-portal[dec17].left = xpos + 182
-portal[dec17].top = ypos
-portal[dec17].width = 30
-portal[dec17].visible = editmode
-portal[inc17].left = xpos + 214
-portal[inc17].top = ypos
-portal[inc17].width = 30
-portal[inc17].visible = editmode
-if (showrow <> 0) then
-  xpos += stepwidth
-  if (xpos >= 524) then
-    xpos = 12
-    ypos += 32
-  endif
-endif
-if (xpos > 12) then
-  ypos += 32
-endif
-showrow = 0
-if (ypos = startrow) then
-  if (valid <> 0) then
-    showrow = 1
-  endif
-endif
-portal[lasting0].left = 14
-portal[lasting0].top = ypos
-portal[lasting0].width = 508
-portal[lasting0].visible = showrow
-if (showrow <> 0) then
-  ypos += 32
-endif]]></position>
+portal[remaining].left = 316
+portal[remaining].top = 421
+portal[remaining].width = 238
+portal[remaining].visible = result10]]></position>
   </template>
   <layout id="T20HaView">
     <templateref template="T20HaBody" dynamic="yes"/>
-    <position><![CDATA[width = 536
-height = 542]]></position>
+    <templateref template="T20HaRoll" thing="T20HaC6" reference="T20HaC6" taborder="1"/>
+    <templateref template="T20HaRoll" thing="T20HaC7" reference="T20HaC7" taborder="2"/>
+    <templateref template="T20HaRoll" thing="T20HaC3" reference="T20HaC3" taborder="3"/>
+    <templateref template="T20HaRoll" thing="T20HaC4" reference="T20HaC4" taborder="4"/>
+    <templateref template="T20HaRoll" thing="T20HaC12" reference="T20HaC12" taborder="5"/>
+    <templateref template="T20HaRoll" thing="T20HaC13" reference="T20HaC13" taborder="6"/>
+    <templateref template="T20HaRoll" thing="T20HaC0" reference="T20HaC0" taborder="7"/>
+    <templateref template="T20HaRoll" thing="T20HaC1" reference="T20HaC1" taborder="8"/>
+    <templateref template="T20HaRoll" thing="T20HaC9" reference="T20HaC9" taborder="9"/>
+    <templateref template="T20HaRoll" thing="T20HaC10" reference="T20HaC10" taborder="10"/>
+    <templateref template="T20HaRoll" thing="T20HaC15" reference="T20HaC15" taborder="11"/>
+    <templateref template="T20HaRoll" thing="T20HaC16" reference="T20HaC16" taborder="12"/>
+    <templateref template="T20HaLast" thing="T20HaC2" reference="T20HaC2" taborder="13"/>
+    <templateref template="T20HaLast" thing="T20HaC5" reference="T20HaC5" taborder="14"/>
+    <templateref template="T20HaLast" thing="T20HaC8" reference="T20HaC8" taborder="15"/>
+    <templateref template="T20HaLast" thing="T20HaC11" reference="T20HaC11" taborder="16"/>
+    <templateref template="T20HaLast" thing="T20HaC14" reference="T20HaC14" taborder="17"/>
+    <templateref template="T20HaLast" thing="T20HaC17" reference="T20HaC17" taborder="18"/>
+    <position><![CDATA[width = 564
+height = 454
+template[T20HaC6].left = 130
+template[T20HaC6].top = 96
+template[T20HaC6].width = 132
+template[T20HaC6].height = 30
+template[T20HaC7].left = 402
+template[T20HaC7].top = 96
+template[T20HaC7].width = 132
+template[T20HaC7].height = 30
+template[T20HaC3].left = 130
+template[T20HaC3].top = 128
+template[T20HaC3].width = 132
+template[T20HaC3].height = 30
+template[T20HaC4].left = 402
+template[T20HaC4].top = 128
+template[T20HaC4].width = 132
+template[T20HaC4].height = 30
+template[T20HaC12].left = 130
+template[T20HaC12].top = 160
+template[T20HaC12].width = 132
+template[T20HaC12].height = 30
+template[T20HaC13].left = 402
+template[T20HaC13].top = 160
+template[T20HaC13].width = 132
+template[T20HaC13].height = 30
+template[T20HaC0].left = 130
+template[T20HaC0].top = 192
+template[T20HaC0].width = 132
+template[T20HaC0].height = 30
+template[T20HaC1].left = 402
+template[T20HaC1].top = 192
+template[T20HaC1].width = 132
+template[T20HaC1].height = 30
+template[T20HaC9].left = 130
+template[T20HaC9].top = 224
+template[T20HaC9].width = 132
+template[T20HaC9].height = 30
+template[T20HaC10].left = 402
+template[T20HaC10].top = 224
+template[T20HaC10].width = 132
+template[T20HaC10].height = 30
+template[T20HaC15].left = 130
+template[T20HaC15].top = 256
+template[T20HaC15].width = 132
+template[T20HaC15].height = 30
+template[T20HaC16].left = 402
+template[T20HaC16].top = 256
+template[T20HaC16].width = 132
+template[T20HaC16].height = 30
+template[T20HaC2].left = 130
+template[T20HaC2].top = 320
+template[T20HaC2].width = 132
+template[T20HaC2].height = 30
+template[T20HaC5].left = 402
+template[T20HaC5].top = 320
+template[T20HaC5].width = 132
+template[T20HaC5].height = 30
+template[T20HaC8].left = 130
+template[T20HaC8].top = 352
+template[T20HaC8].width = 132
+template[T20HaC8].height = 30
+template[T20HaC11].left = 402
+template[T20HaC11].top = 352
+template[T20HaC11].width = 132
+template[T20HaC11].height = 30
+template[T20HaC14].left = 130
+template[T20HaC14].top = 384
+template[T20HaC14].width = 132
+template[T20HaC14].height = 30
+template[T20HaC17].left = 402
+template[T20HaC17].top = 384
+template[T20HaC17].width = 132
+template[T20HaC17].height = 30]]></position>
   </layout>
   <panel id="T20HaForm" name="Harrowing reading" entity="T20HaEnt">
     <layoutref layout="T20HaView"/>

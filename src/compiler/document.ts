@@ -35,6 +35,7 @@ export type Thing = readonly ["thing", Named & {
 }, ...ThingPart[]];
 
 type Control =
+  | readonly ["action", { action: "info" }]
   | readonly ["action", { action: "trigger"; buttontext: string; confirm?: string },
     readonly ["trigger", Empty, string]]
   | readonly ["checkbox", { field: string; message: string }]
@@ -44,7 +45,8 @@ type Control =
   | readonly ["menu_things", Menu & { component: string; defthing?: string; usepicks?: string },
       (readonly ["candidate", Empty, string])?]
   | readonly ["incrementer", { field: string }];
-export type Portal = readonly ["portal", { id: string; style: string; showinvalid?: string }, Control];
+export type Portal = readonly ["portal", { id: string; style: string; showinvalid?: string }, Control,
+  (readonly ["mouseinfo", Empty])?];
 type Ref = readonly ["portalref", { portal: string }]
   | readonly ["templateref", { template: string; dynamic?: string; thing?: string; reference?: string; taborder?: Value }];
 

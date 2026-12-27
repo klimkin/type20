@@ -12,6 +12,12 @@ of saved uses.
 | Omitted | One row per result, including separate rows for duplicates. |
 | `effectPools("Rly")` | Shows granted pools, including exhausted ones. **Edit effects** opens separate grids for consumable and persistent effects. |
 | `effectPools("Rly", { reroll: true })` | Adds a confirmed redraw. Requires a sampled rule. |
+| `effectPools("Rly", { editor: "counters" })` | Use arrows to change both counts. **Drawn** (or **Max** for fixed grants) counts awards. Only consumable effects have **Used** arrows. Requires a cost of one charge per use. |
+
+For the counters editor, optional `bonusOrder` lists each consumable target
+once, for example `[checks.will, checks.attack]`. It changes only the bonus
+rows in the wrench. Persistent rows, saved counts and In-Play slots keep
+their original order.
 
 Consumable rows use **READY**, **ACTIVE** and **USED**. Check a ready row
 before the roll and uncheck it to spend the use. **ONGOING** rows stay

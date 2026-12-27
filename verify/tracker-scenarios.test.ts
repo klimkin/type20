@@ -48,16 +48,15 @@ beforeAll(async () => {
   await Bun.write(file("Type20-rows.user"), compile([training, { ...gift, placement: "conferred" }]));
 });
 
-test("Harrowing has one picker entry, one parameterized ability and no storage picks", () => {
-  const xml = compile(harrowing);
-  expect(xml.match(/<thing [^>]*compset="InPlay"/g)).toHaveLength(1);
-  expect(xml.match(/<thing [^>]*compset="Ability"/g)).toHaveLength(1);
-  expect(xml.match(/<bootstrap thing="T20HaUse"/g)).toHaveLength(12);
-  expect(xml.match(/<assignval field="abValue2"/g)).toHaveLength(12);
-  const things = parseXml(xml).all("thing");
-  expect(things.map(t => t.attr("name")).sort()).toEqual(["Harrowing", "Harrowing bonus"]);
-  expect(things.flatMap(t => t.all("bootstrap")).map(b => b.attr("thing"))).toEqual(Array(12).fill("T20HaUse"));
-  expect(xml).toContain('<child entity="T20HaEnt"/>');
+// Classic's Other Adjustments list stayed at 387 entries during the native grid trial.
+test("Harrowing exposes one spell adjustment and keeps the counters private", () => {
+  const things = parseXml(compile(harrowing)).all("thing");
+  const adjustments = things.filter(t => t.attr("compset") === "InPlay");
+  const selectable = adjustments.filter(t => !t.all("tag").some(tag =>
+    tag.attr("group") === "Helper" && tag.attr("tag") === "NoSelect"));
+  expect(selectable.map(t => t.attr("name"))).toEqual(["Harrowing"]);
+  expect(selectable[0]!.all("bootstrap")).toHaveLength(12);
+  expect(things.filter(t => t.attr("compset") === "Ability")).toHaveLength(1);
 });
 
 test("legacy rows across 648 readings, history and independent adjustments", () =>

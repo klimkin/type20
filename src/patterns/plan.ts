@@ -24,8 +24,10 @@ function validateLayout(layout: NonNullable<RowDefinition["layout"]>) {
   }, "Pool layout");
   const { tracking } = layout;
   requireValid(layout.reroll || tracking.onReset === undefined, "onReset requires reroll");
-  checkShape(tracking, { editor: "function?", policy: "value?", storage: "value?", title: "string?", instructions: "string?",
+  checkShape(tracking, { editor: "value?", bonusOrder: "array?", policy: "value?", storage: "value?", title: "string?", instructions: "string?",
     activation: "string?", onActivate: "function?", onSpend: "function?", onReset: "array?" }, "Tracker");
+  if (tracking.editor !== undefined && tracking.editor !== "counters" && typeof tracking.editor !== "function")
+    throw Error("Unknown tracker editor: " + describeInput(tracking.editor));
   if (tracking.policy !== undefined)
     checkShape(tracking.policy, { cost: "value?", spendOn: "string?", concurrency: "string?", disabled: "string?",
       canActivate: "function?" }, "Activation policy");
@@ -159,6 +161,7 @@ export function lower(definition: RowDefinition) {
   const mods = new Map<string, Outcome>();
   const pairs = new Set<string>();
   const lifetimes = new Map<string, Effect["lifetime"]>();
+  const consumableTargets = new Map<string, string>();
   for (const { target } of pool) {
     checkShape({ key: target?.key, label: target?.label, picks: target?.picks, apply: target?.apply },
       { key: "string", label: "string", picks: "array", apply: "function?" }, "Effect target");
@@ -193,6 +196,7 @@ export function lower(definition: RowDefinition) {
         requireValid(!lifetimes.has(pair) || lifetimes.get(pair) === selected.lifetime,
           "A pool needs one lifetime per target and modifier");
         lifetimes.set(pair, selected.lifetime);
+        if (selected.lifetime === "consumable") consumableTargets.set(target.key, target.label);
       }
       pairs.add(pair);
       keys += pair;
@@ -201,6 +205,13 @@ export function lower(definition: RowDefinition) {
     return { ...guard, keys, flags };
   });
   const tracking = definition.layout?.kind === "pools" ? definition.layout.tracking : undefined;
+  if (tracking?.bonusOrder !== undefined) {
+    requireValid(tracking.editor === "counters", "bonusOrder requires the counters editor");
+    for (const target of tracking.bonusOrder) {
+      requireValid(consumableTargets.delete(target?.key), "Unknown or repeated bonusOrder target: " + describeInput(target?.label ?? target));
+    }
+    requireValid(!consumableTargets.size, "Missing bonusOrder targets: " + [...consumableTargets.values()].join(", "));
+  }
   if (!cases.some(c => c.flags.includes("N"))) {
     requireValid(endWhen !== "allConsumed", "Expiry needs a consumable effect");
     for (const key of ["onSpend", "onActivate", "activation", "policy"] as const)

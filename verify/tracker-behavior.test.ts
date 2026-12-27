@@ -36,17 +36,91 @@ test("Watch Shift edits a dozen charges but leaves a damaged save untouched", ()
   }
 });
 
+// Source: docs/harrowing.md, the six bonus rows in the wrench.
+test("Harrowing puts the saves first and pairs each +1 with its +2", () => {
+  const { fresh, run, cells } = pools(harrowing);
+  const hero = fresh();
+  run(hero, { alignment: null });
+  const rows = new Map<number, string[]>();
+  for (const key of [...cells].sort((a,b) => Number(hero.ui[a+"_left"]) - Number(hero.ui[b+"_left"]))) {
+    const label = hero.labels[key]!.replace(/\{[^}]+\}/g, "");
+    if (!label.includes("+")) continue;
+    const top = Number(hero.ui[key+"_top"]);
+    rows.set(top, [...rows.get(top) ?? [], label]);
+  }
+  expect([...rows].sort(([a],[b]) => a-b).map(([,labels]) => labels)).toEqual([
+    ["Fortitude +1","Fortitude +2"], ["Reflex +1","Reflex +2"], ["Will +1","Will +2"],
+    ["Attack +1","Attack +2"], ["Skills +1","Skills +2"], ["Any d20 +1","Any d20 +2"],
+  ]);
+});
+
+// Source: docs/adjustment-storage.md, Fortitude counters on a fresh hero.
+test("Used limits follow the new draw immediately, without a manual edit", () => {
+  const { fresh, run, press, field, useLimit } = pools(harrowing);
+  const hero = fresh();
+  // LG: two nonmatching Shields and the LG Shield, plus six other cards.
+  run(hero, { alignment: "LG", draw: [19,20,18,10,37,1,2,46,47] });
+  expect(field(hero, "Fortitude +1", "max")).toBe(2);
+  expect(field(hero, "Fortitude +2", "max")).toBe(1);
+  expect(useLimit(hero, "Fortitude +1")).toBe(2);
+  expect(useLimit(hero, "Fortitude +2")).toBe(1);
+  expect(useLimit(hero, "Reflex +2")).toBe(0);
+  press(hero, "Reroll");
+  // All nine Keys, including the LG card, and no Shields.
+  run(hero, { alignment: "LG", draw: [9,10,11,12,13,14,15,16,17] });
+  expect(useLimit(hero, "Fortitude +1")).toBe(0);
+  expect(useLimit(hero, "Fortitude +2")).toBe(0);
+  expect(useLimit(hero, "Reflex +2")).toBe(1);
+  expect(useLimit(hero, "Reflex +1")).toBe(7);
+});
+
+// Source: docs/adjustment-storage.md, native Max and Used controls.
+test("Used is bounded by Drawn when spending, restoring and reloading", () => {
+  const { fresh, run, field, useLimit } = pools(harrowing);
+  const hero = fresh(), options = { alignment: null };
+  run(hero, options);
+  field(hero, "Any d20 +2", "max", 1);
+  field(hero, "Reflex -1", "max", 8);
+  const enabled: [number[],number[]] = [[0,-8,0,0,0,0],zero];
+  expect(run(hero, options)).toEqual(enabled);
+  expect(useLimit(hero, "Any d20 +1")).toBe(0);
+  expect(useLimit(hero, "Any d20 +2")).toBe(1);
+  field(hero, "Any d20 +2", "used", 1);
+  expect(run(hero, options)).toEqual([zero,zero]);
+  expect(hero.labels.remaining).toBe("0 / 1 remaining");
+  const saved = hero.root.Notes!;
+  field(hero, "Any d20 +2", "used", 2);
+  run(hero, options);
+  expect(hero.root.Notes).toBe(saved);
+  expect(field(hero, "Any d20 +2", "used")).toBe(1);
+  const loaded = fresh();
+  loaded.root.Notes = saved;
+  expect(run(loaded, { ...options, loading: true })).toEqual([zero,zero]);
+  expect(field(loaded, "Any d20 +2", "max")).toBe(1);
+  expect(field(loaded, "Any d20 +2", "used")).toBe(1);
+  expect(useLimit(loaded, "Any d20 +2")).toBe(1);
+  field(loaded, "Any d20 +2", "used", 0);
+  expect(run(loaded, options)).toEqual(enabled);
+  expect(loaded.labels.remaining).toBe("1 / 1 remaining");
+});
+
 test("a saved reading preserves its active attack, spent use and persistent penalties", () => {
-  const { fresh, run } = pools(harrowing);
+  const { fresh, run, field } = pools(harrowing);
   // Existing P1 save from 7951814 with one of two Attack uses spent.
   const saved = "P1201011001001000011ARRRRRRRRRRR100000000000";
   const character = fresh("three days");
   character.root.Notes = saved;
+  character.root.pAdjust = 1; // Saved with the former Edit effects box checked.
   const neverDraw = () => { throw Error("reopening the portfolio rerolled the reading"); };
   expect(run(character, { loading: true, random: neverDraw })).toEqual([penalties,[1,0,0,0,0,0]]);
   expect(character.root.Notes).toBe(saved);
   const active = character.actions.find(a => a.abilActive)!;
   expect(active.livename).toContain("Attack +1 (1/2)");
+  expect(field(character, "Attack +1", "max")).toBe(2);
+  expect(field(character, "Attack +1", "used")).toBe(1);
+  field(character, "Attack +1", "used", 0);
+  run(character, { random: neverDraw });
+  expect(character.root.Notes).toBe(saved);
   active.abilActive = 0;
   expect(run(character, { random: neverDraw })).toEqual([penalties,zero]);
   expect(active.shown).toBe(0);
@@ -131,20 +205,17 @@ test("a fixed tracker with no activations preserves its persistent effect", () =
 });
 
 test("damaged readings cannot be edited or rerolled even through a stale control", () => {
-  const { fresh, run, trigger } = pools(harrowing);
+  const { fresh, run, trigger, field } = pools(harrowing);
   for (const offset of [0,2,20,32]) {
     const hero = fresh();
     const valid = "P1201011001001000011ARRRRRRRRRRR100000000000";
     const damaged = valid.slice(0,offset) + "?" + valid.slice(offset+1);
     hero.root.Notes = damaged;
-    hero.root.pAdjust = 1;
     expect(run(hero)).toEqual([zero,zero]);
-    expect(hero.root.abText2).toContain("Check saved data");
-    for (const id of ["edit","dec0","inc1","reroll"]) expect(hero.ui[id+"_visible"]).toBe(0);
-    trigger(hero,"dec0");
-    expect(hero.root.Notes).toBe(damaged);
-    trigger(hero,"inc1");
-    expect(hero.root.Notes).toBe(damaged);
+    expect(hero.root.livename).toContain("Check saved data");
+    expect(hero.ui.reroll_visible).toBe(0);
+    field(hero,"Attack +1","max",2);
+    field(hero,"Attack +2","used",1);
     trigger(hero,"Reroll");
     run(hero, { random: () => { throw Error("rerolled invalid data"); } });
     expect(hero.root.Notes).toBe(damaged);
@@ -507,12 +578,15 @@ test("semantic damage preserves saves and locks effects editing and redraw", () 
     for (const loading of [false, true]) {
       const hero = tracker.fresh();
       hero.root.Notes = saved;
-      hero.root.pAdjust = 1;
       expect(tracker.run(hero, { loading }), saved).toEqual([zero, zero]);
-      expect(hero.root.abText2).toContain("Check saved data");
+      expect(hero.root.livename).toContain("Check saved data");
       expect(hero.actions.every(a => !a.shown)).toBe(true);
-      for (const id of ["edit", "dec0", "inc1", "reroll"]) expect(hero.ui[id + "_visible"]).toBe(0);
-      for (const button of ["dec0", "inc1", "Reroll"]) tracker.trigger(hero, button);
+      expect(hero.ui.reroll_visible).toBe(0);
+      tracker.field(hero,"Attack +1","max",0);
+      tracker.field(hero,"Attack +1","used",0);
+      tracker.run(hero);
+      expect(hero.root.Notes).toBe(saved);
+      tracker.trigger(hero,"Reroll");
       hero.root.pMode = 1;
       tracker.run(hero, { random: () => { throw Error("rerolled invalid data"); } });
       expect(hero.root.Notes).toBe(saved);
@@ -530,28 +604,31 @@ test("semantic damage preserves saves and locks effects editing and redraw", () 
 test("manual pool edits preserve spending and cannot overfill the allocation", () => {
   const tracker = pools(harrowing), hero = tracker.fresh();
   tracker.run(hero, { alignment: null });
-  for (let i = 0; i < 9; i++) tracker.press(hero, "inc0");
+  tracker.field(hero,"Attack +1","max",-1);
+  tracker.run(hero, { alignment: null });
+  expect(tracker.field(hero,"Attack +1","max")).toBe(0);
+  tracker.field(hero,"Attack +1","max",9);
   tracker.run(hero, { alignment: null });
   const full = hero.root.Notes;
-  tracker.press(hero, "inc1");
-  expect(hero.root.Notes).toBe(full);
-  hero.root.pAdjust = 0;
+  tracker.field(hero,"Attack +2","max",1);
   tracker.run(hero, { alignment: null });
+  expect(hero.labels.hint).toBeUndefined();
+  expect(hero.root.Notes).toBe(full);
+
   hero.actions[0]!.abilActive = 1;
   tracker.run(hero, { alignment: null });
   hero.actions[0]!.abilActive = 0;
   tracker.run(hero, { alignment: null });
-  hero.root.pAdjust = 1;
+  tracker.field(hero,"Attack +1","max",0);
   tracker.run(hero, { alignment: null });
-  for (let i = 0; i < 12; i++) tracker.press(hero, "dec0");
+  expect(tracker.field(hero,"Attack +1","max")).toBe(9);
+  expect(tracker.field(hero,"Attack +1","used")).toBe(1);
+  tracker.field(hero,"Attack +1","max",1);
   tracker.run(hero, { alignment: null });
-  expect(hero.labels.row0).toMatch(/\s1$/);
   expect(hero.labels.summary).toBe("1 / 9 assigned");
-  expect(hero.ui.inc1_visible).toBe(1);
-  for (let i = 0; i < 8; i++) tracker.press(hero, "inc1");
+  tracker.field(hero,"Attack +2","max",8);
   tracker.run(hero, { alignment: null });
   expect(hero.labels.summary).toBe("9 / 9 assigned");
-  hero.root.pAdjust = 0;
   expect(tracker.run(hero, { alignment: null })).toEqual([zero, zero]);
   expect(hero.actions[1]!.livename).toContain("(8/8)");
 });

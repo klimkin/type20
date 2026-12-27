@@ -13,12 +13,12 @@ export function ownerEntity(prefix: string): Entity {
   return ["entity", { id: prefix + "Ent", form: prefix + "Form" }];
 }
 
-export function renderEditor(editor: Editor) {
+export function renderEditor(editor: Editor, cells: Parameters<typeof formSections>[0]["cells"] = []) {
   const { prefix, title, width, height } = editor;
   const { controls, position } = compileEditor(editor);
   const [, { id: entity, form }] = ownerEntity(prefix);
   return formSections({ template: prefix + "Body", name: title, component: "InPlay", layout: prefix + "View",
-    panel: form, panelName: title, entity, width, height, portals: controls, position });
+    panel: form, panelName: title, entity, width, height, portals: controls, position, cells });
 }
 
 export function counterEditor(rule: Adjustment): DataEntry[] {

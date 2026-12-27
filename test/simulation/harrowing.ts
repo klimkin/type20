@@ -30,8 +30,8 @@ export function checkHarrowing(path: string | Input) {
   assert.equal(tested,648);
   const neutral = fresh();
   assert.deepEqual(run(neutral,{alignment:"N"}),[zero,zero]);
-  assert.equal(neutral.root.pAdjust,1);
-  assert.match(String(neutral.root.abText2),/Choose an option below/);
+  assert(!("edit_visible" in neutral.ui));
+  assert(neutral.ui.selection_visible && !neutral.ui.heading_visible);
   assert.equal(neutral.root.pDuration,"");
   assert.equal(neutral.root.abValue,2);
   press(neutral,"LG");
@@ -40,34 +40,34 @@ export function checkHarrowing(path: string | Input) {
 }
 
 export function checkSpending(path: string | Input) {
-  const { fresh,run,press } = pools(path);
+  const { fresh,run,press,field } = pools(path);
   const f = fresh(), {root,actions,labels} = f;
   assert.deepEqual(run(f,{draw:cards}),[penalties,zero]);
   const first = actions[0]!, reflex = actions[3]!, crown = actions.at(-1)!;
-  assert.match(labels.row0!,/2 \/ 2$/);
+  assert.equal(field(f,"Attack +1","max"),2);
   assert.equal(root.livename,"Harrowing (4/4)");
   assert.equal(first.livename,"Harrowing - Attack +1 (2/2)");
   assert.match(labels.row2!,/Attack.*-1$/);
   const original = root.Notes;
-  root.pAdjust = 1;
+
   assert.deepEqual(run(f),[penalties,zero]);
   assert.equal(labels.summary,"9 / 9 assigned");
   assert.match(labels.row2!,/Attack -1/);
-  root.pAdjust = 0;
+
   assert.deepEqual(run(f),[penalties,zero]);
   assert.equal(root.Notes,original);
   first.abilActive = 1;
   assert.deepEqual(run(f),[penalties,attack]);
   assert.equal(root.abValue,1);
-  assert.equal(root.abText2,"");
-  assert.match(labels.row0!,/2 \/ 2  \x95$/);
+  assert(!("hint" in labels));
+  assert.match(labels.row0!,/Attack \+1.*\x95$/);
   assert.equal(first.livename,"Harrowing - Attack +1 (2/2)");
   reflex.abilActive = 1;
   assert.deepEqual(run(f),[penalties,attack]);
   assert(!reflex.abilActive);
   root.pIsOn = 0;
   assert.deepEqual(run(f),[zero,zero]);
-  assert.match(labels.row0!,/2 \/ 2$/);
+  assert.equal(field(f,"Attack +1","used"),0);
   assert.doesNotMatch(labels.row0!,/\x95/);
   assert.match(labels.row2!,/\{text .*-1$/);
   root.pIsOn = 1;
@@ -77,7 +77,7 @@ export function checkSpending(path: string | Input) {
   assert(first.abilActive);
   first.abilActive = 0;
   assert.deepEqual(run(f),[penalties,zero]);
-  assert.match(labels.row0!,/1 \/ 2$/);
+  assert.equal(field(f,"Attack +1","used"),1);
   assert.equal(first.livename,"Harrowing - Attack +1 (1/2)");
   assert.equal(root.livename,"Harrowing (3/4)");
   assert.deepEqual(run(f),[penalties,zero]);
@@ -92,7 +92,7 @@ export function checkSpending(path: string | Input) {
     run(f);
     assert(!action.abilActive);
   }
-  assert.match(labels.row0!,/\{text .*0 \/ 2$/);
+  assert.equal(field(f,"Attack +1","used"),2);
   const spent = String(root.Notes);
   for (const on of [1,0,1]) {
     root.pIsOn = on;
@@ -104,31 +104,27 @@ export function checkSpending(path: string | Input) {
   }
   assert(actions.every(a => !a.shown));
   assert.equal(root.pDuration,"");
-  assert.throws(() => press(f,"inc0"), /Hidden button/);
-  assert(f.ui.edit_visible);
-  root.pAdjust = 1;
-  run(f);
-  // docs/simulator.md, live counter-cap and spent-floor retest on December 27.
-  press(f,"inc0");
-  assert.deepEqual(run(f),[zero,zero]);
-  assert.equal(root.Notes,spent);
-  press(f,"dec0");
-  assert.deepEqual(run(f),[zero,zero]);
-  assert.equal(root.Notes,spent);
+  assert(!("edit_visible" in f.ui));
+  for (const max of [3,1]) {
+    field(f,"Attack +1","max",max);
+    assert.deepEqual(run(f),[zero,zero]);
+    assert.equal(root.Notes,spent);
+  }
   const restored = structuredClone(f);
   // Reassign one Attack penalty to a use, keeping all nine cards assigned.
-  press(restored, "dec2");
+  field(restored,"Attack -1","max",0);
   run(restored);
-  press(restored, "inc0");
+  field(restored,"Attack +1","max",3);
   run(restored);
   assert.equal(restored.labels.summary, "9 / 9 assigned");
-  restored.root.pAdjust = 0;
+
   assert.deepEqual(run(restored,{loading:true}),[[-1,...penalties.slice(1)],zero]);
   assert.equal(restored.root.livename,"Harrowing (1/5)");
-  root.pAdjust = 0;
+
   run(f);
   assert(restored.actions[0]!.shown);
-  assert.match(restored.labels.row0!, /1 \/ 3$/);
+  assert.equal(field(restored,"Attack +1","max"),3);
+  assert.equal(restored.labels.remaining,"1 / 5 remaining");
 
   root.pDuration = "8 days";
   root.pIsOn = 0;
@@ -150,7 +146,7 @@ export function checkSpending(path: string | Input) {
 }
 
 export function checkEditing(path: string | Input) {
-  const { fresh,run,press } = pools(path);
+  const { fresh,run,field } = pools(path);
   const notes = fresh();
   notes.root.Notes = "Session notes";
   assert.deepEqual(run(notes),[zero,zero]);
@@ -162,13 +158,13 @@ export function checkEditing(path: string | Input) {
   assert.deepEqual(run(f,manual),[zero,zero]);
   assert(f.ui.uses_visible && f.ui.lasting_visible && !f.ui.edit_visible && !f.ui.reroll_visible);
   assert(f.actions.every(a => !a.shown));
-  press(f,"inc2");
+  field(f,"Attack -1","max",1);
   for (const alignment of [null,"N"]) {
     assert.deepEqual(run(f,{alignment}),[penalty,zero]);
-    assert.match(String(f.root.abText2),/Add 8/);
+    assert.equal(f.labels.summary,"1 / 9 assigned");
+    assert(!("hint" in f.labels));
   }
-  for (let i = 0; i < 8; i++) press(f,"inc0");
-  f.root.pAdjust = 0;
+  field(f,"Attack +1","max",8);
   assert.deepEqual(run(f,manual),[penalty,zero]);
   assert(first.shown);
   assert.equal(f.root.livename,"Harrowing (8/8)");
@@ -182,8 +178,8 @@ export function checkEditing(path: string | Input) {
 
   const lasting = fresh();
   run(lasting,manual);
-  for (const i of [2,5,8,11,14,17,2,2,2]) press(lasting,"inc"+i);
-  lasting.root.pAdjust = 0;
+  field(lasting,"Attack -1","max",4);
+  for (const label of ["Reflex","Fortitude","Skills","Will","Any d20"]) field(lasting,label+" -1","max",1);
   assert.deepEqual(run(lasting,manual),[[-5,-2,-2,-2,-2,-1],zero]);
   assert.equal(lasting.root.livename,"Harrowing (9 penalties)");
   lasting.root.pIsOn = 0;

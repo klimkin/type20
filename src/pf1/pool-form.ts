@@ -44,7 +44,7 @@ function caption(plan: PoolPlan,pool: Pool) {
   ]);
 }
 
-function bindings(plan: PoolPlan): TrackerView {
+export function bindings(plan: PoolPlan): TrackerView {
   const { source: { name },n,pools,choices,reroll,state } = plan;
   const initialized = eq(length(state.layout.backing),state.layout.empty.length);
   const total = local("total");
@@ -85,6 +85,6 @@ function bindings(plan: PoolPlan): TrackerView {
 }
 
 export function poolForm(plan: PoolPlan) {
-  const build = plan.tracking?.editor ?? standardTracker;
+  const build = typeof plan.tracking?.editor === "function" ? plan.tracking.editor : standardTracker;
   return renderEditor({ ...build(bindings(plan)),prefix: plan.prefix });
 }

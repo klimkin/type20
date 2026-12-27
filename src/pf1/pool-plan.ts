@@ -15,6 +15,8 @@ export function poolSettings(plan: Plan) {
   }
   const { cost = 1,spendOn = "deactivate",concurrency = "exclusive",disabled = "pause",canActivate } = plan.tracking?.policy ?? {};
   if (!integerInRange(cost, 1, n)) throw Error("Invalid activation cost: " + describeInput(cost));
+  if (plan.tracking?.editor === "counters" && cost !== 1)
+    throw Error("The Max and Used editor requires one charge per use. Received cost "+cost);
   if (spendOn !== "activate" && spendOn !== "deactivate") throw Error("Unknown spending policy: " + spendOn);
   if (concurrency !== "exclusive" && concurrency !== "independent") throw Error("Unknown concurrency policy: " + concurrency);
   if (disabled !== "pause" && disabled !== "release") throw Error("Unknown disabled policy: " + disabled);
@@ -53,7 +55,7 @@ export function poolPlan(plan: Plan) {
       const amount = mod.operation === "program" ? "" : (mod.delta > 0 ? "+" : "") + mod.delta;
       return {
         consumable, picks, ...(apply && { apply }), mod, key: pair, slot: consumable ? slots++ : -1,
-        target: label, label: amount ? label + " " + amount : label,
+        checkKey: key, target: label, label: amount ? label + " " + amount : label,
       };
     });
   });

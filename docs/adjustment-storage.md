@@ -1,5 +1,48 @@
 # Adjustment storage trials
 
+## Native Max and Used controls
+
+In Classic 8.9h with Pathfinder 14.19, a temporary spell adjustment
+showed Max 3 from an integer edit bound to `abUserVal`. Two right-arrow
+clicks on the `pAdjust` incrementer showed Used 2 with Max still 3.
+The arrow alone allowed Used 1 with Max 0. The tracker must check both.
+An earlier button layout with 104 controls failed the 100-portal limit
+per template.
+
+In the full grid the Other Adjustments picker still showed 387 entries.
+Two clicks on Any d20 +2 with Max 1 took the total from 8/8 to 7/8.
+The left arrow restored the use. Reducing Attack +1 from 2 to 1 showed
+8/9 assigned. Trying to go above nine kept the previous allocation.
+Classic can leave the rejected digit visible in the edit control. A
+follow-up trial showed the warning to lower another Max first. Reroll
+refreshed the fields and cleared spending.
+
+With eight bonuses and one Reflex penalty, spending the last two Any
+d20 rolls showed Ended and changed Reflex from −1 to 0. Restoring a
+roll brought back −1. The first grid left the expired penalty label
+dark even though the sheet no longer applied it.
+
+In player trials the right arrow stayed enabled at the limit whether
+the editor set `pMaximum` in Render or PreLevel. Separate action buttons
+using the incrementer images looked gray when enabled and black when
+disabled. Pathfinder's `incrDie` blocked typing but drew jagged arrows.
+The editor uses the original `incrSimple` for both counts. Its number
+may also accept direct numeric entry. Both fields still use the same
+validation before changes reach the saved reading.
+
+In a new reading with Fortitude +1 drawn twice and Fortitude +2 drawn
+once, both Used counters were stuck at zero. Changing one Drawn count
+unlocked the other rows. Fortitude +2 then stopped correctly at one.
+Pathfinder's `timing.xml` places **Bound pAdjust** at Pre-levels 10000.
+The First script saw empty rows and the update at 10002 arrived too late.
+Publish the counts after activation and spending, before that bound.
+The simulator samples each limit at the native event, including on the
+first draw, reroll and load.
+
+After moving the update to Pre-levels 9999, the player confirmed that
+a new reading allowed spending immediately. Fortitude +1 with two cards
+had an enabled right arrow. Fortitude +2 with none had both arrows gray.
+
 ## 1. Persistence
 
 On Classic 8.9h with Pathfinder 14.19, **Show Debug Fields** on Harrowing
@@ -59,14 +102,21 @@ Each instance gets a stable slot and label through bootstrap assignments.
 When the adjustment is disabled the bootstraps stop, and when an instance
 has no uses the script removes its activation tags. These are separate gates.
 
-The parent uses pAdjust for the editor, abUserVal for the next selection
-and pMode for a reroll request. Notes belongs to the rule. Duration and
-Source remain user-editable. Changing the pool order requires a migration.
+The parent uses pAdjust for the standard editor toggle, abUserVal for
+the next selection and pMode for a reroll request. Notes belongs to the
+rule. Duration and Source remain user-editable. Changing the saved pool
+order requires a migration.
 
-## 6. Harrowing in Classic
+The counters editor uses one private child per pool. Harrowing has 18
+children sharing two templates, one with Used arrows and one without.
+On load and reroll, the parent fills these controls from Notes. On other
+evaluations it validates edits before writing back to Notes. Changing
+`bonusOrder` moves labels and controls together without changing the save.
 
-The Harrowing build has one InPlay thing, one Ability thing and twelve
-conditional bootstraps. The 18 editor counters are controls. The full
+## 6. Earlier Harrowing trials with the standard editor
+
+The earlier Harrowing build had one InPlay thing, one Ability thing and twelve
+conditional bootstraps. The 18 editor counters were controls. The full
 Miscellaneous section had no counters or Edit effects entry after reload.
 Other Adjustments decreased from 406 to 387 on the test installation.
 Existing individual spell adjustments for the six suits are independent.

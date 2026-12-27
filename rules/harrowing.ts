@@ -6,7 +6,7 @@ const suits = {
   Shield: checks.fortitude,
   Book: checks.skills,
   Star: checks.will,
-  Crown: { ...checks.anyD20, key: "C", label: "Crown (any d20)" },
+  Crown: { ...checks.anyD20, key: "C" },
 };
 
 const deck = Object.values(suits).flatMap((target) =>
@@ -23,8 +23,10 @@ const effectFor = byAlignment({
 export default spellAdjustment({
   id: "pT20Harrow",
   layout: effectPools("T20Ha", {
-    title: "Harrowing reading", reroll: true,
-    instructions: "Open the wrench to review the reading or edit effects.",
+    title: "Harrowing reading", reroll: true, editor: "counters",
+    // Keep the deck order stable for saved readings and In-Play slots.
+    bonusOrder: [suits.Shield, suits.Key, suits.Star, suits.Hammer, suits.Book, suits.Crown],
+    instructions: "Open the wrench to enter or correct the reading.",
     activation: "Activate for one roll. Uncheck to spend one use.",
   }),
   source: {
@@ -33,6 +35,7 @@ export default spellAdjustment({
     help: [
       "Set alignment on Background for a nine-card draw, or enter all nine results in the wrench.",
       "For true neutral, choose an opposite before drawing. Reroll replaces the reading.",
+      "Drawn counts cards. Used counts rolls already spent. Finish an active roll before correcting it.",
       "Only one bonus applies per roll. Gray entries have no uses left or the spell is paused.",
       "Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on.",
       "Crown affects attacks, the three saves, skills and initiative on the sheet.",

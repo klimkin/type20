@@ -7,6 +7,24 @@ const base = { id: "pTrial", source: { name: "Tracker trial" }, endWhen: "manual
 const award = () => ({ target: checks.will, effect: luck(1).consumable() });
 const rule = () => spellAdjustment({ ...base, source: { ...base.source }, layout: effectPools("Trial"), onAdd: [award(), award()] });
 
+// Source: docs/trackers.md, counter editors list each consumable target once.
+test("the counter editor accepts a custom order for one-use effects only", () => {
+  const make = (options: Parameters<typeof effectPools>[1]) => spellAdjustment({
+    ...base, layout: effectPools("Trial", options),
+    onAdd: [award(), { target: checks.attack, effect: luck(1).consumable() }],
+  });
+  for (const build of [compile, companion]) {
+    const bonusOrder = [checks.attack, checks.will];
+    expect(() => build(make({ editor: "counters", bonusOrder }))).not.toThrow();
+    expect(() => build(make({ bonusOrder }))).toThrow(/counters/);
+    for (const order of [[checks.will], [checks.attack,checks.attack], [checks.skills,checks.attack]]) {
+      expect(() => build(make({ editor: "counters", bonusOrder: order }))).toThrow(/bonusOrder/);
+    }
+    expect(() => build(make({ editor: "counters", policy: { cost: 2 } }))).toThrow(/one charge/);
+    expect(() => build(make({ editor: "unknown" as never }))).toThrow(/Unknown tracker editor/);
+  }
+});
+
 // Source: docs/commands.md, unchecked builds validate every option before writing.
 test("tracker row validation rejects one malformed option in an otherwise valid rule", () => {
   expect(compile(rule())).toContain('id="pTrial"');

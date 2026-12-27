@@ -1,0 +1,160 @@
+import { compileEditor,place,type Placement } from "../compiler/editor";
+import { allowEdits,declare,increase,set,stop,stopIf,when,type Effects } from "../compiler/effects";
+import { character,length,same } from "../compiler/collections";
+import { type DataEntry,type Thing } from "../compiler/document";
+import { absent,atLeast,attached,select,eq,format,gt,labelText,loading,local,lt,ne,numberField,
+  parens,present,subtract,type Numeric } from "./expressions";
+import { bindings } from "./pool-form";
+import { renderEditor } from "./owner-form";
+import type { PoolPlan } from "./pool-plan";
+import { state as fields } from "./state";
+import { dim } from "../patterns/pool-form";
+
+type Pool = PoolPlan["pools"][number];
+const counter = (plan: PoolPlan,pool: Pool) => {
+  const id = plan.prefix+"C"+pool.index;
+  const pick = attached(id);
+  return { id,max: numberField("abUserVal",pick),used: numberField("pAdjust",pick),
+    ready: numberField("pMode",pick),bound: numberField("pMaximum",pick) };
+};
+
+// The controls are an editable copy. Only accept a complete, valid edit
+// from a previously displayed grid. Load, redraw and In-Play spending
+// always flow the other way, from the saved reading to the controls.
+function changes(plan: PoolPlan) {
+  const { state,pools,n } = plan;
+  const { backing,empty,verify,version } = state.layout;
+  const total = local("alloc"),saved = local("candidate","string"),flags = local("flags","string");
+  const exists = present(length(backing)),previous = local("previous");
+  const read: Effects = [
+    stopIf(present(loading)),stopIf(present(numberField("pMode"))),
+    declare(total),declare(saved),declare(flags),declare(previous),set(flags,state.status.initial),
+    when(exists,[...verify,set(flags,state.status.text)]),
+    ...pools.map(p => stopIf(absent(counter(plan,p).ready))),
+    ...pools.flatMap(p => {
+      const { max,used } = counter(plan,p);
+      return [
+        stopIf(lt(max,0)),increase(total,max),
+        ...(p.consumable ? [
+          stopIf(lt(used,0)),stopIf(gt(used,max)),
+          when(exists,[when(same(state.status.at(p.slot),"R").inverse(),[
+            set(previous,state.spent.at(p.slot)),stopIf(ne(used,previous)),
+            set(previous,state.counts.at(p.index)),stopIf(ne(max,previous)),
+          ])]),
+        ] : []),
+      ];
+    }),
+    stopIf(gt(total,n)),
+    when(absent(total),[stopIf(absent(length(backing)))]),
+    set(saved,format(version,...pools.map(p => state.codec.encode(counter(plan,p).max)),
+      flags,...plan.consumables.map(p => state.codec.encode(counter(plan,p).used)))),
+    stopIf(ne(length(saved),empty.length)),stopIf(same(saved,backing)),allowEdits,set(backing,saved),
+  ];
+  const publish: Effects = [
+    when(exists,verify),allowEdits,
+    ...pools.flatMap(p => {
+      const { max,used,ready,bound } = counter(plan,p);
+      return [
+        set(ready,1),when(exists,[
+          set(max,state.counts.at(p.index)),
+          ...(p.consumable ? [set(bound,max),set(used,state.spent.at(p.slot))] : []),
+        ],[set(max,0),set(bound,0),set(used,0)]),
+      ];
+    }),
+  ];
+  return { read,publish };
+}
+
+// Center the headings over Classic's native incrSimple controls.
+const counterWidth = 50, usedLeft = 68;
+function template(plan: PoolPlan,consumable: boolean): DataEntry {
+  const { prefix } = plan;
+  const {controls,position} = compileEditor({prefix,title:"Counters",width:132,height:30,content:[
+    place({id:"max",kind:"counter",bind:fields.userValue},0,3,"native"),
+    ...(consumable ? [place({id:"used",kind:"counter",bind:fields.adjustment},usedLeft,3,"native")] : []),
+  ]});
+  return ["template",{id:prefix+(consumable ? "Roll" : "Last"),name:"Counters",compset:"InPlay"},
+    ...controls,["position",{},position]];
+}
+
+function rowLabel(plan: PoolPlan,p: Pool): Effects {
+  const { state } = plan;
+  const name = p.label, count = local("amount"), spent = local("spent");
+  return [
+    set(labelText,dim+name),stopIf(lt(fields.value(),0)),stopIf(absent(length(state.layout.backing))),
+    declare(count),set(count,state.counts.at(p.index)),stopIf(absent(count)),stopIf(absent(numberField("pIsOn"))),
+    ...(p.consumable ? [
+      when(same(state.status.at(p.slot),"A"),[set(labelText,format("{text 005a50}{b}"+name+" ",character(149))),stop]),
+      declare(spent),set(spent,state.spent.at(p.slot)),stopIf(eq(count,spent)),
+    ] : [stopIf(present(fields.value(3)))]),
+    set(labelText,name),
+  ];
+}
+
+export function counterGrid(plan: PoolPlan) {
+  const { prefix,pools,consumables,ongoing,n,state } = plan;
+  const view = bindings(plan);
+  const width = 564, stride = 272, step = 32;
+  const content: Placement[] = [];
+  const cells: { template:string; thing:string; left:number; top:number; width:number; height:number }[] = [];
+  const caption = (id:string,text:string,x:number,y:number,w:number,title = false) =>
+    content.push(place({kind:"caption",id,text,title},x,y,w));
+  const visible = (test: ReturnType<typeof eq>): Numeric => select(test,1,0);
+  const mode = view.mode;
+  const choose = visible(atLeast(mode,2));
+  content.push(place(view.heading,6,6,218,visible(lt(mode,2))),place({kind:"info",id:"info"},226,7,"native"));
+  if (view.reroll) content.push(place(view.reroll,width-72,7,"native",select(eq(mode,1),1,visible(eq(mode,3)))));
+  let y = 38;
+  if (view.choices.length) {
+    // Share the header with the selector so ordinary draws have no empty rows.
+    content.push(place(view.selection,4,8,220,choose));
+    const slot = Math.max(58,...view.choices.map(c => c.label.length*8+20));
+    const columns = Math.floor((width-252-(view.reroll ? 76 : 0))/slot);
+    if (!columns) throw Error("Choice label exceeds counter grid width");
+    view.choices.forEach((button,i) => content.push(place(button,252+i%columns*slot,7+step*Math.floor(i/columns),slot-6,choose)));
+    y += step*(Math.ceil(view.choices.length/columns)-1);
+  }
+  function section(items: typeof pools,bonus: boolean) {
+    if (!items.length) return;
+    const id = bonus ? "uses" : "lasting";
+    const penalties = items.every(p => p.mod.operation !== "program" && p.mod.delta < 0);
+    caption(id,bonus ? (view.positive ? "One-use bonuses" : "One-use effects") :
+      penalties ? "Ongoing penalties" : "Ongoing effects",4,y,width-8,true);
+    y += step;
+    if (bonus) {
+      for (const col of [0,1]) {
+        const x = 10+col*stride;
+        caption("cap"+col,plan.mode === "sample" ? "Drawn" : "Max",x+120,y,counterWidth);
+        caption("spent"+col,"Used",x+120+usedLeft,y,counterWidth);
+      }
+      y += 26;
+    }
+    items.forEach((p,i) => {
+      const left = 10+(i%2)*stride,top = y+Math.floor(i/2)*step;
+      content.push(place({kind:"label",id:"row"+p.index,body:rowLabel(plan,p)},left,top+4,114));
+      cells.push({template:prefix+(bonus ? "Roll" : "Last"),thing:counter(plan,p).id,
+        left:left+120,top,width:132,height:30});
+    });
+    y += Math.ceil(items.length/2)*step;
+  }
+  const order = plan.tracking?.bonusOrder?.map(target => target.key);
+  section(order ? [...consumables].sort((a,b) => order.indexOf(a.checkKey)-order.indexOf(b.checkKey)) : consumables,true);
+  section(ongoing,false);
+  const total = local("granted"),used = local("spent");
+  const valid = visible(atLeast(mode,0));
+  content.push(place(view.summary,10,y+5,238,valid));
+  if (consumables.length) content.push(place({kind:"label",id:"remaining",body:[
+    declare(total),declare(used),when(view.initialized,consumables.flatMap(p => [
+      increase(total,parens(state.counts.at(p.index))),increase(used,parens(state.spent.at(p.slot))),
+    ])),set(labelText,format(subtract(total,used)," / ",total," remaining")),
+  ]},width-248,y+5,238,valid));
+  const rows: Thing[] = pools.map(p => ["thing",{id:counter(plan,p).id,name:p.label,compset:"InPlay"},
+    ["fieldval",{field:"pMinimum",value:0}],["fieldval",{field:"pMaximum",value:n}],
+    ["tag",{group:"Helper",tag:"NoSelect"}],["tag",{group:"Helper",tag:"Helper"}],
+    ["tag",{group:"Helper",tag:"AdjNoPlus"}]]);
+  const entries: DataEntry[] = [
+    ...rows,...(consumables.length ? [template(plan,true)] : []),...(ongoing.length ? [template(plan,false)] : []),
+    ...renderEditor({prefix,title:view.title,width,height:y+38,content},cells),
+  ];
+  return { ...changes(plan),entries,children:rows.map(([,row]) => ["bootstrap",{thing:row.id}] as const) };
+}
