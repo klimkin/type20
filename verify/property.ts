@@ -9,6 +9,6 @@ if (!Number.isInteger(seed) || !Number.isSafeInteger(numRuns) || numRuns < 1)
 
 export function property<T>(name: string, inputs: fc.Arbitrary<T>, check: (input: T) => void) {
   test(name, () => {
-    fc.assert(fc.property(inputs,check),{ seed,numRuns,path });
+    return fc.assert(fc.property(inputs,check),{ seed,numRuns,path });
   },Math.max(30000,numRuns*25));
 }

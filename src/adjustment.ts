@@ -103,7 +103,7 @@ export function savedCounters<const T extends readonly string[]>(prefix: string,
   const editor = { prefix, labels };
   return {
     editor,
-    count(label: T[number]): Amount {
+    count(this: void, label: T[number]): Amount {
       return { kind: "savedCount", editor, index: labels.indexOf(label) };
     },
   };

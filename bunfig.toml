@@ -6,6 +6,7 @@ root = "test"
 
 [lint.categories]
 all = "off"
+correctness = "error"
 
 [[lint.overrides]]
 files = ["rules/**/*.ts", "examples/**/*.ts", "diagnostics/**/*.ts"]

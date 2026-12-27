@@ -75,7 +75,7 @@ type WrongWrapper = { [H in Helper]: {
       ? Exclude<R, Accepts<H>> : Extract<R, Accepts<H>>
 }[Reference] }[Helper];
 type AssertNever<T extends never> = T;
-type ExactSignatures = AssertNever<Unexpected | WrongWrapper>;
+export type ExactSignatures = [AssertNever<Unexpected>, AssertNever<WrongWrapper>];
 
 for (const name of Object.keys(helpers) as Helper[]) {
   test(name + " checks every grant kind with and without grant()", () => {
@@ -113,7 +113,7 @@ const adjustments = {
 // directions so a widened type cannot silently admit another kind.
 type AdjustmentPath = keyof typeof adjustments;
 type Valid = (typeof withWeapons)[number];
-type AdjustmentSignatures = AssertNever<{
+export type AdjustmentSignatures = AssertNever<{
   [H in AdjustmentPath]: {
     [R in Reference]: (typeof references)[R] extends First<(typeof adjustments)[H]> ? R :
       Wrapped<R> extends First<(typeof adjustments)[H]> ? Exclude<R, Valid> : Extract<R, Valid>

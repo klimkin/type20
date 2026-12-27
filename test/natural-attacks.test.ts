@@ -31,7 +31,7 @@ test("race definitions can check attack links without assuming live values", () 
   expect(xml).toContain("state.thing[rmEagle].isbootstrap[wTalon]");
   expect(xml).not.toContain("eachpick");
   // @ts-expect-error A race definition cannot supply a weapon's dice.
-  void race.damageDice;
+  expect(race.damageDice).toBeUndefined();
   // @ts-expect-error Use the same attack kinds as creature forms.
   expect(() => hero.naturalAttacks.ofKind("wTalon")).toThrow(/natural attack.*wTalon/);
 });

@@ -34,7 +34,8 @@ test("pick filters cannot silently turn an exclusion into an inclusion or an unf
   const menu = pf.choose(pf.hero.skills);
   expect(() => pf.where(pf.hero.skills, typo)).toThrow("exlcude");
   expect(() => pf.matches(menu, typo)).toThrow("exlcude");
-  expect(() => pf.weaponProficiency({ ...pf.melee, ...{ exlcude: true } })).toThrow("exlcude");
+  const misspelled = { ...pf.melee, exlcude: true };
+  expect(() => pf.weaponProficiency(misspelled)).toThrow("exlcude");
   expect(() => pf.choose(skills)).toThrow("filter");
   expect(() => pf.where(skills, pf.knowledge)).toThrow("filter");
   expect(() => pf.forEach(nested, () => effects)).toThrow("exlcude");

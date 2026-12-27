@@ -487,7 +487,7 @@ function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: 
     }
     const counts = new Map<string, number>();
     for (const feature of profile.grants ?? []) {
-      const key = JSON.stringify([feature.id, feature.recordType, Object.entries(feature.properties ?? {}).sort()]);
+      const key = JSON.stringify([feature.id, feature.recordType, Object.entries(feature.properties ?? {}).sort(([a],[b]) => a.localeCompare(b))]);
       const occurrence = (counts.get(key) ?? 0) + 1;
       counts.set(key, occurrence);
       const signature = key + occurrence;

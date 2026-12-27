@@ -60,7 +60,7 @@ export const innate = {
   advancement(ref: GrantTarget<"advancement">, level: number) {
     return { ...grantLink("advancement", ref), condition: companionAdvancement(level) };
   },
-  alternateForm(spell: PolymorphSpell, shape: string, ...override: [] | [ability: AbilityTarget]) {
+  alternateForm(this: void, spell: PolymorphSpell, shape: string, ...override: [] | [ability: AbilityTarget]) {
     if (!spell?.polymorphEffect) throw Error("Expected a spell with a polymorph effect for alternateForm");
     const ability = override.length ? override[0] : abilities.changeShape;
     const spellId = referenceId(spell.recordType === undefined ? spell.id : spell, "spell");

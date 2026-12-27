@@ -108,7 +108,7 @@ function checkTargets(targets: readonly ConferredTarget[]) {
 
 export function checkModifiers({ amount, type }: CheckBonus, targets: readonly ConferredTarget[]) {
   if (type !== "luck" && type !== "morale")
-    throw Error(`Conferred checks support luck and morale, received ${type}`);
+    throw Error(`Conferred checks support luck and morale, received ${String(type)}`);
   const stacking = type === "luck" ? "Luck" : "Morale";
   if (!Number.isSafeInteger(amount) || !amount) throw Error("Expected a signed check modifier");
   if (!targets.length) throw Error("Expected at least one conferred check target");

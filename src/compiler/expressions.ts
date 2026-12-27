@@ -76,14 +76,14 @@ export class Scope {
 
 const render = Symbol();
 declare const valueType: unique symbol;
-declare const pickType: unique symbol;
-declare const filterType: unique symbol;
+type PickType = { readonly pick: unique symbol };
+type FilterType = { readonly filter: unique symbol };
 export type Expr<T> = { readonly [render]: (scope: Scope, writing?: boolean) => string; readonly [valueType]: T; readonly precedence: number };
 export type Numeric = number | Expr<number>;
 export type Text = string | Expr<string>;
 export type Test = Expr<boolean>;
-export type Target = Expr<typeof pickType> & { readonly target: true };
-export type Filter = Expr<typeof filterType> & { readonly filter: true };
+export type Target = Expr<PickType> & { readonly target: true };
+export type Filter = Expr<FilterType> & { readonly filter: true };
 export type Field<T> = Expr<T> & { readonly writable: true };
 export type Local<T> = Field<T> & { hint: string; kind: "number" | "string" };
 export function expr<T>(emit: (scope: Scope) => string, precedence = 100): Expr<T> {
@@ -165,7 +165,7 @@ export function local(hint: string, kind: "number" | "string" = "number"): Local
 }
 
 function target(path: (s: Scope) => string): Target {
-  return { ...expr<typeof pickType>(path), target: true };
+  return { ...expr<PickType>(path), target: true };
 }
 export const self = target(() => "");
 export const loading = expr<number>(() => "state.isload");
@@ -211,7 +211,7 @@ export function selection(field: string,p = self): Selection {
 }
 
 function filter(emit: (s: Scope) => string,precedence = 100): Filter {
-  return { ...expr<typeof filterType>(emit,precedence), filter: true };
+  return { ...expr<FilterType>(emit,precedence), filter: true };
 }
 export const tagged = (group: string,id: string | number) => {
   if (typeof id === "number" && (!Number.isSafeInteger(id) || id < 0)) throw Error("Invalid tag number");

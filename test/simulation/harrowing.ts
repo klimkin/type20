@@ -17,7 +17,7 @@ export function checkHarrowing(path: string) {
       press(f, opposite);
     }
     const result = run(f,{alignment,draw});
-    assert.deepEqual([...String(f.root.Notes).slice(2,20)].map(Number),counts);
+    assert.deepEqual(Array.from(String(f.root.Notes).slice(2,20), Number),counts);
     assert.deepEqual(f.actions.map(a => !!a.shown),counts.filter((_,i) => i%3 !== 2).map(Boolean));
     assert.deepEqual(result,[penalty,zero]);
     assert.equal(f.root.info,"SpInfo.mockID");

@@ -34,7 +34,7 @@ export function fieldBindings(registry: Registry) {
   return {
     numberField: (id: string,p = self) => scalar<number>(id,p,"value"),
     textField: (id: string,p = self) => scalar<string>(id,p,"text"),
-    savedTextField(id: string) {
+    savedTextField(this: void, id: string) {
       if (registry.has(key(id).toLowerCase())) check(id,"text","eval",true);
       return declaredText(id);
     },
@@ -46,7 +46,7 @@ export function fieldBindings(registry: Registry) {
       `${field(id,p,"arraytext",s,writing)}[${read(index,s)}]`),
     tableNumber: (p: Target,id: string,index: Numeric) => expr<number>(s =>
       `${field(id,p,"arrayvalue",s)}[${read(index,s)}]`),
-    fieldTest(id: string,test: (value: Numeric) => Test) {
+    fieldTest(this: void, id: string,test: (value: Numeric) => Test) {
       check(id,"value","exprreq");
       return numericFilter(id,test);
     },

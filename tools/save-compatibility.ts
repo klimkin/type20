@@ -20,6 +20,11 @@ type Role = [operation: string, slots: string, amount: string];
 
 // Read the predicate tree before the compiler replaces any/all with
 // numbered variables. Keep each input tied to its position in the expression.
+// Keep the ordering used by saved snapshots independent of the host locale.
+function compareBindings(a: readonly unknown[], b: readonly unknown[]) {
+  return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+}
+
 type Pattern = [expression: string, slots: number[]];
 
 function pattern(value: unknown, inputs: readonly Control[], key = ""): Pattern {
@@ -29,7 +34,7 @@ function pattern(value: unknown, inputs: readonly Control[], key = ""): Pattern 
   if (Array.isArray(value)) {
     const parts = value.map(v => pattern(v, inputs));
     // The operands of any/all commute. Sort them together with their bindings.
-    if (key === "terms") parts.sort();
+    if (key === "terms") parts.sort(compareBindings);
     return ["[" + parts.map(([part]) => part).join(",") + "]", parts.flatMap(([, slots]) => slots)];
   }
   if (key === "minion" && "id" in value) return [String(value.id), []];
@@ -75,7 +80,7 @@ function authoredRoles(layout: Layout, analysis: Analysis, inputs: readonly Cont
   const menus = inputs.filter(input => input.kind === "choice" || input.kind === "definitionChoice");
   if (menus.length) {
     const roles = [...effectRoles(analysis, menus), ...explicit.flatMap(r => r.menu)];
-    layout[analysis.id + "/menu roles"] = JSON.stringify(roles.sort());
+    layout[analysis.id + "/menu roles"] = JSON.stringify(roles.sort(compareBindings));
   }
   const texts = inputs.filter(input => input.kind === "text");
   if (!texts.length) return;
@@ -85,7 +90,7 @@ function authoredRoles(layout: Layout, analysis: Analysis, inputs: readonly Cont
     layout[analysis.id + "/text " + (i + 1)] = field;
     roles.push(["default", field, initial]);
   });
-  layout[analysis.id + "/text roles"] = JSON.stringify(roles.sort());
+  layout[analysis.id + "/text roles"] = JSON.stringify(roles.sort(compareBindings));
 }
 
 // Use the compiler's indentation to keep enclosing tests and loops
@@ -192,7 +197,7 @@ function controls(thing: Element, layout: Layout, records: Map<string, Element>)
     layout[id + "/menu " + (suffix || "1")] = [tag.attr("tag"), mode, filter].join(" ").trim();
   }
   if (layout[id + "/menu 1"] && !layout[id + "/menu roles"])
-    layout[id + "/menu roles"] = JSON.stringify(scriptRoles(thing, records).sort());
+    layout[id + "/menu roles"] = JSON.stringify(scriptRoles(thing, records).sort(compareBindings));
   for (const [min, max] of [["pMinimum","pMaximum"], ["actUserMin","actUserMax"]] as const)
     if (fields.has(min) || fields.has(max)) layout[id + "/" + min] = fields.get(min) + ".." + fields.get(max);
   for (const child of thing.all("child")) layout[id + "/child"] = child.attr("entity");
@@ -246,7 +251,7 @@ export function saveLayout(input: Input): Layout {
     if (!plan.prefix) {
       // Each saved row carries a lifetime flag and a two-character pair.
       // A draw can offer the same pair with both lifetimes in any order.
-      for (const { keys, flags } of plan.cases) for (const [i, flag] of [...flags].entries()) {
+      for (const { keys, flags } of plan.cases) for (const [i, flag] of Array.from(flags).entries()) {
         const pair = keys.slice(2 * i, 2 * i + 2);
         const lifetime = flag === "P" ? "persistent" : "consumable";
         layout[rule.id + "/row " + pair + " " + lifetime] = "allowed";

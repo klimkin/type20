@@ -55,7 +55,7 @@ export function readXml(path: string) {
 const unordered = new Set(["tag", "fieldval", "arrayval"]);
 function ordered(node: Element, catalog: boolean) {
   if (!catalog || node.tag !== "thing") return node.children;
-  const key = (e: Element) => JSON.stringify([e.tag,Object.entries(e.attributes).sort()]);
+  const key = (e: Element) => JSON.stringify([e.tag,Object.entries(e.attributes).sort(([a], [b]) => a.localeCompare(b))]);
   const initializers = node.children.filter(e => unordered.has(e.tag));
   return initializers.sort((a,b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)
     .concat(node.children.filter(e => !unordered.has(e.tag)));

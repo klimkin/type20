@@ -26,22 +26,18 @@ export function prepare({ state,consumables,ongoing,size,n,policy }: PoolPlan) {
     range(slot,0,size-1,[
       set(spent,state.read(uses,slot)),stopIf(lt(spent,0)),stopIf(gt(spent,state.codec.max)),
       stopIf(eq(position(state.statuses,status),-1)),set(amount,state.read(awards,slot)),increase(total,amount),
-      when(present(compareText(status,"R")),[
-        ...(policy.prepaid ? [increase(busy,1)] : [
+      when(present(compareText(status,"R")),policy.prepaid ? [increase(busy,1)] : [
           when(policy.cost === 1 ? eq(spent,amount) : lt(subtract(amount,spent),policy.cost),
             [replaceCell(flags,size,slot,"R")],[increase(busy,1)]),
         ]),
-      ]),
       when(gt(spent,amount),[set(total,invalid)]),
     ]),
     ...(policy.exclusive ? [stopIf(gt(busy,1))] : []),
     when(eq(total,n),[when(present(numberField("pIsOn")),[set(grants,awards)])]),
     // Disabling the parent removes the abilities before their own evaluations run.
-    when(absent(length(grants)),[
-      ...(policy.exclusive && policy.pause ? [
+    when(absent(length(grants)),policy.exclusive && policy.pause ? [
         set(slot,position(flags,"A")),when(ne(slot,-1),[replaceCell(flags,size,slot,"P")]),
       ] : [range(slot,0,size-1,[when(same(status,"A"),[replaceCell(flags,size,slot,policy.pause ? "P" : "R")])])]),
-    ]),
     when(present(compareText(flags,state.status.text)),[
       allowEdits,set(saved,state.update(saved,flags,uses)),
     ]),

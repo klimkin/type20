@@ -69,7 +69,7 @@ export function structureFile(name: string, entries: readonly Entity[]) {
 
 function xmlText(value: string) {
   // XML 1.0 permits tab, LF and CR, but no other C0 controls or lone surrogates.
-  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/u.test(value))
+  if (/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/u.test(value))
     throw Error("Invalid XML character in Hero Lab document");
   return value;
 }

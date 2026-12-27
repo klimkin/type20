@@ -131,7 +131,7 @@ function calculation({ lifetime, ...mod }: Effect): Outcome {
 // Existing one-character IDs are part of the saved row format.
 function tokens(keys: string[],alphabet: string) {
   const unique = [...new Set(keys)].sort();
-  const free = [...alphabet].filter(c => !unique.includes(c));
+  const free = Array.from(alphabet).filter(c => !unique.includes(c));
   const codes = new Map(unique.map(key => {
     if (!key.trim()) throw Error("Empty effect key");
     const token = key.length === 1 && alphabet.includes(key) ? key : free.shift();

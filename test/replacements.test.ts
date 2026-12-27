@@ -94,7 +94,7 @@ for (const name of Object.keys(builders) as Builder[]) {
 
 type Unexpected = { [B in Builder]: Exclude<Accepted<B>, "external" | (typeof allowed)[B][number]> }[Builder];
 type AssertNever<T extends never> = T;
-type NoUnexpectedKinds = AssertNever<Unexpected>;
+export type NoUnexpectedKinds = AssertNever<Unexpected>;
 
 test("the default purchase editor and an explicit component use their own replacement rules", () => {
   const identity = { ...base, replaces: pf.equipment.furs };
