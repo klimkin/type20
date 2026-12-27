@@ -31,10 +31,9 @@ for an ambiguous pair. Verify changes to native timing in Hero Lab.
 ## Reproduce a failure
 
 The [property runner](../verify/property.ts) uses fast-check with seed `20261223` and 1,000 cases per property.
-The focused suite exercises five adjustment properties, four character
-properties and three ordering properties. Full verification adds six
-compiler and storage properties and two tracker properties for 20,000
-cases in total. A failure includes the seed, shrink path and counterexample.
+Use `bun run verify:extended` for a fresh seed across the full suite.
+It prints the seed and run count. An explicit `FC_SEED` overrides rotation.
+A failure includes the seed, shrink path and counterexample.
 Run just the failing test with the reported values. This PowerShell example
 replays a case from a temporary defect in Keen.
 

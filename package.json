@@ -11,6 +11,7 @@
     "verify:sim": "bun test ./verify/sheet.test.ts ./verify/pathfinder.test.ts ./verify/resolution.test.ts ./verify/adjustments.test.ts ./verify/calibration.test.ts ./verify/gear.test.ts",
     "compare:output": "bun tools/compare-output.ts",
     "verify": "bun test ./verify/",
+    "verify:extended": "FC_ROTATE=1 bun test ./verify/",
     "test:all": "bun run check && bun check --no-script -p tsconfig.test.json && bun test && bun run verify"
   },
   "license": "ISC",
