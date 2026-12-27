@@ -131,6 +131,19 @@ test("large profile groups use bounded conditions and retain action order and re
   expect(xml.match(/group="Custom" tag="tG\w+"/g)).toHaveLength(300);
 });
 
+test("a standalone form declares every custom tag needed by its natural attacks", () => {
+  const form = creatureForm({ id: "tLynx", name: "Lynx", size: "small", speed: 30, polymorph: true,
+    attacks: [{ kind: "bite", damage: "1d4" }, { kind: "claws", count: 2, damage: "1d3" }] });
+  const rule = adjustment({ id: "pLynx", name: "Lynx shape", profiles: [form] });
+  const entry = parseXml(compile(rule)).one("thing", { id: rule.id });
+  const markers = entry.all("bootstrap").flatMap(grant => grant.all("autotag")).filter(t => t.attr("group") === "Custom");
+  expect(markers).toHaveLength(2);
+  for (const marker of markers) {
+    const declared = entry.one("tag", { group: "Custom", tag: marker.attr("tag") });
+    expect(declared.attr("name")).not.toBeEmpty();
+  }
+});
+
 test("custom profiles share senses and specialize attack dice by form", () => {
   const xml = compile(shapes);
   expect(xml.match(/compset="SelectHelp"/g)).toHaveLength(3);

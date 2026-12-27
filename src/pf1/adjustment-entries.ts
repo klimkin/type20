@@ -659,6 +659,13 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   }
   if (rule.exclusive && !rule.profiles) throw Error("Exclusive adjustments require profiles");
   catalog(rule, ctx, grants, children, reserved);
+  // Classic requires a named tag before a bootstrap can assign it.
+  // A grant can belong to one profile or be shared by several of them.
+  const markers = new Set(features.flatMap(feature =>
+    feature.kind === "grant" && feature.properties?.Custom ? [feature.properties.Custom] : []));
+  for (const tag of markers) {
+    if (tag !== rule.exclusive) ctx.tags.push(["tag", { group: "Custom", tag: identifier(tag), name: tag }]);
+  }
   for (const [id, { name, description, label }] of specials) {
     const scripts: ThingPart[] = [];
     if (label !== undefined) {
