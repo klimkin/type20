@@ -29,6 +29,11 @@ bonus waits until Hero Lab knows the resulting modifier.
 to combine them. Ordinary TypeScript arithmetic and `if` operate on values
 already known while building the rule.
 
+`abilityModifier` takes exactly one score. When mapping a list, write
+`scores.map(score => abilityModifier(score))` so the array index and
+the list itself stay out of the call. For a minimum modifier of +1, use
+`maximum(abilityModifier("CON"), 1)`.
+
 A single-file build skips TypeScript checking. Type20 also checks option
 names at runtime, including race filters and tracker policies. Use
 `chooseRace({ types: [creatureTypes.animal] })` and

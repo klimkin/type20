@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { pathfinder } from "./simulation/pathfinder";
 import { compile } from "type20/herolab";
 import { program } from "type20/core";
 import * as pf from "type20/pf1";
@@ -457,13 +458,16 @@ test("empty notes and zero-round stances fail during authoring", () => {
   })).toThrow("stance duration");
 });
 
-test("abilityModifier works as a callback without accepting retired options", () => {
-  const modifiers = (["STR", "DEX"] as const).map(pf.abilityModifier);
+test("abilityModifier accepts exactly one score even when mapping an array", () => {
+  const scores = ["STR", "DEX"] as const;
+  const modifiers = scores.map(score => pf.abilityModifier(score));
   const rule = pf.feat({ ...base, effects: modifiers.map(n => pf.add(pf.checks.will, n)) });
   const xml = compile(pf.catalog({ name: "Trial", records: [rule] }));
-  expect(xml).toContain("#attrmod[aSTR]");
-  expect(xml).toContain("#attrmod[aDEX]");
-  // @ts-expect-error A second argument by itself isn't an array callback.
+  const run = pathfinder(xml);
+  expect(run({ scores: { aSTR: 16, aDEX: 8 } }, { id: base.id }).totals.svWill).toBe(2);
+  // @ts-expect-error Array.map passes extra arguments.
+  expect(() => scores.map(pf.abilityModifier)).toThrow("one score");
+  // @ts-expect-error A numeric lower bound is no longer a second argument.
   expect(() => pf.abilityModifier("STR", 1)).toThrow("maximum");
 });
 
