@@ -12,6 +12,8 @@ import { parseXml } from "../tools/xml";
 
 
 import { creatureForm } from "type20/custom-forms";
+import { chronological, point, schedule } from "./simulation/schedule";
+import { hero as makeHero } from "./simulation/expressions";
 
 function evaluations(...effects: Action[]) {
   return parseXml(compile(adjustment({ id: "pTiming", name: "Timing", effects }))).one("thing");
@@ -219,14 +221,27 @@ test("explicit program stages with effect names use the ordinary effect schedule
 });
 
 test("a final label waits for its latest skill, armor and name input (docs/semantics.md Final reads)", () => {
-  const skill = skillBonus(pickOf(skills.stealth));
-  const label = join(numberText(totalOf(skill)), " ", numberText(naturalArmorBonus), " ", nameOf(pickOf(skills.stealth)));
-  const rule = evaluations(title(label));
-  const job = rule.one("eval");
-  expect(job.attr("phase")).toBe("Render");
-  expect(job.text).toContain("skTotal");
-  expect(job.text).toContain("mNatural");
-  expect(job.text).toContain("field[name].text");
+  const selected = choose(hero.skills);
+  const label = title(join(numberText(totalOf(skillBonus(selected))), " ", numberText(naturalArmorBonus), " ", nameOf(selected)));
+  const armor = add(naturalArmorBonus, 4);
+  for (const effects of [[label, armor], [armor, label]]) {
+    const rule = parseXml(compile(adjustment({ id: "pFinalLabel", name: "Final label", inputs: [selected], effects }))).one("thing");
+    const job = rule.all("eval").find(job => job.text.includes("livename"))!;
+    expect(job.attr("phase")).toBe("Render");
+    // docs/timing-verification.md: display is Render/150000. A label using final inputs must wait beyond ordinary display work.
+    expect(Number(job.attr("priority"))).toBeGreaterThan(150000);
+    const chosen = { fields: { id: "skStealth", skTotal: 0, name: "Pending" }, tags: [] };
+    const character = makeHero();
+    character.sheet.mNatural = 0;
+    const fields = { pIsOn: 1, livename: "" };
+    const events = [
+      { ...point("Render", 150000), run: () => { chosen.fields.skTotal = 17; chosen.fields.name = "Stealth"; } },
+      ...schedule([rule]).map(job => ({ ...job, run: () => job.evaluate(fields, { hero: character, chosen }) })),
+    ];
+    for (const event of events.sort(chronological)) event.run();
+    // The supplied finalized total is 17, the authored armor addition is 4, and the selected skill is Stealth.
+    expect(fields.livename).toBe("17 4 Stealth");
+  }
 });
 
 test("weapon enhancement conflicts name an order that builds (docs/semantics.md Explicit order)", () => {

@@ -84,6 +84,18 @@ test("a request to display a final value before a conditional append can conflic
   expect(() => apply(note, chain)).toThrow(/(?=.*appends to the description)(?=.*adds 3 to Stealth).*circular dependency.*Remove/);
 });
 
+test("a mutual dependency reports both calculation steps in either declaration order", () => {
+  // docs/semantics.md, final ability modifiers must include every change; neither final score can depend on the other here.
+  const strength = add(abilityScore("STR"), abilityModifier("DEX"));
+  const dexterity = add(abilityScore("DEX"), abilityModifier("STR"));
+  for (const effects of [[strength, dexterity], [dexterity, strength]]) {
+    const build = () => compile(adjustment({ id: "pCycle", name: "Mutual scores", effects }));
+    expect(build).toThrow(/Mutual scores.*circular dependency/);
+    expect(build).toThrow(/adds .*Dexterity.* to Strength/);
+    expect(build).toThrow(/adds .*Strength.* to Dexterity/);
+  }
+});
+
 test("separate references to one description preserve the order of appended text", () => {
   const effects = [
     appendDescription(signed(abilityModifier("CHA")), pickOf(skills.stealth)),
