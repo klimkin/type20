@@ -1,5 +1,5 @@
 import { node } from "../adjustment/nodes";
-import { checkObject, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
+import { type NonEmpty, checkObject, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { referenceId, recordHeader, type Identity, lookup } from "./validation";
 import { abilityId, type AbilityScore } from "./checks";
 import type { Amount } from "../adjustment";
@@ -54,9 +54,9 @@ function specialAbility(
 export const racialAbility = (spec: SpecialAbility<"ability">) =>
   specialAbility("RaceSpec", spec, { guards: [disabled] }, [tag("Helper", "ShowSpec")]);
 
-type ClassAbility =
+type ClassAbility<T extends readonly ClassMenu[]> =
   | (SpecialAbility<"classAbility", "progression"> & { optionFor?: never })
-  | (SpecialAbility<"classAbility"> & { optionFor: readonly [ClassMenu, ...ClassMenu[]] });
+  | (SpecialAbility<"classAbility"> & { optionFor: NonEmpty<T> });
 type ClassMenu = RecordRef<"class" | "archetype">;
 
 // Hero Lab sets ShowSpec after it counts levels, so earlier phases compare the level themselves.
@@ -64,7 +64,7 @@ const beforeLevels = new Set(["First", "PreLevel"]);
 const effectiveLevel = (source: Target) =>
   sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
 
-export function classAbility(input: ClassAbility): CatalogRecord<"CustomSpec" | "ClSpecial"> {
+export function classAbility<const T extends readonly ClassMenu[]>(input: ClassAbility<T>): CatalogRecord<"CustomSpec" | "ClSpecial"> {
   checkObject(input, "Class ability");
   const { optionFor, ...spec } = input;
   if ("optionFor" in input && (!Array.isArray(optionFor) || !optionFor.length)) throw Error(ruleLabel(spec.id, spec.name) + " — Expected a class menu: " + spec.name + ", optionFor received " + describeInput(optionFor));

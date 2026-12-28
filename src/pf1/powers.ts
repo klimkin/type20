@@ -6,7 +6,7 @@ import type { Amount } from "../adjustment";
 import { classes } from "./references";
 import { tag, type CatalogRecord } from "../compiler/records";
 import {
-  defenses, type Defenses, type Familiar, improvedFamiliar,
+  defenses, type Defenses, type Tier, type Familiar, improvedFamiliar,
 } from "./traits";
 import { clearUnusedTag, stanceAmount, stanceLevel, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
 import type { CheckBonus, ConferredTarget } from "./checks";
@@ -18,9 +18,9 @@ import { quantity, recordHeader, type NamedChoice, type Identity, lookup, namedI
 import { weaponDamage } from "./natural-attacks";
 import { components } from "./components";
 
-export function inheritedTemplate(spec: Identity<"template"> & {
+export function inheritedTemplate<const T extends readonly Tier[]>(spec: Identity<"template"> & {
   page: number; summoning: string; challenge: { fromHD: number; increase: number };
-  grants: NonNullable<CatalogRecord<"Template">["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
+  grants: NonNullable<CatalogRecord<"Template">["grants"]>; defenses: Defenses<T>; familiar?: Familiar; societyLegal?: boolean;
 }): CatalogRecord<"Template"> {
   const header = recordHeader("Template", spec, {
     page: "value", summoning: "string", challenge: "value", grants: "array", defenses: "value", familiar: "value?",

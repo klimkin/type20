@@ -7,6 +7,7 @@ import {
 import { naturalAttacks } from "./natural-attacks";
 import { proficiencyWeapons, damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
 import { lookup, quantity, reference, referenceId, type Reference } from "./validation";
+import type { NonEmpty } from "../compiler/identity";
 import { checkTarget, pickType } from "../compiler/queries";
 import { components, menus } from "./components";
 
@@ -46,7 +47,7 @@ const fighterGroups = {
 export const fighterGroup = (id: keyof typeof fighterGroups): Filter<"weapon"> =>
   ({ type: "weapon", group: "wFtrGroup", tag: lookup(fighterGroups, id, "fighter group") });
 // Every weapon that matches all filters, including weapons from other data files.
-export const weaponProficiency = (...filters: [Filter<"weapon">, ...Filter<"weapon">[]]): Action =>
+export const weaponProficiency = <const T extends readonly Filter<"weapon">[]>(...filters: NonEmpty<T>): Action =>
   node({ kind: "proficiency", weapons: proficiencyWeapons(where(components.weapons, ...filters)) });
 
 export type BonusType = keyof typeof bonusFields | "resistance" | "deflection";

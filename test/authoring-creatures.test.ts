@@ -84,3 +84,34 @@ test("familiar options reject invalid ranges and reference kinds (docs/commands.
   for (const [key, value] of [["feat", pf.skills.fly], ["waiveFor", pf.feats.improvedFamiliar], ["levelMessage", 1], ["featMessage", false]] as const)
     expect(() => build({ [key]: value })).toThrow(/(feat|archetype|levelMessage|featMessage)/);
 });
+
+// docs/dsl.md permits computed lists. Only a literal proves its length
+// before the build, so keep the same lower bounds for dynamic inputs.
+test("computed class menus, proficiency filters and HD tiers accept valid lengths", () => {
+  const classes = [pf.classes.barbarian].map(x => x);
+  const filters = [pf.melee].map(x => x);
+  const tiers = [1,5].map(fromHD => ({ fromHD, amount: fromHD }));
+  const build = () => buildRecord(pf.classAbility({ ...identity, optionFor: classes,
+    effects: [pf.weaponProficiency(...filters)] }));
+  const reduction = { ability: pf.abilities.coldIronDamageReduction, tiers };
+  const scale = () => buildRecord(pf.inheritedTemplate({ ...template, defenses: { reduction, saves: [] } }));
+  expect(build).not.toThrow();
+  expect(scale).not.toThrow();
+  classes.pop();
+  expect(build).toThrow(/class menu/);
+  filters.pop();
+  expect(() => pf.weaponProficiency(...filters)).toThrow(/weapon filter/);
+  tiers.pop();
+  expect(scale).toThrow(/tiers/);
+  // @ts-expect-error One literal tier cannot describe a progression.
+  expect(() => pf.inheritedTemplate({ ...template, defenses: { ...defenses, reduction: { ...reduction, tiers: [{ fromHD: 1, amount: 1 }] } } })).toThrow(/tiers/);
+});
+
+// docs/adjustments.md accepts a named ability directly in grants.
+test("a typed list of grants accepts the same references as an inline adjustment", () => {
+  const grants: pf.Grant[] = [pf.abilities.scent];
+  expect(compile(pf.adjustment({ ...identity, grants }))).toContain(pf.abilities.scent.id);
+  // @ts-expect-error A skill is not an adjustment grant.
+  const skill: pf.Grant = pf.skills.fly;
+  expect(() => compile(pf.adjustment({ ...identity, grants: [skill] }))).toThrow(/skill/i);
+});

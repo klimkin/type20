@@ -148,7 +148,10 @@ takes `domains: [domains.law]` and `favoredWeapons: [weapons.dagger]`.
 A creature can use `type: creatureTypes.outsider` and a companion can
 use `classes: [classes.druid]`. For a monster, declare improvements as
 `improve: [{ ability: abilities.regeneration, amount: 2 }]`. A template's
-damage reduction takes an `ability` reference alongside its `tiers`.
+damage reduction takes an `ability` reference and at least two `tiers`.
+Start at 1 HD and give each subsequent tier a higher threshold. The optional
+`familiar` block requires both `levelMessage` and `featMessage`. Supply the
+wording for the two prerequisite failures.
 
 For a book restriction use `sources: [books.advancedPlayersGuide]`.
 Define a custom source with `userSource("T20Bell", "Bellwater")`.

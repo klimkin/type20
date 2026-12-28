@@ -85,9 +85,9 @@ export function companionAdvancement(level: number) {
     test: matchAll(grouped(fieldTest("anCompLev",v => atLeast(v,level))),grouped(without("Hero","AltAnimAdv"))) };
 }
 
-type Tier = { fromHD: number; amount: number };
-export type Defenses = {
-  reduction: { ability: RecordRef<"ability">; tiers: readonly [Tier, Tier, ...Tier[]] };
+export type Tier = { fromHD: number; amount: number };
+export type Defenses<T extends readonly Tier[] = readonly Tier[]> = {
+  reduction: { ability: RecordRef<"ability">; tiers: T & (T["length"] extends 0 | 1 ? never : unknown) };
   saves: readonly { target: SaveCheck; amount: number }[];
 };
 export function defenses(spec: Defenses) {

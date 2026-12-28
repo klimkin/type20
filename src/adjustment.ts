@@ -245,7 +245,8 @@ type Special = Readonly<{
   special: Readonly<{ name: string; description: string; label?: Label }>;
 }>;
 export type AdjustmentFeature = Feature<GrantKind<"adjustment">> | Special;
-export type Grant =
+export type Grant = NormalizedGrant | Existing;
+type NormalizedGrant =
   | AdjustmentFeature
   | (Ability & { readonly kind: "ability" })
   | (Ability & { readonly kind: "activation"; readonly amount?: Counter; readonly instances?: readonly Instance[] })
@@ -320,7 +321,7 @@ type Spec = Readonly<{
   requirements?: readonly Prerequisite[];
   inputs?: readonly Control[];
   effects?: readonly Action[];
-  grants?: readonly (Grant | Existing)[];
+  grants?: readonly Grant[];
   profiles?: readonly Profile[];
   exclusive?: string;
 }>;
@@ -373,7 +374,7 @@ function buildAdjustment(input: Spec) {
   for (const profile of profiles ?? [])
     checkShape(profile, { id: "string", name: "string", help: "string?", effects: "array?", grants: "array?" },
       entryLabel(profile, entryLabel(input) + " profile"));
-  function normalize<T extends Grant>(ref: T | Existing): T | Feature<GrantKind<"adjustment">> {
+  function normalize<T extends NormalizedGrant>(ref: T | Existing): T | Feature<GrantKind<"adjustment">> {
     if (ref && typeof ref === "object" && "identity" in ref) return asFeature(catalogRef(ref));
     if (typeof ref === "string" || ref?.kind === "definition" || ref?.kind === "reference") return asFeature(ref);
     return ref;
