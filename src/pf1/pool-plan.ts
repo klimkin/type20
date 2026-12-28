@@ -105,11 +105,11 @@ export function poolPlan(plan: Plan) {
   // A button needs only the allocation count. Hero Lab returns the
   // other results only to callers that declare them.
   const check = callable(validate.definition.id,signature);
-  state.layout.verify = [check.invoke({poolData:state.layout.backing,poolTotal:-1}),stopIf(lt(poolTotal,0))];
+  const verify = [check.invoke({poolData:state.layout.backing,poolTotal:-1}),stopIf(lt(poolTotal,0))];
   const summarize = inspect(state.layout.backing);
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   return {
-    ...plan, policy,instructions,prefix, choices, state: { ...state, inspect,summarize,allocated:poolTotal,
+    ...plan, policy,instructions,prefix, choices, state: { ...state, verify,inspect,summarize,allocated:poolTotal,
       awards:poolGrants, granted:poolGiven, left:poolLeft, ended:poolEnded }, size: slots, pools: entries,
     validator: validate.definition,
     consumables, ongoing: entries.filter(p => !p.consumable),

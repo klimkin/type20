@@ -442,7 +442,8 @@ test("tracker starting controls match the recorded native picker and history con
 // Sources: docs/trackers.md and docs/dsl.md, tracker policy contract.
 test("release payment charges two and leaves an unusable odd remainder", () => {
   const award = { target: checks.will, effect: luck(2).consumable() };
-  const { fresh, run } = pools(spellAdjustment({ ...base, layout: effectPools("Odd", { policy: { cost: 2 } }), onAdd: Array(5).fill(award) }));
+  const { fresh, run } = pools(spellAdjustment({ ...base, endWhen: "allConsumed",
+    layout: effectPools("Odd", { policy: { cost: 2 } }), onAdd: Array(5).fill(award) }));
   const hero = fresh(), action = hero.actions[0]!;
   run(hero);
   for (const remaining of [3, 1]) {
@@ -451,6 +452,7 @@ test("release payment charges two and leaves an unusable odd remainder", () => {
     action.abilActive = 0;
     expect(run(hero)[1]).toEqual(zero);
     expect(action.livename).toContain(`(${remaining}/5)`);
+    expect(String(hero.root.livename).includes("Ended")).toBe(remaining === 1);
   }
   action.abilActive = 1;
   expect(run(hero)[1]).toEqual(zero);
@@ -488,8 +490,10 @@ test("the last prepaid use keeps its penalty until release even across a pause",
   expect(tracker.run(hero)).toEqual([zero, zero]);
   hero.root.pIsOn = 1;
   expect(tracker.run(hero)).toEqual([[-1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 2, 0]]);
+  expect(hero.root.livename).not.toContain("Ended");
   hero.actions[0]!.abilActive = 0;
   expect(tracker.run(hero)).toEqual([zero, zero]);
+  expect(hero.root.livename).toContain("Ended");
 });
 
 test("lasting-only titles count penalties and mixed effects", () => {

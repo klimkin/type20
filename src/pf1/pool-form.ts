@@ -84,7 +84,7 @@ export function poolControls(plan: PoolPlan) {
   return {
     procedures: [shared,lasting,steps].flatMap(p => p ? [compileProcedure(p.definition)] : []),
     buttons(pool: Pool) {
-      return steps?.buttons(String(pool.index),state.counts.start+pool.index,[layout.init,...layout.verify],{
+      return steps?.buttons(String(pool.index),state.counts.start+pool.index,[layout.init,...state.verify],{
         minimum: pool.consumable ? state.spent.at(pool.slot) : 0,canIncrease: lt(state.allocated,plan.n),
       }) ?? [];
     },
@@ -121,7 +121,7 @@ export function bindings(plan: PoolPlan,controls: ReturnType<typeof poolControls
     hint: label("hint",[set(labelText,textField("abText2"))]),
     summary: label("summary",[declare(total),when(initialized,totals),set(labelText,format(total," / "+n+" assigned"))]),
     reroll: reroll ? {
-      id: "reroll",kind: "button",label: "Reroll",actions: [...state.layout.verify,set(numberField("pMode"),1)],
+      id: "reroll",kind: "button",label: "Reroll",actions: [...state.verify,set(numberField("pMode"),1)],
       confirm: "Replace all "+n+" results and reset spent uses? This cannot be undone.",
     } as const : undefined,
     selection: label("selection",[

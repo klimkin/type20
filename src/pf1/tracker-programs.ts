@@ -40,7 +40,7 @@ function initialize(plan: PoolPlan,readMode: Effects) {
     ...declarations,
     ...initializeOrReset({
       fresh,
-      ...(reroll && { reset: { skipWhen: ne(request,1),validate: state.layout.verify } }),
+      ...(reroll && { reset: { skipWhen: ne(request,1),validate: state.verify } }),
       initialize: [
         allowEdits,set(input,"DRAW"),...selection,...resolve,validate,...draw,
         ...(!counters ? [set(fields.adjustment,0)] : []),
