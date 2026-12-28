@@ -1668,49 +1668,92 @@ if (compare(amount,"B") = 0) then
   done
 endif]]></procedure>
   <procedure id="pT20DrillL" context="pick"><![CDATA[var rowIndex as number
-doneif (isroot = 0)
+var reading as string
 var flags as string
 var buf as string
-var cur as string
+var i as number
 var which as number
-var amount as string
-flags = left(root.field[pDuration].text,3)
-doneif (length(root.field[pDuration].text) <> 9)
-buf = right(root.field[pDuration].text,6)
-cur = mid(flags,rowIndex - 1,1)
-which = pos("IA",mid(buf,2*rowIndex-2,1))
-amount = mid(buf,2*rowIndex-1,1)
 var nm as string
-var status as string
+var nleft as number
+var hist as string
 var valstr as string
-nm = ""
-valstr = ""
-if (which = 0) then
-  nm = "Initiative"
-elseif (which = 1) then
-  nm = "Attack"
-endif
-if (compare(amount,"N") = 0) then
-  valstr = "+3 morale"
-elseif (compare(amount,"B") = 0) then
-  valstr = "-2"
-endif
-status = "READY"
-if (compare(cur,"X") = 0) then
-  status = "USED"
-elseif (compare(cur,"P") = 0) then
-  status = "ONGOING"
-  if (root.field[pIsOn].value = 0) then
-    status = "PAUSED"
+var md as string
+var cur as string
+var amount as string
+var describe as number
+var status as string
+if (rowIndex <> 0) then
+  doneif (isroot = 0)
+  reading = root.field[pDuration].text
+  doneif (length(reading) <> 9)
+  i = rowIndex
+else
+  reading = field[pDuration].text
+  if (length(reading) <> 9) then
+    field[livename].text = "Training drill - Check Duration"
+    done
   endif
-elseif (compare(cur,"A") = 0) then
-  status = "ACTIVE"
-  if (root.field[pIsOn].value = 0) then
-    status = "PAUSED"
-  endif
+  i = 1
 endif
-field[livename].text = "#" & rowIndex & " " & status & " " & valstr & " " & nm
-field[abText].text = field[livename].text]]></procedure>
+flags = left(reading,3)
+buf = right(reading,6)
+nleft = 0
+hist = "Used: "
+while (i <= 3)
+  cur = mid(flags,i-1,1)
+  if (compare(cur,"X") = 0) then
+    describe = 1
+  else
+    describe = rowIndex
+  endif
+  if (describe <> 0) then
+    which = pos("IA",mid(buf,2*i-2,1))
+    amount = mid(buf,2*i-1,1)
+    nm = ""
+    valstr = ""
+    if (which = 0) then
+      nm = "Initiative"
+    elseif (which = 1) then
+      nm = "Attack"
+    endif
+    if (compare(amount,"N") = 0) then
+      valstr = "+3 morale"
+    elseif (compare(amount,"B") = 0) then
+      valstr = "-2"
+    endif
+    if (rowIndex <> 0) then
+      status = "READY"
+      if (compare(cur,"X") = 0) then
+        status = "USED"
+      elseif (compare(cur,"P") = 0) then
+        status = "ONGOING"
+        if (root.field[pIsOn].value = 0) then
+          status = "PAUSED"
+        endif
+      elseif (compare(cur,"A") = 0) then
+        status = "ACTIVE"
+        if (root.field[pIsOn].value = 0) then
+          status = "PAUSED"
+        endif
+      endif
+      field[livename].text = "#" & i & " " & status & " " & valstr & " " & nm
+      field[abText].text = field[livename].text
+      done
+    endif
+    hist = hist & "#" & i & " " & nm & " " & valstr & "  "
+  else
+    if (compare(cur,"P") <> 0) then
+      nleft += 1
+    endif
+  endif
+  i += 1
+loop
+md = "Live"
+if (field[pAdjust].value <> 0) then
+  md = "History"
+endif
+field[livename].text = "Training drill - " & nleft & " left - " & md
+field[abText].text = hist]]></procedure>
   <thing id="pT20Drill" name="Training drill" compset="InPlay" uniqueness="useronce" description="3 rows. Counter 0 shows live rows, 1 includes history. Check a READY row to apply it. Uncheck to spend it. ONGOING rows stay on while enabled. Remove manually.">
     <fieldval field="pSource" value="Training drill"/>
     <fieldval field="pDuration" value="DRAW"/>
@@ -1781,51 +1824,9 @@ field[pIsOn].value = 1
 field[pAdjust].value = 0
 ]]></eval>
     <eval phase="Render" priority="99999989" index="3"><![CDATA[
-var flags as string
-var buf as string
-var i as number
-var which as number
-var nm as string
-var nleft as number
-var hist as string
-var valstr as string
-var md as string
-var flag as string
-var amount as string
-flags = left(field[pDuration].text,3)
-buf = right(field[pDuration].text,6)
-if (length(field[pDuration].text) <> 9) then
-  field[livename].text = "Training drill - Check Duration"
-  done
-endif
-nleft = 0
-hist = "Used: "
-for i = 1 to 3
-  flag = mid(flags,i-1,1)
-  if (compare(flag,"X") = 0) then
-    which = pos("IA",mid(buf,2*i-2,1))
-    amount = mid(buf,2*i-1,1)
-    if (which = 0) then
-      nm = "Initiative"
-    elseif (which = 1) then
-      nm = "Attack"
-    endif
-    if (compare(amount,"N") = 0) then
-      valstr = "+3 morale"
-    elseif (compare(amount,"B") = 0) then
-      valstr = "-2"
-    endif
-    hist = hist & "#" & i & " " & nm & " " & valstr & "  "
-  elseif (compare(flag,"P") <> 0) then
-    nleft += 1
-  endif
-next
-md = "Live"
-if (field[pAdjust].value <> 0) then
-  md = "History"
-endif
-field[livename].text = "Training drill - " & nleft & " left - " & md
-field[abText].text = hist
+var rowIndex as number
+rowIndex = 0
+call pT20DrillL
 ]]></eval>
   </thing>
   <thing id="pT20Drill1" name="Training drill slot 1" compset="InPlay" description="Check a READY row to apply it. Uncheck to spend it. ONGOING rows stay on while enabled.">

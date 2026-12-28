@@ -8,7 +8,7 @@ import { scripts } from "./scripts";
 
 export function rowEntries(d: Plan): DataEntry[] {
   const { n, layout, slots: rows } = d;
-  const { init, reference, show, overview, ...steps } = scripts(d);
+  const { init, reference, show, display, ...steps } = scripts(d);
   // The bootstraps and priorities identify individual rows. Each script
   // reads the same parent value at a different one-based slot.
   const procedures: DataEntry[] = [];
@@ -20,7 +20,10 @@ export function rowEntries(d: Plan): DataEntry[] {
     procedures.push(body);
     return (rowIndex: number) => [action.invoke({rowIndex})];
   }
-  const transition = perRow("T",steps.transition),apply = perRow("A",steps.apply),label = perRow("L",steps.label);
+  const transition = perRow("T",steps.transition),apply = perRow("A",steps.apply);
+  const presentation = procedure(layout.childPrefix+"L",{ rowIndex:"number" },({rowIndex}) => display(rowIndex));
+  procedures.push(compileProcedure(presentation.definition));
+  const label = (rowIndex: number) => [presentation.invoke({rowIndex})];
   const name = d.source.name;
   const usage =
     "Check a READY row to apply it. Uncheck to spend it. ONGOING rows stay on while enabled.";
@@ -51,6 +54,6 @@ export function rowEntries(d: Plan): DataEntry[] {
       ["autotag",{ group: "Helper",tag: adjustmentTag(d.placement) }]] as const),
     ...compilePrograms([scheduled("First",50,show,1),scheduled("PreLevel",9900,init,2),
       ...(reference.length ? [scheduled("PreLevel",11000,reference,3)] : []),
-      scheduled("Render",99999989,overview,reference.length ? 4 : 3)]),
+      scheduled("Render",99999989,label(0),reference.length ? 4 : 3)]),
   ],...rows.map(child)];
 }

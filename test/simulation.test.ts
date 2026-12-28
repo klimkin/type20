@@ -381,6 +381,17 @@ test("single and repeated rows show their ordinal, state, amount and save", () =
     const hero = tracker.fresh();
     tracker.run(hero);
     expect(hero.slice(1).map(f => f.livename)).toEqual(["#1 READY +2 morale Will", "#2 READY +2 morale Will"].slice(0,count));
+    const row = hero[count]!;
+    row.pIsOn = 1;
+    tracker.run(hero);
+    expect(row.livename).toBe("#"+count+" ACTIVE +2 morale Will");
+    row.pIsOn = 0;
+    tracker.run(hero);
+    hero[0]!.pAdjust = 1;
+    tracker.run(hero);
+    expect(row.livename).toBe("#"+count+" USED +2 morale Will");
+    expect(hero[0]!.livename).toBe("Watch - "+(count-1)+" left - History");
+    expect(String(hero[0]!.abText).trim()).toBe("Used: #"+count+" Will +2 morale");
   }
 });
 

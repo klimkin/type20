@@ -417,3 +417,14 @@ the scan cost and can hide effects applied to later picks.
 With a loop-local exit flag the same probe showed **1 1 1 1 1**,
 including a fifth case with a calculated `while` condition. Classic
 still visits the rest of a collection, skipping the guarded effects.
+
+### Row history and labels
+
+On December 28, 2026, Classic loaded a one-row tracker and a two-row
+tracker together on a new hero. Each used one procedure for its parent
+and row labels. Slot zero displayed the remaining count. Row 2 showed
+**READY +1 morale Fortitude**. Enabling it raised Fortitude from +0 to
++1. Spending it restored +0, reduced the count from two to one and
+left row 2 marked **USED** in History. The other tracker still showed
+one use. Its only row raised Will from +0 to +2 and spending it left
+zero uses with Will back at +0.

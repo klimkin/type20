@@ -1,11 +1,11 @@
 import { adjustmentTag } from "./placement";
 import { applyOutcome } from "./modifiers";
 import {
-  allowEdits,assignTag,assignText,cases,choose,declare,forEachThing,increase,removeTag,set,stop,stopIf,when,type Effects,
+  allowEdits,assignTag,assignText,cases,choose,declare,forEachThing,increase,removeTag,repeatWhile,set,stop,stopIf,when,type Effects,
 } from "../compiler/effects";
-import { left,length,mid,position,range,right,same } from "../compiler/collections";
+import { left,length,mid,position,right,same } from "../compiler/collections";
 import {
-  absent,compareText,eachThing,eq,format,hero,isRoot,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
+  absent,compareText,eachThing,eq,format,hero,isRoot,le,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
   root,self,subtract,sum,tagged,textField,uppercase,type Numeric,
 } from "./expressions";
 import { drawPlan } from "../patterns/draw";
@@ -44,7 +44,7 @@ export function scripts(d: Plan) {
   const flags = local("flags","string"),alive = local("alive"),showAll = local("showall");
   const buf = local("buf","string"),i = local("i"),which = local("which"),nm = local("nm","string");
   const nleft = local("nleft"),hist = local("hist","string"),val = local("valstr","string"),mode = local("md","string");
-  const flag = local("flag","string"),amount = local("amount","string"),cur = local("cur","string");
+  const amount = local("amount","string"),cur = local("cur","string");
   const prev = local("prev","string"),armed = local("armed"),now = local("onnow");
   const enabled = local("enabled"),gone = local("gone"),status = local("status","string");
   const writes = mods.map(m => when(same(amount,d.modifierCode(m.key)),[
@@ -74,27 +74,6 @@ export function scripts(d: Plan) {
       return cases([[present(compareText(mid(flags,row-1,1),"X")),mark],[present(showAll),mark]]);
     }),
   ];
-  const overview = [
-    ...[flags,buf,i,which,nm,nleft,hist,val,mode,flag,amount].map(declare),
-    set(flags,left(duration,n)),set(buf,right(duration,2*n)),
-    when(ne(length(duration),3*n),[set(name,d.source.name+" - "+d.prompt),stop]),
-    set(nleft,0),set(hist,"Used: "),
-    range(i,1,n,[
-      set(flag,mid(flags,offset(i,1,-1),1)),
-      cases([[same(flag,"X"),[
-        set(which,position(codes,mid(buf,offset(i,2,-2),1))),
-        set(amount,mid(buf,offset(i,2,-1),1)),...lookup,
-        set(hist,format(hist,"#",i," ",nm," ",val,"  ")),
-      ]],[present(compareText(flag,"P")),[increase(nleft,1)]]]),
-    ]),
-    set(mode,"Live"),when(present(history),[set(mode,"History")]),
-    set(name,format(d.source.name+" - ",nleft," left - ",mode)),
-    ...(d.endWhen === "allConsumed" ? [when(absent(nleft),[
-      when(ne(position(flags,"X"),-1),[set(name,format(d.source.name+" - Ended - ",mode))],
-        [set(name,format(d.source.name+" - Ongoing - ",mode))]),
-    ])] : []),
-    set(description,hist),
-  ];
   const transition = (row: Numeric) => [
     stopIf(absent(isRoot)),...[flags,prev,cur,armed,now].map(declare),
     set(flags,left(saved,n)),stopIf(ne(length(saved),3*n)),set(prev,mid(flags,subtract(row,1),1)),set(cur,prev),
@@ -122,12 +101,42 @@ export function scripts(d: Plan) {
     when(present(compareText(cur,"P")),[stopIf(present(compareText(cur,"A")))]),...writes,
   ];
   const pause = [absent(parent),[set(status,"PAUSED")]] as const;
-  const label = (row: Numeric) => [
-    ...read(row),...[nm,status,val].map(declare),set(nm,""),set(val,""),...lookup,set(status,"READY"),
+  const label = [
+    ...life,set(status,"READY"),
     cases([[same(cur,"X"),[set(status,"USED")]],
       [same(cur,"P"),[set(status,"ONGOING"),expires ? cases([[absent(alive),[set(status,"ENDED")]],pause]) : when(...pause)]],
       [same(cur,"A"),[set(status,"ACTIVE"),when(...pause)]]]),
-    set(name,format(layout.labelPrefix,row," ",status," ",val," ",nm)),set(description,name),
+    set(name,format(layout.labelPrefix,i," ",status," ",val," ",nm)),set(description,name),stop,
   ];
-  return { init: initialize(d),reference: spellReference(d),show,overview,transition,apply,label };
+  // Slot zero formats the history. A child starts at its own slot and
+  // returns after one label, sharing the same decoding and name tables.
+  const describe = local("describe"),data = local("reading","string");
+  const display = (slot: Numeric) => [
+    ...[data,flags,buf,i,which,nm,nleft,hist,val,mode,cur,amount,describe,status,alive].map(declare),
+    when(present(slot),[
+      stopIf(absent(isRoot)),set(data,saved),stopIf(ne(length(data),3*n)),set(i,slot),
+    ],[
+      set(data,duration),when(ne(length(data),3*n),[set(name,d.source.name+" - "+d.prompt),stop]),set(i,1),
+    ]),
+    set(flags,left(data,n)),set(buf,right(data,2*n)),set(nleft,0),set(hist,"Used: "),
+    repeatWhile(le(i,n),[
+      set(cur,mid(flags,offset(i,1,-1),1)),
+      choose(describe,same(cur,"X"),1,slot),
+      when(present(describe),[
+        set(which,position(codes,mid(buf,offset(i,2,-2),1))),
+        set(amount,mid(buf,offset(i,2,-1),1)),set(nm,""),set(val,""),...lookup,
+        when(present(slot),label),
+        set(hist,format(hist,"#",i," ",nm," ",val,"  ")),
+      ],[when(present(compareText(cur,"P")),[increase(nleft,1)])]),
+      increase(i,1),
+    ]),
+    set(mode,"Live"),when(present(history),[set(mode,"History")]),
+    set(name,format(d.source.name+" - ",nleft," left - ",mode)),
+    ...(d.endWhen === "allConsumed" ? [when(absent(nleft),[
+      when(ne(position(flags,"X"),-1),[set(name,format(d.source.name+" - Ended - ",mode))],
+        [set(name,format(d.source.name+" - Ongoing - ",mode))]),
+    ])] : []),
+    set(description,hist),
+  ];
+  return { init: initialize(d),reference: spellReference(d),show,display,transition,apply };
 }
