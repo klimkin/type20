@@ -29,6 +29,7 @@ test("passive effects need no checkbox and item effects require wearing the item
   }));
   expect(item).toContain("doneif (field[gIsEquip].value = 0)\ndoneif (field[abilActive].value = 0)");
   expect(item).not.toContain("actName");
+  expect(item).toContain('group="Helper" tag="ShowSpec"');
 });
 
 test("feats reject empty toggles and undeclared inputs", () => {

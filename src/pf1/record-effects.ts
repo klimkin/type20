@@ -16,7 +16,7 @@ import { requirement, type Requirement } from "./traits";
 // The checkbox label, or true to show the record's own name.
 export type Toggle = string | true;
 type Bound = { ref: Host; target: Target };
-type Spread = { target: Target; combine: (direct: Effects, passedOn: Effects) => Effects };
+type Spread = { target?: Target; combine: (direct: Effects, passedOn: Effects) => Effects };
 // Some native checks are not ready in every phase.
 type Guards = Effects | ((phase: string) => Effects);
 type Options = {
@@ -52,6 +52,14 @@ export type RecordOptions<D extends "record" | "equipment" | "progression" = "re
   grants?: readonly GrantTarget<D>[];
 };
 export type EquipmentOptions = EffectOptions<readonly Action[]> & { grants?: readonly (GrantTarget<"equipment"> | ItemSpell)[] };
+
+export function magicItemVisibility(spec: EquipmentOptions, custom = false) {
+  const visible = spec.toggle !== undefined || spec.uses !== undefined;
+  return [
+    ...(visible ? [tag("Helper", "ShowSpec")] : []),
+    ...(visible || custom ? [tag("Helper", "EquipAvail")] : []),
+  ];
+}
 
 export const worn = stopIf(absent(numberField("gIsEquip")));
 export function equipmentEffects(spec: EquipmentOptions & { name: string; id: string }, nativeSkills: readonly Action[] = []) {
@@ -95,7 +103,8 @@ function compileRecord(spec: EffectSpec, options: Options) {
   // Schedule all property description fragments together to preserve their order.
   const order = resolve(analysis, options.host ? "presentation" : "checks");
   const numbers = compileActions({ id, name: spec.name, effects: order(values) }, analysis, {
-    guards: options.guards, ...(options.choices && { choices: options.choices }), host: { ref: own, target: self },
+    // The resource belongs to the item, even while its benefits are inactive.
+    guards: options.equipped || options.host ? [] : options.guards, ...(options.choices && { choices: options.choices }), host: { ref: own, target: self },
     ...(options.sourceLevel !== undefined && { sourceLevel: options.sourceLevel }),
   });
   const active = compileActions({ ...spec, effects: order(effects) }, analysis, options);
@@ -145,11 +154,11 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
     return action.kind === "ordered" ? action.effects.flatMap(steps) : [action];
   }
   for (const action of effects.flatMap(steps)) {
-    const other = spread?.(action);
+    const route = spread?.(action);
     const direct = compile(action);
-    const passedOn = other && compile(action, other.target);
+    const passedOn = route?.target && compile(action, route.target);
     for (const [step, blocks] of direct) {
-      const block = other ? other.combine(blocks.flat(), passedOn!.get(step)!.flat()) : blocks.flat();
+      const block = route ? route.combine(blocks.flat(), passedOn?.get(step)!.flat() ?? []) : blocks.flat();
       scripts.set(step, [...scripts.get(step) ?? [], block]);
     }
   }

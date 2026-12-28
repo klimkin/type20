@@ -110,10 +110,10 @@ test("conferred ability checks produce only ability notes", () => {
   })));
 });
 
-test("an armor property requires worn armor and its optional switch", () => {
+test("a property benefits the hero only when equipped and switched on", () => {
   // docs/catalogs.md, equipment effects require wearing and an authored toggle when present.
-  for (const toggle of [undefined, true] as const) {
-    const property = pf.armorProperty({ id: "iWard", name: "Ward", price: { bonus: 1 },
+  for (const build of [pf.armorProperty, pf.weaponProperty]) for (const toggle of [undefined, true] as const) {
+    const property = build({ id: "iWard", name: "Ward", price: { bonus: 1 },
       ...(toggle && { toggle }), effects: () => [pf.add(pf.checks.will, 2)] });
     const apply = schedule([records(property).one("thing")]);
     for (const gIsEquip of [0, 1]) for (const abilActive of [0, 1]) {
@@ -121,6 +121,27 @@ test("an armor property requires worn armor and its optional switch", () => {
       character.sheet.svWill = 0;
       for (const step of apply) step.evaluate({ abilActive }, { hero: character, carrier: { gIsEquip } });
       expect(character.sheet.svWill).toBe(gIsEquip && (!toggle || abilActive) ? 2 : 0);
+    }
+  }
+});
+
+test("equipment retains its calculated daily maximum in inventory", () => {
+  // docs/catalogs.md, Equipment and daily uses. The item grants 3 + Cha uses a day.
+  const uses = { count: pf.plus(pf.abilityModifier("CHA"), 3), per: "day" } as const;
+  const editor = { id: "Rv8Ed", title: "Uses", template: "Rv8T", panel: "Uses", width: 140, height: 80,
+    rows: [{ controls: [{ kind: "caption", id: "note", text: "Daily uses" }], left: 0, top: 0, width: 140 }] } as const;
+  for (const item of [
+    pf.gear({ ...identity, cost: 1, weight: 1, uses }),
+    pf.wondrousItem({ ...identity, slot: "head", uses }),
+    pf.customMagicItem({ identity, editor, uses }),
+    pf.weaponProperty({ ...identity, price: { bonus: 1 }, uses }),
+    pf.armorProperty({ ...identity, price: { bonus: 1 }, uses }),
+  ]) {
+    const apply = schedule([records(item).one("thing")]);
+    for (const gIsEquip of [0, 1]) {
+      const fields: Fields = { gIsEquip, trkMax: 0, trkUser: 1 };
+      for (const step of apply) step.evaluate(fields, { modifiers: { aCHA: 2 }, carrier: { gIsEquip } });
+      expect(fields).toMatchObject({ trkMax: 5, trkUser: 1 });
     }
   }
 });

@@ -384,3 +384,7 @@ named `1`. Two rows loaded because the shared label procedure used
 a numeric variable. The same failure occurred without a spell reference.
 Quote literal numbers when joining text. A standalone numeric assignment
 to a text field remains valid.
+
+After quoting the literal, the single row showed **#1 READY**.
+Activating it changed the label to **ACTIVE** and Will from +0 to +2.
+Switching it off left **USED**, zero remaining and Will back at +0.

@@ -61,12 +61,18 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   const effects = build ? build(handle(host)) : [];
   if (!Array.isArray(effects)) throw Error(label + " — Expected an array from effects, received " + describeInput(effects));
   if (!effects.length && !spec.grants?.length && !spec.uses) throw Error(label + " — Property without effects: " + spec.name + ", effects received []");
+  const equipped = present(numberField("gIsEquip", parent));
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },
     ...(spread && { spread: (action: Action) => {
-      if (!needsRecipient(action, host)) return;
+      const writes = changes(action);
+      if (!needsRecipient(action, host)) {
+        // Weapon stats and labels must work in inventory. Only benefits
+        // to the wearer depend on whether this carrier is equipped.
+        if (writes.every(propertyText)) return;
+        return { combine: (direct: Effects) => [when(equipped, direct)] };
+      }
       // Forward only writes to the weapon. A condition or amount that
       // reads it must never turn one hero effect into a per-weapon effect.
-      const writes = changes(action);
       const text = writes.find(propertyText);
       if (text) {
         const field = text.kind === "title" ? "title" : "description";
@@ -87,7 +93,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     const id = "tP" + Bun.SHA256.hash(spec.id, "hex").slice(0, 8);
     compiled.tags.push(tag("Custom", id));
     compiled.programs.unshift(on("propertyGrants", [
-      when(present(numberField("gIsEquip", parent)), [assignTag(hero, "Custom", id)]),
+      when(equipped, [assignTag(hero, "Custom", id)]),
     ]));
     const condition = { stage: grantStages.conditional, test: heroTagged("Custom", id) };
     companion = {

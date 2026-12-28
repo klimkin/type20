@@ -49,7 +49,10 @@ for each legend and a bold heading for the ritual at each shrine.
 Inspect a catalog with `bun src/cli.ts explain examples/gear.ts`.
 The same [effect semantics](semantics.md) apply to ordinary effects on
 items and feats. A calculated daily count participates in dependency
-checks even when the item's effects are toggled off.
+checks even when the item's effects are toggled off. Equipment keeps its
+daily maximum while unequipped, whether the count is fixed or calculated.
+Properties benefit the hero only while equipped. Changes to the weapon
+itself, such as its damage type, also apply in inventory.
 
 Build [Gear](../examples/gear.ts) alone with `bun src/cli.ts examples/gear.ts`.
 It replaces two stock clothing records. Loading it alongside `HR fix (furs).user`
@@ -494,3 +497,21 @@ tag to Scent with “Undefined tag ... referenced in auto tag”. The same
 grant on an adjustment loaded. Type20 declares each such tag once on
 the owner and preserves explicit declarations. Property grants use a
 separate equipment marker, which Classic accepted without a display name.
+
+After the fix the standalone feat loaded and showed Scent once. On a
+level 1 fighter, the adjustment reading its switch showed “Switch off”
+at +0 Will. Activating the feat removed that label and raised Will to +2.
+
+### Equipment trials in Classic
+
+On December 28, before the equipment fix, a property on a dagger gave
++1 Will even in inventory. Its fire resistance 7 followed the equipped
+state. The armor control gave +1 Reflex and cold resistance 8 only while
+worn. At Charisma 10 the unworn daily trackers showed 0/3 for a constant
+three and 0/0 for three plus the Charisma modifier. Both showed 0/3
+while equipped. A belt with a switch appeared in In-Play alone.
+
+After the fix a fixed item, a calculated item and a custom item with
+a caption in its purchase editor all showed 0/3 in inventory at Charisma
+10. The worn belt appeared on the Special tab. Its In-Play switch raised
+Fortitude from +0 to +2. The dashboard Specials column remained blank.

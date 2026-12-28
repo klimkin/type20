@@ -5,7 +5,7 @@ import { bonus, find, numberField, on, present, when, type Effect } from "../pro
 import { grantMarkers } from "./grants";
 import { inspect } from "../adjustment/nodes";
 import type { Action } from "../adjustment";
-import { effectShape, equipmentEffects, type EquipmentOptions } from "./record-effects";
+import { effectShape, equipmentEffects, magicItemVisibility, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
 
 export { tag, sharedProcedure, type CatalogRecord, type Publication } from "../compiler/records";
@@ -88,7 +88,8 @@ export function wondrousItem(spec: Identity<"wondrousItem"> & EquipmentOptions &
     tags: [
       tag("Hero", lookup(bodySlots, spec.slot, "body slot", spec), names[spec.slot]), tag("gType", "Wonder", "Wondrous Item", "Wonder"),
       tag("Helper", "EquipMag", "EquipMag"),
-      ...(spec.school !== undefined ? [lookup(schools, spec.school, "school", spec)] : []), ...(spec.uses ? [tag("Helper","ShowSpec"), tag("Helper","EquipAvail")] : []), ...effects.tags,
+      ...(spec.school !== undefined ? [lookup(schools, spec.school, "school", spec)] : []),
+      ...magicItemVisibility(spec), ...effects.tags,
     ],
     programs: [...(equipped.length ? [on("equippedSkills",[whileEquipped(equipped)])] : []), ...effects.programs],
   };

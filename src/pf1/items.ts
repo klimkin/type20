@@ -6,7 +6,7 @@ import { checkShape, ruleLabel } from "../compiler/identity";
 import { lookup, checkReplacement, type ComponentIdentity } from "./validation";
 import { checkIdentity, identityShape, tag, type CatalogRecord } from "../compiler/records";
 import { bodySlots, type BodySlot } from "./catalog";
-import { effectShape, equipmentEffects, type EquipmentOptions } from "./record-effects";
+import { effectShape, equipmentEffects, magicItemVisibility, type EquipmentOptions } from "./record-effects";
 
 export const occupies = (slot: BodySlot, item: Target = self) => tagValue(item,"Hero",lookup(bodySlots, slot, "body slot"));
 export function grantSkillRanks(skill: Target, amount: Numeric) {
@@ -50,7 +50,7 @@ export function customMagicItem<C extends string = "Wondrous">(spec:
     grants: compiled.grants,
     tags: [
       tag("gType",appearance.type),tag("Helper","EquipMag"),tag("Helper","CustomItem"),tag("iSchool",appearance.school),
-      tag("Helper","EquipAvail"),tag("User","NoAutoName"),...tags,...compiled.tags,
+      ...magicItemVisibility(spec, true), tag("User","NoAutoName"),...tags,...compiled.tags,
     ],
     editor: { ...editor,purchase: editor.purchase ?? magicItemPurchase() },
   };
