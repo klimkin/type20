@@ -8,7 +8,51 @@ export function key(id: string) {
 export type ScriptKind = "eval" | "evalrule" | "validate" | "label" | "trigger" | "exprreq" | "procedure" | "position";
 
 export class Scope {
-  constructor(readonly script: ScriptKind = "eval") {}
+  constructor(readonly script: ScriptKind = "eval", readonly procedure?: string) {}
+  private initialized = new Set<string>();
+  private editsAllowed = false;
+  private terminated = false;
+  terminate() { this.terminated = true; }
+  allowEdits() { this.editsAllowed = true; }
+  savedWrite(id: string) {
+    if (this.procedure && !this.editsAllowed)
+      throw Error(`Procedure ${this.procedure} needs allowEdits before writing saved field ${id}`);
+  }
+  assigned(name: string, readsPrevious = false) {
+    if (!this.procedure || !this.names.has(name.toLowerCase()) || this.parameters.has(name.toLowerCase())) return;
+    if (readsPrevious) this.requireInitialized(name);
+    this.initialized.add(name);
+  }
+  private requireInitialized(name: string) {
+    if (this.procedure && !this.terminated && !this.initialized.has(name))
+      throw Error(`Procedure ${this.procedure} must set ${name} before reading it on every call`);
+  }
+  // A branch or a loop can be skipped. Only writes made on every path
+  // can initialize a scratch variable for the following statement.
+  alternatives() {
+    const before = this.initialized, edits = this.editsAllowed, terminated = this.terminated;
+    const paths: Set<string>[] = [];
+    return {
+      path: (render: () => string) => {
+        if (!this.procedure) return render();
+        this.initialized = new Set(before);
+        try {
+          const code = render();
+          if (!this.terminated) paths.push(this.initialized);
+          return code;
+        } finally {
+          this.initialized = before;
+          this.editsAllowed = edits;
+          this.terminated = terminated;
+        }
+      },
+      merge: () => {
+        if (this.procedure && !paths.length) this.terminated = true;
+        for (const name of paths[0] ?? [])
+          if (paths.every(path => path.has(name))) before.add(name);
+      },
+    };
+  }
   private customFields = new Map<string,string>();
   private variables = new Map<Local<number | string>, string>();
   private referenced = new Set<Local<number | string>>();
@@ -56,9 +100,10 @@ export class Scope {
     this.variables.set(v,name);
     return name;
   }
-  lookup(v: Local<number | string>) {
+  lookup(v: Local<number | string>, writing = false) {
     const name = this.variables.get(v);
     if (!name) throw Error("Undeclared variable: " + v.hint);
+    if (!writing) this.requireInitialized(name);
     this.referenced.add(v);
     return name;
   }
@@ -177,7 +222,7 @@ export const absent = (a: Numeric) => eq(a,0);
 export function local(hint: string): Local<number>;
 export function local(hint: string, kind: "string"): Local<string>;
 export function local(hint: string, kind: "number" | "string" = "number"): Local<number|string> {
-  const ref: Local<number|string> = { ...writable<number|string>(s => s.lookup(ref)), hint: key(hint), kind };
+  const ref: Local<number|string> = { ...writable<number|string>((s,writing) => s.lookup(ref,writing)), hint: key(hint), kind };
   return ref;
 }
 
@@ -209,7 +254,8 @@ export function prefix(p: Target,s: Scope) {
     throw Error("Expected a pick target, received " + describeInput(p));
   return p === self ? "" : read(p,s)+".";
 }
-export const declaredText = (id: string,p = self) => writable<string>(s => {
+export const declaredText = (id: string,p = self) => writable<string>((s,writing) => {
+  if (writing) s.savedWrite(id);
   const path = `${prefix(p,s)}field[${key(id)}]`;
   s.bindField(path,"text");
   return path+".text";

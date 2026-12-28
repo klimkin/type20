@@ -123,7 +123,7 @@ export function scripts(d: Plan) {
   ];
   const pause = [absent(parent),[set(status,"PAUSED")]] as const;
   const label = (row: Numeric) => [
-    ...read(row),...[nm,status,val].map(declare),...lookup,set(status,"READY"),
+    ...read(row),...[nm,status,val].map(declare),set(nm,""),set(val,""),...lookup,set(status,"READY"),
     cases([[same(cur,"X"),[set(status,"USED")]],
       [same(cur,"P"),[set(status,"ONGOING"),expires ? cases([[absent(alive),[set(status,"ENDED")]],pause]) : when(...pause)]],
       [same(cur,"A"),[set(status,"ACTIVE"),when(...pause)]]]),

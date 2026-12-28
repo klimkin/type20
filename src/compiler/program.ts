@@ -111,7 +111,7 @@ export function compileProcedure(p: Procedure & { shared?: string }): Extract<Da
   checkShape(p, { id: "string", context: "string", body: "array", shared: "string?" }, "Procedure");
   if (p.context !== "pick" && p.context !== "label")
     throw Error("Unknown procedure context, received " + describeInput(p.context));
-  const scope = new Scope(p.context === "label" ? "label" : "procedure");
+  const scope = new Scope(p.context === "label" ? "label" : "procedure",p.id);
   return ["procedure",{ id: key(p.id),...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },renderEffects(p.body,scope)];
 }
 

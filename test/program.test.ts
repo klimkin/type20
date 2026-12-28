@@ -218,6 +218,59 @@ test("numeric identities preserve precedence and never erase dynamic operands", 
   expect(() => generate(p.on("level",[p.set(value,p.multiply(0,p.local("missing")))]))).toThrow("Undeclared");
 });
 
+// docs/simulator.md, Shared button and label procedures. Test both public
+// state handles and writes via field selectors or packed counter helpers.
+function procedureTrial(body: p.Effects, context: p.Procedure["context"] = "pick") {
+  const probe = p.procedure("Trial", {}, () => body, context);
+  return compile(catalog({ name: "Trial", procedures: [probe.definition], records: [feat(fixture)] }));
+}
+
+test("procedures require their own permission before each saved edit", () => {
+  const packed = p.allocate("X1", { count: p.digits(1) });
+  for (const write of [
+    p.append(p.state.notes, "A"), p.set(p.state.savedText("Custom"), "value"),
+    p.increase(p.state.index, 1), p.decrease(p.state.trackerUsed, 1),
+    p.set(p.textField("pDuration", p.root), "2"), p.set(p.numberField("pIsOn"), 0),
+    packed.init, packed.fields.count.put(0, 1),
+  ]) {
+    expect(() => procedureTrial([write, p.allowEdits])).toThrow(/Trial.*allowEdits/);
+    expect(() => procedureTrial([p.allowEdits, write])).not.toThrow();
+  }
+  expect(() => procedureTrial([p.set(p.state.text(), p.state.notes)])).not.toThrow();
+});
+
+test("a procedure cannot read a previous call's scratch value through a branch or loop", () => {
+  const count = p.local("count"), label = p.local("label", "string");
+  const condition = p.present(p.state.index);
+  const reset = p.set(count, 0), bump = p.increase(count, 1);
+  for (const body of [
+    [bump], [p.decrease(count, 1)], [p.set(count, p.sum(count, 1))],
+    [p.when(condition, [reset]), bump], [p.when(condition, [reset], [bump])],
+    [p.repeatWhile(condition, [reset, p.exitLoop]), bump],
+    [p.forEachPick("BaseWep", [reset]), bump],
+  ]) expect(() => procedureTrial([p.declare(count), ...body])).toThrow(/Trial.*set count/);
+  expect(() => procedureTrial([p.declare(label), p.append(label, "X")], "label")).toThrow(/set label/);
+  for (const other of [p.set(count, 4), p.stop])
+    expect(() => procedureTrial([p.declare(count), p.when(condition, [reset], [other]), bump])).not.toThrow();
+});
+
+// The live feat returned 1 then 1 after clearing its private accumulator.
+test("resetting a private counter makes repeated calls independent", () => {
+  const counter = p.local("scratch");
+  const step = p.procedure("Trial", { result: "number" }, ({result}) => [
+    p.declare(counter), p.set(counter, 0), p.increase(counter, 1), p.set(result, counter),
+  ]);
+  const doc = parseXml(compile(catalog({ name: "Trial", procedures: [step.definition], records: [
+    feat({ ...fixture, programs: [p.on("level", [
+      step.invoke({ result: 0 }), p.set(p.state.name, p.format("Trial ", step.parameters.result)),
+      step.invoke({ result: 0 }), p.append(p.state.name, p.format(" then ", step.parameters.result)),
+    ])] }),
+  ] })));
+  const fields = { livename: "" };
+  script(doc.one("thing").one("eval").text, "PostLevel", doc.procedures)(fields);
+  expect(fields.livename).toBe("Trial 1 then 1");
+});
+
 test("procedure calls exchange parameters and keep scratch variables private", () => {
   const rate = p.procedure("rate",{ units: "number",price: "number",title: "string" },({ units,price,title }) => {
     const raw = p.local("units");

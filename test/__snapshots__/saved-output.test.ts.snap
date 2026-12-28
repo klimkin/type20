@@ -497,6 +497,8 @@ var spent as number
 var remain as number
 var style as string
 var mark as string
+style = ""
+mark = ""
 @text = "Initiative +1" & "    0"
 doneif (length(field[Notes].text) <> 5)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
@@ -1011,6 +1013,8 @@ var spent as number
 var remain as number
 var style as string
 var mark as string
+style = ""
+mark = ""
 @text = "Initiative +1" & "    0"
 doneif (length(field[Notes].text) <> 5)
 amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,2,1))
@@ -1679,6 +1683,8 @@ amount = mid(buf,2*rowIndex-1,1)
 var nm as string
 var status as string
 var valstr as string
+nm = ""
+valstr = ""
 if (which = 0) then
   nm = "Initiative"
 elseif (which = 1) then
@@ -2119,6 +2125,8 @@ var spent as number
 var remain as number
 var style as string
 var mark as string
+style = ""
+mark = ""
 @text = rowName & "    0"
 doneif (length(field[Notes].text) <> 8)
 amount = asc(mid(field[Notes].text,2+rowIndex,1)) - 48
@@ -2728,6 +2736,8 @@ var spent as number
 var remain as number
 var style as string
 var mark as string
+style = ""
+mark = ""
 @text = rowName & "    0"
 doneif (length(field[Notes].text) <> 8)
 amount = asc(mid(field[Notes].text,2+rowIndex,1)) - 48

@@ -118,6 +118,9 @@ test("pick procedures cannot borrow a button's permission to edit Notes", () => 
   const write = 'field[Notes].text = "C112"';
   const button = (body: string) => script("trustme\ncall edit", "Trigger", new Map([["edit", body]]));
   expect(() => button(write)).toThrow(/edit.*trustme.*Notes/);
+  for (const line of ['root.field[pDuration].text &= "1"', "field[pAdjust].value += 1",
+    "field[trkUser].value -= 1", "field[usrIndex].value = 2"])
+    expect(() => button(line)).toThrow(/edit.*trustme/);
   const fields = { Notes: "" };
   button("trustme\n" + write)(fields);
   expect(fields.Notes).toBe("C112");

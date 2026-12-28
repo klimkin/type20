@@ -259,6 +259,20 @@ including all companion files, were byte-identical to `32aeeac`.
 
 ### Shared button and label procedures
 
+On December 27, 2026, a separate trial on new, unsaved Pathfinder heroes
+tested pick procedures with one write each. Without `trustme`, Classic
+refused `Notes`, `pSource`, `pDuration`, `pAdjust`, `pIsOn`, `pMode`,
+`abUserVal`, `abilActive`, `abilAct2`, `actUser`, `gIsEquip`, `trkUser`
+and `usrIndex`. It accepted `CustDesc`, `abText`, `livename`, `abValue`
+and `gCost`. All the procedures compiled with their own permission.
+
+A feat called a procedure twice and reset its result parameter each
+time. The procedure added one to a private counter and copied it to
+the result. Skills & Feats displayed “1 then 2” with a declaration
+alone and “1 then 1” with an explicit reset in the procedure. Training
+Drill, Ward Practice, Wild Watch, Watch Reserve and Watch Shift loaded
+together after their label builders began clearing temporary strings.
+
 On December 27, 2026, we tried the rebuild from `f1a09cb` on a fresh
 unsaved Pathfinder hero. Classic stopped compilation at the writes to
 `Notes` in the step procedures for Watch Shift, Watch Reserve, Ward

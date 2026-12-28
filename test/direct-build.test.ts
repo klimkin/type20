@@ -223,6 +223,13 @@ test("record names, class tags and totals retain their distinct meanings", () =>
 
 test("program constructors reject empty arguments, aliases and invalid counts", () => {
   rejects(() => p.cases([]), /condition/);
+  for (const invalid of [undefined, null, {}, [null], [[p.present(1)]], [[null, []]]])
+    rejects(() => p.cases(invalid as never), /condition/);
+  rejects(() => p.procedure("Test", null as never, () => []), /signature/);
+  rejects(() => p.procedure("Test", {}, undefined as never), /callback/);
+  rejects(() => p.procedure("Test", {}, () => undefined as never), /procedure effects/);
+  rejects(() => p.callable("Test", { value: "text" as never }), /parameter type/);
+  rejects(() => p.callable("Test", {}).invoke(null as never), /arguments/);
   rejects(() => p.format(), /operands/);
   rejects(() => p.callable("Trial", { count: "number", COUNT: "number" }), /Duplicate procedure parameter/);
   for (const bad of [-1, 1.5, NaN]) {

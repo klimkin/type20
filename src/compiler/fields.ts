@@ -4,7 +4,7 @@ import {
 } from "./expressions";
 
 type Storage = "text" | "value" | "arraytext" | "arrayvalue";
-export type FieldInfo = { storage: Storage; finalizedText?: boolean; readOnly?: boolean };
+export type FieldInfo = { storage: Storage; saved?: boolean; finalizedText?: boolean; readOnly?: boolean };
 type Registry = ReadonlyMap<string,FieldInfo>;
 
 export function fieldBindings(registry: Registry) {
@@ -24,6 +24,7 @@ export function fieldBindings(registry: Registry) {
   }
   function field(id: string,p: Target,access: Storage,s: Scope,writing = false) {
     const info = check(id,access,s.script,writing);
+    if (writing && info?.saved) s.savedWrite(id);
     const path = `${prefix(p,s)}field[${id}]`;
     if (!info) s.bindField(path,access);
     return path+"."+access;

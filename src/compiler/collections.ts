@@ -31,8 +31,9 @@ export function gather(source: Text,positions: readonly number[]) {
 export function range(index: Local<number>,first: number,last: number,body: Effects) {
   if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first > last) throw Error("Invalid loop bounds: first " + describeInput(first) + ", last " + describeInput(last));
   return effect(s => {
-    const name = read(index,s);
-    const lines = renderEffects(body,s).replaceAll("\n","\n  ");
+    const name = s.lookup(index,true);
+    s.assigned(name);
+    const lines = s.alternatives().path(() => renderEffects(body,s)).replaceAll("\n","\n  ");
     return `for ${name} = ${first} to ${last}\n  ${lines}\nnext`;
   });
 }

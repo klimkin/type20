@@ -273,11 +273,16 @@ function procedure(id: string, source: string, use: TagUse): Statement {
   };
 }
 
+// Independent observations from docs/simulator.md, Shared button and label procedures.
+const protectedFields = new Set([
+  "notes","psource","pduration","padjust","pison","pmode","abuserval",
+  "abilactive","abilact2","actuser","gisequip","trkuser","usrindex",
+]);
+
 function parse(source: string, procedures: ReadonlyMap<string, string>, use: TagUse, procedureId?: string): Statement {
   const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
-  let editsAllowed = false;
   let cursor = 0;
-  function block(end?: string): Statement {
+  function block(end?: string, editsAllowed = false): Statement {
     const steps: Statement[] = [];
     while (cursor < lines.length) {
       const line = lines[cursor]!;
@@ -287,27 +292,30 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
         editsAllowed = true;
         continue;
       }
-      if (procedureId && !editsAllowed && /^field\[Notes\]\.text &?= /.test(line))
-        throw Error("Procedure " + procedureId + " needs trustme to edit Notes");
+      if (procedureId && !editsAllowed) {
+        const field = /^(?:\S+\.)?field\[(\w+)\]\.(?:text|value)\s*[+&-]?=/i.exec(line)?.[1];
+        if (field && protectedFields.has(field.toLowerCase()))
+          throw Error("Procedure " + procedureId + " needs trustme to edit " + field);
+      }
       if (line.startsWith("if ") || line.startsWith("if(")) {
         const branches: { test: ReturnType<typeof expression>; body: Statement }[] = [];
         let condition = line;
         while (true) {
           const match = /^(?:else)?if\s*(\(.+\)) then$/.exec(condition);
           if (!match) throw Error("Unsupported condition: " + condition);
-          branches.push({ test: expression(match[1]!, use), body: block() });
+          branches.push({ test: expression(match[1]!, use), body: block(undefined,editsAllowed) });
           if (!lines[cursor]?.startsWith("elseif")) break;
           condition = lines[cursor++]!;
         }
         let fallback: Statement | undefined;
-        if (lines[cursor] === "else") { cursor++; fallback = block(); }
+        if (lines[cursor] === "else") { cursor++; fallback = block(undefined,editsAllowed); }
         if (lines[cursor++] !== "endif") throw Error("Missing endif for " + line);
         steps.push(f => {
           for (const {test,body} of branches) if (test(f)) return body(f);
           return fallback?.(f);
         });
       } else if (line.startsWith("while ")) {
-        const test = expression(line.slice(6), use), body = block("loop");
+        const test = expression(line.slice(6), use), body = block("loop",editsAllowed);
         steps.push(f => {
           for (let i = 0; test(f); i++) {
             if (i >= 10000) throw Error("Runaway loop: " + line);
@@ -317,7 +325,7 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
           }
         });
       } else if (line.startsWith("foreach ")) {
-        const items = collection(line, use), body = block("nexteach");
+        const items = collection(line, use), body = block("nexteach",editsAllowed);
         steps.push(f => {
           for (const item of items(f)) {
             f.onVisit?.();
@@ -332,7 +340,7 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
       } else if (line.startsWith("for ")) {
         const match = /^for (\w+) = (\d+) to (\d+)$/.exec(line);
         if (!match) throw Error("Unsupported loop: " + line);
-        const [,key,start,end] = match, body = block("next");
+        const [,key,start,end] = match, body = block("next",editsAllowed);
         steps.push(f => {
           for (let i = Number(start); i <= Number(end); i++) {
             f.locals[key!] = i;

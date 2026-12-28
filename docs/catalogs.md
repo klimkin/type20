@@ -278,6 +278,18 @@ const pricing = p.on("level", [
 
 Hero Lab shares parameters by variable name. The compiler declares them in the procedure and caller, reuses declarations on repeated calls and allocates scratch names per script. Assign inputs on each call and write outputs on every return path. The compiler checks field types and slot ranges. The author still needs to select fields and components supported by the target record in Hero Lab.
 
+Two [Hero Lab procedure rules](simulator.md#shared-button-and-label-procedures)
+also apply to calls from buttons and labels.
+
+- Put `p.allowEdits` in the procedure before writing saved fields such as
+  `p.state.notes` or `p.state.index`. The caller's permission stays with
+  the caller. Reading a saved field needs no permission.
+- `p.declare(count)` allocates a local whose value can survive another
+  call in the same evaluation. Use `p.set(count, 0)` before accumulating
+  or `p.set(label, "")` before appending. Each path to the first read
+  must assign the local. A loop can run zero times. Use a parameter for
+  values you intend to pass between calls.
+
 The [program tests](../test/program.test.ts) include a two-choice item with linear pricing, a form with a dependent picker and a procedure called twice with different inputs.
 
 ## Reference catalogs

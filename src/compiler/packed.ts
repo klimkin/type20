@@ -74,7 +74,7 @@ next`;
     return `doneif (length(${source}) <> ${empty.length})\ndoneif (compare(left(${source},2),"${version}") <> 0)`;
   });
   const init = effect(s => {
-    const source = read(backing,s);
+    const source = destination(backing,s);
     return `if (length(${source}) = 0) then\n  ${source} = "${empty}"\nendif`;
   });
   const check = (source: Text) => [headerFor(source),...Object.values(fields).map(f => f.check(source))];

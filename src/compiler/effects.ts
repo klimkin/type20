@@ -1,7 +1,8 @@
 import type { Collection } from "./references";
+import { checkDictionary } from "./identity";
 import { checkCollection } from "./queries";
 import {
-  expr, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, type Expr, type Numeric, type Text, type Target,
+  expr, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, checkTest, type Expr, type Numeric, type Text, type Target,
   type Local, type Field, type Filter, type Test,
 } from "./expressions";
 
@@ -10,7 +11,11 @@ export type Effect = { readonly [emit]: (scope: Scope) => string; readonly decla
 export type Effects = readonly Effect[];
 export function effect(fn: (scope: Scope) => string): Effect { return { [emit]: fn }; }
 export function renderEffects(body: Effects, scope = new Scope()): string {
-  const lines = body.map(action => scope.statement(() => action[emit](scope)));
+  if (!Array.isArray(body)) throw Error("Expected a list of program effects");
+  const lines = body.map(action => scope.statement(() => {
+    if (typeof action?.[emit] !== "function") throw Error("Expected a program effect");
+    return action[emit](scope);
+  }));
   return lines.filter((line,i) => {
     const local = body[i]!.declares;
     return line && (!local || scope.needsDeclaration(local));
@@ -21,22 +26,37 @@ const indent = (code: string) => "  "+code.replaceAll("\n","\n  ");
 export const declare = (v: Local<number|string>): Effect => ({
   declares: v, [emit]: s => `var ${s.allocate(v)} as ${v.kind}`,
 });
+function assign(dest: Field<number|string>, op: string, value: number | string | Expr<number|string>) {
+  return effect(s => {
+    const name = destination(dest,s);
+    const code = name+" "+op+" "+read(value,s);
+    s.assigned(name,op !== "=");
+    return code;
+  });
+}
 export const set = <T extends number|string>(dest: Field<T>, value: NoInfer<T> | Expr<NoInfer<T>>) =>
-  effect(s => destination(dest,s)+" = "+read(value,s));
-export const decrease = (dest: Field<number>,value: Numeric) => effect(s => destination(dest,s)+" -= "+read(value,s));
-export const increase = (dest: Field<number>, value: Numeric) => effect(s => destination(dest,s)+" += "+read(value,s));
-export const append = (dest: Field<string>, value: Text) => effect(s => destination(dest,s)+" &= "+read(value,s));
+  assign(dest,"=",value);
+export const decrease = (dest: Field<number>,value: Numeric) => assign(dest,"-=",value);
+export const increase = (dest: Field<number>, value: Numeric) => assign(dest,"+=",value);
+export const append = (dest: Field<string>, value: Text) => assign(dest,"&=",value);
 export const stopIf = (test: Test) => effect(s => `doneif (${read(test,s)})`);
-export const stop = effect(() => "done");
-export const exitLoop = effect(() => "break");
-export const allowEdits = effect(() => "trustme");
+export const stop = effect(s => { s.terminate(); return "done"; });
+export const exitLoop = effect(s => { s.terminate(); return "break"; });
+export const allowEdits = effect(s => { s.allowEdits(); return "trustme"; });
 export type Branch = readonly [Test,Effects];
 export function cases(branches: readonly Branch[],otherwise: Effects = [],compact = false) {
-  if (!branches.length) throw Error("Expected at least one condition");
+  if (!Array.isArray(branches) || !branches.length) throw Error("Expected at least one condition");
+  for (const branch of branches) {
+    if (!Array.isArray(branch) || branch.length !== 2 || !Array.isArray(branch[1]))
+      throw Error("Expected a condition and a list of program effects");
+    checkTest(branch[0],"Program branch");
+  }
+  if (!Array.isArray(otherwise)) throw Error("Expected a list of fallback effects");
   return effect(s => {
     // An elseif can skip its own test, but it cannot skip an earlier
     // temporary assignment. Keep such setup inside the preceding else.
     const parents: string[][] = [];
+    const paths = s.alternatives();
     let lines: string[] = [];
     for (const [test, body] of branches) {
       const { setup, code } = s.prepare(() => read(test, s));
@@ -45,9 +65,12 @@ export function cases(branches: readonly Branch[],otherwise: Effects = [],compac
         lines = [];
       }
       const keyword = !lines.length ? "if " : compact ? "elseif" : "elseif ";
-      lines.push(...setup, `${keyword}(${code}) then`, indent(renderEffects(body, s)));
+      lines.push(...setup, `${keyword}(${code}) then`, indent(paths.path(() => renderEffects(body, s))));
     }
-    if (otherwise.length) lines.push("else", indent(renderEffects(otherwise, s)));
+    if (otherwise.length) {
+      lines.push("else", indent(paths.path(() => renderEffects(otherwise, s))));
+      paths.merge();
+    }
     while (parents.length) lines = [...parents.pop()!, "else", indent([...lines, "endif"].join("\n"))];
     return [...lines, "endif"].join("\n");
   });
@@ -66,13 +89,14 @@ function iterate(source: Query,body: Effects,filter: Filter | undefined,definiti
   const prefix = definitions ? "thing in" : "pick in "+owner+" from";
   return effect(s => {
     const where = filters.length ? ' where "' + read(matchAll(...filters),s) + '"' : "";
-    return `foreach ${prefix} ${key(from.component)}${where}\n${indent(renderEffects(body,s))}\nnexteach`;
+    return `foreach ${prefix} ${key(from.component)}${where}\n${loopBody(body,s)}\nnexteach`;
   });
 }
+const loopBody = (body: Effects,s: Scope) => indent(s.alternatives().path(() => renderEffects(body,s)));
 export const forEachPick = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,false);
 // Hero Lab evaluates the text as a tag expression for each pick.
 export const forEachPickWhere = (component: string,expression: string,body: Effects) =>
-  effect(s => `foreach pick in hero from ${key(component)} where ${expression}\n${indent(renderEffects(body,s))}\nnexteach`);
+  effect(s => `foreach pick in hero from ${key(component)} where ${expression}\n${loopBody(body,s)}\nnexteach`);
 export const forEachThing = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,true);
 export const concentrate = (p: Target) => effect(s => "perform "+prefix(p,s)+"setfocus");
 export const assignTag = (p: Target,group: string,id: string) =>
@@ -102,13 +126,17 @@ type ArgumentsOf<P extends Signature> = { [K in keyof P]: P[K] extends "number" 
 
 // Hero Lab passes procedure parameters by matching local names in caller and callee.
 export function callable<P extends Signature>(id: string, signature: P) {
+  checkDictionary(signature,"Procedure signature");
   const entries = Object.entries(signature);
+  for (const [name,kind] of entries)
+    if (kind !== "number" && kind !== "string") throw Error("Invalid procedure parameter type for "+name);
   if (new Set(entries.map(([name]) => name.toLowerCase())).size !== entries.length)
     throw Error("Duplicate procedure parameter");
   const parameters = Object.fromEntries(entries.map(([name,kind]) => [name,writable(s => s.bound(name,kind))])) as ParametersOf<P>;
   const bind = effect(s => entries.filter(([name,kind]) => s.parameter(name,kind))
     .map(([name,kind]) => `var ${name} as ${kind}`).join("\n"));
   function invoke(args: Partial<ArgumentsOf<P>> = {}, target?: Target) {
+    checkDictionary(args,"Procedure arguments");
     return effect(s => renderEffects([bind,
       ...Object.entries(args).map(([name,v]) => {
         if (!Object.hasOwn(signature,name) || v === undefined) throw Error("Invalid procedure parameter: "+name);
@@ -123,7 +151,10 @@ export function callable<P extends Signature>(id: string, signature: P) {
 export function procedure<P extends Signature>(id: string,signature: P,
   build: (parameters: ParametersOf<P>,subject: Target) => Effects,context: Procedure["context"] = "pick") {
   const api = callable(id,signature);
-  const definition: Procedure = { id: key(id), context, body: [api.bind,...build(api.parameters,focus)] };
+  if (typeof build !== "function") throw Error("Expected a procedure callback");
+  const body = build(api.parameters,focus);
+  if (!Array.isArray(body)) throw Error("Expected a list of procedure effects");
+  const definition: Procedure = { id: key(id), context, body: [api.bind,...body] };
   return { ...api, definition };
 }
 
@@ -131,9 +162,9 @@ export const debug = (value: Text) => effect(s => "debug "+read(value,s));
 export const call = (id: string) => effect(() => "call "+key(id));
 export const forward = (group: string) => effect(() => "perform forward["+key(group)+".?]");
 export const repeatWhile = (condition: Test,body: Effects) =>
-  effect(s => "while ("+read(condition,s)+")\n"+indent(renderEffects(body,s))+"\nloop");
+  effect(s => "while ("+read(condition,s)+")\n"+loopBody(body,s)+"\nloop");
 export const forEachBootstrap = (source: Target,body: Effects,filter?: Filter) =>
-  effect(s => "foreach bootstrap in "+read(source,s)+(filter ? ' where "'+read(filter,s)+'"' : "")+"\n"+indent(renderEffects(body,s))+"\nnexteach");
+  effect(s => "foreach bootstrap in "+read(source,s)+(filter ? ' where "'+read(filter,s)+'"' : "")+"\n"+loopBody(body,s)+"\nnexteach");
 export function calculated<T extends number|string>(hint: string,kind: "number"|"string",
   build: (dest: Field<T>) => Effects) {
   return expr<T>(s => s.temporary(hint,kind,name => renderEffects(build(writable(() => name)),s)));

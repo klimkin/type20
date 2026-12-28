@@ -52,6 +52,7 @@ function rowBody(plan: PoolPlan,{rowName:name,rowIndex:index,rowSlot:slot}: Row,
   }
   return [
     ...[amount,spent,remain,style,mark].map(declare),
+    set(style,""),...(persistent ? [] : [set(mark,"")]),
     set(labelText,format(name,"    0")),stopIf(ne(length(state.layout.backing),state.layout.empty.length)),
     set(amount,count),set(labelText,format(name,"    ",amount)),
     stopIf(present(fields.adjustment)),
