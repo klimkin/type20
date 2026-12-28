@@ -1,10 +1,11 @@
+import { paths } from "./arguments";
 import { stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { prepareArtifacts } from "../src/cli";
 
 // Compare real artifacts from any revision without generating or updating
 // snapshots. A changed file is a review prompt, not a failed assertion.
-const [dir = "output", ...sources] = Bun.argv.slice(2);
+const [dir = "output", ...sources] = paths();
 if (!(await stat(dir)).isDirectory()) throw Error("Expected a previous output directory");
 const files = await prepareArtifacts(sources.length ? sources : "build");
 const currentNames = new Set(files.map(f => basename(f.path).toLowerCase()));

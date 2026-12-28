@@ -126,7 +126,8 @@ change. Check limits in handwritten purchase scripts separately.
 
 Keep the baseline until a release is ready. After reviewing changes and
 planning any migration, run `bun tools/save-compatibility.ts --write` and
-review the diff. This check cannot migrate portfolios or detect changes
+review the diff. The tool refuses unknown options and extra arguments before
+writing the baseline. This check cannot migrate portfolios or detect changes
 in the meaning of arbitrary scripts. See the [live menu checks](bonus-verification.md#selection-compatibility).
 
 ## Invalid rule inputs

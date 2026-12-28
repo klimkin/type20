@@ -1,3 +1,4 @@
+import { paths } from "./arguments";
 import { parse } from "node:path";
 import { readXml, type Element } from "./xml";
 
@@ -15,6 +16,6 @@ export function importModule(path: string) {
 }
 
 if (import.meta.main) {
-  if (Bun.argv.length !== 3) throw Error("Supply a .user or .aug path");
-  process.stdout.write(importModule(Bun.argv[2]!));
+  const [file] = paths("Supply a .user or .aug path");
+  process.stdout.write(importModule(file!));
 }

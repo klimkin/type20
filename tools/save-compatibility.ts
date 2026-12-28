@@ -1,3 +1,4 @@
+import { argumentsFor } from "./arguments";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { companion, compile, type Input } from "../src/herolab";
@@ -326,8 +327,10 @@ export async function currentSnapshot(): Promise<Snapshot> {
 
 export const baseline = new URL("../verify/fixtures/save-layouts.json", import.meta.url);
 if (import.meta.main) {
+  const { values } = argumentsFor({ options: { write: { type: "boolean" } } });
+  if (Bun.argv.length > 3) throw Error("Expected only --write or no options");
   const next = await currentSnapshot();
-  if (Bun.argv[2] === "--write") {
+  if (values.write) {
     await Bun.write(baseline, JSON.stringify(next, null, 2) + "\n");
   } else {
     const errors = incompatibilities(await Bun.file(baseline).json(), next);

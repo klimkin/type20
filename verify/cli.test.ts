@@ -330,3 +330,20 @@ test("direct tracker builds preserve output when a policy selector or owner form
   await trial.reject('spellAdjustment({id:"pInput", source:{name:"Tracker input"}, endWhen:"manual", layout:effectPools("Input"), onAdd:[{target:checks.will,effect:select([])}]})', /Tracker input.*selector/);
   await trial.reject('adjustment({id:"pInput", name:"Tracker input", editor:{prefix:"Input",labels:[]}})', /Tracker input.*labels.*\[\]/);
 });
+
+// docs/commands.md. A typo must never report success or update saved layouts.
+test("tools reject unknown switches before reading or writing artifacts", async () => {
+  const baseline = Bun.file("verify/fixtures/save-layouts.json");
+  const before = await baseline.text();
+  for (const tool of ["save-compatibility", "build-catalogs", "compare-output",
+    "verify-herolab", "import-herolab"]) {
+    const run = await $`bun ${resolve("tools",tool+".ts")} --wrtie`.cwd(dir).quiet().nothrow();
+    expect(run.exitCode,tool).not.toBe(0);
+    expect(run.stderr.toString(),tool).toMatch(/Unknown option.*--wrtie/);
+    expect(run.text(),tool).not.toContain("verified");
+  }
+  const extra = await $`bun tools/save-compatibility.ts extra`.quiet().nothrow();
+  expect(extra.exitCode).not.toBe(0);
+  expect(extra.stderr.toString()).toMatch(/Unexpected argument.*extra/);
+  expect(await baseline.text()).toEqual(before);
+});

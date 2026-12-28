@@ -1,3 +1,4 @@
+import { paths } from "./arguments";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { build } from "../src/cli";
@@ -25,4 +26,4 @@ export async function verify(paths: string[]) {
   }
 }
 
-if (import.meta.main) await verify(Bun.argv.slice(2));
+if (import.meta.main) await verify(paths());
