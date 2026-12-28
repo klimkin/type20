@@ -172,6 +172,57 @@ test("row layouts targets and saved tokens reject unsupported configurations", (
   expect(() => compile(tooMany)).toThrow("Row encoding exhausted");
 });
 
+// Sources: docs/trackers.md, printable script literals and valid Hero Lab prefixes;
+// docs/commands.md, direct builds validate rule inputs before writing output.
+test("row and pool builds validate embedded text IDs and selector guards", () => {
+  const make = (pooled: boolean) => spellAdjustment({ ...base,
+    source: { name: base.source.name, help: "Choose the bonus.",
+      reference: { name: "Named spell", level: 1, school: "Divination" } },
+    layout: pooled ? effectPools("A_1") : { childPrefix: "Child", tagPrefix: "Tag", labelPrefix: "#" },
+    onAdd: [{ target: { ...checks.will, picks: [...checks.will.picks] }, effect: select([
+      { tags: ["Alignment.Lawful"], input: "CHOOSE", effect: luck(1).consumable() },
+    ], "Choose a sign", { missing: "Set a sign", choice: "Sign" }) }],
+  });
+  type Case = [readonly string[], unknown, string];
+  const shared: Case[] = [
+    [["source", "help"], 'bad"help', "Unsafe script literal"],
+    [["source", "reference", "name"], 'bad"name', "Unsafe script literal"],
+    [["source", "reference", "school"], "Bad school", "Invalid Hero Lab ID"],
+    [["batch", "pool", "0", "effect", "prompt"], 'bad"prompt', "Unsafe script literal"],
+    [["batch", "pool", "0", "effect", "hints", "missing"], 'bad"missing', "Unsafe script literal"],
+    [["batch", "pool", "0", "effect", "hints", "choice"], 'bad"choice', "Unsafe script literal"],
+    [["batch", "pool", "0", "effect", "branches", "0", "tags"], ["Bad group.Good"], "Invalid Hero Lab ID"],
+    [["batch", "pool", "0", "effect", "branches", "0", "tags"], ["Good.Bad tag"], "Invalid Hero Lab ID"],
+    [["batch", "pool", "0", "effect", "branches", "0", "input"], 'BAD"INPUT', "Unsafe script literal"],
+    [["batch", "pool", "0", "effect", "branches", "0", "effect", "label"], 'bad"modifier', "Unsafe script literal"],
+    [["batch", "pool", "0", "target", "label"], 'bad"target', "Unsafe script literal"],
+    [["batch", "pool", "0", "target", "picks"], ["Bad pick"], "Invalid Hero Lab ID"],
+  ];
+  for (const pooled of [false,true]) {
+    const valid = make(pooled);
+    expect(compile(valid)).toContain('id="pTrial"');
+    expect(companion(valid) !== undefined).toBe(pooled);
+    const layouts: Case[] = pooled ? [
+      [["layout", "prefix"], "1Bad", "Invalid Hero Lab ID"],
+    ] : [
+      [["layout", "labelPrefix"], 'bad"label', "Unsafe script literal"],
+      [["layout", "childPrefix"], "1Child", "Invalid Hero Lab ID"],
+      [["layout", "tagPrefix"], "1Tag", "Invalid Hero Lab ID"],
+    ];
+    for (const [path, value, message] of [...shared,...layouts]) {
+      const bad = make(pooled);
+      let object: object = bad;
+      for (const key of path.slice(0, -1)) object = Reflect.get(object, key);
+      Reflect.set(object, path.at(-1)!, value);
+      for (const build of pooled ? [compile,companion] : [compile]) {
+        const context = (pooled ? "pool " : "row ") + path.join(".");
+        expect(() => build(bad), context).toThrow("pTrial");
+        expect(() => build(bad), context).toThrow(message);
+      }
+    }
+  }
+});
+
 // Source: docs/trackers.md, rows store ten results and base-36 pools store thirty-five.
 test("tracker storage accepts the documented limit and rejects the next draw count", () => {
   for (const [layout, maximum] of [[undefined, 10], [effectPools("Limit"), 35]] as const) {
