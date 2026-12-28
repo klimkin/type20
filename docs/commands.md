@@ -74,6 +74,7 @@ operating system interrupts that step, rerun the build before installing.
 | `bun run verify:extended` | Full verification with a fresh seed printed for replay. Set `FC_RUNS` to increase trials per property. |
 | `bun run test:all` | Type checking, linting, unit tests and offline verification |
 | `bun run compare:output [directory] [source.ts ...]` | Report byte differences from an earlier build without writing files. |
+| `bun run verify:catalogs` | Round-trip every example catalog and companion file offline |
 
 `test:all` runs the behavioral and integration suites and type-checks the
 tests, including [invalid rule examples](../test/fixtures/rule-types.ts).

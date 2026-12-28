@@ -56,6 +56,7 @@ can change each time the character sheet updates.
 | Directory | Purpose | Start here |
 | --- | --- | --- |
 | [`examples/`](../examples/) | Declare Pathfinder rules with public builders, conditions and effects. | [Feat menus](../examples/feat-menus.ts), [gear](../examples/gear.ts) or [spell trackers](../examples/wards.ts) |
+| [`examples/advanced/`](../examples/advanced/) | Customize controls, saved state or explicitly scheduled programs. | [Purchase forms](../examples/advanced/outfitter.ts), [counter editor](../examples/advanced/owner-form.ts), [storage](../examples/advanced/reserve.ts) or [tag inheritance](../examples/advanced/field-study.ts) |
 | [`diagnostics/`](../diagnostics/) | Investigate Hero Lab behavior on a disposable character. | [Native forms](poly-form.md), [activation instances](adjustment-storage.md#3-repeated-activations) or [bonus stacking](bonus-verification.md#stacking-and-menus) |
 
 Place a new file according to what it teaches. For example, a feat that

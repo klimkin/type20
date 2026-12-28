@@ -13,10 +13,43 @@ import shapes from "../examples/twilight-forms";
 import { rally, styles } from "../test/fixtures/documents";
 import examples from "../examples/adjustments";
 import flanking from "../examples/flanking";
-
+import patrol from "../examples/river-patrol";
 import bellwater from "../examples/bellwater";
-
+import items from "../examples/advanced/outfitter";
 const dir = verificationWorkspace();
+
+test("Outfitter numbers validations in declaration order for each item and preserves the purchase forms", () => {
+  const xml = compile(items);
+  const panels = parseXml(xml).all("panel").map(panel => panel.attr("name"));
+  expect(panels).toContain("Outfitter ability item");
+  expect(panels).toContain("Outfitter skill item");
+  const checks = parseXml(xml).all("thing").map(item => item.all("evalrule"));
+  expect(checks.map(rules => rules.length)).toEqual([11, 5]);
+  for (const rules of checks) {
+    expect(rules.map(rule => Number(rule.attributes.index ?? 1))).toEqual(rules.map((_, i) => i + 1));
+  }
+});
+
+test("CLI keeps original names for install conflicts and emits linked purchase entities", async () => {
+  const [a] = await buildArtifacts("examples/river-patrol.ts", join(dir, "River-Patrol.user"));
+  const setting = await buildArtifacts("examples/bellwater/index.ts", join(dir, "Bellwater.user"));
+  const [b,c] = await buildArtifacts("examples/advanced/outfitter.ts", join(dir, "Outfitter.user"));
+  expect(a?.previousName).toBe("River Patrol.user");
+  expect(a?.content).toBe(compile(patrol));
+  expect(setting).toEqual([{
+    path: join(dir, "Type20-Bellwater.user"), previousName: "Bellwater.user", content: compile(bellwater),
+  }]);
+  expect(b?.previousName).toBe("Outfitter.user");
+  expect(c?.previousName).toBe("Outfitter.aug");
+  expect(b?.content).toBe(compile(items));
+  expect(c?.content).toBe(compile(companion([patrol,bellwater,items])!));
+  for (const id of ["ioPatStat","ioPatSkill"]) expect(b?.content).toContain(`<thing id="${id}"`);
+  for (const id of ["T20Outfit","T20Trade"]) {
+    expect(b!.content).toContain(`<child entity="g${id}"/>`);
+    expect(b!.content).toContain(`<templateref template="${id}" dynamic="yes"/>`);
+    expect(c!.content).toContain(`<entity id="g${id}" form="p${id}" thingbuytemplate="BuyGeneral">`);
+  }
+});
 
 test("simulate the emitted adjustments with missing choices, disabled effects and iterative attacks", () => {
   checkAdjustments(compile([...examples, duel, focused, tuned]));
@@ -40,6 +73,16 @@ test("Flanking Bonus changes only the native condition and preserves existing mo
       expect(h.sheet).toEqual({ Attack: 7 });
     }
   }
+});
+
+test("untyped totals take only the highest bonus of each type", () => {
+  const check = (id: string, bonus: CheckBonus) => conferredChecks({
+    id, name: id, bonus, duration: "1 rd.", targets: [checks.concentration, checks.overcomeSpellResistance] });
+  const generate = (...records: Parameters<typeof catalog>[0]["records"]) => compile(catalog({ name:"Fixture", records }));
+  const xml = generate(check("pLuckA", luck(2)), check("pLuckB", luck(3)), check("pUnluck", luck(-2)), check("pMorale", morale(2)));
+  checkStacking(xml);
+  expect(xml).toContain('<tag group="Custom" tag="t20BonMorale"');
+  expect(compile(patrol)).toContain("while (bonus > hero.tagcount[Custom.t20BonLuck])");
 });
 
 test("conferred notes follow the selected abilities and activation state", () => {

@@ -92,6 +92,13 @@ Do not overwrite unrelated Notes. Keep calculated labels in transient fields.
 
 ## 2. Parent-bound controls
 
+Run `bun run install --rule examples/advanced/owner-form.ts`. Add **Type20 Owner**
+under Other Adjustments. On Test the form opened at +2, the right arrow
+changed the parent title to **Owner 3**, and Reset restored **Owner 2**.
+The compiler emits a dynamic InPlay template, one adjustment and an empty
+entity. The counter and trigger both address the parent directly. No child
+pick or second copy of the value is needed.
+
 ## 3. Repeated activations
 
 Run `bun run install --rule diagnostics/instances.ts` and add **Type20 Instances**.

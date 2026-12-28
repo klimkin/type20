@@ -1,15 +1,35 @@
 # Pathfinder catalogs
 
+[Bellwater](../examples/bellwater/index.ts) is an original setting with two river
+deities and a family of flying rays. [Gear](../examples/gear.ts) demonstrates
+equipment. [River Patrol](../examples/river-patrol.ts) combines items, companions
+and adjustments. [Outfitter](../examples/advanced/outfitter.ts) builds two
+purchase forms. All four examples build without Hero Lab.
+
 ```powershell
 bun run build:catalogs
 ```
 
 | Generated file | Contents |
 | --- | --- |
+| `output/Type20-River-Patrol.user` | 13 records including equipment, adjustments, a companion and rule fixes |
 | `output/Type20-Bellwater.user` | Kell, Rusk, the Bellskate subtype and five NPC races |
+| `output/Type20-Outfitter.user` | Two items, shared procedures, 16 validation rules and two purchase forms |
+| `output/Type20-Outfitter.aug` | Two entities with purchase templates and the custom magic item bootstrap |
 | `output/Type20-Gear.user` | Ghost cape, a Strength belt, furs and a cold weather outfit |
 
 ## Install
+
+The default build and install commands omit the examples. Choose a single
+catalog to try. The installer handles both files for Outfitter.
+
+```powershell
+bun run install --rule examples/bellwater/index.ts
+bun run install --rule examples/advanced/outfitter.ts
+```
+
+River Patrol replaces the native Fey-Touched template and Guarded Stance
+power. Check for competing replacements before installing that example.
 
 ## Write a description
 
@@ -327,7 +347,7 @@ The [program tests](../test/program.test.ts) include a two-choice item with line
 
 ## Reference catalogs
 
-### Record builders
+### River Patrol
 
 | Declaration | What the compiler handles |
 | --- | --- |
@@ -342,7 +362,7 @@ Use the same names in catalog attacks and ordinary effects. For example,
 `thrownAttack` takes `damageType: "bludgeoning"` and `casterLevelManeuvers`
 takes `maneuvers: ["grapple", "bullRush", "trip", "disarm"]`.
 
-Use `byLevel` with human-readable levels. For example, the Trollhound’s level 7 values compile to array index 6. Fey-Touched grants [low-light vision once](fey-touched-verification.md).
+Use `byLevel` with human-readable levels. For example, the marsh hound’s level 7 values compile to array index 6. Fey-Touched grants [low-light vision once](fey-touched-verification.md).
 
 Use save targets in template defenses, for example
 `saves: [{ target: checks.will, amount: 2 }]`. Use `checks.saves` for all three saves.
@@ -434,6 +454,10 @@ under **Adjust → Conferred Ability Adjustments**. Enable the appropriate
 effect on each recipient in the 30-foot aura. The wizard tracks rounds
 separately. The ally bonus is luck and the foe penalty is untyped.
 
+[River Patrol](../examples/river-patrol.ts) demonstrates two luck effects
+that also modify concentration. Fair Tide uses `luck(2)` and Foul Tide uses
+`luck(-2)`. The sign and type determine the ability note.
+
 ### Bellwater
 
 The [deities](../examples/bellwater/deities.ts) share a source but have
@@ -500,7 +524,7 @@ Within one catalog, wrap each reusable procedure definition in
 ID and rejects different script bodies or contexts for a shared ID. Ordinary
 procedures still require distinct IDs.
 
-### Custom item editors
+### Outfitter
 
 Import `bonusItems` and `squarePrice` from `type20/bonus-items`. The pattern
 uses item primitives from `type20/pf1` and `program` from `type20/core`.
@@ -517,6 +541,21 @@ Use ability abbreviations such as `"DEX"` for the initial ability, `"INT"`
 for the rank policy and `STR` through `CHA` for adjective keys. Purchase
 forms use slot names such as `"headband"` and can exclude `"armor"` and
 `"rune"`. Procedure names and form IDs stay explicit.
+
+For each eligible skill, Outfitter keeps the higher of the existing item
+grant and the wearer's Hit Dice. On a 10 HD hero, it raises a grant of 3
+to 10 and leaves a grant of 13 alone.
+
+## Verify catalog round trips
+
+Run `bun run verify:catalogs` to build all four examples in a temporary
+directory. The [verifier](../tools/verify-herolab.ts) imports each document,
+type-checks the generated TypeScript, rebuilds the XML and compares the
+elements, attributes, scripts and child order. It also checks the companion
+file for Outfitter. No installed game data is needed.
+
+This checks the import and export cycle. Use the [simulator](simulator.md)
+for character effects and Hero Lab for the purchase controls.
 
 ### Custom grant tags
 

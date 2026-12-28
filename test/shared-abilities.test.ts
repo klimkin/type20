@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-
+import enchantments from "../examples/advanced/outfitter";
 import { add, adjustment, catalog, checks, counter, feat } from "type20/pf1";
 import shared from "../examples/shared-abilities";
 import gear from "../examples/gear";
-
+import patrol from "../examples/river-patrol";
 import { pathfinder, type Entry } from "./simulation/pathfinder";
 import { script, valid } from "./simulation/script";
 import { hero } from "./simulation/expressions";
@@ -109,3 +109,23 @@ test("the outfit and its furs produce one combined note, then the outfit's own n
   }
 });
 
+test("the belt and gloves occupy their named slots and a custom magic item is wondrous", () => {
+  // examples/gear.ts gives the belt a waist slot; examples/river-patrol.ts gives the gloves a hands slot.
+  const belt = parseXml(compile(gear)).one("thing", { id: "ioT20Belt" });
+  const gloves = parseXml(compile(patrol)).one("thing", { id: "ioPatRope" });
+  expect(belt.one("tag", { group: "Hero" }).attr("tag")).toBe("EqpWaist");
+  expect(gloves.one("tag", { group: "Hero" }).attr("tag")).toBe("EqpHand");
+  // Outfitter offers both the default headband and a belt in its slot picker.
+  const item = parseXml(compile(enchantments)).one("thing", { id: "ioPatStat" });
+  const initialize = script(item.one("eval", { phase: "First" }).text, "First",item.procedures);
+  for (const [id, expected] of [["isEqpHBand", "Hero.EqpHBand"], ["isEqpWaist", "Hero.EqpWaist"]] as const) {
+    const tags: string[] = [];
+    initialize({}, { tags, menus: { usrChosen4: { id } } });
+    expect(tags).toEqual([expected]);
+  }
+  const tags: string[] = [];
+  initialize({}, { tags });
+  expect(tags).toEqual([]);
+  expect(item.attr("compset")).toBe("Wondrous");
+  expect(item.one("tag", { group: "gType" }).attr("tag")).toBe("Wonder");
+});

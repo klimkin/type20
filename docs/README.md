@@ -24,6 +24,7 @@ bonus, change what it depends on and see the compiler adjust the timing.
 
 - [Test character results in the simulator](simulator.md)
 - [Reproduce a generated test failure](property-testing.md#reproduce-a-failure)
+- [Verify catalog round trips](catalogs.md#verify-catalog-round-trips)
 - [Test a live reload](probe.md)
 
 ## Reference

@@ -118,6 +118,621 @@ field[livename].text &= " - " & state.thing[rmLeopard].field[name].text]]></eval
 "
 `;
 
+exports[`examples/advanced/outfitter.ts builds the same files as before: output/Type20-Outfitter.user 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<document signature="Hero Lab Data">
+  <fileinfo>
+    <info_author><![CDATA[Type20 contributors]]></info_author>
+  </fileinfo>
+  <procedure id="ioPatSkillE1" context="pick"><![CDATA[if (field[usrChosen4].ischosen <> 0) then
+  var slot as string
+  slot = field[usrChosen4].chosen.idstring
+  slot = "Hero." & right(slot, length(slot)-2)
+  perform assignstr[slot]
+endif]]></procedure>
+  <procedure id="PatWarn" scripttype="label"><![CDATA[if (field[abValue].value = 7) then
+  @text = "Extra fitting charge for all choices."
+elseif (field[abValue].value = 6) then
+  @text = "Extra fitting charge for 2nd and 3rd choices."
+elseif (field[abValue].value = 5) then
+  @text = "Extra fitting charge for 1st and 3rd choices."
+elseif (field[abValue].value = 4) then
+  @text = "Extra fitting charge for 3rd choice."
+elseif (field[abValue].value = 3) then
+  @text = "Extra fitting charge for 1st and 2nd choices."
+elseif (field[abValue].value = 2) then
+  @text = "Extra fitting charge for 2nd choice."
+elseif (field[abValue].value = 1) then
+  @text = "Extra fitting charge for 1st choice."
+endif]]></procedure>
+  <procedure id="PatBody" context="pick"><![CDATA[var offslot as number
+offslot = 0
+if (focus.tagis[AttribCat.Mental] <> 0) then
+  if (tagis[Hero.EqpHBand] = 0) then
+    offslot = 1
+  endif
+elseif (focus.tagis[AttribCat.Physical] <> 0) then
+  if (tagis[Hero.EqpWaist] = 0) then
+    offslot = 1
+  endif
+endif]]></procedure>
+  <procedure id="PatTrade" context="pick"><![CDATA[var offslot as number
+offslot = 0
+doneif (tagis[Hero.EqpRing] + focus.tagis[ClassSkill.Profession] <> 0)
+if (focus.tagis[ClassSkill.skSwim] <> 0) then
+  if (tagis[Hero.EqpFoot] = 0) then
+    offslot = 1
+  endif
+elseif (focus.tagis[ClassSkill.skClimb] <> 0) then
+  if (tagis[Hero.EqpHand] = 0) then
+    offslot = 1
+  endif
+elseif (focus.tagis[ClassSkill.Knowledge] <> 0) then
+  if (tagis[Hero.EqpHBand] = 0) then
+    offslot = 1
+  endif
+endif]]></procedure>
+  <procedure id="PatName" context="pick"><![CDATA[field[livename].text = "Item of "
+if (tagis[Hero.EqpHBand] <> 0) then
+  field[livename].text = "Headband of "
+elseif(tagis[Hero.EqpWaist] <> 0) then
+  field[livename].text = "Belt of "
+elseif(tagis[Hero.EqpFoot] <> 0) then
+  field[livename].text = "Waders of "
+elseif(tagis[Hero.EqpHand] <> 0) then
+  field[livename].text = "Gloves of "
+elseif(tagis[Hero.EqpRing] <> 0) then
+  field[livename].text = "Ring of "
+  perform delete[SpecialTab.GRWondrous]
+  perform delete[gType.Wonder]
+  perform assign[SpecialTab.GRRing]
+  perform assign[gType.Ring]
+endif]]></procedure>
+  <procedure id="PatWeight" context="pick"><![CDATA[if (tagis[Hero.EqpWaist] <> 0) then
+  field[gWeight].value = 1
+elseif(tagis[Hero.EqpFoot] <> 0) then
+  field[gWeight].value = 2
+endif]]></procedure>
+  <thing id="ioPatStat" name="Outfitter ability item" compset="Wondrous" description="Enhance up to three abilities. Every two points of Intelligence unlock one skill with ranks equal to your Hit Dice. Keep any higher item grant." xactspecial="2">
+    <tag group="gType" tag="Wonder"/>
+    <tag group="Helper" tag="EquipMag"/>
+    <tag group="Helper" tag="CustomItem"/>
+    <tag group="iSchool" tag="Enchant"/>
+    <tag group="Helper" tag="EquipAvail"/>
+    <tag group="User" tag="NoAutoName"/>
+    <eval phase="Render" priority="150000" index="3"><![CDATA[call PatName
+if (field[usrChosen1].ischosen * field[usrChosen1].chosen.tagis[AttribCat.Mental] + field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen2].chosen.tagis[AttribCat.Mental] + field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen3].ischosen * field[usrChosen3].chosen.tagis[AttribCat.Mental] = 3) then
+  field[livename].text &= "Foresight"
+elseif (field[usrChosen1].ischosen * field[usrChosen1].chosen.tagis[AttribCat.Physical] + field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen2].chosen.tagis[AttribCat.Physical] + field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen3].ischosen * field[usrChosen3].chosen.tagis[AttribCat.Physical] = 3) then
+  field[livename].text &= "Endurance"
+elseif (field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen3].ischosen = 0) then
+  if (field[usrChosen1].ischosen * field[usrChosen1].chosen.tagis[AttribCat.Mental] + field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen2].chosen.tagis[AttribCat.Mental] = 2) then
+    field[livename].text &= "Insight ("
+    field[livename].text &= field[usrChosen1].chosen.field[aAbbr].text & ", "
+    field[livename].text &= field[usrChosen2].chosen.field[aAbbr].text & ")"
+  elseif (field[usrChosen1].ischosen * field[usrChosen1].chosen.tagis[AttribCat.Physical] + field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen2].chosen.tagis[AttribCat.Physical] = 2) then
+    field[livename].text &= "Balance ("
+    field[livename].text &= field[usrChosen1].chosen.field[aAbbr].text & ", "
+    field[livename].text &= field[usrChosen2].chosen.field[aAbbr].text & ")"
+  elseif (field[usrChosen1].ischosen * field[usrChosen2].ischosen = 0) then
+    if (field[usrChosen1].ischosen = 0) then
+      field[livename].text &= "Nothing"
+    else
+      if (field[usrChosen1].chosen.tagis[IsAttr.aSTR] <> 0) then
+        field[livename].text &= "Steady "
+      elseif (field[usrChosen1].chosen.tagis[IsAttr.aDEX] <> 0) then
+        field[livename].text &= "Quick "
+      elseif (field[usrChosen1].chosen.tagis[IsAttr.aCON] <> 0) then
+        field[livename].text &= "Hardy "
+      elseif (field[usrChosen1].chosen.tagis[IsAttr.aINT] <> 0) then
+        field[livename].text &= "Deep "
+      elseif (field[usrChosen1].chosen.tagis[IsAttr.aWIS] <> 0) then
+        field[livename].text &= "Clear "
+      elseif (field[usrChosen1].chosen.tagis[IsAttr.aCHA] <> 0) then
+        field[livename].text &= "Bold "
+      endif
+      field[livename].text &= field[usrChosen1].chosen.livename
+    endif
+  else
+    field[livename].text &= field[usrChosen1].chosen.field[aAbbr].text & " and "
+    field[livename].text &= field[usrChosen2].chosen.field[aAbbr].text
+  endif
+else
+  field[livename].text &= field[usrChosen1].chosen.field[aAbbr].text & ", "
+  field[livename].text &= field[usrChosen2].chosen.field[aAbbr].text & " and "
+  field[livename].text &= field[usrChosen3].chosen.field[aAbbr].text
+endif
+field[livename].text &= " +" & field[usrIndex].value
+field[shortname].text = field[livename].text
+var skillnames as string
+skillnames = ""
+if (tagis[CalcAttr.aINT] <> 0) then
+  if (field[usrIndex].value >= 2) then
+    if (field[gInnaSkl1].ischosen <> 0) then
+      if (length(skillnames) <> 0) then
+        skillnames &= ", "
+      endif
+      skillnames &= field[gInnaSkl1].chosen.field[name].text
+    endif
+  endif
+  if (field[usrIndex].value >= 4) then
+    if (field[gInnaSkl2].ischosen <> 0) then
+      if (length(skillnames) <> 0) then
+        skillnames &= ", "
+      endif
+      skillnames &= field[gInnaSkl2].chosen.field[name].text
+    endif
+  endif
+  if (field[usrIndex].value >= 6) then
+    if (field[gInnaSkl3].ischosen <> 0) then
+      if (length(skillnames) <> 0) then
+        skillnames &= ", "
+      endif
+      skillnames &= field[gInnaSkl3].chosen.field[name].text
+    endif
+  endif
+endif
+if (length(skillnames) <> 0) then
+  field[livename].text &= " (" & skillnames & ")"
+endif]]></eval>
+    <eval phase="PostLevel" index="2"><![CDATA[trustme
+if (field[usrIndex].value = 0) then
+  field[usrIndex].value = 2
+endif
+if (field[usrChosen1].ischosen * field[usrChosen1].chosen.tagis[IsAttr.aINT] + field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen2].chosen.tagis[IsAttr.aINT] + field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen3].ischosen * field[usrChosen3].chosen.tagis[IsAttr.aINT] <> 0) then
+  perform assign[CalcAttr.aINT]
+else
+  perform delete[CalcAttr.aINT]
+endif
+if (field[gIsEquip].value <> 0) then
+  if (field[usrChosen1].ischosen <> 0) then
+    #enhancementbonus[field[usrChosen1].chosen, field[usrIndex].value]
+  endif
+  if (field[usrChosen1].ischosen * field[usrChosen2].ischosen <> 0) then
+    #enhancementbonus[field[usrChosen2].chosen, field[usrIndex].value]
+  endif
+  if (field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen3].ischosen <> 0) then
+    #enhancementbonus[field[usrChosen3].chosen, field[usrIndex].value]
+  endif
+  if (tagis[CalcAttr.aINT] <> 0) then
+    if (field[usrIndex].value >= 2) then
+      if (field[gInnaSkl1].ischosen <> 0) then
+        field[gInnaSkl1].chosen.field[skItem].value = maximum(field[gInnaSkl1].chosen.field[skItem].value,herofield[tHitDice].value)
+      endif
+    endif
+    if (field[usrIndex].value >= 4) then
+      if (field[gInnaSkl2].ischosen <> 0) then
+        field[gInnaSkl2].chosen.field[skItem].value = maximum(field[gInnaSkl2].chosen.field[skItem].value,herofield[tHitDice].value)
+      endif
+    endif
+    if (field[usrIndex].value >= 6) then
+      if (field[gInnaSkl3].ischosen <> 0) then
+        field[gInnaSkl3].chosen.field[skItem].value = maximum(field[gInnaSkl3].chosen.field[skItem].value,herofield[tHitDice].value)
+      endif
+    endif
+  endif
+endif
+field[iCL].value = field[usrIndex].value * 2
+var bc as number
+bc = field[usrIndex].value * field[usrIndex].value * 1000
+field[gCost].value = bc
+var offslot as number
+if (field[usrChosen1].ischosen <> 0) then
+  perform field[usrChosen1].chosen.setfocus
+  call PatBody
+  if (offslot <> 0) then
+    field[gCost].value += bc * 0.5
+    field[abValue].value = 1
+  endif
+endif
+if (field[usrChosen1].ischosen * field[usrChosen2].ischosen <> 0) then
+  field[gCost].value += bc * 1.5
+  field[iCL].value += 4
+  perform field[usrChosen2].chosen.setfocus
+  call PatBody
+  if (offslot <> 0) then
+    field[gCost].value += bc * 0.5
+    field[abValue].value += 2
+  endif
+endif
+if (field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen3].ischosen <> 0) then
+  field[gCost].value += bc * 1.5
+  field[iCL].value += 4
+  perform field[usrChosen3].chosen.setfocus
+  call PatBody
+  if (offslot <> 0) then
+    field[gCost].value += bc * 0.5
+    field[abValue].value += 4
+  endif
+endif]]></eval>
+    <eval phase="First"><![CDATA[call ioPatSkillE1]]></eval>
+    <eval phase="PreLevel" index="4"><![CDATA[call PatWeight]]></eval>
+    <evalrule phase="Validation" message="Select an ability to enhance."><![CDATA[validif (field[usrChosen1].ischosen <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="2" message="Choose item slot"><![CDATA[validif (field[usrChosen4].ischosen <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="3" message="2nd ability should be different from 1st one"><![CDATA[validif (field[usrChosen1].ischosen * field[usrChosen2].ischosen = 0)
+validif (compare(field[usrChosen1].chosen.field[aAbbr].text,field[usrChosen2].chosen.field[aAbbr].text) <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="4" message="3rd ability should be different from 1st one"><![CDATA[validif (field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen3].ischosen = 0)
+validif (compare(field[usrChosen1].chosen.field[aAbbr].text,field[usrChosen3].chosen.field[aAbbr].text) <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="5" message="3rd ability should be different from 2nd one"><![CDATA[validif (field[usrChosen1].ischosen * field[usrChosen2].ischosen * field[usrChosen3].ischosen = 0)
+validif (compare(field[usrChosen2].chosen.field[aAbbr].text,field[usrChosen3].chosen.field[aAbbr].text) <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="6" message="Choose 1st skill to add ranks to"><![CDATA[validif (tagis[CalcAttr.aINT] = 0)
+validif (field[usrIndex].value < 2)
+validif (field[gInnaSkl1].ischosen <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="7" message="Choose 2nd skill to add ranks to"><![CDATA[validif (tagis[CalcAttr.aINT] = 0)
+validif (field[usrIndex].value < 4)
+validif (field[gInnaSkl2].ischosen <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="8" message="Choose 3rd skill to add ranks to"><![CDATA[validif (tagis[CalcAttr.aINT] = 0)
+validif (field[usrIndex].value < 6)
+validif (field[gInnaSkl3].ischosen <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="9" message="2nd skill should be different from 1st one"><![CDATA[validif (tagis[CalcAttr.aINT] = 0)
+validif (field[usrIndex].value < 4)
+validif (field[gInnaSkl1].ischosen = 0)
+validif (field[gInnaSkl2].ischosen = 0)
+validif (compare(field[gInnaSkl1].chosen.field[name].text,field[gInnaSkl2].chosen.field[name].text) <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="10" message="3rd skill should be different from 1st one"><![CDATA[validif (tagis[CalcAttr.aINT] = 0)
+validif (field[usrIndex].value < 6)
+validif (field[gInnaSkl1].ischosen = 0)
+validif (field[gInnaSkl3].ischosen = 0)
+validif (compare(field[gInnaSkl1].chosen.field[name].text,field[gInnaSkl3].chosen.field[name].text) <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="11" message="3rd skill should be different from 2nd one"><![CDATA[validif (tagis[CalcAttr.aINT] = 0)
+validif (field[usrIndex].value < 6)
+validif (field[gInnaSkl2].ischosen = 0)
+validif (field[gInnaSkl3].ischosen = 0)
+validif (compare(field[gInnaSkl2].chosen.field[name].text,field[gInnaSkl3].chosen.field[name].text) <> 0)]]></evalrule>
+    <child entity="gT20Outfit"/>
+  </thing>
+  <thing id="ioPatSkill" name="Outfitter skill item" compset="Wondrous" description="Train up to three skills at the same bonus. Rings suit any skill. A profession works in any slot." xactspecial="2">
+    <tag group="gType" tag="Wonder"/>
+    <tag group="Helper" tag="EquipMag"/>
+    <tag group="Helper" tag="CustomItem"/>
+    <tag group="iSchool" tag="Enchant"/>
+    <tag group="Helper" tag="EquipAvail"/>
+    <tag group="User" tag="NoAutoName"/>
+    <eval phase="Render" priority="150000" index="3"><![CDATA[call PatName
+if (field[gInnaSkl1].ischosen <> 0) then
+  field[livename].text &= field[gInnaSkl1].chosen.field[name].text
+else
+  field[livename].text &= "Nothing"
+endif
+if (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen * field[gInnaSkl3].ischosen <> 0) then
+  field[livename].text &= ", " & field[gInnaSkl2].chosen.field[name].text & " and " & field[gInnaSkl3].chosen.field[name].text
+else
+  if (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen <> 0) then
+    field[livename].text &= " and " & field[gInnaSkl2].chosen.field[name].text
+  endif
+endif
+field[livename].text &= " +" & field[usrIndex].value
+field[shortname].text = field[livename].text]]></eval>
+    <eval phase="PostLevel" index="2"><![CDATA[trustme
+if (field[usrIndex].value < 1) then
+  field[usrIndex].value = 1
+endif
+if (field[usrIndex].value > 20) then
+  field[usrIndex].value = 20
+endif
+if (field[gIsEquip].value <> 0) then
+  if (field[gInnaSkl1].ischosen <> 0) then
+    #competencebonus[field[gInnaSkl1].chosen, field[usrIndex].value]
+  endif
+  if (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen <> 0) then
+    #competencebonus[field[gInnaSkl2].chosen, field[usrIndex].value]
+  endif
+  if (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen * field[gInnaSkl3].ischosen <> 0) then
+    #competencebonus[field[gInnaSkl3].chosen, field[usrIndex].value]
+  endif
+endif
+field[iCL].value = field[usrIndex].value / 5 * 2
+var bc as number
+bc = field[usrIndex].value * field[usrIndex].value * 100
+field[gCost].value = bc
+var offslot as number
+if (field[gInnaSkl1].ischosen <> 0) then
+  perform field[gInnaSkl1].chosen.setfocus
+  call PatTrade
+  if (offslot <> 0) then
+    field[gCost].value += bc * 0.5
+    field[abValue].value = 1
+  endif
+endif
+if (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen <> 0) then
+  field[gCost].value += bc * 1.5
+  field[iCL].value += 4
+  perform field[gInnaSkl2].chosen.setfocus
+  call PatTrade
+  if (offslot <> 0) then
+    field[gCost].value += bc * 0.5
+    field[abValue].value += 2
+  endif
+endif
+if (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen * field[gInnaSkl3].ischosen <> 0) then
+  field[gCost].value += bc * 1.5
+  field[iCL].value += 4
+  perform field[gInnaSkl3].chosen.setfocus
+  call PatTrade
+  if (offslot <> 0) then
+    field[gCost].value += bc * 0.5
+    field[abValue].value += 4
+  endif
+endif]]></eval>
+    <eval phase="First"><![CDATA[call ioPatSkillE1]]></eval>
+    <eval phase="PreLevel" index="4"><![CDATA[call PatWeight]]></eval>
+    <evalrule phase="Validation" message="Select a skill to practice."><![CDATA[validif (field[gInnaSkl1].ischosen <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="2" message="Choose item slot"><![CDATA[validif (field[usrChosen4].ischosen <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="3" message="2nd skill should be different from 1st one"><![CDATA[validif (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen = 0)
+validif (compare(field[gInnaSkl1].chosen.field[name].text,field[gInnaSkl2].chosen.field[name].text) <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="4" message="3rd skill should be different from 1st one"><![CDATA[validif (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen * field[gInnaSkl3].ischosen = 0)
+validif (compare(field[gInnaSkl1].chosen.field[name].text,field[gInnaSkl3].chosen.field[name].text) <> 0)]]></evalrule>
+    <evalrule phase="Validation" index="5" message="3rd skill should be different from 2nd one"><![CDATA[validif (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen * field[gInnaSkl3].ischosen = 0)
+validif (compare(field[gInnaSkl2].chosen.field[name].text,field[gInnaSkl3].chosen.field[name].text) <> 0)]]></evalrule>
+    <child entity="gT20Trade"/>
+  </thing>
+  <portal id="T20Outfit" style="lblTitle">
+    <label text="Fit an ability item" istitle="yes"/>
+  </portal>
+  <portal id="T20Trade" style="lblTitle">
+    <label text="Fit a trade item" istitle="yes"/>
+  </portal>
+  <template id="T20Outfit" name="Choose abilities and a strength" compset="Wondrous">
+    <portal id="chSlotNam" style="lblNormal" showinvalid="yes">
+      <label text="Select item slot:"/>
+    </portal>
+    <portal id="chSlot" style="menuNormal">
+      <menu_things field="usrChosen4" component="ItemSlot" defthing="isEqpHBand" maxvisible="6" usepicks="hero">
+        <candidate><![CDATA[!thingid.isEqpArmor & !thingid.isEqpPFRun]]></candidate>
+      </menu_things>
+    </portal>
+    <portal id="chAbiNam" style="lblNormal" showinvalid="yes">
+      <label text="Select 1st ability:"/>
+    </portal>
+    <portal id="chAbility" style="menuNormal">
+      <menu_things field="usrChosen1" component="BaseAttr" defthing="aDEX" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="chAbi2Nam" style="lblNormal" showinvalid="yes">
+      <label text="Select 2nd ability:"/>
+    </portal>
+    <portal id="chAbility2" style="menuNormal">
+      <menu_things field="usrChosen2" component="BaseAttr" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="chAbi3Nam" style="lblNormal" showinvalid="yes">
+      <label text="Select 3rd ability:"/>
+    </portal>
+    <portal id="chAbility3" style="menuNormal">
+      <menu_things field="usrChosen3" component="BaseAttr" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="chBonusNam" style="lblNormal">
+      <label text="Select bonus:"/>
+    </portal>
+    <portal id="chBonus" style="menuNormal">
+      <menu_literal field="usrIndex" maxvisible="6">
+        <choice display="+1" value="1"/>
+        <choice display="+2" value="2"/>
+        <choice display="+3" value="3"/>
+        <choice display="+4" value="4"/>
+        <choice display="+5" value="5"/>
+        <choice display="+6" value="6"/>
+      </menu_literal>
+    </portal>
+    <portal id="intSkillNam1" style="lblNormal" showinvalid="yes">
+      <label text="Select 1st skill:"/>
+    </portal>
+    <portal id="intSkill1" style="menuNormal">
+      <menu_things field="gInnaSkl1" component="BaseSkill" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="intSkillNam2" style="lblNormal" showinvalid="yes">
+      <label text="Select 2nd skill:"/>
+    </portal>
+    <portal id="intSkill2" style="menuNormal">
+      <menu_things field="gInnaSkl2" component="BaseSkill" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="intSkillNam3" style="lblNormal" showinvalid="yes">
+      <label text="Select 3rd skill:"/>
+    </portal>
+    <portal id="intSkill3" style="menuNormal">
+      <menu_things field="gInnaSkl3" component="BaseSkill" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="name" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[@text = "Item name: " & field[livename].text]]></labeltext>
+      </label>
+    </portal>
+    <portal id="offslotWarn" style="lblWarning">
+      <label>
+        <labeltext><![CDATA[call PatWarn]]></labeltext>
+      </label>
+    </portal>
+    <position><![CDATA[portal[chAbility].width = 115
+portal[chAbility].top = 50
+portal[chAbility].left = 20
+portal[chAbiNam].top = portal[chAbility].top - 20
+portal[chAbiNam].left = portal[chAbility].left
+portal[chAbility2].top = portal[chAbility].top
+portal[chAbility2].width = portal[chAbility].width
+portal[chAbility2].left = portal[chAbility].right + 20
+portal[chAbi2Nam].top = portal[chAbility2].top - 20
+portal[chAbi2Nam].left = portal[chAbility2].left
+portal[chAbility3].top = portal[chAbility].top
+portal[chAbility3].width = portal[chAbility].width
+portal[chAbility3].left = portal[chAbility2].right + 20
+portal[chAbi3Nam].top = portal[chAbility3].top - 20
+portal[chAbi3Nam].left = portal[chAbility3].left
+portal[chSlot].width = 110
+portal[chSlot].top = portal[chAbility].top + 50
+portal[chSlot].left = portal[chAbility].left
+portal[chSlotNam].top = portal[chSlot].top - 20
+portal[chSlotNam].left = portal[chSlot].left
+portal[chBonus].width = 40
+portal[chBonus].top = portal[chSlot].top
+portal[chBonus].left = portal[chSlot].right + 60
+portal[chBonusNam].top = portal[chBonus].top - 20
+portal[chBonusNam].left = portal[chBonus].left - 20
+portal[intSkill1].width = 110
+portal[intSkill1].top = portal[chSlot].top + 50
+portal[intSkill1].left = portal[chSlot].left
+portal[intSkillNam1].top = portal[intSkill1].top - 20
+portal[intSkillNam1].left = portal[intSkill1].left
+portal[intSkill2].width = 110
+portal[intSkill2].top = portal[intSkill1].top
+portal[intSkill2].left = portal[intSkill1].right + 20
+portal[intSkillNam2].top = portal[intSkill2].top - 20
+portal[intSkillNam2].left = portal[intSkill2].left
+portal[intSkill3].width = 110
+portal[intSkill3].top = portal[intSkill2].top
+portal[intSkill3].left = portal[intSkill2].right + 20
+portal[intSkillNam3].top = portal[intSkill3].top - 20
+portal[intSkillNam3].left = portal[intSkill3].left
+portal[offslotWarn].top = portal[intSkill1].top + 30
+portal[offslotWarn].left = portal[intSkill1].left
+portal[name].top = portal[offslotWarn].top + 25
+portal[name].left = portal[offslotWarn].left
+if (field[abValue].value = 0) then
+  portal[offslotWarn].visible = 0
+endif
+if (field[usrChosen1].ischosen = 0) then
+  portal[chAbility2].visible = 0
+endif
+if (field[usrChosen1].ischosen * field[usrChosen2].ischosen = 0) then
+  portal[chAbility3].visible = 0
+endif
+if (tagis[CalcAttr.aINT] = 0) then
+  portal[intSkill1].visible = 0
+  portal[intSkill2].visible = 0
+  portal[intSkill3].visible = 0
+endif
+if (field[usrIndex].value < 6) then
+  portal[intSkill3].visible = 0
+endif
+if (field[usrIndex].value < 4) then
+  portal[intSkill2].visible = 0
+endif
+if (field[usrIndex].value < 2) then
+  portal[intSkill1].visible = 0
+endif]]></position>
+  </template>
+  <template id="T20Trade" name="Choose skills and a training bonus" compset="Wondrous">
+    <portal id="skillNam1" style="lblNormal" showinvalid="yes">
+      <label text="Select 1st skill:"/>
+    </portal>
+    <portal id="skill1" style="menuNormal">
+      <menu_things field="gInnaSkl1" component="BaseSkill" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="skillNam2" style="lblNormal" showinvalid="yes">
+      <label text="Select 2nd skill:"/>
+    </portal>
+    <portal id="skill2" style="menuNormal">
+      <menu_things field="gInnaSkl2" component="BaseSkill" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="skillNam3" style="lblNormal" showinvalid="yes">
+      <label text="Select 3rd skill:"/>
+    </portal>
+    <portal id="skill3" style="menuNormal">
+      <menu_things field="gInnaSkl3" component="BaseSkill" maxvisible="6" usepicks="hero"/>
+    </portal>
+    <portal id="chSlotNam" style="lblNormal" showinvalid="yes">
+      <label text="Select item slot:"/>
+    </portal>
+    <portal id="chSlot" style="menuNormal">
+      <menu_things field="usrChosen4" component="ItemSlot" defthing="isEqpHBand" maxvisible="6" usepicks="hero">
+        <candidate><![CDATA[!thingid.isEqpArmor & !thingid.isEqpPFRun]]></candidate>
+      </menu_things>
+    </portal>
+    <portal id="chBonusNam" style="lblNormal">
+      <label text="Select bonus:"/>
+    </portal>
+    <portal id="chBonus" style="incrSimple">
+      <incrementer field="usrIndex"/>
+    </portal>
+    <portal id="name" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[@text = "Item name: " & field[livename].text]]></labeltext>
+      </label>
+    </portal>
+    <portal id="offslotWarn" style="lblWarning">
+      <label>
+        <labeltext><![CDATA[call PatWarn]]></labeltext>
+      </label>
+    </portal>
+    <position><![CDATA[portal[skill1].width = 110
+portal[skill1].top = 50
+portal[skill1].left = 20
+portal[skillNam1].top = portal[skill1].top - 20
+portal[skillNam1].left = portal[skill1].left
+portal[skill2].width = 110
+portal[skill2].top = portal[skill1].top
+portal[skill2].left = portal[skill1].right + 20
+portal[skillNam2].top = portal[skill2].top - 20
+portal[skillNam2].left = portal[skill2].left
+portal[skill3].width = 110
+portal[skill3].top = portal[skill2].top
+portal[skill3].left = portal[skill2].right + 20
+portal[skillNam3].top = portal[skill3].top - 20
+portal[skillNam3].left = portal[skill3].left
+portal[chSlot].width = 110
+portal[chSlot].top = portal[skill1].top + 50
+portal[chSlot].left = portal[skill1].left
+portal[chSlotNam].top = portal[chSlot].top - 20
+portal[chSlotNam].left = portal[chSlot].left
+portal[chBonus].width = 60
+portal[chBonus].top = portal[chSlot].top
+portal[chBonus].left = portal[chSlot].right + 60
+portal[chBonusNam].top = portal[chBonus].top - 20
+portal[chBonusNam].left = portal[chBonus].left - 20
+portal[offslotWarn].top = portal[chSlot].top + 30
+portal[offslotWarn].left = portal[chSlot].left
+portal[name].top = portal[offslotWarn].top + 25
+portal[name].left = portal[offslotWarn].left
+if (field[abValue].value = 0) then
+  portal[offslotWarn].visible = 0
+endif
+if (field[gInnaSkl1].ischosen = 0) then
+  portal[skill2].visible = 0
+endif
+if (field[gInnaSkl1].ischosen * field[gInnaSkl2].ischosen = 0) then
+  portal[skill3].visible = 0
+endif]]></position>
+  </template>
+  <layout id="lT20Outfit">
+    <portalref portal="T20Outfit"/>
+    <templateref template="T20Outfit" dynamic="yes"/>
+    <position><![CDATA[portal[T20Outfit].width = 430
+width = 430
+height = 220]]></position>
+  </layout>
+  <layout id="lT20Trade">
+    <portalref portal="T20Trade"/>
+    <templateref template="T20Trade" dynamic="yes"/>
+    <position><![CDATA[portal[T20Trade].width = 430
+width = 430
+height = 170]]></position>
+  </layout>
+  <panel id="pT20Outfit" name="Outfitter ability item" entity="gT20Outfit">
+    <layoutref layout="lT20Outfit"/>
+    <position><![CDATA[perform layout[lT20Outfit].render
+width = layout[lT20Outfit].width
+height = layout[lT20Outfit].height]]></position>
+  </panel>
+  <panel id="pT20Trade" name="Outfitter skill item" entity="gT20Trade">
+    <layoutref layout="lT20Trade"/>
+    <position><![CDATA[perform layout[lT20Trade].render
+width = layout[lT20Trade].width
+height = layout[lT20Trade].height]]></position>
+  </panel>
+</document>
+"
+`;
+
+exports[`examples/advanced/outfitter.ts builds the same files as before: output/Type20-Outfitter.aug 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<document signature="Hero Lab Structure">
+  <entity id="gT20Outfit" form="pT20Outfit" thingbuytemplate="BuyGeneral">
+    <bootstrap thing="gCustMagic"/>
+  </entity>
+  <entity id="gT20Trade" form="pT20Trade" thingbuytemplate="BuyGeneral">
+    <bootstrap thing="gCustMagic"/>
+  </entity>
+</document>
+"
+`;
+
 exports[`examples/advanced/owner-form.ts builds the same files as before: output/Type20-Owner-DSL.user 1`] = `
 "<?xml version="1.0" encoding="UTF-8"?>
 <document signature="Hero Lab Data">
@@ -1504,6 +2119,319 @@ foreach pick in hero from BaseEquip where "thingid.fClothCold"
   endif
 nexteach
 #situational[hero.childfound[svFort], signed(2) & " circumstance bonus vs. " & "cold weather", field[name].text]]]></eval>
+  </thing>
+</document>
+"
+`;
+
+exports[`examples/river-patrol.ts builds the same files as before: output/Type20-River-Patrol.user 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<document signature="Hero Lab Data">
+  <fileinfo>
+    <info_author><![CDATA[Type20 contributors]]></info_author>
+  </fileinfo>
+  <thing id="ioPatRope" name="Lockkeeper gloves" compset="Wondrous" description="A rope tightens in your grasp. Gain +10 competence on Climb checks while wearing the gloves.">
+    <fieldval field="gCost" value="10000"/>
+    <tag group="Hero" tag="EqpHand" name="Hands" abbrev="Hands"/>
+    <tag group="gType" tag="Wonder" name="Wondrous Item" abbrev="Wonder"/>
+    <tag group="Helper" tag="EquipMag" name="EquipMag" abbrev="EquipMag"/>
+    <eval phase="PreLevel" priority="5000"><![CDATA[if (field[gIsEquip].value <> 0) then
+  #competencebonus[hero.childfound[skClimb], 10]
+endif]]></eval>
+  </thing>
+  <thing id="ioPatReed" name="Reed slippers" compset="Wondrous" description="Woven soles quiet your steps. Gain +5 enhancement on Stealth checks.">
+    <fieldval field="gCost" value="2500"/>
+    <fieldval field="gWeight" value="1"/>
+    <fieldval field="iCL" value="5"/>
+    <tag group="Hero" tag="EqpFoot" name="Feet" abbrev="Feet"/>
+    <tag group="gType" tag="Wonder" name="Wondrous Item" abbrev="Wonder"/>
+    <tag group="Helper" tag="EquipMag" name="EquipMag" abbrev="EquipMag"/>
+    <tag group="iSchool" tag="Transmutat" name="Transmutation" abbrev="Trans"/>
+    <eval phase="PreLevel" priority="5000"><![CDATA[if (field[gIsEquip].value <> 0) then
+  #enhancementbonus[hero.childfound[skStealth], 5]
+endif]]></eval>
+  </thing>
+  <thing id="ioPatLight" name="Beacon mantle" compset="Wondrous" description="While worn, add two dice each time you channel positive energy.">
+    <fieldval field="gCost" value="16000"/>
+    <fieldval field="iCL" value="10"/>
+    <tag group="Hero" tag="EqpBack"/>
+    <tag group="gType" tag="Wonder" name="Wondrous Item" abbrev="Wonder"/>
+    <tag group="Helper" tag="EquipMag" name="EquipMag" abbrev="EquipMag"/>
+    <tag group="iSchool" tag="Necromancy" name="Necromancy" abbrev="Necro"/>
+    <eval phase="PostLevel" priority="19000" index="1"><![CDATA[doneif (field[gIsEquip].value = 0)
+foreach pick in hero from Ability where "Helper.ChannelPos"
+  eachpick.field[abValue2].value += 2
+nexteach]]></eval>
+  </thing>
+  <thing id="triPatPass" name="Clear the dock" compset="AnimTrick" description="Run past the crew and let them step aside on your next overrun." uniqueness="useronce">
+    <fieldval field="triDC" value="15"/>
+    <tag group="ReqFeat" tag="fImpOver"/>
+  </thing>
+  <thing id="wPatStone" name="Thrown river stone" compset="Weapon">
+    <fieldval field="wFixRanDam" value="d6"/>
+    <fieldval field="wIterGap" value="0"/>
+    <tag group="Helper" tag="GearNoSize"/>
+    <tag group="Helper" tag="FixSizeDmg"/>
+    <tag group="Helper" tag="NoOutGear"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="BucklerOK"/>
+    <tag group="Helper" tag="Proficient"/>
+    <tag group="Helper" tag="Helper"/>
+    <tag group="wFtrGroup" tag="Thrown"/>
+    <tag group="wType" tag="B"/>
+    <tag group="wMaxStrBon" tag="0"/>
+    <tag group="wMaxStrPen" tag="0"/>
+    <tag group="wCritMin" tag="20"/>
+    <tag group="wCritMult" tag="2"/>
+    <tag group="wCategory" tag="RangeThrow"/>
+  </thing>
+  <thing id="pPatLift" name="Telekinesis" compset="InPlay" description="Use caster level and casting ability in place of base attack and Strength. Ignore size. For a violent thrust, throw one object per level, up to 15.">
+    <fieldval field="pUsePicks" value="1"/>
+    <fieldval field="pUsePicks2" value="1"/>
+    <tag group="Helper" tag="AdjSpell"/>
+    <tag group="OthAdjCat" tag="Spell"/>
+    <tag group="Adjust2nd" tag="YourWep"/>
+    <tag group="Adjustment" tag="Attribute"/>
+    <bootstrap thing="wPatStone">
+      <containerreq phase="First" priority="400"><![CDATA[fieldval:pIsOn <> 0]]></containerreq>
+    </bootstrap>
+    <eval phase="PostLevel" priority="10001"><![CDATA[doneif (field[pIsOn].value = 0)
+var cl as number
+cl = field[pAdjust].value
+if (field[pChosen].ischosen <> 0) then
+  perform field[pChosen].chosen.pulltags[RanAttOver.?]
+  perform field[pChosen].chosen.pulltags[CMBOver.?]
+endif
+perform hero.child[wPatStone].setfocus
+perform focus.pushtags[RanAttOver.?]
+focus.field[wSizeMod].value = 0
+var macroArg as string
+macroArg = " x " & minimum(cl,15)
+#extradamage[focus, macroArg, ""]
+perform hero.child[manGrapple].assign[DescInfo.pPatLift]
+perform hero.child[manBullRus].assign[DescInfo.pPatLift]
+perform hero.child[manTrip].assign[DescInfo.pPatLift]
+perform hero.child[manDisarm].assign[DescInfo.pPatLift]
+var modifier as number
+modifier = cl - hero.child[Maneuver].field[tManSize].value - #BAB[]
+foreach pick in hero from ManType where "DescInfo.pPatLift"
+  perform eachpick.pushtags[CMBOver.?]
+  eachpick.field[livename].text = "Telekinetic " & eachpick.field[name].text
+  if (modifier > 0) then
+    #applybonus[cmbBonus, eachpick, modifier]
+  else
+    #applypenalty[cmbPenalty, eachpick, modifier]
+  endif
+nexteach]]></eval>
+    <eval phase="Final" priority="500010" index="2"><![CDATA[doneif (field[pIsOn].value = 0)
+doneif (field[pChosen2].ischosen = 0)
+perform hero.child[wPatStone].setfocus
+perform focus.delete[wType.?]
+perform field[pChosen2].chosen.pulltags[wType.?]
+perform focus.pushtags[wType.?]
+focus.field[wFixRanDam].text = field[pChosen2].chosen.field[wDamNoATbl].arraytext[0]]]></eval>
+  </thing>
+  <thing id="cPatHound" name="Marsh hound" compset="AnimalComp" description="At level 4 the hound can infect prey with its bite. At level 7 it grows Large.">
+    <fieldval field="rNumHands" value="0"/>
+    <arrayval field="anSTR" index="0" value="4"/>
+    <arrayval field="anSTR" index="6" value="10"/>
+    <arrayval field="anDEX" index="0" value="5"/>
+    <arrayval field="anDEX" index="6" value="3"/>
+    <arrayval field="anCON" index="0" value="3"/>
+    <arrayval field="anCON" index="6" value="7"/>
+    <arrayval field="anINT" index="0" value="-8"/>
+    <arrayval field="anWIS" index="0" value="3"/>
+    <arrayval field="anCHA" index="0" value="-2"/>
+    <arrayval field="anNatural" index="0" value="2"/>
+    <arrayval field="anNatural" index="6" value="5"/>
+    <arrayval field="anSpeed" index="0" value="40"/>
+    <arrayval field="anSizeMod" index="6" value="1"/>
+    <tag group="Alignment" tag="NeutralLC" name="Neutral" abbrev="N"/>
+    <tag group="Alignment" tag="NeutralGE" name="Neutral" abbrev="N"/>
+    <tag group="HasType" tag="tpMagBeast" name="Magical Beast" abbrev="Magical Beast"/>
+    <tag group="RaceSize" tag="Medium0" name="Medium" abbrev="Medium"/>
+    <tag group="Helper" tag="Quadruped" name="Quadruped" abbrev="Quadruped"/>
+    <tag group="SlotSet" tag="selMISQuad" name="Quadruped" abbrev="Quadruped"/>
+    <tag group="CompList" tag="cHelpDrd"/>
+    <tag group="CompList" tag="cHelpRgr"/>
+    <tag group="CompList" tag="cHelpHnt"/>
+    <tag group="CompList" tag="cHelpSha"/>
+    <bootstrap thing="raDarkVis">
+      <autotag group="Value" tag="60"/>
+    </bootstrap>
+    <bootstrap thing="xScent"/>
+    <bootstrap thing="wBite">
+      <autotag group="wMain" tag="1d8"/>
+    </bootstrap>
+    <bootstrap thing="raTrip">
+      <autotag group="Target" tag="wBite"/>
+    </bootstrap>
+    <bootstrap thing="raSurvival">
+      <assignval field="abText" value="to follow a scent along a riverbank"/>
+      <assignval field="abValue" value="4"/>
+    </bootstrap>
+    <bootstrap thing="xRegen">
+      <autotag group="Value" tag="2"/>
+      <assignval field="abText" value="fire"/>
+    </bootstrap>
+    <bootstrap thing="raTroDisea">
+      <containerreq phase="First" priority="502"><![CDATA[(fieldval:anCompLev >= 4) & (!Hero.AltAnimAdv)]]></containerreq>
+    </bootstrap>
+    <exprreq message="Take Marsh handler first."><![CDATA[master.childexists[fPatHound] <> 0]]></exprreq>
+  </thing>
+  <thing id="fPatHound" name="Marsh handler" compset="Feat" description="Take a marsh hound as your companion. Gain +10 on Handle Animal checks to train it.">
+    <eval phase="Final" priority="25000" index="1"><![CDATA[doneif (tagis[Helper.FtDisable] <> 0)
+#situational[hero.child[skHandleAn],"+10 racial to train marsh hounds",field[name].text]]]></eval>
+    <exprreq message="Only trolls can join the marsh patrol."><![CDATA[hero.tagis[RaceGroup.Troll] <> 0]]></exprreq>
+    <exprreq message="You need an animal companion."><![CDATA[hero.tagis[CompAvail.cAnimComp] <> 0]]></exprreq>
+  </thing>
+  <thing id="tmPatFey" name="Fey-Touched" compset="Template" description="Gain low-light vision, woodland stride, a humanoid guise and +2 Will. Cold iron bypasses the protection gained at 5 and 11 Hit Dice." replaces="tmFeyTouch" uniqueness="useronce">
+    <fieldval field="tmInfSumm" value="Requires a connection to the fey."/>
+    <fieldval field="srcPageNum" value="10"/>
+    <arrayval field="tmCRArray" index="5" value="1"/>
+    <usesource source="PCLegaFirW" parent="PCHeader" name="Legacy of the First World"/>
+    <usesource source="PCHeroFrin" parent="PCHeader" name="Heroes from the Fringe"/>
+    <tag group="Helper" tag="NoPathSoc" name="Not Allowed for Pathfinder Society Characters" abbrev="Not Allowed for Pathfinder Society Characters"/>
+    <tag group="Hero" tag="HasSumTem" name="Character Has Summon Template" abbrev="Character Has Summon Template"/>
+    <tag group="TemplHelp" tag="Inherited" name="Inherited" abbrev="Inherited"/>
+    <tag group="ClVaryName" tag="Prepend" name="Prepend" abbrev="Prepend"/>
+    <bootstrap thing="raWoodStr"/>
+    <bootstrap thing="raLowLight"/>
+    <bootstrap thing="raChangeSh">
+      <autotag group="PolyEffect" tag="AlterSelf"/>
+      <autotag group="SpInfo" tag="spAlteSel2"/>
+      <assignval field="abText2" value="one Small or Medium humanoid guise"/>
+    </bootstrap>
+    <eval phase="PostLevel" priority="10000"><![CDATA[var resist as number
+if (herofield[tHitDice].value < 5) then
+  resist = 0
+elseif (herofield[tHitDice].value < 11) then
+  resist = 5
+else
+  resist = 10
+endif
+#applydr[xDamRdIron, resist]
+hero.child[svWill].field[Bonus].value += 2]]></eval>
+    <eval phase="First" priority="501" index="2"><![CDATA[if (hero.isminion <> 0) then
+  if (hero.tagis[CompIs.cArcFamil] <> 0) then
+    perform hero.assign[Hero.ImpFamil]
+    perform master.assign[Hero.ImpFamil]
+  endif
+endif]]></eval>
+    <eval phase="Final" priority="10000" index="3"><![CDATA[var srBonus as number
+srBonus = 5
+call MinionSR]]></eval>
+    <prereq message="Master's caster level 3 required.">
+      <validate><![CDATA[validif (hero.tagis[CompIs.cArcFamil] = 0)
+validif (hero.tagis[CompPower.arWizFirstWorldCa] <> 0)
+validif (anchor.field[CompLevBas].value >= 3)]]></validate>
+    </prereq>
+    <prereq message="Improved Familiar feat required.">
+      <validate><![CDATA[validif (hero.tagis[CompIs.cArcFamil] = 0)
+validif (hero.tagis[CompPower.arWizFirstWorldCa] <> 0)
+validif (master.tagis[HasFeat.fImpFamil] <> 0)]]></validate>
+    </prereq>
+  </thing>
+  <thing id="pPatFlow" name="Fair Tide" compset="InPlay" description="Gain +2 luck on attacks, saves, skills, initiative, ability checks, concentration and checks against spell resistance.">
+    <fieldval field="pDuration" value="1 rd."/>
+    <fieldval field="pMinimum" value="2"/>
+    <fieldval field="pMaximum" value="2"/>
+    <tag group="OthAdjCat" tag="Class"/>
+    <tag group="Helper" tag="AdjConfer"/>
+    <tag group="Custom" tag="t20BonLuck" name="Luck" abbrev="Luck"/>
+    <eval phase="Final" priority="10100" index="2"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (field[pIsOn].value = 0)
+var bonus as number
+bonus = field[pAdjust].value
+foreach pick in hero from Spellcast
+  while (bonus > eachpick.tagcount[Custom.t20BonLuck])
+    perform eachpick.assign[Custom.t20BonLuck]
+    eachpick.field[cOverSplRs].value += 1
+  loop
+nexteach]]></eval>
+    <eval phase="PreLevel" priority="10100"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (field[pIsOn].value = 0)
+var bonus as number
+bonus = field[pAdjust].value
+#applybonus[BonLuck, hero.child[Attack], bonus]
+#applybonus[BonLuck, hero.child[svAll], bonus]
+#applybonus[BonLuck, hero.child[AllSkills], bonus]
+#applybonus[BonLuck, hero.child[Initiative], bonus]
+while (bonus > hero.tagcount[Custom.t20BonLuck])
+  perform hero.assign[Custom.t20BonLuck]
+  herofield[tConcCheck].value += 1
+loop
+var sText as string
+sText = "+" & bonus & " luck to ability checks"
+foreach pick in hero from BaseAttr
+  #situational[each, sText, field[thingname].text]
+nexteach]]></eval>
+  </thing>
+  <thing id="pPatEbb" name="Foul Tide" compset="InPlay" description="Take a -2 luck penalty on attacks, saves, skills, initiative, ability checks, concentration and checks against spell resistance.">
+    <fieldval field="pDuration" value="1 rd."/>
+    <fieldval field="pMinimum" value="-2"/>
+    <fieldval field="pMaximum" value="-2"/>
+    <tag group="OthAdjCat" tag="Class"/>
+    <tag group="Helper" tag="AdjConfer"/>
+    <tag group="Custom" tag="t20PenLuck" name="Luck" abbrev="Luck"/>
+    <eval phase="Final" priority="10100" index="2"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (field[pIsOn].value = 0)
+var penalty as number
+penalty = field[pAdjust].value
+foreach pick in hero from Spellcast
+  while (0 - penalty > eachpick.tagcount[Custom.t20PenLuck])
+    perform eachpick.assign[Custom.t20PenLuck]
+    eachpick.field[cOverSplRs].value -= 1
+  loop
+nexteach]]></eval>
+    <eval phase="PreLevel" priority="10100"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (field[pIsOn].value = 0)
+var penalty as number
+penalty = field[pAdjust].value
+#applypenalty[PenLuck, hero.child[Attack], penalty]
+#applypenalty[PenLuck, hero.child[svAll], penalty]
+#applypenalty[PenLuck, hero.child[AllSkills], penalty]
+#applypenalty[PenLuck, hero.child[Initiative], penalty]
+while (0 - penalty > hero.tagcount[Custom.t20PenLuck])
+  perform hero.assign[Custom.t20PenLuck]
+  herofield[tConcCheck].value -= 1
+loop
+var amount as number
+var sText as string
+amount = 0 - penalty
+sText = "-" & amount & " luck penalty to ability checks"
+foreach pick in hero from BaseAttr
+  #situational[each, sText, field[thingname].text]
+nexteach]]></eval>
+  </thing>
+  <thing id="PatOffHand" name="Free off hand" compset="Mechanics">
+    <eval phase="PreLevel" priority="10010" index="1"><![CDATA[doneif (hero.tagis[Hero.EquipOff] = 0)
+foreach pick in hero from BaseWep where "!component.BaseNatWep & (fieldval:wIs2nd <> 0 | fieldval:wIsDouble <> 0)"
+  done
+nexteach
+perform hero.delete[Hero.EquipOff]]]></eval>
+  </thing>
+  <thing id="cPatGuard" name="Guarded Stance" compset="CustomSpec" description="Spend a move action while raging to guard against melee attacks. Add 1 dodge plus 1 per six levels for your Constitution modifier in rounds (minimum 1)." replaces="cBbnGuardS" uniqueness="unique">
+    <fieldval field="actName" value="Active"/>
+    <tag group="LvNameApp" tag="AppValue" name="Append &quot;field[abValue].value&quot;" abbrev="Append &quot;field[abValue].value&quot;"/>
+    <tag group="LvNameApp" tag="SignAppVal" name="Sign appended value" abbrev="Sign appended value"/>
+    <tag group="SbNameApp" tag="AppValue" name="Append &quot;field[abValue].value&quot;" abbrev="Append &quot;field[abValue].value&quot;"/>
+    <tag group="SbNameApp" tag="SignAppVal" name="Sign appended value" abbrev="Sign appended value"/>
+    <tag group="LvNamePar" tag="IncDurati" name="Include Duration text" abbrev="Include Duration text"/>
+    <tag group="SpecSource" tag="cHelpBbn" name="Barbarian" abbrev="Barbarian"/>
+    <tag group="abAction" tag="Move" name="Move" abbrev="mv"/>
+    <tag group="abCategory" tag="BbnRagePow" name="Barbarian Rage Power" abbrev="Barbarian Rage Power"/>
+    <tag group="abDuration" tag="Round" name="Round" abbrev="rd"/>
+    <tag group="abRange" tag="Personal" name="Personal" abbrev="pers"/>
+    <tag group="User" tag="Activation"/>
+    <tag group="AbilType" tag="Extra" name="Extraordinary Ability" abbrev="Ex"/>
+    <eval phase="PostLevel" priority="10000"><![CDATA[field[abValue].value += round(field[xTotalLev].value / 6,0,-1) + 1]]></eval>
+    <eval phase="Render" priority="10000" index="2"><![CDATA[field[abSumm].text = "While raging, add " & signed(field[abValue].value) & " dodge to AC against melee attacks."]]></eval>
+    <eval phase="PostAttr" priority="10000" index="3"><![CDATA[field[abDuration].value += #attrbonus1[aCON]
+doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (hero.tagis[Hero.Raging] = 0)
+doneif (field[abilActive].value = 0)
+#situational[hero.childfound[ArmorClass], signed(field[abValue].value) & " dodge vs. melee attacks", field[thingname].text]]]></eval>
   </thing>
 </document>
 "

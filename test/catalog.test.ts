@@ -7,9 +7,9 @@ import {
   animalCompanion, animalTrick, casterLevelManeuvers, catalog, checks, conferredChecks, creatureSubtype, morale,
   maximum, abilityModifier, against, dodgeBonus, scaling, floorDivide, sourceClassLevel, deity, equipmentOccupancy, feat, inheritedTemplate, innate, monster, thrownAttack, wondrousItem, channelDice,
 } from "type20/pf1";
-
+import patrol from "../examples/river-patrol";
 import bellwater from "../examples/bellwater";
-
+import items from "../examples/advanced/outfitter";
 import { script, valid } from "./simulation/script";
 import { hero } from "./simulation/expressions";
 import { saveLayout, incompatibilities } from "../tools/save-compatibility";
@@ -18,6 +18,39 @@ import { expandEvaluations, parseXml } from "../tools/xml";
 const fixture = { id: "demo", name: "Demo" };
 const generate = (...records: Parameters<typeof catalog>[0]["records"]) =>
   compile(catalog({ name: "Fixture", records }));
+
+test("River Patrol builds an independent catalog with its native replacements", () => {
+  const xml = compile(patrol);
+  expect(xml.match(/<thing /g)).toHaveLength(13);
+  expect(xml).not.toContain("Hero.RageStance");
+  expect(xml).not.toMatch(/T20Bell|Bellskate|deiT20Kell|deiT20Rusk/);
+  expect(xml).not.toContain('<before name="Companion Level Calculated"/>');
+  expect(xml).toContain('replaces="tmFeyTouch"');
+  expect(xml).toContain('replaces="cBbnGuardS"');
+  expect(companion(patrol)).toBeUndefined();
+  expect(() => compile([patrol,patrol])).toThrow("Duplicate thing");
+});
+
+test("Bellwater owns its two deities, subtype and five NPC races independently of River Patrol", () => {
+  const xml = compile(bellwater);
+  const document = parseXml(xml);
+  expect(document.one("thing", { id: "rT20Hush" }).attr("description")).toContain("{b}At low tide{/b}\\n");
+  const records = document.all("thing");
+  expect(records.map(r => r.attr("id")).sort()).toEqual([
+    "deiT20Kell","deiT20Rusk","rT20Buoy","rT20Ferry","rT20Hush","rT20Keel","rT20Squall","stT20Skate",
+  ]);
+  for (const record of records) {
+    expect(record.one("usesource").attr("source")).toBe("T20Bell");
+    if (record.attr("compset") === "Race") {
+      expect(record.one("tag", { group: "RaceType" }).attr("tag")).toBe("NPC");
+      expect(record.one("bootstrap", { thing: "stT20Skate" })).toBeDefined();
+    }
+  }
+  expect(xml.match(/<eval /g)).toHaveLength(5);
+  expect(xml.match(/<autotag group="Subtype" tag="stT20Skate"/g)).toHaveLength(9);
+  expect(companion(bellwater)).toBeUndefined();
+  expect(parseXml(compile([patrol,bellwater])).all("thing")).toHaveLength(21);
+});
 
 test("Bellwater deities keep distinct alignments, favored weapons and domains", () => {
   const document = parseXml(compile(bellwater));
@@ -31,6 +64,56 @@ test("Bellwater deities keep distinct alignments, favored weapons and domains", 
     const allowed = deity.all("tag").filter(t => t.attr("group") === "AllowDom");
     expect(allowed.map(t => t.attr("tag"))).toEqual([...domains]);
   }
+});
+
+test("item calculations, rank gates and validation share the same selectors", () => {
+  const xml = compile(items);
+  const doc = parseXml(xml);
+  expandEvaluations(doc);
+  for (const item of doc.all("thing"))
+    expect(item.one("eval",{phase:"First"}).text).toContain("field[usrChosen4].chosen.idstring");
+  expect(xml.match(/<evalrule /g)).toHaveLength(16);
+  expect(xml.match(/<portal /g)).toHaveLength(32);
+  expect(xml).toContain("field[usrIndex].value * field[usrIndex].value * 1000");
+  expect(xml).toContain("field[iCL].value = field[usrIndex].value / 5 * 2");
+  expect(xml).toContain("perform assign[SpecialTab.GRRing]");
+  expect(xml).toContain('field[livename].text &= "Foresight"');
+  for (const i of [1,2,3]) {
+    expect(xml).toContain(`if (field[usrIndex].value < ${2*i}) then\n  portal[intSkill${i}].visible = 0`);
+    expect(xml).toContain(`validif (field[usrIndex].value < ${2*i})`);
+  }
+});
+
+test("Outfitter preserves higher grants and only counts eligible skills for ranks and naming", () => {
+  const doc = parseXml(compile(items));
+  const item = doc.one("thing", { id: "ioPatStat" });
+  const procedures = doc.procedures;
+  const run = ["PostLevel", "Render"].map(phase => script(item.one("eval", { phase }).text, phase, procedures));
+  function evaluate(usrIndex: number, { int = true, first = true, gIsEquip = 1, existing = [] as number[] } = {}) {
+    const h = hero();
+    h.sheet.tHitDice = 10;
+    const picks = ["Fly","Ride","Swim"].map((name,i) => ({ name, skItem: existing[i] ?? 0 }));
+    const skills = Object.fromEntries(picks.map((pick,i) => ["gInnaSkl"+(i+1),pick]).slice(first ? 0 : 1));
+    const id = int ? "aINT" : "aWIS";
+    const options = { component: item.attr("compset"), hero: h, skills, tags: ["Hero.EqpHBand"],
+      menus: { usrChosen1: { id, livename: int ? "Intelligence" : "Wisdom" } },
+      menuTags: { usrChosen1: ["IsAttr." + id, "AttribCat.Mental"] },
+    };
+    const fields = { usrIndex, gIsEquip, livename: "", gCost: 0 };
+    for (const evaluate of run) evaluate(fields, options);
+    expect(h.bonuses[id]?.BonEnhance ?? 0).toBe(gIsEquip ? usrIndex : 0);
+    return [fields.livename, fields.gCost, ...picks.map(pick => pick.skItem)];
+  }
+  const headband = "Headband of Deep Intelligence ";
+  expect(evaluate(6)).toEqual([headband + "+6 (Fly, Ride, Swim)", 36000, 10, 10, 10]);
+  expect(evaluate(6, { existing: [13,3,12] })).toEqual([headband + "+6 (Fly, Ride, Swim)", 36000, 13, 10, 12]);
+  expect(evaluate(2, { existing: [3,13,4] })).toEqual([headband + "+2 (Fly)", 4000, 10, 13, 4]);
+  expect(evaluate(2)).toEqual([headband + "+2 (Fly)", 4000, 10, 0, 0]);
+  expect(evaluate(1)).toEqual([headband + "+1", 1000, 0, 0, 0]);
+  expect(evaluate(5)).toEqual([headband + "+5 (Fly, Ride)", 25000, 10, 10, 0]);
+  expect(evaluate(6, { int: false })).toEqual(["Headband of Clear Wisdom +6", 36000, 0, 0, 0]);
+  expect(evaluate(4, { first: false })).toEqual([headband + "+4 (Ride)", 16000, 0, 10, 0]);
+  expect(evaluate(2, { gIsEquip: 0 })).toEqual([headband + "+2 (Fly)", 4000, 0, 0, 0]);
 });
 
 test("a different skill item controls its slot policy, price, limits and linked editor", () => {
@@ -349,6 +432,33 @@ test("bellskate hit points round down and only deepwater variants improve damage
   }
 });
 
+test("a stance against some attacks is noted on Armor Class without raising the total", () => {
+  const note = '#situational[hero.childfound[ArmorClass], signed(field[abValue].value) & " dodge vs. melee attacks", field[thingname].text]';
+  const xml = compile(patrol);
+  expect(xml).toContain(note);
+  const guard = parseXml(xml).one("thing", { id: "cPatGuard" });
+  expect(guard.one("eval", { phase: "PostLevel" }).text).not.toContain("abDuration");
+  expect(guard.one("eval", { phase: "PostAttr" }).text.trimStart()).toStartWith(
+    "field[abDuration].value += #attrbonus1[aCON]\ndoneif (tagis[Helper.SpcDisable] <> 0)");
+  expect(xml).not.toContain("tACDodge");
+  const ranged = generate(ragePower({ id: "cSlip", name: "Slip", class: classes.barbarian, toggle: "Act", duration: abilityModifier("WIS"),
+    display: ["Gain ", " AC"],
+    bonus: against("ranged attacks", add(dodgeBonus, scaling({ base: 1, everyLevels: 6 }))) }));
+  expect(ranged).toContain("field[abDuration].value += #attrmod[aWIS]");
+  expect(ranged).toContain('group="SpecSource" tag="cHelpBbn" name="Barbarian"');
+  expect(ranged).toContain('group="abCategory" tag="BbnRagePow"');
+  expect(ranged).toContain("Hero.Raging");
+  expect(ranged).not.toContain("Hero.RageStance");
+  expect(ranged).not.toContain("tACDodge");
+  expect(ranged).toContain('signed(field[abValue].value) & " dodge vs. ranged attacks"');
+  expect(() => ragePower({
+    id: "cOld", name: "Old", class: classes.barbarian, toggle: "Act", duration: 1,
+    display: ["Gain ", " AC"],
+    // @ts-expect-error Use an ordinary dodge bonus instead of a script callback.
+    bonus: { base: 1, everyLevels: 2, apply: () => [] },
+  })).toThrow("add(dodgeBonus");
+});
+
 test("a spell attack can target one maneuver and check off-hand occupancy independently", () => {
   const attack = thrownAttack({ ...fixture, damage: "d4", damageType: "piercing", critical: { minimum: 19, multiplier: 3 } });
   const xml = generate(attack, casterLevelManeuvers({ id: "pForce", name: "Force", attack, prefix: "Force ", maneuvers: ["trip"] as const }),
@@ -360,6 +470,17 @@ test("a spell attack can target one maneuver and check off-hand occupancy indepe
   expect(xml).toContain("fieldval:wIs2nd <> 0");
   expect(xml).not.toContain("wIsDouble");
   expect(xml).not.toContain("manGrapple");
+});
+
+test("a thrown volley caps its projectiles while maneuvers keep the full caster level", () => {
+  const attack = thrownAttack({ ...fixture, damage: "d4", damageType: "piercing", critical: { minimum: 20, multiplier: 2 } });
+  const spec = { id: "pVolley", name: "Volley", attack, prefix: "Hurled ", maneuvers: ["trip"] as const };
+  const capped = generate(attack, casterLevelManeuvers({ ...spec, maxProjectiles: 5 }));
+  expect(capped).toContain('macroArg = " x " & minimum(cl,5)\n#extradamage[focus, macroArg, ""]');
+  expect(capped).toContain("modifier = cl - hero.child[Maneuver].field[tManSize].value - #BAB[]");
+  expect(generate(attack, casterLevelManeuvers(spec))).toContain('" x " & cl');
+  expect(compile(patrol)).toContain('macroArg = " x " & minimum(cl,15)\n#extradamage[focus, macroArg, ""]');
+  expect(() => casterLevelManeuvers({ ...spec, maxProjectiles: 0 })).toThrow("projectile limit");
 });
 
 test("kind-specific catalog fields reject unrelated records before emitting tags or grants", () => {
@@ -401,3 +522,56 @@ test("stance duration follows the effective class level including odd levels", (
   }
 });
 
+test("a hidden third ability cannot affect price, caster level, name, ranks or bonuses", () => {
+  const doc = parseXml(compile(items));
+  const item = doc.one("thing",{id:"ioPatStat"});
+  const procedures = doc.procedures;
+  const h = hero();
+  h.sheet.tHitDice = 8;
+  const skill = {name:"Fly",skItem:0};
+  const options = { hero:h,tags:["Hero.EqpHBand"],skills:{gInnaSkl1:skill},
+    menus:{usrChosen1:{id:"aWIS",livename:"Wisdom"},usrChosen3:{id:"aINT",livename:"Intelligence"}},
+    menuTags:{usrChosen1:["IsAttr.aWIS","AttribCat.Mental"],usrChosen3:["IsAttr.aINT","AttribCat.Mental"]},
+  };
+  const fields = {usrIndex:2,gIsEquip:1,livename:"",gCost:0,iCL:0};
+  for (const phase of ["PostLevel","Render"])
+    script(item.one("eval",{phase}).text,phase,procedures)(fields,options);
+  expect(fields.livename).toBe("Headband of Clear Wisdom +2");
+  expect([fields.gCost,fields.iCL]).toEqual([4000,4]);
+  expect(h.bonuses).toEqual({aWIS:{BonEnhance:2}});
+  expect(skill.skItem).toBe(0);
+});
+
+test("only unlocked rank choices can conflict with one another", () => {
+  const item = parseXml(compile(items)).one("thing",{id:"ioPatStat"});
+  const duplicates = item.all("evalrule").filter(r => r.attr("message").includes("skill should be different"));
+  function failures(usrIndex:number,intelligence=true) {
+    const ride = {name:"Ride"};
+    const options = {tags:intelligence ? ["CalcAttr.aINT"] : [],
+      skills:{gInnaSkl1:ride,gInnaSkl2:ride,gInnaSkl3:ride}};
+    return duplicates.filter(r => !valid(r.text,{usrIndex},options)).length;
+  }
+  expect(failures(2)).toBe(0);
+  expect(failures(4)).toBe(1);
+  expect(failures(6)).toBe(3);
+  expect(failures(6,false)).toBe(0);
+});
+
+test("a skill item's third pick participates only when the second menu is filled", () => {
+  const doc = parseXml(compile(items));
+  const item = doc.one("thing",{id:"ioPatSkill"});
+  const procedures = doc.procedures;
+  const render = script(item.one("eval",{phase:"Render"}).text,"Render",procedures);
+  const duplicate = item.one("evalrule",{message:"3rd skill should be different from 1st one"});
+  const ride = {name:"Ride"};
+  function show(second:boolean) {
+    const options = {tags:["Hero.EqpHBand"],skills:{
+      gInnaSkl1:ride,...(second && {gInnaSkl2:{name:"Swim"}}),gInnaSkl3:ride,
+    }};
+    const fields = {usrIndex:5,livename:""};
+    render(fields,options);
+    return [fields.livename,valid(duplicate.text,fields,options)];
+  }
+  expect(show(false)).toEqual(["Headband of Ride +5",true]);
+  expect(show(true)).toEqual(["Headband of Ride, Swim and Ride +5",false]);
+});

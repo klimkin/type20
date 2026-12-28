@@ -38,7 +38,7 @@ readability. The build under test was Hero Lab Classic 8.9h with Pathfinder
 
 The Pathfinder timing report also referenced 186 distinct component IDs.
 These are useful starting points for filtered queries. Components without
-named or scheduled work may be absent. Treat the four entity IDs above
+named or scheduled work may be absent. Treat the two entity IDs above
 as a verified subset of the installed containers.
 
 ## How this guides Type20

@@ -35,6 +35,7 @@ test("Will includes base, group and morale contributions", () => {
 | When changing effects or timing | `bun run verify:sim` | Character results, generated rules and recorded Hero Lab observations, all in memory. |
 | Before merging | `bun run test:all` | Static checks, unit tests and `bun run verify`. Verification includes simulation, tracker scenarios, CLI builds, saved layouts and XML round trips. |
 | When checking historical output | `bun run compare:output` | Review differences in the selected files, including changes to local variable names. |
+| When changing the importer | `bun run verify:catalogs` | Rebuild the example catalogs and compare their XML offline. |
 | When relying on new native behavior | Hero Lab on a disposable hero | Check timing, stacking, menus, displayed values and save/reload behavior as relevant. |
 
 Run `test:all` once for the regular checks. There is no
@@ -120,6 +121,13 @@ declarations with their immediate caller. The simulator rejects cycles.
 The [tracker tests](../test/simulation/pools.ts)
 derive visibility from the emitted tags and allow clicks only on visible
 controls. These checks do not model Hero Lab's entire editor.
+
+The [side-effect comparisons](../verify/side-effects.test.ts) compare totals,
+scores, weapons, notes and tags together when a rule is switched on or gear
+is worn. They include Knowledge skill selection, competence and enhancement
+skill bonuses, and the concentration modifier in the River Patrol example's
+Fair Tide and Foul Tide. The [standalone Foretell rule](../rules/foretell.ts)
+leaves concentration unchanged.
 
 ## Tracker checks
 
@@ -365,6 +373,12 @@ unsaved Pathfinder hero. Classic stopped compilation at the writes to
 Practice, Wild Watch and a separate two-label counter probe. A pick
 procedure called by a button does not inherit the trigger's permission
 to edit a saved field.
+
+With `trustme` in the step procedure, all six trackers, Beast Shape,
+Bellwater and a custom item catalog compiled and loaded together. Watch Shift's
+buttons and labels went from 12/12 to 11/12 and back. A separate
+native counter grid with twelve Initiative uses changed its Used
+limit from 12 to 11 and back, then refused an increase to 13.
 
 In Harrowing the same check procedure runs twice in one evaluation,
 first on the saved reading and then on the proposed edit. With Attack

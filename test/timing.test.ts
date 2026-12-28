@@ -10,8 +10,8 @@ import {
 } from "type20/pf1";
 import { pathfinder } from "./simulation/pathfinder";
 import { parseXml } from "../tools/xml";
-
-
+import patrol from "../examples/river-patrol";
+import bonusItems from "../examples/advanced/outfitter";
 import { creatureForm } from "type20/custom-forms";
 import { chronological, point, schedule } from "./simulation/schedule";
 import { hero as makeHero } from "./simulation/expressions";
@@ -254,6 +254,59 @@ test("weapon enhancement conflicts name an order that builds (docs/semantics.md 
     const build = (effects: Action[]) => compile(adjustment({ id: "pEnhOrder", name: "Enhancement order", inputs: [weapon], effects }));
     expect(() => build(effects)).toThrow(/sequenceOf/);
     expect(() => build([sequenceOf(change, read)])).not.toThrow();
+  }
+});
+
+test("native builder schedules match the recorded Hero Lab timing probes", () => {
+  // docs/timing-verification.md records Classic 8.9h / Pathfinder 14.19 observations for each named moment.
+  const patrolDocument = parseXml(compile(patrol));
+  const items = parseXml(compile(bonusItems));
+  const patrolScript = (id: string, includes: string) => patrolDocument.one("thing", { id }).all("eval").find(script => script.text.includes(includes))!;
+  const itemScript = (includes: string) => items.one("thing", { id: "ioPatStat" }).all("eval").find(script => script.text.includes(includes))!;
+  const explicit = (stage: p.Stage) => parseXml(compile(adjustment({ id: "pMoment", name: "Moment",
+    programs: [p.on(stage, [p.stop])],
+  }))).one("thing").one("eval");
+  const weapon = choose(hero.weapons);
+  const enchantment = parseXml(compile(adjustment({ id: "pEnhance", name: "Enhance", inputs: [weapon],
+    effects: [add(weapon, enhancement(1))],
+  }))).one("thing").one("eval");
+  const damage = parseXml(compile(adjustment({ id: "pDamage", name: "Damage", inputs: [weapon],
+    effects: [extraDamage(weapon, "+1d6")],
+  }))).one("thing").one("eval");
+  const form = creatureForm({ id: "tTiming", name: "Timing form", size: "large", speed: 30,
+    reach: 15, movement: { fly: 30 }, maneuver: "good" });
+  const formThing = parseXml(compile(adjustment({ id: "pFormTime", name: "Form timing", profiles: [form] })))
+    .one("thing", { id: "pFormTime" });
+  const formScript = (includes: string) => formThing.all("eval").find(script => script.text.includes(includes))!;
+  const advancement = patrolDocument.one("thing", { id: "cPatHound" }).all("bootstrap")
+    .flatMap(grant => grant.all("containerreq")).find(condition => condition.text.includes("anCompLev"))!;
+  const expected = [
+    ["activation", explicit("activation"), "First", 300],
+    ["companion", patrolScript("tmPatFey", "hero.isminion"), "First", 501],
+    ["advancement", advancement, "First", 502],
+    ["beforeForm", explicit("beforeForm"), "First", 900],
+    ["enhancement", enchantment, "First", 10000],
+    ["prepare", itemScript("Weight"), "PreLevel", 0],
+    ["equippedSkills", patrolScript("ioPatRope", "#competencebonus"), "PreLevel", 5000],
+    ["gear", formScript("Maneuver.Good"), "PreLevel", 11000],
+    ["conditionBonus", evaluations(add(flankingBonus, 3)).one("eval"), "PreLevel", 10000],
+    ["checkModifiers", patrolScript("pPatFlow", "tConcCheck"), "PreLevel", 10100],
+    ["occupancy", patrolScript("PatOffHand", "wIsDouble"), "PreLevel", 10010],
+    ["extendType", evaluations(forEach(hero.weapons, weapon => damageType(weapon, "piercing", "add"))).one("eval"), "PreLevel", 25050],
+    ["combat", patrolScript("pPatLift", "modifier ="), "PostLevel", 10001],
+    ["attributes", patrolScript("cPatGuard", "abDuration"), "PostAttr", 10000],
+    ["finish", patrolScript("tmPatFey", "MinionSR"), "Final", 10000],
+    ["resistanceChecks", patrolScript("pPatFlow", "cOverSplRs"), "Final", 10100],
+    ["damageNote", damage, "Final", 20500],
+    ["damageSummary", patrolScript("pPatLift", "wFixRanDam"), "Final", 500010],
+    ["reach", formScript("tReach"), "Render", 1000],
+    ["summary", patrolScript("cPatGuard", "abSumm"), "Render", 10000],
+    ["display", itemScript("livename"), "Render", 150000],
+  ] as const;
+  for (const [name, script, phase, priority] of expected) {
+    expect(script, name + " emits a native script or grant condition").toBeDefined();
+    expect(script.attr("phase"), name).toBe(phase);
+    expect(Number(script.attributes.priority ?? 0), name).toBe(priority);
   }
 });
 

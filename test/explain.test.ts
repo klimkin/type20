@@ -8,7 +8,7 @@ import {
 import { explain } from "../src/explain";
 import gear from "../examples/gear";
 import reading from "../rules/harrowing";
-
+import patrol from "../examples/river-patrol";
 import study from "../examples/advanced/field-study";
 import shared from "../examples/shared-abilities";
 import { parseXml } from "../tools/xml";
@@ -112,7 +112,7 @@ test("reports use the stages chosen for real effects and include their reasons",
 test("reports distinguish native stacking, conditional notes and opaque programs", () => {
   expect(explain(gear)).toMatch(/equipped[^]*Strength[^]*Native enhancement bonus stacking[^]*PreAttr\/10000/);
   expect(explain(gear)).toContain("supplements fClothCold");
-
+  expect(explain(patrol)).toMatch(/Guarded Stance[^]*Constitution modifier[^]*melee/);
   expect(explain(study)).toContain("opaque");
   expect(explain(shared).match(/activation Focus/g)).toHaveLength(2);
 });

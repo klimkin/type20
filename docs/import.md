@@ -5,11 +5,21 @@ TypeScript. Work outside the live data directory to avoid duplicate IDs.
 
 ## Check the source files
 
-Run this PowerShell command from the repository root. The verifier converts each file to typed TypeScript in a temporary directory under `dist`, type-checks it, compiles it with the same builder as the CLI and compares the parsed XML. It checks attributes, scripts, repeated elements and child order. Formatting whitespace, comments, encoding declarations and CDATA boundaries may differ. The originals stay in place.
+Run these PowerShell commands from the repository root. The verifier converts each file to typed TypeScript in a temporary directory under `dist`, type-checks it, compiles it with the same builder as the CLI and compares the parsed XML. It checks attributes, scripts, repeated elements and child order. Formatting whitespace, comments, encoding declarations and CDATA boundaries may differ. The originals stay in place.
+
+```powershell
+bun run build:catalogs
+bun tools/verify-herolab.ts output/Type20-River-Patrol.user output/Type20-Outfitter.user output/Type20-Outfitter.aug
+```
 
 ## Inspect and rebuild a module
 
 After verification, run the following in the same PowerShell session.
+
+```powershell
+bun tools/import-herolab.ts output/Type20-River-Patrol.user | Set-Content -Encoding utf8 dist/patrol.ts
+bun src/cli.ts dist/patrol.ts dist/Type20-patrol.user
+```
 
 Keep regenerated copies outside the live data directory to avoid duplicate IDs. The typed vocabulary covers the tested files. Hero Lab remains the authority on Pathfinder fields, script semantics and UI behavior.
 

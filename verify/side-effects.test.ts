@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { keenWeapon, slashing, study, volley } from "../examples/adjustments";
 import gear from "../examples/gear";
-
+import patrol from "../examples/river-patrol";
 import { pathfinder, type Character } from "../test/simulation/pathfinder";
 
 const base: Character = {
@@ -54,6 +54,33 @@ test("Rapid Shot Preview without Rapid Shot leaves the entire sheet unchanged", 
   const off = sheet(run(base, { id: volley.id, fields: { pIsOn: 0 }, menus: ["bow"] }));
   expect(sheet(run(base, { id: volley.id, fields: { pIsOn: 1 }, menus: ["bow"] }))).toEqual(off);
 });
+
+for (const [id, amount, source] of [["pPatFlow", 2, "Fair Tide"], ["pPatEbb", -2, "Foul Tide"]] as const) {
+  test(`${source} changes only its declared checks, weapons and ability notes`, () => {
+    // examples/river-patrol.ts, the two tides applies +/-2 luck to these checks.
+    const run = pathfinder(compile(patrol));
+    const off = sheet(run(base, { id, fields: { pIsOn: 0, pAdjust: amount } }));
+    const totals = { ...off.totals };
+    for (const key of ["Attack", "Initiative", "concentration", "svFort", "svRef", "svWill", ...Object.keys(base.skills!)]) totals[key]! += amount;
+    const weapons = Object.fromEntries(Object.entries(off.weapons).map(([key, value]) => [key, { ...value, attack: value.attack + amount }]));
+    const text = amount > 0 ? "+2 luck to ability checks" : "-2 luck penalty to ability checks";
+    expect(sheet(run(base, { id, fields: { pIsOn: 1, pAdjust: amount } }))).toEqual({ ...off, totals, weapons,
+      tags: Array.from({ length: 2 }, () => amount > 0 ? "Custom.t20BonLuck" : "Custom.t20PenLuck"),
+      notes: ["aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA"].map(target => ({ target, text, source })),
+    });
+  });
+}
+
+for (const [id, skill, amount] of [["ioPatRope", "skClimb", 10], ["ioPatReed", "skStealth", 5]] as const) {
+  test(`${id} changes only its skill while worn`, () => {
+    // examples/river-patrol.ts, Lockkeeper gloves and Reed slippers descriptions.
+    const run = pathfinder(compile(patrol));
+    const off = sheet(run(base, { id, fields: { gIsEquip: 0 } }));
+    for (const gIsEquip of [1, 0]) expect(sheet(run(base, { id, fields: { gIsEquip } }))).toEqual({ ...off,
+      totals: { ...off.totals, [skill]: off.totals[skill]! + amount * gIsEquip },
+    });
+  });
+}
 
 test("the worn strength belt changes only Strength and its derived melee and Climb modifiers", () => {
   // docs/simulator.md, Weapon calibration; examples/gear.ts gives +2 enhancement to Strength.
