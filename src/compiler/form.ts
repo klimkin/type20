@@ -130,25 +130,33 @@ function position({ rows,visibility }: Form) {
   return lines.join("\n");
 }
 
+export type FixedTable = {
+  id: string; component: string; template: string; filter: Filter;
+  left: number; top: number; width: number; height: number;
+};
+
 // The dynamic template receives its owner as the active pick. Purchase
 // forms also reserve a title portal above the template.
 export function formSections(spec: {
   template: string; name: string; component: string; layout: string;
   panel: string; panelName: string; entity: string; width: number; height: number;
   portals: Portal[]; position: string; heading?: string;
-  cells?: readonly { template: string; thing: string; left: number; top: number; width: number; height: number }[];
+  tables?: readonly FixedTable[];
 }): DataEntry[] {
   const { template, name, component, layout, panel, panelName, entity, width, height, portals, position, heading } = spec;
   if (portals.length > 100) throw Error(name+" has "+portals.length+" controls. Hero Lab allows up to 100 per template.");
   const title = heading ? `portal[${heading}].width = ${width}\n` : "";
-  const cells = spec.cells ?? [];
-  const positions = cells.map(({thing,left,top,width,height}) =>
-    `\ntemplate[${thing}].left = ${left}\ntemplate[${thing}].top = ${top}\ntemplate[${thing}].width = ${width}\ntemplate[${thing}].height = ${height}`).join("");
+  const tables = spec.tables ?? [];
+  const positions = tables.map(({id,left,top,width,height}) =>
+    `\nportal[${id}].left = ${left}\nportal[${id}].top = ${top}\nportal[${id}].width = ${width}\nportal[${id}].height = ${height}`).join("");
   return [
+    ...tables.map(({id,component,template,filter}) => ["portal",{id,style:"tblInvis"},
+      ["table_fixed",{component,showtemplate:template,scrollable:"no"},
+        ["list",{},read(filter,new Scope("position"))]]] as const),
     ["template", { id: template, name, compset: key(component) }, ...portals, ["position", {}, position]],
     ["layout", { id: layout }, ...(heading ? [["portalref", { portal: heading }] as const] : []),
+      ...tables.map(({id},i) => ["portalref",{portal:id,taborder:i+1}] as const),
       ["templateref", { template, dynamic: "yes" }],
-      ...cells.map(({ template,thing },i) => ["templateref",{ template,thing,reference: thing,taborder: i+1 }] as const),
       ["position", {}, `${title}width = ${width}\nheight = ${height}${positions}`]],
     ["panel", { id: panel, name: panelName, entity }, ["layoutref", { layout }],
       ["position", {}, `perform layout[${layout}].render\nwidth = layout[${layout}].width\nheight = layout[${layout}].height`]],

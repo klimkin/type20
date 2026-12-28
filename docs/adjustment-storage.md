@@ -148,6 +148,28 @@ its own 0/1 counter. Spending Any d20 left one of two uses. Adding
 Skills −1 brought the total to three assigned and lowered skills by
 one on the sheet. The two uses stayed separate.
 
+### Fixed counter tables
+
+Classic rejected a top-level portal after a template, even in a file
+with just one rule. Putting portals first let six invisible
+[fixed tables](https://hlkitwiki.wolflair.com/index.php?title=TableFixed_Element_%28Data%29)
+display all 30 native counters without scrollbars. The tables sort by
+name. Only private child names carry a row number, so changing the
+display order leaves captions, IDs and saved slots alone.
+
+On December 27, 2026, a fresh lawful good hero spent one of three
+Attack +1 uses. Reroll cleared Used and left eight uses and Will −1.
+Spending Attack +2 disabled its right arrow at 1/1. Attack +1 stayed
+available in In-Play. Moving the penalty from Will to Skills restored
+Will and lowered skills by one. Activating Fortitude +2 raised the
+save from +0 to +2. Turning it off restored +0. Reopening the editor
+showed Attack +2 and Fortitude +2 at 1/1 with six of eight uses left.
+
+With explicit column tab order, the unaligned hero trial above gave
+the same counts and skill penalty. Clicking focused the selected
+counter. Sending Tab through automation moved focus out of the dialog,
+so the full keyboard traversal remains unverified.
+
 ## 6. Earlier Harrowing trials with the standard editor
 
 The earlier Harrowing build had one InPlay thing, one Ability thing and twelve

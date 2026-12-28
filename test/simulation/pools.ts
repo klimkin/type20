@@ -1,12 +1,54 @@
 import assert from "node:assert/strict";
-import { parseXml, readXml } from "../../tools/xml";
+import { parseXml, readXml, type Element } from "../../tools/xml";
 import { compile, companion, type Input } from "type20/herolab";
 import { data, session, type Run } from "./reading";
 import { chronological, point, schedule } from "./schedule";
-import { script } from "./script";
+import { script, tagFilter } from "./script";
+import { checkTag, declaredTags } from "./tags";
 import type { Fields } from "./expressions";
 
 export type Tracker = { root: Fields; actions: Fields[]; ui: Fields; labels: Record<string,string>; children: Record<string,Fields>; limits: Fields };
+
+// Resolve clicks by the caption beside the actual table row. Using the
+// child's name as the caption would hide misplaced or mis-sorted rows.
+function tableRows(doc: Element, layout: Element, child: Element, body: Element) {
+  const rows = new Map<string,{ template: Element; label: string }>();
+  if (!layout.all("portalref").length) return rows;
+  const ui: Fields = {}, root: Fields = { abValue: 0, Notes: "" };
+  script(body.one("position").text,"Position")(root,{ui});
+  const captions = body.all("portal").filter(p => p.attr("id").startsWith("row")).map(p => {
+    const id = p.attr("id");
+    script(p.one("label").one("labeltext").text,"Label",doc.procedures)(root);
+    return { left:Number(ui[id+"_left"]),top:Number(ui[id+"_top"]),label:String(root.output).replace(/\{[^}]+\}/g,"") };
+  });
+  const picks = child.all("bootstrap").map(b => doc.one("thing",{id:b.attr("thing")}));
+  const known = declaredTags(picks);
+  const bounds: Fields = {};
+  script(layout.one("position").text,"Position")({}, {ui:bounds});
+  for (const ref of layout.all("portalref")) {
+    const id = ref.attr("portal"), table = doc.one("portal",{id}).one("table_fixed");
+    const template = doc.one("template",{id:table.attr("showtemplate")});
+    assert.equal(table.attr("component"),template.attr("compset") === "InPlay" ? "BaseInPlay" : "Tracker");
+    const includes = tagFilter(table.one("list").text, tag => { checkTag(tag,known); return tag; });
+    const selected = picks.filter(p => p.attr("compset") === template.attr("compset")
+      && includes({fields:{},tags:["thingid."+p.attr("id")]}));
+    selected.sort((a,b) => a.attr("name").localeCompare(b.attr("name")));
+    const cell: Fields = {};
+    script(template.one("position").text,"Position")({}, {ui:cell});
+    const left = Number(bounds[id+"_left"]), height = Number(cell.height);
+    assert(height > 0 && selected.length*height <= Number(bounds[id+"_height"]), "Clipped table "+id);
+    selected.forEach((pick,i) => {
+      const top = Number(bounds[id+"_top"])+i*height;
+      const nearest = captions.filter(c => c.top >= top && c.top < top+height && c.left < left)
+        .sort((a,b) => b.left-a.left)[0];
+      assert(nearest,"Missing caption for "+id);
+      assert(!rows.has(pick.attr("id")),"Counter appears twice");
+      rows.set(pick.attr("id"),{template,label:nearest.label});
+    });
+  }
+  assert.equal(rows.size,picks.length,"Missing counter in table");
+  return rows;
+}
 
 export function pools(source: string | Input, { prepaid = false, version = "P1", radix = 10 } = {}) {
   const doc = typeof source === "string" ? data(source + ".user") : parseXml(compile(source));
@@ -20,6 +62,8 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   const panel = doc.one("panel",{id:entity.attr("form"),entity:entity.attr("id")});
   const layout = doc.one("layout",{id:panel.one("layoutref").attr("layout")});
   const ref = layout.one("templateref",{dynamic:"yes"});
+  const template = doc.one("template",{id:ref.attr("template")});
+  const tables = tableRows(doc,layout,child,template);
   type Binding = {id:string;field:string};
   const controls = new Map<string,{max?:Binding;used?:Binding}>();
   const childComponents = new Map<string,string>();
@@ -27,9 +71,9 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   const children: Record<string,Fields> = {};
   for (const boot of child.all("bootstrap")) {
     const id = boot.attr("thing"), thing = doc.one("thing",{id});
-    const row = layout.one("templateref",{thing:id});
-    const rowTemplate = doc.one("template",{id:row.attr("template")});
-    const component = thing.attr("compset"), label = thing.attr("name");
+    const row = tables.get(id);
+    const rowTemplate = row?.template ?? doc.one("template",{id:layout.one("templateref",{thing:id}).attr("template")});
+    const component = thing.attr("compset"), label = row?.label ?? thing.attr("name");
     assert.equal(rowTemplate.attr("compset"),component);
     childComponents.set(id,component);
     childTags.set(id,thing.all("tag").map(t => t.attr("group")+"."+t.attr("tag")));
@@ -60,7 +104,6 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
     assert(row?.used, "No Used counter on " + label);
     return hero.limits[row.used.id];
   }
-  const template = doc.one("template",{id:ref.attr("template")});
   const position = script(template.one("position").text,"Position");
   const height = Number(/height = (\d+)/.exec(layout.one("position").text)![1]);
   const labels = new Map<string,ReturnType<typeof script>>();

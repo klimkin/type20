@@ -74,7 +74,7 @@ export function compileData(parts: readonly ReturnType<typeof dataFile>["entries
     }
     const { procedures,replace } = shareEvaluations(options.records,entries);
     entries.unshift(...procedures);
-    if (parts.length > 1 || procedures.length) entries.sort((a,b) => sections.indexOf(a[0])-sections.indexOf(b[0]));
+    entries.sort((a,b) => sections.indexOf(a[0])-sections.indexOf(b[0]));
     return documentXml(renderEntries(procedures.length ? entries.map(replace) : entries,ids,multiline), "Data", encoding);
   };
   const first = render("");

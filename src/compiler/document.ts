@@ -35,6 +35,7 @@ export type Thing = readonly ["thing", Named & {
 }, ...ThingPart[]];
 
 type Control =
+  | readonly ["table_fixed", { component:string; showtemplate:string; scrollable:"no" }, readonly ["list", Empty, string]]
   | readonly ["action", { action: "info" }]
   | readonly ["action", { action: "trigger"; buttontext: string; confirm?: string },
     readonly ["trigger", Empty, string]]
@@ -47,7 +48,7 @@ type Control =
   | readonly ["incrementer", { field: string }];
 export type Portal = readonly ["portal", { id: string; style: string; showinvalid?: string }, Control,
   (readonly ["mouseinfo", Empty])?];
-type Ref = readonly ["portalref", { portal: string }]
+type Ref = readonly ["portalref", { portal: string; taborder?: Value }]
   | readonly ["templateref", { template: string; dynamic?: string; thing?: string; reference?: string; taborder?: Value }];
 
 export type DataEntry =

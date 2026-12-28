@@ -1,11 +1,12 @@
 import { compileEditor,place,type Placement } from "../compiler/editor";
+import type { FixedTable } from "../compiler/form";
 import { gizmo,inGizmo } from "../adjustment";
 import { components } from "./components";
 import { allowEdits,cases,declare,forEachPick,increase,set,stopIf,when,type Effect,type Effects } from "../compiler/effects";
 import { indexed,length,mid,replaceCell,same } from "../compiler/collections";
 import { type DataEntry,type Thing } from "../compiler/document";
 import { absent,atLeast,each,eq,gt,loading,local,lt,numberField,
-  present,subtract,tagNumber,type Numeric,type Test } from "./expressions";
+  matchAny,present,subtract,tagged,tagNumber,type Numeric,type Test } from "./expressions";
 import { bindings,type poolControls } from "./pool-form";
 import { renderEditor } from "./owner-form";
 import type { PoolPlan } from "./pool-plan";
@@ -80,29 +81,30 @@ function changes(plan: PoolPlan) {
 }
 
 // Center the headings over Classic's native incrSimple controls.
-const counterWidth = 50, usedLeft = 68;
+const counterWidth = 50, usedLeft = 68, step = 32;
 function template(plan: PoolPlan,column: Column): DataEntry {
   const { prefix } = plan;
   const {controls,position} = compileEditor({prefix,title:"Counters",width:counterWidth,height:30,content:[
     place({id:"count",kind:"counter",bind:column.field},0,3,"native"),
   ]});
   return ["template",{id:prefix+column.key,name:"Counters",compset:column.compset},
-    ...controls,["position",{},position]];
+    ...controls,["position",{},"height = "+step+"\n"+position]];
 }
 
 export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolControls>) {
   const { prefix,consumables,ongoing } = plan;
   const view = bindings(plan,controls);
-  const width = 564, stride = 272, step = 32;
+  const width = 564, stride = 272;
   const content: (Placement | Effect)[] = [];
-  const cells: { template:string; thing:string; left:number; top:number; width:number; height:number }[] = [];
+  const tables: FixedTable[] = [];
   const records: Thing[] = [];
-  function cell(pool: Pool,column: Column,left: number,top: number) {
+  function cell(pool: Pool,column: Column,row: number) {
     const id = childId(plan,pool,column);
-    records.push(["thing",{id,name:pool.label,compset:column.compset},
+    // Fixed tables sort by name. Only the private pick gets a row
+    // number. The visible caption and saved slot stay independent.
+    records.push(["thing",{id,name:String(row+1).padStart(2,"0")+" "+pool.label,compset:column.compset},
       ["tag",{group:"Value",tag:String(1+(column === drawnColumn ? pool.index : pool.slot))}],
       ["tag",{group:"Helper",tag:"NoSelect"}],["tag",{group:"Helper",tag:"Helper"}]]);
-    cells.push({template:prefix+column.key,thing:id,left,top,width:counterWidth,height:30});
   }
   const caption = (id:string,text:string,x:number,y:number,w:number,title = false) =>
     content.push(place({kind:"caption",id,text,title},x,y,w));
@@ -147,16 +149,24 @@ export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolContr
       y += 26;
     }
     // Pair one-use amounts across each row. Read ongoing effects down
-    // the first column, then the second, keeping tab order with the labels.
+    // the first column, then the second.
     const rows = Math.ceil(items.length/2);
     const sorted = order ? [...items].sort((a,b) => order.indexOf(a.checkKey)-order.indexOf(b.checkKey)) : items;
-    sorted.forEach((p,i) => {
-      const column = bonus ? i%2 : Math.floor(i/rows);
-      const row = bonus ? Math.floor(i/2) : i%rows;
-      const left = 10+column*stride,top = y+row*step;
-      content.push(place(view.rows[p.index]!.caption,left,top+4,114));
-      cell(p,drawnColumn,left+120,top);
-      if (bonus) cell(p,usedColumn,left+120+usedLeft,top);
+    const sides = bonus ? [0,1].map(i => sorted.filter((_,j) => j%2 === i))
+      : [sorted.slice(0,rows),sorted.slice(rows)];
+    sides.forEach((side,i) => {
+      if (!side.length) return;
+      const left = 10+i*stride;
+      side.forEach((pool,row) => {
+        content.push(place(view.rows[pool.index]!.caption,left,y+row*step+4,114));
+        cell(pool,drawnColumn,row);
+        if (bonus) cell(pool,usedColumn,row);
+      });
+      for (const column of bonus ? [drawnColumn,usedColumn] : [drawnColumn]) {
+        tables.push({id:prefix+"T"+tables.length,component:column.source.component,template:prefix+column.key,
+          left:left+120+(column === drawnColumn ? 0 : usedLeft),top:y,width:counterWidth,height:side.length*step,
+          filter:matchAny(...side.map(p => tagged("thingid",childId(plan,p,column))))});
+      }
     });
     y += rows*step;
   }
@@ -167,7 +177,7 @@ export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolContr
   if (consumables.length) content.push(place({...view.hint,id:"remaining"},width-248,y+5,238,valid));
   const entries: DataEntry[] = [
     ...records,template(plan,drawnColumn),...(consumables.length ? [template(plan,usedColumn)] : []),
-    ...renderEditor({prefix,title:view.title,width,height:y+38,content},cells),
+    ...renderEditor({prefix,title:view.title,width,height:y+38,content},tables),
   ];
   return { ...changes(plan),entries,children:records.map(([,row]) => ["bootstrap",{thing:row.id}] as const) };
 }

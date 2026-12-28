@@ -8,7 +8,7 @@ import { format,labelText,local } from "../compiler/expressions";
 import { state } from "./state";
 import { compileEditor,place,sharedStepper,type Editor } from "../compiler/editor";
 import { savedState } from "../compiler/saved-state";
-import { formSections } from "../compiler/form";
+import { formSections,type FixedTable } from "../compiler/form";
 import type { DataEntry, Entity } from "../compiler/document";
 
 export function ownerEntity(prefix: string): Entity {
@@ -16,12 +16,12 @@ export function ownerEntity(prefix: string): Entity {
   return ["entity", { id: prefix + "Ent", form: prefix + "Form" }];
 }
 
-export function renderEditor(editor: Editor, cells: Parameters<typeof formSections>[0]["cells"] = []) {
+export function renderEditor(editor: Editor, tables: readonly FixedTable[] = []) {
   const { prefix, title, width, height } = editor;
   const { controls, position } = compileEditor(editor);
   const [, { id: entity, form }] = ownerEntity(prefix);
   return formSections({ template: prefix + "Body", name: title, component: "InPlay", layout: prefix + "View",
-    panel: form, panelName: title, entity, width, height, portals: controls, position, cells });
+    panel: form, panelName: title, entity, width, height, portals: controls, position, tables });
 }
 
 export function counterEditor(rule: Adjustment): DataEntry[] {

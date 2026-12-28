@@ -4035,26 +4035,26 @@ endif]]></eval>
     <child entity="T20HaEnt">
       <bootstrap thing="T20HaC6"/>
       <bootstrap thing="T20HaU6"/>
-      <bootstrap thing="T20HaC7"/>
-      <bootstrap thing="T20HaU7"/>
       <bootstrap thing="T20HaC3"/>
       <bootstrap thing="T20HaU3"/>
-      <bootstrap thing="T20HaC4"/>
-      <bootstrap thing="T20HaU4"/>
       <bootstrap thing="T20HaC12"/>
       <bootstrap thing="T20HaU12"/>
-      <bootstrap thing="T20HaC13"/>
-      <bootstrap thing="T20HaU13"/>
       <bootstrap thing="T20HaC0"/>
       <bootstrap thing="T20HaU0"/>
-      <bootstrap thing="T20HaC1"/>
-      <bootstrap thing="T20HaU1"/>
       <bootstrap thing="T20HaC9"/>
       <bootstrap thing="T20HaU9"/>
-      <bootstrap thing="T20HaC10"/>
-      <bootstrap thing="T20HaU10"/>
       <bootstrap thing="T20HaC15"/>
       <bootstrap thing="T20HaU15"/>
+      <bootstrap thing="T20HaC7"/>
+      <bootstrap thing="T20HaU7"/>
+      <bootstrap thing="T20HaC4"/>
+      <bootstrap thing="T20HaU4"/>
+      <bootstrap thing="T20HaC13"/>
+      <bootstrap thing="T20HaU13"/>
+      <bootstrap thing="T20HaC1"/>
+      <bootstrap thing="T20HaU1"/>
+      <bootstrap thing="T20HaC10"/>
+      <bootstrap thing="T20HaU10"/>
       <bootstrap thing="T20HaC16"/>
       <bootstrap thing="T20HaU16"/>
       <bootstrap thing="T20HaC8"/>
@@ -4143,161 +4143,192 @@ remain = granted - spent
 doneif (remain <= 0)
 field[livename].text = "Harrowing - " & field[actName].text & " (" & remain & "/" & granted & ")"]]></eval>
   </thing>
-  <thing id="T20HaC6" name="Fortitude +1" compset="InPlay">
+  <thing id="T20HaC6" name="01 Fortitude +1" compset="InPlay">
     <tag group="Value" tag="7"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaU6" name="Fortitude +1" compset="Tracker">
+  <thing id="T20HaU6" name="01 Fortitude +1" compset="Tracker">
     <tag group="Value" tag="5"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC7" name="Fortitude +2" compset="InPlay">
-    <tag group="Value" tag="8"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaU7" name="Fortitude +2" compset="Tracker">
-    <tag group="Value" tag="6"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaC3" name="Reflex +1" compset="InPlay">
+  <thing id="T20HaC3" name="02 Reflex +1" compset="InPlay">
     <tag group="Value" tag="4"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaU3" name="Reflex +1" compset="Tracker">
+  <thing id="T20HaU3" name="02 Reflex +1" compset="Tracker">
     <tag group="Value" tag="3"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC4" name="Reflex +2" compset="InPlay">
-    <tag group="Value" tag="5"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaU4" name="Reflex +2" compset="Tracker">
-    <tag group="Value" tag="4"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaC12" name="Will +1" compset="InPlay">
+  <thing id="T20HaC12" name="03 Will +1" compset="InPlay">
     <tag group="Value" tag="13"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaU12" name="Will +1" compset="Tracker">
+  <thing id="T20HaU12" name="03 Will +1" compset="Tracker">
     <tag group="Value" tag="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC13" name="Will +2" compset="InPlay">
-    <tag group="Value" tag="14"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaU13" name="Will +2" compset="Tracker">
-    <tag group="Value" tag="10"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaC0" name="Attack +1" compset="InPlay">
+  <thing id="T20HaC0" name="04 Attack +1" compset="InPlay">
     <tag group="Value" tag="1"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaU0" name="Attack +1" compset="Tracker">
+  <thing id="T20HaU0" name="04 Attack +1" compset="Tracker">
     <tag group="Value" tag="1"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC1" name="Attack +2" compset="InPlay">
-    <tag group="Value" tag="2"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaU1" name="Attack +2" compset="Tracker">
-    <tag group="Value" tag="2"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaC9" name="Skills +1" compset="InPlay">
+  <thing id="T20HaC9" name="05 Skills +1" compset="InPlay">
     <tag group="Value" tag="10"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaU9" name="Skills +1" compset="Tracker">
+  <thing id="T20HaU9" name="05 Skills +1" compset="Tracker">
     <tag group="Value" tag="7"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC10" name="Skills +2" compset="InPlay">
-    <tag group="Value" tag="11"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaU10" name="Skills +2" compset="Tracker">
-    <tag group="Value" tag="8"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaC15" name="Any d20 +1" compset="InPlay">
+  <thing id="T20HaC15" name="06 Any d20 +1" compset="InPlay">
     <tag group="Value" tag="16"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaU15" name="Any d20 +1" compset="Tracker">
+  <thing id="T20HaU15" name="06 Any d20 +1" compset="Tracker">
     <tag group="Value" tag="11"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC16" name="Any d20 +2" compset="InPlay">
-    <tag group="Value" tag="17"/>
+  <thing id="T20HaC7" name="01 Fortitude +2" compset="InPlay">
+    <tag group="Value" tag="8"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaU16" name="Any d20 +2" compset="Tracker">
-    <tag group="Value" tag="12"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaC8" name="Fortitude -1" compset="InPlay">
-    <tag group="Value" tag="9"/>
-    <tag group="Helper" tag="NoSelect"/>
-    <tag group="Helper" tag="Helper"/>
-  </thing>
-  <thing id="T20HaC5" name="Reflex -1" compset="InPlay">
+  <thing id="T20HaU7" name="01 Fortitude +2" compset="Tracker">
     <tag group="Value" tag="6"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC14" name="Will -1" compset="InPlay">
-    <tag group="Value" tag="15"/>
+  <thing id="T20HaC4" name="02 Reflex +2" compset="InPlay">
+    <tag group="Value" tag="5"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC2" name="Attack -1" compset="InPlay">
-    <tag group="Value" tag="3"/>
+  <thing id="T20HaU4" name="02 Reflex +2" compset="Tracker">
+    <tag group="Value" tag="4"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC11" name="Skills -1" compset="InPlay">
+  <thing id="T20HaC13" name="03 Will +2" compset="InPlay">
+    <tag group="Value" tag="14"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaU13" name="03 Will +2" compset="Tracker">
+    <tag group="Value" tag="10"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC1" name="04 Attack +2" compset="InPlay">
+    <tag group="Value" tag="2"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaU1" name="04 Attack +2" compset="Tracker">
+    <tag group="Value" tag="2"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC10" name="05 Skills +2" compset="InPlay">
+    <tag group="Value" tag="11"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaU10" name="05 Skills +2" compset="Tracker">
+    <tag group="Value" tag="8"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC16" name="06 Any d20 +2" compset="InPlay">
+    <tag group="Value" tag="17"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaU16" name="06 Any d20 +2" compset="Tracker">
     <tag group="Value" tag="12"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
-  <thing id="T20HaC17" name="Any d20 -1" compset="InPlay">
+  <thing id="T20HaC8" name="01 Fortitude -1" compset="InPlay">
+    <tag group="Value" tag="9"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC5" name="02 Reflex -1" compset="InPlay">
+    <tag group="Value" tag="6"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC14" name="03 Will -1" compset="InPlay">
+    <tag group="Value" tag="15"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC2" name="01 Attack -1" compset="InPlay">
+    <tag group="Value" tag="3"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC11" name="02 Skills -1" compset="InPlay">
+    <tag group="Value" tag="12"/>
+    <tag group="Helper" tag="NoSelect"/>
+    <tag group="Helper" tag="Helper"/>
+  </thing>
+  <thing id="T20HaC17" name="03 Any d20 -1" compset="InPlay">
     <tag group="Value" tag="18"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
+  <portal id="T20HaT0" style="tblInvis">
+    <table_fixed component="BaseInPlay" showtemplate="T20HaC" scrollable="no">
+      <list><![CDATA[thingid.T20HaC6 | thingid.T20HaC3 | thingid.T20HaC12 | thingid.T20HaC0 | thingid.T20HaC9 | thingid.T20HaC15]]></list>
+    </table_fixed>
+  </portal>
+  <portal id="T20HaT1" style="tblInvis">
+    <table_fixed component="Tracker" showtemplate="T20HaU" scrollable="no">
+      <list><![CDATA[thingid.T20HaU6 | thingid.T20HaU3 | thingid.T20HaU12 | thingid.T20HaU0 | thingid.T20HaU9 | thingid.T20HaU15]]></list>
+    </table_fixed>
+  </portal>
+  <portal id="T20HaT2" style="tblInvis">
+    <table_fixed component="BaseInPlay" showtemplate="T20HaC" scrollable="no">
+      <list><![CDATA[thingid.T20HaC7 | thingid.T20HaC4 | thingid.T20HaC13 | thingid.T20HaC1 | thingid.T20HaC10 | thingid.T20HaC16]]></list>
+    </table_fixed>
+  </portal>
+  <portal id="T20HaT3" style="tblInvis">
+    <table_fixed component="Tracker" showtemplate="T20HaU" scrollable="no">
+      <list><![CDATA[thingid.T20HaU7 | thingid.T20HaU4 | thingid.T20HaU13 | thingid.T20HaU1 | thingid.T20HaU10 | thingid.T20HaU16]]></list>
+    </table_fixed>
+  </portal>
+  <portal id="T20HaT4" style="tblInvis">
+    <table_fixed component="BaseInPlay" showtemplate="T20HaC" scrollable="no">
+      <list><![CDATA[thingid.T20HaC8 | thingid.T20HaC5 | thingid.T20HaC14]]></list>
+    </table_fixed>
+  </portal>
+  <portal id="T20HaT5" style="tblInvis">
+    <table_fixed component="BaseInPlay" showtemplate="T20HaC" scrollable="no">
+      <list><![CDATA[thingid.T20HaC2 | thingid.T20HaC11 | thingid.T20HaC17]]></list>
+    </table_fixed>
+  </portal>
   <template id="T20HaC" name="Counters" compset="InPlay">
     <portal id="count" style="incrSimple">
       <incrementer field="abUserVal"/>
     </portal>
-    <position><![CDATA[portal[count].left = 0
+    <position><![CDATA[height = 32
+portal[count].left = 0
 portal[count].top = 3
 portal[count].visible = 1]]></position>
   </template>
@@ -4305,7 +4336,8 @@ portal[count].visible = 1]]></position>
     <portal id="count" style="incrSimple">
       <incrementer field="trkUser"/>
     </portal>
-    <position><![CDATA[portal[count].left = 0
+    <position><![CDATA[height = 32
+portal[count].left = 0
 portal[count].top = 3
 portal[count].visible = 1]]></position>
   </template>
@@ -4391,17 +4423,6 @@ rowSlot = 4
 call T20HaLabel]]></labeltext>
       </label>
     </portal>
-    <portal id="row7" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var rowName as string
-var rowIndex as number
-var rowSlot as number
-rowName = "Fortitude +2"
-rowIndex = 7
-rowSlot = 5
-call T20HaLabel]]></labeltext>
-      </label>
-    </portal>
     <portal id="row3" style="lblNormal">
       <label>
         <labeltext><![CDATA[var rowName as string
@@ -4410,17 +4431,6 @@ var rowSlot as number
 rowName = "Reflex +1"
 rowIndex = 3
 rowSlot = 2
-call T20HaLabel]]></labeltext>
-      </label>
-    </portal>
-    <portal id="row4" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var rowName as string
-var rowIndex as number
-var rowSlot as number
-rowName = "Reflex +2"
-rowIndex = 4
-rowSlot = 3
 call T20HaLabel]]></labeltext>
       </label>
     </portal>
@@ -4435,17 +4445,6 @@ rowSlot = 8
 call T20HaLabel]]></labeltext>
       </label>
     </portal>
-    <portal id="row13" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var rowName as string
-var rowIndex as number
-var rowSlot as number
-rowName = "Will +2"
-rowIndex = 13
-rowSlot = 9
-call T20HaLabel]]></labeltext>
-      </label>
-    </portal>
     <portal id="row0" style="lblNormal">
       <label>
         <labeltext><![CDATA[var rowName as string
@@ -4454,17 +4453,6 @@ var rowSlot as number
 rowName = "Attack +1"
 rowIndex = 0
 rowSlot = 0
-call T20HaLabel]]></labeltext>
-      </label>
-    </portal>
-    <portal id="row1" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var rowName as string
-var rowIndex as number
-var rowSlot as number
-rowName = "Attack +2"
-rowIndex = 1
-rowSlot = 1
 call T20HaLabel]]></labeltext>
       </label>
     </portal>
@@ -4479,17 +4467,6 @@ rowSlot = 6
 call T20HaLabel]]></labeltext>
       </label>
     </portal>
-    <portal id="row10" style="lblNormal">
-      <label>
-        <labeltext><![CDATA[var rowName as string
-var rowIndex as number
-var rowSlot as number
-rowName = "Skills +2"
-rowIndex = 10
-rowSlot = 7
-call T20HaLabel]]></labeltext>
-      </label>
-    </portal>
     <portal id="row15" style="lblNormal">
       <label>
         <labeltext><![CDATA[var rowName as string
@@ -4498,6 +4475,61 @@ var rowSlot as number
 rowName = "Any d20 +1"
 rowIndex = 15
 rowSlot = 10
+call T20HaLabel]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row7" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[var rowName as string
+var rowIndex as number
+var rowSlot as number
+rowName = "Fortitude +2"
+rowIndex = 7
+rowSlot = 5
+call T20HaLabel]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row4" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[var rowName as string
+var rowIndex as number
+var rowSlot as number
+rowName = "Reflex +2"
+rowIndex = 4
+rowSlot = 3
+call T20HaLabel]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row13" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[var rowName as string
+var rowIndex as number
+var rowSlot as number
+rowName = "Will +2"
+rowIndex = 13
+rowSlot = 9
+call T20HaLabel]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row1" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[var rowName as string
+var rowIndex as number
+var rowSlot as number
+rowName = "Attack +2"
+rowIndex = 1
+rowSlot = 1
+call T20HaLabel]]></labeltext>
+      </label>
+    </portal>
+    <portal id="row10" style="lblNormal">
+      <label>
+        <labeltext><![CDATA[var rowName as string
+var rowIndex as number
+var rowSlot as number
+rowName = "Skills +2"
+rowIndex = 10
+rowSlot = 7
 call T20HaLabel]]></labeltext>
       </label>
     </portal>
@@ -4665,46 +4697,46 @@ portal[row6].left = 10
 portal[row6].top = 100
 portal[row6].width = 114
 portal[row6].visible = 1
-portal[row7].left = 282
-portal[row7].top = 100
-portal[row7].width = 114
-portal[row7].visible = 1
 portal[row3].left = 10
 portal[row3].top = 132
 portal[row3].width = 114
 portal[row3].visible = 1
-portal[row4].left = 282
-portal[row4].top = 132
-portal[row4].width = 114
-portal[row4].visible = 1
 portal[row12].left = 10
 portal[row12].top = 164
 portal[row12].width = 114
 portal[row12].visible = 1
-portal[row13].left = 282
-portal[row13].top = 164
-portal[row13].width = 114
-portal[row13].visible = 1
 portal[row0].left = 10
 portal[row0].top = 196
 portal[row0].width = 114
 portal[row0].visible = 1
-portal[row1].left = 282
-portal[row1].top = 196
-portal[row1].width = 114
-portal[row1].visible = 1
 portal[row9].left = 10
 portal[row9].top = 228
 portal[row9].width = 114
 portal[row9].visible = 1
-portal[row10].left = 282
-portal[row10].top = 228
-portal[row10].width = 114
-portal[row10].visible = 1
 portal[row15].left = 10
 portal[row15].top = 260
 portal[row15].width = 114
 portal[row15].visible = 1
+portal[row7].left = 282
+portal[row7].top = 100
+portal[row7].width = 114
+portal[row7].visible = 1
+portal[row4].left = 282
+portal[row4].top = 132
+portal[row4].width = 114
+portal[row4].visible = 1
+portal[row13].left = 282
+portal[row13].top = 164
+portal[row13].width = 114
+portal[row13].visible = 1
+portal[row1].left = 282
+portal[row1].top = 196
+portal[row1].width = 114
+portal[row1].visible = 1
+portal[row10].left = 282
+portal[row10].top = 228
+portal[row10].width = 114
+portal[row10].visible = 1
 portal[row16].left = 282
 portal[row16].top = 260
 portal[row16].width = 114
@@ -4752,159 +4784,39 @@ portal[remaining].width = 238
 portal[remaining].visible = valid]]></position>
   </template>
   <layout id="T20HaView">
+    <portalref portal="T20HaT0" taborder="1"/>
+    <portalref portal="T20HaT1" taborder="2"/>
+    <portalref portal="T20HaT2" taborder="3"/>
+    <portalref portal="T20HaT3" taborder="4"/>
+    <portalref portal="T20HaT4" taborder="5"/>
+    <portalref portal="T20HaT5" taborder="6"/>
     <templateref template="T20HaBody" dynamic="yes"/>
-    <templateref template="T20HaC" thing="T20HaC6" reference="T20HaC6" taborder="1"/>
-    <templateref template="T20HaU" thing="T20HaU6" reference="T20HaU6" taborder="2"/>
-    <templateref template="T20HaC" thing="T20HaC7" reference="T20HaC7" taborder="3"/>
-    <templateref template="T20HaU" thing="T20HaU7" reference="T20HaU7" taborder="4"/>
-    <templateref template="T20HaC" thing="T20HaC3" reference="T20HaC3" taborder="5"/>
-    <templateref template="T20HaU" thing="T20HaU3" reference="T20HaU3" taborder="6"/>
-    <templateref template="T20HaC" thing="T20HaC4" reference="T20HaC4" taborder="7"/>
-    <templateref template="T20HaU" thing="T20HaU4" reference="T20HaU4" taborder="8"/>
-    <templateref template="T20HaC" thing="T20HaC12" reference="T20HaC12" taborder="9"/>
-    <templateref template="T20HaU" thing="T20HaU12" reference="T20HaU12" taborder="10"/>
-    <templateref template="T20HaC" thing="T20HaC13" reference="T20HaC13" taborder="11"/>
-    <templateref template="T20HaU" thing="T20HaU13" reference="T20HaU13" taborder="12"/>
-    <templateref template="T20HaC" thing="T20HaC0" reference="T20HaC0" taborder="13"/>
-    <templateref template="T20HaU" thing="T20HaU0" reference="T20HaU0" taborder="14"/>
-    <templateref template="T20HaC" thing="T20HaC1" reference="T20HaC1" taborder="15"/>
-    <templateref template="T20HaU" thing="T20HaU1" reference="T20HaU1" taborder="16"/>
-    <templateref template="T20HaC" thing="T20HaC9" reference="T20HaC9" taborder="17"/>
-    <templateref template="T20HaU" thing="T20HaU9" reference="T20HaU9" taborder="18"/>
-    <templateref template="T20HaC" thing="T20HaC10" reference="T20HaC10" taborder="19"/>
-    <templateref template="T20HaU" thing="T20HaU10" reference="T20HaU10" taborder="20"/>
-    <templateref template="T20HaC" thing="T20HaC15" reference="T20HaC15" taborder="21"/>
-    <templateref template="T20HaU" thing="T20HaU15" reference="T20HaU15" taborder="22"/>
-    <templateref template="T20HaC" thing="T20HaC16" reference="T20HaC16" taborder="23"/>
-    <templateref template="T20HaU" thing="T20HaU16" reference="T20HaU16" taborder="24"/>
-    <templateref template="T20HaC" thing="T20HaC8" reference="T20HaC8" taborder="25"/>
-    <templateref template="T20HaC" thing="T20HaC5" reference="T20HaC5" taborder="26"/>
-    <templateref template="T20HaC" thing="T20HaC14" reference="T20HaC14" taborder="27"/>
-    <templateref template="T20HaC" thing="T20HaC2" reference="T20HaC2" taborder="28"/>
-    <templateref template="T20HaC" thing="T20HaC11" reference="T20HaC11" taborder="29"/>
-    <templateref template="T20HaC" thing="T20HaC17" reference="T20HaC17" taborder="30"/>
     <position><![CDATA[width = 564
 height = 454
-template[T20HaC6].left = 130
-template[T20HaC6].top = 96
-template[T20HaC6].width = 50
-template[T20HaC6].height = 30
-template[T20HaU6].left = 198
-template[T20HaU6].top = 96
-template[T20HaU6].width = 50
-template[T20HaU6].height = 30
-template[T20HaC7].left = 402
-template[T20HaC7].top = 96
-template[T20HaC7].width = 50
-template[T20HaC7].height = 30
-template[T20HaU7].left = 470
-template[T20HaU7].top = 96
-template[T20HaU7].width = 50
-template[T20HaU7].height = 30
-template[T20HaC3].left = 130
-template[T20HaC3].top = 128
-template[T20HaC3].width = 50
-template[T20HaC3].height = 30
-template[T20HaU3].left = 198
-template[T20HaU3].top = 128
-template[T20HaU3].width = 50
-template[T20HaU3].height = 30
-template[T20HaC4].left = 402
-template[T20HaC4].top = 128
-template[T20HaC4].width = 50
-template[T20HaC4].height = 30
-template[T20HaU4].left = 470
-template[T20HaU4].top = 128
-template[T20HaU4].width = 50
-template[T20HaU4].height = 30
-template[T20HaC12].left = 130
-template[T20HaC12].top = 160
-template[T20HaC12].width = 50
-template[T20HaC12].height = 30
-template[T20HaU12].left = 198
-template[T20HaU12].top = 160
-template[T20HaU12].width = 50
-template[T20HaU12].height = 30
-template[T20HaC13].left = 402
-template[T20HaC13].top = 160
-template[T20HaC13].width = 50
-template[T20HaC13].height = 30
-template[T20HaU13].left = 470
-template[T20HaU13].top = 160
-template[T20HaU13].width = 50
-template[T20HaU13].height = 30
-template[T20HaC0].left = 130
-template[T20HaC0].top = 192
-template[T20HaC0].width = 50
-template[T20HaC0].height = 30
-template[T20HaU0].left = 198
-template[T20HaU0].top = 192
-template[T20HaU0].width = 50
-template[T20HaU0].height = 30
-template[T20HaC1].left = 402
-template[T20HaC1].top = 192
-template[T20HaC1].width = 50
-template[T20HaC1].height = 30
-template[T20HaU1].left = 470
-template[T20HaU1].top = 192
-template[T20HaU1].width = 50
-template[T20HaU1].height = 30
-template[T20HaC9].left = 130
-template[T20HaC9].top = 224
-template[T20HaC9].width = 50
-template[T20HaC9].height = 30
-template[T20HaU9].left = 198
-template[T20HaU9].top = 224
-template[T20HaU9].width = 50
-template[T20HaU9].height = 30
-template[T20HaC10].left = 402
-template[T20HaC10].top = 224
-template[T20HaC10].width = 50
-template[T20HaC10].height = 30
-template[T20HaU10].left = 470
-template[T20HaU10].top = 224
-template[T20HaU10].width = 50
-template[T20HaU10].height = 30
-template[T20HaC15].left = 130
-template[T20HaC15].top = 256
-template[T20HaC15].width = 50
-template[T20HaC15].height = 30
-template[T20HaU15].left = 198
-template[T20HaU15].top = 256
-template[T20HaU15].width = 50
-template[T20HaU15].height = 30
-template[T20HaC16].left = 402
-template[T20HaC16].top = 256
-template[T20HaC16].width = 50
-template[T20HaC16].height = 30
-template[T20HaU16].left = 470
-template[T20HaU16].top = 256
-template[T20HaU16].width = 50
-template[T20HaU16].height = 30
-template[T20HaC8].left = 130
-template[T20HaC8].top = 320
-template[T20HaC8].width = 50
-template[T20HaC8].height = 30
-template[T20HaC5].left = 130
-template[T20HaC5].top = 352
-template[T20HaC5].width = 50
-template[T20HaC5].height = 30
-template[T20HaC14].left = 130
-template[T20HaC14].top = 384
-template[T20HaC14].width = 50
-template[T20HaC14].height = 30
-template[T20HaC2].left = 402
-template[T20HaC2].top = 320
-template[T20HaC2].width = 50
-template[T20HaC2].height = 30
-template[T20HaC11].left = 402
-template[T20HaC11].top = 352
-template[T20HaC11].width = 50
-template[T20HaC11].height = 30
-template[T20HaC17].left = 402
-template[T20HaC17].top = 384
-template[T20HaC17].width = 50
-template[T20HaC17].height = 30]]></position>
+portal[T20HaT0].left = 130
+portal[T20HaT0].top = 96
+portal[T20HaT0].width = 50
+portal[T20HaT0].height = 192
+portal[T20HaT1].left = 198
+portal[T20HaT1].top = 96
+portal[T20HaT1].width = 50
+portal[T20HaT1].height = 192
+portal[T20HaT2].left = 402
+portal[T20HaT2].top = 96
+portal[T20HaT2].width = 50
+portal[T20HaT2].height = 192
+portal[T20HaT3].left = 470
+portal[T20HaT3].top = 96
+portal[T20HaT3].width = 50
+portal[T20HaT3].height = 192
+portal[T20HaT4].left = 130
+portal[T20HaT4].top = 320
+portal[T20HaT4].width = 50
+portal[T20HaT4].height = 96
+portal[T20HaT5].left = 402
+portal[T20HaT5].top = 320
+portal[T20HaT5].width = 50
+portal[T20HaT5].height = 96]]></position>
   </layout>
   <panel id="T20HaForm" name="Harrowing reading" entity="T20HaEnt">
     <layoutref layout="T20HaView"/>

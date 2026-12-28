@@ -75,6 +75,38 @@ test("counter edits stay with their bonus even if children are visited backwards
   expect(field(hero, "Fortitude +1", "used")).toBe(0);
 });
 
+// Source: docs/adjustment-storage.md#fixed-counter-tables.
+test("a single editor declares its table portals before any template", () => {
+  const sections = parseXml(compile(harrowing)).children.map(entry => entry.tag);
+  expect(sections).toContain("portal");
+  expect(sections.lastIndexOf("portal")).toBeLessThan(sections.indexOf("template"));
+});
+
+// Source: docs/adjustment-storage.md#fixed-counter-tables, lawful good reading.
+test("editing a penalty and spending Attack leave Fortitude available in In-Play", () => {
+  const { fresh, run, field } = pools(harrowing);
+  const hero = fresh();
+  expect(run(hero, { alignment: "LG", draw: [18,19,10,37,0,1,28,46,44] }))
+    .toEqual([[0,0,0,0,-1,0],zero]);
+  field(hero, "Attack +2", "used", 1);
+  run(hero);
+  field(hero, "Will -1", "max", 0);
+  field(hero, "Skills -1", "max", 1);
+  const skills = [0,0,0,-1,0,0];
+  expect(run(hero)).toEqual([skills,zero]);
+  const available = hero.actions.filter(a => a.shown);
+  expect(available.map(a => a.actName)).toContain("Attack +1");
+  expect(available.map(a => a.actName)).not.toContain("Attack +2");
+  const fort = available.find(a => a.actName === "Fortitude +2")!;
+  fort.abilActive = 1;
+  expect(run(hero)).toEqual([skills,[0,0,2,0,0,0]]);
+  fort.abilActive = 0;
+  expect(run(hero)).toEqual([skills,zero]);
+  expect(field(hero, "Fortitude +2", "used")).toBe(1);
+  expect(field(hero, "Attack +2", "used")).toBe(1);
+  expect(hero.labels.remaining).toBe("6 / 8 remaining");
+});
+
 // Source: docs/adjustment-storage.md, Fortitude counters on a fresh hero.
 test("Used limits follow the new draw immediately, without a manual edit", () => {
   const { fresh, run, press, field, useLimit } = pools(harrowing);

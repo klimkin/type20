@@ -16,7 +16,7 @@ function pick(frame: Frame, owner: string): PickState {
 
 type Statement = (frame: Frame) => void | "done" | "break" | "valid";
 
-function tagFilter(source: string, use: TagUse) {
+export function tagFilter(source: string, use: TagUse) {
   const tokens = source.match(/!?\w+\.\w+|[()&|]|\S/g) ?? [];
   let index = 0;
   type Predicate = (pick: PickState) => boolean;

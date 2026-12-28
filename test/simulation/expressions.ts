@@ -220,7 +220,7 @@ export function location(token: string): [Slot, string] {
   if (token === "#dc[xChannel]") return [f => f.hero.sheet, "xChannel"];
   const difficulty = /^#dc\[(\w+)\]$/.exec(token);
   if (difficulty) return [f => required(f.hero.abilities[difficulty[1]!], token), "abDC"];
-  if ((match = /^portal\[(\w+)\]\.(visible|left|top|width)$/.exec(token)))
+  if ((match = /^portal\[(\w+)\]\.(visible|left|top|width|height)$/.exec(token)))
     return [f => required(f.ui, token), match[1] + "_" + match[2]];
   if ((match = /^(?:root\.)?gizmo\.child\[(\w+)\]\.field\[(\w+)\]\.(?:value|text)$/.exec(token))) {
     const [,child,key] = match;
@@ -256,6 +256,7 @@ export function location(token: string): [Slot, string] {
     return [f => f.hero.sheet, key];
   }
   if (/^[a-z]\w*$/i.test(token)) return [f => {
+    if (f.timing === "Position" && (token === "width" || token === "height")) return required(f.ui,token);
     if (!Object.hasOwn(f.locals, token)) throw Error("Undeclared simulation variable: " + token);
     return f.locals;
   }, token];
