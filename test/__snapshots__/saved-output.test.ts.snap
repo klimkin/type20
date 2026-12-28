@@ -4349,7 +4349,7 @@ portal[count].visible = 1]]></position>
       <action action="info"/>
       <mouseinfo/>
     </portal>
-    <portal id="reroll" style="actSmall">
+    <portal id="reroll" style="actBig">
       <action action="trigger" buttontext="Reroll" confirm="Replace all 9 results and reset spent uses? This cannot be undone.">
         <trigger><![CDATA[var poolData as string
 var poolTotal as number
@@ -4362,7 +4362,7 @@ field[pMode].value = 1]]></trigger>
     </portal>
     <portal id="selection" style="lblNormal">
       <label>
-        <labeltext><![CDATA[@text = "Opposite alignment for next draw"
+        <labeltext><![CDATA[@text = "Opposite for next draw"
 if (field[abUserVal].value = 1) then
   @text = @text & "   LG"
 endif
@@ -4636,12 +4636,17 @@ choose = 0
 if (field[abValue].value >= 2) then
   choose = 1
 endif
-portal[heading].left = 6
-portal[heading].top = 6
-portal[heading].width = 218
+portal[heading].left = 134 - portal[heading].width / 2
+portal[heading].top = 10
 portal[heading].visible = 1 - choose
-portal[info].left = 226
-portal[info].top = 7
+var result as number
+if (choose <> 0) then
+  result = 226
+else
+  result = 140 + portal[heading].width / 2
+endif
+portal[info].left = result
+portal[info].top = 9
 portal[info].visible = 1
 var roll as number
 roll = 0
@@ -4650,28 +4655,35 @@ if (field[abValue].value = 1) then
 elseif (field[abValue].value = 3) then
   roll = 1
 endif
-portal[reroll].left = 492
+var result2 as number
+if (choose <> 0) then
+  result2 = 476
+else
+  result2 = 378
+endif
+portal[reroll].left = result2
 portal[reroll].top = 7
+portal[reroll].width = 80
 portal[reroll].visible = roll
 portal[selection].left = 4
 portal[selection].top = 8
 portal[selection].width = 220
 portal[selection].visible = choose
 portal[pick0].left = 252
-portal[pick0].top = 7
-portal[pick0].width = 52
+portal[pick0].top = 9
+portal[pick0].width = 50
 portal[pick0].visible = choose
-portal[pick1].left = 310
-portal[pick1].top = 7
-portal[pick1].width = 52
+portal[pick1].left = 308
+portal[pick1].top = 9
+portal[pick1].width = 50
 portal[pick1].visible = choose
-portal[pick2].left = 368
-portal[pick2].top = 7
-portal[pick2].width = 52
+portal[pick2].left = 364
+portal[pick2].top = 9
+portal[pick2].width = 50
 portal[pick2].visible = choose
-portal[pick3].left = 426
-portal[pick3].top = 7
-portal[pick3].width = 52
+portal[pick3].left = 420
+portal[pick3].top = 9
+portal[pick3].width = 50
 portal[pick3].visible = choose
 portal[uses].left = 4
 portal[uses].top = 38
@@ -4775,12 +4787,12 @@ if (field[abValue].value >= 0) then
   valid = 1
 endif
 portal[summary].left = 10
-portal[summary].top = 421
-portal[summary].width = 238
+portal[summary].top = 418
+portal[summary].width = 272
 portal[summary].visible = valid
-portal[remaining].left = 316
-portal[remaining].top = 421
-portal[remaining].width = 238
+portal[remaining].left = 282
+portal[remaining].top = 418
+portal[remaining].width = 272
 portal[remaining].visible = valid]]></position>
   </template>
   <layout id="T20HaView">
@@ -4792,7 +4804,7 @@ portal[remaining].visible = valid]]></position>
     <portalref portal="T20HaT5" taborder="6"/>
     <templateref template="T20HaBody" dynamic="yes"/>
     <position><![CDATA[width = 564
-height = 454
+height = 438
 portal[T20HaT0].left = 130
 portal[T20HaT0].top = 96
 portal[T20HaT0].width = 50

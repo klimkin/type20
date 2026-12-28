@@ -1,4 +1,4 @@
-import { compileEditor,place,type Placement } from "../compiler/editor";
+import { compileEditor,place,portalWidth,type Placement } from "../compiler/editor";
 import type { FixedTable } from "../compiler/form";
 import { gizmo,inGizmo } from "../adjustment";
 import { components } from "./components";
@@ -6,7 +6,7 @@ import { allowEdits,cases,declare,forEachPick,increase,set,stopIf,when,type Effe
 import { indexed,length,mid,replaceCell,same } from "../compiler/collections";
 import { type DataEntry,type Thing } from "../compiler/document";
 import { absent,atLeast,each,eq,gt,loading,local,lt,numberField,
-  matchAny,present,subtract,tagged,tagNumber,type Numeric,type Test } from "./expressions";
+  divide,matchAny,present,select,subtract,sum,tagged,tagNumber,type Numeric,type Test } from "./expressions";
 import { bindings,type poolControls } from "./pool-form";
 import { renderEditor } from "./owner-form";
 import type { PoolPlan } from "./pool-plan";
@@ -117,19 +117,28 @@ export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolContr
   }
   const mode = view.mode;
   const choose = view.choices.length ? visibility("choose",atLeast(mode,2)) : 0;
-  content.push(place(view.heading,6,6,218,subtract(1,choose)),place({kind:"info",id:"info"},226,7,"native"));
+  // Center the title and help icon as one group over the left column.
+  // A choice prompt replaces the title and needs the full header width.
+  const leftCenter = (width-stride)/2, rightCenter = leftCenter+stride;
+  const info = {kind:"info",id:"info"} as const;
+  const halfTitle = divide(portalWidth(view.heading),2);
+  const center = view.reroll ? leftCenter : width/2;
+  const atChoice = (normal: Numeric,alternate: number) =>
+    view.choices.length ? select(present(choose),alternate,normal) : normal;
+  content.push(place(view.heading,subtract(center-12,halfTitle),10,"native",subtract(1,choose)),
+    place(info,atChoice(sum(center-6,halfTitle),226),9,"native"));
   if (view.reroll) {
     const roll = visibility("roll",eq(mode,1),eq(mode,3));
-    content.push(place(view.reroll,width-72,7,"native",roll));
+    content.push(place({...view.reroll,large:true},atChoice(rightCenter-40,width-88),7,80,roll));
   }
   let y = 38;
   if (view.choices.length) {
     // Share the header with the selector so ordinary draws have no empty rows.
     content.push(place(view.selection,4,8,220,choose));
-    const slot = Math.max(58,...view.choices.map(c => c.label.length*8+20));
-    const columns = Math.floor((width-252-(view.reroll ? 76 : 0))/slot);
+    const slot = Math.max(56,...view.choices.map(c => c.label.length*8+20));
+    const columns = Math.floor((width-252-(view.reroll ? 88 : 0))/slot);
     if (!columns) throw Error("Choice label exceeds counter grid width");
-    view.choices.forEach((button,i) => content.push(place(button,252+i%columns*slot,7+step*Math.floor(i/columns),slot-6,choose)));
+    view.choices.forEach((button,i) => content.push(place(button,252+i%columns*slot,9+step*Math.floor(i/columns),slot-6,choose)));
     y += step*(Math.ceil(view.choices.length/columns)-1);
   }
   const order = plan.tracking?.targetOrder?.map(target => target.key);
@@ -173,11 +182,12 @@ export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolContr
   section(consumables,true);
   section(ongoing,false);
   const valid = visibility("valid",atLeast(mode,0));
-  content.push(place(view.summary,10,y+5,238,valid));
-  if (consumables.length) content.push(place({...view.hint,id:"remaining"},width-248,y+5,238,valid));
+  const footer = y+2;
+  content.push(place(view.summary,(consumables.length ? leftCenter : width/2)-stride/2,footer,stride,valid));
+  if (consumables.length) content.push(place({...view.hint,id:"remaining"},rightCenter-stride/2,footer,stride,valid));
   const entries: DataEntry[] = [
     ...records,template(plan,drawnColumn),...(consumables.length ? [template(plan,usedColumn)] : []),
-    ...renderEditor({prefix,title:view.title,width,height:y+38,content},tables),
+    ...renderEditor({prefix,title:view.title,width,height:footer+20,content},tables),
   ];
   return { ...changes(plan),entries,children:records.map(([,row]) => ["bootstrap",{thing:row.id}] as const) };
 }

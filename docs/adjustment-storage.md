@@ -166,15 +166,27 @@ save from +0 to +2. Turning it off restored +0. Reopening the editor
 showed Attack +2 and Fortitude +2 at 1/1 with six of eight uses left.
 
 With explicit column tab order, the unaligned hero trial above gave
-the same counts and skill penalty. Clicking focused the selected
-counter. Sending Tab through automation moved focus out of the dialog,
-so the full keyboard traversal remains unverified.
+the same counts and skill penalty.
 
-On December 28, 2026, clicking Fortitude +1 Drawn on an unaligned hero
-gave it focus and showed 0/1 Used. Sending Tab targeted the disabled
-parent window instead of the editor. The same focus loss occurred in
-the standard feat search box when sending text. This leaves the physical
-Tab order unknown.
+On December 28, 2026, A keyboard test verified both directions with a physical
+keyboard in Hero Lab. Tab moved focus down the +1 Drawn column, then
+down +1 Used. It followed the same order on the right, +2 Drawn then
++2 Used, before reaching Ongoing penalties. Shift+Tab retraced the
+same path in reverse.
+
+Automated Tab and Shift+Tab targeted the disabled parent window.
+The same focus loss occurred when sending text to the standard feat
+search box.
+
+In the December 28 layout trial, Classic measured the static title
+before positioning the help icon. The title and icon sat above the
+assigned total, with the larger native Reroll button above the remaining
+total. Both totals fit after reducing the panel height by 16 pixels.
+The True Neutral prompt “Opposite alignment for next draw” crowded
+out the selected alignment. With “Opposite for next draw”, LG, the
+help icon, all four choices and Reroll fit on one line. Reopening the
+editor after switching the hero to Lawful Good preserved the reading
+with 9/9 assigned and 7/7 remaining.
 
 ## 6. Earlier Harrowing trials with the standard editor
 

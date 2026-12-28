@@ -9,12 +9,17 @@ import type { Fields } from "./expressions";
 
 export type Tracker = { root: Fields; actions: Fields[]; ui: Fields; labels: Record<string,string>; children: Record<string,Fields>; limits: Fields };
 
+// The host supplies the native caption width before the position script.
+// Use a representative width from the Harrowing editor. Layout tests can
+// override it to exercise different fonts without simulating font metrics.
+const nativeSizes = { heading_width: 72 };
+
 // Resolve clicks by the caption beside the actual table row. Using the
 // child's name as the caption would hide misplaced or mis-sorted rows.
 function tableRows(doc: Element, layout: Element, child: Element, body: Element) {
   const rows = new Map<string,{ template: Element; label: string }>();
   if (!layout.all("portalref").length) return rows;
-  const ui: Fields = {}, root: Fields = { abValue: 0, Notes: "" };
+  const ui: Fields = {...nativeSizes}, root: Fields = { abValue: 0, Notes: "" };
   script(body.one("position").text,"Position")(root,{ui});
   const captions = body.all("portal").filter(p => p.attr("id").startsWith("row")).map(p => {
     const id = p.attr("id");
@@ -136,7 +141,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   const afterBound = jobs.find(job => chronological(job,bound) >= 0);
   function fresh(pDuration = ""): Tracker {
     return { root:{ pDuration,pIsOn:1,pAdjust:0,pMode:0,Notes:"",abUserVal:0 },
-      actions:structuredClone(instances),ui:{},labels:{},children:structuredClone(children),limits:{} };
+      actions:structuredClone(instances),ui:{...nativeSizes},labels:{},children:structuredClone(children),limits:{} };
   }
   function press({root,ui}: Tracker, label: string) {
     const button = buttons.get(label);
@@ -178,6 +183,8 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
     // A compact editor without an edit toggle keeps its buttons visible
     // even on damaged data. The button scripts still protect the save.
     const editing = !("edit_visible" in ui) || (!damaged && !!root.pAdjust);
+    const bottom = tables.size ? Number(ui.summary_top) : height - 33;
+    if (tables.size) assert(bottom + 18 <= height, "Clipped totals");
     const seen = new Set<string>();
     cells.forEach((key,i) => {
       const notes = String(root.Notes);
@@ -186,7 +193,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
       if (!controls.size) for (const op of ["inc","dec"]) assert.equal(!!ui[op+i+"_visible"],editing);
       if (ui[key+"_visible"]) {
         const top = Number(ui[key+"_top"]), xy = ui[key+"_left"]+","+top;
-        assert(!seen.has(xy) && top + 30 <= height - 33,xy);
+        assert(!seen.has(xy) && top + 30 <= bottom,xy);
         seen.add(xy);
       }
     });

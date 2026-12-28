@@ -67,7 +67,7 @@ export function byAlignment(outcomes: Outcomes) {
         return { ...guard, effect: outcomes.otherwise };
       }),
       prompt,
-      { missing: "Choose an alignment on Background or enter effects manually.", choice: "Opposite alignment" },
+      { missing: "Choose an alignment on Background or enter effects manually.", choice: "Opposite" },
     );
   };
 }

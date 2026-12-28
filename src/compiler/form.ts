@@ -6,7 +6,7 @@ import { renderEffects, type Effects } from "./effects";
 
 type Input =
   | { kind: "info" }
-  | { kind: "button"; label: string; confirm?: string; actions: Effects }
+  | { kind: "button"; label: string; large?: boolean; confirm?: string; actions: Effects }
   | { kind: "toggle"; bind: Saved<number>; label: string }
   | { kind: "caption"; text: string; title?: boolean }
   | { kind: "picker"; bind: Selection; component: string; initial?: string; filter?: Filter; visible?: number }
@@ -34,7 +34,7 @@ export type Form = {
 const common = { kind: "string", id: "string", caption: "value?" } as const;
 const controlShapes = {
   info: common,
-  button: { ...common, label: "string", confirm: "string?", actions: "array" },
+  button: { ...common, label: "string", large: "boolean?", confirm: "string?", actions: "array" },
   toggle: { ...common, bind: "value", label: "string" },
   caption: { ...common, text: "string", title: "boolean?" },
   picker: { ...common, bind: "value", component: "string", initial: "string?", filter: "value?", visible: "value?" },
@@ -58,7 +58,7 @@ export function input(c: Control): Portal {
     case "button":
       if (c.confirm !== undefined && !c.confirm.trim()) throw Error(label + " — Expected confirmation text");
       if (!c.actions.length) throw Error("Empty button: "+id);
-      return ["portal",{ id,style: "actSmall" },["action",{ action: "trigger",buttontext: c.label,
+      return ["portal",{ id,style: c.large ? "actBig" : "actSmall" },["action",{ action: "trigger",buttontext: c.label,
         ...(c.confirm && { confirm: c.confirm }) },["trigger",{},renderEffects(c.actions,new Scope("trigger"))]]];
     case "toggle": return ["portal",{ id,style: "chkNormal" },["checkbox",{ field: key(c.bind.id),message: c.label }]];
     case "caption": return ["portal",{ id,style: c.title ? "lblTitle" : "lblNormal" },

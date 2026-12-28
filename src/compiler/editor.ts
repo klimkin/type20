@@ -2,7 +2,7 @@ import { checkShape, integerInRange, type NonEmpty } from "./identity";
 import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
 import { allowEdits, declare, effect, increase, procedure, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
-import { gt,local,lt,read,Scope,type Numeric,type Test } from "./expressions";
+import { expr,gt,key,local,lt,read,Scope,type Numeric,type Test } from "./expressions";
 import { mid,replaceCell } from "./collections";
 import type { Saved } from "./state";
 
@@ -20,6 +20,9 @@ export function place<const A extends Effects, const M extends Choices>(
 ): Placement {
   return { control,left,top,width,visible };
 }
+
+// Classic sizes static captions with the current font before positioning.
+export const portalWidth = (control: Control) => expr<number>(() => "portal["+key(control.id)+"].width");
 
 export function compileEditor(editor: Editor) {
   checkShape(editor, { prefix: "string", title: "string", width: "value", height: "value", content: "array" }, "Editor");

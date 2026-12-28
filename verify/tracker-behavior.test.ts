@@ -564,6 +564,34 @@ test("Wild watch draws distinct races at the catalog boundary", () => {
   }
 });
 
+// Harrowing editor feedback, 2026-12-28. Keep help next to the title
+// and center each header group over its corresponding total.
+test("counter headers and totals stay paired when the title width changes", () => {
+  const { fresh, run, press } = pools(harrowing);
+  const hero = fresh();
+  const left = (id: string) => Number(hero.ui[id+"_left"]);
+  const right = (id: string) => left(id)+Number(hero.ui[id+"_width"]);
+  const center = (id: string) => (left(id)+right(id))/2;
+  for (const width of [72, 112, 180]) {
+    hero.ui.heading_width = width;
+    run(hero, { alignment: "LG", draw: [0, 9, 10, 18, 19, 24, 36, 45, 46] });
+    const gap = left("info")-right("heading");
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(10);
+    expect((left("heading")+left("info")+18)/2).toBeCloseTo(center("summary"), 0);
+    expect(center("reroll")).toBe(center("remaining"));
+    expect(hero.ui.summary_top).toBe(hero.ui.remaining_top);
+  }
+  run(hero, { alignment: "N" });
+  press(hero, "LG");
+  run(hero, { alignment: "N" });
+  expect(hero.ui.reroll_visible).toBe(1);
+  expect(hero.labels.selection).toContain("LG");
+  expect(right("selection")).toBeLessThan(left("info"));
+  expect(left("info")+18).toBeLessThan(left("pick0"));
+  expect(right("pick3")).toBeLessThan(left("reroll"));
+});
+
 // Source: docs/simulator.md#harrowing-controls, one hero changing alignment.
 test("Harrowing switches controls without replacing the reading or spent uses", () => {
   const { fresh, run, press, field } = pools(harrowing);
