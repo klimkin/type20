@@ -3,7 +3,7 @@ import {
   type Form, type Numeric, type Target,
 } from "../program";
 import { checkShape, ruleLabel } from "../compiler/identity";
-import { lookup, checkReplacement, type ComponentIdentity } from "./validation";
+import { lookup, checkItemFields, checkReplacement, type ComponentIdentity } from "./validation";
 import { checkIdentity, identityShape, tag, type CatalogRecord } from "../compiler/records";
 import { bodySlots, type BodySlot } from "./catalog";
 import { effectShape, equipmentEffects, magicItemVisibility, type EquipmentOptions } from "./record-effects";
@@ -42,6 +42,7 @@ export function customMagicItem<C extends string = "Wondrous">(spec:
   checkShape(record.identity, identityShape, label);
   checkShape<ItemAppearance>(appearance, { component: "string", type: "string", school: "string" }, label + " appearance");
   checkReplacement(appearance.component, record.identity);
+  checkItemFields(record.fields, record.identity);
   const compiled = equipmentEffects({ id: record.identity.id, name: record.identity.name, ...record, grants: grants ?? [] });
   return {
     ...record,component: appearance.component,transaction: 2, analysis: compiled.analysis,

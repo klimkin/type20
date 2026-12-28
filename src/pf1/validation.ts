@@ -124,7 +124,7 @@ export function referenceId(ref: RecordRef | CatalogRecord, ...expected: string[
 
 type Rule = { id: string; name: string };
 
-// Single-file builds skip type checking. Only declared keys are valid names.
+// Programmatic builds can bypass type checking. Only declared keys are valid names.
 export function lookup<T extends object>(names: T, value: unknown, kind: string, rule?: Rule) {
   if (typeof value !== "string" || !Object.hasOwn(names, value)) {
     const prefix = rule ? ruleLabel(rule.id, rule.name) + " — " : "";
@@ -163,9 +163,19 @@ export function quantity(value: unknown, name: string, rule?: Rule, minimum = 0,
 }
 
 // Prices and weights can be fractional.
-export function nonnegative(value: number, name: string, rule: Rule) {
-  if (!Number.isFinite(value) || value < 0)
+export function nonnegative(value: unknown, name: string, rule: Rule) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
     throw Error(ruleLabel(rule.id, rule.name) + " — Expected a nonnegative " + name + ", received " + describeInput(value));
+}
+
+// Native field dictionaries bypass the options of the named item builders.
+export function checkItemFields(fields: CatalogRecord["fields"], rule: Rule) {
+  if (!fields) return;
+  for (const [key, label] of [["gCost", "cost"], ["gWeight", "weight"], ["iPriceCash", "gold price"]] as const) {
+    if (fields[key] !== undefined) nonnegative(fields[key], label + " (" + key + ")", rule);
+  }
+  if (fields.iCL !== undefined) quantity(fields.iCL, "caster level (iCL)", rule);
+  if (fields.iPrice !== undefined) quantity(fields.iPrice, "price bonus (iPrice)", rule, 1);
 }
 
 export function signedInteger(value: number, name = "", rule?: Rule) {

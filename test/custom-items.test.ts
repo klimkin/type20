@@ -58,7 +58,18 @@ test("direct item builds reject malformed dictionaries before merging or emittin
   }
   for (const entries of [5, [1], { bad: 2 }, { "-1": 2 }, { 1: NaN }, { 1: "2" }])
     expect(() => render({ ...raw, tables: { scores: entries as never } })).toThrow(/Test item.*scores/);
-  expect(() => render({ ...raw, fields: { gCost: Infinity } })).toThrow(/Test item.*gCost/);
+  // docs/catalogs.md, equipment prices and weights can be fractional, caster levels cannot.
+  for (const [field, invalid] of [
+    ["gCost", [-1, Infinity, "1"]], ["gWeight", [-1, NaN]], ["iCL", [-2, 0.5, "2"]],
+    ["iPrice", [0, 0.5]], ["iPriceCash", [-1]],
+  ] as const) for (const value of invalid) {
+    const fields = { [field]: value };
+    const problem = new RegExp("Test item.*" + field);
+    expect(() => customMagicItem({ identity, editor, fields })).toThrow(problem);
+    expect(() => render({ ...raw, fields })).toThrow(problem);
+    expect(() => render({ ...raw, companion: { ...raw, fields } })).toThrow(problem);
+  }
+  expect(() => render(customMagicItem({ identity, editor, fields: { gCost: 0.5, gWeight: 0, iCL: 1 } }))).not.toThrow();
   const valid = render({ ...raw, fields: { gCost: 517 }, tables: { scores: { 0: -3 } } });
   expect(valid).toContain('field="gCost" value="517"');
   expect(valid).toContain('field="scores" index="0" value="-3"');

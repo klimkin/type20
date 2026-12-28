@@ -209,7 +209,9 @@ positive fixed amount or dice such as `d6` or `2d4`. Set the critical minimum
 between 1 and 20 and the multiplier to at least 2.
 
 Monster hit dice and hit points must be positive integers. Challenge,
-gear cost and weight must be finite and nonnegative. A property price uses
+gear cost and weight must be finite and nonnegative. These checks also
+apply to numeric fields in custom items and raw Pathfinder records.
+Use numbers for costs, weights and caster levels, including zero. A property price uses
 either a positive integer `bonus` or a nonnegative `gold` amount.
 For creature forms, omit unused ranges and resistances. Explicit ratings
 must be positive. Speed and reach can be zero.
@@ -515,3 +517,6 @@ After the fix a fixed item, a calculated item and a custom item with
 a caption in its purchase editor all showed 0/3 in inventory at Charisma
 10. The worn belt appeared on the Special tab. Its In-Play switch raised
 Fortitude from +0 to +2. The dashboard Specials column remained blank.
+The test dagger gave +0 Will in inventory, +1 while wielded and +0
+after removal. Fire resistance 7 appeared only while wielding it.
+The test weapon still had the minimum +1 enhancement warning.

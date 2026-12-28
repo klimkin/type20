@@ -1,5 +1,5 @@
 import { type NonEmpty, checkObject, checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
-import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, type NamedChoice, lookup, namedId } from "./validation";
+import { quantity, nonnegative, referenceId, checkItemFields, checkReplacement, recordHeader, type Identity, type NamedChoice, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, checkIdentity, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, find, numberField, on, present, when, type Effect } from "../program";
 import { grantMarkers } from "./grants";
@@ -20,6 +20,7 @@ export function catalog<const R extends readonly CatalogRecord[]>(spec: Paramete
     checkObject(record, spec.name + " — Catalog record");
     checkIdentity(record.identity);
     checkReplacement(record.component, record.identity);
+    checkItemFields(record.fields, record.identity);
     const label = ruleLabel(record.identity.id, record.identity.name);
     checkShape({ grants: record.grants, tags: record.tags }, { grants: "array?", tags: "array?" }, label);
     const markers = grantMarkers((record.grants ?? []).flatMap(grant => {
