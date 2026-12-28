@@ -1,13 +1,14 @@
 import { type NonEmpty, integerInRange, checkShape, describeInput } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
-import { Scope, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
+import { Scope, nestedNamespace, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
 
 // Raw IDs accepted by Classic, in evaluation order (docs/simulator.md).
 export const phases = ["First", "PreLevel", "Level", "PostLevel", "PreAttr", "Attr", "PostAttr", "Final", "Validation", "Render"] as const;
 export type Phase = typeof phases[number];
 export type Schedule = { phase: Phase; priority?: number };
-export const callsProcedure = (body: string) => /^\s*call\s/im.test(body);
+export const procedureCalls = (body: string) => Array.from(body.matchAll(/^\s*call\s+(\w+)/gim), match => match[1]!);
+export const callsProcedure = (body: string) => procedureCalls(body).length > 0;
 export type Options = { index?: number; leadingNewline?: boolean; explicitIndex?: boolean };
 export type Program =
   | { kind: "run"; stage: Schedule; body: Effects; options: Options }
@@ -135,8 +136,22 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
   checkShape(p, { id: "string", context: "string", body: "array", shared: "string?" }, "Procedure");
   if (p.context !== "pick" && p.context !== "label")
     throw Error("Unknown procedure context, received " + describeInput(p.context));
-  const scope = new Scope(p.context === "label" ? "label" : "procedure",p.id,caller);
-  return ["procedure",{ id: key(p.id),...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },renderEffects(p.body,scope)];
+  const id = key(p.id);
+  const kind = p.context === "label" ? "label" : "procedure";
+  let code = renderEffects(p.body, new Scope(kind, id, caller === "stub" ? "" : undefined));
+  const calls = procedureCalls(code);
+  if (calls.length) {
+    // Leaf procedures can reuse the same short names. A procedure
+    // that calls another needs names disjoint from all its callees.
+    const namespace = nestedNamespace(id);
+    for (const callee of calls) {
+      if (callee.toLowerCase() === id.toLowerCase()) throw Error("Recursive procedure call " + id);
+      if (namespace === nestedNamespace(callee))
+        throw Error("Private name collision between procedures " + id + " and " + callee + ". Rename one procedure.");
+    }
+    code = renderEffects(p.body, new Scope(kind, id, namespace));
+  }
+  return ["procedure",{ id,...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },code];
 }
 
 export function compileSharedEvaluation(id: string, script: Evaluation) {

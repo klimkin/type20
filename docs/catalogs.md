@@ -293,7 +293,16 @@ const pricing = p.on("level", [
 ]);
 ```
 
-Hero Lab shares parameters by variable name. The compiler declares them in the procedure and caller, reuses declarations on repeated calls and keeps procedure locals separate from caller locals. Names such as `t20p1` (`t20p` followed by a positive integer) are reserved for private variables. Use other names for parameters. Assign inputs on each call and write outputs on every return path. The compiler checks field types and slot ranges. The author still needs to select fields and components supported by the target record in Hero Lab.
+Hero Lab shares parameters by variable name. The compiler declares them
+in the procedure and caller, reuses declarations on repeated calls and
+keeps locals private across [nested calls](simulator.md#nested-procedure-calls).
+Assign inputs on each call and write outputs on every return path. Choose
+fields and components supported by the target record in Hero Lab.
+
+Avoid the compiler's `t20p` and `t20q` prefixes in parameter names.
+Type20 derives short private names from the IDs of procedures that call
+others. If two IDs on a call produce the same short prefix, the build
+names both procedures so you can rename one.
 
 Two [Hero Lab procedure rules](simulator.md#shared-button-and-label-procedures)
 also apply to calls from buttons and labels.

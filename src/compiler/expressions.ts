@@ -14,6 +14,13 @@ const reserved = new Set(["activated", "count"]);
 // Hero Lab exchanges every matching declaration across a call, even
 // compiler temporaries. Only explicit parameters should cross that boundary.
 const privatePrefix = "t20p";
+const nestedPrefix = "t20q";
+
+// Procedure IDs can differ only at the very end. Keep a short, stable
+// identifier even for calls into other files, and check it at every edge.
+export function nestedNamespace(id: string) {
+  return nestedPrefix + Bun.SHA256.hash(id.toLowerCase(), "hex").slice(0,4);
+}
 
 type Loop = {
   kind: "eachpick" | "eachthing" | "range" | "while";
@@ -27,7 +34,7 @@ export function guardLoop(flag: string, body: string) {
 
 export class Scope {
   constructor(readonly script: ScriptKind = "eval", readonly procedure?: string,
-    private readonly caller: "script" | "stub" = "script") {}
+    private readonly namespace = procedure ? privatePrefix : "") {}
   selectionReads?: Set<string>;
   private initialized = new Set<string>();
   private editsAllowed = false;
@@ -149,10 +156,17 @@ export class Scope {
   }
   allocate(v: Local<number | string>) {
     if (this.variables.has(v)) throw Error("Repeated declaration: " + v.hint);
-    const hint = this.procedure && this.caller === "script" ? privatePrefix + (this.variables.size + 1)
-      : v.hint.toLowerCase().startsWith(privatePrefix) ? "v" + v.hint : v.hint;
-    let name = hint.slice(0,10);
-    for (let i = 2; this.names.has(name.toLowerCase()); i++) name = hint.slice(0,10-String(i).length)+i;
+    let name: string;
+    if (this.namespace) {
+      const index = this.variables.size + 1;
+      name = this.namespace + (this.namespace === privatePrefix ? index : index.toString(36));
+      if (name.length > 10) throw Error("Too many private variables in procedure " + this.procedure);
+    } else {
+      const lower = v.hint.toLowerCase();
+      const hint = lower.startsWith(privatePrefix) || lower.startsWith(nestedPrefix) ? "v" + v.hint : v.hint;
+      name = hint.slice(0,10);
+      for (let i = 2; this.names.has(name.toLowerCase()); i++) name = hint.slice(0,10-String(i).length)+i;
+    }
     this.names.add(name.toLowerCase());
     this.variables.set(v,name);
     return name;
@@ -170,7 +184,9 @@ export class Scope {
   }
   parameter(name: string, kind: string) {
     const id = key(name).toLowerCase();
-    if (reserved.has(id) || (id.startsWith(privatePrefix) && /^[1-9]\d*$/.test(id.slice(privatePrefix.length))))
+    if (reserved.has(id) ||
+        (id.startsWith(privatePrefix) && /^[1-9]\d*$/.test(id.slice(privatePrefix.length))) ||
+        (id.startsWith(nestedPrefix) && /^[0-9a-f]{4}[0-9a-z]{1,2}$/.test(id.slice(nestedPrefix.length))))
       throw Error("Reserved procedure parameter name: " + name);
     if (id.length > 10 || (this.names.has(id) && this.parameters.get(id) !== kind))
       throw Error("Conflicting procedure parameter: " + name);

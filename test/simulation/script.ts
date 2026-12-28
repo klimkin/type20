@@ -275,8 +275,7 @@ function statement(line: string, use: TagUse): Statement {
 
 // A procedure shares only locals declared by both it and the calling script.
 // Its other locals survive calls to that procedure in this evaluation.
-function procedure(id: string, source: string, use: TagUse): Statement {
-  const body = parse(source, new Map(), use, id);
+function procedure(id: string, source: string, body: Statement): Statement {
   const parameters = [...source.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)].map(m => m[1]!);
   return frame => {
     const shared = parameters.filter(name => Object.hasOwn(frame.locals, name));
@@ -294,7 +293,7 @@ const protectedFields = new Set([
   "abilactive","abilact2","actuser","gisequip","trkuser","usrindex",
 ]);
 
-function parse(source: string, procedures: ReadonlyMap<string, string>, use: TagUse, procedureId?: string, trigger = false): Statement {
+function parse(source: string, resolve: (id: string) => Statement, use: TagUse, procedureId?: string, trigger = false): Statement {
   const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
   let cursor = 0;
   const loops: string[] = [];
@@ -378,8 +377,7 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
           else f.focus = "$class";
         });
       } else if (line.startsWith("call ")) {
-        const id = line.slice(5);
-        steps.push(procedure(id, required(procedures.get(id), line), use));
+        steps.push(resolve(line.slice(5)));
       } else steps.push(statement(line, use));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
@@ -399,7 +397,19 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
 // cannot hide a typo. Validate against each fixture before changing state.
 function compileScript(source: string, procedures: ReadonlyMap<string, string>, trigger = false): Statement {
   const names = new Set<string>();
-  const run = parse(source, procedures, name => { names.add(name); return name; }, undefined, trigger);
+  const use: TagUse = name => { names.add(name); return name; };
+  const parsed = new Map<string, Statement | null>();
+  function resolve(id: string): Statement {
+    const cached = parsed.get(id);
+    if (cached === null) throw Error("Recursive procedure call " + id);
+    if (cached) return cached;
+    const text = required(procedures.get(id), "call " + id);
+    parsed.set(id, null);
+    const run = procedure(id, text, parse(text, resolve, use, id));
+    parsed.set(id, run);
+    return run;
+  }
+  const run = parse(source, resolve, use, undefined, trigger);
   return frame => {
     for (const name of names) checkTag(name, frame.knownTags);
     return run(frame);

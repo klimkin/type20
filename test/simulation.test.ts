@@ -136,7 +136,20 @@ test("a procedure can return a value without leaking scratch variables or ending
   expect(fields.gCost).toBe(2.5);
   expect(() => script("call offer\nfield[gCost].value = scratch", "", procedures)({}, { component: "Gear" })).toThrow(/Undeclared.*scratch/);
   expect(() => script("call unknown", "", procedures)).toThrow("call unknown");
-  expect(() => script("call outer", "", new Map([["outer", "call offer"], ...procedures]))).toThrow("call offer");
+  expect(() => script("call outer", "", new Map([["outer", "call missing"]]))).toThrow("call missing");
+  expect(() => script("call outer", "", new Map([["outer", "call inner"], ["inner", "call outer"]]))).toThrow(/Recursive/);
+});
+
+// docs/simulator.md, Nested procedure calls. Hero Lab exchanges
+// matching names even if they were meant to be private.
+test("the simulator reproduces name leakage at a nested call", () => {
+  const run = script("call outer", "", new Map([
+    ["outer", "var scratch as number\nscratch = 5\ncall inner\nfield[livename].text = \"Outer \" & scratch"],
+    ["inner", "var scratch as number\nscratch = 77"],
+  ]));
+  const fields = { livename: "" };
+  run(fields);
+  expect(fields.livename).toBe("Outer 77");
 });
 
 test("the simulator rejects unknown instructions even in unreachable branches", () => {

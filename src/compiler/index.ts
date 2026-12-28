@@ -1,5 +1,5 @@
 import { type DataEntry,type Entity,type Thing,type ThingPart,renderEntries,dataFile } from "./document";
-import { type Evaluation, callsProcedure, compileSharedEvaluation } from "./program";
+import { type Evaluation, callsProcedure, compileSharedEvaluation, procedureCalls } from "./program";
 
 function documentXml(body: string, signature: "Data" | "Structure", encoding = "UTF-8") {
   return `<?xml version="1.0" encoding="${encoding}"?>
@@ -19,11 +19,14 @@ function shareEvaluations(records: ReadonlySet<Thing>,entries: readonly DataEntr
   // shadow it by introducing a local definition of the same name.
   const taken = new Set<string>();
   for (const entry of entries) {
-    if (entry[0] === "procedure") taken.add(entry[1].id.toLowerCase());
+    if (entry[0] === "procedure") {
+      taken.add(entry[1].id.toLowerCase());
+      for (const id of procedureCalls(entry[2])) taken.add(id.toLowerCase());
+    }
     if (entry[0] !== "thing") continue;
     const [,,...parts] = entry;
     for (const part of parts) if (part[0] === "eval")
-      for (const call of part[2].matchAll(/^\s*call\s+(\w+)/gim)) taken.add(call[1]!.toLowerCase());
+      for (const id of procedureCalls(part[2])) taken.add(id.toLowerCase());
   }
   const groups = new Map<string,{owner:string; script:Evaluation}[]>();
   for (const [,record,...parts] of records) for (const script of parts) {

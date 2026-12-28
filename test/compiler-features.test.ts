@@ -72,6 +72,13 @@ test("sharing an evaluation cannot capture a call to an external procedure", () 
   const bundle = parseXml(compile([...rules,caller]));
   expect([...bundle.procedures.keys()].map(id => id.toLowerCase())).not.toContain(external);
   expect(bundle.one("thing",{id:caller.id}).one("eval").text).toContain("call "+external);
+  const target = p.callable(external, {});
+  const wrapper = p.procedure("Wrapper", {}, () => [target.invoke()]);
+  const nested = pf.catalog({ name: "Trial", procedures: [wrapper.definition], records: [
+    pf.feat({ id: "fWrapper", name: "Wrapper", programs: [p.on("level", [wrapper.invoke()])] }),
+  ] });
+  const output = parseXml(compile([...rules, nested]));
+  expect([...output.procedures.keys()].map(id => id.toLowerCase())).not.toContain(external);
 });
 
 test("concentration keeps the largest luck bonus and the largest luck penalty in either order", () => {

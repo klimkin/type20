@@ -115,8 +115,8 @@ with and without a +1 weapon bonus per four levels.
   right reason. Renaming a compiler temporary should leave it passing.
 
 Each simulated evaluation resolves procedures in its own source document,
-even when the test selects a single record. The evaluator supports one
-call level and shares locals declared by both caller and procedure.
+even when the test selects a single record. Nested calls share matching
+declarations with their immediate caller. The simulator rejects cycles.
 The [tracker tests](../test/simulation/pools.ts)
 derive visibility from the emitted tags and allow clicks only on visible
 controls. These checks do not model Hero Lab's entire editor.
@@ -435,6 +435,20 @@ With separate procedure locals, the new hero showed **Loop 12 vars 5 6**.
 The second caller variable kept its value even with a name matching the
 compiler's first private variable. Only declared parameters should carry
 values across a call.
+
+### Nested procedure calls
+
+On a new hero on December 28, 2026, an adjustment called a procedure
+that stored 5, called another procedure and displayed both results.
+The inner procedure stored 77 and returned it through a parameter.
+With the same private variable name in both procedures, Hero Lab
+displayed **Outer 77 inner 77**. The two source locals even had
+different names.
+
+Hero Lab rejected 26-character variable names made from the full
+procedure IDs. With compact private names, a three-procedure chain
+using IDs that differed only in their final character displayed
+**Outer 5 inner 77**. The third procedure wrote 99 to its own local.
 
 ### Row history and labels
 

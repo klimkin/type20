@@ -372,8 +372,39 @@ test("a procedure cannot exit its caller's loop or overwrite private locals", ()
   expect(fields.livename).toBe("Loop 12 vars 5 6");
 });
 
+// docs/simulator.md, Nested procedure calls. A nested call should
+// exchange the result parameter only, even for nearly identical IDs.
+test("private values survive a three-procedure call chain", () => {
+  const slot = p.local("value");
+  const leaf = p.procedure("Rv9LongProcedure0003", {}, () => [p.declare(slot), p.set(slot, 99)]);
+  const inner = p.procedure("Rv9LongProcedure0001", { seen: "number" }, ({ seen }) => [
+    p.declare(slot), p.set(slot, 77), leaf.invoke(), p.set(seen, slot),
+  ]);
+  const other = p.callable(inner.definition.id, { seen: "number" });
+  const outer = p.procedure("Rv9LongProcedure0002", { answer: "string" }, ({ answer }) => [
+    p.declare(slot), p.set(slot, 5), other.invoke({ seen: 0 }),
+    p.set(answer, p.format("Outer ", slot, " inner ", other.parameters.seen)),
+  ]);
+  const doc = parseXml(compile(catalog({ name: "Trial",
+    procedures: [outer.definition, inner.definition, leaf.definition],
+    records: [feat({ ...fixture, programs: [p.on("display", [
+      outer.invoke(), p.set(p.state.name, outer.parameters.answer),
+    ])] })],
+  })));
+  const fields = { livename: "" };
+  script(doc.one("thing").one("eval").text, "Render", doc.procedures)(fields);
+  expect(fields.livename).toBe("Outer 5 inner 77");
+});
+
+test("a procedure cannot reenter its own private storage (docs/catalogs.md)", () => {
+  const again = p.callable("Again", {});
+  const recursive = p.procedure("Again", {}, () => [again.invoke()]);
+  expect(() => compile(catalog({ name: "Trial", records: [feat(fixture)], procedures: [recursive.definition] })))
+    .toThrow(/Recursive procedure call Again/);
+});
+
 test("a procedure parameter cannot alias a private variable of another call (docs/catalogs.md)", () => {
-  for (const name of ["t20p1", "T20P23"]) {
+  for (const name of ["t20p1", "T20P23", "T20Qabcd1"]) {
     const proc = p.procedure("Trial", { [name]: "number" }, () => [p.stop]);
     expect(() => generate(p.on("level", [proc.invoke()]))).toThrow(/Reserved procedure parameter/);
   }
