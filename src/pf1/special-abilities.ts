@@ -18,9 +18,9 @@ const kinds = {
 };
 const shown = { plain: "AppValue", signed: "SignAppVal" };
 type SpecialAbility<K extends string, D extends "record" | "progression" = "record"> = Identity<K> & RecordOptions<D> & {
-  dc?: AbilityScore; value?: Amount; showValue?: keyof typeof shown;
+  dc?: AbilityScore;
   type?: keyof typeof types; kind?: keyof typeof kinds | readonly (keyof typeof kinds)[];
-};
+} & ({ value: Amount; showValue?: keyof typeof shown } | { value?: never; showValue?: never });
 type Options = Parameters<typeof recordEffects>[1];
 
 // The effective level in the class that gave the current class ability.
@@ -37,8 +37,8 @@ function specialAbility(
     ...effectShape, dc: "string?", value: "value?", showValue: "string?", type: "string?", kind: "value?",
   });
   const { fields, tags, programs, grants, analysis } = recordEffects(spec, options);
-  const { dc, value, showValue } = spec;
-  if (showValue && value === undefined) throw Error(ruleLabel(spec.id, spec.name) + " — No value to show: " + spec.name + ", showValue " + describeInput(showValue) + ", value undefined");
+  const { dc, value, showValue, id, name } = spec;
+  if (showValue && value === undefined) throw Error(ruleLabel(id, name) + " — No value to show: " + name + ", showValue " + describeInput(showValue) + ", value undefined");
   return {
     ...header, programs, fields, grants, analysis,
     tags: [
@@ -55,7 +55,8 @@ export const racialAbility = (spec: SpecialAbility<"ability">) =>
 
 type ClassAbility =
   | (SpecialAbility<"classAbility", "progression"> & { optionFor?: never })
-  | (SpecialAbility<"classAbility"> & { optionFor: readonly RecordRef<"class" | "archetype">[] });
+  | (SpecialAbility<"classAbility"> & { optionFor: readonly [ClassMenu, ...ClassMenu[]] });
+type ClassMenu = RecordRef<"class" | "archetype">;
 
 // Hero Lab sets ShowSpec after it counts levels, so earlier phases compare the level themselves.
 const beforeLevels = new Set(["First", "PreLevel"]);

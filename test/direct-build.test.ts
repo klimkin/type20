@@ -132,12 +132,14 @@ test("invalid catalog, adjustment and form inputs cannot become ordinary rules",
   const base = { id: "pTest", name: "Test" };
   const effect = pf.add(pf.checks.will, 1);
   rejects(() => pf.catalog({ name: "Trial", records: [] }), /Empty catalog/);
+  // @ts-expect-error A predicate group needs a condition.
   for (const empty of [pf.all(), pf.any()])
     rejects(() => compile(pf.adjustment({ ...base, effects: [pf.when(empty, effect)] })), /Empty predicate/);
   rejects(() => pf.damageType(pf.choose(pf.hero.weapons), "slash" as never, "replace"), /damage type/);
   // @ts-expect-error A thrown attack requires its critical range.
   rejects(() => pf.thrownAttack({ ...base, damage: "1d6", damageType: "piercing" }), /critical/);
   for (const rank of [0, 1.5, 5]) rejects(() => pf.beastShape(rank as never), /Beast Shape rank/);
+  // @ts-expect-error Only profile adjustments can be exclusive.
   rejects(() => compile(pf.adjustment({ ...base, exclusive: "tTest", effects: [effect] })), /require profiles/);
 });
 
@@ -146,9 +148,10 @@ test("invalid catalog, adjustment and form inputs cannot become ordinary rules",
 test("direct builds validate nested actions before scheduling them", () => {
   const build = (action: pf.Action) => compile(pf.adjustment({ id: "pNested", name: "Nested", effects: [action] }));
   const guard = pf.equal(0, 1);
+  // @ts-expect-error Empty sequences have no step.
   rejects(() => pf.sequenceOf(), /sequence step/);
   rejects(() => build(pf.when(guard, undefined as never)), /effect|action/i);
-  rejects(() => build({ ...pf.when(guard), effects: false } as never), /array/i);
+  rejects(() => build({ ...pf.when(guard, pf.title("Trial")), effects: false } as never), /array/i);
   rejects(() => build(pf.when({ kind: "all", terms: "bad" } as never, pf.title("Invalid"))), /array/i);
   rejects(() => build(pf.title({ kind: "join", parts: false } as never)), /array/i);
   rejects(() => build(pf.add(pf.checks.attack, 0.5)), /integer/i);
@@ -184,6 +187,7 @@ test("empty actions and labels cannot silently disappear during compilation", ()
     const empty = grant({ id: "aGift", name: "Gift", effects: [] });
     rejects(() => compile(pf.adjustment({ ...rule, grants: [empty] })), /Empty (ability|activation)/);
   }
+  // @ts-expect-error Empty conditions and labels remain invalid at runtime.
   for (const action of [pf.when(pf.equal(1, 1)), pf.forEach(pf.hero.weapons, () => []), pf.title(pf.join())])
     rejects(() => compile(pf.adjustment({ ...rule, effects: [action] })), /Empty (effect block|label)/);
 });

@@ -25,7 +25,7 @@ property("saved skill choices still serve the same levels after a rule edit", fc
   const child = { id: "aStudy", name: "Focus" };
   function version(next: boolean) {
     const first = choose(hero.skills), second = choose(hero.skills);
-    const inputs = next && swap ? [second, first] : [first, second];
+    const inputs = next && swap ? [second, first] as const : [first, second] as const;
     const effects = [first, second].map((menu, index) => {
       const terms = [equal(characterLevel, level + index), equal(characterLevel, 15)];
       if (next && rewrite) terms.reverse();
@@ -60,7 +60,8 @@ property("every old menu slot keeps its candidate set and owner", fc.record({
   before: slots, after: slots, isFeat: coin, newId: coin, amount: small,
 }), ({ before, after, isFeat, newId, amount }) => {
   function version(kinds: typeof before, next: boolean) {
-    const inputs = kinds.map(kind => kind === "knowledge" ? choose(where(hero.skills, knowledge)) : choose(hero[kind]));
+    const menus = kinds.map(kind => kind === "knowledge" ? choose(where(hero.skills, knowledge)) : choose(hero[kind]));
+    const inputs = menus.length === 2 ? [menus[0]!, menus[1]!] as const : menus.length ? [menus[0]!] as const : [] as const;
     const spec = { id: next && newId ? "pNew" : identity.id, name: next ? "Revised" : "Study",
       inputs, effects: [add(checks.will, next ? amount : 1)] };
     return snapshot(isFeat ? catalog({ name: "Training", records: [feat(spec)] }) : adjustment(spec));

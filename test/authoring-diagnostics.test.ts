@@ -6,7 +6,7 @@ import * as pf from "type20/pf1";
 const identity = { id: "xDiagnose", name: "Diagnostic trial" };
 const effects = [pf.add(pf.checks.will, 1)];
 const record = (entry: Parameters<typeof pf.catalog>[0]["records"][number]) => compile(pf.catalog({ name: "Diagnostics", records: [entry] }));
-const defenses = { reduction: { ability: pf.abilities.coldIronDamageReduction, tiers: [{ fromHD: 1, amount: 0 }, { fromHD: 5, amount: 2 }] }, saves: [] };
+const defenses = { reduction: { ability: pf.abilities.coldIronDamageReduction, tiers: [{ fromHD: 1, amount: 0 }, { fromHD: 5, amount: 2 }] }, saves: [] } as const;
 const template = { ...identity, page: 1, summoning: "Ally", challenge: { fromHD: 1, increase: 1 }, grants: [], defenses };
 const subtype = { ...identity, requiresType: pf.creatureTypes.animal, classSkills: [], grants: [] };
 const familiar = { minCasterLevel: 3, feat: pf.feats.improvedFamiliar, waiveFor: pf.archetypes.firstWorldCaller,
@@ -76,8 +76,10 @@ test("property price and projected-effect diagnostics include the offending valu
 test("ability display and menu diagnostics retain the authored rule and option", () => {
   expect(() => record(pf.racialAbility({ ...identity, effects, value: 1, dc: "CHA" }))).not.toThrow();
   diagnostic(() => record(pf.racialAbility({ ...identity, effects, dc: "Charisma" as never })), identity.name, /dc/, "Charisma");
+  // @ts-expect-error Displaying a value requires a value.
   diagnostic(() => record(pf.racialAbility({ ...identity, effects, showValue: "signed" })), identity.name, /showValue/, "undefined");
   expect(() => record(pf.classAbility({ ...identity, effects, optionFor: [pf.classes.rogue] }))).not.toThrow();
+  // @ts-expect-error A class menu needs a source.
   diagnostic(() => record(pf.classAbility({ ...identity, effects, optionFor: [] })), identity.name, /optionFor/, "[]");
   diagnostic(() => record(pf.classAbility({ ...identity, effects, optionFor: [pf.skills.fly as never] })), identity.name, /optionFor/, "skFly");
 });

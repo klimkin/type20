@@ -9,9 +9,8 @@ import { tag, type CatalogRecord } from "../compiler/records";
 import { components } from "./components";
 import { effectShape, recordEffects, type RecordOptions } from "./record-effects";
 
-type Property<K extends string> = Identity<"itemProperty"> & Omit<RecordOptions<"equipment">, "effects"> & {
-  price: { bonus: number } | { gold: number }; casterLevel?: number;
-  effects?: (item: Host<K>) => readonly Action[];
+type Property<K extends string> = Identity<"itemProperty"> & RecordOptions<"equipment", (item: Host<K>) => readonly Action[]> & {
+  price: { bonus: number; gold?: never } | { gold: number; bonus?: never }; casterLevel?: number;
 };
 
 function mentions(value: unknown, host: Host): boolean {
@@ -51,11 +50,11 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
   if (!price || typeof price !== "object") throw Error(label + " — Expected a property price");
   if (("bonus" in price && "gold" in price) || !Object.keys(price).length)
     throw Error(label + " — Specify exactly one price in bonus or gold, received " + describeInput(price));
-  if ("bonus" in price) {
-    checkShape(price, { bonus: "value" }, label + " price");
+  if (price.bonus !== undefined) {
+    checkShape<{ bonus: number }>(price, { bonus: "value" }, label + " price");
     quantity(price.bonus, "price bonus", spec, 1);
   } else {
-    checkShape(price, { gold: "value" }, label + " price");
+    checkShape<{ gold: number }>(price, { gold: "value" }, label + " price");
     nonnegative(price.gold, "gold price", spec);
   }
   const effects = build ? build(host) : [];

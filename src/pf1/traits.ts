@@ -83,7 +83,7 @@ export function companionAdvancement(level: number) {
 
 type Tier = { fromHD: number; amount: number };
 export type Defenses = {
-  reduction: { ability: RecordRef<"ability">; tiers: readonly Tier[] };
+  reduction: { ability: RecordRef<"ability">; tiers: readonly [Tier, Tier, ...Tier[]] };
   saves: readonly { target: SaveCheck; amount: number }[];
 };
 export function defenses(spec: Defenses) {

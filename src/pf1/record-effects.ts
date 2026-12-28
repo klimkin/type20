@@ -43,14 +43,14 @@ export function itemSpell(spell: NativeRecord<"spell">, ...info: [] | [NativeRec
 export const effectShape = {
   requirements: "array?", toggle: "value?", effects: "array?", uses: "value?", grants: "array?",
 } as const;
-export type RecordOptions<D extends "record" | "equipment" | "progression" = "record"> = {
+type EffectOptions<E> = {
   requirements?: readonly Requirement[];
-  toggle?: Toggle;
-  effects?: readonly Action[];
   uses?: { count: Amount; per: keyof typeof periods };
+} & ({ toggle: Toggle; effects: E } | { toggle?: never; effects?: E });
+export type RecordOptions<D extends "record" | "equipment" | "progression" = "record", E = readonly Action[]> = EffectOptions<E> & {
   grants?: readonly GrantTarget<D>[];
 };
-export type EquipmentOptions = Omit<RecordOptions, "grants"> & { grants?: readonly (GrantTarget<"equipment"> | ItemSpell)[] };
+export type EquipmentOptions = EffectOptions<readonly Action[]> & { grants?: readonly (GrantTarget<"equipment"> | ItemSpell)[] };
 
 export const worn = stopIf(absent(numberField("gIsEquip")));
 export function equipmentEffects(spec: EquipmentOptions & { name: string; id: string }, nativeSkills: readonly Action[] = []) {

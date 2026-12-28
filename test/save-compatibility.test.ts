@@ -21,7 +21,7 @@ test("an ID change or reordered selection cannot silently reuse a saved slot", (
 });
 
 const adjustmentSlots = (inputs: Choice[], effects: Action[]) => saveLayout(adjustment({ ...root, inputs, effects }));
-const featSlots = (inputs: Choice[], effects: Action[] = root.effects) =>
+const featSlots = (inputs: NonNullable<Parameters<typeof feat>[0]["inputs"]>, effects: Action[] = root.effects) =>
   saveLayout(catalog({ name: "Training", records: [feat({ ...root, id: "fSlots", inputs, effects })] }));
 
 test("feat menus preserve the selection order, filters and existing slots", () => {
@@ -148,7 +148,7 @@ test("scripted else and elseif bindings retain every preceding condition", () =>
 });
 
 test("ordinary effects never hide a separate scripted award on a saved menu", () => {
-  const a = choose(hero.skills), b = choose(hero.skills), inputs = [a, b];
+  const a = choose(hero.skills), b = choose(hero.skills), inputs = [a, b] as const;
   const effects = [add(skillBonus(a), 1)];
   const award = (field: string) => p.on("checkModifiers", [
     p.increase(p.numberField("Bonus", p.selection(field).chosen), 3),

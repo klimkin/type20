@@ -62,7 +62,7 @@ test("fixed and selected weapons share bonuses and tags across both menu slots",
   for (const second of [false, true]) {
     const a = choose(hero.weapons), b = choose(hero.weapons);
     const selected = second ? b : a;
-    const rule = { ...spec, inputs: [a, b], effects: [
+    const rule = { ...spec, inputs: [a, b] as const, effects: [
       add(weaponBonus(pickOf(weapons.longspear)), 3), add(weaponBonus(selected), 1),
       when(matches(selected, melee), add(checks.will, 2)),
     ] };

@@ -185,12 +185,15 @@ export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoI
   checkFilter(type, filter);
   return { kind: "matches", target, filter };
 }
-export const all = (...terms: Predicate[]): Predicate => ({ kind: "all", terms });
-export const any = (...terms: Predicate[]): Predicate => ({ kind: "any", terms });
-export function when(test: Predicate, ...effects: Action[]): Action {
+// Statically empty calls are always an error. A mapped list can have an
+// unknown length, so the compiler checks its contents at runtime.
+type NonEmpty<T extends readonly unknown[]> = T extends readonly [] ? never : T;
+export const all = <T extends Predicate[]>(...terms: NonEmpty<T>): Predicate => ({ kind: "all", terms });
+export const any = <T extends Predicate[]>(...terms: NonEmpty<T>): Predicate => ({ kind: "any", terms });
+export function when<T extends Action[]>(test: Predicate, ...effects: NonEmpty<T>): Action {
   return { kind: "when", test, effects };
 }
-export function sequenceOf(...effects: Action[]): Action {
+export function sequenceOf<T extends Action[]>(...effects: NonEmpty<T>): Action {
   if (!effects.length) throw Error("Expected at least one sequence step");
   return { kind: "ordered", effects };
 }
@@ -222,7 +225,7 @@ export type Label = string | TextInput | Readonly<{ kind: "signed" | "numberText
 export const signed = (value: Amount): Label => ({ kind: "signed", value });
 export const numberText = (value: Amount): Label => ({ kind: "numberText", value });
 export const nameOf = (target: PickRef | ThingRef): Label => ({ kind: "name", target });
-export const join = (...parts: Label[]): Label => ({ kind: "join", parts });
+export const join = <T extends Label[]>(...parts: NonEmpty<T>): Label => ({ kind: "join", parts });
 export const attackSeries = (first: Amount, count: Amount, increment: number): Label =>
   ({ kind: "attackSeries", first, count, increment });
 export const title = (label: Label): Action => ({ kind: "title", label });
@@ -350,7 +353,32 @@ type Spec = Readonly<{
   profiles?: readonly Profile[];
   exclusive?: string;
 }>;
-export function adjustment(input: Spec) {
+// Count literal controls by the saved slots they occupy. Computed lists
+// of unknown length still go through the same checks when compiled.
+type Menu = Choice | DefinitionChoice;
+type Fits<T extends readonly Control[], Kind, Slots extends readonly number[]> =
+  T extends readonly [infer Head, ...infer Tail extends Control[]]
+    ? Head extends Kind
+      ? Slots extends readonly [number, ...infer Left extends number[]] ? Fits<Tail, Kind, Left> : false
+      : Fits<Tail, Kind, Slots>
+    : true;
+type InputLimits<T extends readonly Control[]> =
+  false extends Fits<T, Menu, [1, 2]> | Fits<T, TextInput, [1, 2]> | Fits<T, Counter, [1]> ? never : unknown;
+type EditorOptions =
+  | { polyForm: PolyForm; editor?: never; gizmo?: never; minion?: never; profiles?: never; inputs?: readonly [] }
+  | { polyForm?: never; gizmo?: never }
+  | { polyForm?: never; editor?: never };
+type ProfileOptions =
+  | { profiles: readonly Profile[]; inputs?: readonly (Counter | TextInput)[] }
+  | { profiles?: never; exclusive?: never };
+
+export function adjustment<const T extends readonly Control[]>(
+  input: Spec & EditorOptions & ProfileOptions & { inputs?: T & InputLimits<T> },
+) {
+  return buildAdjustment(input);
+}
+
+function buildAdjustment(input: Spec) {
   checkShape(input, {
     id: "string", name: "string", help: "string?", initiallyEnabled: "boolean?", setup: "array?", programs: "array?",
     editor: "value?", placement: "string?", category: "string?", minion: "value?", polyForm: "value?", gizmo: "value?",

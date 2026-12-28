@@ -7,7 +7,8 @@ import { pickCriteria } from "./adjustment-entries";
 import { effectShape, recordEffects, type RecordOptions } from "./record-effects";
 import { state } from "./state";
 
-export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: readonly Choice[] }): CatalogRecord<"Feat"> {
+type FeatMenus = readonly [] | readonly [Choice] | readonly [Choice, Choice];
+export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: FeatMenus }): CatalogRecord<"Feat"> {
   const header = recordHeader("Feat", spec, { ...effectShape, inputs: "array?" });
   return withRuleContext(ruleLabel(spec.id, spec.name), () => {
     const choices = new Map<Choice, Selection>();

@@ -66,6 +66,7 @@ test("a feat can restrict its menu to shields", () => {
 test("feats reject extra menus, duplicate bindings and counters before emission", () => {
   const spec = { id: "fTrial", name: "Trial" };
   const skill = choose(hero.skills);
+  // @ts-expect-error Hero Lab has only two saved feat choices.
   expect(() => feat({ ...spec, inputs: [skill, choose(hero.skills), choose(hero.weapons)] }))
     .toThrow("Trial (fTrial) — Only two selections fit on a feat");
   expect(() => feat({ ...spec, inputs: [skill, skill] })).toThrow("Duplicate feat input");

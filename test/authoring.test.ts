@@ -157,6 +157,7 @@ test("unknown options in variables and spreads cannot silently remove a rule", (
   for (const build of [pf.weaponProperty, pf.armorProperty]) {
     // @ts-expect-error A direct build can bypass excess property checks.
     expect(() => build({ ...base, price: { bonuss: 1 }, grants: [pf.senses.scent] })).toThrow(/bonuss/);
+    // @ts-expect-error Specify a bonus or a gold price, never both.
     expect(() => build({ ...base, price: { bonus: 1, gold: 3 }, grants: [pf.senses.scent] })).toThrow(/exactly one/);
   }
 });

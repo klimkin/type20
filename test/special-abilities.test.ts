@@ -91,6 +91,7 @@ test("a class option appears in the menus of its classes", () => {
   expect(xml).toContain('group="SpecSource" tag="cHelpInv"');
   expect(xml).toContain("root.linkage[table].field[cTotalLev].value");
   expect(xml).not.toContain("ClSpecWhen");
+  // @ts-expect-error A class menu needs a source.
   expect(() => classAbility({ id: "cEye", name: "Keen Eye", optionFor: [] })).toThrow("Expected a class menu");
 });
 
@@ -116,5 +117,6 @@ test("values, uses and DCs stay with Hero Lab and ignore the toggle", () => {
   expect(fixed).toContain('field="trkMax" value="3"');
   expect(fixed).toContain('group="Usage" tag="DayRound"');
   expect(fixed).not.toContain("<eval");
+  // @ts-expect-error Displaying a value requires a value.
   expect(() => racialAbility({ id: "raRoar", name: "Roar", showValue: "plain" })).toThrow("No value to show");
 });

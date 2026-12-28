@@ -71,7 +71,11 @@ empty skips the generated actions.
 
 An adjustment supports two selection menus, one counter and two text controls
 (Source, then Duration). A profile catalog takes over the selection menu.
-The compiler rejects undeclared inputs, duplicate controls and invalid bounds.
+TypeScript checks literal input lists. Use `as const` when storing a list
+such as `const menus = [weapon, skill] as const` in a variable. This keeps
+the length available to the type checker. Feats accept up to two `choose`
+menus. The compiler also checks dynamically assembled adjustments and
+rejects undeclared inputs, duplicate controls and invalid bounds.
 
 | Intent | Expression |
 | --- | --- |

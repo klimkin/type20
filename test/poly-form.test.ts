@@ -31,6 +31,7 @@ test("native forms own their controls and their collections cannot escape", () =
   const base = { id: "pTest", name: "Test", polyForm: form.polyForm };
   expect(compile(adjustment(base))).toContain('entity="PolyForm"');
   for (const conflict of [{ gizmo: gizmo("Other") }, { profiles: [] }, { inputs: [counter()] }, { minion: raceActor("mPet").minion }]) {
+    // @ts-expect-error The native editor owns these controls.
     expect(() => compile(adjustment({ ...base, ...conflict }))).toThrow("PolyForm owns");
   }
   const effects = [forEach(form.naturalAttacks, a => [appendDescription(a.summary)])];
