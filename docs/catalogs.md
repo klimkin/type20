@@ -281,9 +281,10 @@ Hero Lab shares parameters by variable name. The compiler declares them in the p
 Two [Hero Lab procedure rules](simulator.md#shared-button-and-label-procedures)
 also apply to calls from buttons and labels.
 
-- Put `p.allowEdits` in the procedure before writing saved fields such as
-  `p.state.notes` or `p.state.index`. The caller's permission stays with
-  the caller. Reading a saved field needs no permission.
+- Put `p.allowEdits` before writing saved fields such as `p.state.notes`
+  or `p.state.index` in an evaluation or procedure. A button trigger can
+  edit directly. Each procedure needs its own permission, even when a
+  button calls it. Reading a saved field needs no permission.
 - `p.declare(count)` allocates a local whose value can survive another
   call in the same evaluation. Use `p.set(count, 0)` before accumulating
   or `p.set(label, "")` before appending. Each path to the first read

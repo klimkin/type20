@@ -76,7 +76,7 @@ property("packed writes preserve the version and neighboring slots",counter,({ra
   });
   const counts = layout.fields.counts;
   const evaluate = evaluation([
-    ...layout.verify, counts.put(before.length,p.state.adjustment), p.set(p.state.value(),counts.at(before.length)),
+    ...layout.verify, p.allowEdits, counts.put(before.length,p.state.adjustment), p.set(p.state.value(),counts.at(before.length)),
   ]);
   const saved = (n: number) => "G1"+flag+[...before,n,...after].map(i => alphabet[i]).join("");
   const fields = { pIsOn:1, Notes:saved(old), pAdjust:value, abValue:-1 };

@@ -92,7 +92,7 @@ test("the simulator rejects unsupported grant conditions and misdirected field w
 
 // Classic rejected this binding on the Harrowing row (docs/adjustment-storage.md).
 test("a tracker counter cannot be bound to an adjustment", () => {
-  const publish = script("field[trkUser].value = 1");
+  const publish = script("trustme\nfield[trkUser].value = 1");
   const fields = { trkUser: 0 };
   expect(() => publish(fields, { component: "InPlay" })).toThrow("field[trkUser] on InPlay");
   publish(fields, { component: "Tracker" });
@@ -240,7 +240,7 @@ test("native fields follow the owner through parents, menus, and loops", () => {
   const options = { hero: h, component: "Feat", parent: {}, parentComponent: "InPlay",
     components: new Map([[skill.fields, "Skill"]]), menus: { usrChosen1: skill.fields, usrChosen2: weapon.fields } };
   for (const [line, reason] of [
-    ["field[pAdjust].value += 1", /pAdjust.*Feat/],
+    ["trustme\nfield[pAdjust].value += 1", /pAdjust.*Feat/],
     ["doneif (field[pChosen].ischosen = 0)", /pChosen.*Feat/],
     ["doneif (field[gInnaSkl1].ischosen = 0)", /gInnaSkl1.*Feat/],
     ["root.field[gCost].value = 1", /gCost.*InPlay/],

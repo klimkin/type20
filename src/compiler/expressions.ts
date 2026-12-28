@@ -15,8 +15,11 @@ export class Scope {
   terminate() { this.terminated = true; }
   allowEdits() { this.editsAllowed = true; }
   savedWrite(id: string) {
-    if (this.procedure && !this.editsAllowed)
-      throw Error(`Procedure ${this.procedure} needs allowEdits before writing saved field ${id}`);
+    // Classic grants the button trigger itself permission, never its callees.
+    if (this.script !== "trigger" && !this.editsAllowed) {
+      const owner = this.procedure ? "Procedure " + this.procedure : "The " + this.script + " script";
+      throw Error(`${owner} needs allowEdits before writing saved field ${id}`);
+    }
   }
   assigned(name: string, readsPrevious = false) {
     if (!this.procedure || !this.names.has(name.toLowerCase()) || this.parameters.has(name.toLowerCase())) return;
@@ -34,7 +37,6 @@ export class Scope {
     const paths: Set<string>[] = [];
     return {
       path: (render: () => string) => {
-        if (!this.procedure) return render();
         this.initialized = new Set(before);
         try {
           const code = render();

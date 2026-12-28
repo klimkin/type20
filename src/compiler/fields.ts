@@ -40,7 +40,7 @@ export function fieldBindings(registry: Registry) {
       return declaredText(id);
     },
     heroValue: (id: string) => writable<number>((s,writing) => {
-      check(id,"value",s.script,writing);
+      if (check(id,"value",s.script,writing)?.saved && writing) s.savedWrite(id);
       return `herofield[${id}].value`;
     }),
     tableText: (p: Target,id: string,index: Numeric) => writable<string>((s,writing) =>

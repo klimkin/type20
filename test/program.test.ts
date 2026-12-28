@@ -215,7 +215,7 @@ test("numeric identities preserve precedence and never erase dynamic operands", 
     run(fixture.id, fields);
     expect(fields).toMatchObject({ gCost, gWeight, abValue: 0 });
   }
-  expect(() => generate(p.on("level",[p.set(value,p.multiply(0,p.local("missing")))]))).toThrow("Undeclared");
+  expect(() => generate(p.on("level",[p.allowEdits,p.set(value,p.multiply(0,p.local("missing")))]))).toThrow("Undeclared");
 });
 
 // docs/simulator.md, Shared button and label procedures. Test both public
@@ -224,6 +224,26 @@ function procedureTrial(body: p.Effects, context: p.Procedure["context"] = "pick
   const probe = p.procedure("Trial", {}, () => body, context);
   return compile(catalog({ name: "Trial", procedures: [probe.definition], records: [feat(fixture)] }));
 }
+
+// Source: docs/simulator.md, the single and paired PostLevel feats.
+test("evaluations need permission at the write, including before script sharing", () => {
+  const write = p.set(p.state.userValue, 1);
+  const build = (body: p.Effects, n: number) => compile(catalog({ name: "Counters",
+    records: Array.from({length: n}, (_, i) => feat({
+      id: "fCount"+i, name: "Counter "+i, programs: [p.on("level", body)],
+    })),
+  }));
+  for (const n of [1, 2]) {
+    expect(() => build([write], n)).toThrow(/allowEdits.*abUserVal/);
+    expect(() => build([p.when(p.present(1), [p.allowEdits]), write], n)).toThrow(/allowEdits/);
+    expect(() => build([p.allowEdits, write], n)).not.toThrow();
+  }
+  const edit = p.set(p.textField("pSource", p.root), "Trial");
+  const rule = (body: p.Effects) => compile(adjustment({ id: "pTrial", name: "Trial", setup: [p.on("level", body)] }));
+  expect(() => rule([edit])).toThrow(/allowEdits.*pSource/);
+  expect(() => rule([p.allowEdits, edit])).not.toThrow();
+  expect(() => script("field[abUserVal].value = 1", "PostLevel")).toThrow(/trustme/);
+});
 
 test("procedures require their own permission before each saved edit", () => {
   const packed = p.allocate("X1", { count: p.digits(1) });

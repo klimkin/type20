@@ -195,7 +195,7 @@ test("locals sharing ten initial letters keep independent values", () => {
   // docs/dsl.md, typed program locals denote distinct storage.
   const first = p.local("sharedPrefixOne"), second = p.local("sharedPrefixTwo");
   const run = script(program(p.declare(first), p.declare(second), p.set(first, 7), p.set(second, 3),
-    p.set(p.numberField("pAdjust"), p.subtract(first, second))));
+    p.allowEdits, p.set(p.numberField("pAdjust"), p.subtract(first, second))));
   const fields = { pIsOn: 1, pAdjust: 0 };
   run(fields);
   expect(fields.pAdjust).toBe(4);
@@ -204,7 +204,7 @@ test("locals sharing ten initial letters keep independent values", () => {
 test("nested subtraction and division preserve arithmetic parentheses", () => {
   // Ordinary arithmetic: 20-(8-2)=14, 24/(3*2)=4.
   const fields = { pIsOn: 1, pAdjust: 0, livename: "" };
-  script(program(p.set(p.numberField("pAdjust"), p.subtract(20, p.subtract(8, 2))),
+  script(program(p.allowEdits, p.set(p.numberField("pAdjust"), p.subtract(20, p.subtract(8, 2))),
     p.set(p.textField("livename"), p.format("Quotient ", p.divide(24, p.multiply(3, 2))))))(fields);
   expect(fields).toEqual({ pIsOn: 1, pAdjust: 14, livename: "Quotient 4" });
 });
@@ -213,7 +213,7 @@ test("offsets preserve unit and triple strides with positive and negative offset
   // Ordinary arithmetic: offset(i,stride,delta) = i*stride+delta.
   for (const stride of [1, 3]) for (const delta of [-4, 4]) {
     const fields = { pIsOn: 1, pAdjust: 5 };
-    script(program(p.set(p.numberField("pAdjust"), offset(p.numberField("pAdjust"), stride, delta))))(fields);
+    script(program(p.allowEdits, p.set(p.numberField("pAdjust"), offset(p.numberField("pAdjust"), stride, delta))))(fields);
     expect(fields.pAdjust).toBe(5 * stride + delta);
   }
 });

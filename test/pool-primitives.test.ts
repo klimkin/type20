@@ -16,7 +16,7 @@ test("named fields allocate disjoint ranges and validate before updating a saved
   const supply = p.allocate("S2",{ arrows: p.digits(2,4),mode: p.flags("AB"),oil: p.digits() });
   const { arrows,mode,oil } = supply.fields;
   expect(supply.empty).toBe("S244A0");
-  const script = xml(supply.init,...supply.verify,oil.put(0,arrows.at(1)),mode.put(0,"B"));
+  const script = xml(p.allowEdits,supply.init,...supply.verify,oil.put(0,arrows.at(1)),mode.put(0,"B"));
   const apply = adjustments(script);
   for (const [Notes, expected] of [["", "S244B4"], ["S216A9", "S216B6"], ["S216X9", "S216X9"]] as const) {
     const fields = { pIsOn: 1, Notes: String(Notes) };
@@ -129,14 +129,14 @@ test("tracker hooks can update other entities and query installed definitions", 
   expect(script).toContain("hero.childfound[tRations].field[trkUsed].value += 1");
   expect(script).toContain('foreach thing in BaseRace where "RaceType.NPC"');
   const alt = p.allocate("T1",{ counters: p.digits(3) },p.state.savedText("usrData"),5);
-  expect(xml(alt.init)).toContain('field[usrData].text = "T1000"');
+  expect(xml(p.allowEdits,alt.init)).toContain('field[usrData].text = "T1000"');
 });
 
 test("a custom counter alphabet uses the same representation for scripts and controls", () => {
   const codec = p.counterCodec("0123456789ABCDEF");
   const inventory = p.allocate("I1",{ stock: codec.segment(2,15) },p.state.savedText("usrData"),4);
   expect(inventory.empty).toBe("I1FF");
-  expect(xml(inventory.fields.stock.put(1,12))).toContain('mid("0123456789ABCDEF",entry,1)');
+  expect(xml(p.allowEdits,inventory.fields.stock.put(1,12))).toContain('mid("0123456789ABCDEF",entry,1)');
   expect(() => inventory.fields.stock.put(1,16)).toThrow("saved value");
   expect(() => inventory.buttons("stock",0,16,"a")).toThrow("limit");
   expect(() => p.counterCodec("011")).toThrow("alphabet");
@@ -212,7 +212,7 @@ test("indexed saved cells read and replace the first middle and last cell at wid
     for (let index = 0; index < 3; index++) {
       const cells = p.indexed(p.state.notes, 3, width);
       const writes = Array.from({ length: width }, (_, offset) => p.replaceCell(p.state.notes, before.length, index * width + offset, "X"));
-      const apply = adjustments(xml(p.set(p.state.text(), cells.at(index)), ...writes));
+      const apply = adjustments(xml(p.set(p.state.text(), cells.at(index)), p.allowEdits, ...writes));
       const fields = { pIsOn: 1, Notes: before, abText: "" };
       apply("pSupplies", fields);
       expect(fields.abText).toBe(before.slice(index * width, (index + 1) * width));

@@ -23,7 +23,7 @@ test("finalized text follows the emitted script kind, including both validation 
 });
 
 test("field types apply to nested reads, writes, filters and indexed fields", () => {
-  const run = (action: p.Effect) => build(p.on("checkModifiers",[action]));
+  const run = (action: p.Effect) => build(p.on("checkModifiers",[p.allowEdits, action]));
   expect(() => run(p.increase(p.numberField("Notes"),1))).toThrow("write Notes.value");
   expect(() => run(p.append(p.textField("pAdjust"),"1"))).toThrow("write pAdjust.text");
   expect(() => run(p.set(p.state.name,p.format("x",p.textField("BONUS"))))).toThrow("BONUS.text");

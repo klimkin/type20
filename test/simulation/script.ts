@@ -287,7 +287,7 @@ const protectedFields = new Set([
   "abilactive","abilact2","actuser","gisequip","trkuser","usrindex",
 ]);
 
-function parse(source: string, procedures: ReadonlyMap<string, string>, use: TagUse, procedureId?: string): Statement {
+function parse(source: string, procedures: ReadonlyMap<string, string>, use: TagUse, procedureId?: string, trigger = false): Statement {
   const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
   let cursor = 0;
   function block(end?: string, editsAllowed = false): Statement {
@@ -300,10 +300,10 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
         editsAllowed = true;
         continue;
       }
-      if (procedureId && !editsAllowed) {
-        const field = /^(?:\S+\.)?field\[(\w+)\]\.(?:text|value)\s*[+&-]?=/i.exec(line)?.[1];
+      if (!editsAllowed) {
+        const field = /^(?:\S+\.)?(?:hero)?field\[(\w+)\]\.(?:text|value)\s*[+&-]?=/i.exec(line)?.[1];
         if (field && protectedFields.has(field.toLowerCase()))
-          throw Error("Procedure " + procedureId + " needs trustme to edit " + field);
+          throw Error((procedureId ? "Procedure " + procedureId : "Script") + " needs trustme to edit " + field);
       }
       if (line.startsWith("if ") || line.startsWith("if(")) {
         const branches: { test: ReturnType<typeof expression>; body: Statement }[] = [];
@@ -375,16 +375,16 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
       }
     };
   }
-  const run = block();
+  const run = block(undefined,trigger);
   if (cursor !== lines.length) throw Error("Unexpected " + lines[cursor]);
   return run;
 }
 
 // Register references while parsing so skipped branches and empty loops
 // cannot hide a typo. Validate against each fixture before changing state.
-function compileScript(source: string, procedures: ReadonlyMap<string, string>): Statement {
+function compileScript(source: string, procedures: ReadonlyMap<string, string>, trigger = false): Statement {
   const names = new Set<string>();
-  const run = parse(source, procedures, name => { names.add(name); return name; });
+  const run = parse(source, procedures, name => { names.add(name); return name; }, undefined, trigger);
   return frame => {
     for (const name of names) checkTag(name, frame.knownTags);
     return run(frame);
@@ -392,7 +392,7 @@ function compileScript(source: string, procedures: ReadonlyMap<string, string>):
 }
 
 export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map()) {
-  const run = compileScript(source, procedures);
+  const run = compileScript(source, procedures, timing === "Trigger");
   return (self: Fields, options: Options = {}) => {
     const result = run({ ...options, timing, self, locals: {}, procedureLocals: new Map(), tags: options.tags ?? [], hero: options.hero ?? hero() });
     if (result === "break") throw Error("break outside a loop");

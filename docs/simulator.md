@@ -276,6 +276,11 @@ including all companion files, were byte-identical to `32aeeac`.
 
 ### Shared button and label procedures
 
+On December 27, 2026, Classic rejected a feat writing `abUserVal`
+without `trustme` in its PostLevel evaluation. With two identical
+feats it rejected the same write in their generated pick procedure.
+Both feats compiled with permission in the shared body.
+
 On December 27, 2026, a separate trial on new, unsaved Pathfinder heroes
 tested pick procedures with one write each. Without `trustme`, Classic
 refused `Notes`, `pSource`, `pDuration`, `pAdjust`, `pIsOn`, `pMode`,
