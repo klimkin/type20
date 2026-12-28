@@ -94,7 +94,7 @@ test("shared abilities, trackers and validation are emitted in the proper scopes
   expect(() => compile([one, { ...one, id: "pSecond", grants: [{ ...pool, daily: 2 }] }]))
     .toThrow("Conflicting definition");
   expect(() => compile({ ...one, requirements: [prerequisite("Invalid", equal(counter(), 1))] }))
-    .toThrow("Undeclared adjustment input");
+    .toThrow("Undeclared input");
 });
 
 test("reusing a child cannot silently change its parent bindings", () => {

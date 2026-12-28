@@ -434,11 +434,6 @@ test("gear and magic items allow zero and fractional costs and weights", () => {
       expect(() => create({ ...item, cost: invalid })).toThrow("cost");
     }
   }
-  for (const build of [pf.armorProperty, pf.weaponProperty]) {
-    const item = { ...base, grants: [pf.senses.scent] };
-    expect(() => build({ ...item, price: { bonus: 0 } })).toThrow("price bonus");
-    expect(() => build({ ...item, price: { gold: -1 } })).toThrow("gold price");
-  }
 });
 
 test("DC abilities use the same six names as ability modifiers", () => {
@@ -560,7 +555,6 @@ test("creature counts and ratings reject invalid values while penalties remain s
   for (const invalid of [0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
     expect(() => pf.channelDice("positive", invalid)).toThrow("channel dice");
     expect(() => pf.senses.darkvision(invalid)).toThrow("rating");
-    expect(() => pf.feat({ ...base, uses: { count: invalid, per: "day" } })).toThrow("use count");
   }
 });
 

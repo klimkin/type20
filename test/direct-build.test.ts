@@ -1,18 +1,19 @@
+import { withRuleContext } from "../src/compiler/identity";
+import { rejects } from "./rejects";
 import { expect, test } from "bun:test";
 import { compile, companion } from "type20/herolab";
 import * as pf from "type20/pf1";
 import { creatureForm } from "type20/custom-forms";
 import { program as p } from "type20/core";
 
-// docs/commands.md: programmatic calls can bypass TypeScript. Check that
-// author mistakes are caught at the public boundary, before emission.
-function rejects(build: () => unknown, problem: RegExp) {
-  let error: unknown;
-  try { build(); } catch (e) { error = e; }
-  expect(error).toBeInstanceOf(Error);
-  expect(error).not.toBeInstanceOf(TypeError);
-  expect(String(error)).toMatch(problem);
-}
+test("author errors cannot mask a crash inside a builder", () => {
+  // A failing callback is a programming error, even if its message names an option.
+  const crash = new TypeError("effects");
+  const build = () => withRuleContext("Example", () => { throw crash; });
+  expect(build).toThrow(TypeError);
+  expect(() => rejects(build, /effects/)).toThrow(TypeError);
+  expect(() => rejects(() => { throw Error("effects", { cause: crash }); }, /effects/)).toThrow(TypeError);
+});
 
 // docs/dsl.md and docs/commands.md: only declared reads are available.
 // See the fighter trial in docs/adjustments.md for the two valid reads.
@@ -123,13 +124,13 @@ test("pick identity and menu source must agree even when types are skipped", () 
   const menu = pf.choose(pf.hero.skills);
   const { ...copy } = menu, { ...fixed } = pf.pickOf(pf.skills.fly);
   for (const input of [fake, copy as never]) {
-    expect(() => pf.feat({ ...root, inputs: [input] })).toThrow(/builder/);
-    expect(() => compile(pf.adjustment({ ...root, inputs: [input], effects: [pf.title("Study")] }))).toThrow(/builder/);
+    rejects(() => pf.feat({ ...root, inputs: [input] }), /builder/);
+    rejects(() => compile(pf.adjustment({ ...root, inputs: [input], effects: [pf.title("Study")] })), /builder/);
   }
-  expect(() => pf.skillBonus(fixed as never)).toThrow(/builder/);
-  expect(() => pf.choose(weaponAsSkill)).toThrow(/weapon/);
-  expect(() => pf.choose({ ...pf.hero.skills, menu: pf.hero.weapons.menu })).toThrow(/weapon/);
-  expect(() => pf.forEach(weaponAsSkill, () => [pf.title("Trial")])).toThrow(/weapon/);
+  rejects(() => pf.skillBonus(fixed as never), /builder/);
+  rejects(() => pf.choose(weaponAsSkill), /weapon/);
+  rejects(() => pf.choose({ ...pf.hero.skills, menu: pf.hero.weapons.menu }), /weapon/);
+  rejects(() => pf.forEach(weaponAsSkill, () => [pf.title("Trial")]), /weapon/);
   expect(() => pf.feat({ ...root, inputs: [menu], effects: [pf.add(pf.skillBonus(menu), 2)] })).not.toThrow();
 });
 
@@ -162,15 +163,12 @@ test("a timed rage power reports the invalid class or bonus in game terms", () =
     toggle: "Act", display: ["Gain ", " AC"] as const, bonus: pf.add(pf.dodgeBonus, 1) };
   rejects(() => pf.ragePower({ ...power, class: {} as never }), /barbarian class.*object \{\}/);
   // @ts-expect-error Dynamic calls still require a dodge bonus.
-  expect(() => pf.ragePower({ ...power, bonus: pf.add(pf.checks.will, 1) }))
-    .toThrow(/Power .*Expected a dodge bonus to AC$/);
+  rejects(() => pf.ragePower({ ...power, bonus: pf.add(pf.checks.will, 1) }), /Power .*Expected a dodge bonus to AC$/);
   const stance = { id: power.id, name: power.name, toggle: power.toggle, display: power.display };
   // @ts-expect-error A situation does not turn a save into dodge.
-  expect(() => pf.barbarianStance({ ...stance, bonus: pf.against("fear", pf.add(pf.checks.will, 1)) }))
-    .toThrow(/Expected a dodge bonus/);
+  rejects(() => pf.barbarianStance({ ...stance, bonus: pf.against("fear", pf.add(pf.checks.will, 1)) }), /Expected a dodge bonus/);
   // @ts-expect-error Only fixed amounts and class scaling work in a rage power.
-  expect(() => pf.ragePower({ ...power, bonus: pf.add(pf.dodgeBonus, pf.characterLevel) }))
-    .toThrow(/fixed amount or scaling/);
+  rejects(() => pf.ragePower({ ...power, bonus: pf.add(pf.dodgeBonus, pf.characterLevel) }), /fixed amount or scaling/);
 });
 
 test("invalid catalog, adjustment and form inputs cannot become ordinary rules", () => {

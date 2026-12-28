@@ -171,10 +171,9 @@ export class Context {
     return x.minion(identifier(minion.id));
   }
 
-  inputOwner: "adjustment" | "feat" = "adjustment";
   binding(input: Control) {
     const binding = this.bindings.get(input);
-    if (!binding) throw Error("Undeclared " + this.inputOwner + " input");
+    if (!binding) throw Error("Undeclared input. Only feats and adjustments can declare inputs.");
     return binding;
   }
 

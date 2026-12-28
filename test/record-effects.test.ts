@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  abilityModifier, add, against, armorProperty, checks, catalog, choose, classAbility, components, customMagicItem,
-  damageBonus, energyResistance, feat, gear, racialAbility,
-  hero, itemSpell, prerequisite, atLeast, characterLevel, circumstance, naturalArmorBonus, speedBonus, dodgeBonus,
-  pickOf, plus, record, skills, senses, situational, skillBonus, weaponBonus, weaponProperty, wondrousItem,
+  abilityModifier, add, against, checks, catalog, components,
+  damageBonus, energyResistance, feat, gear,
+  itemSpell, prerequisite, atLeast, characterLevel, circumstance, naturalArmorBonus, speedBonus, dodgeBonus,
+  pickOf, plus, record, skills, senses, situational, skillBonus, weaponProperty, wondrousItem,
 } from "type20/pf1";
 
 type Records = Parameters<typeof catalog>[0]["records"];
@@ -32,35 +32,9 @@ test("passive effects need no checkbox and item effects require wearing the item
   expect(item).toContain('group="Helper" tag="ShowSpec"');
 });
 
-test("feats reject empty toggles and undeclared inputs", () => {
+test("a toggle requires effects to switch", () => {
   // @ts-expect-error A toggle needs effects to switch.
   expect(() => feat({ ...rush, toggle: true })).toThrow("Toggle without effects");
-  expect(() => feat({ ...rush, toggle: "", effects: [add(checks.attack, 1)] })).toThrow("Empty toggle label");
-  expect(() => feat({ ...rush, effects: [add(weaponBonus(choose(hero.weapons)), 1)] })).toThrow("Undeclared feat input");
-});
-
-test("every toggle builder rejects false and other invalid values even in a direct build", () => {
-  const effects = [add(checks.will, 1)];
-  const editor = { id: "Edit", title: "Edit", template: "Edit", panel: "Edit", width: 140, height: 80, rows: [] };
-  const builders: ((toggle: true | string) => Records[number])[] = [
-    toggle => feat({ ...rush, toggle, effects }),
-    toggle => classAbility({ ...rush, toggle, effects }),
-    toggle => racialAbility({ ...rush, toggle, effects }),
-    toggle => gear({ ...rush, toggle, effects, cost: 1, weight: 1 }),
-    toggle => wondrousItem({ ...rush, toggle, effects, slot: "eyes" }),
-    toggle => customMagicItem({ identity: { id: rush.id, name: rush.name }, editor, toggle, effects }),
-    toggle => armorProperty({ ...rush, toggle, effects: () => effects, price: { bonus: 1 } }),
-    toggle => weaponProperty({ ...rush, toggle, effects: () => effects, price: { bonus: 1 } }),
-  ];
-  for (const build of builders) {
-    for (const invalid of [false, 0, null, {}, []]) {
-      // @ts-expect-error Single-file compilation does not check TypeScript types.
-      expect(() => build(invalid)).toThrow(/Rush.*toggle/);
-    }
-    expect(() => build("   ")).toThrow("Empty toggle label");
-    expect(() => build(true)).not.toThrow();
-    expect(() => build("Charging")).not.toThrow();
-  }
 });
 
 test("combined gear notes require a fixed contribution and a free tracker", () => {
@@ -106,7 +80,6 @@ test("calculated uses stay independent of a feat's activation", () => {
   expect(tracker).toContain("Helper.FtDisable");
   expect(tracker).not.toContain("abilActive");
   expect(xml).toContain("field[abilActive].value = 0");
-  expect(() => feat({ ...rush, uses: { count: 0, per: "day" } })).toThrow("positive use count");
 });
 
 test("equipment spells require a fixed daily count and use their own spell for information by default", () => {

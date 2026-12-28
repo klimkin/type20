@@ -64,7 +64,7 @@ test("description notes can target a selected weapon or default to the adjustmen
   expect(xml).toContain("doneif (field[pChosen].ischosen = 0)");
   expect(xml).toContain('field[pChosen].chosen.field[DescAppend].text &= "{br}" & "On the weapon"');
   expect(xml).toContain('\nfield[DescAppend].text &= "{br}" & "On the adjustment"');
-  expect(() => compile({ ...rule, inputs: [] })).toThrow("Undeclared adjustment input");
+  expect(() => compile({ ...rule, inputs: [] })).toThrow("Undeclared input");
 });
 
 test("selected equipment and class DCs use independent guarded schedules", () => {

@@ -137,7 +137,6 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
   const { toggle, effects = [] } = spec;
   const context = new Context([], spec.id, undefined, undefined, undefined, analysis);
   if (choices) {
-    context.inputOwner = "feat";
     for (const [input, slot] of choices) context.bindings.set(input, { field: slot.id, owner: self });
   }
   if (sourceLevel !== undefined) context.sourceLevel = sourceLevel;

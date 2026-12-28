@@ -95,7 +95,7 @@ test("the actor binds to its own declared menu and rejects ambiguous or missing 
     }));
   };
   expect(build(["rmFox"])).toContain('compare(field[pChosen2].chosen.idstring,"rmFox")');
-  expect(() => build(["rmFox"], false)).toThrow("Undeclared adjustment input");
+  expect(() => build(["rmFox"], false)).toThrow("Undeclared input");
   expect(() => build(["rmFox", "rmFOX"])).toThrow("Duplicate race choice");
   expect(() => build([])).toThrow("Empty definition filter");
 });

@@ -68,7 +68,7 @@ export const checks = {
 
 // Keep the one-character keys stable for saved characters.
 function code(keys: string, n: number) {
-  if (!integerInRange(n, 1)) throw RangeError("Expected a positive magnitude");
+  if (!integerInRange(n, 1)) throw Error("Expected a positive magnitude");
   return keys.charAt(n - 1) || keys+"-"+n;
 }
 

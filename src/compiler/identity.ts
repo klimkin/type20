@@ -101,7 +101,9 @@ export function withRuleContext<T>(label: string, build: () => T): T {
   try {
     return build();
   } catch (error) {
-    if (!(error instanceof Error) || error.message.startsWith(label)) throw error;
+    // Only add context to validation errors. Keep the type and stack of
+    // unexpected failures and specialised compiler diagnostics intact.
+    if (!(error instanceof Error) || error.constructor !== Error || error.message.startsWith(label)) throw error;
     throw new Error(label + " — " + error.message, { cause: error });
   }
 }

@@ -5,7 +5,7 @@ import { decrease, increase } from "../compiler/effects";
 import { modify } from "./macros";
 
 export function checkMagnitude(amount: number) {
-  if (!Number.isSafeInteger(amount) || !amount) throw RangeError("Expected a signed check modifier amount, received " + describeInput(amount));
+  if (!Number.isSafeInteger(amount) || !amount) throw Error("Expected a signed check modifier amount, received " + describeInput(amount));
 }
 
 export { signedFields, signedField } from "./bonus-fields";

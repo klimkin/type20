@@ -1,3 +1,4 @@
+import { rejects } from "./rejects";
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { program as p } from "type20/core";
@@ -12,18 +13,25 @@ const editor = { id: "InputEdit", title: "Input", template: "Input", panel: "Inp
   rows: [{ controls: [caption], left: 0, top: 0, width: 140 }] };
 
 test.each([
+  ["armor property", (options: object) => pf.armorProperty({ ...identity, price: { gold: 1 }, effects: () => effects, ...options })],
+  ["weapon property", (options: object) => pf.weaponProperty({ ...identity, price: { gold: 1 }, effects: () => effects, ...options })],
   ["gear", (options: object) => pf.gear({ ...identity, cost: 1, weight: 1, effects, ...options })],
   ["wondrous item", (options: object) => pf.wondrousItem({ ...identity, slot: "head", effects, ...options })],
   ["custom magic item", (options: object) => pf.customMagicItem({ identity, editor, effects, ...options })],
   ["feat", (options: object) => pf.feat({ ...identity, effects, ...options })],
   ["racial ability", (options: object) => pf.racialAbility({ ...identity, effects, ...options })],
   ["class ability", (options: object) => pf.classAbility({ ...identity, effects, ...options })],
-] as const)("%s validates shared play options in direct builds (docs/commands.md)", (_name, builder) => {
+] as const)("%s validates shared play options in direct builds (docs/commands.md)", (name, builder) => {
   const build = (options: object) => generate(builder(options));
-  expect(() => build({})).not.toThrow();
+  const property = name.endsWith("property");
+  const missing = [pf.add(pf.skillBonus(pf.choose(pf.hero.skills)), 1)];
+  rejects(() => build({ effects: property ? () => missing : missing }), /Play input.*Undeclared input/);
+  for (const toggle of [true, "Charging"]) expect(() => build({ toggle })).not.toThrow();
+  for (const toggle of [false, "", "   ", 0, null, {}, []])
+    rejects(() => build({ toggle }), /Play input.*toggle/);
   for (const [option, value, message] of [
     ["requirements", false, /requirements/], ["effects", "Will", /effects/], ["grants", "Scent", /grants/],
-    ["toggle", false, /toggle/], ["toggle", "", /toggle/], ["uses", {}, /count/],
+    ["uses", {}, /count/],
     ["uses", { count: 1 }, /per/], ["uses", { per: "day" }, /count/],
     ["uses", { count: 0, per: "day" }, /use count/], ["uses", { count: -1, per: "day" }, /use count/],
     ["uses", { count: 0.5, per: "day" }, /use count/],
@@ -32,7 +40,7 @@ test.each([
     ["requirements", [{ masterHas: pf.skills.fly, message: "Requires Fly" }], /feat reference/],
     ["requirements", [{ raceGroup: pf.skills.fly, message: "Requires Fly" }], /race group reference/],
     ["requirements", [{ companion: pf.skills.fly, message: "Requires Fly" }], /class ability reference/],
-  ] as const) expect(() => build({ [option]: value })).toThrow(message);
+  ] as const) rejects(() => build({ [option]: value }), message);
 });
 
 test("gear validates cost, weight and supplement options (docs/commands.md)", () => {
@@ -41,10 +49,10 @@ test("gear validates cost, weight and supplement options (docs/commands.md)", ()
   expect(() => build({ cost: 0.5, weight: 0.5 })).not.toThrow();
   for (const option of ["cost", "weight"])
     for (const value of [undefined, null, "one", -1, NaN, Infinity])
-      expect(() => build({ [option]: value })).toThrow(new RegExp("Play input.*" + option));
+      rejects(() => build({ [option]: value }), new RegExp("Play input.*" + option));
   for (const option of ["clothing", "merge"])
-    for (const value of [null, "yes", 1, []]) expect(() => build({ [option]: value })).toThrow(new RegExp(option));
-  expect(() => build({ supplements: pf.skills.fly })).toThrow(/supplements/);
+    for (const value of [null, "yes", 1, []]) rejects(() => build({ [option]: value }), new RegExp(option));
+  rejects(() => build({ supplements: pf.skills.fly }), /supplements/);
 });
 
 test.each([
@@ -55,22 +63,22 @@ test.each([
   expect(() => build({ price: { gold: 0 } })).not.toThrow();
   for (const price of [undefined, null, false, [], {}, { bonus: 1, gold: 1 }, { bonus: 0 }, { bonus: -1 },
     { bonus: 0.5 }, { bonus: Number.MAX_SAFE_INTEGER + 1 }, { gold: -1 }, { gold: "one" }, { coins: 1 }])
-    expect(() => build({ price })).toThrow(/(price|gold|bonus)/);
+    rejects(() => build({ price }), /(price|gold|bonus)/);
   for (const projected of [undefined, null, false, 1, {}])
-    expect(() => build({ effects: () => projected })).toThrow(/array from effects/);
-  expect(() => build({ effects: () => [] })).toThrow(/Property without effects/);
-  expect(() => build({ effects: [] })).toThrow(/function.*effects/);
+    rejects(() => build({ effects: () => projected }), /array from effects/);
+  rejects(() => build({ effects: () => [] }), /Property without effects/);
+  rejects(() => build({ effects: [] }), /function.*effects/);
 });
 
 test("wondrous and custom item options reject malformed appearance and slots (docs/commands.md)", () => {
   expect(() => generate(pf.wondrousItem({ ...identity, slot: "head", effects }))).not.toThrow();
   for (const slot of [undefined, null, false, "Head", "unknown"])
-    expect(() => generate(pf.wondrousItem({ ...identity, slot: slot as never, effects }))).toThrow(/slot/);
+    rejects(() => generate(pf.wondrousItem({ ...identity, slot: slot as never, effects })), /slot/);
   const build = (appearance: unknown) => generate(pf.customMagicItem({ identity, editor, effects, appearance: appearance as never }));
   expect(() => build({ component: "Wondrous", type: "Wonder", school: "Enchant" })).not.toThrow();
   for (const appearance of [{}, { component: 1, type: "Wonder", school: "Enchant" },
     { component: "Wondrous", type: false, school: "Enchant" }, { component: "Wondrous", type: "Wonder", school: [] }])
-    expect(() => build(appearance)).toThrow(/appearance/);
+    rejects(() => build(appearance), /appearance/);
 });
 
 test("feat input options reject nonmenus, duplicates and overflowing selections (docs/commands.md)", () => {
@@ -78,9 +86,9 @@ test("feat input options reject nonmenus, duplicates and overflowing selections 
   const build = (inputs: unknown) => generate(pf.feat({ ...identity, effects, inputs: inputs as never }));
   expect(() => build([first])).not.toThrow();
   for (const input of [pf.counter(), pf.text(), pf.chooseDefinition(pf.components.races)])
-    expect(() => build([input])).toThrow(/choose.*menus/);
-  expect(() => build([first, first])).toThrow(/Duplicate feat input/);
-  expect(() => build(Array.from({ length: 3 }, () => pf.choose(pf.hero.skills)))).toThrow(/two selections/);
+    rejects(() => build([input]), /choose.*menus/);
+  rejects(() => build([first, first]), /Duplicate feat input/);
+  rejects(() => build(Array.from({ length: 3 }, () => pf.choose(pf.hero.skills))), /two selections/);
 });
 
 test.each([["racial ability", pf.racialAbility], ["class ability", pf.classAbility]] as const)(
@@ -91,16 +99,16 @@ test.each([["racial ability", pf.racialAbility], ["class ability", pf.classAbili
       ["dc", "Charisma", /ability score/], ["type", "Super", /ability type/], ["kind", "Defense", /ability kind/],
       ["kind", ["defense", "unknown"], /ability kind/], ["showValue", "plus", /display format/],
       ["value", 0.5, /integer/], ["value", "one", /numeric expression/],
-    ] as const) expect(() => build({ [option]: value })).toThrow(error);
-    expect(() => build({ showValue: "signed", value: undefined })).toThrow(/No value to show/);
+    ] as const) rejects(() => build({ [option]: value }), error);
+    rejects(() => build({ showValue: "signed", value: undefined }), /No value to show/);
   },
 );
 
 test("class ability menus validate list contents (docs/commands.md)", () => {
   const build = (optionFor: unknown) => generate(pf.classAbility({ ...identity, effects, optionFor: optionFor as never }));
   expect(() => build([pf.classes.rogue])).not.toThrow();
-  for (const optionFor of [undefined, null, [], "rogue"]) expect(() => build(optionFor)).toThrow(/class menu/);
-  expect(() => build([pf.skills.fly])).toThrow(/class or archetype reference/);
+  for (const optionFor of [undefined, null, [], "rogue"]) rejects(() => build(optionFor), /class menu/);
+  rejects(() => build([pf.skills.fly]), /class or archetype reference/);
 });
 
 test("equipment spell grants validate both spell references (docs/commands.md)", () => {
@@ -109,8 +117,8 @@ test("equipment spell grants validate both spell references (docs/commands.md)",
     uses: { count: 1, per: "day" }, grants: [pf.itemSpell(target as never, ...(info as [] | [never]))] }));
   expect(() => build(spell)).not.toThrow();
   for (const invalid of [undefined, null, "spLight0", pf.skills.fly, {}]) {
-    expect(() => build(invalid)).toThrow(/spell reference/);
-    expect(() => build(spell, invalid)).toThrow(/spell reference/);
+    rejects(() => build(invalid), /spell reference/);
+    rejects(() => build(spell, invalid), /spell reference/);
   }
 });
 
@@ -119,7 +127,7 @@ test("item rank grants require both arguments (docs/commands.md)", () => {
     programs: [p.on("prepare", [pf.grantSkillRanks(skill, amount)])] }));
   expect(() => build(p.child("skFly"), 1)).not.toThrow();
   // @ts-expect-error Direct builds also require the amount.
-  expect(() => pf.grantSkillRanks(p.child("skFly"))).toThrow(/skill and an amount/);
+  rejects(() => pf.grantSkillRanks(p.child("skFly")), /skill and an amount/);
 });
 
 test("conferred checks validate modifier kinds, amounts and targets (docs/commands.md)", () => {
@@ -131,16 +139,16 @@ test("conferred checks validate modifier kinds, amounts and targets (docs/comman
     [{ bonus: { amount: 0, type: "luck" } }, /modifier/], [{ bonus: { amount: 0.5, type: "luck" } }, /modifier/],
     [{ targets: [] }, /target/], [{ targets: [null] }, /target/], [{ targets: [{ kind: "unknown" }] }, /target/],
     [{ targets: [{ kind: "ability", score: "Charisma" }] }, /ability score/],
-  ] as const) expect(() => build(options)).toThrow(message);
+  ] as const) rejects(() => build(options), message);
 });
 
 test("class scaling validates integer base and positive interval options (docs/commands.md)", () => {
   const build = (options: unknown) => pf.scaling(options as never);
   expect(() => build({ base: -1, everyLevels: 2 })).not.toThrow();
   for (const base of [undefined, null, "one", 0.5, Number.MAX_SAFE_INTEGER + 1])
-    expect(() => build({ base, everyLevels: 2 })).toThrow(/base/);
+    rejects(() => build({ base, everyLevels: 2 }), /base/);
   for (const everyLevels of [undefined, null, "two", 0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1])
-    expect(() => build({ base: 1, everyLevels })).toThrow(/(everyLevels|interval)/);
+    rejects(() => build({ base: 1, everyLevels }), /(everyLevels|interval)/);
 });
 
 test("caster-level maneuver builders validate their attack, menus and projectile limit (docs/commands.md)", () => {
@@ -150,11 +158,11 @@ test("caster-level maneuver builders validate their attack, menus and projectile
     pf.casterLevelManeuvers({ ...identity, attack, maneuvers: ["trip"], prefix: "Trial ", ...changes })] }));
   expect(() => build({ maxProjectiles: 1 })).not.toThrow();
   for (const maxProjectiles of [null, "one", 0, -1, 0.5, Number.MAX_SAFE_INTEGER + 1])
-    expect(() => build({ maxProjectiles })).toThrow(/maxProjectiles|projectile limit/);
+    rejects(() => build({ maxProjectiles }), /maxProjectiles|projectile limit/);
   for (const attack of [undefined, null, pf.feat({ ...identity, effects }), {}])
-    expect(() => build({ attack })).toThrow(/attack/);
-  expect(() => build({ maneuvers: ["unknown"] })).toThrow(/maneuver.*unknown/);
-  expect(() => build({ calculate: false })).toThrow(/calculate/);
+    rejects(() => build({ attack }), /attack/);
+  rejects(() => build({ maneuvers: ["unknown"] }), /maneuver.*unknown/);
+  rejects(() => build({ calculate: false }), /calculate/);
 });
 
 test.each([
@@ -166,5 +174,5 @@ test.each([
 ] as const)("%s references reject wrong kinds in direct builds (docs/commands.md)", (_name, helper, valid, invalid) => {
   const use = (value: unknown) => helper(value as never);
   expect(() => use(valid)).not.toThrow();
-  for (const value of [undefined, null, false, {}, invalid]) expect(() => use(value)).toThrow(/reference/);
+  for (const value of [undefined, null, false, {}, invalid]) rejects(() => use(value), /reference/);
 });

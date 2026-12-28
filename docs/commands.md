@@ -128,3 +128,14 @@ Keep the baseline until a release is ready. After reviewing changes and
 planning any migration, run `bun tools/save-compatibility.ts --write` and
 review the diff. This check cannot migrate portfolios or detect changes
 in the meaning of arbitrary scripts. See the [live menu checks](bonus-verification.md#selection-compatibility).
+
+## Invalid rule inputs
+
+Type20 labels validation errors with the rule name and ID. Unexpected
+exceptions keep their original type and stack. A missing input can be
+declared on a feat or adjustment. Other builders cannot own menus.
+
+On December 28, conferred Will bonuses of zero and half a point failed
+in the builder before it created a file. Those cases have no Classic
+execution. The valid +1 luck control loaded on a fresh hero and raised
+Will from +0 to +1 for the enabled adjustment.
