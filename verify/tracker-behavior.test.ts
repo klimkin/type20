@@ -511,6 +511,37 @@ test("Wild watch draws distinct races at the catalog boundary", () => {
   }
 });
 
+// Source: docs/simulator.md#harrowing-controls, one hero changing alignment.
+test("Harrowing switches controls without replacing the reading or spent uses", () => {
+  const { fresh, run, press, field } = pools(harrowing);
+  const hero = fresh();
+  function controls(heading: boolean, choices: boolean, reroll: boolean) {
+    expect(!!hero.ui.heading_visible).toBe(heading);
+    expect(!!hero.ui.selection_visible).toBe(choices);
+    for (const label of ["LG", "LE", "CG", "CE"]) {
+      const choose = () => press(structuredClone(hero), label);
+      if (choices) expect(choose).not.toThrow();
+      else expect(choose).toThrow(/Hidden button/);
+    }
+    expect(!!hero.ui.reroll_visible).toBe(reroll);
+    expect(hero.ui.summary_visible && hero.ui.remaining_visible).toBeTruthy();
+  }
+  run(hero, { alignment: null });
+  controls(true, false, false);
+  run(hero, { alignment: "N" });
+  controls(false, true, false);
+  press(hero, "LE");
+  run(hero, { alignment: "N", draw: [0, 9, 10, 18, 19, 24, 36, 45, 46] });
+  controls(false, true, true);
+  field(hero, "Fortitude +1", "used", 1);
+  run(hero, { alignment: "N" });
+  const reading = hero.root.Notes;
+  run(hero, { alignment: "LG" });
+  controls(true, false, true);
+  expect(hero.root.Notes).toBe(reading);
+  expect(hero.root.livename).toBe("Harrowing (7/8)");
+});
+
 // Source: Harrowing spell text, a neutral caster chooses LG, LE, CG or CE;
 // first suit contains one card of each alignment, hence one penalty and one +2 use.
 test("each neutral opposition gives its penalty and changing it waits for a redraw", () => {

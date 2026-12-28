@@ -4612,84 +4612,48 @@ endif
         <labeltext><![CDATA[@text = field[abText2].text]]></labeltext>
       </label>
     </portal>
-    <position><![CDATA[var result as number
-if (field[abValue].value < 2) then
-  result = 1
-else
-  result = 0
+    <position><![CDATA[var choose as number
+choose = 0
+if (field[abValue].value >= 2) then
+  choose = 1
 endif
 portal[heading].left = 6
 portal[heading].top = 6
 portal[heading].width = 218
-portal[heading].visible = result
+portal[heading].visible = 1 - choose
 portal[info].left = 226
 portal[info].top = 7
 portal[info].visible = 1
-var result2 as number
+var roll as number
+roll = 0
 if (field[abValue].value = 1) then
-  result2 = 1
-else
-  var result3 as number
-  if (field[abValue].value = 3) then
-    result3 = 1
-  else
-    result3 = 0
-  endif
-  result2 = result3
+  roll = 1
+elseif (field[abValue].value = 3) then
+  roll = 1
 endif
 portal[reroll].left = 492
 portal[reroll].top = 7
-portal[reroll].visible = result2
-var result4 as number
-if (field[abValue].value >= 2) then
-  result4 = 1
-else
-  result4 = 0
-endif
+portal[reroll].visible = roll
 portal[selection].left = 4
 portal[selection].top = 8
 portal[selection].width = 220
-portal[selection].visible = result4
-var result5 as number
-if (field[abValue].value >= 2) then
-  result5 = 1
-else
-  result5 = 0
-endif
+portal[selection].visible = choose
 portal[pick0].left = 252
 portal[pick0].top = 7
 portal[pick0].width = 52
-portal[pick0].visible = result5
-var result6 as number
-if (field[abValue].value >= 2) then
-  result6 = 1
-else
-  result6 = 0
-endif
+portal[pick0].visible = choose
 portal[pick1].left = 310
 portal[pick1].top = 7
 portal[pick1].width = 52
-portal[pick1].visible = result6
-var result7 as number
-if (field[abValue].value >= 2) then
-  result7 = 1
-else
-  result7 = 0
-endif
+portal[pick1].visible = choose
 portal[pick2].left = 368
 portal[pick2].top = 7
 portal[pick2].width = 52
-portal[pick2].visible = result7
-var result8 as number
-if (field[abValue].value >= 2) then
-  result8 = 1
-else
-  result8 = 0
-endif
+portal[pick2].visible = choose
 portal[pick3].left = 426
 portal[pick3].top = 7
 portal[pick3].width = 52
-portal[pick3].visible = result8
+portal[pick3].visible = choose
 portal[uses].left = 4
 portal[uses].top = 38
 portal[uses].width = 556
@@ -4786,26 +4750,19 @@ portal[row17].left = 282
 portal[row17].top = 388
 portal[row17].width = 114
 portal[row17].visible = 1
-var result9 as number
+var valid as number
+valid = 0
 if (field[abValue].value >= 0) then
-  result9 = 1
-else
-  result9 = 0
+  valid = 1
 endif
 portal[summary].left = 10
 portal[summary].top = 421
 portal[summary].width = 238
-portal[summary].visible = result9
-var result10 as number
-if (field[abValue].value >= 0) then
-  result10 = 1
-else
-  result10 = 0
-endif
+portal[summary].visible = valid
 portal[remaining].left = 316
 portal[remaining].top = 421
 portal[remaining].width = 238
-portal[remaining].visible = result10]]></position>
+portal[remaining].visible = valid]]></position>
   </template>
   <layout id="T20HaView">
     <templateref template="T20HaBody" dynamic="yes"/>

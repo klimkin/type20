@@ -128,6 +128,23 @@ skill bonuses, and the concentration modifier used by Foretell.
 
 ## Tracker checks
 
+### Harrowing controls
+
+On December 27, 2026, three builds ran on unsaved Pathfinder heroes in
+Hero Lab Classic. With grouped alignment checks, True Neutral waited for
+an opposition. Choosing CE drew six bonuses and three penalties. With
+compact draw tables, Lawful Good drew nine bonuses automatically. Reroll
+replaced them with eight bonuses and an Any d20 penalty.
+
+With shared visibility checks, an unaligned hero saw the heading and
+both totals. The opposition buttons and Reroll were hidden. Switching
+to True Neutral replaced the heading with four choices. Choosing LE
+revealed Reroll. Spending one Fortitude use left seven of eight uses.
+Switching to Lawful Good brought back the heading, hid the choices and
+kept Reroll, the nine assigned cards and the seven remaining uses.
+
+### Comparing builds
+
 The [tracker scenarios](../verify/tracker-scenarios.test.ts) exercise readings,
 spending, editing and native draws without the CLI.
 The [tracker behavior tests](../verify/tracker-behavior.test.ts) cover a saved

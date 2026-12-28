@@ -1,10 +1,10 @@
 import { compileEditor,place,type Placement } from "../compiler/editor";
-import { allowEdits,declare,set,stopIf,when,type Effects } from "../compiler/effects";
+import { allowEdits,cases,declare,set,stopIf,when,type Effect,type Effects } from "../compiler/effects";
 import { indexed,length,mid,same } from "../compiler/collections";
 import { decimal } from "../compiler/counter";
 import { type DataEntry,type Thing } from "../compiler/document";
-import { absent,atLeast,attached,select,eq,format,gt,loading,local,lt,numberField,
-  present,type Numeric } from "./expressions";
+import { absent,atLeast,attached,eq,format,gt,loading,local,lt,numberField,
+  present,subtract,type Numeric,type Test } from "./expressions";
 import { bindings,type poolControls } from "./pool-form";
 import { renderEditor } from "./owner-form";
 import type { PoolPlan } from "./pool-plan";
@@ -88,7 +88,7 @@ export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolContr
   const { prefix,consumables,ongoing } = plan;
   const view = bindings(plan,controls);
   const width = 564, stride = 272, step = 32;
-  const content: Placement[] = [];
+  const content: (Placement | Effect)[] = [];
   const cells: { template:string; thing:string; left:number; top:number; width:number; height:number }[] = [];
   const records: Thing[] = [];
   function cell(pool: Pool,column: Column,left: number,top: number) {
@@ -99,11 +99,20 @@ export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolContr
   }
   const caption = (id:string,text:string,x:number,y:number,w:number,title = false) =>
     content.push(place({kind:"caption",id,text,title},x,y,w));
-  const visible = (test: ReturnType<typeof eq>): Numeric => select(test,1,0);
+  // Evaluate each group's visibility once per position pass. A later pass
+  // can have a different choice or a different saved reading.
+  function visibility(name: string, ...tests: Test[]) {
+    const flag = local(name);
+    content.push(declare(flag),set(flag,0),cases(tests.map(test => [test,[set(flag,1)]])));
+    return flag;
+  }
   const mode = view.mode;
-  const choose = visible(atLeast(mode,2));
-  content.push(place(view.heading,6,6,218,visible(lt(mode,2))),place({kind:"info",id:"info"},226,7,"native"));
-  if (view.reroll) content.push(place(view.reroll,width-72,7,"native",select(eq(mode,1),1,visible(eq(mode,3)))));
+  const choose = view.choices.length ? visibility("choose",atLeast(mode,2)) : 0;
+  content.push(place(view.heading,6,6,218,subtract(1,choose)),place({kind:"info",id:"info"},226,7,"native"));
+  if (view.reroll) {
+    const roll = visibility("roll",eq(mode,1),eq(mode,3));
+    content.push(place(view.reroll,width-72,7,"native",roll));
+  }
   let y = 38;
   if (view.choices.length) {
     // Share the header with the selector so ordinary draws have no empty rows.
@@ -146,7 +155,7 @@ export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolContr
   }
   section(consumables,true);
   section(ongoing,false);
-  const valid = visible(atLeast(mode,0));
+  const valid = visibility("valid",atLeast(mode,0));
   content.push(place(view.summary,10,y+5,238,valid));
   if (consumables.length) content.push(place({...view.hint,id:"remaining"},width-248,y+5,238,valid));
   const entries: DataEntry[] = [
