@@ -46,6 +46,7 @@ export type Options = Menus & {
   ranks?: Record<string, number>;
   minions?: Record<string, string[]>;
   minionPicks?: Record<string, readonly string[]>;
+  minionChildren?: Record<string, Record<string, PickState>>;
   parent?: Fields;
   carrier?: Fields;
   anchor?: Fields;
@@ -327,6 +328,15 @@ function reference(token: string, use: TagUse): Expression {
     const id = owner[field] ?? pick?.fields.id;
     return selection[2] === "ischosen" ? Number(!!id) : required(id,token);
   };
+  const bootstrap = /^field\[(pChosen2?)\]\.chosen\.isbootstrap\[(\w+)\]$/.exec(token);
+  if (bootstrap) {
+    use("thingid." + bootstrap[2]);
+    return f => {
+      const chosen = required(selected(f, token, bootstrap[1]!), token);
+      const children = required(f.bootstraps?.[String(chosen.fields.id)], token);
+      return Number(children.some(child => child.fields.id === bootstrap[2]));
+    };
+  }
   const race = /^#hasrace\[(\w+)\]$/.exec(token);
   if (race) return f => Number(required(f.races, token).includes(race[1]!));
   const type = /^#hastype\[(\w+)\]$/.exec(token);

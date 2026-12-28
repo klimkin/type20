@@ -4,7 +4,7 @@ import { hero, type Options } from "./simulation/expressions";
 import { compile } from "type20/herolab";
 import {
   abilityModifier, add, adjustment, against, checks, catalog, classes, classAbility, floorDivide, pickOf, plus, racialAbility, skills, skillBonus,
-  scaling, sourceClassLevel, weaponProperty,
+  forEach, hero as character, scaling, sourceClassLevel, weaponBonus, weaponProperty,
 } from "type20/pf1";
 
 const generate = (...entries: Parameters<typeof catalog>[0]["records"]) => compile(catalog({ name: "Test", records: entries }));
@@ -31,6 +31,30 @@ test("an early Will bonus waits for the granting class to reach its threshold", 
     run("cWill", { xExtraLev: extra, xEffectLev: effective },
       { hero: h, classLevel, level: 10, tags: ["ClSpecWhen.3"] });
     expect(h.sheet.svWill ?? 0).toBe(expected);
+  }
+});
+
+// docs/property-testing.md, Fixed class abilities: the granting class and
+// ClSpecWhen determine eligibility before Helper.ShowSpec exists.
+// docs/adjustments.md, Change many picks: weaponBonus adds to attacks and damage.
+test("an early weapon bonus checks the class threshold before the native mark", () => {
+  const run = adjustments(generate(classAbility({ id: "cEdge", name: "Edge", effects: [
+    forEach(character.weapons, weapon => [add(weaponBonus(weapon), 1)]),
+  ] })));
+  for (const [classLevel, extra, effective, disabled, expected] of [
+    [2, 0, 0, false, 0], [3, 0, 0, false, 1], [4, 0, 0, false, 1],
+    [2, 1, 0, false, 1], [2, 0, 1, false, 1], [3, 0, 0, true, 0],
+  ] as const) {
+    const h = hero();
+    h.weapons.push(
+      { fields: { id: "wDagger", Bonus: 2 }, tags: [] },
+      { fields: { id: "wLongsword", Bonus: 4 }, tags: [] },
+    );
+    run("cEdge", { xExtraLev: extra, xEffectLev: effective }, {
+      hero: h, classLevel, level: 10,
+      tags: ["ClSpecWhen.3", ...(disabled ? ["Helper.SpcDisable"] : [])],
+    });
+    expect(h.weapons.map(weapon => weapon.fields.Bonus)).toEqual([2 + expected, 4 + expected]);
   }
 });
 

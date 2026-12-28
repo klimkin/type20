@@ -7,6 +7,8 @@ function pick(frame: Frame, owner: string): PickState {
   if (owner === "eachpick") return required(frame.item, owner);
   const child = /^hero\.child\[(\w+)\]$/.exec(owner);
   if (child) return required([...frame.hero.weapons, ...frame.hero.maneuvers].find(p => p.fields.id === child[1]), owner);
+  const minionChild = /^hero\.minion\[(\w+)\]\.childfound\[(\w+)\]$/.exec(owner);
+  if (minionChild) return required(frame.minionChildren?.[minionChild[1]!]?.[minionChild[2]!], owner);
   const menu = /^field\[(pChosen2?)\]\.chosen$/.exec(owner);
   if (menu) return required(selected(frame, owner, menu[1]!), owner);
   throw Error("Unsupported pick owner: " + owner);
@@ -183,7 +185,7 @@ function statement(line: string, use: TagUse): Statement {
     const tag = use(assign[2]!);
     return f => { required(f.minions?.[assign[1]!], line).push(tag); };
   }
-  const tag = /^perform (?:(hero|master|eachpick|hero\.child\[\w+\]|focus|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.)?(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
+  const tag = /^perform (?:(hero|master|eachpick|hero\.child\[\w+\]|hero\.minion\[\w+\]\.childfound\[\w+\]|focus|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.)?(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
   if (tag) {
     const [,target,slot,op] = tag;
     const id = use(tag[4]!);

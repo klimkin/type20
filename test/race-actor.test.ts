@@ -7,6 +7,7 @@ import {
 import { parseXml } from "../tools/xml";
 import { granted } from "./simulation/adjustments";
 import { script } from "./simulation/script";
+import type { Options } from "./simulation/expressions";
 import probe from "../diagnostics/race-actor";
 
 test("a fixed race binds only to its minion and an editable one has no race dependency", () => {
@@ -48,6 +49,40 @@ test("the adjustment picker drives one actor and cleans only its specified movem
   expect(xml.match(/\.delete\[/g)).toHaveLength(2);
   expect(xml).not.toMatch(/hero\.childfound|\b\d+d\d+\b|combatant/);
   for (const control of probe.slice(0, 2)) expect(compile(control)).not.toContain(".delete[");
+});
+
+// docs/simulator.md, Empty attached race menu: neither setup script reads
+// an absent choice. docs/native-race.md, Switch an actor from Adjust:
+// Leopard retains climb 20, while Dire Tiger's leaked climb value is cleared.
+test("both actor setup scripts skip an empty menu and honor a selected race", () => {
+  const actor = chooseRaceActor("mEmpty", ["rmLeopard", "rmDiTiger"], ["climb"]);
+  const thing = parseXml(compile(adjustment({
+    id: "pEmpty", name: "Empty", minion: actor.minion, inputs: actor.inputs,
+    effects: [appendDescription("Test")],
+  }))).one("thing");
+  const knownTags = [...declaredTags([thing]), "Value.20"];
+  const setup = ["1", "3"].map(priority => script(thing.one("eval", { phase: "First", priority }).text));
+  for (const pIsOn of [0, 1]) {
+    for (const id of ["", "rmLeopard", "rmDiTiger"]) {
+      const climb = { fields: { id: "xClimb" }, tags: ["Value.20", "Helper.ShowSpec"] };
+      const other = { fields: { id: "xClimb" }, tags: ["Value.20"] };
+      const tags: string[] = [];
+      const options: Options = {
+        minions: { mEmpty: tags, mOther: [] }, minionChildren: { mEmpty: { xClimb: climb }, mOther: { xClimb: other } },
+        knownTags,
+        ...(id ? { chosen: { fields: { id }, tags: [] }, bootstraps: {
+          rmLeopard: [{ fields: { id: "xClimb" }, tags: [] }], rmDiTiger: [],
+        } } : {}),
+      };
+      for (const evaluate of setup) evaluate({ pIsOn }, options);
+      const active = thing.one("minion").all("bootstrap")
+        .filter(race => granted(race.one("containerreq").text, tags, knownTags));
+      expect(active.map(race => race.attr("thing"))).toEqual(id ? [id] : []);
+      expect(climb.tags).toEqual(id === "rmDiTiger" ? ["Helper.ShowSpec"] : ["Value.20", "Helper.ShowSpec"]);
+      expect(other.tags).toEqual(["Value.20"]);
+      expect(options.minions!.mOther).toEqual([]);
+    }
+  }
 });
 
 test("the actor binds to its own declared menu and rejects ambiguous or missing choices", () => {
