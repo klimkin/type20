@@ -4,6 +4,18 @@ import * as pf from "type20/pf1";
 // No intentionally invalid rule in this file runs during the unit suite.
 const trial = { id: "pTrial", name: "Trial" };
 
+// docs/adjustments.md: common check bonuses work without knowing the
+// specific check. A save-only bonus still needs a narrower target.
+export function boost(check: pf.CheckTarget) {
+  pf.add(check, pf.luck(1));
+  pf.add(check, pf.morale(-1));
+  pf.capAt(check, 3);
+  // @ts-expect-error A check could be a skill or an attack.
+  pf.add(check, pf.resistance(1));
+}
+boost(pf.checks.will);
+boost(pf.skillBonus(pf.choose(pf.hero.skills)));
+
 // docs/semantics.md, Limits and ability scores. Check each operation
 // separately so widening just one signature cannot go unnoticed.
 export function targets(useSave: boolean) {

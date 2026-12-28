@@ -21,7 +21,8 @@ export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step
 // We can add to every stat. Only a directly writable value can also be
 // assigned, scaled or limited. Hero Lab computes a score from its bonuses.
 export type MutableStat = Stat & { readonly step: Exclude<Step, "attributeBonus"> };
-export type CheckTarget = Stat & { readonly check: true };
+// Every check, including a chosen skill, exposes the additive bonus field.
+export type CheckTarget = Stat & { readonly check: true; readonly field: "Bonus"; readonly step: "checks" };
 export type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 type ReadableStat = Stat & { readonly check?: never };
 export type Amount = number | Counter | ReadableStat | Readonly<{ kind: Binary; left: Amount; right: Amount }>

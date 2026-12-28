@@ -26,6 +26,18 @@ test("calculated luck and morale use separate bonuses and penalties, other bonus
   expect(() => add(choose(hero.armor), enhancement(-1))).toThrow("Unsupported typed penalty");
 });
 
+// docs/semantics.md: dodge is itself a bonus. Neither positive nor
+// negative contributions to it can carry another bonus type.
+test("signed penalties obey the same target restrictions as bonuses", () => {
+  for (const signed of [morale, luck]) {
+    for (const amount of [-1, 1]) {
+      // @ts-expect-error Dynamic calls must reject a second type on dodge.
+      expect(() => add(dodgeBonus, signed(amount))).toThrow("no bonus types");
+      expect(() => generate(add(checks.will, signed(amount)))).not.toThrow();
+    }
+  }
+});
+
 test("circumstance bonuses add to their own field, leaving the plain bonus separate", () => {
   const perception = skillBonus(pickOf(skills.perception));
   const xml = generate(add(perception, circumstance(2)));
