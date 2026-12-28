@@ -271,8 +271,8 @@ The editor showed `Check saved data before editing.` and a count of
 −1. Its two buttons stayed visible. Clicking each left `P2?R0` intact.
 The standard editor hides its buttons on damaged data.
 
-Each pooled tracker now has one validation procedure. Harrowing calls
-it from four evaluations and 37 buttons. The other 20 generated files,
+The first shared validation procedure replaced repeated checks in four
+evaluations and 37 buttons in Harrowing. The other 20 generated files,
 including all companion files, were byte-identical to `32aeeac`.
 
 | Generated `.user` | Before (bytes) | After (bytes) |
@@ -282,6 +282,9 @@ including all companion files, were byte-identical to `32aeeac`.
 | Watch Shift | 17,146 | 13,074 |
 | Ward Practice | 22,244 | 17,342 |
 | Wild Watch | 27,878 | 19,650 |
+
+The December 28 build at `96d8ece` produced a 44,793-byte Harrowing
+file. Six evaluations and one button trigger called the check directly.
 
 ### Dodge and deflection
 
@@ -417,6 +420,9 @@ the scan cost and can hide effects applied to later picks.
 With a loop-local exit flag the same probe showed **1 1 1 1 1**,
 including a fifth case with a calculated `while` condition. Classic
 still visits the rest of a collection, skipping the guarded effects.
+In the Wild Watch trial, Debug Output listed three distinct creatures
+including a dog and a brachiosaurus. The editor showed two Reflex uses
+and one Will use. The adjustment showed 3/3.
 
 ### Row history and labels
 

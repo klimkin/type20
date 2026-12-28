@@ -70,7 +70,7 @@ test("feats reject extra menus, duplicate bindings and counters before emission"
   expect(() => feat({ ...spec, inputs: [skill, choose(hero.skills), choose(hero.weapons)] }))
     .toThrow("Trial (fTrial) — Only two selections fit on a feat");
   expect(() => feat({ ...spec, inputs: [skill, skill] })).toThrow("Duplicate feat input");
-  // @ts-expect-error A single-file build must reject counters even without type checking.
+  // @ts-expect-error The feat builder must also reject counters at runtime.
   expect(() => feat({ ...spec, inputs: [counter()] })).toThrow("Feat inputs only accept choose(...) menus");
 });
 

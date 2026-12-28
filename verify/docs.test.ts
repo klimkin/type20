@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { verificationWorkspace } from "./workspace";
 
 const dir = verificationWorkspace();
@@ -28,4 +28,32 @@ test("every TypeScript example in the docs type-checks against public exports", 
     compilerOptions: { paths, moduleDetection: "force", typeRoots: [resolve("node_modules/@types")] },
   }));
   await Bun.$`bun check --no-script -p ${config}`;
+});
+
+function markdownHeadings(text: string) {
+  const ids = new Set<string>();
+  for (const [, heading] of text.matchAll(/^ {0,3}#{1,6}[ \t]+(.+)$/gm)) {
+    const base = heading!.trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, "").replaceAll(" ", "-");
+    let id = base;
+    for (let i = 1; ids.has(id); i++) id = base + "-" + i;
+    ids.add(id);
+  }
+  return ids;
+}
+
+test("local Markdown heading links resolve in the README and guides", async () => {
+  const pages = new Map<string,string>();
+  for (const file of ["README.md", ...new Bun.Glob("docs/**/*.md").scanSync()]) {
+    const text = await Bun.file(file).text();
+    pages.set(resolve(file), text.replace(/^ *```[^\n]*\n[\s\S]*?^ *```\s*$/gm, ""));
+  }
+  const headings = new Map([...pages].map(([file,text]) => [file, markdownHeadings(text)]));
+  for (const [file,text] of pages) {
+    for (const [link,path,anchor] of text.matchAll(/\]\(([^\s#):]*?\.md|)#([^\s)]+)\)/g)) {
+      const target = path ? resolve(dirname(file),decodeURIComponent(path)) : file;
+      const ids = headings.get(target);
+      expect(ids, file+" "+link).toBeDefined();
+      expect(ids!.has(decodeURIComponent(anchor!)), file+" "+link).toBe(true);
+    }
+  }
 });

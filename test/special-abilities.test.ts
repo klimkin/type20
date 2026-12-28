@@ -36,7 +36,7 @@ test("an early Will bonus waits for the granting class to reach its threshold", 
 
 // docs/property-testing.md, Fixed class abilities: the granting class and
 // ClSpecWhen determine eligibility before Helper.ShowSpec exists.
-// docs/adjustments.md, Change many picks: weaponBonus adds to attacks and damage.
+// docs/adjustments.md, Apply a rule to several objects. weaponBonus adds to attacks and damage.
 test("an early weapon bonus checks the class threshold before the native mark", () => {
   const run = adjustments(generate(classAbility({ id: "cEdge", name: "Edge", effects: [
     forEach(character.weapons, weapon => [add(weaponBonus(weapon), 1)]),

@@ -39,8 +39,9 @@ already known while building the rule.
 the list itself stay out of the call. For a minimum modifier of +1, use
 `maximum(abilityModifier("CON"), 1)`.
 
-A single-file build skips TypeScript checking. Type20 also checks option
-names at runtime, including race filters and tracker policies. Use
+The CLI type-checks a single file and its imports before writing output.
+Type20 also checks option names at runtime, including race filters and
+tracker policies. Use
 `chooseRace({ types: [creatureTypes.animal] })` and
 `effectPools("Ward", { policy: { cost: 2 } })`. A typo such as `costs`
 stops the build before it replaces the previous output.
@@ -314,6 +315,12 @@ Low-level programs and tracker editors live in `type20/core`.
 | Lifecycle | `initializeOrReset` gates setup on fresh state or a reset request. `lifecycle` compares requested and previous states, checks availability and handles resume. Use `spend` on the transition that consumes a charge. |
 | Interaction | A dynamic `Editor` combines `place`, buttons, toggles and labels. A named counter's `buttons` use its allocated slot. Their optional `minimum` and `canIncrease` limits can depend on other counters. Catalog forms support the same controls. |
 | Sampling | `program.sample` visits drawn indexes. `program.samplePick` selects one eligible pick from a component on the current character and skips the callback for an empty collection. |
+
+Use named stages such as `"level"` with `program.on`. When a rule needs a
+raw schedule, supply a [Classic phase ID](simulator.md#script-scope-and-phase-ids)
+and an integer priority. Use `each` inside a pick loop and `eachThing`
+inside a definition or bootstrap loop. `exitLoop` skips the remaining
+effects of the innermost loop. Classic still scans the remaining picks.
 
 ### Choose a policy and an editor
 
