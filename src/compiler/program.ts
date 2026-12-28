@@ -128,10 +128,14 @@ export function compilePrograms(programs: readonly Program[]): ThingPart[] {
 }
 
 export function compileProcedure(p: Procedure & { shared?: string }): Extract<DataEntry,readonly ["procedure",...unknown[]]> {
+  return renderProcedure(p, "script");
+}
+
+function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | "stub"): Extract<DataEntry,readonly ["procedure",...unknown[]]> {
   checkShape(p, { id: "string", context: "string", body: "array", shared: "string?" }, "Procedure");
   if (p.context !== "pick" && p.context !== "label")
     throw Error("Unknown procedure context, received " + describeInput(p.context));
-  const scope = new Scope(p.context === "label" ? "label" : "procedure",p.id);
+  const scope = new Scope(p.context === "label" ? "label" : "procedure",p.id,caller);
   return ["procedure",{ id: key(p.id),...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },renderEffects(p.body,scope)];
 }
 
@@ -140,7 +144,9 @@ export function compileSharedEvaluation(id: string, script: Evaluation) {
   if (!body) return;
   let procedure;
   try {
-    procedure = compileProcedure({ id, context: "pick", body });
+    // Extraction replaces the entire script with a call. Its caller
+    // declares no variables, so the original names are already private.
+    procedure = renderProcedure({ id, context: "pick", body }, "stub");
   } catch (error) {
     // Inline evaluations start with fresh locals. A procedure can retain
     // them across calls, so relying on that initial value prevents sharing.

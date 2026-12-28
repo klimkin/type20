@@ -424,6 +424,18 @@ In the Wild Watch trial, Debug Output listed three distinct creatures
 including a dog and a brachiosaurus. The editor showed two Reflex uses
 and one Will use. The adjustment showed 3/3.
 
+On December 28, 2026, an adjustment built a number from the indices
+of a range starting at 1 and stopping at 2. On each visit it called a
+procedure that exited its own loop immediately. Hero Lab showed **1**
+instead of **12** when both exit flags had the same name. The caller's
+private `scratch` also changed from 5 to the procedure's 77. A control
+with different names kept its original value of 6.
+
+With separate procedure locals, the new hero showed **Loop 12 vars 5 6**.
+The second caller variable kept its value even with a name matching the
+compiler's first private variable. Only declared parameters should carry
+values across a call.
+
 ### Row history and labels
 
 On December 28, 2026, Classic loaded a one-row tracker and a two-row

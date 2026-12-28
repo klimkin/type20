@@ -349,6 +349,36 @@ test("resetting a private counter makes repeated calls independent", () => {
   expect(fields.livename).toBe("Trial 1 then 1");
 });
 
+// docs/simulator.md, Loop exits. Each loop stops at its own exit.
+test("a procedure cannot exit its caller's loop or overwrite private locals", () => {
+  const inner = p.local("inside"), outer = p.local("outside"), digits = p.local("digits");
+  const scratch = p.local("scratch"), other = p.local("scratch"), control = p.local("t20p1");
+  const step = p.procedure("Nested", {}, () => [
+    p.declare(inner), p.declare(other), p.set(other, 77), p.range(inner, 1, 3, [p.exitLoop]),
+  ]);
+  const doc = parseXml(compile(catalog({ name: "Trial", procedures: [step.definition], records: [
+    feat({ ...fixture, programs: [p.on("display", [
+      p.declare(outer), p.declare(digits), p.declare(scratch), p.declare(control),
+      p.set(scratch, 5), p.set(control, 6), p.set(digits, 0),
+      p.range(outer, 1, 3, [
+        p.set(digits, p.sum(p.multiply(digits, 10), outer)), step.invoke(),
+        p.when(p.eq(outer, 2), [p.exitLoop]),
+      ]),
+      p.set(p.state.name, p.format("Loop ", digits, " vars ", scratch, " ", control)),
+    ])] }),
+  ] })));
+  const fields = { livename: "" };
+  script(doc.one("thing").one("eval").text, "Render", doc.procedures)(fields);
+  expect(fields.livename).toBe("Loop 12 vars 5 6");
+});
+
+test("a procedure parameter cannot alias a private variable of another call (docs/catalogs.md)", () => {
+  for (const name of ["t20p1", "T20P23"]) {
+    const proc = p.procedure("Trial", { [name]: "number" }, () => [p.stop]);
+    expect(() => generate(p.on("level", [proc.invoke()]))).toThrow(/Reserved procedure parameter/);
+  }
+});
+
 test("procedure calls exchange parameters and keep scratch variables private", () => {
   const rate = p.procedure("rate",{ units: "number",price: "number",title: "string" },({ units,price,title }) => {
     const raw = p.local("units");

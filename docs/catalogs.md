@@ -159,6 +159,8 @@ in Hero Lab received six innate ranks in Fly and Climb when Fly appeared
 twice on its subtype and Climb twice on the monster. Swim and Perception
 appeared once each and received three ranks apiece. Type20 rejects
 duplicates within either list, including a skill named again by ID.
+With each skill listed once, the live check showed three ranks in all
+four skills.
 
 For a book restriction use `sources: [books.advancedPlayersGuide]`.
 Define a custom source with `userSource("T20Bell", "Bellwater")`.
@@ -291,7 +293,7 @@ const pricing = p.on("level", [
 ]);
 ```
 
-Hero Lab shares parameters by variable name. The compiler declares them in the procedure and caller, reuses declarations on repeated calls and allocates scratch names per script. Assign inputs on each call and write outputs on every return path. The compiler checks field types and slot ranges. The author still needs to select fields and components supported by the target record in Hero Lab.
+Hero Lab shares parameters by variable name. The compiler declares them in the procedure and caller, reuses declarations on repeated calls and keeps procedure locals separate from caller locals. Names such as `t20p1` (`t20p` followed by a positive integer) are reserved for private variables. Use other names for parameters. Assign inputs on each call and write outputs on every return path. The compiler checks field types and slot ranges. The author still needs to select fields and components supported by the target record in Hero Lab.
 
 Two [Hero Lab procedure rules](simulator.md#shared-button-and-label-procedures)
 also apply to calls from buttons and labels.

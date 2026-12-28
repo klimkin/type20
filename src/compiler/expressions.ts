@@ -11,6 +11,10 @@ export class UninitializedProcedureLocal extends Error {}
 
 const reserved = new Set(["activated", "count"]);
 
+// Hero Lab exchanges every matching declaration across a call, even
+// compiler temporaries. Only explicit parameters should cross that boundary.
+const privatePrefix = "t20p";
+
 type Loop = {
   kind: "eachpick" | "eachthing" | "range" | "while";
   exits: Set<string>[];
@@ -22,7 +26,8 @@ export function guardLoop(flag: string, body: string) {
 }
 
 export class Scope {
-  constructor(readonly script: ScriptKind = "eval", readonly procedure?: string) {}
+  constructor(readonly script: ScriptKind = "eval", readonly procedure?: string,
+    private readonly caller: "script" | "stub" = "script") {}
   selectionReads?: Set<string>;
   private initialized = new Set<string>();
   private editsAllowed = false;
@@ -144,8 +149,10 @@ export class Scope {
   }
   allocate(v: Local<number | string>) {
     if (this.variables.has(v)) throw Error("Repeated declaration: " + v.hint);
-    let name = v.hint.slice(0,10);
-    for (let i = 2; this.names.has(name.toLowerCase()); i++) name = v.hint.slice(0,10-String(i).length)+i;
+    const hint = this.procedure && this.caller === "script" ? privatePrefix + (this.variables.size + 1)
+      : v.hint.toLowerCase().startsWith(privatePrefix) ? "v" + v.hint : v.hint;
+    let name = hint.slice(0,10);
+    for (let i = 2; this.names.has(name.toLowerCase()); i++) name = hint.slice(0,10-String(i).length)+i;
     this.names.add(name.toLowerCase());
     this.variables.set(v,name);
     return name;
@@ -163,7 +170,8 @@ export class Scope {
   }
   parameter(name: string, kind: string) {
     const id = key(name).toLowerCase();
-    if (reserved.has(id)) throw Error("Reserved procedure parameter name: " + name);
+    if (reserved.has(id) || (id.startsWith(privatePrefix) && /^[1-9]\d*$/.test(id.slice(privatePrefix.length))))
+      throw Error("Reserved procedure parameter name: " + name);
     if (id.length > 10 || (this.names.has(id) && this.parameters.get(id) !== kind))
       throw Error("Conflicting procedure parameter: " + name);
     if (this.parameters.has(id)) return false;

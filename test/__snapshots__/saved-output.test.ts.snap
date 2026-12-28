@@ -188,61 +188,61 @@ var poolLeft as number
 var poolEnded as number
 doneif (length(poolData) <> 5)
 doneif (compare(left(poolData,2),"W1") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,digitidx,1)) = -1)
+var t20p1 as number
+for t20p1 = 2 to 2
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,t20p1,1)) = -1)
 next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(poolData,digitidx2,1)) = -1)
+var t20p2 as number
+for t20p2 = 3 to 3
+  doneif (pos("RAP",mid(poolData,t20p2,1)) = -1)
 next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,digitidx3,1)) = -1)
+var t20p3 as number
+for t20p3 = 4 to 4
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,t20p3,1)) = -1)
 next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,2+idx,1))
+var t20p4 as number
+t20p4 = 0
+var t20p5 as number
+for t20p5 = 0 to 0
+  t20p4 += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,2+t20p5,1))
 next
-doneif (allocated > 12)
+doneif (t20p4 > 12)
 poolGrants = mid(poolData,2,1)
 poolGiven = 0
 poolLeft = 0
 poolEnded = 0
-var checkgrant as number
-var checkspent as number
-var remaining as number
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolGrants,idx2,1))
-  checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,4+idx2,1))
-  doneif (checkspent > checkgrant)
-  remaining = checkgrant - checkspent
-  poolGiven += checkgrant
-  poolLeft += remaining
-  if (compare(mid(poolData,3+idx2,1),"R") <> 0) then
-    occupied += 1
+var t20p6 as number
+var t20p7 as number
+var t20p8 as number
+var t20p9 as number
+t20p9 = 0
+var t20p10 as number
+for t20p10 = 0 to 0
+  t20p6 = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolGrants,t20p10,1))
+  t20p7 = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,4+t20p10,1))
+  doneif (t20p7 > t20p6)
+  t20p8 = t20p6 - t20p7
+  poolGiven += t20p6
+  poolLeft += t20p8
+  if (compare(mid(poolData,3+t20p10,1),"R") <> 0) then
+    t20p9 += 1
   endif
 next
-doneif (occupied > 1)
-poolTotal = allocated]]></procedure>
+doneif (t20p9 > 1)
+poolTotal = t20p4]]></procedure>
   <procedure id="T20WaStep" context="pick"><![CDATA[var stepAt as number
 var stepBy as number
 var stepMin as number
 trustme
-var amount as number
-amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,stepAt,1))
-doneif (amount < 0)
-doneif (amount > 12)
-amount += stepBy
-doneif (amount < 0)
-doneif (amount < stepMin)
-doneif (amount > 12)
-field[Notes].text = left(field[Notes].text,stepAt) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",amount,1) & right(field[Notes].text,4-stepAt)]]></procedure>
+var t20p1 as number
+t20p1 = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,stepAt,1))
+doneif (t20p1 < 0)
+doneif (t20p1 > 12)
+t20p1 += stepBy
+doneif (t20p1 < 0)
+doneif (t20p1 < stepMin)
+doneif (t20p1 > 12)
+field[Notes].text = left(field[Notes].text,stepAt) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",t20p1,1) & right(field[Notes].text,4-stepAt)]]></procedure>
   <thing id="pT20Res" name="Watch reserve" compset="InPlay" uniqueness="useronce" description="Spend a charge to improve initiative for one roll. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Remove manually.">
     <fieldval field="pSource" value="Watch reserve"/>
     <fieldval field="pIsOn" value="1"/>
@@ -713,61 +713,61 @@ var poolLeft as number
 var poolEnded as number
 doneif (length(poolData) <> 5)
 doneif (compare(left(poolData,2),"P2") <> 0)
-var digitidx as number
-for digitidx = 2 to 2
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,digitidx,1)) = -1)
+var t20p1 as number
+for t20p1 = 2 to 2
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,t20p1,1)) = -1)
 next
-var digitidx2 as number
-for digitidx2 = 3 to 3
-  doneif (pos("RAP",mid(poolData,digitidx2,1)) = -1)
+var t20p2 as number
+for t20p2 = 3 to 3
+  doneif (pos("RAP",mid(poolData,t20p2,1)) = -1)
 next
-var digitidx3 as number
-for digitidx3 = 4 to 4
-  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,digitidx3,1)) = -1)
+var t20p3 as number
+for t20p3 = 4 to 4
+  doneif (pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,t20p3,1)) = -1)
 next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 0
-  allocated += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,2+idx,1))
+var t20p4 as number
+t20p4 = 0
+var t20p5 as number
+for t20p5 = 0 to 0
+  t20p4 += pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,2+t20p5,1))
 next
-doneif (allocated > 12)
+doneif (t20p4 > 12)
 poolGrants = mid(poolData,2,1)
 poolGiven = 0
 poolLeft = 0
 poolEnded = 0
-var checkgrant as number
-var checkspent as number
-var remaining as number
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 0
-  checkgrant = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolGrants,idx2,1))
-  checkspent = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,4+idx2,1))
-  doneif (checkspent > checkgrant)
-  remaining = checkgrant - checkspent
-  poolGiven += checkgrant
-  poolLeft += remaining
-  if (compare(mid(poolData,3+idx2,1),"R") <> 0) then
-    occupied += 1
+var t20p6 as number
+var t20p7 as number
+var t20p8 as number
+var t20p9 as number
+t20p9 = 0
+var t20p10 as number
+for t20p10 = 0 to 0
+  t20p6 = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolGrants,t20p10,1))
+  t20p7 = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(poolData,4+t20p10,1))
+  doneif (t20p7 > t20p6)
+  t20p8 = t20p6 - t20p7
+  poolGiven += t20p6
+  poolLeft += t20p8
+  if (compare(mid(poolData,3+t20p10,1),"R") <> 0) then
+    t20p9 += 1
   endif
 next
-doneif (occupied > 1)
-poolTotal = allocated]]></procedure>
+doneif (t20p9 > 1)
+poolTotal = t20p4]]></procedure>
   <procedure id="T20ShStep" context="pick"><![CDATA[var stepAt as number
 var stepBy as number
 var stepMin as number
 trustme
-var amount as number
-amount = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,stepAt,1))
-doneif (amount < 0)
-doneif (amount > 12)
-amount += stepBy
-doneif (amount < 0)
-doneif (amount < stepMin)
-doneif (amount > 12)
-field[Notes].text = left(field[Notes].text,stepAt) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",amount,1) & right(field[Notes].text,4-stepAt)]]></procedure>
+var t20p1 as number
+t20p1 = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(field[Notes].text,stepAt,1))
+doneif (t20p1 < 0)
+doneif (t20p1 > 12)
+t20p1 += stepBy
+doneif (t20p1 < 0)
+doneif (t20p1 < stepMin)
+doneif (t20p1 > 12)
+field[Notes].text = left(field[Notes].text,stepAt) & mid("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",t20p1,1) & right(field[Notes].text,4-stepAt)]]></procedure>
   <thing id="pT20Shift" name="Watch shift" compset="InPlay" uniqueness="useronce" description="Enter a dozen charges for the watch. Check Initiative for one roll and uncheck to spend. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Remove manually.">
     <fieldval field="pSource" value="Watch shift"/>
     <fieldval field="pIsOn" value="1"/>
@@ -1583,177 +1583,177 @@ exports[`examples/training.ts builds the same files as before: output/Type20-Tra
 <document signature="Hero Lab Data">
   <procedure id="pT20DrillT" context="pick"><![CDATA[var rowIndex as number
 doneif (isroot = 0)
-var flags as string
-var prev as string
-var cur as string
-var armed as number
-var onnow as number
-flags = left(root.field[pDuration].text,3)
+var t20p1 as string
+var t20p2 as string
+var t20p3 as string
+var t20p4 as number
+var t20p5 as number
+t20p1 = left(root.field[pDuration].text,3)
 doneif (length(root.field[pDuration].text) <> 9)
-prev = mid(flags,rowIndex - 1,1)
-cur = prev
-armed = pos(flags,"A")
-onnow = field[pIsOn].value
+t20p2 = mid(t20p1,rowIndex - 1,1)
+t20p3 = t20p2
+t20p4 = pos(t20p1,"A")
+t20p5 = field[pIsOn].value
 trustme
-if (compare(prev,"N") = 0) then
-  cur = "R"
+if (compare(t20p2,"N") = 0) then
+  t20p3 = "R"
 elseif (state.isload = 0) then
   if (root.field[pIsOn].value <> 0) then
-    if (compare(prev,"A") = 0) then
-      if (onnow = 0) then
-        cur = "X"
+    if (compare(t20p2,"A") = 0) then
+      if (t20p5 = 0) then
+        t20p3 = "X"
       endif
-    elseif (compare(prev,"R") = 0) then
-      if (onnow <> 0) then
-        if (armed < 0) then
-          cur = "A"
+    elseif (compare(t20p2,"R") = 0) then
+      if (t20p5 <> 0) then
+        if (t20p4 < 0) then
+          t20p3 = "A"
         endif
       endif
     endif
   endif
 endif
-if (compare(prev,cur) <> 0) then
-  root.field[pDuration].text = left(flags,rowIndex - 1) & cur & right(root.field[pDuration].text,9 - rowIndex)
+if (compare(t20p2,t20p3) <> 0) then
+  root.field[pDuration].text = left(t20p1,rowIndex - 1) & t20p3 & right(root.field[pDuration].text,9 - rowIndex)
 endif
-if (compare(cur,"A") = 0) then
+if (compare(t20p3,"A") = 0) then
   field[pIsOn].value = 1
 else
   field[pIsOn].value = 0
 endif]]></procedure>
   <procedure id="pT20DrillA" context="pick"><![CDATA[var rowIndex as number
 doneif (isroot = 0)
-var flags as string
-var buf as string
-var cur as string
-var which as number
-var amount as string
-flags = left(root.field[pDuration].text,3)
+var t20p1 as string
+var t20p2 as string
+var t20p3 as string
+var t20p4 as number
+var t20p5 as string
+t20p1 = left(root.field[pDuration].text,3)
 doneif (length(root.field[pDuration].text) <> 9)
-buf = right(root.field[pDuration].text,6)
-cur = mid(flags,rowIndex - 1,1)
-which = pos("IA",mid(buf,2*rowIndex-2,1))
-amount = mid(buf,2*rowIndex-1,1)
-var enabled as number
-var gone as number
-enabled = root.field[pIsOn].value
-gone = 0
-if (compare(cur,"X") = 0) then
-  gone = 1
+t20p2 = right(root.field[pDuration].text,6)
+t20p3 = mid(t20p1,rowIndex - 1,1)
+t20p4 = pos("IA",mid(t20p2,2*rowIndex-2,1))
+t20p5 = mid(t20p2,2*rowIndex-1,1)
+var t20p7 as number
+var t20p8 as number
+t20p7 = root.field[pIsOn].value
+t20p8 = 0
+if (compare(t20p3,"X") = 0) then
+  t20p8 = 1
 endif
 trustme
-if (gone <> 0) then
+if (t20p8 <> 0) then
   field[pIsOn].value = 0
   if (root.field[pAdjust].value = 0) then
     perform delete[Helper.AdjSpell]
   endif
   done
 endif
-if (compare(cur,"P") = 0) then
-  field[pIsOn].value = enabled
+if (compare(t20p3,"P") = 0) then
+  field[pIsOn].value = t20p7
 endif
-doneif (enabled = 0)
-if (compare(cur,"P") <> 0) then
-  doneif (compare(cur,"A") <> 0)
+doneif (t20p7 = 0)
+if (compare(t20p3,"P") <> 0) then
+  doneif (compare(t20p3,"A") <> 0)
 endif
-if (compare(amount,"N") = 0) then
-  if (which = 0) then
+if (compare(t20p5,"N") = 0) then
+  if (t20p4 = 0) then
     #applybonus[BonMorale,hero.child[Initiative],3]
   endif
   done
 endif
-if (compare(amount,"B") = 0) then
-  if (which = 1) then
+if (compare(t20p5,"B") = 0) then
+  if (t20p4 = 1) then
     hero.child[Attack].field[Penalty].value -= 2
   endif
   done
 endif]]></procedure>
   <procedure id="pT20DrillL" context="pick"><![CDATA[var rowIndex as number
-var reading as string
-var flags as string
-var buf as string
-var i as number
-var which as number
-var nm as string
-var nleft as number
-var hist as string
-var valstr as string
-var md as string
-var cur as string
-var amount as string
-var describe as number
-var status as string
+var t20p1 as string
+var t20p2 as string
+var t20p3 as string
+var t20p4 as number
+var t20p5 as number
+var t20p6 as string
+var t20p7 as number
+var t20p8 as string
+var t20p9 as string
+var t20p10 as string
+var t20p11 as string
+var t20p12 as string
+var t20p13 as number
+var t20p14 as string
 if (rowIndex <> 0) then
   doneif (isroot = 0)
-  reading = root.field[pDuration].text
-  doneif (length(reading) <> 9)
-  i = rowIndex
+  t20p1 = root.field[pDuration].text
+  doneif (length(t20p1) <> 9)
+  t20p4 = rowIndex
 else
-  reading = field[pDuration].text
-  if (length(reading) <> 9) then
+  t20p1 = field[pDuration].text
+  if (length(t20p1) <> 9) then
     field[livename].text = "Training drill - Check Duration"
     done
   endif
-  i = 1
+  t20p4 = 1
 endif
-flags = left(reading,3)
-buf = right(reading,6)
-nleft = 0
-hist = "Used: "
-while (i <= 3)
-  cur = mid(flags,i-1,1)
-  if (compare(cur,"X") = 0) then
-    describe = 1
+t20p2 = left(t20p1,3)
+t20p3 = right(t20p1,6)
+t20p7 = 0
+t20p8 = "Used: "
+while (t20p4 <= 3)
+  t20p11 = mid(t20p2,t20p4-1,1)
+  if (compare(t20p11,"X") = 0) then
+    t20p13 = 1
   else
-    describe = rowIndex
+    t20p13 = rowIndex
   endif
-  if (describe <> 0) then
-    which = pos("IA",mid(buf,2*i-2,1))
-    amount = mid(buf,2*i-1,1)
-    nm = ""
-    valstr = ""
-    if (which = 0) then
-      nm = "Initiative"
-    elseif (which = 1) then
-      nm = "Attack"
+  if (t20p13 <> 0) then
+    t20p5 = pos("IA",mid(t20p3,2*t20p4-2,1))
+    t20p12 = mid(t20p3,2*t20p4-1,1)
+    t20p6 = ""
+    t20p9 = ""
+    if (t20p5 = 0) then
+      t20p6 = "Initiative"
+    elseif (t20p5 = 1) then
+      t20p6 = "Attack"
     endif
-    if (compare(amount,"N") = 0) then
-      valstr = "+3 morale"
-    elseif (compare(amount,"B") = 0) then
-      valstr = "-2"
+    if (compare(t20p12,"N") = 0) then
+      t20p9 = "+3 morale"
+    elseif (compare(t20p12,"B") = 0) then
+      t20p9 = "-2"
     endif
     if (rowIndex <> 0) then
-      status = "READY"
-      if (compare(cur,"X") = 0) then
-        status = "USED"
-      elseif (compare(cur,"P") = 0) then
-        status = "ONGOING"
+      t20p14 = "READY"
+      if (compare(t20p11,"X") = 0) then
+        t20p14 = "USED"
+      elseif (compare(t20p11,"P") = 0) then
+        t20p14 = "ONGOING"
         if (root.field[pIsOn].value = 0) then
-          status = "PAUSED"
+          t20p14 = "PAUSED"
         endif
-      elseif (compare(cur,"A") = 0) then
-        status = "ACTIVE"
+      elseif (compare(t20p11,"A") = 0) then
+        t20p14 = "ACTIVE"
         if (root.field[pIsOn].value = 0) then
-          status = "PAUSED"
+          t20p14 = "PAUSED"
         endif
       endif
-      field[livename].text = "#" & i & " " & status & " " & valstr & " " & nm
+      field[livename].text = "#" & t20p4 & " " & t20p14 & " " & t20p9 & " " & t20p6
       field[abText].text = field[livename].text
       done
     endif
-    hist = hist & "#" & i & " " & nm & " " & valstr & "  "
+    t20p8 = t20p8 & "#" & t20p4 & " " & t20p6 & " " & t20p9 & "  "
   else
-    if (compare(cur,"P") <> 0) then
-      nleft += 1
+    if (compare(t20p11,"P") <> 0) then
+      t20p7 += 1
     endif
   endif
-  i += 1
+  t20p4 += 1
 loop
-md = "Live"
+t20p10 = "Live"
 if (field[pAdjust].value <> 0) then
-  md = "History"
+  t20p10 = "History"
 endif
-field[livename].text = "Training drill - " & nleft & " left - " & md
-field[abText].text = hist]]></procedure>
+field[livename].text = "Training drill - " & t20p7 & " left - " & t20p10
+field[abText].text = t20p8]]></procedure>
   <thing id="pT20Drill" name="Training drill" compset="InPlay" uniqueness="useronce" description="3 rows. Counter 0 shows live rows, 1 includes history. Check a READY row to apply it. Uncheck to spend it. ONGOING rows stay on while enabled. Remove manually.">
     <fieldval field="pSource" value="Training drill"/>
     <fieldval field="pDuration" value="DRAW"/>
@@ -2082,85 +2082,85 @@ var poolLeft as number
 var poolEnded as number
 doneif (length(poolData) <> 8)
 doneif (compare(left(poolData,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(poolData,digitidx,1)) = -1)
+var t20p1 as number
+for t20p1 = 2 to 3
+  doneif (pos("0123456789",mid(poolData,t20p1,1)) = -1)
 next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(poolData,digitidx2,1)) = -1)
+var t20p2 as number
+for t20p2 = 4 to 5
+  doneif (pos("RAP",mid(poolData,t20p2,1)) = -1)
 next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(poolData,digitidx3,1)) = -1)
+var t20p3 as number
+for t20p3 = 6 to 7
+  doneif (pos("0123456789",mid(poolData,t20p3,1)) = -1)
 next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(poolData,2+idx,1)) - 48
+var t20p4 as number
+t20p4 = 0
+var t20p5 as number
+for t20p5 = 0 to 1
+  t20p4 += asc(mid(poolData,2+t20p5,1)) - 48
 next
-doneif (allocated > 8)
+doneif (t20p4 > 8)
 poolGrants = mid(poolData,2,2)
 poolGiven = 0
 poolLeft = 0
 poolEnded = 0
-var checkgrant as number
-var checkspent as number
-var remaining as number
-var idx2 as number
-for idx2 = 0 to 1
-  checkgrant = asc(mid(poolGrants,idx2,1)) - 48
-  checkspent = asc(mid(poolData,6+idx2,1)) - 48
-  doneif (checkspent > checkgrant)
-  remaining = checkgrant - checkspent
-  poolGiven += checkgrant
-  poolLeft += remaining
+var t20p6 as number
+var t20p7 as number
+var t20p8 as number
+var t20p9 as number
+for t20p9 = 0 to 1
+  t20p6 = asc(mid(poolGrants,t20p9,1)) - 48
+  t20p7 = asc(mid(poolData,6+t20p9,1)) - 48
+  doneif (t20p7 > t20p6)
+  t20p8 = t20p6 - t20p7
+  poolGiven += t20p6
+  poolLeft += t20p8
 next
-poolTotal = allocated]]></procedure>
+poolTotal = t20p4]]></procedure>
   <procedure id="T20WdLabel" scripttype="label"><![CDATA[var rowName as string
 var rowIndex as number
 var rowSlot as number
-var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-style = ""
-mark = ""
+var t20p1 as number
+var t20p2 as number
+var t20p3 as number
+var t20p4 as string
+var t20p5 as string
+t20p4 = ""
+t20p5 = ""
 @text = rowName & "    0"
 doneif (length(field[Notes].text) <> 8)
-amount = asc(mid(field[Notes].text,2+rowIndex,1)) - 48
-@text = rowName & "    " & amount
+t20p1 = asc(mid(field[Notes].text,2+rowIndex,1)) - 48
+@text = rowName & "    " & t20p1
 doneif (field[pAdjust].value <> 0)
 if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
+  t20p4 = "{text 746c61}"
 endif
-spent = asc(mid(field[Notes].text,6+rowSlot,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = rowName & "    Min " & spent
+t20p2 = asc(mid(field[Notes].text,6+rowSlot,1)) - 48
+t20p3 = t20p1 - t20p2
+if (t20p3 < 0) then
+  @text = rowName & "    Min " & t20p2
   done
 elseif (compare(mid(field[Notes].text,4+rowSlot,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
-elseif (remain < 2) then
-  style = "{text 746c61}"
+  t20p4 = "{text 005a50}{b}"
+  t20p5 = "  " & chr(149)
+elseif (t20p3 < 2) then
+  t20p4 = "{text 746c61}"
 endif
-@text = style & rowName & "    " & remain & " / " & amount & mark]]></procedure>
+@text = t20p4 & rowName & "    " & t20p3 & " / " & t20p1 & t20p5]]></procedure>
   <procedure id="T20WdStep" context="pick"><![CDATA[var stepAt as number
 var stepBy as number
 var stepMin as number
 trustme
-var amount as number
-amount = asc(mid(field[Notes].text,stepAt,1)) - 48
-doneif (amount < 0)
-doneif (amount > 8)
-amount += stepBy
-doneif (amount < 0)
-doneif (amount < stepMin)
-doneif (amount > 8)
-field[Notes].text = left(field[Notes].text,stepAt) & amount & right(field[Notes].text,7-stepAt)]]></procedure>
+var t20p1 as number
+t20p1 = asc(mid(field[Notes].text,stepAt,1)) - 48
+doneif (t20p1 < 0)
+doneif (t20p1 > 8)
+t20p1 += stepBy
+doneif (t20p1 < 0)
+doneif (t20p1 < stepMin)
+doneif (t20p1 > 8)
+field[Notes].text = left(field[Notes].text,stepAt) & t20p1 & right(field[Notes].text,7-stepAt)]]></procedure>
   <thing id="pT20Wards" name="Ward practice" compset="InPlay" uniqueness="useronce" description="Each ward costs two charges when checked. Both wards can be active together. Check to spend 2 uses. Uncheck the adjustment to pause. Remove manually.">
     <fieldval field="pSource" value="Ward practice"/>
     <fieldval field="pIsOn" value="1"/>
@@ -2685,91 +2685,91 @@ var poolLeft as number
 var poolEnded as number
 doneif (length(poolData) <> 8)
 doneif (compare(left(poolData,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 3
-  doneif (pos("0123456789",mid(poolData,digitidx,1)) = -1)
+var t20p1 as number
+for t20p1 = 2 to 3
+  doneif (pos("0123456789",mid(poolData,t20p1,1)) = -1)
 next
-var digitidx2 as number
-for digitidx2 = 4 to 5
-  doneif (pos("RAP",mid(poolData,digitidx2,1)) = -1)
+var t20p2 as number
+for t20p2 = 4 to 5
+  doneif (pos("RAP",mid(poolData,t20p2,1)) = -1)
 next
-var digitidx3 as number
-for digitidx3 = 6 to 7
-  doneif (pos("0123456789",mid(poolData,digitidx3,1)) = -1)
+var t20p3 as number
+for t20p3 = 6 to 7
+  doneif (pos("0123456789",mid(poolData,t20p3,1)) = -1)
 next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 1
-  allocated += asc(mid(poolData,2+idx,1)) - 48
+var t20p4 as number
+t20p4 = 0
+var t20p5 as number
+for t20p5 = 0 to 1
+  t20p4 += asc(mid(poolData,2+t20p5,1)) - 48
 next
-doneif (allocated > 3)
+doneif (t20p4 > 3)
 poolGrants = mid(poolData,2,2)
 poolGiven = 0
 poolLeft = 0
 poolEnded = 0
-var checkgrant as number
-var checkspent as number
-var remaining as number
-var occupied as number
-occupied = 0
-var idx2 as number
-for idx2 = 0 to 1
-  checkgrant = asc(mid(poolGrants,idx2,1)) - 48
-  checkspent = asc(mid(poolData,6+idx2,1)) - 48
-  doneif (checkspent > checkgrant)
-  remaining = checkgrant - checkspent
-  poolGiven += checkgrant
-  poolLeft += remaining
-  if (compare(mid(poolData,4+idx2,1),"R") <> 0) then
-    occupied += 1
+var t20p6 as number
+var t20p7 as number
+var t20p8 as number
+var t20p9 as number
+t20p9 = 0
+var t20p10 as number
+for t20p10 = 0 to 1
+  t20p6 = asc(mid(poolGrants,t20p10,1)) - 48
+  t20p7 = asc(mid(poolData,6+t20p10,1)) - 48
+  doneif (t20p7 > t20p6)
+  t20p8 = t20p6 - t20p7
+  poolGiven += t20p6
+  poolLeft += t20p8
+  if (compare(mid(poolData,4+t20p10,1),"R") <> 0) then
+    t20p9 += 1
   endif
 next
-doneif (occupied > 1)
-poolTotal = allocated]]></procedure>
+doneif (t20p9 > 1)
+poolTotal = t20p4]]></procedure>
   <procedure id="T20WiLabel" scripttype="label"><![CDATA[var rowName as string
 var rowIndex as number
 var rowSlot as number
-var amount as number
-var spent as number
-var remain as number
-var style as string
-var mark as string
-style = ""
-mark = ""
+var t20p1 as number
+var t20p2 as number
+var t20p3 as number
+var t20p4 as string
+var t20p5 as string
+t20p4 = ""
+t20p5 = ""
 @text = rowName & "    0"
 doneif (length(field[Notes].text) <> 8)
-amount = asc(mid(field[Notes].text,2+rowIndex,1)) - 48
-@text = rowName & "    " & amount
+t20p1 = asc(mid(field[Notes].text,2+rowIndex,1)) - 48
+@text = rowName & "    " & t20p1
 doneif (field[pAdjust].value <> 0)
 if (field[pIsOn].value = 0) then
-  style = "{text 746c61}"
+  t20p4 = "{text 746c61}"
 endif
-spent = asc(mid(field[Notes].text,6+rowSlot,1)) - 48
-remain = amount - spent
-if (remain < 0) then
-  @text = rowName & "    Min " & spent
+t20p2 = asc(mid(field[Notes].text,6+rowSlot,1)) - 48
+t20p3 = t20p1 - t20p2
+if (t20p3 < 0) then
+  @text = rowName & "    Min " & t20p2
   done
-elseif (remain = 0) then
-  style = "{text 746c61}"
+elseif (t20p3 = 0) then
+  t20p4 = "{text 746c61}"
 elseif (compare(mid(field[Notes].text,4+rowSlot,1),"A") = 0) then
-  style = "{text 005a50}{b}"
-  mark = "  " & chr(149)
+  t20p4 = "{text 005a50}{b}"
+  t20p5 = "  " & chr(149)
 endif
-@text = style & rowName & "    " & remain & " / " & amount & mark]]></procedure>
+@text = t20p4 & rowName & "    " & t20p3 & " / " & t20p1 & t20p5]]></procedure>
   <procedure id="T20WiStep" context="pick"><![CDATA[var stepAt as number
 var stepBy as number
 var stepMin as number
 trustme
-var amount as number
-amount = asc(mid(field[Notes].text,stepAt,1)) - 48
-doneif (amount < 0)
-doneif (amount > 3)
-amount += stepBy
-doneif (amount < 0)
-doneif (amount < stepMin)
-doneif (amount > 3)
-field[Notes].text = left(field[Notes].text,stepAt) & amount & right(field[Notes].text,7-stepAt)]]></procedure>
+var t20p1 as number
+t20p1 = asc(mid(field[Notes].text,stepAt,1)) - 48
+doneif (t20p1 < 0)
+doneif (t20p1 > 3)
+t20p1 += stepBy
+doneif (t20p1 < 0)
+doneif (t20p1 < stepMin)
+doneif (t20p1 > 3)
+field[Notes].text = left(field[Notes].text,stepAt) & t20p1 & right(field[Notes].text,7-stepAt)]]></procedure>
   <thing id="pT20Wild" name="Wild watch" compset="InPlay" uniqueness="useronce" description="Draw three different creatures. Animals grant Reflex and magical beasts grant Will. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Remove manually.">
     <fieldval field="pSource" value="Wild watch"/>
     <fieldval field="pIsOn" value="1"/>
@@ -3383,12 +3383,12 @@ foreach pick in gizmo from BaseNatWep where "Helper.AllwFormAb"
   field[DescAppend].text &= "{br}" & eachpick.field[name].text & " x" & "" & num1 & " (" & eachpick.tagnames[wMain.?,"/"] & ")"
 nexteach]]></procedure>
   <procedure id="pT20Beast1Tag" context="pick"><![CDATA[var formTags as string
-var cut as number
-cut = pos(formTags,",")
-while (cut > 0)
-  perform assignstr[left(formTags,cut)]
-  formTags = right(formTags,length(formTags) - cut - 1)
-  cut = pos(formTags,",")
+var t20p1 as number
+t20p1 = pos(formTags,",")
+while (t20p1 > 0)
+  perform assignstr[left(formTags,t20p1)]
+  formTags = right(formTags,length(formTags) - t20p1 - 1)
+  t20p1 = pos(formTags,",")
 loop]]></procedure>
   <thing id="pT20Beast1" name="Type20 Beast Shape I" compset="InPlay" description="Disable other polymorphs first. Choose a new form with the wrench. Check the spell DC and equipment there. Attacks below show base dice.">
     <fieldval field="pDuration" value="1 min./level"/>
@@ -3465,58 +3465,58 @@ var poolLeft as number
 var poolEnded as number
 doneif (length(poolData) <> 44)
 doneif (compare(left(poolData,2),"P1") <> 0)
-var digitidx as number
-for digitidx = 2 to 19
-  doneif (pos("0123456789",mid(poolData,digitidx,1)) = -1)
+var t20p1 as number
+for t20p1 = 2 to 19
+  doneif (pos("0123456789",mid(poolData,t20p1,1)) = -1)
 next
-var digitidx2 as number
-for digitidx2 = 20 to 31
-  doneif (pos("RAP",mid(poolData,digitidx2,1)) = -1)
+var t20p2 as number
+for t20p2 = 20 to 31
+  doneif (pos("RAP",mid(poolData,t20p2,1)) = -1)
 next
-var digitidx3 as number
-for digitidx3 = 32 to 43
-  doneif (pos("0123456789",mid(poolData,digitidx3,1)) = -1)
+var t20p3 as number
+for t20p3 = 32 to 43
+  doneif (pos("0123456789",mid(poolData,t20p3,1)) = -1)
 next
-var allocated as number
-allocated = 0
-var idx as number
-for idx = 0 to 17
-  allocated += asc(mid(poolData,2+idx,1)) - 48
+var t20p4 as number
+t20p4 = 0
+var t20p5 as number
+for t20p5 = 0 to 17
+  t20p4 += asc(mid(poolData,2+t20p5,1)) - 48
 next
-doneif (allocated > 9)
+doneif (t20p4 > 9)
 poolGrants = mid(poolData,2,2) & mid(poolData,5,2) & mid(poolData,8,2) & mid(poolData,11,2) & mid(poolData,14,2) & mid(poolData,17,2)
 poolGiven = 0
 poolLeft = 0
 poolEnded = 0
-var checkgrant as number
-var checkspent as number
-var remaining as number
-var occupied as number
-occupied = 0
-var payable as number
-payable = 0
-var idx2 as number
-for idx2 = 0 to 11
-  checkgrant = asc(mid(poolGrants,idx2,1)) - 48
-  checkspent = asc(mid(poolData,32+idx2,1)) - 48
-  doneif (checkspent > checkgrant)
-  remaining = checkgrant - checkspent
-  poolGiven += checkgrant
-  poolLeft += remaining
-  if (compare(mid(poolData,20+idx2,1),"R") <> 0) then
-    occupied += 1
+var t20p6 as number
+var t20p7 as number
+var t20p8 as number
+var t20p9 as number
+t20p9 = 0
+var t20p10 as number
+t20p10 = 0
+var t20p11 as number
+for t20p11 = 0 to 11
+  t20p6 = asc(mid(poolGrants,t20p11,1)) - 48
+  t20p7 = asc(mid(poolData,32+t20p11,1)) - 48
+  doneif (t20p7 > t20p6)
+  t20p8 = t20p6 - t20p7
+  poolGiven += t20p6
+  poolLeft += t20p8
+  if (compare(mid(poolData,20+t20p11,1),"R") <> 0) then
+    t20p9 += 1
   endif
-  if (remaining >= 1) then
-    payable += 1
+  if (t20p8 >= 1) then
+    t20p10 += 1
   endif
 next
-doneif (occupied > 1)
+doneif (t20p9 > 1)
 if (poolGiven <> 0) then
-  if (payable = 0) then
+  if (t20p10 = 0) then
     poolEnded = 1
   endif
 endif
-poolTotal = allocated]]></procedure>
+poolTotal = t20p4]]></procedure>
   <procedure id="T20HaMode" context="pick"><![CDATA[field[abValue].value = 0
 if (hero.tagis[Alignment.Good] + hero.tagis[Alignment.Lawful] = 2) then
   field[abValue].value = 1
@@ -3562,9 +3562,9 @@ var rowSlot as number
 @text = "{text 746c61}" & rowName
 doneif (field[abValue].value < 0)
 doneif (length(field[Notes].text) = 0)
-var amount as number
-amount = asc(mid(field[Notes].text,2+rowIndex,1)) - 48
-doneif (amount = 0)
+var t20p1 as number
+t20p1 = asc(mid(field[Notes].text,2+rowIndex,1)) - 48
+doneif (t20p1 = 0)
 doneif (field[pIsOn].value = 0)
 if (rowSlot < 0) then
   doneif (field[abValue3].value <> 0)
@@ -3573,9 +3573,9 @@ else
     @text = "{text 005a50}{b}" & rowName & " " & chr(149)
     done
   endif
-  var spent as number
-  spent = asc(mid(field[Notes].text,32+rowSlot,1)) - 48
-  doneif (amount = spent)
+  var t20p2 as number
+  t20p2 = asc(mid(field[Notes].text,32+rowSlot,1)) - 48
+  doneif (t20p1 = t20p2)
 endif
 @text = rowName]]></procedure>
   <thing id="pT20Harrow" name="Harrowing" compset="InPlay" uniqueness="useronce" description="Open the wrench to enter or correct the reading. On In-Play activate for a roll, then uncheck to spend one. Uncheck the adjustment to pause. Effects end with the last use. Set alignment on Background for a nine-card draw, or enter all nine results in the wrench. For true neutral, choose an opposite before drawing. Reroll replaces the reading. Drawn counts cards. Used counts rolls already spent. Finish an active roll before correcting it. Only one bonus applies per roll. Gray entries have no uses left or the spell is paused. Penalties stack until the last bonus is spent. Then they stop while Harrowing stays on. Crown affects attacks, the three saves, skills and initiative on the sheet. Apply other d20 checks manually. Remove after fulfillment or one day per caster level.">
