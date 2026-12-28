@@ -11,8 +11,8 @@ if (!Number.isInteger(seed) || !Number.isSafeInteger(numRuns) || numRuns < 1)
   throw Error("Expected integer FC_SEED and positive integer FC_RUNS");
 if (extended) console.log(`Property replay: FC_SEED=${seed} FC_RUNS=${numRuns}`);
 
-export function property<T>(name: string, inputs: fc.Arbitrary<T>, check: (input: T) => void) {
+export function property<T>(name: string, inputs: fc.Arbitrary<T>, check: (input: T) => void, msPerRun = 25) {
   test(name, () => {
     return fc.assert(fc.property(inputs,check),{ seed,numRuns,path });
-  },Math.max(30000,numRuns*25));
+  },Math.max(30000,numRuns*msPerRun));
 }

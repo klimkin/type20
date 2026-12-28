@@ -88,7 +88,7 @@ property("Harrowing preserves the reading across player actions",fc.record({
     }
     check({loading:op === "reload" || op === "restore"});
   }
-});
+}, 100); // One case can run the whole pool and all twelve actions 19 times.
 
 const prepaid = pools(wards,{prepaid:true});
 property("independent prepaid wards charge only on activation",

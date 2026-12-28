@@ -178,6 +178,26 @@ Only the Human displayed the title requiring both matches. The
 [offline replay](../test/record-conditions.test.ts) covers the saves and
 title. These results establish availability at the tested stages only.
 
+A follow-up on an unsaved level 1 fighter checked the same predicates
+at First/20000 on every weapon and at PreLevel/10000 on Will. The feat
+gave +1 for Human, +2 for Elf, +4 for Humanoid and +8 for Animal. Both
+bonus fields showed 0 with no race, 5 for Human, 6 for Elf, 4 for Dwarf
+and 0 for Aasimar. Unarmed strike included the fighter's +1 base attack.
+Dwarf and Aasimar also had +1 Will from Wisdom.
+
+### Repeated tag assignment
+
+On the same hero, the feat counted each tag at Render/10000 before
+assignment, after each of two assignments and after one deletion.
+Hero Lab reported **0, 1, 2, 0** for each of `Custom.t20RptZ9`,
+`Hero.RageStance`, `Helper.Keen` and `Hero.EquipOff`. Deletion removed
+both copies. The probe used direct assignment on the hero.
+
+A second adjustment on a fresh unsaved hero repeated the four counts
+on weapons in a BaseWep loop. Both `Helper.Keen` and `wType.S` showed
+**0, 1, 2, 0**. Another assignment in the same evaluation adds a copy,
+even though the presence check still succeeds either way.
+
 ## Extending coverage
 
 Use the Authoring Kit for script permissions, [field trials](adjustment-storage.md) and the Pathfinder editor for storage, and `timing.xml` for execution order. Record the Classic and game data versions alongside new observations. Keep rule-specific limits such as the Telekinesis cap and Guarded Stance's situational bonus in [catalog tests](../test/catalog.test.ts).

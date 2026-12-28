@@ -72,22 +72,27 @@ for (const directory of ["rules", "diagnostics", "examples"]) {
   test(directory + " import only their allowed public APIs and local helpers", () => checkImports(directory));
 }
 
+// Each import fixture starts its own lint process.
 for (const root of ["rules", "diagnostics"]) {
-  test(root + " cannot reach compiler internals through imports or re-exports", () => {
-    const file = root + "/nested/trial.ts";
-    for (const code of [
-      'import type { Program } from "../../src/compiler/program"',
-      'export * from "../../src/pf1/validation"',
-      'await import("../../src/cli" as const)',
-      'require(("type20/src/compiler" satisfies string)!)',
-    ]) expect(() => checkImports(file, code), code).toThrow("trial.ts imports");
+  const file = root + "/nested/trial.ts";
+  for (const code of [
+    'import type { Program } from "../../src/compiler/program"',
+    'export * from "../../src/pf1/validation"',
+    'await import("../../src/cli" as const)',
+    'require(("type20/src/compiler" satisfies string)!)',
+  ]) test(root + " rejects " + code, () => {
+    expect(() => checkImports(file, code)).toThrow("trial.ts imports");
+  });
+  test(root + " accepts public imports and local re-exports", () => {
     checkImports(file, 'import "type20/pf1"; export * from "../shared"');
   });
 }
 
-test("rules cannot depend on diagnostics or low-level entry points", () => {
-  for (const specifier of ["type20/core", "type20/herolab", "../diagnostics/probe"])
+for (const specifier of ["type20/core", "type20/herolab", "../diagnostics/probe"])
+  test("rules cannot depend on " + specifier, () => {
     expect(() => checkImports("rules/trial.ts", `import "${specifier}"`)).toThrow("trial.ts imports");
+  });
+test("diagnostics can use low-level entry points and rules", () => {
   checkImports("diagnostics/trial.ts", 'import "type20/herolab"; import "type20/core"; import "../rules/beast-shape"');
 });
 
@@ -102,17 +107,21 @@ test("ordinary examples use game terms and public Pathfinder builders", () => {
   }
 });
 
-test("type-only dependencies respect the same boundaries as example values", () => {
-  const file = "examples/trial.ts";
-  const hidden = 'import type { Program } from "../src/compiler/program"; export type { Program };';
-  expect(() => checkImports(file, 'await import("type20/core" as const)')).toThrow("imports type20/core");
-  expect(() => checkImports(file, hidden)).toThrow("trial.ts imports ../src/compiler/program");
-  expect(() => checkImports(file, 'export type * from "./advanced/watch-editor"')).toThrow("imports ./advanced/");
-  checkImports(file, `// import type { Program } from "../src/compiler/program"
+for (const [code, reason] of [
+  ['await import("type20/core" as const)', "imports type20/core"],
+  ['import type { Program } from "../src/compiler/program"; export type { Program };', "trial.ts imports ../src/compiler/program"],
+  ['export type * from "./advanced/watch-editor"', "imports ./advanced/"],
+] as const) test("ordinary examples reject " + code, () => {
+  expect(() => checkImports("examples/trial.ts", code)).toThrow(reason);
+});
+test("ordinary examples allow public types and ignore strings and comments", () => {
+  checkImports("examples/trial.ts", `// import type { Program } from "../src/compiler/program"
     export const label = "from '../src/program'";
     export type { Action } from "type20/pf1";
     export * from "./bellwater";
   `);
+});
+test("advanced examples can re-export editor types", () => {
   checkImports("examples/advanced/trial.ts", 'export type { TrackerEditor } from "type20/core"');
 });
 
@@ -124,13 +133,16 @@ test("the example check distinguishes references from authored IDs and prose", (
   ]) {
     expect(() => checkVocabulary("export default " + expression, "trial.ts"), expression).toThrow();
   }
-  for (const source of [
-    "export default feat.identity.id", "export default flankingBonus.target",
-    'export default skills.fly[`id`]', 'export default equipment.furs["id"]', "export const { id } = skills.stealth",
-    "const { id: alias } = skills.fly; export default alias",
-  ]) expect(() => checkAccess(source), source).toThrow("no-restricted-syntax");
   checkAccess('export default { id: "pWalk", description: "Read .target" }');
   checkVocabulary(`// hero.target
     export default { id: "pT20Walk", name: "Troll", description: "Read the .target property", spell: spells.light };
   `, "trial.ts");
+});
+
+for (const source of [
+  "export default feat.identity.id", "export default flankingBonus.target",
+  'export default skills.fly[`id`]', 'export default equipment.furs["id"]', "export const { id } = skills.stealth",
+  "const { id: alias } = skills.fly; export default alias",
+]) test("examples cannot expose internals through " + source, () => {
+  expect(() => checkAccess(source)).toThrow("no-restricted-syntax");
 });

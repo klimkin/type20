@@ -135,7 +135,7 @@ function native(base: Character) {
   const at = (phase: string, priority: number, run: () => void) => ({ ...point(phase, priority), run });
   const events = [
     // The live trial first observed both predicates at this point.
-    at("PreLevel", 10000, () => {
+    at("First", 20000, () => {
       if (base.races) options.races = base.races;
       if (base.creatureTypes) options.creatureTypes = base.creatureTypes;
     }),

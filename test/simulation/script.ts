@@ -117,7 +117,7 @@ function statement(line: string, use: TagUse): Statement {
     return f => {
       const tag = String(value(f));
       checkTag(tag, f.knownTags);
-      if (!f.tags.includes(tag)) f.tags.push(tag);
+      f.tags.push(tag);
     };
   }
   const reduction = /^#applydr\[(\w+), (\w+)\]$/.exec(line);
@@ -173,60 +173,27 @@ function statement(line: string, use: TagUse): Statement {
       for (const tag of from.filter(tag => tag.startsWith(group))) if (!to.includes(tag)) to.push(tag);
     };
   }
-  const fixedTag = /^perform (hero\.child\[\w+\]|focus)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
-  if (fixedTag) {
-    const name = use(fixedTag[3]!);
-    if (fixedTag[2] === "assign" && name.endsWith(".?")) throw Error("Cannot assign a wildcard: " + name);
-    return f => {
-      const tags = pick(f, fixedTag[1]!).tags;
-      if (fixedTag[2] === "assign") {
-        if (!tags.includes(name)) tags.push(name);
-      } else {
-        for (let i = tags.length - 1; i >= 0; i--)
-          if (name.endsWith("?") ? tags[i]!.startsWith(name.slice(0, -1)) : tags[i] === name) tags.splice(i, 1);
-      }
-    };
-  }
   const focus = /^perform field\[(usrChosen[1234])\]\.chosen\.setfocus$/.exec(line);
   if (focus) return f => {
     selected(f, line, focus[1]!);
     f.focus = focus[1]!;
-  };
-  const localTag = /^perform (assign|delete)\[((?:CalcAttr|SpecialTab|gType)\.\w+)\]$/.exec(line);
-  if (localTag) {
-    const tag = use(localTag[2]!);
-    return f => {
-      const index = f.tags.indexOf(tag);
-      if (localTag[1] === "assign" && index < 0) f.tags.push(tag);
-      if (localTag[1] === "delete" && index >= 0) f.tags.splice(index, 1);
-    };
-  }
-  const hide = /^perform delete\[(Helper\.ShowSpec|User\.Activation)\]$/.exec(line);
-  if (hide) return f => {
-    const index = f.tags.indexOf(hide[1]!);
-    if (index !== -1) f.tags.splice(index, 1);
   };
   const assign = /^perform hero\.minion\[(\w+)\]\.assign\[(Custom\.\w+)\]$/.exec(line);
   if (assign) {
     const tag = use(assign[2]!);
     return f => { required(f.minions?.[assign[1]!], line).push(tag); };
   }
-  const description = /^perform delete\[(DescInfo\.\w+)\]$/.exec(line);
-  if (description) {
-    const id = use(description[1]!);
-    return f => { f.tags = f.tags.filter(tag => tag !== id); };
-  }
-  const tag = /^perform (hero|master|eachpick|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
+  const tag = /^perform (?:(hero|master|eachpick|hero\.child\[\w+\]|focus|(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen)\.)?(assign|delete)\[(\w+\.(?:\w+|\?))\]$/.exec(line);
   if (tag) {
     const [,target,slot,op] = tag;
     const id = use(tag[4]!);
     if (op === "assign" && id.endsWith(".?")) throw Error("Cannot assign a wildcard: " + id);
     return f => {
-      const tags = target === "hero" ? f.hero.tags :
-        required(target === "master" ? f.master : target === "eachpick" ? f.item : selected(f, target!, slot!), line).tags;
-      if (op === "assign") {
-        if (id.startsWith("Custom.") || id === "Hero.RageStance" || !tags.includes(id)) tags.push(id);
-      } else {
+      const tags = !target ? f.tags : target === "hero" ? f.hero.tags :
+        target === "master" ? required(f.master, line).tags :
+        slot ? required(selected(f, target, slot), line).tags : pick(f, target).tags;
+      if (op === "assign") tags.push(id);
+      else {
         for (let i = tags.length - 1; i >= 0; i--)
           if (id.endsWith("?") ? tags[i]!.startsWith(id.slice(0,-1)) : tags[i] === id) tags.splice(i,1);
       }

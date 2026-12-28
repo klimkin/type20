@@ -7,8 +7,8 @@ descriptions or script bodies are committed.
 
 | Tests | Independent local source |
 | --- | --- |
-| Fourteen fighter weapon groups | Literal `wFtrGroup.*` references in `C:/ProgramData/Hero Lab/data/pathfinder/data.hlz` |
-| Seventeen natural attacks | `dist/Type20-Editor-Things.htm` and `Type20-Thing-IDs.txt` |
+| Fourteen fighter weapon groups | Literal `wFtrGroup.*` references in `data.hlz` in the Pathfinder game system folder |
+| Seventeen natural attacks | Local exports `dist/Type20-Editor-Things.htm` and `dist/Type20-Thing-IDs.txt` |
 | Seventeen damage dice | Live Armory labels and the matching weapon tags below |
 | Enhancement and competence bonus macros | Literal native calls in `data.hlz` |
 | Resistance, morale, insight, dodge and luck program bonuses | The live macro parsing trial below, with field IDs shared by ordinary DSL additions |

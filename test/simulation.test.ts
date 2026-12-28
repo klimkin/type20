@@ -10,6 +10,18 @@ import { program as p } from "type20/core";
 import { pathfinder } from "./simulation/pathfinder";
 import { catalog, catalogRef, feat, hasFeat, hasRecord, feats, when, abilityModifier, activation, add, adjustment, checks, naturalArmorBonus } from "type20/pf1";
 
+// Live counts in docs/property-testing.md, Repeated tag assignment.
+test("tagcount includes duplicates and one deletion clears every copy", () => {
+  for (const tag of ["Custom.t20RptZ9", "Hero.RageStance", "Helper.Keen", "Hero.EquipOff"]) {
+    const fields = { livename: "" };
+    const read = `field[livename].text &= "" & hero.tagcount[${tag}]`;
+    const assign = `perform hero.assign[${tag}]`;
+    script([read, assign, read, assign, read, `perform hero.delete[${tag}]`, read].join("\n"))(
+      fields, { knownTags: ["Custom.t20RptZ9"] });
+    expect(fields.livename).toBe("0120");
+  }
+});
+
 test("a formatted numeric value is stored as text before a later display reads it", () => {
   // docs/property-testing.md, Numeric text assignment: the live prepare/display probe showed Fmt 4.
   const rule = adjustment({ id: "pTextValue", name: "Text value", programs: [

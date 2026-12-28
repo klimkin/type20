@@ -4,7 +4,7 @@ import { compile } from "type20/herolab";
 import { add, luck, adjustment, choose, counter, damageType, forEach, hero, keen, matches, sequenceOf, weaponBonus, when } from "type20/pf1";
 import { keenWeapon, slashing } from "../examples/adjustments";
 import { adjustments } from "../test/simulation/adjustments";
-import { hero as makeHero, type Options, type PickState } from "../test/simulation/expressions";
+import { hero as makeHero, type Options } from "../test/simulation/expressions";
 import { property } from "./property";
 
 const weapon = choose(hero.weapons), amount = counter({min:1,max:12});
@@ -22,9 +22,6 @@ const inputs = fc.record({
   weapons:fc.tuple(pick("left"),pick("right")),
   selected:fc.constantFrom(0,1,null), enabled:fc.boolean(), amount:fc.integer({min:1,max:12}),
 });
-function addTag(pick: PickState, tag: string) {
-  if (!pick.tags.includes(tag)) pick.tags.push(tag);
-}
 
 const tagged = adjustment({ id: "pTagOrder", name: "Tag order", effects: [
   forEach(hero.weapons, w => {
@@ -48,6 +45,8 @@ property("weapon checks see the tags at their position in the rule", inputs, ({ 
     w.fields.Bonus + (w.tags.includes("wType.S") ? 1 : 0) + (w.tags.includes("Helper.Keen") ? 2 : 0) + 4 + 8));
 });
 
+// docs/property-testing.md, Repeated tag assignment. A second assignment
+// in the same evaluation adds another copy, including on a weapon.
 for (const rule of [keenWeapon,addSlash,slashing,lucky]) {
   property(rule.source.name+" changes only the selected weapon as declared",inputs,input => {
     const {selected,enabled,amount} = input;
@@ -59,11 +58,11 @@ for (const rule of [keenWeapon,addSlash,slashing,lucky]) {
     const calls: Options["bonuses"] = [];
     if (enabled && selected !== null) {
       const target = expected[selected];
-      if (rule === keenWeapon) addTag(target,"Helper.Keen");
+      if (rule === keenWeapon) target.tags.push("Helper.Keen");
       else if (rule === lucky) calls.push({field:"BonLuck",target:target.fields.id,amount});
       else {
         if (rule === slashing) target.tags = target.tags.filter(t => !t.startsWith("wType."));
-        addTag(target,"wType.S");
+        target.tags.push("wType.S");
       }
     }
     run();
@@ -71,6 +70,7 @@ for (const rule of [keenWeapon,addSlash,slashing,lucky]) {
     assert.deepEqual(options.bonuses,calls);
     if (rule === keenWeapon) {
       run();
+      if (enabled && selected !== null) expected[selected].tags.push("Helper.Keen");
       assert.deepEqual(hero.weapons,expected);
     }
   });

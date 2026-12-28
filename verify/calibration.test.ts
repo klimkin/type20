@@ -21,7 +21,8 @@ test("calibration applies Keen to each weapon and preserves existing types", () 
   const baseline = [["wType.S"],["wType.P"],["wType.B","wType.P"]];
   expect(trial(0).tags).toEqual(baseline);
   expect(trial(1).tags).toEqual(baseline.map(tags => [...tags,"Helper.Keen"]));
-  expect(trial(2).tags).toEqual([["wType.S"],["wType.P","wType.S"],["wType.B","wType.P","wType.S"]]);
+  // docs/property-testing.md: assigning slashing twice gives two tags.
+  expect(trial(2).tags).toEqual([["wType.S","wType.S"],["wType.P","wType.S"],["wType.B","wType.P","wType.S"]]);
   expect(trial(3).tags).toEqual([["wType.S"],["wType.S"],["wType.S"]]);
 });
 

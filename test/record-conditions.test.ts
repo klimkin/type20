@@ -34,6 +34,27 @@ test("ability eligibility arrives after bonuses but is available to titles and p
   }
 });
 
+// Live fighter probe in docs/property-testing.md, Race and creature type checks.
+test("race and type are available for weapon bonuses as early as First/20000", () => {
+  const effects = [
+    pf.hasRace("rHuman"), pf.hasRace("rElf"), pf.hasType("tpHumanoid"), pf.hasType(pf.creatureTypes.animal),
+  ].flatMap((condition, i) => [
+    pf.when(condition, pf.forEach(pf.hero.weapons, w => [pf.add(pf.weaponBonus(w), 2 ** i)])),
+    pf.when(condition, pf.add(pf.checks.will, 2 ** i)),
+  ]);
+  const trial = pf.feat({ id: "fLineage", name: "Lineage", effects });
+  const run = pathfinder(compile(pf.catalog({ name: "Trial", records: [trial] })));
+  const weapons = { wUnarmed: { attack: 1, damage: 0, attackAbility: null, damageAbility: null } };
+  for (const [race, type, bonus] of [
+    ["", "", 0], ["rHuman", "tpHumanoid", 5], ["rElf", "tpHumanoid", 6],
+    ["rDwarf", "tpHumanoid", 4], ["rAasimar", "tpOutsider", 0],
+  ] as const) {
+    const result = run({ weapons, races: race ? [race] : [], creatureTypes: type ? [type] : [] }, { id: "fLineage" });
+    expect(result.weapons.wUnarmed).toEqual({ attack: 1 + bonus, damage: bonus });
+    expect(result.totals.svWill).toBe(bonus);
+  }
+});
+
 test("race and type checks match the live hero before and after skill ranks", () => {
   const human = pf.hasRace(pf.record(pf.components.races, "rHuman", "Human"));
   const humanoid = pf.hasType("tpHumanoid");
