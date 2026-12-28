@@ -104,6 +104,98 @@ test("Used is bounded by Drawn when spending, restoring and reloading", () => {
   expect(loaded.labels.remaining).toBe("1 / 1 remaining");
 });
 
+// Source: docs/harrowing.md, finish an active roll before correcting its bonus, even while paused.
+test("the native wrench rejects Drawn edits to an active use but accepts unrelated corrections", () => {
+  const { fresh, run, field } = pools(harrowing);
+  const character = fresh();
+  run(character, { draw: cards });
+  const attack = character.actions[0]!;
+  attack.abilActive = 1;
+  expect(run(character)).toEqual([penalties,[1,0,0,0,0,0]]);
+  const active = character.root.Notes;
+
+  // Reducing two cards to one is otherwise valid and stays within the nine-card budget.
+  field(character, "Attack +1", "max", 1);
+  run(character);
+  expect(field(character, "Attack +1", "max")).toBe(2);
+  expect(character.root.Notes).toBe(active);
+  expect(attack.abilActive).toBe(1);
+
+  field(character, "Attack -1", "max", 0);
+  // docs/simulator.md: an incomplete reading pauses the bonus without spending it.
+  expect(run(character)).toEqual([[-1,...penalties.slice(1)],zero]);
+  expect(field(character, "Attack -1", "max")).toBe(0);
+  expect(character.labels.summary).toBe("8 / 9 assigned");
+  const corrected = character.root.Notes;
+  expect(corrected).not.toBe(active);
+  // There is now room to increase the active pool, but it must still refuse the edit.
+  field(character, "Attack +1", "max", 3);
+  run(character);
+  expect(field(character, "Attack +1", "max")).toBe(2);
+  expect(character.root.Notes).toBe(corrected);
+  field(character, "Reflex +2", "max", 2);
+  expect(run(character)).toEqual([[-1,...penalties.slice(1)],[1,0,0,0,0,0]]);
+  expect(field(character, "Reflex +2", "max")).toBe(2);
+  expect(character.labels.summary).toBe("9 / 9 assigned");
+  expect(character.labels.remaining).toBe("5 / 5 remaining");
+
+  character.root.pIsOn = 0;
+  run(character);
+  const paused = character.root.Notes;
+  field(character, "Attack +1", "max", 1);
+  run(character);
+  expect(field(character, "Attack +1", "max")).toBe(2);
+  expect(character.root.Notes).toBe(paused);
+  field(character, "Reflex +2", "max", 1);
+  run(character);
+  expect(field(character, "Reflex +2", "max")).toBe(1);
+  expect(character.labels.summary).toBe("8 / 9 assigned");
+});
+
+// Sources: docs/trackers.md, P2 stores 10-35 grants; docs/adjustment-storage.md, Used is bounded by Drawn.
+test("a native counter grid keeps limits above nine through edits and reload", () => {
+  const award = { target: checks.will, effect: luck(1).consumable() };
+  const rule = spellAdjustment({ id: "pDozen", source: { name: "Dozen" }, endWhen: "manual",
+    layout: effectPools("Dozen", { editor: "counters", reroll: true }),
+    onAdd: draw([award], 12, { replacement: true }).map(row => row),
+  });
+  const { fresh, run, field, useLimit, press } = pools(rule, { version: "P2", radix: 36 });
+  const character = fresh();
+  run(character, { random: () => 0 });
+  expect(field(character, "Will +1", "max")).toBe(12);
+  expect(useLimit(character, "Will +1")).toBe(12);
+  field(character, "Will +1", "used", 10);
+  run(character);
+  expect(field(character, "Will +1", "used")).toBe(10);
+  expect(character.labels.remaining).toBe("2 / 12 remaining");
+  const saved = character.root.Notes;
+  field(character, "Will +1", "used", 13);
+  run(character);
+  expect(character.root.Notes).toBe(saved);
+  expect(field(character, "Will +1", "used")).toBe(10);
+  field(character, "Will +1", "max", 13);
+  run(character);
+  expect(field(character, "Will +1", "max")).toBe(12);
+  expect(useLimit(character, "Will +1")).toBe(12);
+  field(character, "Will +1", "max", 11);
+  run(character);
+  expect(field(character, "Will +1", "max")).toBe(11);
+  expect(useLimit(character, "Will +1")).toBe(11);
+  expect(character.labels.remaining).toBe("1 / 11 remaining");
+
+  const loaded = fresh();
+  loaded.root.Notes = character.root.Notes!;
+  run(loaded, { loading: true });
+  expect(field(loaded, "Will +1", "max")).toBe(11);
+  expect(field(loaded, "Will +1", "used")).toBe(10);
+  expect(useLimit(loaded, "Will +1")).toBe(11);
+  press(loaded, "Reroll");
+  run(loaded, { random: () => 0 });
+  expect(field(loaded, "Will +1", "max")).toBe(12);
+  expect(field(loaded, "Will +1", "used")).toBe(0);
+  expect(useLimit(loaded, "Will +1")).toBe(12);
+});
+
 test("a saved reading preserves its active attack, spent use and persistent penalties", () => {
   const { fresh, run, field } = pools(harrowing);
   // Existing P1 save from 7951814 with one of two Attack uses spent.

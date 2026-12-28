@@ -71,6 +71,7 @@ export type Options = Menus & {
 export type Frame = Options & {
   self: Fields;
   locals: Fields;
+  procedureLocals: Map<string, Fields>;
   timing: string;
   tags: string[];
   hero: Hero;

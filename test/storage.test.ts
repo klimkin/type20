@@ -35,6 +35,27 @@ test("corrupt labeled counters suppress every effect, including constant bonuses
   }
 });
 
+// Source: docs/adjustment-storage.md, damaged labeled counters display '?' instead of a saved amount.
+test("labeled saved counters show an unknown value for every label when any saved text is damaged", () => {
+  const { editor } = savedCounters("Camp", "Rations", "Water", "Oil");
+  const document = parseXml(compile(adjustment({ id: "pCamp", name: "Supplies", editor })));
+  const template = document.one("template");
+  const labels = [0,1,2].map(i => script(
+    template.one("portal", { id: "val" + i }).one("label").one("labeltext").text,
+    "Label", document.procedures,
+  ));
+  const fields: Fields = { Notes: "C1123", output: "stale" };
+  const read = () => labels.map(label => { label(fields); return fields.output; });
+  expect(read()).toEqual(["1","2","3"]);
+  for (const Notes of ["X1123", "C112", "C11234", "C1x23", "C11x3", "C112x", "Session notes"]) {
+    fields.Notes = Notes;
+    expect(read(), Notes).toEqual(["?","?","?"]);
+    expect(fields.Notes).toBe(Notes);
+  }
+  fields.Notes = "C1987";
+  expect(read()).toEqual(["9","8","7"]);
+});
+
 test("saved counters allocate distinct slots and reject foreign bindings", () => {
   const { editor, count } = savedCounters("Camp", "Rations", "Water");
   const rule = adjustment({ id: "pCamp", name: "Supplies", editor, effects: [title(numberText(count("Water")))] });

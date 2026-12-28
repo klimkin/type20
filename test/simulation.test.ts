@@ -99,6 +99,30 @@ test("a tracker counter cannot be bound to an adjustment", () => {
   expect(fields.trkUser).toBe(1);
 });
 
+// docs/simulator.md, Shared button and label procedures. Classic retains
+// scratch locals between calls, even when the caller resets the result.
+test("procedure scratch survives calls within one evaluation", () => {
+  const count = "var result as number\nvar scratch as number\nscratch += 1\nresult = scratch";
+  const run = script([
+    "var result as number", "result = 0", "call count", 'field[livename].text = "Trial " & result',
+    "result = 0", "call count", 'field[livename].text &= " then " & result',
+  ].join("\n"), "", new Map([["count", count]]));
+  for (let i = 0; i < 2; i++) {
+    const fields = { livename: "" };
+    run(fields);
+    expect(fields.livename).toBe("Trial 1 then 2");
+  }
+});
+
+test("pick procedures cannot borrow a button's permission to edit Notes", () => {
+  const write = 'field[Notes].text = "C112"';
+  const button = (body: string) => script("trustme\ncall edit", "Trigger", new Map([["edit", body]]));
+  expect(() => button(write)).toThrow(/edit.*trustme.*Notes/);
+  const fields = { Notes: "" };
+  button("trustme\n" + write)(fields);
+  expect(fields.Notes).toBe("C112");
+});
+
 test("a procedure can return a value without leaking scratch variables or ending its caller", () => {
   const procedures = new Map([["offer", "var price as number\nvar scratch as number\nscratch = 0.5\nprice += scratch\ndone"]]);
   const call = script("var price as number\nprice = 2\ncall offer\nfield[gCost].value = price", "", procedures);

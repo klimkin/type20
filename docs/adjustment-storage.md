@@ -1,5 +1,12 @@
 # Adjustment storage trials
 
+## Labeled counters
+
+On December 27, 2026, a disposable Hero Lab Classic hero received
+two counters, Food and Water, with saved text `C1x3`. Both labels
+showed `?`, including Water whose own digit was valid. An unreadable
+record invalidates every counter until the saved text is repaired.
+
 ## Native Max and Used controls
 
 In Classic 8.9h with Pathfinder 14.19, a temporary spell adjustment

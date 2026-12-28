@@ -82,7 +82,11 @@ export function poolPlan(plan: Plan) {
     stopIf(gt(allocated, plan.n)),
     set(poolGrants,gather(poolData,awardPositions)),set(poolGiven,0),set(poolLeft,0),set(poolEnded,0),
     ...(slots ? [
-      ...[grant,spent,remaining,occupied,payable].map(declare),
+      ...[grant,spent,remaining].map(declare),
+      // The same evaluation validates both the saved and proposed readings.
+      // A second call retains scratch locals unless we reset them here.
+      ...(trackBusy ? [declare(occupied),set(occupied,0)] : []),
+      ...(expires ? [declare(payable),set(payable,0)] : []),
       ...indexed(poolData,slots,1,state.status.start).each((status,slot) => [
         set(grant,state.read(poolGrants,slot)),set(spent,state.readSpent(poolData,slot)),
         stopIf(gt(spent,grant)),set(remaining,subtract(grant,spent)),

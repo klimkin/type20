@@ -1,7 +1,7 @@
 import { checkShape, integerInRange } from "./identity";
 import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
-import { declare, effect, increase, procedure, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
+import { allowEdits, declare, effect, increase, procedure, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
 import { gt,local,lt,read,Scope,type Numeric,type Test } from "./expressions";
 import { mid,replaceCell } from "./collections";
 import type { Saved } from "./state";
@@ -77,8 +77,9 @@ export function stepper(spec: CounterField & ButtonLimits & {offset: number; pre
 }
 
 export function sharedStepper(id: string,spec: CounterField,guard: Effects) {
+  // Pick procedures do not inherit the calling button's write access.
   const edit = procedure(id,{stepAt:"number",stepBy:"number",stepMin:"number"},({stepAt,stepBy,stepMin}) =>
-    [...guard,...change(spec,stepAt,stepBy,stepMin)]);
+    [allowEdits,...guard,...change(spec,stepAt,stepBy,stepMin)]);
   return {
     definition: edit.definition,
     buttons(key: string,stepAt: number,prepare: Effects = [],limits: ButtonLimits = {}) {

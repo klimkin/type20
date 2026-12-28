@@ -256,3 +256,40 @@ including all companion files, were byte-identical to `32aeeac`.
 | Watch Shift | 17,146 | 13,074 |
 | Ward Practice | 22,244 | 17,342 |
 | Wild Watch | 27,878 | 19,650 |
+
+### Shared button and label procedures
+
+On December 27, 2026, we tried the rebuild from `f1a09cb` on a fresh
+unsaved Pathfinder hero. Classic stopped compilation at the writes to
+`Notes` in the step procedures for Watch Shift, Watch Reserve, Ward
+Practice, Wild Watch and a separate two-label counter probe. A pick
+procedure called by a button does not inherit the trigger's permission
+to edit a saved field.
+
+In Harrowing the same check procedure runs twice in one evaluation,
+first on the saved reading and then on the proposed edit. With Attack
++1 active (two uses drawn), the original procedure rejected lowering
+that count as required. It also rejected removing either an Attack or
+a Fortitude penalty, leaving 9/9 assigned. These other rows should be
+editable. A declaration alone is insufficient to reset an accumulator
+across calls within the same evaluation.
+
+After resetting the counters on every call, the same reading kept
+Attack +1 at two uses and accepted removal of the Attack penalty.
+The partial reading (8/9) paused the bonus. It still refused raising
+the protected count to three. Raising Reflex +2 from one to two
+restored 9/9, resumed Attack and left all five uses unspent.
+
+A separate display script called the same procedure twice. Each
+call incremented a private numeric local and copied it to an output
+parameter. The caller reset the output to zero before each call.
+The adjustment title read **Trial 1 then 2**, confirming that the
+private local survived the first call.
+
+### Empty attached race menu
+
+On an unsaved hero, a spell adjustment with
+`chooseRaceActor("mEmpty", ["rmLeopard"], ["climb"])` started enabled.
+Its menu showed **No Selection**. The attached actor appeared on the
+dashboard with 0 HP and AC 10. Neither setup script reported an invalid
+selection, including after adding the two twelve-charge adjustments.

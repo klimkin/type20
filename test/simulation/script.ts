@@ -257,20 +257,23 @@ function statement(line: string, use: TagUse): Statement {
 }
 
 // A procedure shares only locals declared by both it and the calling script.
-// Keep each call's scratch space private and reject unknown or nested calls.
-function procedure(source: string, use: TagUse): Statement {
-  const body = parse(source, new Map(), use);
+// Its other locals survive calls to that procedure in this evaluation.
+function procedure(id: string, source: string, use: TagUse): Statement {
+  const body = parse(source, new Map(), use, id);
   const parameters = [...source.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)].map(m => m[1]!);
   return frame => {
     const shared = parameters.filter(name => Object.hasOwn(frame.locals, name));
-    const locals = Object.fromEntries(shared.map(name => [name, frame.locals[name]!]));
+    const locals = frame.procedureLocals.get(id) ?? {};
+    frame.procedureLocals.set(id, locals);
+    for (const name of shared) locals[name] = frame.locals[name]!;
     body({ ...frame, locals });
     for (const name of shared) frame.locals[name] = locals[name]!;
   };
 }
 
-function parse(source: string, procedures: ReadonlyMap<string, string>, use: TagUse): Statement {
-  const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~") && s !== "trustme");
+function parse(source: string, procedures: ReadonlyMap<string, string>, use: TagUse, procedureId?: string): Statement {
+  const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
+  let editsAllowed = false;
   let cursor = 0;
   function block(end?: string): Statement {
     const steps: Statement[] = [];
@@ -278,6 +281,12 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
       const line = lines[cursor]!;
       if (/^(else|elseif|endif|next|nexteach|loop)\b/.test(line)) break;
       cursor++;
+      if (line === "trustme") {
+        editsAllowed = true;
+        continue;
+      }
+      if (procedureId && !editsAllowed && /^field\[Notes\]\.text &?= /.test(line))
+        throw Error("Procedure " + procedureId + " needs trustme to edit Notes");
       if (line.startsWith("if ") || line.startsWith("if(")) {
         const branches: { test: ReturnType<typeof expression>; body: Statement }[] = [];
         let condition = line;
@@ -336,7 +345,8 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
           else f.focus = "$class";
         });
       } else if (line.startsWith("call ")) {
-        steps.push(procedure(required(procedures.get(line.slice(5)), line), use));
+        const id = line.slice(5);
+        steps.push(procedure(id, required(procedures.get(id), line), use));
       } else steps.push(statement(line, use));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
@@ -366,13 +376,13 @@ function compileScript(source: string, procedures: ReadonlyMap<string, string>):
 export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map()) {
   const run = compileScript(source, procedures);
   return (self: Fields, options: Options = {}) => {
-    const result = run({ ...options, timing, self, locals: {}, tags: options.tags ?? [], hero: options.hero ?? hero() });
+    const result = run({ ...options, timing, self, locals: {}, procedureLocals: new Map(), tags: options.tags ?? [], hero: options.hero ?? hero() });
     if (result === "break") throw Error("break outside a loop");
   };
 }
 
 // Hero Lab accepts an evaluation rule at the first successful validif.
 export function valid(source: string,self: Fields,options: Options = {}) {
-  const frame = { ...options,self,locals:{},timing:"Validation",tags:options.tags ?? [],hero:options.hero ?? hero() };
+  const frame = { ...options,self,locals:{},procedureLocals:new Map<string, Fields>(),timing:"Validation",tags:options.tags ?? [],hero:options.hero ?? hero() };
   return compileScript(source, new Map())(frame) === "valid";
 }
