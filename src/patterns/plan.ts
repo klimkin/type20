@@ -49,7 +49,6 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
   if (source.help) literal(source.help);
   if (source.reference) {
     if (source.reference.name !== undefined) literal(source.reference.name);
-    id(source.reference.school);
     requireValid(
       integerInRange(source.reference.level, 0),
       "Invalid reference level: " + describeInput(source.reference.level),

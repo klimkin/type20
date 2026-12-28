@@ -177,7 +177,7 @@ test("row layouts targets and saved tokens reject unsupported configurations", (
 test("row and pool builds validate embedded text IDs and selector guards", () => {
   const make = (pooled: boolean) => spellAdjustment({ ...base,
     source: { name: base.source.name, help: "Choose the bonus.",
-      reference: { name: "Named spell", level: 1, school: "Divination" } },
+      reference: { name: "Named spell", level: 1, school: "divination" } },
     layout: pooled ? effectPools("A_1") : { childPrefix: "Child", tagPrefix: "Tag", labelPrefix: "#" },
     onAdd: [{ target: structuredClone(checks.will), effect: select([
       { tags: ["Alignment.Lawful"], input: "CHOOSE", effect: luck(1).consumable() },
@@ -187,7 +187,7 @@ test("row and pool builds validate embedded text IDs and selector guards", () =>
   const shared: Case[] = [
     [["source", "help"], 'bad"help', "Unsafe script literal"],
     [["source", "reference", "name"], 'bad"name', "Unsafe script literal"],
-    [["source", "reference", "school"], "Bad school", "Invalid Hero Lab ID"],
+    [["source", "reference", "school"], "Bad school", "Unknown spell school"],
     [["batch", "pool", "0", "effect", "prompt"], 'bad"prompt', "Unsafe script literal"],
     [["batch", "pool", "0", "effect", "hints", "missing"], 'bad"missing', "Unsafe script literal"],
     [["batch", "pool", "0", "effect", "hints", "choice"], 'bad"choice', "Unsafe script literal"],
@@ -260,4 +260,13 @@ test("one pool must be able to pay the activation cost in a possible draw", () =
     expect(() => run(draw([will, fort, will], 2, { replacement: false }).map(row => row))).not.toThrow();
     expect(() => run([branch(1, 2), branch(1, 1)])).not.toThrow();
   }
+});
+
+test("a misspelled school cannot silently remove a spell link", () => {
+  // docs/trackers.md, Spell information. Even well-formed tag IDs need a known school.
+  const invalid = spellAdjustment({ ...base, layout: effectPools("Trial"), onAdd: [award()],
+    // @ts-expect-error The school is a game name.
+    source: { name: "Fireball", reference: { school: "evocaton", level: 3 } } });
+  for (const build of [compile, companion])
+    expect(() => build(invalid)).toThrow(/Fireball.*spell school.*evocaton/);
 });

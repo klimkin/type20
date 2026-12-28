@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { companion, compile, type Input } from "../src/herolab";
 import { savedState } from "../src/compiler/saved-state";
-import { lower } from "../src/patterns/plan";
+import { spellPlan } from "../src/pf1/spells";
 import { poolPlan } from "../src/pf1/pool-plan";
 import { textSlots } from "../src/pf1/adjustment-entries";
 import { Analysis, analyzeAdjustment } from "../src/pf1/analysis";
@@ -257,7 +257,7 @@ export function saveLayout(input: Input): Layout {
     if (rule.kind === "data" && "purchaseRanges" in rule && Array.isArray(rule.purchaseRanges))
       for (const { id, min, max } of rule.purchaseRanges) layout[id + "/purchase range"] = min + ".." + max;
     if (rule.kind !== "rows") continue;
-    const plan = lower(rule);
+    const plan = spellPlan(rule);
     layout[rule.id + "/keys"] = [plan.n, ...plan.checks.map(c => plan.targetCode(c.key) + "=" + c.key).sort(),
       ...plan.mods.map(m => plan.modifierCode(m.key) + "=" + m.key).sort()].join(" ");
     if (!plan.prefix) {

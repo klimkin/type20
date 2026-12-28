@@ -106,3 +106,21 @@ with automatic expiry. With manual expiry neither could activate.
 Type20 requires at least one possible draw with enough copies of the
 same consumable effect. Separate selector branches and persistent rows
 cannot contribute to that payment. Random draws can still fall short.
+
+In the payable control, two Will charges appeared as **2/2**. Activating
+the effect spent both, raised Will from +0 to +1 and showed **0/2**.
+Switching it off restored Will and removed the activation.
+
+## Spell information
+
+Use the same lowercase school names as wondrous items. For example,
+`reference: { name: "Fireball", level: 3, school: "evocation" }` links
+the help button to the installed spell if the lookup finds one match.
+
+On December 28 a direct lowercase tag failed to find Fireball. Classic
+reported these school IDs for Shield, Mage Armor, Detect Magic, Sleep,
+Fireball, Invisibility, Fear, Haste and Wish, in order. They were
+`Abjur`, `Conjur`, `Divination`, `Enchant`, `Evocation`, `Illusion`,
+`Necromancy`, `Transmutat` and `Universal`. With the mapping in place,
+the single-row help displayed Fireball and the pooled help displayed
+Haste. The spell text came from Classic.

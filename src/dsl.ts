@@ -1,4 +1,4 @@
-import { type NonEmpty, checkShape, ruleLabel } from "./compiler/identity";
+import { type NonEmpty, checkShape } from "./compiler/identity";
 import type { Effects, Numeric } from "./program";
 export type Check = Readonly<{
   key: string; label: string; picks: readonly string[];
@@ -53,7 +53,7 @@ type NativeDistribution = import("./program").NativeQuery & {
   predicates: readonly ((target: import("./program").Target) => import("./program").Test)[];
   observe?: (target: import("./program").Target,index: Numeric) => Effects;
 };
-type Batch = Readonly<{ native?: NativeDistribution; mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
+export type Batch = Readonly<{ native?: NativeDistribution; mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
 
 export function drawNative(options: Omit<NativeDistribution,"predicates"> & { count: number; replacement: boolean }) {
   checkShape(options, { source: "value", from: "string", filter: "value?", observe: "function?", count: "value",
@@ -78,9 +78,9 @@ export function draw<const T extends readonly unknown[]>(items: NonEmpty<T>,coun
   };
 }
 
-export type Source = Readonly<{
+type Source<School extends string> = Readonly<{
   name: string;
-  reference?: Readonly<{ name?: string; level: number; school: string }>;
+  reference?: Readonly<{ name?: string; level: number; school: School }>;
   help?: string;
 }>;
 export type ActivationPolicy = Readonly<{
@@ -110,26 +110,13 @@ type Layout =
   | Readonly<{ kind?: "rows"; childPrefix: string; tagPrefix: string; labelPrefix: string }>
   | ReturnType<typeof effectPools>;
 
-type SpellAdjustment = Readonly<{
+export type TrackerOptions<School extends string> = Readonly<{
   id: string;
-  source: Source;
+  source: Source<School>;
   layout?: Layout;
   placement?: "spell" | "conferred";
   onAdd: Batch | readonly Row[];
   endWhen: "allConsumed" | "manual";
 }>;
 
-export function spellAdjustment<const T extends SpellAdjustment["onAdd"]>(input: Omit<SpellAdjustment, "onAdd"> & {
-  onAdd: T & (T extends readonly [] ? never : unknown);
-}) {
-  checkShape<SpellAdjustment>(input, { id: "string", source: "value", layout: "value?", onAdd: "value", endWhen: "string",
-    placement: "string?" }, input?.id ? ruleLabel(input.id, input.source?.name) : "Spell adjustment");
-  const { onAdd, ...spec }: SpellAdjustment = input;
-  if (typeof onAdd !== "object" || (!Array.isArray(onAdd) && !("pool" in onAdd)))
-    throw Error(ruleLabel(spec.id, spec.source?.name) + " — Expected a list or draw for onAdd");
-  const batch: Batch = "pool" in onAdd ? onAdd : { mode: "fixed", pool: onAdd, count: onAdd.length };
-  return { ...spec, kind: "rows" as const, batch };
-}
-export type RowDefinition = ReturnType<typeof spellAdjustment>;
-
-export type Definition = RowDefinition | import("./adjustment").Adjustment;
+export type RowDefinition = Omit<TrackerOptions<string>, "onAdd"> & { kind: "rows"; batch: Batch };

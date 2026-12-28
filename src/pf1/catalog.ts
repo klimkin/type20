@@ -2,6 +2,7 @@ import { type NonEmpty, checkObject, checkShape, ruleLabel, withRuleContext } fr
 import { quantity, nonnegative, referenceId, checkItemFields, checkReplacement, recordHeader, type Identity, type NamedChoice, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, checkIdentity, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, find, numberField, on, present, when, type Effect } from "../program";
+import { schools } from "./spells";
 import { grantMarkers } from "./grants";
 import { inspect } from "../adjustment/nodes";
 import type { Action } from "../adjustment";
@@ -43,14 +44,6 @@ export const bodySlots = {
   shoulders: "EqpBack", wrists: "EqpWrist",
 } as const;
 export type BodySlot = keyof typeof bodySlots;
-
-const schools = {
-  transmutation: tag("iSchool", "Transmutat", "Transmutation", "Trans"),
-  necromancy: tag("iSchool", "Necromancy", "Necromancy", "Necro"),
-  enchantment: tag("iSchool", "Enchant", "Enchantment", "Ench"),
-  abjuration: tag("iSchool", "Abjur"), conjuration: tag("iSchool", "Conjur"), divination: tag("iSchool", "Divination"),
-  evocation: tag("iSchool", "Evocation"), illusion: tag("iSchool", "Illusion"), universal: tag("iSchool", "Universal"),
-} as const;
 
 // Preserve the native equipment macros for constant bonuses on installed skills.
 function equippedSkill(input: Action) {

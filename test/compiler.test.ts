@@ -5,7 +5,8 @@ import { compile } from "type20/herolab";
 import * as core from "type20/core";
 import * as pf1 from "type20/pf1";
 import { lower } from "../src/patterns/plan";
-import { draw, modifier, select, spellAdjustment } from "../src/dsl";
+import { draw, modifier, select } from "../src/dsl";
+import { spellAdjustment } from "type20/pf1";
 import training from "../examples/training";
 import probe from "../diagnostics/probe";
 import harrowing from "../rules/harrowing";
@@ -56,7 +57,7 @@ const dependencies: Record<string, readonly string[]> = {
   core: ["compiler", "patterns", "program", "dsl"],
   pf1: pf1Dependencies,
   "pf1-entry": ["pf1", ...pf1Dependencies],
-  herolab: ["compiler", "patterns", "pf1", "dsl"],
+  herolab: ["compiler", "patterns", "pf1", "dsl", "adjustment"],
   explain: ["compiler", "pf1", "adjustment", "herolab"],
   cli: ["herolab", "explain"],
 };

@@ -25,7 +25,7 @@ export function rowEntries(d: Plan): DataEntry[] {
   const usage =
     "Check a READY row to apply it. Uncheck to spend it. ONGOING rows stay on while enabled.";
   const help = [
-      `${n} rows. Counter 0 shows live rows, 1 includes history.`,
+      `${n} ${n === 1 ? "row" : "rows"}. Counter 0 shows live rows, 1 includes history.`,
       usage,
       d.endWhen === "manual" ? "Remove manually." : "Ends when all one-use rows are spent.",
       d.source.help,

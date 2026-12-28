@@ -33,7 +33,7 @@ const native = {
   component: ["BaseArmor", "BaseComp", "BaseNatWep", "BaseRace", "BaseSkill", "BaseWep", "SelectHelp"],
   gType: ["Wonder", "Ring"],
   sLevel: ["3"],
-  sSchool: ["Divination"],
+  sSchool: ["Abjur", "Conjur", "Divination", "Enchant", "Evocation", "Illusion", "Necromancy", "Transmutat", "Universal"],
   thingid: ["mNatural", "wUnarmed", "fClothCold", "xClimb", "xFly", "xSwim", "xBurrow"],
   wCategory: ["Melee", "Range"],
   wFtrGroup: [

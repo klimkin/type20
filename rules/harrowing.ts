@@ -31,7 +31,7 @@ export default spellAdjustment({
   }),
   source: {
     name: "Harrowing",
-    reference: { level: 3, school: "Divination" },
+    reference: { level: 3, school: "divination" },
     help: [
       "Set alignment on Background for a nine-card draw, or enter all nine results in the wrench.",
       "For true neutral, choose an opposite before drawing. Reroll replaces the reading.",

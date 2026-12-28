@@ -450,3 +450,23 @@ test("a refused gear supplement names both items in either catalog order", () =>
       expect(() => records(...order)).toThrow(/Fur.*Coat.*gCoat/);
   }
 });
+
+test("spell help identifies the matching school, level and name in both editors", () => {
+  // docs/trackers.md, Spell information. The two real spells share a level.
+  for (const [name, school, tag] of [["Fireball", "evocation", "Evocation"], ["Haste", "transmutation", "Transmutat"]] as const)
+    for (const layout of [{ childPrefix: "Trial", tagPrefix: "Trial", labelPrefix: "#" }, pf.effectPools("Trial")]) {
+      const source = { name: "Test", reference: { name, school, level: 3 } };
+      const rule = pf.spellAdjustment({ id: "pSchool", source, layout, endWhen: "manual",
+        onAdd: [{ target: pf.checks.will, effect: pf.luck(1).consumable() }] });
+      const parent = parseXml(compile(rule)).one("thing", { id: rule.id });
+      const lookup = parent.all("eval").find(e => e.text.includes("BaseSpell"))!;
+      const fields: Fields = {};
+      script(lookup.text)(fields, { catalog: [
+        { fields: { id: "right", name }, tags: ["sLevel.3", "sSchool." + tag] },
+        { fields: { id: "otherSchool", name }, tags: ["sLevel.3", "sSchool.Divination"] },
+        { fields: { id: "otherName", name: "Other" }, tags: ["sLevel.3", "sSchool." + tag] },
+        { fields: { id: "otherLevel", name }, tags: ["sLevel.2", "sSchool." + tag] },
+      ] });
+      expect(fields.info).toBe("SpInfo.right");
+    }
+});

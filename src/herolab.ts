@@ -1,6 +1,7 @@
 import { describeInput, ruleLabel, withRuleContext } from "./compiler/identity";
-import type { Definition } from "./dsl";
-import { lower } from "./patterns/plan";
+import type { RowDefinition } from "./dsl";
+import type { Adjustment } from "./adjustment";
+import { spellPlan } from "./pf1/spells";
 import { adjustmentEntries } from "./pf1/adjustment-entries";
 import { sharedTagTransfer } from "./pf1/native-setup";
 import { compileProcedure } from "./compiler/program";
@@ -12,7 +13,7 @@ import { compileData,compileStructure } from "./compiler";
 import { type DataEntry,type Thing,dataFile,structureFile,reserve } from "./compiler/document";
 export { dataFile,structureFile,type DataEntry,type Entity,type Portal,type Thing,type ThingPart } from "./compiler/document";
 
-type Data = Definition | ReturnType<typeof dataFile>;
+type Data = RowDefinition | Adjustment | ReturnType<typeof dataFile>;
 export type Input = Data | readonly Data[] | ReturnType<typeof structureFile>;
 
 function definitionLabel(definition: Data | ReturnType<typeof structureFile>) {
@@ -38,7 +39,7 @@ export function companion(input: Input) {
   const definitions = "kind" in input ? [input] : input;
   const entities = definitions.flatMap(d => withRuleContext(definitionLabel(d), () => {
     if (d.kind === "data") return d.entities;
-    if (d.kind === "rows" && d.layout?.kind === "pools") return [ownerEntity(poolSettings(lower(d)).prefix)];
+    if (d.kind === "rows" && d.layout?.kind === "pools") return [ownerEntity(poolSettings(spellPlan(d)).prefix)];
     if (d.kind === "adjustment" && d.editor) {
       counterEditor(d);
       return [ownerEntity(d.editor.prefix)];
@@ -75,7 +76,7 @@ export function compile(input: Input): string {
       return [...editor.filter(e => e[0] === "procedure"),...things,
         ...editor.filter(e => e[0] !== "procedure")];
     }
-    const plan = lower(definition);
+    const plan = spellPlan(definition);
     if (plan.prefix !== undefined) return poolEntries(plan);
     for (const i of plan.slots) {
       reserve(reserved, "Custom tag", plan.layout.tagPrefix + i);
