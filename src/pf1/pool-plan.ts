@@ -17,6 +17,7 @@ export function poolSettings(plan: Plan) {
   if (!integerInRange(cost, 1, n)) throw Error("Invalid activation cost: " + describeInput(cost));
   if (plan.tracking?.editor === "counters" && cost !== 1)
     throw Error("The Max and Used editor requires one charge per use. Received cost "+cost);
+  if (plan.tracking?.policy && cost > plan.maxCharges) throw Error("No consumable pool can pay the activation cost of " + cost);
   if (spendOn !== "activate" && spendOn !== "deactivate") throw Error("Unknown spending policy: " + spendOn);
   if (concurrency !== "exclusive" && concurrency !== "independent") throw Error("Unknown concurrency policy: " + concurrency);
   if (disabled !== "pause" && disabled !== "release") throw Error("Unknown disabled policy: " + disabled);

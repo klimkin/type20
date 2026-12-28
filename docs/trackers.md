@@ -97,3 +97,12 @@ starting with a letter. Keep IDs, keys and pool order stable for
 [saved characters](commands.md#saved-character-compatibility). Row script
 literals require printable ASCII and exclude double quotes, backslashes
 and `]]>`. Imported documents preserve script text in CDATA.
+
+## Activation costs in Classic
+
+A pool pays for its own activation. On December 28, Classic displayed
+**2/2 – Ended** for one Will charge and one Fortitude charge at cost 2
+with automatic expiry. With manual expiry neither could activate.
+Type20 requires at least one possible draw with enough copies of the
+same consumable effect. Separate selector branches and persistent rows
+cannot contribute to that payment. Random draws can still fall short.

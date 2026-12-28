@@ -237,3 +237,27 @@ test("tracker storage accepts the documented limit and rejects the next draw cou
     }
   }
 });
+
+test("one pool must be able to pay the activation cost in a possible draw", () => {
+  // docs/trackers.md, Activation costs in Classic. Charges cannot cross
+  // targets or modifiers, draw branches or persistent effects.
+  const layout = effectPools("Trial", { policy: { cost: 2 } });
+  const will = award();
+  const fort = { ...will, target: checks.fortitude };
+  const stronger = { ...will, effect: luck(2).consumable() };
+  const permanent = { ...fort, effect: luck(2).persistent() };
+  const branch = (a: number, b: number) => ({ ...will, effect: select([
+    { tags: [], input: "A", effect: luck(a).consumable() },
+    { tags: [], input: "B", effect: luck(b).consumable() },
+  ]) });
+  for (const build of [compile, companion]) for (const endWhen of ["manual", "allConsumed"] as const) {
+    const run = (onAdd: Parameters<typeof spellAdjustment>[0]["onAdd"]) =>
+      build(spellAdjustment({ ...base, endWhen, layout, onAdd }));
+    for (const split of [[will, fort], [will, stronger], [will, permanent, permanent], [branch(1, 2), branch(2, 1)]])
+      expect(() => run(split)).toThrow(/No consumable pool.*cost of 2/);
+    expect(() => run(draw([will, fort], 2, { replacement: false }).map(row => row))).toThrow(/cost of 2/);
+    expect(() => run(draw([will, fort], 2, { replacement: true }).map(row => row))).not.toThrow();
+    expect(() => run(draw([will, fort, will], 2, { replacement: false }).map(row => row))).not.toThrow();
+    expect(() => run([branch(1, 2), branch(1, 1)])).not.toThrow();
+  }
+});

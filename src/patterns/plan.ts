@@ -178,12 +178,16 @@ export function lower(definition: RowDefinition) {
   const modifierCode = tokens(pool.flatMap(({ effect }) => "branches" in effect ?
     effect.branches.map(b => b.effect.key) : [effect.key]),alphabet);
   const pairKey = (target: string,modifier: string) => targetCode(target)+modifierCode(modifier);
+  // A native classification may match many records. With replacement a
+  // draw can repeat one row. Otherwise count available copies per case.
+  let maxCharges = definition.batch.native || (mode === "sample" && definition.batch.replacement) ? count : 0;
   const cases = guards.map((guard, i) => {
     validateGuard(guard, prefix === undefined ? count : undefined);
     requireValid(
       !guards.slice(0, i).some((g) => isDeepStrictEqual(g, guard)),
       "Duplicate selector guard",
     );
+    const charges = new Map<string, number>();
     let keys = "",
       flags = "";
     for (const { target, effect } of pool) {
@@ -195,6 +199,11 @@ export function lower(definition: RowDefinition) {
         requireValid(!lifetimes.has(pair) || lifetimes.get(pair) === selected.lifetime,
           "A pool needs one lifetime per target and modifier");
         lifetimes.set(pair, selected.lifetime);
+        if (selected.lifetime === "consumable" && maxCharges < count) {
+          const copies = (charges.get(pair) ?? 0) + 1;
+          charges.set(pair, copies);
+          maxCharges = Math.max(maxCharges, copies);
+        }
       }
       pairs.add(pair);
       keys += pair;
@@ -235,6 +244,7 @@ export function lower(definition: RowDefinition) {
     mods: [...mods.values()],
     pairs,pairKey,targetCode,modifierCode,
     lifetimes,
+    maxCharges,
     cases,
     hints,
     prompt,
