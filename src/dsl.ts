@@ -1,4 +1,4 @@
-import { checkShape, ruleLabel } from "./compiler/identity";
+import { type NonEmpty, checkShape, ruleLabel } from "./compiler/identity";
 import type { Effects, Numeric } from "./program";
 export type Check = Readonly<{
   key: string; label: string; picks: readonly string[];
@@ -44,7 +44,7 @@ export type Guard = Readonly<{ tags: readonly string[]; input?: string }>;
 type Branch = Guard & { readonly effect: Effect };
 type SelectionHints = Readonly<{ missing: string; choice: string }>;
 export type Selector = Readonly<{ branches: readonly Branch[]; prompt: string; hints?: SelectionHints }>;
-export function select(branches: readonly Branch[], prompt = "Check selection", hints?: SelectionHints): Selector {
+export function select<const T extends readonly Branch[]>(branches: NonEmpty<T>, prompt = "Check selection", hints?: SelectionHints): Selector {
   return hints === undefined ? { branches, prompt } : { branches, prompt, hints };
 }
 
@@ -70,11 +70,11 @@ export function drawNative(options: Omit<NativeDistribution,"predicates"> & { co
   };
 }
 
-export function draw<T>(items: readonly T[],count: number,options: { replacement: boolean }) {
+export function draw<const T extends readonly unknown[]>(items: NonEmpty<T>,count: number,options: { replacement: boolean }) {
   checkShape(options, { replacement: "boolean" }, "Draw");
   const { replacement } = options;
   return {
-    map: (fn: (item: T) => Row): Batch => ({ mode: "sample", replacement, pool: items.map(fn), count }),
+    map: (fn: (item: T[number]) => Row): Batch => ({ mode: "sample", replacement, pool: items.map(fn), count }),
   };
 }
 
@@ -119,10 +119,12 @@ type SpellAdjustment = Readonly<{
   endWhen: "allConsumed" | "manual";
 }>;
 
-export function spellAdjustment(input: SpellAdjustment) {
-  checkShape(input, { id: "string", source: "value", layout: "value?", onAdd: "value", endWhen: "string",
+export function spellAdjustment<const T extends SpellAdjustment["onAdd"]>(input: Omit<SpellAdjustment, "onAdd"> & {
+  onAdd: T & (T extends readonly [] ? never : unknown);
+}) {
+  checkShape<SpellAdjustment>(input, { id: "string", source: "value", layout: "value?", onAdd: "value", endWhen: "string",
     placement: "string?" }, input?.id ? ruleLabel(input.id, input.source?.name) : "Spell adjustment");
-  const { onAdd, ...spec } = input;
+  const { onAdd, ...spec }: SpellAdjustment = input;
   if (typeof onAdd !== "object" || (!Array.isArray(onAdd) && !("pool" in onAdd)))
     throw Error(ruleLabel(spec.id, spec.source?.name) + " — Expected a list or draw for onAdd");
   const batch: Batch = "pool" in onAdd ? onAdd : { mode: "fixed", pool: onAdd, count: onAdd.length };

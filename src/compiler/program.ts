@@ -1,4 +1,4 @@
-import { integerInRange, checkShape, describeInput } from "./identity";
+import { type NonEmpty, integerInRange, checkShape, describeInput } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
 import { Scope, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
@@ -22,8 +22,8 @@ export function at(stage: Schedule,body: Effects,options: Options = {}): Program
   return { kind: "run",stage,body,options };
 }
 export const requireThat = (message: string,test: Test): Program => ({ kind: "require",message,test });
-export const prerequisite = (message: string,...tests: Test[]): Program => ({ kind: "prerequisite",message,tests });
-export function validate(message: string,tests: readonly Test[],options: { index?: number; summary?: string; priority?: number } = {}): Program {
+export const prerequisite = <T extends Test[]>(message: string,...tests: NonEmpty<T>): Program => ({ kind: "prerequisite",message,tests });
+export function validate<const T extends readonly Test[]>(message: string,tests: NonEmpty<T>,options: { index?: number; summary?: string; priority?: number } = {}): Program {
   checkShape(options, { index: "value?", summary: "string?", priority: "value?" }, "Validation");
   checkPriority(options.priority);
   return { kind: "validate",message,tests,...options };

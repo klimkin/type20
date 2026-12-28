@@ -1,5 +1,5 @@
 import type { Collection } from "./references";
-import { checkDictionary } from "./identity";
+import { checkDictionary, type NonEmpty } from "./identity";
 import { checkCollection } from "./queries";
 import {
   expr, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, checkTest, type Expr, type Numeric, type Text, type Target,
@@ -44,7 +44,7 @@ export const stop = effect(s => { s.terminate(); return "done"; });
 export const exitLoop = effect(s => { s.terminate(); return "break"; });
 export const allowEdits = effect(s => { s.allowEdits(); return "trustme"; });
 export type Branch = readonly [Test,Effects];
-export function cases(branches: readonly Branch[],otherwise: Effects = [],compact = false) {
+export function cases<const T extends readonly Branch[]>(branches: NonEmpty<T>,otherwise: Effects = [],compact = false) {
   if (!Array.isArray(branches) || !branches.length) throw Error("Expected at least one condition");
   for (const branch of branches) {
     if (!Array.isArray(branch) || branch.length !== 2 || !Array.isArray(branch[1]))

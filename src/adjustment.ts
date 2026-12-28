@@ -1,7 +1,7 @@
 import { node, inspect, handle, checkHandle, type Node } from "./adjustment/nodes";
 import type * as IR from "./adjustment/nodes";
 import { checkCounter, type Counter as CounterData } from "./compiler/counter";
-import { checkObject, checkShape, type OptionShape, ruleLabel, withRuleContext } from "./compiler/identity";
+import { checkObject, checkShape, type OptionShape, type NonEmpty, ruleLabel, withRuleContext } from "./compiler/identity";
 import { pickType, checkCollection, checkComponent, checkFilter, checkTarget, definitionGroups } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice as DefinitionData, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, NativeRecord, Gizmo, Feature } from "./compiler/references";
@@ -95,7 +95,7 @@ export function call(procedure: Procedure, step: Step): Action {
 export const definitionValue = (target: ThingRef, field: string): Amount => node({ kind: "definitionValue", target, field });
 export const hasBootstrap = (target: ThingRef, ref: Reference): Predicate =>
   node({ kind: "hasBootstrap", target, ...namedTarget(ref) });
-export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], source?: string | Component): Action => {
+export const forEachBootstrap = <const E extends readonly Action[]>(target: DefinitionRef, apply: (item: Bootstrap) => NonEmpty<E>, source?: string | Component): Action => {
   checkTarget(target, "forEachBootstrap");
   if (inspect(target).kind !== "definition" && inspect(target).kind !== "definitionChoice") throw Error("Expected a definition reference for forEachBootstrap");
   if (typeof apply !== "function") throw Error("Expected a callback for forEachBootstrap");
@@ -138,7 +138,7 @@ export function counterForm(prefix: string, label: string, input: Counter) {
   return { prefix, label, input } as const;
 }
 export type SavedCounters = Readonly<{ prefix: string; labels: readonly string[] }>;
-export function savedCounters<const T extends readonly string[]>(prefix: string, ...labels: T) {
+export function savedCounters<const T extends readonly string[]>(prefix: string, ...labels: NonEmpty<T>) {
   const editor = { prefix, labels };
   return {
     editor,
@@ -177,9 +177,6 @@ export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoI
   checkFilter(type, filter);
   return node({ kind: "matches", target, filter });
 }
-// Statically empty calls are always an error. A mapped list can have an
-// unknown length, so the compiler checks its contents at runtime.
-type NonEmpty<T extends readonly unknown[]> = T extends readonly [] ? never : T;
 export const all = <T extends Predicate[]>(...terms: NonEmpty<T>): Predicate => node({ kind: "all", terms });
 export const any = <T extends Predicate[]>(...terms: NonEmpty<T>): Predicate => node({ kind: "any", terms });
 export function when<T extends Action[]>(test: Predicate, ...effects: NonEmpty<T>): Action {
@@ -195,9 +192,9 @@ export function view<K extends string, T>(from: Collection<K>, project: (item: M
   return { from, project };
 }
 
-type Apply<T> = (item: T) => readonly Action[];
-export function forEach<K extends string, T>(source: View<K, T>, apply: Apply<T>): Action;
-export function forEach<K extends string>(source: Collection<K>, apply: Apply<Member<K>>): Action;
+type Apply<T, E extends readonly Action[] = readonly Action[]> = (item: T) => NonEmpty<E>;
+export function forEach<K extends string, T, const E extends readonly Action[]>(source: View<K, T>, apply: Apply<T, E>): Action;
+export function forEach<K extends string, const E extends readonly Action[]>(source: Collection<K>, apply: Apply<Member<K>, E>): Action;
 export function forEach<K extends string, T>(source: Collection<K> | View<K, T>, apply: Apply<Member<K> | T>): Action {
   checkTarget(source, "forEach");
   if (typeof apply !== "function") throw Error("Expected a callback for forEach");
@@ -241,7 +238,7 @@ type Reusable = Readonly<{
   help?: string;
   requirements?: readonly Prerequisite[];
 }>;
-export type Ability = Reusable & Readonly<{ effects: readonly Action[] }>;
+export type Ability<E extends readonly Action[] = readonly Action[]> = Reusable & Readonly<{ effects: NonEmpty<E> }>;
 type Resource = Reusable & Readonly<{ daily: number }>;
 type Special = Readonly<{
   kind: "grant"; id: string; recordType?: never; properties?: never;
@@ -266,19 +263,22 @@ function entryLabel(entry: Pick<Reusable, "id" | "name">, context = "Record") {
 const reusable = {
   id: "string", name: "string", help: "string?", requirements: "array?",
 } satisfies OptionShape<Reusable>;
-export function ability(spec: Ability) {
-  checkShape(spec, { ...reusable, effects: "array" }, entryLabel(spec));
+export function ability<const E extends readonly Action[]>(spec: Ability<E>) {
+  checkShape<Ability>(spec, { ...reusable, effects: "array" }, entryLabel(spec));
   return { ...spec, kind: "ability" } as const;
 }
-export function activation(spec: Ability & { amount?: Counter }) {
-  checkShape(spec, { ...reusable, effects: "array", amount: "value?" }, entryLabel(spec));
+export function activation<const E extends readonly Action[]>(spec: Ability<E> & { amount?: Counter }) {
+  checkShape<Ability & { amount?: Counter }>(spec, { ...reusable, effects: "array", amount: "value?" }, entryLabel(spec));
   if (spec.amount !== undefined) withRuleContext(entryLabel(spec), () => checkCounter(inspect(spec.amount!)));
   return { ...spec, kind: "activation" } as const;
 }
 export type Instance = Readonly<{ label: string; value: number }>;
-export function activations(spec: Reusable & { amount?: Counter; instances: readonly Instance[]; effects: (value: Amount) => readonly Action[] }) {
+type Activations<I extends readonly Instance[] = readonly Instance[], E extends readonly Action[] = readonly Action[]> = Reusable & {
+  amount?: Counter; instances: NonEmpty<I>; effects: (value: Amount) => NonEmpty<E>;
+};
+export function activations<const I extends readonly Instance[], const E extends readonly Action[]>(spec: Activations<I, E>) {
   const label = entryLabel(spec);
-  checkShape(spec, { ...reusable, effects: "function", amount: "value?", instances: "array" }, label);
+  checkShape<Activations>(spec, { ...reusable, effects: "function", amount: "value?", instances: "array" }, label);
   if (spec.amount !== undefined) checkCounter(inspect(spec.amount));
   const effects = spec.effects(node({ kind: "parameter" }));
   if (!Array.isArray(effects)) throw Error(label + " — Expected an array from effects");
@@ -339,12 +339,12 @@ type EditorOptions =
   | { polyForm: PolyForm; editor?: never; gizmo?: never; minion?: never; profiles?: never; inputs?: readonly [] }
   | { polyForm?: never; gizmo?: never }
   | { polyForm?: never; editor?: never };
-type ProfileOptions =
-  | { profiles: readonly Profile[]; inputs?: readonly (Counter | TextInput)[] }
+type ProfileOptions<P extends readonly Profile[]> =
+  | { profiles: NonEmpty<P>; inputs?: readonly (Counter | TextInput)[] }
   | { profiles?: never; exclusive?: never };
 
-export function adjustment<const T extends readonly Control[]>(
-  input: Spec & EditorOptions & ProfileOptions & { inputs?: T & InputLimits<T> },
+export function adjustment<const T extends readonly Control[], const P extends readonly Profile[]>(
+  input: Spec & EditorOptions & ProfileOptions<P> & { inputs?: T & InputLimits<T> },
 ) {
   return buildAdjustment(input);
 }

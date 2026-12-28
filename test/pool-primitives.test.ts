@@ -153,6 +153,7 @@ test("a single race type can draw by size with replacement and no trace", () => 
   expect(script).toContain('where "HasType.tpMagBeast & (RaceSize.Small11 | RaceSize.Large1) & !component.BaseComp & !Helper.Obsolete"');
   expect(script).toContain("if (eligible < 1) then");
   expect(script).not.toContain("eachthing.idstring");
+  // @ts-expect-error A race draw requires a type.
   expect(() => drawRaces({ ...options, types: [] })).toThrow("distinct race types");
   expect(() => drawRaces({ ...options, types: [creatureTypes.animal,creatureTypes.animal] })).toThrow("distinct race types");
   // @ts-expect-error Each requested type must have an outcome.

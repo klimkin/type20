@@ -1,5 +1,5 @@
 import { inspect } from "../adjustment/nodes";
-import { checkShape, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
+import { type NonEmpty, checkShape, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { amountReads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
@@ -106,10 +106,11 @@ function buildPower(spec: Power, source: Barbarian, duration?: Amount): CatalogR
 }
 
 const occupancySlots = { offHand: "EquipOff" } as const;
-export function equipmentOccupancy(spec: Identity<"mechanics"> & {
+type Occupancy = Identity<"mechanics"> & {
   slot: NamedChoice<typeof occupancySlots>; occupiedBy: readonly ("secondary" | "double")[];
-}): CatalogRecord<"Mechanics"> {
-  const header = recordHeader("Mechanics", spec, { slot: "value", occupiedBy: "array" });
+};
+export function equipmentOccupancy<const T extends Occupancy["occupiedBy"]>(spec: Occupancy & { occupiedBy: NonEmpty<T> }): CatalogRecord<"Mechanics"> {
+  const header = recordHeader<"Mechanics", Occupancy>("Mechanics", spec, { slot: "value", occupiedBy: "array" });
   const slot = namedId(occupancySlots, spec.slot, "equipment slot", spec);
   const fields = { secondary: "wIs2nd", double: "wIsDouble" };
   return {
@@ -119,10 +120,11 @@ export function equipmentOccupancy(spec: Identity<"mechanics"> & {
   };
 }
 
-export function conferredChecks(spec: Identity<"adjustment"> & {
+type Conferred = Identity<"adjustment"> & {
   duration: string; bonus: CheckBonus; targets: readonly ConferredTarget[];
-}): CatalogRecord<"InPlay"> {
-  const header = recordHeader("InPlay", spec, { duration: "string", bonus: "value", targets: "array" });
+};
+export function conferredChecks<const T extends Conferred["targets"]>(spec: Conferred & { targets: NonEmpty<T> }): CatalogRecord<"InPlay"> {
+  const header = recordHeader<"InPlay", Conferred>("InPlay", spec, { duration: "string", bonus: "value", targets: "array" });
   const { amount } = spec.bonus;
   const { programs, stackingTag, stacking } = withRuleContext(ruleLabel(spec.id, spec.name),
     () => checkModifiers(spec.bonus, spec.targets));

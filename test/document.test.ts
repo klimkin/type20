@@ -76,6 +76,7 @@ test("document IDs are case insensitive within a kind and shared with generated 
   const extra = dataFile("Other", [["thing", { id: "PT20DRILL", name: "Other", compset: "Ability" }]]);
   expect(() => compile([extra, training])).toThrow("Duplicate thing");
   expect(() => compile([training, extra])).toThrow("Duplicate thing");
+  // @ts-expect-error A structure file must contain an entity.
   expect(() => compile(structureFile("Empty", []))).toThrow("Empty Hero Lab document");
 });
 

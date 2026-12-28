@@ -1,4 +1,4 @@
-import { checkShape, integerInRange } from "./identity";
+import { checkShape, integerInRange, type NonEmpty } from "./identity";
 import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
 import { allowEdits, declare, effect, increase, procedure, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
@@ -13,7 +13,11 @@ export type Editor = {
   prefix: string; title: string; width: number; height: number;
   content: readonly (Placement | Effect)[];
 };
-export function place(control: Control,left: Numeric,top: Numeric,width: Placement["width"],visible: Numeric = 1): Placement {
+type Choices = Extract<Control, { kind: "menu" }>["choices"];
+export function place<const A extends Effects, const M extends Choices>(
+  control: Control & { actions?: NonEmpty<A>; choices?: NonEmpty<M> },
+  left: Numeric,top: Numeric,width: Placement["width"],visible: Numeric = 1,
+): Placement {
   return { control,left,top,width,visible };
 }
 

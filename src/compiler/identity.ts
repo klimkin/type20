@@ -6,6 +6,10 @@ export function integerInRange(value: unknown, minimum: number, maximum = Number
   return typeof value === "number" && Number.isSafeInteger(value) && minimum <= value && value <= maximum;
 }
 
+// Reject a known empty tuple at the call site. Keep computed arrays
+// usable and let each builder validate their actual length at runtime.
+export type NonEmpty<T extends readonly unknown[]> = T & (T["length"] extends 0 ? never : unknown);
+
 export function requireValid(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
 }

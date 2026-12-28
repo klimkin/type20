@@ -1,4 +1,4 @@
-import { thingId } from "./identity";
+import { thingId, type NonEmpty } from "./identity";
 
 // Tuples retain Hero Lab's sibling order, repeated fields and script timing directives.
 type Empty = Record<string, never>;
@@ -62,11 +62,11 @@ export type DataEntry =
       ...(readonly ["layoutref", { layout: string }])[], Position];
 
 export type Entity = readonly ["entity", { id: string; form: string; thingbuytemplate?: string }, ...Bootstrap[]];
-export function dataFile(name: string, entries: readonly DataEntry[] | ((revision: string) => readonly DataEntry[]),
+export function dataFile<const T extends readonly DataEntry[]>(name: string, entries: NonEmpty<T> | ((revision: string) => NonEmpty<T>),
   entities: readonly Entity[] = []) {
   return { kind: "data", source: { name }, entries, entities } as const;
 }
-export function structureFile(name: string, entries: readonly Entity[]) {
+export function structureFile<const T extends readonly Entity[]>(name: string, entries: NonEmpty<T>) {
   return { kind: "structure", source: { name }, entries } as const;
 }
 

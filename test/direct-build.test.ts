@@ -54,7 +54,7 @@ test("missing builder inputs produce authored diagnostics", () => {
 
 test("missing operands are diagnosed before an operation uses them", () => {
   const missing = undefined as never;
-  rejects(() => pf.forEach(missing, () => []), /forEach/);
+  rejects(() => pf.forEach(missing, () => [pf.title("Test")]), /forEach/);
   rejects(() => pf.forEach(pf.hero.weapons, missing), /callback/);
   rejects(() => pf.against("traps", missing), /only add/);
   rejects(() => pf.against(missing, pf.add(pf.checks.reflex, 2)), /situation/);
@@ -72,12 +72,12 @@ test("definition operations diagnose missing and malformed operands", () => {
     rejects(() => pf.record(pf.components.races, missing as never), /Hero Lab ID/);
     rejects(() => pf.definitionCount(missing as never), /definition query/);
     rejects(() => pf.call(missing as never, "checks"), /Procedure call/);
-    rejects(() => pf.forEachBootstrap(missing as never, () => []), /forEachBootstrap/);
+    rejects(() => pf.forEachBootstrap(missing as never, () => [pf.title("Test")]), /forEachBootstrap/);
     rejects(() => pf.forEachBootstrap(race, missing as never), /callback.*forEachBootstrap/);
   }
   rejects(() => pf.record({} as never, "rHuman"), /record component/);
   rejects(() => pf.call({ kind: "definition", id: "rHuman" } as never, "checks"), /procedure/);
-  rejects(() => pf.forEachBootstrap(pf.hero.weapons as never, () => []), /definition reference/);
+  rejects(() => pf.forEachBootstrap(pf.hero.weapons as never, () => [pf.title("Test")]), /definition reference/);
   expect(pf.record(pf.hero.weapons, "wDagger").recordType).toBe("weapon");
   expect(() => pf.call(pf.procedure("Trial"), "checks")).not.toThrow();
   expect(() => pf.forEachBootstrap(race, () => [pf.title("Trial")])).not.toThrow();
@@ -176,6 +176,7 @@ test("a timed rage power reports the invalid class or bonus in game terms", () =
 test("invalid catalog, adjustment and form inputs cannot become ordinary rules", () => {
   const base = { id: "pTest", name: "Test" };
   const effect = pf.add(pf.checks.will, 1);
+  // @ts-expect-error An empty catalog must also fail in a direct build.
   rejects(() => pf.catalog({ name: "Trial", records: [] }), /Empty catalog/);
   // @ts-expect-error A predicate group needs a condition.
   for (const empty of [pf.all(), pf.any()])
@@ -227,9 +228,22 @@ test("activation groups reject bad counters and malformed effects", () => {
   rejects(() => pf.activations({ ...group, effects: () => undefined as never }), /array from effects/);
 });
 
+// docs/dsl.md: a computed list remains usable and is checked at build time.
+test("computed ability and activation effects must produce at least one action", () => {
+  const actions = (enabled: boolean): pf.Action[] => enabled ? [pf.add(pf.checks.will, 1)] : [];
+  for (const grant of [pf.ability, pf.activation]) {
+    const build = (enabled: boolean) => compile(pf.adjustment({
+      id: "pGift", name: "Gift", grants: [grant({ id: "aGift", name: "Gift", effects: actions(enabled) })],
+    }));
+    expect(() => build(true)).not.toThrow();
+    rejects(() => build(false), /Empty (ability|activation)/);
+  }
+});
+
 test("empty actions and labels cannot silently disappear during compilation", () => {
   const rule = { id: "pEmpty", name: "Empty" };
   for (const grant of [pf.ability, pf.activation]) {
+    // @ts-expect-error An ability or activation needs an effect.
     const empty = grant({ id: "aGift", name: "Gift", effects: [] });
     rejects(() => compile(pf.adjustment({ ...rule, grants: [empty] })), /Empty (ability|activation)/);
   }
@@ -251,6 +265,7 @@ test("record names, class tags and totals retain their distinct meanings", () =>
 });
 
 test("program constructors reject empty arguments, aliases and invalid counts", () => {
+  // @ts-expect-error A case list needs a condition.
   rejects(() => p.cases([]), /condition/);
   for (const invalid of [undefined, null, {}, [null], [[p.present(1)]], [[null, []]]])
     rejects(() => p.cases(invalid as never), /condition/);
@@ -259,6 +274,7 @@ test("program constructors reject empty arguments, aliases and invalid counts", 
   rejects(() => p.procedure("Test", {}, () => undefined as never), /procedure effects/);
   rejects(() => p.callable("Test", { value: "text" as never }), /parameter type/);
   rejects(() => p.callable("Test", {}).invoke(null as never), /arguments/);
+  // @ts-expect-error Formatting needs an operand.
   rejects(() => p.format(), /operands/);
   rejects(() => p.callable("Trial", { count: "number", COUNT: "number" }), /Duplicate procedure parameter/);
   for (const bad of [-1, 1.5, NaN]) {
@@ -283,8 +299,8 @@ test("direct programs validate explicit procedure arguments and priorities", () 
   expect(() => invoke({ count: 1 })).not.toThrow();
   expect(() => invoke({})).not.toThrow();
   for (const priority of [0.5, NaN, Infinity])
-    rejects(() => p.validate("Trial", [], { priority }), /integer priority/);
-  expect(() => p.validate("Trial", [], { priority: 0 })).not.toThrow();
+    rejects(() => p.validate("Trial", [p.present(1)], { priority }), /integer priority/);
+  expect(() => p.validate("Trial", [p.present(1)], { priority: 0 })).not.toThrow();
 });
 
 // docs/adjustments.md: filters belong to their collection's record type,
@@ -340,6 +356,7 @@ test("direct builders reject malformed prices identities and conferred targets",
     effects: () => [pf.title("Trial")] }), /property price/);
   rejects(() => pf.customMagicItem({ identity: { ...identity, description: false as never },
     editor: { id: "Trial", title: "Trial", template: "Trial", panel: "Trial", width: 100, height: 100, rows: [] } }), /text for description/);
+  // @ts-expect-error Occupancy needs at least one condition.
   rejects(() => pf.equipmentOccupancy({ ...identity, slot: "offHand", occupiedBy: [] }), /occupancy fields/);
   const checks = { ...identity, duration: "1 min.", bonus: pf.luck(1) };
   for (const target of [

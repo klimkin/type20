@@ -76,6 +76,7 @@ test("a different skill item controls its slot policy, price, limits and linked 
     preferred: { skSwim: ["feet"] },
   } }] })).toThrow("Conflicting slot rules");
   expect(() => bonusItems({ ...spec, items: [{ ...first, pricing: { ...first.pricing, base: -1 } }] })).toThrow("pricing");
+  // @ts-expect-error Direct builds still require item slots.
   expect(() => bonusItems({ ...spec, slots: [] })).toThrow("distinct item slots");
   expect(() => bonusItems({ ...spec, items: [{ ...spec.items[0], max: 1 }] })).toThrow("limits");
   expect(() => bonusItems({ ...spec, slots: [{ slot: "feet", noun: 'bad"' }] })).toThrow("Unsafe");

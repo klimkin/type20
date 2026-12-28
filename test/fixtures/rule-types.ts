@@ -1,8 +1,44 @@
 import * as pf from "type20/pf1";
+import { program as p } from "type20/core";
 
 // Checked by tsconfig.test.json. Each negative case must fail on its own.
 // No intentionally invalid rule in this file runs during the unit suite.
 const trial = { id: "pTrial", name: "Trial" };
+
+// docs/dsl.md: required lists can be computed, but a literal empty list
+// cannot define a selection, effect block, or script operation.
+export function requiredLists(computed: pf.Action[], records: pf.CatalogRecord[]) {
+  const empty = [] as const;
+  pf.catalog({ name: "Trial", records });
+  pf.ability({ ...trial, effects: computed });
+  pf.forEach(pf.hero.weapons, () => computed);
+  // @ts-expect-error A constant tuple is just as empty as a literal.
+  pf.catalog({ name: "Trial", records: empty });
+  // @ts-expect-error No profile could be selected.
+  pf.adjustment({ ...trial, profiles: [] });
+  // @ts-expect-error An activation needs an effect.
+  pf.activation({ ...trial, effects: [] });
+  // @ts-expect-error Repeated activations need an instance.
+  pf.activations({ ...trial, instances: [], effects: () => computed });
+  // @ts-expect-error Repeated activations need an effect.
+  pf.activations({ ...trial, instances: [{ label: "One", value: 1 }], effects: () => [] });
+  // @ts-expect-error No check would receive the bonus.
+  pf.conferredChecks({ ...trial, duration: "1 min.", bonus: pf.luck(1), targets: [] });
+  // @ts-expect-error A pick loop must perform an action.
+  pf.forEach(pf.hero.skills, () => []);
+  // @ts-expect-error A bootstrap loop must perform an action.
+  pf.forEachBootstrap(pf.skills.fly, () => []);
+  // @ts-expect-error A draw needs a pool.
+  pf.draw([], 1, { replacement: true });
+  // @ts-expect-error A fixed reading needs a row.
+  pf.spellAdjustment({ id: "pTrial", source: { name: "Trial" }, onAdd: [], endWhen: "manual" });
+  // @ts-expect-error An empty button has no action.
+  p.place({ kind: "button", id: "add", label: "Add", actions: [] }, 0, 0, 50);
+  // @ts-expect-error A literal menu needs at least one choice.
+  p.place({ kind: "menu", id: "m", bind: p.state.index, choices: [] }, 0, 0, 50);
+  // @ts-expect-error A prerequisite needs a test.
+  p.prerequisite("Trial");
+}
 
 // docs/adjustments.md: common check bonuses work without knowing the
 // specific check. A save-only bonus still needs a narrower target.

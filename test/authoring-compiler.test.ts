@@ -118,6 +118,7 @@ test("program stages, indices, priorities and tests validate before output (docs
   expect(() => build(p.on("unknown" as never, [p.stop]))).toThrow(/stage/);
   for (const message of [undefined, null, false, "", " "])
     expect(() => build(p.validate(message as never, [check]))).toThrow(/message/);
+  // @ts-expect-error Unchecked calls must still validate the condition list.
   expect(() => build(p.validate("Requires condition", []))).toThrow(/Empty validation/);
   for (const value of [undefined, null, false, 1, "yes", {}])
     expect(() => build(p.requireThat("Requires condition", value as never))).toThrow(/condition|test/);

@@ -1,5 +1,5 @@
 import { node, inspect } from "../adjustment/nodes";
-import { checkShape } from "../compiler/identity";
+import { type NonEmpty, checkShape } from "../compiler/identity";
 import { abilities, creatureTypes } from "./references";
 import {
   above, chooseDefinition, record, definitionIs, definitionValue, forEach, forEachBootstrap, hasBootstrap,
@@ -17,8 +17,8 @@ export const movement = { climb: "xClimb", fly: "xFly", swim: "xSwim", burrow: "
 type Movement = keyof typeof movement;
 
 // Experimental. Use only for races with distinct, directly linked movement modes.
-export function chooseRaceActor(id: string, races: readonly string[], modes: readonly Movement[] = []) {
-  checkShape({ races, modes }, { races: "array", modes: "array" }, "Race actor " + id);
+export function chooseRaceActor<const T extends readonly string[]>(id: string, races: NonEmpty<T>, modes: readonly Movement[] = []) {
+  checkShape<{ races: readonly string[]; modes: readonly Movement[] }>({ races, modes }, { races: "array", modes: "array" }, "Race actor " + id);
   if (!races.length) throw Error("Empty definition filter for race choices on " + id + ", received []");
   const input = chooseDefinition(components.races, { groups: { thingid: races } });
   return readActor({ id, race: { input, directSpeeds: modes.map(mode => lookup(movement, mode, "movement")) } });
@@ -73,16 +73,19 @@ function raceQuery(filter: RaceFilter) {
   });
 }
 
-export function chooseRace(filter: RaceFilter = {}) {
-  checkShape(filter, { types: "array?", sizes: "array?" }, "Race filter");
+export function chooseRace<const T extends readonly RaceKind[], const S extends readonly Size[]>(filter: { types?: NonEmpty<T>; sizes?: NonEmpty<S> } = {}) {
+  checkShape<RaceFilter>(filter, { types: "array?", sizes: "array?" }, "Race filter");
   const input = raceQuery(filter);
   return { input, ...readRace(input) };
 }
 
-export function drawRaces<K extends RaceKind>(options: {
-  types: readonly K[]; sizes?: readonly Size[]; count: number; replacement: boolean; trace?: string;
+type RaceDraw = RaceFilter & { types: readonly RaceKind[]; count: number; replacement: boolean; trace?: string };
+export function drawRaces<const T extends RaceDraw["types"], const S extends readonly Size[]>(options: RaceDraw & {
+  types: NonEmpty<T>; sizes?: NonEmpty<S>;
 }) {
-  checkShape(options, { types: "array", sizes: "array?", count: "value", replacement: "boolean", trace: "string?" }, "Race draw");
+  checkShape<RaceDraw>(options, {
+    types: "array", sizes: "array?", count: "value", replacement: "boolean", trace: "string?",
+  }, "Race draw");
   const query = raceQuery(options);
   const { types: kinds,count,replacement,trace } = options;
   if (!kinds?.length || new Set(kinds.map(typeId)).size !== kinds.length) throw Error("Expected distinct race types");
@@ -93,13 +96,13 @@ export function drawRaces<K extends RaceKind>(options: {
       [debug(format(trace+" ",index," ",recordId(race)," ",textField("name",race)))] }),
   });
   return {
-    classify(rows: Record<K["key"],Row>) {
-      for (const kind of kinds) if (!rows[kind.key as K["key"]]) throw Error("Missing race outcome: " + kind.key);
+    classify(rows: Record<T[number]["key"],Row>) {
+      for (const kind of kinds) if (!rows[kind.key as T[number]["key"]]) throw Error("Missing race outcome: " + kind.key);
       // The query guarantees a match. The last type is the fallback.
       return draw.classify(kinds.slice(0,-1).map(kind => ({
         when: race => present(tagValue(race,"HasType",kind.id)),
-        row: rows[kind.key as K["key"]],
-      })),rows[kinds.at(-1)!.key as K["key"]]);
+        row: rows[kind.key as T[number]["key"]],
+      })),rows[kinds.at(-1)!.key as T[number]["key"]]);
     },
   };
 }

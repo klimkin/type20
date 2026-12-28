@@ -349,6 +349,7 @@ test("compound filters group alternatives and script indexes avoid reserved posi
   expect(xml).toContain('where "!Helper.Disabled & (User.A | User.B)"');
   expect(xml).toContain('phase="PostLevel" priority="10000" index="2"');
   expect(() => generate(first,first)).toThrow("duplicate script index");
+  // @ts-expect-error A filter needs at least one term.
   expect(() => p.matchAny()).toThrow("Empty pick filter");
 });
 

@@ -1,4 +1,4 @@
-import { checkObject, checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
+import { type NonEmpty, checkObject, checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
 import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, type NamedChoice, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, checkIdentity, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, find, numberField, on, present, when, type Effect } from "../program";
@@ -13,8 +13,8 @@ export type { Identity } from "./validation";
 export { prose } from "../compiler/prose";
 
 // Custom records can enter a catalog without going through a named builder.
-export function catalog(spec: Parameters<typeof buildCatalog>[0]) {
-  checkShape(spec, { name: "string", author: "string?", records: "array", procedures: "array?" }, spec?.name ?? "Catalog");
+export function catalog<const R extends readonly CatalogRecord[]>(spec: Parameters<typeof buildCatalog>[0] & { records: NonEmpty<R> }) {
+  checkShape<Parameters<typeof buildCatalog>[0]>(spec, { name: "string", author: "string?", records: "array", procedures: "array?" }, spec?.name ?? "Catalog");
   function validate(record: CatalogRecord) {
     checkObject(record, spec.name + " — Catalog record");
     checkIdentity(record.identity);

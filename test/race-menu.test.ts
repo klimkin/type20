@@ -50,6 +50,7 @@ test("filters validate native identifiers and choices stay scoped to their owner
   const render = (race: ReturnType<typeof chooseDefinition>) => compile(adjustment({
     id: "pMenu", name: "Menu", inputs: [race], effects: [title(nameOf(race))],
   }));
+  // @ts-expect-error Omit the size filter to allow every size.
   expect(() => render(chooseRace({ sizes: [] }).input)).toThrow("Empty definition filter");
   expect(() => render(chooseDefinition("BaseRace", { groups: { HasType: ["bad|tag"] } }))).toThrow("Invalid identifier");
   expect(() => render(chooseDefinition("BaseRace", { exclude: [{ group: "!", tag: "bad" }] }))).toThrow("Invalid identifier");

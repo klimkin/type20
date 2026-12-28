@@ -24,6 +24,11 @@ Charisma a +2 enhancement bonus. In either order, the compiler schedules
 the enhancement before Hero Lab calculates ability scores. The attack
 bonus waits until Hero Lab knows the resulting modifier.
 
+Required lists need at least one entry. TypeScript rejects `[]` and empty
+constant tuples in places such as activation effects, adjustment profiles
+and menu choices. You can also compute a list from rule data. Type20
+checks its length when you build the rule.
+
 **At build time**, TypeScript constructs descriptions. Functions such as
 `abilityModifier` return expressions. Use `plus`, `minimum` and `floorDivide`
 to combine them. Ordinary TypeScript arithmetic and `if` operate on values

@@ -1,4 +1,4 @@
-import { describeInput, integerInRange, literal, thingId } from "./identity";
+import { type NonEmpty, describeInput, integerInRange, literal, thingId } from "./identity";
 
 export function key(id: string) {
   if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
@@ -174,7 +174,7 @@ function operation<T>(op: string, rank: number, args: readonly (Text | Numeric)[
 // may consume a draw or emit statements when it is evaluated.
 export const sum = (...args: Numeric[]) => args.length ? operation<number>(" + ",30,withoutIdentity(args,0)) : 0;
 export const subtract = (a: Numeric, ...rest: Numeric[]) => operation<number>(" - ",30,[a,...rest.filter(n => n !== 0)]);
-export const multiply = (...args: Numeric[]) => operation<number>(" * ",40,withoutIdentity(args,1));
+export const multiply = <T extends Numeric[]>(...args: NonEmpty<T>) => operation<number>(" * ",40,withoutIdentity(args,1));
 function withoutIdentity(args: Numeric[],identity: number) {
   const values = args.filter(value => value !== identity);
   return values.length || !args.length ? values : [identity];
@@ -184,7 +184,7 @@ export const divide = (a: Numeric,b: Numeric) => {
   return operation<number>(" / ",40,b === 1 ? [a] : [a,b]);
 };
 export const floor = (a: Numeric) => expr<number>(s => `round(${read(a,s)},0,-1)`);
-export function format(...args: (Text | Numeric)[]) {
+export function format<T extends (Text | Numeric)[]>(...args: NonEmpty<T>) {
   return operation<string>(" & ",20,args.map(v => {
     if (typeof v !== "object" || v.precedence <= 20 || v.precedence === 100) return v;
     return expr<number>(s => s.temporary("part","number",name => name+" = "+read(v,s)));
@@ -299,8 +299,8 @@ function combine(args: Filter[],op: string,rank: number) {
   if (args.length === 1) return args[0]!;
   return filter(s => args.map(a => read(a,s,rank)).join(op),rank);
 }
-export const matchAll = (...args: Filter[]) => combine(args," & ",20);
-export const matchAny = (...args: Filter[]) => combine(args," | ",10);
+export const matchAll = <T extends Filter[]>(...args: NonEmpty<T>) => combine(args," & ",20);
+export const matchAny = <T extends Filter[]>(...args: NonEmpty<T>) => combine(args," | ",10);
 
 export const timing = expr<string>(() => "state.timing");
 export const isRoot = expr<number>(() => "isroot");

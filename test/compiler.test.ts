@@ -220,6 +220,7 @@ test("invalid definitions fail before writing XML", () => {
     /Conflicting/,
   );
   assert.throws(() => build([once, { target, effect: { ...once.effect, delta: 2 } }]), /Conflicting/);
+  // @ts-expect-error A selector must have a branch.
   assert.throws(() => build([{ target, effect: select([]) }]), /Empty selector/);
   assert.throws(() => build([{ ...once, target: { ...target, label: 'bad"label' } }]), /literal/);
 });

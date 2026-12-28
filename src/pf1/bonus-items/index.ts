@@ -1,4 +1,4 @@
-import { integerInRange, checkShape, identityKeys, identityShape, program as p } from "type20/core";
+import { type NonEmpty, integerInRange, checkShape, identityKeys, identityShape, program as p } from "type20/core";
 import {
   abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, selectionList, sharedProcedure, whileEquipped,
   type CatalogRecord, type ItemAppearance,
@@ -114,11 +114,15 @@ function configure({ spec,list,check }: ReturnType<typeof prepare>,shared: Retur
 }
 
 
-export function bonusItems<C extends string = "Wondrous">(spec: {
+type BonusItems<C extends string> = {
   name: string; author: string; procedures: ItemProcedures; warning?: (positions: string,plural: boolean) => string;
   slots: readonly Slot[]; items: readonly CustomItem<C>[];
-}) {
-  checkShape(spec, { name: "string", author: "string", procedures: "value", warning: "function?",
+};
+export function bonusItems<C extends string = "Wondrous", const S extends readonly Slot[] = readonly Slot[],
+  const I extends readonly CustomItem<C>[] = readonly CustomItem<C>[]>(
+  spec: BonusItems<C> & { slots: NonEmpty<S>; items: NonEmpty<I> },
+) {
+  checkShape<BonusItems<C>>(spec, { name: "string", author: "string", procedures: "value", warning: "function?",
     slots: "array", items: "array" }, "Bonus items");
   checkShape(spec.procedures, { warning: "string", name: "string", weight: "string" }, "Item procedures");
   for (const slot of spec.slots) {
