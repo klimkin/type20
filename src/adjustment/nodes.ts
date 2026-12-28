@@ -1,6 +1,7 @@
 import type { Control as Input, DefinitionRef, PickRef, Procedure, SavedCounters, Step, ThingRef } from "../adjustment";
 import type { Collection, DefinitionChoice, Filter, Minion } from "../compiler/references";
 import type { Counter } from "../compiler/counter";
+import type { ValueMacro } from "../pf1/macros";
 
 // The public type has no constructible fields. Spreading a handle loses
 // its protected member, so changing a copy cannot produce another handle.
@@ -31,7 +32,7 @@ export type Amount = number | Counter | ReadableStat | Readonly<{ kind: Binary; 
   | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
   | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>
   | Readonly<{ kind: "heroField"; id: string; displayName?: string }>
-  | Readonly<{ kind: "macro"; name: string; id?: string; displayName?: string }>
+  | Readonly<{ kind: "macro"; name: ValueMacro; id?: string; displayName?: string }>
   | Readonly<{ kind: "indexed"; stat: ReadableStat; index: Amount }>
   | Readonly<{ kind: "quotient"; value: Amount; divisor: number }>;
 type NumericAction = Readonly<{ kind: "add" | "set" | "multiply" | "floorAt" | "capAt"; stat: Stat; amount: Amount }>;

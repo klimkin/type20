@@ -3,6 +3,7 @@ import { checkTarget, pickType } from "../compiler/queries";
 import type { Action, Amount, Label, Predicate, Stat } from "../adjustment/nodes";
 import type { PickRef, Step } from "../adjustment";
 import { timing } from "./timing";
+import { valueMacros } from "./macros";
 
 // Pathfinder timing.xml: class BAB is finalized at PostLevel 7500,
 // attributes in Attributes and external skill ranks at PostAttr 11000.
@@ -55,17 +56,17 @@ export function amountReads(value: Amount, onRead?: Observe): Read {
   switch (value?.kind) {
     case "counter": case "parameter": case "savedCount": case "definitionValue": return;
     case "macro": {
-      switch (value.name) {
-        case "levelcount": case "totallevelcount": case "BAB":
-          return { step: "afterLevels", source: value.name };
-        case "attrmod": case "attrvalue":
-          if (value.id) onRead?.(scoreAccess(value.id, value.displayName));
-          return { step: "scoresReady", source: value.name };
-        case "skillranks": return { step: "afterAttributes", source: value.name };
-        // Pathfinder forwards HasAbility at Final/900000000, after all bonus deadlines.
-        case "hasability": return { step: "presentation", source: value.name };
+      const { name, id } = value;
+      if (typeof name !== "string" || !Object.hasOwn(valueMacros, name))
+        throw Error("Unknown numeric expression: " + describeInput(name));
+      const { argument, step } = valueMacros[name];
+      if (argument === "none") {
+        if (id !== undefined) throw Error(name + " takes no argument");
+      } else {
+        if (typeof id !== "string" || !id) throw Error("Expected " + argument + " ID for " + name);
+        if (argument === "attribute") onRead?.(scoreAccess(id, value.displayName));
       }
-      return;
+      return step ? { step, source: name } : undefined;
     }
     case "classScaling": case "sourceLevel": return { step: "afterLevels", source: "sourceClassLevel" };
     case "heroField": return onRead?.({ group: "hero." + value.id, displayName: value.displayName ?? value.id });

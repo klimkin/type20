@@ -63,7 +63,9 @@ operating system interrupts that step, rerun the build before installing.
 | `bun run compare:output [directory] [source.ts ...]` | Report byte differences from an earlier build without writing files. |
 
 `test:all` runs the behavioral and integration suites and type-checks the
-tests. Saved layout checks always run under `verify`. Verification builds use temporary directories and leave `output/`
+tests, including [invalid rule examples](../test/fixtures/rule-types.ts).
+An unused `@ts-expect-error` fails the check if a forbidden call becomes
+legal. Saved layout checks always run under `verify`. Verification builds use temporary directories and leave `output/`
 untouched. See [property testing](property-testing.md) for seeds and run counts.
 
 Run `bun run compare:output` before rebuilding to compare default rules with

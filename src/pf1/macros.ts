@@ -5,6 +5,23 @@ import type { PickRef } from "../adjustment";
 import { lookup, signedInteger } from "./validation";
 import { bonusFields, dodgeField, restrictedBonusFields, requireBonusOwner } from "./bonus-fields";
 
+// Only these numeric reads are available to ordinary rule expressions.
+// A missing stage means the expression needs no scheduling delay.
+export const valueMacros = {
+  BAB: { argument: "none", step: "afterLevels" },
+  totallevelcount: { argument: "none", step: "afterLevels" },
+  levelcount: { argument: "class", step: "afterLevels" },
+  attrmod: { argument: "attribute", step: "scoresReady" },
+  attrvalue: { argument: "attribute", step: "scoresReady" },
+  skillranks: { argument: "skill", step: "afterAttributes" },
+  // Pathfinder forwards HasAbility at Final/900000000, after all bonus deadlines.
+  hasability: { argument: "ability", step: "presentation" },
+  hasfeat: { argument: "feat", step: undefined },
+  hasrace: { argument: "race", step: undefined },
+  hastype: { argument: "creature type", step: undefined },
+} as const;
+export type ValueMacro = keyof typeof valueMacros;
+
 const bonusMacros = {
   enhancement: "enhancementbonus", competence: "competencebonus",
 };

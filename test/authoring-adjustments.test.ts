@@ -5,6 +5,16 @@ import * as pf from "type20/pf1";
 const identity = { id: "pBadInputs", name: "Adjustment trial" };
 const effect = pf.add(pf.checks.will, 1);
 
+// docs/adjustments.md: computed lists use the same slots as literal lists.
+test("dynamic input lists enforce each control limit independently", () => {
+  const build = (inputs: pf.Control[]) => compile(pf.adjustment({ ...identity, inputs, effects: [effect] }));
+  const full = [pf.choose(pf.hero.skills), pf.text(), pf.counter(), pf.chooseDefinition(pf.components.races), pf.text()];
+  expect(() => build(full)).not.toThrow();
+  expect(() => build([...full, pf.choose(pf.hero.weapons)])).toThrow(/two selections/);
+  expect(() => build([...full, pf.text()])).toThrow(/two text inputs/);
+  expect(() => build([...full, pf.counter()])).toThrow(/one adjustment counter/);
+});
+
 test("adjustment options reject one invalid value after a successful direct build (docs/commands.md)", () => {
   const build = (changes: object) => compile(pf.adjustment({ ...identity, effects: [effect], ...changes }));
   expect(() => build({})).not.toThrow();

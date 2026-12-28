@@ -14,6 +14,25 @@ function rejects(build: () => unknown, problem: RegExp) {
   expect(String(error)).toMatch(problem);
 }
 
+// docs/dsl.md and docs/commands.md: only declared reads are available.
+// See the fighter trial in docs/adjustments.md for the two valid reads.
+test("dynamic expressions cannot invent numeric reads or change their arguments", () => {
+  const trial = { id: "pTrial", name: "Trial" };
+  for (const build of [
+    (amount: pf.Amount) => compile(pf.adjustment({ ...trial, effects: [pf.add(pf.checks.will, amount)] })),
+    (amount: pf.Amount) => compile(pf.catalog({ name: "Trial", records: [
+      pf.feat({ ...trial, effects: [pf.add(pf.checks.will, amount)] }),
+    ] })),
+  ]) {
+    for (const name of ["unknown", "constructor"])
+      rejects(() => build({ kind: "macro", name } as never), /Unknown numeric expression/);
+    rejects(() => build({ kind: "macro", name: "skillranks" } as never), /skill ID/);
+    rejects(() => build({ kind: "macro", name: "BAB", id: "skFly" } as never), /takes no argument/);
+    expect(() => build(pf.baseAttack)).not.toThrow();
+    expect(() => build(pf.skillRanks(pf.skills.stealth))).not.toThrow();
+  }
+});
+
 test("missing builder inputs produce authored diagnostics", () => {
   const builders: ((input: never) => unknown)[] = [
     pf.adjustment, pf.spellAdjustment, pf.feat, pf.gear, pf.wondrousItem, pf.customMagicItem,

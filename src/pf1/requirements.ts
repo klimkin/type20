@@ -1,15 +1,18 @@
 import { node } from "../adjustment/nodes";
+import type { ValueMacro, valueMacros } from "./macros";
 import { recordId, recordName, type CatalogRecord, type RecordRef } from "../compiler/records";
 import { type Reference, requireKind, requireNative } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
 import { above, type Amount, type NativeRecord, type Predicate } from "../adjustment";
 
 // Hero Lab macros own these checks. Type20 only names them.
-const read = (name: string, ref?: RecordRef | CatalogRecord,
-  displayName = ref && recordName(ref)): Amount =>
+type BareMacro = { [K in ValueMacro]: (typeof valueMacros)[K]["argument"] extends "none" ? K : never }[ValueMacro];
+type ReadArgs = [name: BareMacro] |
+  [name: Exclude<ValueMacro, BareMacro>, ref: RecordRef | CatalogRecord, displayName?: string];
+const read = (...[name, ref, displayName = ref && recordName(ref)]: ReadArgs): Amount =>
   node({ kind: "macro", name, ...(ref !== undefined && { id: recordId(ref) }),
     ...(displayName && { displayName }) });
-const has = <K extends string>(name: string, ...kinds: K[]) => (ref: Reference<K>): Predicate =>
+const has = <K extends string>(name: Extract<ValueMacro, `has${string}`>, ...kinds: K[]) => (ref: Reference<K>): Predicate =>
   above(read(name, requireKind(ref, ...kinds)), 0);
 
 export const hasFeat = has("hasfeat", "feat");

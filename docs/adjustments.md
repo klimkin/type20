@@ -269,6 +269,11 @@ feat({
 `skillRanks` requires a skill definition such as `skills.fly`. A string
 ID alone gives the compiler no way to check that it names a skill.
 
+In a live Hero Lab Classic trial on 2026-12-27, an unsaved level 1 fighter
+started at Will +0 with base attack +1. A feat adding both `baseAttack`
+and `skillRanks(skills.stealth)` to Will raised it to +1. Spending one
+rank on Stealth raised Will to +2.
+
 The four `has…` predicates also accept matching record references such as
 `hasFeat(feats.powerAttack)` and `hasType(creatureTypes.animal)`. Direct
 builds reject missing references, references of the wrong kind and grants

@@ -1,0 +1,83 @@
+import * as pf from "type20/pf1";
+
+// Checked by tsconfig.test.json. Each negative case must fail on its own.
+// No intentionally invalid rule in this file runs during the unit suite.
+const trial = { id: "pTrial", name: "Trial" };
+
+// docs/semantics.md, Limits and ability scores. Check each operation
+// separately so widening just one signature cannot go unnoticed.
+export function targets(useSave: boolean) {
+  const score = pf.abilityScore("STR");
+  const skill = pf.skillBonus(pf.choose(pf.hero.skills));
+  pf.add(score, pf.enhancement(2));
+  pf.add(pf.checks.attack, score);
+  pf.set(skill, 1);
+  pf.multiply(skill, 2);
+  pf.floorAt(skill, 1);
+  pf.capAt(skill, 5);
+  // @ts-expect-error Cannot assign the final score.
+  pf.set(score, 18);
+  // @ts-expect-error Cannot multiply the final score.
+  pf.multiply(score, 2);
+  // @ts-expect-error Cannot raise the minimum score.
+  pf.floorAt(score, 10);
+  // @ts-expect-error Cannot lower the maximum score.
+  pf.capAt(score, 18);
+
+  const save: pf.Stat = pf.checks.will;
+  pf.add(save, 1);
+  pf.add(pf.checks.attack, pf.bonusOf(pf.checks.will));
+  // @ts-expect-error Widening a check to Stat cannot turn it into an amount.
+  pf.add(pf.checks.attack, save);
+  const target = useSave ? pf.checks.will : pf.checks.attack;
+  pf.add(target, pf.morale(2));
+  // @ts-expect-error Every possible target must support resistance.
+  pf.add(target, pf.resistance(2));
+}
+
+// docs/adjustments.md, selection menus, counters and text slots.
+export function controls() {
+  const weapon = pf.choose(pf.hero.weapons);
+  const skill = pf.choose(pf.hero.skills);
+  const race = pf.chooseDefinition(pf.components.races);
+  const menus = [weapon, skill] as const;
+  const three = [...menus, pf.choose(pf.hero.armor)] as const;
+  pf.feat({ ...trial, inputs: menus });
+  // @ts-expect-error The two-menu limit applies to a variable too.
+  pf.feat({ ...trial, inputs: three });
+  pf.adjustment({ ...trial, inputs: [skill, pf.text(), pf.counter(), race, pf.text()] });
+  // @ts-expect-error Both kinds of menu use the same two slots.
+  pf.adjustment({ ...trial, inputs: [skill, pf.text(), race, weapon] });
+  // @ts-expect-error Only one counter fits, regardless of order.
+  pf.adjustment({ ...trial, inputs: [pf.counter(), skill, pf.counter()] });
+  // @ts-expect-error Source and Duration are the only text slots.
+  pf.adjustment({ ...trial, inputs: [pf.text(), weapon, pf.text(), pf.text()] });
+  const profiles = [{ ...trial, effects: [pf.add(pf.checks.will, 1)] }];
+  pf.adjustment({ ...trial, profiles, inputs: [pf.counter()] });
+  // @ts-expect-error Profiles own the menu.
+  pf.adjustment({ ...trial, profiles, inputs: [skill] });
+  // @ts-expect-error A native polymorph owns its controls.
+  pf.adjustment({ ...trial, polyForm: pf.beastShape(1).polyForm, inputs: [skill] });
+}
+
+// docs/dsl.md, public builders. These literals have valid shapes, so a
+// structural type would accept them even though they bypass the builders.
+export function expressions() {
+  const action: pf.Action = pf.add(pf.checks.will, 1);
+  const predicate: pf.Predicate = pf.above(pf.characterLevel, 2);
+  const label: pf.Label = pf.signed(1);
+  pf.when(predicate, action, pf.title(label));
+  const { ...copy } = action;
+  // @ts-expect-error A copied object loses the private type.
+  pf.when(predicate, copy);
+  // @ts-expect-error Actions have no public representation.
+  pf.when(predicate, { kind: "title", label: "Trial" });
+  // @ts-expect-error Predicates must come from builders.
+  pf.when({ kind: "exists", id: "skFly" }, action);
+  // @ts-expect-error Numeric expressions must come from builders.
+  pf.add(pf.checks.will, { kind: "macro", name: "BAB" });
+  // @ts-expect-error A label cannot be forged from an object.
+  pf.title({ kind: "signed", value: 1 });
+  // @ts-expect-error The target's native field is private.
+  return pf.checks.will.field;
+}
