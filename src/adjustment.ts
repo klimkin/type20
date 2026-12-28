@@ -1,4 +1,6 @@
-import { checkCounter, type Counter } from "./compiler/counter";
+import { node, inspect, type Node } from "./adjustment/nodes";
+import type * as IR from "./adjustment/nodes";
+import { checkCounter, type Counter as CounterData } from "./compiler/counter";
 import { checkObject, checkShape, type OptionShape, ruleLabel, withRuleContext } from "./compiler/identity";
 import { pickType, checkCollection, checkComponent, checkFilter, checkTarget, definitionGroups } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
@@ -19,11 +21,11 @@ export function where<K extends string>(from: Collection<K>, ...filters: Filter<
   for (const filter of filters) checkFilter(from.type, filter);
   return { ...from, filters: [...(from.filters ?? []), ...filters] };
 }
-export type { Counter };
-type TextInput = Readonly<{ kind: "text"; initial: string }>;
+export type Counter = Node<CounterData>;
+type TextInput = Node<IR.TextInput>;
 export function text(initial = ""): TextInput {
   if (typeof initial !== "string") throw Error("Expected a string for the initial text");
-  return { kind: "text", initial };
+  return node({ kind: "text", initial });
 }
 export function chooseDefinition<K extends string>(source: Component<K>, filter?: DefinitionFilter): DefinitionChoice<K>;
 export function chooseDefinition(source: string | Component, filter?: DefinitionFilter): DefinitionChoice;
@@ -38,7 +40,7 @@ export function chooseDefinition(source: string | Component, filter: DefinitionF
 }
 export function definitionCount(query: DefinitionChoice): Label {
   if (query?.kind !== "definitionChoice") throw Error("Expected a definition query for definitionCount");
-  return { kind: "definitionCount", query };
+  return node({ kind: "definitionCount", query });
 }
 // Expressions must reference the same control object passed to inputs.
 export type Control = Choice | DefinitionChoice | Counter | TextInput;
@@ -61,7 +63,7 @@ export function hasRecord(target: Exclude<Reference, string>): Predicate {
   const ref = reference(target);
   if (!ref || typeof ref === "string" || (ref.kind !== "definition" && ref.kind !== "reference"))
     throw Error("Expected a record for hasRecord");
-  return { kind: "exists", ...namedTarget(ref) };
+  return node({ kind: "exists", ...namedTarget(ref) });
 }
 
 export function gizmo(entity: string, ...contents: NativeRecord[]): Gizmo {
@@ -81,11 +83,11 @@ function checkProcedure(entry: Procedure, context: string) {
 }
 export function call(procedure: Procedure, step: Step): Action {
   checkProcedure(procedure, "Procedure call");
-  return { kind: "call", procedure, step };
+  return node({ kind: "call", procedure, step });
 }
-export const definitionValue = (target: ThingRef, field: string): Amount => ({ kind: "definitionValue", target, field });
+export const definitionValue = (target: ThingRef, field: string): Amount => node({ kind: "definitionValue", target, field });
 export const hasBootstrap = (target: ThingRef, ref: Reference): Predicate =>
-  ({ kind: "hasBootstrap", target, ...namedTarget(ref) });
+  node({ kind: "hasBootstrap", target, ...namedTarget(ref) });
 export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], source?: string | Component): Action => {
   checkTarget(target, "forEachBootstrap");
   if (target.kind !== "definition" && target.kind !== "definitionChoice") throw Error("Expected a definition reference for forEachBootstrap");
@@ -93,9 +95,9 @@ export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap)
   if (source !== undefined) checkComponent(source);
   const item: Bootstrap = { kind: "bootstrap" };
   const component = typeof source === "string" ? source : source?.component;
-  return { kind: "eachBootstrap", target, item, effects: apply(item), ...(component === undefined ? {} : { component }) };
+  return node({ kind: "eachBootstrap", target, item, effects: apply(item), ...(component === undefined ? {} : { component }) });
 };
-export const idOf = (target: ThingRef): Label => ({ kind: "id", target });
+export const idOf = (target: ThingRef): Label => node({ kind: "id", target });
 export function definitionIs<K extends string>(target: DefinitionRef<K>, ref: Reference<NoInfer<K>>): Predicate;
 export function definitionIs(target: ThingRef, id: string): Predicate;
 export function definitionIs(target: ThingRef, input: Reference): Predicate {
@@ -104,13 +106,15 @@ export function definitionIs(target: ThingRef, input: Reference): Predicate {
   if (!ref) throw Error("Missing definition reference");
   if (typeof ref !== "string" && "recordType" in target && target.recordType !== ref.recordType)
     throw Error("Expected a " + target.recordType + " reference");
-  return { kind: "definitionIs", target, ...namedTarget(ref) };
+  return node({ kind: "definitionIs", target, ...namedTarget(ref) });
 }
-export const tagIds = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagIds", target, group });
-export const tagNames = (target: PickRef | ThingRef, group: string): Label => ({ kind: "tagNames", target, group });
-export const tagMax = (target: PickRef | ThingRef, group: string): Amount => ({ kind: "tagMax", target, group });
-export const appendDescription = (label: Label, target?: PickRef | Stat): Action =>
-  ({ kind: "appendDescription", label, ...(target && { target: target.kind === "stat" ? target.target : target }) });
+export const tagIds = (target: PickRef | ThingRef, group: string): Label => node({ kind: "tagIds", target, group });
+export const tagNames = (target: PickRef | ThingRef, group: string): Label => node({ kind: "tagNames", target, group });
+export const tagMax = (target: PickRef | ThingRef, group: string): Amount => node({ kind: "tagMax", target, group });
+export function appendDescription(label: Label, ref?: PickRef | Stat): Action {
+  const target = inspect(ref);
+  return node({ kind: "appendDescription", label, ...(target && { target: target.kind === "stat" ? target.target : target }) });
+}
 
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
   checkCollection(from);
@@ -119,7 +123,7 @@ export function choose<K extends string>(from: Collection<K>): Choice<K> {
 export function counter(options: { min?: number; max?: number; initial?: number } = {}): Counter {
   checkShape(options, { min: "value?", max: "value?", initial: "value?" }, "Counter");
   const { min = -99, max = 99, initial = Math.min(max, Math.max(min, 0)) } = options;
-  return checkCounter({ kind: "counter", min, max, initial });
+  return node(checkCounter({ kind: "counter", min, max, initial }));
 }
 export function counterForm(prefix: string, label: string, input: Counter) {
   return { prefix, label, input } as const;
@@ -130,7 +134,7 @@ export function savedCounters<const T extends readonly string[]>(prefix: string,
   return {
     editor,
     count(this: void, label: T[number]): Amount {
-      return { kind: "savedCount", editor, index: labels.indexOf(label) };
+      return node({ kind: "savedCount", editor, index: labels.indexOf(label) });
     },
   };
 }
@@ -139,43 +143,21 @@ export type Step = "weaponAttack" | "equipment" | "checks" | "difficulty" | "enh
   | "afterLevels" | "scoresReady" | "naturalArmor" | "afterAttributes" | "attributeBonus" | "conditionBonus"
   | "abilities" | "abilityValue" | "beforeForm" | "reach" | "actorSummary"
   | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
-export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step; displayName?: string }>;
-// We can add to every stat. Only a directly writable value can also be
-// assigned, scaled or limited. Hero Lab computes a score from its bonuses.
-export type MutableStat = Stat & { readonly step: Exclude<Step, "attributeBonus"> };
-export type CheckTarget = Stat & { readonly check: true };
-type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
-export type Amount = number | Counter | (Stat & { readonly check?: never }) | Readonly<{ kind: Binary; left: Amount; right: Amount }>
-  | Readonly<{ kind: "bonusOf" | "totalOf"; stat: CheckTarget }>
-  | Readonly<{ kind: "classScaling"; base: number; everyLevels: number }>
-  | Readonly<{ kind: "parameter" | "sourceLevel" }>
-  | Readonly<{ kind: "savedCount"; editor: SavedCounters; index: number }>
-  | Readonly<{ kind: "tagMax"; target: PickRef | ThingRef; group: string }>
-  | Readonly<{ kind: "definitionValue"; target: ThingRef; field: string }>
-  | Readonly<{ kind: "heroField"; id: string; displayName?: string }>
-  | Readonly<{ kind: "macro"; name: string; id?: string; displayName?: string }>
-  | Readonly<{ kind: "indexed"; stat: Stat; index: Amount }>
-  | Readonly<{ kind: "quotient"; value: Amount; divisor: number }>;
-export function floorDivide(value: Amount, divisor: number): Amount { return { kind: "quotient", value, divisor }; }
-const binary = (kind: Binary) => (left: Amount, right: Amount): Amount => ({ kind, left, right });
+export type Stat = Node<IR.Stat>;
+export type MutableStat = Node<IR.MutableStat>;
+export type CheckTarget = Node<IR.CheckTarget>;
+export type Amount = number | Node<Exclude<IR.Amount, number>>;
+export function floorDivide(value: Amount, divisor: number): Amount { return node({ kind: "quotient", value, divisor }); }
+const binary = (kind: IR.Binary) => (left: Amount, right: Amount): Amount => node({ kind, left, right });
 export const plus = binary("plus");
 export const minus = binary("minus");
 export const times = binary("times");
 export const minimum = binary("minimum");
 export const maximum = binary("maximum");
 
-type NumericAction = Readonly<{ kind: "add" | "set" | "multiply" | "floorAt" | "capAt"; stat: Stat; amount: Amount }>;
-type PropertyAction = Readonly<{
-  kind: "mark" | "unmark"; target: PickRef; group: string; tag: string; step: Step;
-}>;
-export type Predicate =
-  | Readonly<{ kind: "hasBootstrap" | "definitionIs"; target: ThingRef; id: string; displayName?: string }>
-  | Readonly<{ kind: "compare"; op: "equal" | "above" | "below" | "atLeast"; left: Amount; right: Amount }>
-  | Readonly<{ kind: "matches"; target: PickRef; filter: Filter }>
-  | Readonly<{ kind: "exists"; id: string; displayName?: string; minion?: Minion }>
-  | Readonly<{ kind: "all" | "any"; terms: readonly Predicate[] }>;
+export type Predicate = Node<IR.Predicate>;
 const comparison = (op: "equal" | "above" | "below" | "atLeast") => (left: Amount, right: Amount): Predicate =>
-  ({ kind: "compare", op, left, right });
+  node({ kind: "compare", op, left, right });
 export const above = comparison("above");
 export const below = comparison("below");
 export const equal = comparison("equal");
@@ -183,19 +165,19 @@ export const atLeast = comparison("atLeast");
 export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoInfer<K>>): Predicate {
   const type = pickType(target);
   checkFilter(type, filter);
-  return { kind: "matches", target, filter };
+  return node({ kind: "matches", target, filter });
 }
 // Statically empty calls are always an error. A mapped list can have an
 // unknown length, so the compiler checks its contents at runtime.
 type NonEmpty<T extends readonly unknown[]> = T extends readonly [] ? never : T;
-export const all = <T extends Predicate[]>(...terms: NonEmpty<T>): Predicate => ({ kind: "all", terms });
-export const any = <T extends Predicate[]>(...terms: NonEmpty<T>): Predicate => ({ kind: "any", terms });
+export const all = <T extends Predicate[]>(...terms: NonEmpty<T>): Predicate => node({ kind: "all", terms });
+export const any = <T extends Predicate[]>(...terms: NonEmpty<T>): Predicate => node({ kind: "any", terms });
 export function when<T extends Action[]>(test: Predicate, ...effects: NonEmpty<T>): Action {
-  return { kind: "when", test, effects };
+  return node({ kind: "when", test, effects });
 }
 export function sequenceOf<T extends Action[]>(...effects: NonEmpty<T>): Action {
   if (!effects.length) throw Error("Expected at least one sequence step");
-  return { kind: "ordered", effects };
+  return node({ kind: "ordered", effects });
 }
 // The projection runs once at build time. Hero Lab iterates over the underlying picks.
 type View<K extends string, T> = Readonly<{ from: Collection<K>; project: (item: Member<K>) => T }>;
@@ -212,54 +194,29 @@ export function forEach<K extends string, T>(source: Collection<K> | View<K, T>,
   if ("project" in source && typeof source.project !== "function") throw Error("Expected a view projection for forEach");
   const item: Member<K> = { kind: "member", from: "project" in source ? source.from : source };
   checkCollection(item.from);
-  return { kind: "each", item, effects: apply("project" in source ? source.project(item) : item) };
+  return node({ kind: "each", item, effects: apply("project" in source ? source.project(item) : item) });
 }
 
-export type Label = string | TextInput | Readonly<{ kind: "signed" | "numberText"; value: Amount }>
-  | Readonly<{ kind: "id"; target: ThingRef }>
-  | Readonly<{ kind: "definitionCount"; query: DefinitionChoice }>
-  | Readonly<{ kind: "tagIds" | "tagNames"; target: PickRef | ThingRef; group: string }>
-  | Readonly<{ kind: "name"; target: PickRef | ThingRef }>
-  | Readonly<{ kind: "join"; parts: readonly Label[] }>
-  | Readonly<{ kind: "attackSeries"; first: Amount; count: Amount; increment: number }>;
-export const signed = (value: Amount): Label => ({ kind: "signed", value });
-export const numberText = (value: Amount): Label => ({ kind: "numberText", value });
-export const nameOf = (target: PickRef | ThingRef): Label => ({ kind: "name", target });
-export const join = <T extends Label[]>(...parts: NonEmpty<T>): Label => ({ kind: "join", parts });
+export type Label = string | Node<Exclude<IR.Label, string>>;
+export const signed = (value: Amount): Label => node({ kind: "signed", value });
+export const numberText = (value: Amount): Label => node({ kind: "numberText", value });
+export const nameOf = (target: PickRef | ThingRef): Label => node({ kind: "name", target });
+export const join = <T extends Label[]>(...parts: NonEmpty<T>): Label => node({ kind: "join", parts });
 export const attackSeries = (first: Amount, count: Amount, increment: number): Label =>
-  ({ kind: "attackSeries", first, count, increment });
-export const title = (label: Label): Action => ({ kind: "title", label });
-export const annotate = (target: PickRef, label: Label): Action => ({ kind: "annotate", target, label });
+  node({ kind: "attackSeries", first, count, increment });
+export const title = (label: Label): Action => node({ kind: "title", label });
+export const annotate = (target: PickRef, label: Label): Action => node({ kind: "annotate", target, label });
 
-type TypedAddition = Readonly<{
-  kind: "bonus"; bonusType: string; penalty?: boolean; target: PickRef; step: Step; amount: Amount;
-  // A typed contribution is stored separately from the field that limits can change.
-  field: string; additiveField: string;
-}>;
-export type Addition = (NumericAction & { kind: "add" }) | TypedAddition;
-export type Against = Readonly<{
-  kind: "situational"; target: PickRef; label: Label; contribution: Addition; description: string; situation: string;
-}>;
+export type Addition = Node<IR.Addition>;
+export type Against = Node<IR.Against>;
+export type Action = Node<IR.Action>;
 
-export type Action = NumericAction | PropertyAction
-  | Readonly<{ kind: "ordered"; effects: readonly Action[] }>
-  | Readonly<{ kind: "call"; procedure: Procedure; step: Step }>
-  | Readonly<{ kind: "appendDescription"; label: Label; target?: PickRef }>
-  | Readonly<{ kind: "proficiency"; weapons: Collection<"weapon"> }>
-  | Readonly<{ kind: "eachBootstrap"; target: DefinitionRef; item: Bootstrap; component?: string; effects: readonly Action[] }>
-  | Readonly<{ kind: "title"; label: Label }>
-  | Readonly<{ kind: "heroValue" | "abilityValue"; id: string; displayName?: string; amount: Amount; step: Step }>
-  | Readonly<{ kind: "annotate" | "damageNote" | "situational"; target: PickRef; label: Label }>
-  | Readonly<{ kind: "when"; test: Predicate; effects: readonly Action[] }>
-  | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>
-  | TypedAddition | Against;
-
-export function set(stat: MutableStat, amount: Amount): Action { return { kind: "set", stat, amount }; }
-export function multiply(stat: MutableStat, amount: Amount): Action { return { kind: "multiply", stat, amount }; }
-export function floorAt(stat: MutableStat, amount: Amount): Action { return { kind: "floorAt", stat, amount }; }
-export function capAt(stat: MutableStat, amount: Amount): Action { return { kind: "capAt", stat, amount }; }
-export function add(stat: Stat, amount: Amount): NumericAction & { kind: "add" } {
-  return { kind: "add", stat, amount };
+export function set(stat: MutableStat, amount: Amount): Action { return node({ kind: "set", stat, amount }); }
+export function multiply(stat: MutableStat, amount: Amount): Action { return node({ kind: "multiply", stat, amount }); }
+export function floorAt(stat: MutableStat, amount: Amount): Action { return node({ kind: "floorAt", stat, amount }); }
+export function capAt(stat: MutableStat, amount: Amount): Action { return node({ kind: "capAt", stat, amount }); }
+export function add(stat: Stat, amount: Amount): Addition {
+  return node({ kind: "add", stat, amount });
 }
 
 export type Prerequisite = Readonly<{ message: string; test: Predicate }>;
@@ -301,15 +258,15 @@ export function ability(spec: Ability) {
 }
 export function activation(spec: Ability & { amount?: Counter }) {
   checkShape(spec, { ...reusable, effects: "array", amount: "value?" }, entryLabel(spec));
-  if (spec.amount !== undefined) withRuleContext(entryLabel(spec), () => checkCounter(spec.amount!));
+  if (spec.amount !== undefined) withRuleContext(entryLabel(spec), () => checkCounter(inspect(spec.amount!)));
   return { ...spec, kind: "activation" } as const;
 }
 export type Instance = Readonly<{ label: string; value: number }>;
 export function activations(spec: Reusable & { amount?: Counter; instances: readonly Instance[]; effects: (value: Amount) => readonly Action[] }) {
   const label = entryLabel(spec);
   checkShape(spec, { ...reusable, effects: "function", amount: "value?", instances: "array" }, label);
-  if (spec.amount !== undefined) checkCounter(spec.amount);
-  const effects = spec.effects({ kind: "parameter" });
+  if (spec.amount !== undefined) checkCounter(inspect(spec.amount));
+  const effects = spec.effects(node({ kind: "parameter" }));
   if (!Array.isArray(effects)) throw Error(label + " — Expected an array from effects");
   return { ...spec, kind: "activation", effects } as const;
 }

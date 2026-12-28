@@ -1,7 +1,8 @@
 import { grantStages } from "./timing";
 import { checkShape, describeInput, ruleLabel } from "../compiler/identity";
 import { quantity, nonnegative, type Identity, recordHeader } from "./validation";
-import { type Action, type Host, type Label } from "../adjustment";
+import { type Action as EffectAction, type Host } from "../adjustment";
+import type { Action, Label } from "../adjustment/nodes";
 import { on, assignTag, hero, when } from "../program";
 import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
 import { absent, each, heroTagged, numberField, parent, present, tagValue } from "./expressions";
@@ -9,7 +10,7 @@ import { tag, type CatalogRecord } from "../compiler/records";
 import { components } from "./components";
 import { effectShape, recordEffects, type RecordOptions } from "./record-effects";
 
-type Property<K extends string> = Identity<"itemProperty"> & RecordOptions<"equipment", (item: Host<K>) => readonly Action[]> & {
+type Property<K extends string> = Identity<"itemProperty"> & RecordOptions<"equipment", (item: Host<K>) => readonly EffectAction[]> & {
   price: { bonus: number; gold?: never } | { gold: number; bonus?: never }; casterLevel?: number;
 };
 

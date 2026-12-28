@@ -1,3 +1,4 @@
+import { node } from "../adjustment/nodes";
 import { recordId, recordName, type CatalogRecord, type RecordRef } from "../compiler/records";
 import { type Reference, requireKind, requireNative } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
@@ -6,7 +7,7 @@ import { above, type Amount, type NativeRecord, type Predicate } from "../adjust
 // Hero Lab macros own these checks. Type20 only names them.
 const read = (name: string, ref?: RecordRef | CatalogRecord,
   displayName = ref && recordName(ref)): Amount =>
-  ({ kind: "macro", name, ...(ref !== undefined && { id: recordId(ref) }),
+  node({ kind: "macro", name, ...(ref !== undefined && { id: recordId(ref) }),
     ...(displayName && { displayName }) });
 const has = <K extends string>(name: string, ...kinds: K[]) => (ref: Reference<K>): Predicate =>
   above(read(name, requireKind(ref, ...kinds)), 0);
@@ -23,10 +24,10 @@ export function classLevels(classTag: string): Amount {
 }
 export const characterLevel = read("totallevelcount");
 export const baseAttack = read("BAB");
-export const abilityScore = (score: AbilityScore) => ({
+export const abilityScore = (score: AbilityScore) => node({
   kind: "stat", target: { kind: "fixed", type: "attribute", id: abilityId(score), displayName: abilityNames[score] },
   field: "Bonus", step: "attributeBonus",
-} as const);
+});
 // Ready once Hero Lab has worked out attributes: in the value and uses of an ability.
 export function abilityModifier(score: AbilityScore, ...extra: never[]): Amount {
   if (extra.length) throw Error("abilityModifier takes one score. Use maximum(abilityModifier(score), minimum) for a lower bound");

@@ -146,7 +146,7 @@ test("owner forms reject invalid prefixes counter lists and undeclared inputs", 
 // Source: docs/dsl.md and docs/trackers.md, rows require matching layouts, guards and stable encodings.
 test("row layouts targets and saved tokens reject unsupported configurations", () => {
   const valid = () => spellAdjustment({ ...base,
-    onAdd: [{ target: { ...checks.will, picks: [...checks.will.picks] }, effect: luck(1).consumable() }],
+    onAdd: [{ target: structuredClone(checks.will), effect: luck(1).consumable() }],
   });
   expect(compile(valid())).toContain('id="pTrial"');
   for (const [path, value, option] of [
@@ -179,7 +179,7 @@ test("row and pool builds validate embedded text IDs and selector guards", () =>
     source: { name: base.source.name, help: "Choose the bonus.",
       reference: { name: "Named spell", level: 1, school: "Divination" } },
     layout: pooled ? effectPools("A_1") : { childPrefix: "Child", tagPrefix: "Tag", labelPrefix: "#" },
-    onAdd: [{ target: { ...checks.will, picks: [...checks.will.picks] }, effect: select([
+    onAdd: [{ target: structuredClone(checks.will), effect: select([
       { tags: ["Alignment.Lawful"], input: "CHOOSE", effect: luck(1).consumable() },
     ], "Choose a sign", { missing: "Set a sign", choice: "Sign" }) }],
   });

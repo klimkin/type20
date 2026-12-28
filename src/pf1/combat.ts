@@ -1,3 +1,4 @@
+import { node, type Data } from "../adjustment/nodes";
 import { checkMagnitude, signedFields } from "./modifiers";
 import { armorClassId, dodgeField } from "./bonus-fields";
 import { integerInRange, checkShape, describeInput } from "../compiler/identity";
@@ -21,11 +22,11 @@ export function scaling(spec: Progression) {
   const { base, everyLevels } = spec;
   if (!Number.isSafeInteger(base)) throw Error("Invalid base bonus, received " + describeInput(base));
   if (!integerInRange(everyLevels, 1)) throw Error("Invalid level interval for everyLevels, received " + describeInput(everyLevels));
-  return { kind: "classScaling", base, everyLevels } as const;
+  return node({ kind: "classScaling", base, everyLevels });
 }
 export type StanceBonus = Addition | Against;
 
-export function stanceAmount(bonus: StanceBonus, rule: { id: string; name: string }) {
+export function stanceAmount(bonus: Data<StanceBonus>, rule: { id: string; name: string }) {
   if (!bonus || typeof bonus !== "object" || "apply" in bonus) throw Error("Use add(dodgeBonus, amount) or against for a situational bonus");
   const effect = bonus.kind === "situational" ? bonus.contribution : bonus;
   if (effect?.kind !== "add" || effect.stat?.field !== dodgeField) throw Error("Expected a dodge bonus to AC");
@@ -35,14 +36,14 @@ export function stanceAmount(bonus: StanceBonus, rule: { id: string; name: strin
   return effect.amount;
 }
 
-function stanceEffect(bonus: StanceBonus, value: Numeric): Effects {
+function stanceEffect(bonus: Data<StanceBonus>, value: Numeric): Effects {
   return [bonus.kind === "situational" ? conditionalArmor(value, bonus.description + bonus.situation) : dodgeArmor(value)];
 }
 
 export const stanceLevel = numberField("xTotalLev");
 
 export function stancePrograms(spec: {
-  bonus: StanceBonus; amount: ReturnType<typeof stanceAmount>; duration: Numeric | undefined;
+  bonus: Data<StanceBonus>; amount: ReturnType<typeof stanceAmount>; duration: Numeric | undefined;
   display: readonly [string,string];
 }) {
   const { bonus,amount,display } = spec;

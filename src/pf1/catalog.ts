@@ -2,6 +2,7 @@ import { checkObject, checkShape, ruleLabel, withRuleContext } from "../compiler
 import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, type NamedChoice, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, checkIdentity, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, find, numberField, on, present, when, type Effect } from "../program";
+import { inspect } from "../adjustment/nodes";
 import type { Action } from "../adjustment";
 import { effectShape, equipmentEffects, type EquipmentOptions } from "./record-effects";
 import type { Alignment } from "./alignment";
@@ -44,7 +45,8 @@ const schools = {
 } as const;
 
 // Preserve the native equipment macros for constant bonuses on installed skills.
-function equippedSkill(action: Action) {
+function equippedSkill(input: Action) {
+  const action = inspect(input);
   if (action?.kind !== "bonus" || typeof action.amount !== "number" ||
       action.target.kind !== "fixed" || action.target.type !== "skill") return;
   const type = action.field === "BonComp" ? "competence" : action.field === "BonEnhance" ? "enhancement" : undefined;

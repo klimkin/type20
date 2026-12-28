@@ -1,3 +1,4 @@
+import { node, inspect, type Data } from "../adjustment/nodes";
 import { armorClassId, bonusFields, dodgeField, restrictedBonusFields as onlyOn, signedField } from "./bonus-fields";
 import {
   add as increase, equal, forEach, join, maximum, plus, sequenceOf, signed, when, where,
@@ -14,10 +15,10 @@ export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as con
 export const knowledge = { type: "skill", group: "Helper", tag: "SkCatKnow" } as const;
 export { senses, energyResistance } from "./senses";
 
-function fixed<T extends string, F extends string, S extends Stat["step"]>(
+function fixed<T extends string, F extends string, S extends Data<Stat>["step"]>(
   type: T, id: string, field: F, step: S, displayName = id,
 ) {
-  return { kind: "stat", target: { kind: "fixed", type, id, displayName }, field, step } as const;
+  return node({ kind: "stat", target: { kind: "fixed", type, id, displayName }, field, step });
 }
 export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
 // The native Flanking condition applies this modifier only while active.
@@ -46,7 +47,7 @@ export const fighterGroup = (id: keyof typeof fighterGroups): Filter<"weapon"> =
   ({ type: "weapon", group: "wFtrGroup", tag: lookup(fighterGroups, id, "fighter group") });
 // Every weapon that matches all filters, including weapons from other data files.
 export const weaponProficiency = (...filters: [Filter<"weapon">, ...Filter<"weapon">[]]): Action =>
-  ({ kind: "proficiency", weapons: proficiencyWeapons(where(components.weapons, ...filters)) });
+  node({ kind: "proficiency", weapons: proficiencyWeapons(where(components.weapons, ...filters)) });
 
 export type BonusType = keyof typeof bonusFields | "resistance" | "deflection";
 type TypedBonus<T extends BonusType = BonusType> = { type: T; amount: Amount };
@@ -63,13 +64,14 @@ export const alchemical = typed("alchemical");
 export const trait = typed("trait");
 
 type AllowedBonus<S extends Stat> =
-  | (S["field"] extends "Bonus" | "tDamBonus" ? keyof typeof bonusFields : never)
-  | { [K in keyof typeof onlyOn]: S["target"] extends PickRef<(typeof onlyOn)[K][0]> ? K : never }[keyof typeof onlyOn];
+  | (Data<S>["field"] extends "Bonus" | "tDamBonus" ? keyof typeof bonusFields : never)
+  | { [K in keyof typeof onlyOn]: Data<S>["target"] extends PickRef<(typeof onlyOn)[K][0]> ? K : never }[keyof typeof onlyOn];
 
 export function add(stat: Stat, value: Amount): Addition;
 export function add<S extends Stat>(stat: S, value: Amount | TypedBonus<AllowedBonus<NoInfer<S>>>): Addition;
 export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Addition;
-export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Addition {
+export function add(input: Stat | Armor | Weapon, value: Amount | TypedBonus): Addition {
+  const stat = inspect(input);
   checkTarget(stat, "add");
   if (stat.kind !== "stat") {
     const item = pickType(stat);
@@ -78,10 +80,10 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
     if (!value || typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
       throw Error("Expected an equipment enhancement");
     if (typeof value.amount === "number" && value.amount < 0) throw Error("Unsupported typed penalty: enhancement");
-    return { kind: "bonus", bonusType: value.type, target: stat, field: bonusFields.enhancement, additiveField: "Bonus",
-      step: "enhancement", amount: value.amount };
+    return node({ kind: "bonus", bonusType: value.type, target: stat, field: bonusFields.enhancement, additiveField: "Bonus",
+      step: "enhancement", amount: value.amount });
   }
-  if (!value || typeof value !== "object" || !("type" in value)) return increase(stat, value);
+  if (!value || typeof value !== "object" || !("type" in value)) return increase(node(stat), value);
   const { type, amount } = value;
   if (!Object.hasOwn(bonusFields, type) && !Object.hasOwn(onlyOn, type))
     throw Error("Unknown bonus type: " + type);
@@ -91,17 +93,17 @@ export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Ad
     const signed = signedField(type);
     if (!signed) throw Error("Unsupported typed penalty: " + type);
     if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
-    return { ...bonus, penalty: true, field: signed.penalty };
+    return node({ ...bonus, penalty: true, field: signed.penalty });
   }
   const kind = pickType(target);
   if (type === "resistance" || type === "deflection") {
     const [expected, native] = onlyOn[type];
     if (kind !== expected) throw Error(`A ${type} bonus does not apply to ${kind}`);
     // Resistance and deflection always apply to the save or AC as a whole.
-    return { ...bonus, field: native, additiveField: "Bonus" };
+    return node({ ...bonus, field: native, additiveField: "Bonus" });
   }
   if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);
-  return { ...bonus, field: bonusFields[type] };
+  return node({ ...bonus, field: bonusFields[type] });
 }
 
 export const hero = {
@@ -118,41 +120,41 @@ function checkedPick<T extends PickRef>(target: T, expected: string): T {
   return target;
 }
 export const weaponBonus = (target: PickRef<"weapon">) =>
-  ({ kind: "stat", target: checkedPick(target, "weapon"), field: "Bonus", step: "weaponAttack" } as const);
+  node({ kind: "stat", target: checkedPick(target, "weapon"), field: "Bonus", step: "weaponAttack" });
 export const abilityDC = (target: PickRef<"ability">) =>
-  ({ kind: "stat", target: checkedPick(target, "ability"), field: "abDC", step: "difficulty" } as const);
+  node({ kind: "stat", target: checkedPick(target, "ability"), field: "abDC", step: "difficulty" });
 
 export function channelDice(channel: "positive" | "negative", dice: number): Action {
   const tag = lookup({ positive: "ChannelPos", negative: "ChannelNeg" }, channel, "channel");
   quantity(dice, "extra channel dice", undefined, 1);
   return forEach(where(components.abilities, { type: "ability", group: "Helper", tag }), target => [
-    increase({ kind: "stat", target, field: "abValue2", displayName: channel + " channel dice", step: "abilities" }, dice),
+    increase(node({ kind: "stat", target, field: "abValue2", displayName: channel + " channel dice", step: "abilities" }), dice),
   ]);
 }
 
 // Every channeling class ability displays the DC of one shared resource, so raising
 // the DC of the ability itself has no effect.
 export const adjustChannelDC = (amount: Amount): Action =>
-  when({ kind: "exists", id: "xChannel", displayName: "Channel Energy" }, add(fixed("ability", "xChannel", "abDC", "checks", "Channel Energy"), amount));
+  when(node({ kind: "exists", id: "xChannel", displayName: "Channel Energy" }), add(fixed("ability", "xChannel", "abDC", "checks", "Channel Energy"), amount));
 export const skillBonus = (target: PickRef<"skill">) =>
-  ({ kind: "stat", check: true, target: checkedPick(target, "skill"), field: "Bonus", step: "checks" } as const);
+  node({ kind: "stat", check: true, target: checkedPick(target, "skill"), field: "Bonus", step: "checks" });
 
 export function bonusOf(stat: CheckTarget): Amount {
   checkTarget(stat, "bonusOf");
-  if (!stat.check) throw Error("Expected a check or skill bonus target");
-  return { kind: "bonusOf", stat };
+  if (!inspect(stat).check) throw Error("Expected a check or skill bonus target");
+  return node({ kind: "bonusOf", stat });
 }
 
 type Individual = ReturnType<typeof skillBonus> | (typeof import("./checks").checks)["will" | "reflex" | "fortitude"];
 
 export function totalOf(stat: Individual): Amount {
   checkTarget(stat, "totalOf");
-  if (!stat.check) throw Error("Only individual skills and saves have a readable total");
-  const target = stat.target;
+  if (!inspect(stat).check) throw Error("Only individual skills and saves have a readable total");
+  const target = inspect(stat).target;
   const type = pickType(target);
   if (type !== "skill" && !(type === "save" && target.kind === "fixed" && target.id !== "svAll"))
     throw Error("Only individual skills and saves have a readable total");
-  return { kind: "totalOf", stat };
+  return node({ kind: "totalOf", stat });
 }
 
 type Weapon = PickRef<"weapon">;
@@ -162,35 +164,36 @@ export function damageType(target: Weapon, type: DamageType, mode: "add" | "repl
   checkedPick(target, "weapon");
   const tag = damageTag(type);
   const group = "wType";
-  if (mode === "add") return [{ kind: "mark", target, group, tag, step: "extendType" }];
+  if (mode === "add") return [node({ kind: "mark", target, group, tag, step: "extendType" })];
   if (mode !== "replace") throw Error("Expected damage type mode add or replace");
   return [sequenceOf(
-    { kind: "unmark", target, group, tag: "?", step: "replaceType" },
-    { kind: "mark", target, group, tag, step: "replaceType" },
+    node({ kind: "unmark", target, group, tag: "?", step: "replaceType" }),
+    node({ kind: "mark", target, group, tag, step: "replaceType" }),
   )];
 }
 
 // Hero Lab doubles the threat range and keeps Keen from stacking with Improved Critical.
 export function keen(target: Weapon): Action {
-  return { kind: "mark", target: checkedPick(target, "weapon"), group: "Helper", tag: "Keen", step: "weaponQuality" };
+  return node({ kind: "mark", target: checkedPick(target, "weapon"), group: "Helper", tag: "Keen", step: "weaponQuality" });
 }
 
 export function ignoreArmorSpeed(target: Armor): Action[] {
   checkedPick(target, "armor");
-  return ["Slows", "SlowsEx"].map(tag => ({ kind: "unmark", target, group: "ArmorCateg", tag, step: "checks" }));
+  return ["Slows", "SlowsEx"].map(tag => node({ kind: "unmark", target, group: "ArmorCateg", tag, step: "checks" }));
 }
 
 
 export function extraDamage(target: Weapon, label: Label): Action {
-  return { kind: "damageNote", target: checkedPick(target, "weapon"), label };
+  return node({ kind: "damageNote", target: checkedPick(target, "weapon"), label });
 }
 
 export function situational(target: PickRef, label: Label): Action {
   if (typeof label === "string" && !label.trim()) throw Error("Expected a situation for situational");
-  return { kind: "situational", target, label };
+  return node({ kind: "situational", target, label });
 }
 
-export function against(situation: string, contribution: Addition): Against {
+export function against(situation: string, input: Addition): Against {
+  const contribution = inspect(input);
   if (contribution?.kind === "add" ? !contribution.stat?.target :
       contribution?.kind !== "bonus" || !contribution.target)
     throw Error("against accepts only add");
@@ -201,11 +204,13 @@ export function against(situation: string, contribution: Addition): Against {
   const bothSigns = dynamic && (contribution.bonusType === "morale" || contribution.bonusType === "luck");
   const type = contribution.kind === "bonus"
     ? contribution.bonusType + (bothSigns ? " modifier" : contribution.penalty ? " penalty" : " bonus")
-    : contribution.stat.field === dodgeBonus.field ? "dodge" : "";
+    : contribution.stat.field === dodgeField ? "dodge" : "";
   const description = (type ? type + " " : "") + "vs. ";
-  const amount = dynamic && !bothSigns ? maximum(0, contribution.amount) : contribution.amount;
+  const value = contribution.amount;
+  const base = typeof value === "number" ? value : node(value);
+  const amount = dynamic && !bothSigns ? maximum(0, base) : base;
   const label = join(signed(amount), " " + description + situation);
-  return { kind: "situational", target, contribution, description, situation, label };
+  return node({ kind: "situational", target, contribution, description, situation, label });
 }
 
 // Read this only after checking that the hero has the ability.
@@ -219,9 +224,9 @@ export function switchedOff(ability: { id: string }): Predicate {
 }
 
 export function rangedAttack(target: Weapon): Amount {
-  return { kind: "stat", target: checkedPick(target, "weapon"), field: "wRanAtk", step: "presentation" };
+  return node({ kind: "stat", target: checkedPick(target, "weapon"), field: "wRanAtk", step: "presentation" });
 }
 
 export function attackCount(target: Weapon): Amount {
-  return { kind: "indexed", stat: { kind: "stat", target: checkedPick(target, "weapon"), field: "wNumAttTbl", step: "presentation" }, index: 0 };
+  return node({ kind: "indexed", stat: { kind: "stat", target: checkedPick(target, "weapon"), field: "wNumAttTbl", step: "presentation" }, index: 0 });
 }

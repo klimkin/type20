@@ -63,6 +63,11 @@ custom form entry points. Rules can share helpers within `rules/`.
 Diagnostics can reuse rules and import `type20/core` and `type20/herolab`.
 Keep imports of compiler internals inside the library.
 
+Actions, targets, predicates and calculated values are opaque in TypeScript.
+Build them with functions such as `add`, `skillBonus` and `above`. Pass the
+result to another builder unchanged. To vary a rule, pass different arguments
+to its builder. Copying an action with object spread loses its type.
+
 In ordinary examples, pass the record or stat itself to the builder.
 Use [named references](catalogs.md#author-a-record) such as `skills.fly`
 or `classes.barbarian`. Keep your own record IDs stable. The

@@ -107,8 +107,7 @@ test("polymorph sizes ordinary armor from the selected creature form", () => {
     creatureForm({ id: "tBear", name: "Bear", size: "large", speed: 30 }),
   ];
   const rule = adjustment({ id: "pShift", name: "Shift", profiles, effects: polymorph() });
-  const otherSize = profiles[0]!.effects!.find(effect => effect.kind === "heroValue")!;
-  expect(() => compile({ ...rule, effects: [otherSize] })).toThrow(/creature size.*assignment conflicts/);
+  expect(() => compile({ ...rule, effects: profiles[0]!.effects! })).toThrow(/creature size.*assignment conflicts/);
   const xml = compile(rule);
   expect(xml).toContain("#skillbonus[skDisguise] += 10");
   const run = adjustments(xml);

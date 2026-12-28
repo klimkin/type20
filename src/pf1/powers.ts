@@ -1,3 +1,4 @@
+import { inspect } from "../adjustment/nodes";
 import { checkShape, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { amountReads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
@@ -59,7 +60,7 @@ export function ragePower(spec: TimedPower) {
         (spec.class.id !== classes.barbarian.id && spec.class.id !== classes.unchainedBarbarian.id))
       throw Error("Expected a barbarian class, received " + (spec.class.name ?? spec.class.id ?? describeInput(spec.class)));
     if (typeof spec.duration === "number") quantity(spec.duration, "rage power duration", spec, 1);
-    schedule("abilityValue", amountReads(spec.duration), label);
+    schedule("abilityValue", amountReads(inspect(spec.duration)), label);
     return buildPower(spec, spec.class, spec.duration);
   });
 }
@@ -76,12 +77,13 @@ function buildPower(spec: Power, source: Barbarian, duration?: Amount): CatalogR
   if (spec.display.length !== 2 || spec.display.some(part => typeof part !== "string"))
     throw Error("Expected two pieces of display text");
   const analysis = new Analysis(spec.id, spec.name);
-  if (duration !== undefined) analysis.details.push("Duration reads " + describeAmount(duration));
+  if (duration !== undefined) analysis.details.push("Duration reads " + describeAmount(inspect(duration)));
   analysis.details.push("Requires rage and activation");
   const context = new Context([], spec.id);
   context.sourceLevel = stanceLevel;
-  const mode = spec.bonus.kind === "situational" ? "note vs. " + spec.bonus.situation : "applied";
-  const amount = stanceAmount(spec.bonus, spec);
+  const bonus = inspect(spec.bonus);
+  const mode = bonus.kind === "situational" ? "note vs. " + bonus.situation : "applied";
+  const amount = stanceAmount(bonus, spec);
   analysis.details.push("Dodge to AC (" + mode + "), " + describeAmount(amount));
   return {
     component: "CustomSpec", identity: spec,
@@ -99,7 +101,7 @@ function buildPower(spec: Power, source: Barbarian, duration?: Amount): CatalogR
       tag("abRange","Personal","Personal","pers"),
       tag("User","Activation"), tag("AbilType","Extra","Extraordinary Ability","Ex"),
     ],
-    programs: stancePrograms({ ...spec, amount, duration: duration === undefined ? undefined : context.number(duration) }),
+    programs: stancePrograms({ ...spec, bonus, amount, duration: duration === undefined ? undefined : context.number(inspect(duration)) }),
   };
 }
 

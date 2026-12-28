@@ -1,7 +1,8 @@
 import { ruleLabel } from "./compiler/identity";
 import { pickName } from "./pf1/dependencies";
 import { damageName } from "./pf1/combat-terms";
-import type { Action, Filter, Predicate } from "./adjustment";
+import type { Filter } from "./adjustment";
+import type { Action, Predicate } from "./adjustment/nodes";
 import type { CatalogRecord } from "./compiler/records";
 import type { Input } from "./herolab";
 import { adjustmentEntries } from "./pf1/adjustment-entries";

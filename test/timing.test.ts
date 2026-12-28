@@ -1,3 +1,4 @@
+import { node } from "../src/adjustment/nodes";
 import { program as p } from "type20/core";
 import { test, expect } from "bun:test";
 import { compile } from "type20/herolab";
@@ -5,7 +6,7 @@ import {
   bonusOf, abilityModifier, abilityScore, add, adjustment, all, atLeast, checks, baseAttack, choose, enhancement, extraDamage,
   capAt, catalog, characterLevel, classLevels, damageBonus, feat, flankingBonus, floorDivide, forEach, hero,
   damageType, keen, matches, maximum, morale, naturalArmorBonus, skillRanks, pickOf, plus, skills, skillBonus,
-  join, nameOf, numberText, title, totalOf, type Stat, weaponProficiency, melee, sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
+  join, nameOf, numberText, title, totalOf, weaponProficiency, melee, sequenceOf, tagIds, appendDescription, weaponBonus, when, where, type Action,
 } from "type20/pf1";
 import { pathfinder } from "./simulation/pathfinder";
 import { parseXml } from "../tools/xml";
@@ -246,7 +247,7 @@ test("a final label waits for its latest skill, armor and name input (docs/seman
 
 test("weapon enhancement conflicts name an order that builds (docs/semantics.md Explicit order)", () => {
   const weapon = choose(hero.weapons);
-  const stat: Stat = { kind: "stat", target: weapon, field: "BonEnhance", step: "enhancement" };
+  const stat = node({ kind: "stat", target: weapon, field: "BonEnhance", step: "enhancement" });
   const change = add(weapon, enhancement(1));
   const read = add(weaponBonus(weapon), stat);
   for (const effects of [[change, read], [read, change]]) {

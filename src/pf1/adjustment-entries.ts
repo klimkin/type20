@@ -10,9 +10,10 @@ import { grantStages, scriptStep, timing } from "./timing";
 import { benefitTags, checkAdjustmentGrants } from "./grants";
 import { requireNative, identifier, signedInteger } from "./validation";
 import { abilityValue,nativeField,note,modify } from "./macros";
+import { inspect, type Control, type Action, type Amount, type Label, type Predicate, type Stat } from "../adjustment/nodes";
 import type {
-  Action, Adjustment, Amount, Collection, Control, DefinitionChoice, AdjustmentFeature, Filter, Grant, Label,
-  Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
+  Adjustment, Collection, DefinitionChoice, AdjustmentFeature, Filter,
+  Gizmo, Minion, PickRef, Prerequisite, Step, ThingRef,
 } from "../adjustment";
 import { reserve, reserveShared, type Bootstrap, type Thing, type ThingPart } from "../compiler/document";
 import { checkObject, checkShape, ruleLabel, thingId, validateIdentity, withRuleContext } from "../compiler/identity";
@@ -45,6 +46,9 @@ export function pickCriteria(from: Collection) {
 function definitionFilter(input: DefinitionChoice) {
   return x.matchAll(x.tagged("component",identifier(input.component)),...definitionCriteria(input));
 }
+
+type Analyzed = ReturnType<typeof analyzeAdjustment>["rule"];
+type Grant = Analyzed["grants"][number];
 
 export class Context {
   readonly fields: ThingPart[] = [];
@@ -140,7 +144,7 @@ export class Context {
       child.tags.push(["tag", { group: "Helper", tag: "SpecUp" }], ["tag", { group: "User", tag: "Activation" }]);
     }
     if (grant.kind === "activation" && grant.amount) {
-      const n = checkCounter(grant.amount);
+      const n = checkCounter(inspect(grant.amount));
       if (child.bindings.has(n)) throw Error("Counter already owned by parent");
       child.fields.push(["fieldval", { field: "actUserMin", value: n.min }],
         ["fieldval", { field: "actUserMax", value: n.max }],
@@ -438,10 +442,10 @@ function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): ThingPart
   return ["bootstrap", { thing: thingId(grant.id) }, ["containerreq", stage, requirement], ...tags];
 }
 
-function catalog(rule: Adjustment, ctx: Context, grants: ThingPart[], children: Thing[], reserved: Set<string>) {
+function catalog(rule: Analyzed, ctx: Context, grants: ThingPart[], children: Thing[], reserved: Set<string>) {
   if (!rule.profiles) return;
   if (!rule.profiles.length) throw Error("Empty profile catalog");
-  if (rule.inputs?.some(input => input.kind === "choice" || input.kind === "definitionChoice")) throw Error("Profiles own the selection menu");
+  if (inspect(rule.inputs)?.some(input => input.kind === "choice" || input.kind === "definitionChoice")) throw Error("Profiles own the selection menu");
   ctx.fields.push(["fieldval", { field: "pUsePicks", value: 0 }],
     ["fieldval", { field: "pCandExpr", value: "component.SelectHelp & Custom." + rule.id }]);
   ctx.tags.push(["tag", { group: "Adjustment", tag: rule.id, name: "Form" }]);
@@ -565,7 +569,7 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
 
 type Bundle = { things: Map<string,Thing>; transfer?: ReturnType<typeof sharedTagTransfer> };
 
-function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[],transfer: Bundle["transfer"]) {
+function nativeForm(rule: Analyzed, ctx: Context, scripts: Program[],transfer: Bundle["transfer"]) {
   const form = rule.polyForm;
   if (!form) return;
   requireNative(form.source, "adjustment");
@@ -578,8 +582,8 @@ function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[],transfer:
 export function checkPrerequisite(spec: Prerequisite): Program {
   checkShape(spec, { message: "string", test: "value" }, "Prerequisite");
   const { message, test } = spec;
-  conditionReads(test);
-  return prerequisite(message,new Context([],"").condition(test));
+  conditionReads(inspect(test));
+  return prerequisite(message,new Context([],"").condition(inspect(test)));
 }
 
 function requirements(checks: readonly Prerequisite[] = []): ThingPart[] {
@@ -612,7 +616,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
     report(analysis);
     return [];
   }
-  const rule: Adjustment = {
+  const rule: Analyzed = {
     ...source, effects: order(source.effects),
     ...(source.profiles && { profiles: source.profiles.map(p => ({ ...p, effects: order(p.effects ?? []) })) }),
     grants: source.grants.map(g => "effects" in g ? { ...g, effects: order(g.effects) } : g),
@@ -630,7 +634,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
     }
     specials.set(feature.id, feature.special);
   }
-  const ctx = new Context(rule.inputs ?? [], rule.id, undefined, rule.minion, gizmo, analysis);
+  const ctx = new Context(inspect(rule.inputs ?? []), rule.id, undefined, rule.minion, gizmo, analysis);
   if (rule.initiallyEnabled !== undefined) ctx.fields.push(["fieldval",{ field: "pIsOn",value: Number(rule.initiallyEnabled) }]);
   if (rule.editor && "labels" in rule.editor) {
     ctx.editor = rule.editor;
@@ -681,7 +685,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
       // A passive special is already gated by its bootstrap requirement.
       const passive = new Context([], id);
       passive.guards.length = 0;
-      passive.action({ kind: "title", label });
+      passive.action({ kind: "title", label: inspect(label) });
       scripts.push(...compilePrograms(passive.programs()));
     }
     define(["thing", { id, compset: "RaceSpec", name, description },

@@ -1,3 +1,4 @@
+import { node, inspect, type Action as ActionNode } from "../adjustment/nodes";
 import { grantStages } from "./timing";
 import { grantLink, type GrantTarget } from "./grants";
 import { lookup } from "./validation";
@@ -26,7 +27,7 @@ type Options = {
   nativeSkills?: readonly Action[];
   sourceLevel?: Numeric;
   host?: Bound;
-  spread?: (action: Action) => Spread | undefined;
+  spread?: (action: ActionNode) => Spread | undefined;
 };
 
 const periods = { day: "Day", roundsPerDay: "DayRound" };
@@ -77,19 +78,19 @@ function compileRecord(spec: EffectSpec, options: Options) {
   if (constant !== undefined && !integerInRange(constant, 1))
     throw Error("Expected a positive use count: " + spec.name + ", received " + constant);
   const own: Host = { kind: "host", type: "ability" };
-  const raise = (field: string, amount: Amount) => add({ kind: "stat", target: own, field,
-    displayName: field === "trkMax" ? "daily uses" : "ability value", step: "abilityValue" }, amount);
+  const raise = (field: string, amount: Amount) => add(node({ kind: "stat", target: own, field,
+    displayName: field === "trkMax" ? "daily uses" : "ability value", step: "abilityValue" }), amount);
   const analysis = new Analysis(id, spec.name);
   if (options.equipped) analysis.details.push("Condition: equipped");
   if (spec.toggle !== undefined) analysis.details.push("Effects require activation");
   if (uses) analysis.details.push("Uses per " + uses.per + ": " + (constant ?? "calculated"));
-  const values = analysis.collect([
+  const values = analysis.collect(inspect([
     ...(value !== undefined ? [raise("abValue", value)] : []),
     ...(uses && constant === undefined ? [raise("trkMax", uses.count)] : []),
-  ], { entry: id, name: spec.name + " resource" });
-  const effects = analysis.collect(spec.effects ?? []);
+  ]), { entry: id, name: spec.name + " resource" });
+  const effects = analysis.collect(inspect(spec.effects ?? []));
   if (options.nativeSkills?.length)
-    analysis.collect(options.nativeSkills, { entry: id, name: "Equipped skill", native: true });
+    analysis.collect(inspect(options.nativeSkills), { entry: id, name: "Equipped skill", native: true });
   // Custom weapons and armor keep a placeholder name until rendering.
   // Schedule all property description fragments together to preserve their order.
   const order = resolve(analysis, options.host ? "presentation" : "checks");
@@ -122,7 +123,7 @@ function compileRecord(spec: EffectSpec, options: Options) {
   };
 }
 
-function compileActions(spec: { name: string; id: string; toggle?: Toggle; effects?: readonly Action[] }, analysis: Analysis,
+function compileActions(spec: { name: string; id: string; toggle?: Toggle; effects?: readonly ActionNode[] }, analysis: Analysis,
   { guards, choices, sourceLevel, host, spread }: Options) {
   const { toggle, effects = [] } = spec;
   const context = new Context([], spec.id, undefined, undefined, undefined, analysis);
@@ -132,7 +133,7 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
   }
   if (sourceLevel !== undefined) context.sourceLevel = sourceLevel;
   const scripts = new Map<Slot, Effects[]>();
-  function compile(action: Action, target = host?.target) {
+  function compile(action: ActionNode, target = host?.target) {
     context.scripts = new Map();
     if (host && target) context.host = { ref: host.ref, target };
     context.action(action);
@@ -140,7 +141,7 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
   }
   // A sequence orders its steps but does not make them one indivisible
   // script. Keep guards and loops intact while batching adjacent steps.
-  function steps(action: Action): Action[] {
+  function steps(action: ActionNode): ActionNode[] {
     return action.kind === "ordered" ? action.effects.flatMap(steps) : [action];
   }
   for (const action of effects.flatMap(steps)) {

@@ -1,7 +1,9 @@
 import { damageName } from "./combat-terms";
 import { BatchSchedule } from "../compiler/program";
 import { ruleLabel } from "../compiler/identity";
-import type { Action, Adjustment, Amount, Counter, Predicate, Step } from "../adjustment";
+import { inspect, type Action, type Amount, type Predicate } from "../adjustment/nodes";
+import type { Counter } from "../compiler/counter";
+import type { Adjustment, Step } from "../adjustment";
 import { finalValue, inputsOf, overlaps, pickAccess, pickName, writeTarget, type Access, type Inputs } from "./dependencies";
 import { timing } from "./timing";
 
@@ -333,18 +335,19 @@ export class Analysis {
 
 export function analyzeAdjustment(input: Adjustment) {
   const analysis = new Analysis(input.id, input.source.name);
-  const effects = analysis.collect(input.effects);
-  const profiles = input.profiles?.map(profile => ({ ...profile, effects: analysis.collect(profile.effects ?? [],
+  const effects = analysis.collect(inspect(input.effects));
+  const { profiles: source, ...rule } = input;
+  const profiles = source?.map(profile => ({ ...profile, effects: analysis.collect(inspect(profile.effects ?? []),
     { name: profile.name, profile: profile.id, entry: input.id }) }));
   const grants = input.grants.map(grant => {
     if (!("effects" in grant)) return grant;
     const owner = { entry: grant.id, name: grant.kind + " " + grant.name,
-      ...(grant.kind === "activation" && grant.amount && { localCounter: grant.amount }) };
-    const effects = analysis.collect(grant.effects, owner);
+      ...(grant.kind === "activation" && grant.amount && { localCounter: inspect(grant.amount) }) };
+    const effects = analysis.collect(inspect(grant.effects), owner);
     // All instances use this same program. Two suffice to check interactions.
     if (grant.kind === "activation" && (grant.instances?.length ?? 0) > 1)
-      analysis.collect(grant.effects, { ...owner, entry: grant.id + "#2", name: owner.name + " (another instance)" });
+      analysis.collect(inspect(grant.effects), { ...owner, entry: grant.id + "#2", name: owner.name + " (another instance)" });
     return { ...grant, effects };
   });
-  return { analysis, rule: { ...input, effects, grants, ...(profiles && { profiles }) } };
+  return { analysis, rule: { ...rule, effects, grants, ...(profiles && { profiles }) } };
 }

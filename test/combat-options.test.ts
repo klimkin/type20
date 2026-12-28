@@ -20,6 +20,7 @@ test("each combat maneuver reaches its own native attack and defense fields", ()
 test("a missing filter cannot grant proficiency with every weapon", () => {
   // @ts-expect-error direct builds can omit the required filter
   expect(() => weaponProficiency()).toThrow(/at least one weapon filter/);
+  // @ts-expect-error Untyped callers can still supply malformed actions.
   expect(() => generate({ kind: "proficiency", weapons: components.weapons })).toThrow(/at least one weapon filter/);
 });
 

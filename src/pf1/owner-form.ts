@@ -1,3 +1,4 @@
+import { inspect } from "../adjustment/nodes";
 import { checkShape, describeInput } from "../compiler/identity";
 import type { Adjustment, SavedCounters } from "../adjustment";
 import { declare,procedure,set } from "../compiler/effects";
@@ -36,7 +37,7 @@ export function counterEditor(rule: Adjustment): DataEntry[] {
   return renderEditor({ prefix,title: rule.source.name,width: 300,height: 60,content: [
     place({ kind: "caption",id: "caption",text: label },10,18,130),
     place({ kind: "counter",id: "value",bind: state.adjustment },145,14,65),
-    place({ kind: "button",id: "reset",label: "Reset",actions: [set(state.adjustment,input.initial)] },218,14,66),
+    place({ kind: "button",id: "reset",label: "Reset",actions: [set(state.adjustment,inspect(input).initial)] },218,14,66),
   ] });
 }
 

@@ -1,3 +1,4 @@
+import { node, inspect } from "../adjustment/nodes";
 import {
   add, floorDivide, forEach, join, minus, set, signed, special, times, where,
   pickOf, sequenceOf, type Action, type Profile, type MutableStat,
@@ -36,7 +37,7 @@ export type CreatureForm = Readonly<{
 }>;
 
 function physical(id: string, field: string, displayName = id): MutableStat {
-  return { kind: "stat", target: { kind: "fixed", type: "physical", id, displayName }, field, step: "form" };
+  return node({ kind: "stat", target: { kind: "fixed", type: "physical", id, displayName }, field, step: "form" });
 }
 
 // Native trample derives DC from racial HD. In a polymorph the caster uses
@@ -65,10 +66,10 @@ export function creatureForm(form: CreatureForm): Profile {
   quantity(form.speed, "movement speed", form);
   if (form.reach !== undefined) quantity(form.reach, "reach", form);
   const effects: Action[] = [
-    { kind: "heroValue", id: "tSize", displayName: "creature size", amount: size, step: "form" },
+    node({ kind: "heroValue", id: "tSize", displayName: "creature size", amount: size, step: "form" }),
     set(physical("Speed", "tSpeed"), form.speed),
   ];
-  if (form.reach !== undefined) effects.push({ kind: "heroValue", id: "tReach", displayName: "reach", amount: form.reach, step: "reach" });
+  if (form.reach !== undefined) effects.push(node({ kind: "heroValue", id: "tReach", displayName: "reach", amount: form.reach, step: "reach" }));
   for (const [id, change, name] of [
     ["aSTR", form.strength, abilityNames.STR], ["aDEX", form.dexterity, abilityNames.DEX],
     ["aCON", form.constitution, abilityNames.CON],
@@ -76,21 +77,21 @@ export function creatureForm(form: CreatureForm): Profile {
     if (change !== undefined && change !== 0) effects.push(add(physical(id, change < 0 ? "Penalty" : "Bonus", name), change));
   }
   if (form.naturalArmor !== undefined && form.naturalArmor !== 0) {
-    const field = form.naturalArmor < 0 ? "Penalty" : naturalArmorBonus.field;
-    effects.push(add({ ...naturalArmorBonus, field, step: "form" }, form.naturalArmor));
+    const field = form.naturalArmor < 0 ? "Penalty" : inspect(naturalArmorBonus).field;
+    effects.push(add(node({ ...inspect(naturalArmorBonus), field, step: "form" }), form.naturalArmor));
   }
   for (const mode of Object.keys(movement) as (keyof typeof movement)[]) {
     const amount = form.movement?.[mode];
     if (amount === undefined) continue;
     quantity(amount, mode + " speed", form);
-    effects.push({ kind: "abilityValue", id: movement[mode], displayName: mode + " speed", amount, step: "form" });
+    effects.push(node({ kind: "abilityValue", id: movement[mode], displayName: mode + " speed", amount, step: "form" }));
   }
   if (form.maneuver !== undefined) {
     const target = { kind: "fixed", type: "movement", id: "xFly", displayName: "flight" } as const;
     const tag = lookup(maneuvers, form.maneuver, "flight maneuverability", form);
     effects.push(sequenceOf(
-      { kind: "unmark", target, group: "Maneuver", tag: "?", step: "gear" },
-      { kind: "mark", target, group: "Maneuver", tag, step: "gear" },
+      node({ kind: "unmark", target, group: "Maneuver", tag: "?", step: "gear" }),
+      node({ kind: "mark", target, group: "Maneuver", tag, step: "gear" }),
     ));
   }
   const basicSenses = { lowLight: senses.lowLight, scent: senses.scent };
@@ -137,13 +138,13 @@ export function polymorph(): Action[] {
       { type: "weapon", group: "thingid", tag: "wUnarmed", exclude: true },
       { type: "weapon", group: "Helper", tag: "NatAttSpec", exclude: true }),
     target => [
-      { kind: "mark", target, group: "Hide", tag: "Weapon", step: "gear" },
-      { kind: "mark", target, group: "Hide", tag: "Statblock", step: "gear" },
+      node({ kind: "mark", target, group: "Hide", tag: "Weapon", step: "gear" }),
+      node({ kind: "mark", target, group: "Hide", tag: "Statblock", step: "gear" }),
     ]),
     // Suppressed armor should not trigger a wrong-size warning as the body changes.
     forEach(where(hero.armor, { type: "armor", group: "thingid", tag: "mNatural", exclude: true }),
-      target => [add({ kind: "stat", target, field: "gSizeMod", step: "equipment" },
-        minus({ kind: "heroField", id: "tSize", displayName: "creature size" }, { kind: "stat", target, field: "gSize", step: "equipment" }))]),
+      target => [add(node({ kind: "stat", target, field: "gSizeMod", step: "equipment" }),
+        minus(node({ kind: "heroField", id: "tSize", displayName: "creature size" }), node({ kind: "stat", target, field: "gSize", step: "equipment" })))]),
     add(skillBonus(pickOf(skills.disguise)), 10),
   ];
 }
@@ -159,11 +160,11 @@ export function meldArmor(): Action[] {
   const groups = [armor, shields].map(filter => where(equipment, filter));
   return [
     ...groups.map(group => forEach(group, target => [
-      { kind: "mark", target, group: "Helper", tag: "PolyMelded", step: "equipment" },
+      node({ kind: "mark", target, group: "Helper", tag: "PolyMelded", step: "equipment" }),
       ...ignoreArmorSpeed(target),
     ])),
     sequenceOf(...groups.map(group => forEach(group, target => [
-      set({ kind: "stat", target, field: "gWeight", step: "weight" }, 0),
+      set(node({ kind: "stat", target, field: "gWeight", step: "weight" }), 0),
     ]))),
   ];
 }

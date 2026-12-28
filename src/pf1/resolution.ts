@@ -1,4 +1,5 @@
-import type { Action, Step } from "../adjustment";
+import type { Action } from "../adjustment/nodes";
+import type { Step } from "../adjustment";
 import { Analysis, concurrent, describeAccess, describeEffect, inSequence, limit, note, ordered, type Effect } from "./analysis";
 import { finalValue, inputsOf, latest, overlaps, pickAccess, schedule } from "./dependencies";
 import { scriptStep, timing } from "./timing";

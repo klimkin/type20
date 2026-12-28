@@ -6,7 +6,7 @@ import { lower } from "../src/patterns/plan";
 import { poolPlan } from "../src/pf1/pool-plan";
 import { textSlots } from "../src/pf1/adjustment-entries";
 import { Analysis, analyzeAdjustment } from "../src/pf1/analysis";
-import type { Action, Control } from "../src/adjustment";
+import { inspect, type Action, type Control } from "../src/adjustment/nodes";
 import type { CatalogRecord } from "../src/compiler/records";
 import { compilePrograms, type Program } from "../src/compiler/program";
 import { expandEvaluations, parseXml, type Element } from "./xml";
@@ -243,7 +243,7 @@ export function saveLayout(input: Input): Layout {
   // emitted script for native menus without declared controls.
   for (const rule of "kind" in input ? [input] : input) {
     if (rule.kind === "adjustment" && rule.inputs?.length)
-      authoredRoles(layout, analyzeAdjustment(rule).analysis, rule.inputs, rule);
+      authoredRoles(layout, analyzeAdjustment(rule).analysis, inspect(rule.inputs), rule);
     if (rule.kind === "data" && "records" in rule && Array.isArray(rule.records)) {
       for (const { identity, analysis } of rule.records as CatalogRecord[]) {
         if (analysis instanceof Analysis && "inputs" in identity && Array.isArray(identity.inputs))

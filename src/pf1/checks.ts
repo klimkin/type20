@@ -1,3 +1,4 @@
+import { node } from "../adjustment/nodes";
 import { integerInRange } from "../compiler/identity";
 import { saveIds } from "./bonus-fields";
 import { modifier, effectTarget, type Check } from "../dsl";
@@ -20,10 +21,10 @@ export function checkGroup(key: string,label: string,...members: Check[]): Check
 }
 
 function check<K extends string, I extends string, T extends string>(key: K, label: string, id: I, type: T, displayName = label) {
-  return {
-    key, label, picks: [id], check: true,
+  return Object.assign({ key, label, picks: [id] } as const, node({
+    check: true,
     kind: "stat", target: { kind: "fixed", type, id, displayName }, field: "Bonus", step: "checks",
-  } as const;
+  }));
 }
 
 const d20Checks = {

@@ -1,3 +1,4 @@
+import { inspect } from "../adjustment/nodes";
 import { nonnegative, type Identity, recordHeader } from "./validation";
 import type { Against, NativeRecord } from "../adjustment";
 import { describeInput, integerInRange, ruleLabel } from "../compiler/identity";
@@ -22,7 +23,7 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
   const matches = records.filter(r => r.component === "Gear" &&
     (r.identity.replaces ? recordId(r.identity.replaces) : r.identity.id) === target);
   const base = matches.length === 1 ? matches[0]!.identity as Gear : undefined;
-  const own = spec.combinedNote!, other = base?.combinedNote;
+  const own = inspect(spec.combinedNote!), other = inspect(base?.combinedNote);
   const expected = writeTarget(own.contribution)!;
   const actual = other && writeTarget(other.contribution);
   if (!other || base?.supplements || base?.uses || other.situation !== own.situation ||
@@ -40,7 +41,8 @@ export function gear(spec: Gear): CatalogRecord<"Gear"> {
   });
   nonnegative(spec.cost, "cost", spec);
   nonnegative(spec.weight, "weight", spec);
-  const { combinedNote, supplements, uses, replaces, name } = spec;
+  const { supplements, uses, replaces, name } = spec;
+  const combinedNote = inspect(spec.combinedNote);
   if (supplements && (supplements.kind !== "definition" || supplements.recordType !== "gear"))
     throw Error(ruleLabel(spec.id, spec.name) + " — Expected a gear reference for supplements, received " + describeInput(supplements));
   if (supplements && !combinedNote) throw Error("A supplement needs a combined note: " + name);

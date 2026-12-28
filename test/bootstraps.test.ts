@@ -33,9 +33,11 @@ test("template defenses grant saving throws only", () => {
   }));
   expect(build(pf.checks.saves)).toContain("hero.child[svAll]");
   expect(build(structuredClone(pf.checks.will))).toContain("hero.child[svWill]");
-  expect(build({ ...pf.checks.saves })).toContain("hero.child[svAll]");
+  const copy = (source: object) => ({ ...source });
+  // @ts-expect-error A spread loses the opaque handle. Dynamic copies must still work.
+  expect(build(copy(pf.checks.saves))).toContain("hero.child[svAll]");
   // @ts-expect-error A forged pick must not redirect a save bonus.
-  expect(() => build({ ...pf.checks.will, picks: ["Attack"] })).toThrow(/template defenses/);
+  expect(() => build({ ...copy(pf.checks.will), picks: ["Attack"] })).toThrow(/template defenses/);
   for (const target of [pf.checks.attack, pf.checks.anyD20]) {
     // @ts-expect-error A non-save cannot be used as a template saving throw.
     expect(() => build(target)).toThrow(/template defenses/);

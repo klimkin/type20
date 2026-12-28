@@ -1,3 +1,4 @@
+import { node } from "../adjustment/nodes";
 import { checkShape } from "../compiler/identity";
 import { abilities, creatureTypes } from "./references";
 import {
@@ -29,7 +30,7 @@ export function raceActor(id: string, fixedRace?: string) {
 }
 
 function readActor(minion: Minion) {
-  const has = (ref: NativeRecord): Predicate => ({ kind: "exists", minion, id: ref.id, displayName: ref.displayName ?? ref.id });
+  const has = (ref: NativeRecord): Predicate => node({ kind: "exists", minion, id: ref.id, displayName: ref.displayName ?? ref.id });
   return {
     minion, inputs: typeof minion.race === "object" ? [minion.race.input] : [],
     races: { ...components.races, minion },
@@ -40,7 +41,7 @@ function readActor(minion: Minion) {
         ...components.abilities, minion,
         filters: [{ type: "ability", group: "thingid", tag: movement[mode] }],
       }, target => {
-        const speed: Amount = { kind: "stat", target, field: "abValue", step: "actorSummary" };
+        const speed: Amount = node({ kind: "stat", target, field: "abValue", step: "actorSummary" });
         return [when(above(speed, 0), ...apply(mode, speed))];
       }));
     },

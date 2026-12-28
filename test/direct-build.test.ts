@@ -60,8 +60,8 @@ test("definition operations diagnose missing and malformed operands", () => {
   rejects(() => pf.call({ kind: "definition", id: "rHuman" } as never, "checks"), /procedure/);
   rejects(() => pf.forEachBootstrap(pf.hero.weapons as never, () => []), /definition reference/);
   expect(pf.record(pf.hero.weapons, "wDagger").recordType).toBe("weapon");
-  expect(pf.call(pf.procedure("Trial"), "checks").kind).toBe("call");
-  expect(pf.forEachBootstrap(race, () => [pf.title("Trial")]).kind).toBe("eachBootstrap");
+  expect(() => pf.call(pf.procedure("Trial"), "checks")).not.toThrow();
+  expect(() => pf.forEachBootstrap(race, () => [pf.title("Trial")])).not.toThrow();
 });
 
 // docs/adjustments.md and docs/beast-shape.md: calls need a named stage
@@ -151,7 +151,7 @@ test("direct builds validate nested actions before scheduling them", () => {
   // @ts-expect-error Empty sequences have no step.
   rejects(() => pf.sequenceOf(), /sequence step/);
   rejects(() => build(pf.when(guard, undefined as never)), /effect|action/i);
-  rejects(() => build({ ...pf.when(guard, pf.title("Trial")), effects: false } as never), /array/i);
+  rejects(() => build({ kind: "when", test: guard, effects: false } as never), /array/i);
   rejects(() => build(pf.when({ kind: "all", terms: "bad" } as never, pf.title("Invalid"))), /array/i);
   rejects(() => build(pf.title({ kind: "join", parts: false } as never)), /array/i);
   rejects(() => build(pf.add(pf.checks.attack, 0.5)), /integer/i);
@@ -174,10 +174,11 @@ test("a selection must have a menu and only one owner", () => {
 test("activation groups reject bad counters and malformed effects", () => {
   const group = { id: "aGift", name: "Gift", instances: [{ label: "Small", value: 1 }],
     effects: () => [pf.add(pf.checks.will, 1)] };
-  const amount = pf.counter({ min: 1, max: 3, initial: 1 });
+  const bounds = { min: 1, max: 3, initial: 1 };
+  const amount = pf.counter(bounds);
   expect(() => pf.activations({ ...group, amount })).not.toThrow();
-  rejects(() => pf.activations({ ...group, amount: { ...amount, kind: "number" } as never }), /counter/);
-  rejects(() => pf.activations({ ...group, amount: { ...amount, initial: 4 } }), /counter range/);
+  rejects(() => pf.activations({ ...group, amount: { ...bounds, kind: "number" } as never }), /counter/);
+  rejects(() => pf.activations({ ...group, amount: { ...bounds, kind: "counter", initial: 4 } as never }), /counter range/);
   rejects(() => pf.activations({ ...group, effects: () => undefined as never }), /array from effects/);
 });
 

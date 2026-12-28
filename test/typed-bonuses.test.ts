@@ -4,7 +4,7 @@ import { parseXml } from "../tools/xml";
 import { hero as simulatedHero } from "./simulation/expressions";
 import { script } from "./simulation/script";
 import {
-  add, against, capAt, dodgeBonus, keen, set, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, skills,
+  abilityDC, abilities, add, against, capAt, dodgeBonus, keen, set, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, skills,
   skillBonus, weaponBonus, wondrousItem, catalog, counter, insight, enhancement, type Action, type BonusType,
 } from "type20/pf1";
 
@@ -56,7 +56,7 @@ test("typed bonuses reach a chosen weapon and reject values that have no such ty
   // @ts-expect-error Deflection applies to AC.
   expect(() => add(checks.saves, deflection(1))).toThrow("does not apply to save");
   // @ts-expect-error A DC does not store typed bonuses.
-  expect(() => add({ ...checks.attack, field: "abDC" }, morale(1))).toThrow("no bonus types");
+  expect(() => add(abilityDC(pickOf(abilities.regeneration)), morale(1))).toThrow("no bonus types");
 });
 
 test("against describes only additions and leaves unconditional totals alone", () => {

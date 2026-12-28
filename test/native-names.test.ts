@@ -106,7 +106,9 @@ test("movement, ranged senses and combat maneuvers map to the installed native r
     overrun: "manOverrun", reposition: "manReposit", steal: "manSteal", sunder: "manSunder", trip: "manTrip" } as const;
   for (const [name, id] of Object.entries(maneuvers)) {
     const key = name as keyof typeof maneuvers;
-    expect(pf.maneuverBonus(key).target).toMatchObject({ kind: "fixed", id });
-    expect(pf.maneuverDefense(key).target).toMatchObject({ kind: "fixed", id });
+    for (const stat of [pf.maneuverBonus(key), pf.maneuverDefense(key)]) {
+      const xml = compile(pf.adjustment({ id: "pManeuver", name: "Trial", effects: [pf.add(stat, 1)] }));
+      expect(xml).toContain("hero.child[" + id + "]");
+    }
   }
 });

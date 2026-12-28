@@ -1,6 +1,7 @@
 import { describeInput } from "../compiler/identity";
 import { checkTarget, pickType } from "../compiler/queries";
-import type { Action, Amount, Label, PickRef, Predicate, Stat, Step } from "../adjustment";
+import type { Action, Amount, Label, Predicate, Stat } from "../adjustment/nodes";
+import type { PickRef, Step } from "../adjustment";
 import { timing } from "./timing";
 
 // Pathfinder timing.xml: class BAB is finalized at PostLevel 7500,

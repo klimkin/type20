@@ -1,3 +1,4 @@
+import { node } from "../adjustment/nodes";
 import { checkObject, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { referenceId, recordHeader, type Identity, lookup } from "./validation";
 import { abilityId, type AbilityScore } from "./checks";
@@ -24,7 +25,7 @@ type SpecialAbility<K extends string, D extends "record" | "progression" = "reco
 type Options = Parameters<typeof recordEffects>[1];
 
 // The effective level in the class that gave the current class ability.
-export const sourceClassLevel: Amount = { kind: "sourceLevel" };
+export const sourceClassLevel: Amount = node({ kind: "sourceLevel" });
 
 type AbilityComponent = "RaceSpec" | "CustomSpec" | "ClSpecial";
 function specialAbility<C extends AbilityComponent>(

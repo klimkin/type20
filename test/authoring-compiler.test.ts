@@ -95,7 +95,7 @@ test("sampling options reject invalid counts, origins and policies (docs/command
 test("counter options and alphabets reject invalid values without type checking (docs/commands.md)", () => {
   const control = { kind: "counter", min: 0, max: 2, initial: 1 } as const;
   const counter = (changes: object) => {
-    const input = { ...control, ...changes };
+    const input = { ...control, ...changes } as never;
     return compile(pf.adjustment({ ...identity, inputs: [input], effects: [pf.add(pf.checks.will, input)] }));
   };
   expect(() => counter({})).not.toThrow();

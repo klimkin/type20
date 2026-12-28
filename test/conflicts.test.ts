@@ -1,3 +1,4 @@
+import { node } from "../src/adjustment/nodes";
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { pathfinder } from "./simulation/pathfinder";
@@ -183,7 +184,7 @@ test("Knowledge group overlap detects its member and leaves Stealth independent 
 test("marking and unmarking one tag require a sequence (docs/semantics.md Independent effects)", () => {
   const weapon = choose(hero.weapons);
   const mark = keen(weapon);
-  const unmark: Action = { kind: "unmark", target: weapon, group: "Helper", tag: "Keen", step: "weaponQuality" };
+  const unmark: Action = node({ kind: "unmark", target: weapon, group: "Helper", tag: "Keen", step: "weaponQuality" });
   for (const effects of [[mark, unmark], [unmark, mark]]) {
     expect(() => compile(adjustment({ ...base, inputs: [weapon], effects }))).toThrow(/removal conflicts/);
     expect(() => compile(adjustment({ ...base, inputs: [weapon], effects: [sequenceOf(...effects)] }))).not.toThrow();
