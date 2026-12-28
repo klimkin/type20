@@ -1,7 +1,7 @@
 import { $ } from "bun";
 import { beforeAll, expect, test } from "bun:test";
 import { pathToFileURL } from "node:url";
-import { symlink } from "node:fs/promises";
+import { cp, symlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { verificationWorkspace } from "./workspace";
 import { compile, companion } from "type20/herolab";
@@ -16,6 +16,35 @@ const output = (name: string) => join(dir, "output", name);
 const harrowingPath = output("Type20-Harrowing-DSL");
 
 const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
+
+// docs/commands.md: a consuming project can build a standalone rule.
+// Stage the published files and production dependencies offline, without
+// borrowing this checkout's tsconfig, devDependencies or ambient types.
+test("a packaged CLI supplies its own types in an isolated project", async () => {
+  const cwd = file("consumer");
+  const pkg = join(cwd, "node_modules/type20");
+  await cp("package.json", join(pkg, "package.json"));
+  await cp("src", join(pkg, "src"), { recursive: true });
+  const copied = new Set<string>();
+  async function dependencies(path: string) {
+    const manifest = await Bun.file(join(path, "package.json")).json();
+    for (const name of Object.keys(manifest.dependencies ?? {})) {
+      if (copied.has(name)) continue;
+      copied.add(name);
+      const dest = join(pkg, "node_modules", name);
+      await cp(join("node_modules", name), dest, { recursive: true, dereference: true });
+      await dependencies(dest);
+    }
+  }
+  await dependencies(pkg);
+  await Bun.write(join(cwd, "rule.ts"), `
+    import { adjustment, checks, add } from "type20/pf1";
+    export default adjustment({id:"pWard", name:"Ward", effects:[add(checks.will, 1)]});
+  `);
+  const run = await $`bun node_modules/type20/src/cli.ts rule.ts ward.user`.cwd(cwd).quiet().nothrow();
+  expect(run.exitCode, run.stderr.toString()).toBe(0);
+  expect(await Bun.file(join(cwd, "Type20-ward.user")).text()).toContain('id="pWard"');
+}, 15000);
 
 // Deliberately suppress static errors in these malformed fixtures to
 // exercise the independent runtime checks and output preservation.

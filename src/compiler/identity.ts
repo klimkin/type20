@@ -1,3 +1,7 @@
+/// <reference types="bun" />
+
+// The published entry points share this module. Resolve Bun's types from
+// this package even when a consumer has no ambient types of its own.
 export function integerInRange(value: unknown, minimum: number, maximum = Number.MAX_SAFE_INTEGER): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && minimum <= value && value <= maximum;
 }

@@ -6,6 +6,12 @@ executing any rule, including during `explain`. A type error leaves previous
 output untouched. Builders also validate inputs at runtime for dynamic
 values and calls that bypass TypeScript.
 
+The CLI ships its own Bun type declarations. A consuming project can
+request a filename such as `ward.user` in its current directory. In a
+December 27, 2026 trial, the standalone Ward adjustment built outside the
+checkout raised Will from +0 to +1 on a new unsaved Pathfinder hero in
+Hero Lab Classic. Turning it off restored +0.
+
 ## Build and install
 
 | Command | Result |

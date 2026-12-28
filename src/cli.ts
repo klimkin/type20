@@ -27,7 +27,7 @@ async function checkSources(sources: readonly string[]) {
 // Finish compilation and stage every file before replacing any output.
 async function publish(files: Artifact[]) {
   if (!files.length) return;
-  const dir = dirname(files[0]!.path);
+  const dir = dirname(resolve(files[0]!.path));
   for (const { path } of files) {
     const existing = lstatSync(path, { throwIfNoEntry: false });
     if (existing && !existing.isFile()) throw Error("Expected an output file: " + path);
