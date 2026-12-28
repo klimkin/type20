@@ -374,3 +374,13 @@ On an unsaved hero, a spell adjustment with
 Its menu showed **No Selection**. The attached actor appeared on the
 dashboard with 0 HP and AC 10. Neither setup script reported an invalid
 selection, including after adding the two twelve-charge adjustments.
+
+### One-row labels and numeric literals
+
+On December 28, 2026, Classic 8.9h with Pathfinder 14.19 refused a
+single Will row with a +2 morale bonus. The row label joined text with
+a bare number (`"#" & 1`). Classic reported an undeclared variable
+named `1`. Two rows loaded because the shared label procedure used
+a numeric variable. The same failure occurred without a spell reference.
+Quote literal numbers when joining text. A standalone numeric assignment
+to a text field remains valid.

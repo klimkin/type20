@@ -173,7 +173,12 @@ export function checkTest(value: unknown, context: string): asserts value is Tes
 function operation<T>(op: string, rank: number, args: readonly (Text | Numeric)[]) {
   if (!args.length) throw Error("Missing operands");
   if (args.length === 1) return expr<T>(s => read(args[0]!,s),typeof args[0] === "object" ? args[0].precedence : 100);
-  return expr<T>(s => args.map((v,i) => read(v,s,rank + (i > 0 && op !== " & " ? 1 : 0))).join(op),rank);
+  return expr<T>(s => args.map((v,i) => {
+    const value = read(v,s,rank + (i > 0 && op !== " & " ? 1 : 0));
+    // Classic treats a bare number in a text join as a variable name.
+    // An identity operation can also reduce to a literal during rendering.
+    return op === " & " && /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value) ? read(value,s) : value;
+  }).join(op),rank);
 }
 // Drop only literal identities. Even an expression multiplied by zero
 // may consume a draw or emit statements when it is evaluated.

@@ -4,6 +4,8 @@ import { script, valid } from "./simulation/script";
 import type { Fields } from "./simulation/expressions";
 import { hero } from "./simulation/expressions";
 import { adjustments, granted } from "./simulation/adjustments";
+import { rows } from "./simulation/reading";
+import { morale, spellAdjustment } from "type20/pf1";
 import { schedule } from "./simulation/schedule";
 import { compile } from "type20/herolab";
 import { program as p } from "type20/core";
@@ -367,4 +369,26 @@ test("a parent and its activation see the same hero feats independent of local t
   const child = { id: "aCheck", parent: parent.id, fields: { abilActive: 1 } };
   expect(simulate({}, parent, child).totals.svWill).toBe(0);
   expect(simulate({}, parent, child, { id: record.identity.id }).totals.svWill).toBe(5);
+});
+
+// Classic's one-row trial in docs/simulator.md. A row number is display text.
+test("single and repeated rows show their ordinal, state, amount and save", () => {
+  expect(() => script('field[livename].text = "#" & 1')).toThrow(/undeclared variable/);
+  for (const count of [1, 2]) {
+    const rule = spellAdjustment({ id: "pTrial", source: { name: "Watch" }, endWhen: "manual",
+      onAdd: Array.from({ length: count }, () => ({ target: checks.will, effect: morale(2).consumable() })) });
+    const tracker = rows(parseXml(compile(rule)).all("thing"));
+    const hero = tracker.fresh();
+    tracker.run(hero);
+    expect(hero.slice(1).map(f => f.livename)).toEqual(["#1 READY +2 morale Will", "#2 READY +2 morale Will"].slice(0,count));
+  }
+});
+
+test("text joins handle numeric constants and simplified calculations", () => {
+  const rule = adjustment({ id: "pWatch", name: "Watch", programs: [
+    p.on("display", [p.set(p.state.name, p.format("Watch ", p.sum(1,0), " of ", 3, " at ", -2))]),
+  ] });
+  const hero: Fields = { pIsOn: 1 };
+  script(parseXml(compile(rule)).one("thing").one("eval").text)(hero);
+  expect(hero.livename).toBe("Watch 1 of 3 at -2");
 });

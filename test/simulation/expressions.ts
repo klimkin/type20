@@ -433,6 +433,9 @@ export function expression(source: string, use: TagUse): Expression {
       // Classic, December 28 comparison trial (docs/simulator.md).
       if (ranks[op] === 1 && tokens[i] === "(")
         throw Error("Error parsing right-side expression in relational comparison: " + source);
+      // Classic treated the row number in "#" & 1 as a variable (docs/simulator.md).
+      if (op === "&" && /^\d/.test(tokens[i] ?? ""))
+        throw Error("Reference to undeclared variable: " + tokens[i]);
       const apply = operations[op]!, left = result, right = parse(ranks[op]! + 1);
       result = f => apply(left(f),right(f));
     }
