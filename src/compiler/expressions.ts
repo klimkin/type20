@@ -9,12 +9,56 @@ export type ScriptKind = "eval" | "evalrule" | "validate" | "label" | "trigger" 
 
 export class UninitializedProcedureLocal extends Error {}
 
+const reserved = new Set(["activated", "count"]);
+
+type Loop = {
+  kind: "eachpick" | "eachthing" | "range" | "while";
+  exits: Set<string>[];
+  flag?: string;
+};
+
+export function guardLoop(flag: string, body: string) {
+  return "if ("+flag+" = 0) then\n  "+body.replaceAll("\n","\n  ")+"\nendif";
+}
+
 export class Scope {
   constructor(readonly script: ScriptKind = "eval", readonly procedure?: string) {}
   selectionReads?: Set<string>;
   private initialized = new Set<string>();
   private editsAllowed = false;
   private terminated = false;
+  private loops: Loop[] = [];
+  get loopExits() { return this.loops.at(-1)?.exits.length; }
+  get loopFlag() { return this.loops.at(-1)?.flag; }
+  loop(kind: Loop["kind"], render: () => string, needsFlag = false) {
+    const loop: Loop = { kind, exits: [] };
+    const paths = this.alternatives(loop.exits);
+    this.loops.push(loop);
+    try {
+      const code = paths.path(render);
+      // Only fixed, inclusive ranges guarantee at least one iteration.
+      if (kind === "range") paths.merge();
+      if (needsFlag) loop.flag ??= this.allocate(local("exited"));
+      const flag = loop.flag;
+      if (flag) this.pending!.push("var "+flag+" as number",flag+" = 0");
+      return { code, flag };
+    } finally {
+      this.loops.pop();
+    }
+  }
+  current(kind: "eachpick" | "eachthing") {
+    if (!this.loops.some(loop => loop.kind === kind))
+      throw Error(kind + " requires a matching " + (kind === "eachpick" ? "pick" : "definition") + " loop");
+    return kind;
+  }
+  exitLoop() {
+    const loop = this.loops.at(-1);
+    if (!loop) throw Error("exitLoop requires an enclosing loop");
+    if (!this.terminated) loop.exits.push(new Set(this.initialized));
+    this.terminate();
+    loop.flag ??= this.allocate(local("exited"));
+    return loop.flag+" = 1";
+  }
   terminate() { this.terminated = true; }
   allowEdits() { this.editsAllowed = true; }
   savedWrite(id: string) {
@@ -37,9 +81,8 @@ export class Scope {
   }
   // A branch or a loop can be skipped. Only writes made on every path
   // can initialize a scratch variable for the following statement.
-  alternatives() {
+  alternatives(paths: Set<string>[] = []) {
     const before = this.initialized, edits = this.editsAllowed, terminated = this.terminated;
-    const paths: Set<string>[] = [];
     return {
       path: (render: () => string) => {
         this.initialized = new Set(before);
@@ -64,7 +107,7 @@ export class Scope {
   private variables = new Map<Local<number | string>, string>();
   private referenced = new Set<Local<number | string>>();
   // Classic reserves these words even in local declarations (docs/simulator.md).
-  private names = new Set(["activated", "count"]);
+  private names = new Set(reserved);
   private parameters = new Map<string,string>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
@@ -120,6 +163,7 @@ export class Scope {
   }
   parameter(name: string, kind: string) {
     const id = key(name).toLowerCase();
+    if (reserved.has(id)) throw Error("Reserved procedure parameter name: " + name);
     if (id.length > 10 || (this.names.has(id) && this.parameters.get(id) !== kind))
       throw Error("Conflicting procedure parameter: " + name);
     if (this.parameters.has(id)) return false;
@@ -137,7 +181,7 @@ export type Expr<T> = { readonly [render]: (scope: Scope, writing?: boolean) => 
 export type Numeric = number | Expr<number>;
 export type Text = string | Expr<string>;
 export type Test = Expr<boolean> & { inverse(): Test };
-export type Target = Expr<PickType> & { readonly target: true; readonly childId?: string };
+export type Target = Expr<PickType> & { readonly target: true; readonly childId?: string; readonly bootstrapSource?: true };
 export type Filter = Expr<FilterType> & { readonly filter: true };
 export type Field<T> = Expr<T> & { readonly writable: true };
 export type Local<T> = Field<T> & { hint: string; kind: "number" | "string" };
@@ -259,8 +303,8 @@ export const master = target(() => "master");
 export const anchor = target(() => "anchor");
 export const focus = target(() => "focus");
 export const hasFocus = expr<number>(() => "state.isfocus");
-export const eachThing = target(() => "eachthing");
-export const each = target(() => "eachpick");
+export const eachThing: Target = { ...target(s => s.current("eachthing")), bootstrapSource: true };
+export const each = target(s => s.current("eachpick"));
 export const linked = (p: Target,id: string) => target(s => `${prefix(p,s)}linkage[${key(id)}]`);
 export const attached = (id: string) => target(() => `gizmo.child[${thingId(id)}]`);
 function heroChild(method: "child" | "childfound", id: string): Target {
@@ -296,10 +340,10 @@ export const macroField = (name: string,id: string) =>
 export type Selection = { id: string; chosen: Target; selected: Expr<number> };
 export function selection(field: string,p = self): Selection {
   const id = key(field);
-  return { id, chosen: target(s => {
+  return { id, chosen: { bootstrapSource: true, ...target(s => {
     if (p === self) s.selectionReads?.add(id);
     return `${prefix(p,s)}field[${id}].chosen`;
-  }), selected: expr(s => `${prefix(p,s)}field[${id}].ischosen`) };
+  }) }, selected: expr(s => `${prefix(p,s)}field[${id}].ischosen`) };
 }
 
 function filter(emit: (s: Scope) => string,precedence = 100): Filter {

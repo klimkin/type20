@@ -14,7 +14,7 @@ function pick(frame: Frame, owner: string): PickState {
   throw Error("Unsupported pick owner: " + owner);
 }
 
-type Statement = (frame: Frame) => void | "done" | "break" | "valid";
+type Statement = (frame: Frame) => void | "done" | "valid";
 
 export function tagFilter(source: string, use: TagUse) {
   const tokens = source.match(/!?\w+\.\w+|[()&|]|\S/g) ?? [];
@@ -63,10 +63,15 @@ function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState
         yield { fields, tags: required(f.childTags?.get(id),line) };
     }
   };
-  const bootstraps = /^foreach bootstrap in state\.thing\[(\w+)\](?: where "([^"]+)")?$/.exec(line);
+  const bootstraps = /^foreach bootstrap in (eachthing|field\[\w+\]\.chosen)(?: where "([^"]+)")?$/.exec(line);
   if (bootstraps) {
     const matches = bootstraps[2] ? tagFilter(bootstraps[2], use) : () => true;
-    return f => required(f.bootstraps?.[bootstraps[1]!], line).filter(matches);
+    return f => {
+      const source = bootstraps[1] === "eachthing" ? f.item :
+        selected(f, line, bootstraps[1]!.slice(6, -8));
+      const id = required(source?.fields?.id, line);
+      return required(f.bootstraps?.[id], line).filter(matches);
+    };
   }
   if (line === 'foreach pick in hero from BaseWep where "!component.BaseNatWep & (fieldval:wIs2nd <> 0 | fieldval:wIsDouble <> 0)"')
     return function* (f) {
@@ -146,7 +151,7 @@ function statement(line: string, use: TagUse): Statement {
     return f => { f.hero.sheet.spellResistance = Math.max(f.hero.sheet.spellResistance ?? 0, Number(amount(f))); };
   }
   if (line === "done") return () => "done";
-  if (line === "break") return () => "break";
+  if (line === "break") return () => {}; // Classic continues, see docs/simulator.md.
   if (line.startsWith("validif ")) {
     const check = expression(line.slice(8), use);
     return f => {
@@ -249,6 +254,8 @@ function statement(line: string, use: TagUse): Statement {
     };
   }
   const declaration = /^var (\w{1,10}) as (number|string)$/.exec(line);
+  if (declaration && /^(count|activated)$/i.test(declaration[1]!))
+    throw Error("Reserved variable name: " + declaration[1]);
   if (declaration) return f => { f.locals[declaration[1]!] ??= declaration[2] === "number" ? 0 : ""; };
   const set = /^(\S+) (=|\+=|-=|&=) (.+)$/.exec(line);
   if (set) {
@@ -290,12 +297,23 @@ const protectedFields = new Set([
 function parse(source: string, procedures: ReadonlyMap<string, string>, use: TagUse, procedureId?: string, trigger = false): Statement {
   const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
   let cursor = 0;
+  const loops: string[] = [];
+  function loop(kind: string, end: string, edits: boolean) {
+    loops.push(kind);
+    const result = block(end, edits);
+    loops.pop();
+    return result;
+  }
   function block(end?: string, editsAllowed = false): Statement {
     const steps: Statement[] = [];
     while (cursor < lines.length) {
       const line = lines[cursor]!;
       if (/^(else|elseif|endif|next|nexteach|loop)\b/.test(line)) break;
       cursor++;
+      // Check scope even on paths the fixture never enters.
+      for (const match of line.replace(/"[^"]*"/g, "").matchAll(/\beach(pick|thing)\b/g))
+        if (!loops.includes(match[1]!)) throw Error(match[0] + " outside matching loop");
+      if (line === "break" && !loops.length) throw Error("break outside a loop");
       if (line === "trustme") {
         editsAllowed = true;
         continue;
@@ -323,17 +341,16 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
           return fallback?.(f);
         });
       } else if (line.startsWith("while ")) {
-        const test = expression(line.slice(6), use), body = block("loop",editsAllowed);
+        const test = expression(line.slice(6), use), body = loop("while","loop",editsAllowed);
         steps.push(f => {
           for (let i = 0; test(f); i++) {
             if (i >= 10000) throw Error("Runaway loop: " + line);
             const result = body(f);
-            if (result === "break") break;
             if (result) return result;
           }
         });
       } else if (line.startsWith("foreach ")) {
-        const items = collection(line, use), body = block("nexteach",editsAllowed);
+        const items = collection(line, use), body = loop(line.startsWith("foreach pick ") ? "pick" : "thing","nexteach",editsAllowed);
         steps.push(f => {
           for (const item of items(f)) {
             f.onVisit?.();
@@ -341,19 +358,17 @@ function parse(source: string, procedures: ReadonlyMap<string, string>, use: Tag
             const result = body(iteration);
             if (iteration.focus === undefined) delete f.focus;
             else f.focus = iteration.focus;
-            if (result === "break") break;
             if (result) return result;
           }
         });
       } else if (line.startsWith("for ")) {
         const match = /^for (\w+) = (\d+) to (\d+)$/.exec(line);
         if (!match) throw Error("Unsupported loop: " + line);
-        const [,key,start,end] = match, body = block("next",editsAllowed);
+        const [,key,start,end] = match, body = loop("range","next",editsAllowed);
         steps.push(f => {
           for (let i = Number(start); i <= Number(end); i++) {
             f.locals[key!] = i;
             const result = body(f);
-            if (result === "break") break;
             if (result) return result;
           }
         });
@@ -394,8 +409,7 @@ function compileScript(source: string, procedures: ReadonlyMap<string, string>, 
 export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map()) {
   const run = compileScript(source, procedures, timing === "Trigger");
   return (self: Fields, options: Options = {}) => {
-    const result = run({ ...options, timing, self, locals: {}, procedureLocals: new Map(), tags: options.tags ?? [], hero: options.hero ?? hero() });
-    if (result === "break") throw Error("break outside a loop");
+    run({ ...options, timing, self, locals: {}, procedureLocals: new Map(), tags: options.tags ?? [], hero: options.hero ?? hero() });
   };
 }
 

@@ -461,3 +461,51 @@ test("invalid script options cannot silently change timing or selection", () => 
   const draw = { from: "picks", source: "BaseSkill", count: 1, replacement: false, filters: [] } as const;
   expect(() => p.sampleNative(draw, () => [])).toThrow("filters");
 });
+
+// docs/simulator.md, Script scope and phase IDs and Loop exits.
+test("script iterators and exits require an enclosing loop of the right kind", () => {
+  const pick = p.debug(p.recordId(p.each)), thing = p.debug(p.recordId(p.eachThing));
+  const build = (...body: p.Effects) => generate(p.on("display",body));
+  for (const action of [pick, p.forEachThing("BaseRace",[pick]),
+    p.forEachThing("BaseRace",[p.forEachBootstrap(p.eachThing,[pick])])])
+    expect(() => build(action)).toThrow(/eachpick/);
+  expect(() => build(p.forEachPick("BaseAttr",[pick]),pick)).toThrow(/eachpick/);
+  expect(() => build(p.forEachPick("BaseAttr",[thing]))).toThrow(/eachthing/);
+  expect(() => build(p.forEachBootstrap(p.definition("rHuman"),[thing]))).toThrow(/forEachBootstrap/);
+  expect(() => build(p.exitLoop)).toThrow(/enclosing loop/);
+  expect(() => script("debug eachpick.idstring")).toThrow(/eachpick/);
+});
+
+test("a fixed range initializes scratch values only on paths reaching the next statement", () => {
+  const index = p.local("index"), n = p.local("count");
+  const set = p.set(n,7);
+  const trial = (...body: p.Effects) => procedureTrial([
+    p.declare(index), p.declare(n), p.range(index,1,1,body), p.set(p.state.cost,n),
+  ]);
+  expect(() => trial(set)).not.toThrow();
+  expect(() => trial(set,p.exitLoop)).not.toThrow();
+  expect(() => trial(p.when(p.present(p.state.index),[p.exitLoop]),set)).toThrow(/set count/);
+  expect(() => trial(p.when(p.present(p.state.index),[set]))).toThrow(/set count/);
+});
+
+test("reserved words cannot be passed as explicit parameter or simulator variable names", () => {
+  for (const name of ["Count","ACTIVATED"]) {
+    const trial = p.procedure("Trial",{[name]:"number"},() => [p.stop]);
+    expect(() => generate(p.on("level",[trial.invoke()]))).toThrow(/Reserved procedure parameter/);
+    expect(() => script("var "+name+" as number")).toThrow(/Reserved variable/);
+  }
+});
+
+test("Classic continues after break, while exitLoop skips the rest of the innermost loop", () => {
+  const fields = {abValue:0};
+  script("for idx = 1 to 4\nfield[abValue].value += 1\nbreak\nfield[abValue].value += 100\nnext")(fields);
+  expect(fields.abValue).toBe(404);
+  const index = p.local("idx"), n = p.numberField("abValue");
+  const body = [p.increase(n,1),p.when(p.present(n),[p.exitLoop]),p.increase(n,100)];
+  const xml = generate(p.on("display",[
+    p.declare(index),p.set(n,0),p.range(index,1,4,body),p.repeatWhile(p.lt(n,10),body),
+    p.range(index,1,2,[p.forEachPick("BaseAttr",body)]),
+  ]));
+  script(parseXml(xml).one("thing").one("eval").text)(fields);
+  expect(fields.abValue).toBe(4);
+});

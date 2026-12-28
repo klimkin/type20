@@ -397,7 +397,7 @@ test("all inside any preserves the compound native filter's truth table", () => 
 });
 
 test("a bootstrap loop visits each linked record once with and without a filter", () => {
-  // docs/dsl.md, definition links: filtering includes only matching grants and preserves each link.
+  // docs/simulator.md, Script scope and phase IDs. A bootstrap visits linked definitions.
   const links = [
     { fields: { id: "wBite" }, tags: ["component.BaseNatWep"] },
     { fields: { id: "raSense" }, tags: [] },
@@ -405,9 +405,12 @@ test("a bootstrap loop visits each linked record once with and without a filter"
   ];
   for (const filtered of [false, true]) {
     const trace: string[] = [];
-    const apply = script(program(p.forEachBootstrap(p.definition("rBeast"), [p.debug(p.recordId(p.each))],
-      ...(filtered ? [p.tagged("component", "BaseNatWep")] : []))));
-    apply({ pIsOn: 1 }, { bootstraps: { rBeast: links }, trace });
+    const apply = script(program(p.forEachThing("BaseRace", [
+      p.forEachBootstrap(p.eachThing, [p.debug(p.recordId(p.eachThing))],
+        ...(filtered ? [p.tagged("component", "BaseNatWep")] : [])),
+    ], p.tagged("thingid", "rBeast"))));
+    apply({ pIsOn: 1 }, { catalog: [{ fields: { id: "rBeast" }, tags: ["thingid.rBeast"] }],
+      knownTags: ["thingid.rBeast"], bootstraps: { rBeast: links }, trace });
     expect(trace).toEqual(filtered ? ["wBite", "wClaw"] : ["wBite", "raSense", "wClaw"]);
   }
 });

@@ -109,7 +109,8 @@ export function checkNativeDraw(path: string | Input) {
   assert.deepEqual(run(hero,{ catalog, random, trace, onVisit: () => visits++ }),[zero,zero]);
   assert.deepEqual(limits,[101,100,99]);
   assert.deepEqual(trace,["Wild watch 0 race1 1","Wild watch 1 race100 100","Wild watch 2 race0 0"]);
-  assert(visits <= 205, "A draw should stop scanning after finding its pick");
+  // docs/simulator.md, Loop exits. One count and at most one scan per draw.
+  assert(visits <= 4 * catalog.length, "A draw should need only one pass");
   const [reflex,will] = hero.actions;
   assert.match(String(reflex!.livename),/Reflex.*1\/1/);
   assert.match(String(will!.livename),/Will.*2\/2/);

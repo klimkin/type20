@@ -1252,11 +1252,15 @@ sr = 6 + #totallevelcount[]
 #applysr[sr]]]></eval>
     <eval phase="First"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
 var val as number
+var exited as number
+exited = 0
 foreach pick in hero from BaseRace
-  val = eachpick.field[rHitDice].value
-  eachpick.field[rAC].value += val
-  eachpick.field[rSpCastLev].value = val
-  break
+  if (exited = 0) then
+    val = eachpick.field[rHitDice].value
+    eachpick.field[rAC].value += val
+    eachpick.field[rSpCastLev].value = val
+    exited = 1
+  endif
 nexteach
 #applyvalue[xRegen, val]
 #skillinnate[skSwim] += val
@@ -2835,27 +2839,35 @@ else
   for drawidx = 0 to 2
     skipnum = random(remain)
     itemidx = 0
+    var exited as number
+    exited = 0
     foreach thing in BaseRace where "(HasType.tpAnimal | HasType.tpMagBeast) & !component.BaseComp & !Helper.Obsolete"
-      token = "|" & itemidx & "|"
-      if (pos(selected,token) = -1) then
-        if (skipnum = 0) then
-          selected = selected & itemidx & "|"
-          remain -= 1
-          debug "Wild watch " & drawidx & " " & eachthing.idstring & " " & eachthing.field[name].text
-          if (eachthing.tagis[HasType.tpAnimal] <> 0) then
-            slot = asc(mid(opts,0,1)) - 48
-            amount = asc(mid(counts,slot,1)) - 47
-            counts = left(counts,slot) & amount & right(counts,1-slot)
-          else
-            slot = asc(mid(opts,1,1)) - 48
-            amount = asc(mid(counts,slot,1)) - 47
-            counts = left(counts,slot) & amount & right(counts,1-slot)
+      if (exited = 0) then
+        token = "|" & itemidx & "|"
+        if (pos(selected,token) = -1) then
+          if (skipnum = 0) then
+            selected = selected & itemidx & "|"
+            remain -= 1
+            debug "Wild watch " & drawidx & " " & eachthing.idstring & " " & eachthing.field[name].text
+            if (eachthing.tagis[HasType.tpAnimal] <> 0) then
+              slot = asc(mid(opts,0,1)) - 48
+              amount = asc(mid(counts,slot,1)) - 47
+              counts = left(counts,slot) & amount & right(counts,1-slot)
+            else
+              slot = asc(mid(opts,1,1)) - 48
+              amount = asc(mid(counts,slot,1)) - 47
+              counts = left(counts,slot) & amount & right(counts,1-slot)
+            endif
+            exited = 1
           endif
-          break
+          if (exited = 0) then
+            skipnum -= 1
+          endif
         endif
-        skipnum -= 1
+        if (exited = 0) then
+          itemidx += 1
+        endif
       endif
-      itemidx += 1
     nexteach
   next
 endif

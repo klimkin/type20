@@ -33,7 +33,13 @@ export function range(index: Local<number>,first: number,last: number,body: Effe
   return effect(s => {
     const name = s.lookup(index,true);
     s.assigned(name);
-    const lines = s.alternatives().path(() => renderEffects(body,s)).replaceAll("\n","\n  ");
+    const {code,flag} = s.loop("range",() => renderEffects(body,s));
+    const lines = code.replaceAll("\n","\n  ");
+    if (flag) return [
+      name+" = "+first, "while ("+flag+" = 0)", "  "+lines,
+      "  if ("+name+" >= "+last+") then", "    "+flag+" = 1",
+      "  elseif ("+flag+" = 0) then", "    "+name+" += 1", "  endif", "loop",
+    ].join("\n");
     return `for ${name} = ${first} to ${last}\n  ${lines}\nnext`;
   });
 }

@@ -2,7 +2,7 @@ import type { Collection } from "./references";
 import { checkDictionary, type NonEmpty } from "./identity";
 import { checkCollection } from "./queries";
 import {
-  expr, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, checkTest, type Expr, type Numeric, type Text, type Target,
+  expr, guardLoop, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, checkTest, type Expr, type Numeric, type Text, type Target,
   type Local, type Field, type Filter, type Test,
 } from "./expressions";
 
@@ -12,14 +12,22 @@ export type Effects = readonly Effect[];
 export function effect(fn: (scope: Scope) => string): Effect { return { [emit]: fn }; }
 export function renderEffects(body: Effects, scope = new Scope()): string {
   if (!Array.isArray(body)) throw Error("Expected a list of program effects");
-  const lines = body.map(action => scope.statement(() => {
-    if (typeof action?.[emit] !== "function") throw Error("Expected a program effect");
-    return action[emit](scope);
-  }));
-  return lines.filter((line,i) => {
-    const local = body[i]!.declares;
-    return line && (!local || scope.needsDeclaration(local));
-  }).join("\n");
+  const lines = body.map(action => {
+    const before = scope.loopExits;
+    const line = scope.statement(() => {
+      if (typeof action?.[emit] !== "function") throw Error("Expected a program effect");
+      return action[emit](scope);
+    });
+    return { line, guard: before !== scope.loopExits && scope.loopFlag, local: action.declares };
+  });
+  // A conditional exit skips only the following statements on that path.
+  let tail = "";
+  for (const {line, guard, local} of lines.reverse()) {
+    if (!line || (local && !scope.needsDeclaration(local))) continue;
+    if (guard && tail) tail = guardLoop(guard,tail);
+    tail = tail ? line+"\n"+tail : line;
+  }
+  return tail;
 }
 export const sequence = (body: Effects) => effect(s => renderEffects(body,s));
 const indent = (code: string) => "  "+code.replaceAll("\n","\n  ");
@@ -41,7 +49,7 @@ export const increase = (dest: Field<number>, value: Numeric) => assign(dest,"+=
 export const append = (dest: Field<string>, value: Text) => assign(dest,"&=",value);
 export const stopIf = (test: Test) => effect(s => `doneif (${read(test,s)})`);
 export const stop = effect(s => { s.terminate(); return "done"; });
-export const exitLoop = effect(s => { s.terminate(); return "break"; });
+export const exitLoop = effect(s => s.exitLoop());
 export const allowEdits = effect(s => { s.allowEdits(); return "trustme"; });
 export type Branch = readonly [Test,Effects];
 export function cases<const T extends readonly Branch[]>(branches: NonEmpty<T>,otherwise: Effects = [],compact = false) {
@@ -89,14 +97,17 @@ function iterate(source: Query,body: Effects,filter: Filter | undefined,definiti
   const prefix = definitions ? "thing in" : "pick in "+owner+" from";
   return effect(s => {
     const where = filters.length ? ' where "' + read(matchAll(...filters),s) + '"' : "";
-    return `foreach ${prefix} ${key(from.component)}${where}\n${loopBody(body,s)}\nnexteach`;
+    return `foreach ${prefix} ${key(from.component)}${where}\n${loopBody(body,s,definitions ? "eachthing" : "eachpick")}\nnexteach`;
   });
 }
-const loopBody = (body: Effects,s: Scope) => indent(s.alternatives().path(() => renderEffects(body,s)));
+function loopBody(body: Effects,s: Scope,kind: "eachpick" | "eachthing") {
+  const {code,flag} = s.loop(kind,() => renderEffects(body,s));
+  return indent(flag ? guardLoop(flag,code) : code);
+}
 export const forEachPick = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,false);
 // Hero Lab evaluates the text as a tag expression for each pick.
 export const forEachPickWhere = (component: string,expression: string,body: Effects) =>
-  effect(s => `foreach pick in hero from ${key(component)} where ${expression}\n${loopBody(body,s)}\nnexteach`);
+  effect(s => `foreach pick in hero from ${key(component)} where ${expression}\n${loopBody(body,s,"eachpick")}\nnexteach`);
 export const forEachThing = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,true);
 export const concentrate = (p: Target) => effect(s => "perform "+prefix(p,s)+"setfocus");
 export const assignTag = (p: Target,group: string,id: string) =>
@@ -163,13 +174,20 @@ export const call = (id: string) => effect(() => "call "+key(id));
 export const forward = (group: string) => effect(() => "perform forward["+key(group)+".?]");
 export const repeatWhile = (condition: Test,body: Effects) => effect(s => {
   const { setup, code } = s.prepare(() => read(condition,s));
-  if (!setup.length) return "while ("+code+")\n"+loopBody(body,s)+"\nloop";
-  // Recompute the condition inside the loop, including on the first pass.
-  return "while (1 <> 0)\n"+indent([...setup, "if ("+code+") then",
-    loopBody(body,s), "else", "  break", "endif"].join("\n"))+"\nloop";
+  const loop = s.loop("while",() => renderEffects(body,s),setup.length > 0);
+  if (!loop.flag) return "while ("+code+")\n"+indent(loop.code)+"\nloop";
+  // Evaluate setup once per iteration, never after an explicit exit.
+  return "while ("+loop.flag+" = 0)\n"+indent([...setup, "if ("+code+") then",
+    indent(loop.code), "else", "  "+loop.flag+" = 1", "endif"].join("\n"))+"\nloop";
 });
 export const forEachBootstrap = (source: Target,body: Effects,filter?: Filter) =>
-  effect(s => "foreach bootstrap in "+read(source,s)+(filter ? ' where "'+read(filter,s)+'"' : "")+"\n"+loopBody(body,s)+"\nnexteach");
+  effect(s => {
+    const owner = read(source,s);
+    if (!source.bootstrapSource)
+      throw Error("forEachBootstrap requires a selected definition or eachThing inside forEachThing");
+    const where = filter ? ' where "'+read(filter,s)+'"' : "";
+    return "foreach bootstrap in "+owner+where+"\n"+loopBody(body,s,"eachthing")+"\nnexteach";
+  });
 export function calculated<T extends number|string>(hint: string,kind: "number"|"string",
   build: (dest: Field<T>) => Effects) {
   return expr<T>(s => s.temporary(hint,kind,name => renderEffects(build(writable(() => name)),s)));

@@ -128,7 +128,7 @@ const drawWeapons = evaluation(p.sampleNative({
   source: "BaseWep", from: "picks", count: 3, replacement: true,
 }, pick => [p.debug(p.textField("name",pick))]));
 
-property("native draws with replacement stop at the chosen pick and resume the next draw",
+property("native draws with replacement visit each pick but apply only the chosen result",
   fc.array(fc.integer({min:0,max:9}),{minLength:3,maxLength:3}), positions => {
     const h = hero();
     h.weapons = Array.from({length:10},(_,i) => ({ fields:{ name:"Weapon "+i },tags:[] }));
@@ -139,7 +139,8 @@ property("native draws with replacement stop at the chosen pick and resume the n
       return positions[draws++]!;
     }});
     assert.deepEqual(trace,positions.map(i => "Weapon "+i));
-    assert.equal(visits,h.weapons.length + positions.reduce((n,i) => n+i+1,0));
+    // Classic scans the entire collection per pass (docs/simulator.md, Loop exits).
+    assert.equal(visits,h.weapons.length * (1 + positions.length));
   });
 
 property("rule bundles and companion files compile deterministically",fc.record({
