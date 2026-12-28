@@ -42,11 +42,9 @@ function checkedGrant(destination: Destination, target: Link) {
       for (const [group, value] of Object.entries(target.properties)) {
         if (typeof value !== "string")
           throw Error(target.id + " — Expected text for grant property " + group + ", received " + describeInput(value));
-        if (destination === "adjustment") {
-          identifier(group);
-          if (group === "Custom") identifier(value);
-          else if (!/^\w{1,10}$/.test(value)) throw Error("Invalid granted property " + group + ": " + value);
-        }
+        identifier(group);
+        if (group === "Custom") identifier(value);
+        else if (!/^\w{1,10}$/.test(value)) throw Error("Invalid granted property " + group + ": " + value);
       }
     }
     // An external ID may have no known kind.
@@ -84,6 +82,11 @@ export function checkAdjustmentGrants(rule: Adjustment) {
     for (const [index, feature] of (profile.grants ?? []).entries())
       withRuleContext("profile " + profile.name + " grants[" + index + "]", () => checkFeature(feature));
   }
+}
+
+// An autotag assigns an existing tag. It cannot introduce a new Custom ID.
+export function grantMarkers(ids: readonly string[]) {
+  return Array.from(new Set(ids), tag => ({ group: "Custom", tag, name: tag }));
 }
 
 // A plain ID could denote a feat wherever a typed feat is legal.

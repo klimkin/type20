@@ -486,3 +486,11 @@ for the rank policy and `STR` through `CHA` for adjective keys. Purchase
 forms use slot names such as `"headband"` and can exclude `"armor"` and
 `"rune"`. Procedure names and form IDs stay explicit.
 
+### Custom grant tags
+
+A grant that assigns a new `Custom` tag also needs a declaration. On
+December 28, Classic rejected a standalone feat that assigned a new
+tag to Scent with “Undefined tag ... referenced in auto tag”. The same
+grant on an adjustment loaded. Type20 declares each such tag once on
+the owner and preserves explicit declarations. Property grants use a
+separate equipment marker, which Classic accepted without a display name.

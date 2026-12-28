@@ -2,6 +2,7 @@ import { type NonEmpty, checkObject, checkShape, ruleLabel, withRuleContext } fr
 import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, type NamedChoice, lookup, namedId } from "./validation";
 import { catalog as buildCatalog, checkIdentity, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, find, numberField, on, present, when, type Effect } from "../program";
+import { grantMarkers } from "./grants";
 import { inspect } from "../adjustment/nodes";
 import type { Action } from "../adjustment";
 import { effectShape, equipmentEffects, type EquipmentOptions } from "./record-effects";
@@ -15,16 +16,22 @@ export { prose } from "../compiler/prose";
 // Custom records can enter a catalog without going through a named builder.
 export function catalog<const R extends readonly CatalogRecord[]>(spec: Parameters<typeof buildCatalog>[0] & { records: NonEmpty<R> }) {
   checkShape<Parameters<typeof buildCatalog>[0]>(spec, { name: "string", author: "string?", records: "array", procedures: "array?" }, spec?.name ?? "Catalog");
-  function validate(record: CatalogRecord) {
+  function prepare(record: CatalogRecord): CatalogRecord {
     checkObject(record, spec.name + " — Catalog record");
     checkIdentity(record.identity);
     checkReplacement(record.component, record.identity);
+    const label = ruleLabel(record.identity.id, record.identity.name);
+    checkShape({ grants: record.grants, tags: record.tags }, { grants: "array?", tags: "array?" }, label);
+    const markers = grantMarkers((record.grants ?? []).flatMap(grant => {
+      checkShape({ tags: grant?.tags }, { tags: "array?" }, label + " grant");
+      return (grant?.tags ?? []).filter(t => t?.group === "Custom").map(t => t.tag);
+    }))
+      .filter(marker => !record.tags?.some(t => t?.group === marker.group && t.tag === marker.tag));
+    if (!markers.length && !record.companion) return record;
+    return { ...record, ...(markers.length && { tags: [...record.tags ?? [], ...markers] }),
+      ...(record.companion && { companion: prepare(record.companion) }) };
   }
-  for (const record of spec.records) {
-    validate(record);
-    if (record.companion !== undefined) validate(record.companion);
-  }
-  return buildCatalog(spec);
+  return buildCatalog({ ...spec, records: spec.records.map(prepare) });
 }
 
 export const whileEquipped = (changes: readonly Effect[]) => when(present(numberField("gIsEquip")),changes);

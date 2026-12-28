@@ -8,7 +8,7 @@ import { base, OrderingError, resolve, type Slot } from "./resolution";
 import { definitionCriteria } from "./definition-filter";
 import { adjustmentCategory, adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
-import { benefitTags, checkAdjustmentGrants } from "./grants";
+import { benefitTags, checkAdjustmentGrants, grantMarkers } from "./grants";
 import { requireNative, identifier, signedInteger } from "./validation";
 import { abilityValue,nativeField,note,modify } from "./macros";
 import type { DefinitionChoice } from "../compiler/references";
@@ -696,13 +696,13 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
   }
   if (rule.exclusive) reserveShared(reserved, "Custom tag", rule.exclusive);
   catalog(rule, ctx, grants, children, reserved);
-  // Classic requires a named tag before a bootstrap can assign it.
+  // Declare each Custom tag before a bootstrap assigns it.
   // A grant can belong to one profile or be shared by several of them.
-  const markers = new Set(features.flatMap(feature =>
+  const markers = grantMarkers(features.flatMap(feature =>
     feature.kind === "grant" && feature.properties?.Custom ? [feature.properties.Custom] : []));
-  for (const tag of markers) {
-    reserveShared(reserved, "Custom tag", tag);
-    if (tag !== rule.exclusive) ctx.tags.push(["tag", { group: "Custom", tag, name: tag }]);
+  for (const marker of markers) {
+    reserveShared(reserved, "Custom tag", marker.tag);
+    if (marker.tag !== rule.exclusive) ctx.tags.push(["tag", marker]);
   }
   for (const [id, { name, description, label }] of specials) {
     const scripts: ThingPart[] = [];

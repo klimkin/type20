@@ -319,3 +319,22 @@ test("granting an item spell requires equipment with a daily tracker", () => {
   // @ts-expect-error Ordinary record grants cannot carry an item spell.
   expect(() => pf.feat(options)).toThrow("item spell");
 });
+
+// docs/catalogs.md, Custom grant tags. Classic needs a declaration even
+// when this catalog is the only installed file using the new tag.
+test("grant markers resolve within standalone catalogs and on property companions", () => {
+  const marker = "tGiftTrial";
+  const marked = { ...asFeature(pf.abilities.scent), properties: { Custom: marker } };
+  const builders: ((gift: typeof marked) => pf.CatalogRecord)[] = [helpers.feat, helpers.racialAbility, helpers.classOption, helpers.gear,
+    helpers.wondrousItem, helpers.customMagicItem, helpers.weaponProperty, helpers.armorProperty, helpers.ability];
+  for (const create of builders) {
+    const things = build(create(marked)).all("thing");
+    const owner = things.find(t => t.all("bootstrap").some(g => g.attr("thing") === "xScent"))!;
+    owner.one("bootstrap", { thing: "xScent" }).one("autotag", { group: "Custom", tag: marker });
+    owner.one("tag", { group: "Custom", tag: marker });
+  }
+  const feat = pf.feat({ ...base, grants: [marked, { ...marked, id: "xOther" }] });
+  build(feat).one("thing").one("tag", { group: "Custom", tag: marker });
+  const named = { ...feat, tags: [pf.tag("Custom", marker, "Existing name")] };
+  expect(build(named).one("thing").one("tag", { group: "Custom" }).attr("name")).toBe("Existing name");
+});
