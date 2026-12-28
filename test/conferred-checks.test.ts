@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { pathfinder } from "./simulation/pathfinder";
 import { compile } from "type20/herolab";
 import { add, catalog, checks, conferredChecks, luck, morale, sacred, type ConferredTarget } from "type20/pf1";
 
@@ -7,6 +8,18 @@ function generate(...targets: ConferredTarget[]) {
     conferredChecks({ id: "pFocus", name: "Focus", duration: "1 min.", bonus: luck(2), targets }),
   ] }));
 }
+
+// docs/catalogs.md, Confer a bonus or penalty on checks. Plain
+// modifiers add, even when several effects apply to the same roll.
+test("independent plain modifiers add to concentration", () => {
+  const focus = (id: string, bonus: number) => conferredChecks({
+    id, name: id, duration: "1 min.", bonus, targets: [checks.concentration],
+  });
+  const run = pathfinder(compile(catalog({ name: "Focus", records: [focus("pRest", 1), focus("pCalm", 3)] })));
+  expect(run({}, { id: "pRest", fields: { pAdjust: 1 } }, { id: "pCalm", fields: { pAdjust: 3 } })
+    .totals.concentration).toBe(4);
+  for (const n of [0, 1.5, NaN, Infinity]) expect(() => focus("pBad", n)).toThrow(/modifier/);
+});
 
 test("individual ability checks add notes only to the requested attributes", () => {
   for (const score of ["STR","DEX","CON","INT","WIS","CHA"] as const) {

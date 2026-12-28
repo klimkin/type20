@@ -121,11 +121,6 @@ The [tracker tests](../test/simulation/pools.ts)
 derive visibility from the emitted tags and allow clicks only on visible
 controls. These checks do not model Hero Lab's entire editor.
 
-The [side-effect comparisons](../verify/side-effects.test.ts) compare totals,
-scores, weapons, notes and tags together when a rule is switched on or gear
-is worn. They include Knowledge skill selection, competence and enhancement
-skill bonuses, and the concentration modifier used by Foretell.
-
 ## Tracker checks
 
 ### Harrowing controls
@@ -187,6 +182,27 @@ Use the recorded [stacking and menu](bonus-verification.md#stacking-and-menus) a
 examples. For a new native interaction, record the starting character,
 switches, observed values and versions. Add an offline replay when the
 behavior can be modeled, keeping the live check for UI and persistence.
+
+### Foretell and Prayer
+
+On December 28, 2026, a new, unsaved level 1 druid with all scores at 10
+received each Foretell adjustment separately in Hero Lab for Pathfinder.
+Both came up enabled. The druid's sheet showed these results.
+
+| Check | Neither | Foretell: Ally | Foretell: Foe |
+| --- | ---: | ---: | ---: |
+| Fortitude / Reflex / Will | +2 / +0 / +2 | +4 / +2 / +4 | +0 / −2 / +0 |
+| Unarmed attack, melee and ranged touch attacks | +0 | +2 | −2 |
+| Initiative and Acrobatics | +0 | +2 | −2 |
+| Survival | +2 | +4 | +0 |
+| Against spell resistance | +1 | +3 | −1 |
+
+Caster level stayed at 1, concentration at +1 and unarmed damage at 1d3.
+Enabling both Foretell adjustments restored the original attack, save,
+initiative and skill values. With Prayer: Ally active, the unarmed attack
+was +1 with neither adjustment, +2 with Ally alone and −1 with Foe alone.
+Prayer kept its +1 damage in all three cases. Other ability checks and
+dispel checks require manual adjustment.
 
 ### Tracker starting controls
 

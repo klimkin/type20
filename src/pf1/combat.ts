@@ -115,29 +115,33 @@ function checkTargets(targets: readonly ConferredTarget[]) {
 }
 
 export function checkModifiers(bonus: CheckBonus, targets: readonly ConferredTarget[]) {
-  checkShape<CheckBonus & { consumable?: () => unknown; persistent?: () => unknown }>(bonus,
-    { amount: "value", type: "string", consumable: "function?", persistent: "function?" }, "Conferred bonus");
-  const { amount, type } = bonus;
-  if (type !== "luck" && type !== "morale")
-    throw Error(`Conferred checks support luck and morale, received ${String(type)}`);
-  const { label: stacking } = signedFields[type];
+  if (typeof bonus !== "number") {
+    checkShape<typeof bonus & { consumable?: () => unknown; persistent?: () => unknown }>(bonus,
+      { amount: "value", type: "string", consumable: "function?", persistent: "function?" }, "Conferred bonus");
+    if (bonus.type !== "luck" && bonus.type !== "morale")
+      throw Error(`Conferred checks support plain numbers, luck and morale, received ${String(bonus.type)}`);
+  }
+  const amount = typeof bonus === "number" ? bonus : bonus.amount;
+  const fields = typeof bonus === "number" ? undefined : signedFields[bonus.type];
   checkMagnitude(amount);
   if (!targets.length) throw Error("Expected at least one conferred check target");
   const { picks, scores, allAbilities, concentration, resistance } = checkTargets(targets);
   const positive = amount > 0;
   const kind = positive ? "bonus" : "penalty";
-  const field = signedFields[type][kind];
-  const stackingTag = "t20"+field;
+  const field = fields?.[kind];
+  const stackingTag = field && "t20"+field;
   const value = local(kind);
   const start = [disabled,inactive,declare(value),set(value,adjustment)];
-  const highest = (owner: Target,total: Field<number>) =>
-    highestOnly(owner,total,positive ? value : subtract(0,value),stackingTag,positive ? 1 : -1);
+  const applyTotal = (owner: Target, total: Field<number>) => stackingTag
+    ? highestOnly(owner,total,positive ? value : subtract(0,value),stackingTag,positive ? 1 : -1)
+    : increase(total,value);
   const rules: Program[] = [];
   if (resistance) rules.push(on("resistanceChecks",[
-    ...start,forEachPick("Spellcast",[highest(each,numberField("cOverSplRs",each))]),
+    ...start,forEachPick("Spellcast",[applyTotal(each,numberField("cOverSplRs",each))]),
   ],{ index: 2 }));
-  const effects: Effect[] = Array.from(picks,id => modify(kind,field,child(id),value));
-  if (concentration) effects.push(highest(hero,heroValue("tConcCheck")));
+  const effects: Effect[] = Array.from(picks,id => field
+    ? modify(kind,field,child(id),value) : increase(numberField("Bonus",child(id)),value));
+  if (concentration) effects.push(applyTotal(hero,heroValue("tConcCheck")));
   if (allAbilities || scores.size) {
     const magnitude = local("amount"), note = local("sText","string");
     const annotate = (target: Target) => situational(target,note,textField("thingname"));
@@ -145,12 +149,12 @@ export function checkModifiers(bonus: CheckBonus, targets: readonly ConferredTar
     effects.push(declare(note));
     if (!positive) effects.push(set(magnitude,subtract(0,value)));
     effects.push(set(note,format(positive ? "+" : "-",positive ? value : magnitude,
-      ` ${stacking.toLowerCase()}${positive ? "" : " penalty"} to ability checks`)));
+      `${fields ? " " + fields.label.toLowerCase() : ""}${positive ? "" : " penalty"} to ability checks`)));
     if (allAbilities) effects.push(forEachPick("BaseAttr",[annotate(each)]));
     else for (const score of scores) effects.push(annotate(find(abilityId(score))));
   }
   if (effects.length) rules.push(on("checkModifiers",[...start,...effects]));
-  return { programs: rules, stacking, stackingTag: concentration || resistance ? stackingTag : undefined };
+  return { amount, programs: rules, stacking: fields?.label ?? "Untyped", stackingTag: concentration || resistance ? stackingTag : undefined };
 }
 
 const replaceBaseAttack = (level: Numeric) =>

@@ -72,9 +72,10 @@ function code(keys: string, n: number) {
   return keys.charAt(n - 1) || keys+"-"+n;
 }
 
-export type CheckBonus = Readonly<{ type: "luck" | "morale"; amount: number }>;
+type CheckBonusType = keyof typeof signedFields;
+export type CheckBonus = number | Readonly<{ type: CheckBonusType; amount: number }>;
 
-function typedBonus<T extends CheckBonus["type"]>(type: T, keys: string, amount: number) {
+function typedBonus<T extends CheckBonusType>(type: T, keys: string, amount: number) {
   const { bonus } = signedFields[type];
   checkMagnitude(amount);
   // Conferred checks accept penalties. A maximum-stacking tracker still needs a positive magnitude.

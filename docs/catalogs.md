@@ -397,7 +397,8 @@ a stance that raises AC against all attacks.
 
 #### Confer a bonus or penalty on checks
 
-Use a fixed, nonzero integer with `luck` or `morale` and one list of targets.
+Use a fixed, nonzero integer and one list of targets. Plain numbers add
+directly. Wrap the amount in `luck` or `morale` for typed modifiers.
 A negative amount gives a penalty. This adjustment grants a morale bonus
 on Fortitude saves and shows a note for Strength checks.
 
@@ -427,6 +428,11 @@ export default catalog({
 
 Ability notes leave the scores unchanged. Apply the modifier when rolling
 the indicated ability check. Repeated targets produce one effect per check.
+
+[Foretell](../rules/foretell.ts) adds **Foretell: Ally** and **Foretell: Foe**
+under **Adjust → Conferred Ability Adjustments**. Enable the appropriate
+effect on each recipient in the 30-foot aura. The wizard tracks rounds
+separately. The ally bonus is luck and the foe penalty is untyped.
 
 ### Bellwater
 

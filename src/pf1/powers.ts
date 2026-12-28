@@ -125,8 +125,7 @@ type Conferred = Identity<"adjustment"> & {
 };
 export function conferredChecks<const T extends Conferred["targets"]>(spec: Conferred & { targets: NonEmpty<T> }): CatalogRecord<"InPlay"> {
   const header = recordHeader<"InPlay", Conferred>("InPlay", spec, { duration: "string", bonus: "value", targets: "array" });
-  const { amount } = spec.bonus;
-  const { programs, stackingTag, stacking } = withRuleContext(ruleLabel(spec.id, spec.name),
+  const { amount, programs, stackingTag, stacking } = withRuleContext(ruleLabel(spec.id, spec.name),
     () => checkModifiers(spec.bonus, spec.targets));
   const analysis = new Analysis(spec.id, spec.name);
   analysis.details.push(`${stacking} ${amount} on ` + spec.targets.map(t => "label" in t ? t.label :

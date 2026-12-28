@@ -3454,6 +3454,73 @@ call pT20Beast1Tag]]></eval>
 "
 `;
 
+exports[`rules/foretell.ts builds the same files as before: output/Type20-Foretell.user 1`] = `
+"<?xml version="1.0" encoding="UTF-8"?>
+<document signature="Hero Lab Data">
+  <thing id="pT20FtlA" name="Foretell: Ally" compset="InPlay" description="{b}Foretell (Su){/b} At 8th level, a wizard can predict the immediate future, choosing to aid allies or hinder enemies in a 30-foot aura. The wizard can use this ability for a number of rounds per day equal to their wizard level. The rounds need not be consecutive.\\n\\nThe wizard and allies in the aura gain a +2 luck bonus. This applies to ability checks, attack rolls, caster level checks, saving throws and skill checks. Turn off this adjustment when the recipient leaves the aura or the prediction ends.\\n\\nHero Lab includes initiative and checks to overcome spell resistance. Apply the modifier manually to other ability checks and caster level checks, including dispel checks." summary="+2 luck bonus for the wizard and allies within 30 feet.">
+    <fieldval field="pDuration" value="In aura"/>
+    <fieldval field="pMinimum" value="2"/>
+    <fieldval field="pMaximum" value="2"/>
+    <tag group="OthAdjCat" tag="Class"/>
+    <tag group="Helper" tag="AdjConfer"/>
+    <tag group="Custom" tag="t20BonLuck" name="Luck" abbrev="Luck"/>
+    <eval phase="Final" priority="10100" index="2"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (field[pIsOn].value = 0)
+var bonus as number
+bonus = field[pAdjust].value
+foreach pick in hero from Spellcast
+  while (bonus > eachpick.tagcount[Custom.t20BonLuck])
+    perform eachpick.assign[Custom.t20BonLuck]
+    eachpick.field[cOverSplRs].value += 1
+  loop
+nexteach]]></eval>
+    <eval phase="PreLevel" priority="10100"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (field[pIsOn].value = 0)
+var bonus as number
+bonus = field[pAdjust].value
+#applybonus[BonLuck, hero.child[Initiative], bonus]
+#applybonus[BonLuck, hero.child[Attack], bonus]
+#applybonus[BonLuck, hero.child[svAll], bonus]
+#applybonus[BonLuck, hero.child[AllSkills], bonus]
+var sText as string
+sText = "+" & bonus & " luck to ability checks"
+foreach pick in hero from BaseAttr
+  #situational[each, sText, field[thingname].text]
+nexteach]]></eval>
+  </thing>
+  <thing id="pT20FtlF" name="Foretell: Foe" compset="InPlay" description="{b}Foretell (Su){/b} At 8th level, a wizard can predict the immediate future, choosing to aid allies or hinder enemies in a 30-foot aura. The wizard can use this ability for a number of rounds per day equal to their wizard level. The rounds need not be consecutive.\\n\\nEnemies in the aura take a -2 penalty. This applies to ability checks, attack rolls, caster level checks, saving throws and skill checks. Turn off this adjustment when the recipient leaves the aura or the prediction ends.\\n\\nHero Lab includes initiative and checks to overcome spell resistance. Apply the modifier manually to other ability checks and caster level checks, including dispel checks." summary="-2 penalty for enemies within 30 feet.">
+    <fieldval field="pDuration" value="In aura"/>
+    <fieldval field="pMinimum" value="-2"/>
+    <fieldval field="pMaximum" value="-2"/>
+    <tag group="OthAdjCat" tag="Class"/>
+    <tag group="Helper" tag="AdjConfer"/>
+    <eval phase="Final" priority="10100" index="2"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (field[pIsOn].value = 0)
+var penalty as number
+penalty = field[pAdjust].value
+foreach pick in hero from Spellcast
+  eachpick.field[cOverSplRs].value += penalty
+nexteach]]></eval>
+    <eval phase="PreLevel" priority="10100"><![CDATA[doneif (tagis[Helper.SpcDisable] <> 0)
+doneif (field[pIsOn].value = 0)
+var penalty as number
+penalty = field[pAdjust].value
+hero.child[Initiative].field[Bonus].value += penalty
+hero.child[Attack].field[Bonus].value += penalty
+hero.child[svAll].field[Bonus].value += penalty
+hero.child[AllSkills].field[Bonus].value += penalty
+var amount as number
+var sText as string
+amount = 0 - penalty
+sText = "-" & amount & " penalty to ability checks"
+foreach pick in hero from BaseAttr
+  #situational[each, sText, field[thingname].text]
+nexteach]]></eval>
+  </thing>
+</document>
+"
+`;
+
 exports[`rules/harrowing.ts builds the same files as before: output/Type20-Harrowing-DSL.user 1`] = `
 "<?xml version="1.0" encoding="UTF-8"?>
 <document signature="Hero Lab Data">

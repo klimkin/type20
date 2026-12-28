@@ -333,7 +333,7 @@ separate fields, so `bonusOf` excludes them.
 | Builder | Supported checks | Modifiers |
 | --- | --- | --- |
 | Adjustments and ordinary record effects | Attack, initiative, individual or all saves, all skills, Knowledge skills and individual skills via `skillBonus` | Plain amounts and applicable typed bonuses |
-| `conferredChecks` | Fixed `checks` targets including `anyD20`, plus concentration, overcoming spell resistance and ability checks | Fixed, nonzero integer luck or morale |
+| `conferredChecks` | Fixed `checks` targets including `anyD20`, plus concentration, overcoming spell resistance and ability checks | Fixed, nonzero integer, plain or wrapped in `luck` or `morale` |
 | Spell tracker rows and pools | Fixed `checks` targets including `anyD20`, plus custom tracker targets | Positive luck or morale, `penalty(n)` with a positive magnitude, or tracker programs |
 | `ragePower`, `barbarianStance` | Dodge to Armor Class, optionally limited to a situation | Fixed amounts or `scaling` |
 
