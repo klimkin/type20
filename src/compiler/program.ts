@@ -104,7 +104,10 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
       throw Error(rule.kind === "validate" ? "Empty validation message" : "Empty prerequisite message");
     if (rule.kind === "require") {
       checkTest(rule.test, "Prerequisite condition");
-      return ["exprreq",{ message },read(rule.test,s)];
+      const { setup, code } = s.prepare(() => read(rule.test,s));
+      if (setup.length)
+        return ["prereq",{ message },["validate",{},[...setup, `validif (${code})`].join("\n")]];
+      return ["exprreq",{ message },code];
     }
     if (!rule.tests.length) throw Error("Empty validation: "+message);
     for (const condition of rule.tests) checkTest(condition, "Validation condition");

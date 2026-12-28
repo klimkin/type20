@@ -1,5 +1,5 @@
 import { checkGroup, checks, collectionCheck, components, effectPools, luck, programEffect, spellAdjustment } from "type20/pf1";
-import { script } from "./simulation/script";
+import { script, valid } from "./simulation/script";
 import { hero } from "./simulation/expressions";
 import { adjustments } from "./simulation/adjustments";
 import { parseXml } from "../tools/xml";
@@ -32,6 +32,24 @@ const fixture = { id: "fDemo", name: "Example", requirements: [] };
 const generate = (...programs: p.Program[]) => compile(catalog({
   name: "Demo", records: [wondrousItem({ id: fixture.id, name: fixture.name, slot: "hands", programs })],
 }));
+
+// Classic requires a simple right operand (docs/simulator.md). The
+// changing bound must still be evaluated on every trip around the loop.
+test("calculated thresholds work in validation and track a moving loop bound", () => {
+  const ix = p.local("ix"), end = p.local("endAt");
+  const entry = parseXml(generate(
+    p.requireThat("Level check", p.lt(2, p.sum(p.totalLevels, 2))),
+    p.on("level", [p.declare(ix), p.declare(end), p.set(ix, 0), p.set(end, 2),
+      p.repeatWhile(p.lt(ix, p.sum(end, 1)), [p.increase(ix, 1), p.increase(end, -1)]),
+      p.set(p.numberField("abValue"), ix)]),
+  )).one("thing");
+  const test = entry.one("prereq").one("validate").text;
+  expect(valid(test, {}, { level: 0 })).toBe(false);
+  expect(valid(test, {}, { level: 1 })).toBe(true);
+  const fields = { abValue: 0 };
+  script(entry.one("eval").text)(fields);
+  expect(fields.abValue).toBe(2);
+});
 
 test("lifecycle options reject typos before generating scripts", () => {
   const check = p.present(p.loading);

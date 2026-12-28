@@ -226,6 +226,15 @@ redraw. Valid partial allocations remain editable. Incrementing a pool
 cannot exceed the total draw size; decrementing cannot reduce its grants
 below its spent uses. Activation transitions retain their existing policy.
 
+On December 28, 2026, Classic rejected a comparison of Charisma modifier
+plus one with level plus two. It also rejected a literal on the left and
+parenthesized arithmetic on the right. A numeric local on the right
+worked in both cases. A temporary feat with calculated prerequisites
+and a loop compiled too. On a new level-zero hero, raising Charisma
+from 10 to 16 switched the adjustment from Will +4 to Fortitude +3.
+The independent check for two being at least level plus two gave
+Reflex +5 both times. The simulator rejects the invalid grouped operand.
+
 The first stricter-validation probes were refused during Classic compilation
 with `Error parsing right-side expression in relational comparison` in the
 initialization, preparation, application and display scripts. They compared

@@ -213,7 +213,14 @@ export const compareText = (a: Text,b: Text) => expr<number>(s => `compare(${rea
 const opposite = { "=": "<>", "<>": "=", ">": "<=", "<": ">=", ">=": "<", "<=": ">" } as const;
 function compare(a: Numeric, op: keyof typeof opposite, b: Numeric): Test {
   return {
-    ...expr<boolean>(s => `${read(a,s)} ${op} ${read(b,s)}`),
+    ...expr<boolean>(s => {
+      const left = read(a,s), right = read(b,s);
+      // Classic rejects a grouped expression on the right even when
+      // the left is a literal. Evaluate arithmetic once at the test.
+      const compound = right.startsWith("(") || (typeof b === "object" && b.precedence < 100);
+      const rhs = compound ? s.temporary("rhs","number",name => name+" = "+right) : right;
+      return `${left} ${op} ${rhs}`;
+    }),
     inverse: () => compare(a, opposite[op], b),
   };
 }

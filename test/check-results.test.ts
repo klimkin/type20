@@ -1,11 +1,25 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  add, adjustment, atLeast, bonusOf, capAt, checks, counter, floorAt, floorDivide, luck,
+  abilityModifier, above, add, adjustment, atLeast, bonusOf, capAt, characterLevel, checks, counter, floorAt, floorDivide, luck,
   maximum, minimum, minus, morale, multiply, pickOf, plus, skills, sequenceOf, set,
   skillBonus, times, when, type Action,
 } from "type20/pf1";
 import { pathfinder } from "./simulation/pathfinder";
+import { valid } from "./simulation/script";
+
+// docs/simulator.md, December 28 Classic comparison trial.
+test("calculated comparisons follow Charisma in both directions", () => {
+  expect(() => valid("validif (2 >= (0 + 2))", {})).toThrow(/right-side expression/);
+  const left = plus(abilityModifier("CHA"), 1), right = plus(characterLevel, 2);
+  const run = pathfinder(compile(adjustment({ id: "pCompare", name: "Compare", effects: [
+    when(above(left, right), add(checks.fortitude, 3)),
+    when(atLeast(right, left), add(checks.will, 4)),
+    when(atLeast(2, right), add(checks.reflex, 5)),
+  ] })));
+  for (const [aCHA, svFort, svWill] of [[10, 0, 4], [12, 0, 4], [16, 3, 0]] as const)
+    expect(run({ scores: { aCHA }, level: 0 }, { id: "pCompare" }).totals).toMatchObject({ svFort, svRef: 5, svWill });
+});
 
 const stealth = skillBonus(pickOf(skills.stealth));
 const n = counter();

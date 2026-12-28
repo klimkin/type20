@@ -161,8 +161,13 @@ export function procedure<P extends Signature>(id: string,signature: P,
 export const debug = (value: Text) => effect(s => "debug "+read(value,s));
 export const call = (id: string) => effect(() => "call "+key(id));
 export const forward = (group: string) => effect(() => "perform forward["+key(group)+".?]");
-export const repeatWhile = (condition: Test,body: Effects) =>
-  effect(s => "while ("+read(condition,s)+")\n"+loopBody(body,s)+"\nloop");
+export const repeatWhile = (condition: Test,body: Effects) => effect(s => {
+  const { setup, code } = s.prepare(() => read(condition,s));
+  if (!setup.length) return "while ("+code+")\n"+loopBody(body,s)+"\nloop";
+  // Recompute the condition inside the loop, including on the first pass.
+  return "while (1 <> 0)\n"+indent([...setup, "if ("+code+") then",
+    loopBody(body,s), "else", "  break", "endif"].join("\n"))+"\nloop";
+});
 export const forEachBootstrap = (source: Target,body: Effects,filter?: Filter) =>
   effect(s => "foreach bootstrap in "+read(source,s)+(filter ? ' where "'+read(filter,s)+'"' : "")+"\n"+loopBody(body,s)+"\nnexteach");
 export function calculated<T extends number|string>(hint: string,kind: "number"|"string",

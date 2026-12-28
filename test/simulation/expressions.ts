@@ -429,7 +429,11 @@ export function expression(source: string, use: TagUse): Expression {
   function parse(min = 1): Expression {
     let result = atom();
     while (i < tokens.length && (ranks[tokens[i]!] ?? 0) >= min) {
-      const op = tokens[i++]!, apply = operations[op]!, left = result, right = parse(ranks[op]! + 1);
+      const op = tokens[i++]!;
+      // Classic, December 28 comparison trial (docs/simulator.md).
+      if (ranks[op] === 1 && tokens[i] === "(")
+        throw Error("Error parsing right-side expression in relational comparison: " + source);
+      const apply = operations[op]!, left = result, right = parse(ranks[op]! + 1);
       result = f => apply(left(f),right(f));
     }
     return result;
