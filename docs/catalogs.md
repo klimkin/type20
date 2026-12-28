@@ -153,6 +153,13 @@ Start at 1 HD and give each subsequent tier a higher threshold. The optional
 `familiar` block requires both `levelMessage` and `featMessage`. Supply the
 wording for the two prerequisite failures.
 
+List each skill once in a monster's `ranksPerHitDie` or a subtype's
+`perHitDie.innateSkills`. On December 28, 2026, a three-HD test creature
+in Hero Lab received six innate ranks in Fly and Climb when Fly appeared
+twice on its subtype and Climb twice on the monster. Swim and Perception
+appeared once each and received three ranks apiece. Type20 rejects
+duplicates within either list, including a skill named again by ID.
+
 For a book restriction use `sources: [books.advancedPlayersGuide]`.
 Define a custom source with `userSource("T20Bell", "Bellwater")`.
 Use `userSource("T20Bell")` where the source is already defined.

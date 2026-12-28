@@ -51,6 +51,25 @@ test("creature improvement and scaling options reject malformed values (docs/com
     expect(() => scaled(value)).toThrow(/(armor|base resistance|innateSkills|ability|spellSource)/);
 });
 
+test("each skill earns one rank per HD even when referenced by different spellings (docs/catalogs.md)", () => {
+  const base = { ...identity, grants: [] };
+  const monster = (ranksPerHitDie: (typeof pf.skills.fly | string)[]) => buildRecord(pf.monster({
+    ...base, size: "medium", type: pf.creatureTypes.outsider, alignment: "N", role: "combat",
+    pickName: "Sky", environment: "Sky", organization: "Solitary", treasure: "None",
+    hitDice: 3, hp: 16, challenge: 1, modifiers: {}, ranksPerHitDie,
+  }));
+  const subtype = (innateSkills: (typeof pf.skills.fly | string)[]) => buildRecord(pf.creatureSubtype({
+    ...base, requiresType: pf.creatureTypes.outsider, classSkills: [], perHitDie: { innateSkills },
+  }));
+  for (const build of [monster, subtype]) {
+    expect(() => build([pf.skills.fly, "skSwim"])).not.toThrow();
+    for (const repeat of [pf.skills.fly, "skFly", "SKFLY"]) {
+      expect(() => build([pf.skills.fly, "skSwim", repeat]))
+        .toThrow(/Input trial.*(ranksPerHitDie|perHitDie.innateSkills)\[2\].*duplicate.*skfly/i);
+    }
+  }
+});
+
 test("race filters reject malformed names and non-list options (docs/commands.md)", () => {
   const build = (value: unknown) => {
     const race = pf.chooseRace(value as never);

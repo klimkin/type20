@@ -21,8 +21,15 @@ export type HitDiceScaling = {
   armor?: boolean; spellcasting?: boolean; ability?: RecordRef<"ability">;
   innateSkills?: readonly RecordRef<"skill">[]; spellSource?: string; resistanceBase?: number;
 };
-const ranks = (skills: readonly RecordRef<"skill">[],amount: Numeric,label: string) =>
-  skills.map((skill, index) => increase(innateRanks(withRuleContext(label + "[" + index + "]", () => referenceId(skill, "skill"))),amount));
+function ranks(skills: readonly RecordRef<"skill">[], amount: Numeric, label: string) {
+  const seen = new Set<string>();
+  return skills.map((skill, index) => withRuleContext(label + "[" + index + "]", () => {
+    const id = referenceId(skill, "skill");
+    if (seen.has(id.toLowerCase())) throw Error("Duplicate skill for ranks per hit die: " + id);
+    seen.add(id.toLowerCase());
+    return increase(innateRanks(id), amount);
+  }));
+}
 
 export function scaleByHitDice(scale: HitDiceScaling) {
   checkShape(scale, { armor: "boolean?", spellcasting: "boolean?", ability: "value?", innateSkills: "array?",
