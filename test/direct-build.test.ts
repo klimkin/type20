@@ -98,6 +98,36 @@ test("a selection must have a menu and only one owner", () => {
     effects: [pf.title(pf.nameOf(pick))] })), /selection menu/);
 });
 
+// docs/adjustments.md: an activation's optional counter has the same
+// bounds as an adjustment counter, and its callback must return effects.
+test("activation groups reject bad counters and malformed effects", () => {
+  const group = { id: "aGift", name: "Gift", instances: [{ label: "Small", value: 1 }],
+    effects: () => [pf.add(pf.checks.will, 1)] };
+  const amount = pf.counter({ min: 1, max: 3, initial: 1 });
+  expect(() => pf.activations({ ...group, amount })).not.toThrow();
+  rejects(() => pf.activations({ ...group, amount: { ...amount, kind: "number" } as never }), /counter/);
+  rejects(() => pf.activations({ ...group, amount: { ...amount, initial: 4 } }), /counter range/);
+  rejects(() => pf.activations({ ...group, effects: () => undefined as never }), /array from effects/);
+});
+
+test("empty actions and labels cannot silently disappear during compilation", () => {
+  const rule = { id: "pEmpty", name: "Empty" };
+  for (const grant of [pf.ability, pf.activation]) {
+    const empty = grant({ id: "aGift", name: "Gift", effects: [] });
+    rejects(() => compile(pf.adjustment({ ...rule, grants: [empty] })), /Empty (ability|activation)/);
+  }
+  for (const action of [pf.when(pf.equal(1, 1)), pf.forEach(pf.hero.weapons, () => []), pf.title(pf.join())])
+    rejects(() => compile(pf.adjustment({ ...rule, effects: [action] })), /Empty (effect block|label)/);
+});
+
+test("record names, class tags and totals retain their distinct meanings", () => {
+  for (const name of [" ", 34 as never]) rejects(() => pf.feat({ id: "fTest", name }), /record name/);
+  rejects(() => pf.hasRecord("fDodge" as never), /record for hasRecord/);
+  rejects(() => pf.classLevels(pf.classes.barbarian as never), /class tag/);
+  rejects(() => pf.totalOf(pf.abilityScore("STR") as never), /individual skills and saves/);
+  rejects(() => pf.add(pf.dodgeBonus, pf.morale(1)), /no bonus types/);
+});
+
 test("program constructors reject empty arguments, aliases and invalid counts", () => {
   rejects(() => p.cases([]), /condition/);
   rejects(() => p.format(), /operands/);

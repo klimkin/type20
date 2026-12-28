@@ -5,6 +5,17 @@ import {
   forEachBootstrap, nameOf, title, when,
 } from "type20/pf1";
 import probe from "../diagnostics/race-menu";
+import { adjustments } from "./simulation/adjustments";
+
+// docs/adjustments.md: no menu choice means no effects. The simulator
+// would throw on a read of the missing race, even if later overwritten.
+test("an empty race menu leaves the title alone", () => {
+  const race = chooseRace();
+  const rule = adjustment({ id: "pNoRace", name: "No race", inputs: [race.input], effects: [title(race.name)] });
+  const fields = { pIsOn: 1, livename: "Original" };
+  adjustments(compile(rule))(rule.id, fields);
+  expect(fields.livename).toBe("Original");
+});
 
 test("the race browser queries native definitions even before activation or selection", () => {
   const xml = compile(probe);

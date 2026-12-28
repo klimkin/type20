@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
-import { adjustment, counter, counterForm, gizmo, numberText, savedCounters, title } from "type20/pf1";
+import { add, adjustment, checks, counter, counterForm, gizmo, numberText, savedCounters, title } from "type20/pf1";
 import { savedState } from "../src/compiler/saved-state";
 import { parseXml } from "../tools/xml";
 import { adjustments } from "./simulation/adjustments";
 import { script } from "./simulation/script";
-import type { Fields } from "./simulation/expressions";
+import { hero, type Fields } from "./simulation/expressions";
 import owner from "../examples/advanced/owner-form";
 import storage, { storageTrial } from "../diagnostics/storage";
 
@@ -18,6 +18,21 @@ test("the persistence probe cannot rewrite markers while disabled or loading", (
   expect(trial("abText", "Test")).toContain('field[abText].text = "Test"');
   expect(() => trial("x]", "a")).toThrow(/Invalid/);
   expect(() => trial("abText", 'bad"')).toThrow("marker");
+});
+
+// docs/adjustment-storage.md: unreadable saved text must stop the rule.
+test("corrupt labeled counters suppress every effect, including constant bonuses", () => {
+  const { editor, count } = savedCounters("Camp", "Rations", "Water");
+  const rule = adjustment({ id: "pWater", name: "Water", editor, effects: [
+    title(numberText(count("Water"))), add(checks.will, 1),
+  ] });
+  const run = adjustments(compile(rule));
+  for (const Notes of ["C123", "C1x3", "X123", "C12"]) {
+    const h = hero(), fields = { pIsOn: 1, Notes, livename: "Water" };
+    run(rule.id, fields, { hero: h });
+    expect([fields.Notes, fields.livename, h.sheet.svWill ?? 0]).toEqual(
+      Notes === "C123" ? [Notes, "3", 1] : [Notes, "Water", 0]);
+  }
 });
 
 test("saved counters allocate distinct slots and reject foreign bindings", () => {

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
+import { pathfinder } from "./simulation/pathfinder";
 import {
   all, any, bonusOf, abilityModifier, abilityScore, activation, activations, counter, equal, add, adjustment, below, capAt, checks, choose,
   damageType, floorAt, forEach, hero, keen, matches, multiply, pickOf, skills, sequenceOf,
@@ -79,6 +80,44 @@ test("parent and activation cannot silently observe different bonuses", () => {
       grants:[activation({id:"aScout", name:"Scout", effects:[child]})],
     }))).toThrow(/Conflict[^]*activation Scout.*Stealth.*separate groups/);
   }
+});
+
+// docs/semantics.md: two assignments are ambiguous whenever both can run.
+// Enumerate counter values independently of how the compiler proves exclusion.
+test("assignment guards cannot hide an overlapping counter value", () => {
+  const n = counter({ min: 1, max: 3 });
+  for (const value of [1, 2, 3]) {
+    const first = when(equal(n, value), set(skill, 4));
+    for (const test of [equal(n, value), equal(value, n), below(n, value + 1)]) {
+      const second = when(test, set(skill, 7));
+      for (const effects of [[first, second], [second, first]])
+        expect(() => compile(adjustment({ ...base, inputs: [n], effects }))).toThrow(/Stealth.*assignment/);
+    }
+  }
+});
+
+test("only distinct profiles exclude one another's assignments", () => {
+  const a = { id: "tFirst", name: "First", effects: [set(skill, 4)] };
+  const b = { id: "tOther", name: "Other", effects: [set(skill, 7)] };
+  expect(() => compile(adjustment({ ...base, profiles: [a,b] }))).not.toThrow();
+  expect(() => compile(adjustment({ ...base, profiles: [
+    { ...a, effects: [...a.effects, ...b.effects] },
+  ] }))).toThrow(/Stealth.*assignment/);
+});
+
+// docs/semantics.md: compatible limits compose and run after ordinary additions.
+test("a conditional cap includes additions outside its guard", () => {
+  const will = checks.will;
+  const change = when(equal(1, 1), capAt(will, 5), add(will, 1));
+  const total = (...effects: Action[]) => pathfinder(build(...effects))(
+    {}, { id: base.id, fields: { pIsOn: 1 } }).totals.svWill;
+  for (const pair of [[floorAt(will, 3), floorAt(will, 5)], [floorAt(will, 5), capAt(will, 5)]]) {
+    expect(total(...pair)).toBe(5);
+    expect(total(...pair.reverse())).toBe(5);
+  }
+  // Start at 4 so that a premature cap would leave 7.
+  expect(total(add(will, 4), change, add(will, 2))).toBe(5);
+  expect(total(add(will, 2), change, add(will, 4))).toBe(5);
 });
 
 test("exclusive counter values require the same runtime owner", () => {

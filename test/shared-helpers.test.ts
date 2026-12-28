@@ -22,20 +22,22 @@ test("Flanking Bonus defaults to zero and an empty source, as its rule text requ
 });
 
 test("race draws choose the first matching outcome, the last fallback, or refuse an unmatched catalog (docs/dsl.md)", () => {
-  const encounter = drawRaces({ types: [creatureTypes.animal, creatureTypes.magicalBeast], count: 1, replacement: false });
+  const encounter = drawRaces({ types: [creatureTypes.animal, creatureTypes.magicalBeast, creatureTypes.outsider], count: 1, replacement: false });
   const rule = spellAdjustment({
     id: "pClassify", source: { name: "Classify" }, endWhen: "manual",
     layout: effectPools("Class", { title: "Classify" }),
     onAdd: encounter.classify({
       animal: { target: checks.reflex, effect: luck(1).consumable() },
       magicalBeast: { target: checks.will, effect: luck(2).consumable() },
+      outsider: { target: checks.attack, effect: luck(3).consumable() },
     }),
   });
   const tracker = pools(rule);
   for (const [tags, label] of [
     [["HasType.tpAnimal", "HasType.tpMagBeast"], "Reflex +1 (1/1)"],
     [["HasType.tpMagBeast"], "Will +2 (1/1)"],
-    [["HasType.tpOutsider"], undefined],
+    [["HasType.tpOutsider"], "Attack +3 (1/1)"],
+    [["HasType.tpMagBeast", "HasType.tpOutsider"], "Will +2 (1/1)"],
     [["HasType.tpAnimal", "Helper.Obsolete"], undefined],
     [["HasType.tpMagBeast", "component.BaseComp"], undefined],
     [[], undefined],

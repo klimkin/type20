@@ -20,6 +20,20 @@ test("a racial ability declares its type, section and toggle", () => {
   expect(xml).toContain("doneif (tagis[Helper.SpcDisable] <> 0)\ndoneif (field[abilActive].value = 0)");
 });
 
+// docs/property-testing.md: class thresholds apply before Hero Lab
+// assigns Helper.ShowSpec, even on a multiclass character.
+test("an early Will bonus waits for the granting class to reach its threshold", () => {
+  const run = adjustments(generate(classAbility({ id: "cWill", name: "Will", effects: [add(checks.will, 1)] })));
+  for (const [classLevel, extra, effective, expected] of [
+    [2, 0, 0, 0], [3, 0, 0, 1], [4, 0, 0, 1], [2, 1, 0, 1], [2, 0, 1, 1],
+  ] as const) {
+    const h = hero();
+    run("cWill", { xExtraLev: extra, xEffectLev: effective },
+      { hero: h, classLevel, level: 10, tags: ["ClSpecWhen.3"] });
+    expect(h.sheet.svWill ?? 0).toBe(expected);
+  }
+});
+
 test("a class ability waits for its level and scales with the granting class", () => {
   const xml = generate(classAbility({ id: "cEye", name: "Keen Eye", type: "supernatural",
     effects: [add(perception, floorDivide(sourceClassLevel, 2))] }));
