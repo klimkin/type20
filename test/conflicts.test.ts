@@ -67,8 +67,10 @@ test("all six abilities reject operations on the score that would modify its bon
   for (const key of ["STR","DEX","CON","INT","WIS","CHA"] as const) {
     const stat = abilityScore(key);
     for (const op of [capAt,floorAt,set,multiply]) {
-      expect(() => build(op(stat, 2))).toThrow("Ability scores only accept additions");
-      expect(() => build(sequenceOf(add(stat, 1), op(stat, 2)))).toThrow("Ability scores only accept additions");
+      // @ts-expect-error docs/semantics.md permits only additions to ability scores.
+      const change = op(stat, 2);
+      expect(() => build(change)).toThrow("Ability scores only accept additions");
+      expect(() => build(sequenceOf(add(stat, 1), change))).toThrow("Ability scores only accept additions");
     }
   }
 });

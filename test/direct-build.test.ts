@@ -193,6 +193,7 @@ test("record names, class tags and totals retain their distinct meanings", () =>
   rejects(() => pf.hasRecord("fDodge" as never), /record for hasRecord/);
   rejects(() => pf.classLevels(pf.classes.barbarian as never), /class tag/);
   rejects(() => pf.totalOf(pf.abilityScore("STR") as never), /individual skills and saves/);
+  // @ts-expect-error Dodge has its own field and cannot carry a morale bonus.
   rejects(() => pf.add(pf.dodgeBonus, pf.morale(1)), /no bonus types/);
 });
 

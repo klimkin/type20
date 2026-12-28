@@ -1,6 +1,6 @@
 import {
   add, floorDivide, forEach, join, minus, set, signed, special, times, where,
-  pickOf, sequenceOf, type Action, type Profile, type Stat,
+  pickOf, sequenceOf, type Action, type Profile, type MutableStat,
 } from "../adjustment";
 import { hero, ignoreArmorSpeed, naturalArmorBonus, senses, shields, skillBonus } from "./adjustments";
 import { maneuvers, type Energy, type Maneuver, type NaturalAttack, type Size } from "./creature";
@@ -35,7 +35,7 @@ export type CreatureForm = Readonly<{
   strength?: number; dexterity?: number; constitution?: number; naturalArmor?: number;
 }>;
 
-function physical(id: string, field: string, displayName = id): Stat {
+function physical(id: string, field: string, displayName = id): MutableStat {
   return { kind: "stat", target: { kind: "fixed", type: "physical", id, displayName }, field, step: "form" };
 }
 

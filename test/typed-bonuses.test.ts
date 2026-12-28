@@ -51,8 +51,11 @@ test("typed bonuses reach a chosen weapon and reject values that have no such ty
   const weapon = choose(hero.weapons);
   const xml = compile(adjustment({ id: "pTest", name: "Test", inputs: [weapon], effects: [add(weaponBonus(weapon), luck(1))] }));
   expect(xml).toContain("#applybonus[BonLuck,field[pChosen].chosen,1]");
+  // @ts-expect-error Resistance applies to saves.
   expect(() => add(checks.attack, resistance(1))).toThrow("does not apply to attack");
+  // @ts-expect-error Deflection applies to AC.
   expect(() => add(checks.saves, deflection(1))).toThrow("does not apply to save");
+  // @ts-expect-error A DC does not store typed bonuses.
   expect(() => add({ ...checks.attack, field: "abDC" }, morale(1))).toThrow("no bonus types");
 });
 

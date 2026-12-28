@@ -14,8 +14,10 @@ export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as con
 export const knowledge = { type: "skill", group: "Helper", tag: "SkCatKnow" } as const;
 export { senses, energyResistance } from "./senses";
 
-function fixed(type: string, id: string, field: string, step: Stat["step"], displayName = id): Stat {
-  return { kind: "stat", target: { kind: "fixed", type, id, displayName }, field, step };
+function fixed<T extends string, F extends string, S extends Stat["step"]>(
+  type: T, id: string, field: F, step: S, displayName = id,
+) {
+  return { kind: "stat", target: { kind: "fixed", type, id, displayName }, field, step } as const;
 }
 export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
 // The native Flanking condition applies this modifier only while active.
@@ -60,7 +62,12 @@ export const insight = typed("insight");
 export const alchemical = typed("alchemical");
 export const trait = typed("trait");
 
-export function add(stat: Stat, value: Amount | TypedBonus): Addition;
+type AllowedBonus<S extends Stat> =
+  | (S["field"] extends "Bonus" | "tDamBonus" ? keyof typeof bonusFields : never)
+  | { [K in keyof typeof onlyOn]: S["target"] extends PickRef<(typeof onlyOn)[K][0]> ? K : never }[keyof typeof onlyOn];
+
+export function add(stat: Stat, value: Amount): Addition;
+export function add<S extends Stat>(stat: S, value: Amount | TypedBonus<AllowedBonus<NoInfer<S>>>): Addition;
 export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Addition;
 export function add(stat: Stat | Armor | Weapon, value: Amount | TypedBonus): Addition {
   checkTarget(stat, "add");
@@ -110,10 +117,10 @@ function checkedPick<T extends PickRef>(target: T, expected: string): T {
   if (type !== expected) throw Error("Expected a " + expected + " pick, received " + type);
   return target;
 }
-export const weaponBonus = (target: PickRef<"weapon">): Stat =>
-  ({ kind: "stat", target: checkedPick(target, "weapon"), field: "Bonus", step: "weaponAttack" });
-export const abilityDC = (target: PickRef<"ability">): Stat =>
-  ({ kind: "stat", target: checkedPick(target, "ability"), field: "abDC", step: "difficulty" });
+export const weaponBonus = (target: PickRef<"weapon">) =>
+  ({ kind: "stat", target: checkedPick(target, "weapon"), field: "Bonus", step: "weaponAttack" } as const);
+export const abilityDC = (target: PickRef<"ability">) =>
+  ({ kind: "stat", target: checkedPick(target, "ability"), field: "abDC", step: "difficulty" } as const);
 
 export function channelDice(channel: "positive" | "negative", dice: number): Action {
   const tag = lookup({ positive: "ChannelPos", negative: "ChannelNeg" }, channel, "channel");

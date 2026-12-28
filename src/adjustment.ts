@@ -140,6 +140,9 @@ export type Step = "weaponAttack" | "equipment" | "checks" | "difficulty" | "enh
   | "abilities" | "abilityValue" | "beforeForm" | "reach" | "actorSummary"
   | "presentation" | "damageNote" | "situational" | "damage" | "form" | "selectForm" | "gear" | "weight";
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step; displayName?: string }>;
+// We can add to every stat. Only a directly writable value can also be
+// assigned, scaled or limited. Hero Lab computes a score from its bonuses.
+export type MutableStat = Stat & { readonly step: Exclude<Step, "attributeBonus"> };
 export type CheckTarget = Stat & { readonly check: true };
 type Binary = "plus" | "minus" | "times" | "minimum" | "maximum";
 export type Amount = number | Counter | (Stat & { readonly check?: never }) | Readonly<{ kind: Binary; left: Amount; right: Amount }>
@@ -248,10 +251,10 @@ export type Action = NumericAction | PropertyAction
   | Readonly<{ kind: "each"; item: Member; effects: readonly Action[] }>
   | TypedAddition | Against;
 
-export function set(stat: Stat, amount: Amount): Action { return { kind: "set", stat, amount }; }
-export function multiply(stat: Stat, amount: Amount): Action { return { kind: "multiply", stat, amount }; }
-export function floorAt(stat: Stat, amount: Amount): Action { return { kind: "floorAt", stat, amount }; }
-export function capAt(stat: Stat, amount: Amount): Action { return { kind: "capAt", stat, amount }; }
+export function set(stat: MutableStat, amount: Amount): Action { return { kind: "set", stat, amount }; }
+export function multiply(stat: MutableStat, amount: Amount): Action { return { kind: "multiply", stat, amount }; }
+export function floorAt(stat: MutableStat, amount: Amount): Action { return { kind: "floorAt", stat, amount }; }
+export function capAt(stat: MutableStat, amount: Amount): Action { return { kind: "capAt", stat, amount }; }
 export function add(stat: Stat, amount: Amount): NumericAction & { kind: "add" } {
   return { kind: "add", stat, amount };
 }

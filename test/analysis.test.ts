@@ -56,6 +56,7 @@ test("single guarded changes, final reads and compatible operations are safe", (
   expect(conflicts(multiply(skill, 2), raise)).toHaveLength(1);
   expect(conflicts(appendDescription(signed(bonusOf(skill))), raise, capAt(skill, 3))).toEqual([]);
   expect(conflicts(raise, add(abilityScore("CHA"), 2))).toEqual([]);
+  // @ts-expect-error The conflict report also protects callers without types.
   expect(conflicts(capAt(abilityScore("STR"), 18)).join()).toContain("only accept additions");
 });
 
