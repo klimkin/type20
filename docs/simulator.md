@@ -274,6 +274,13 @@ including all companion files, were byte-identical to `32aeeac`.
 | Ward Practice | 22,244 | 17,342 |
 | Wild Watch | 27,878 | 19,650 |
 
+### Menu identity
+
+On December 27, 2026, a hand-written skill menu used the weapon
+component on a fresh Pathfinder hero. Classic offered weapons.
+Choosing Unarmed Strike applied the intended +4 skill bonus to both
+attack and damage. The separate fixed Fly bonus correctly gave +3.
+
 ### Shared button and label procedures
 
 On December 27, 2026, Classic rejected a feat writing `abUserVal`

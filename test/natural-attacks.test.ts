@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   above, add, adjustment, appendDescription, enhancement, forEach, hero, join, nameOf, numberText,
-  raceDefinition, tagNames, title, view, when, type Label,
+  pickOf, skills, raceDefinition, tagNames, title, view, when, type Label,
 } from "type20/pf1";
 
 test("natural attacks can be filtered, counted and used as weapons", () => {
@@ -52,5 +52,5 @@ test("a view preserves the original loop scope for labels and numeric fields", (
     return [appendDescription(attack.summary)];
   });
   expect(() => describe(escaped)).toThrow("outside its loop");
-  expect(() => describe(tagNames({ kind: "fixed", id: "mNatural", type: "armor" }, "bad]"))).toThrow("Invalid identifier");
+  expect(() => describe(tagNames(pickOf(skills.fly), "bad]"))).toThrow("Invalid identifier");
 });

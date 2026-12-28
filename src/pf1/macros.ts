@@ -1,7 +1,7 @@
 import { each,macroField,macroValue,numberField,type Numeric,type Target,type Text } from "./expressions";
 import { thingId } from "../compiler/identity";
 import { increase, macro } from "../compiler/effects";
-import type { PickRef } from "../adjustment";
+import type { PickRef } from "../adjustment/nodes";
 import { lookup, signedInteger } from "./validation";
 import { bonusFields, dodgeField, restrictedBonusFields, requireBonusOwner } from "./bonus-fields";
 

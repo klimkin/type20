@@ -16,6 +16,22 @@ export const components = {
   trackers: component("resource", "Tracker"),
 };
 
+export const menus = {
+  weapons: { ...components.weapons, menu: "YourWep" },
+  armor: { ...components.armor, menu: "YourArmor" },
+  skills: { ...components.skills, menu: "Skill" },
+  classAbilities: { ...components.abilities, menu: "ClassAbil" },
+} as const;
+
+// Custom sources may use other IDs. Known IDs still describe the same
+// Pathfinder kind when they are passed through a custom collection.
+export function checkSource(type: string, component: string, menu?: string) {
+  const known = Object.values(components).find(c => c.component.toLowerCase() === component.toLowerCase());
+  const picker = menu && Object.values(menus).find(m => m.menu.toLowerCase() === menu.toLowerCase());
+  if (known && known.type !== type) throw Error("Expected " + type + " choices. " + component + " selects " + known.type + " records.");
+  if (picker && picker.type !== type) throw Error(menu + " selects " + picker.type + " records, received " + type);
+}
+
 export const skills = {
   fly: record(components.skills, "skFly", "Fly"),
   swim: record(components.skills, "skSwim", "Swim"),

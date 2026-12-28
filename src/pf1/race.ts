@@ -1,4 +1,4 @@
-import { node } from "../adjustment/nodes";
+import { node, inspect } from "../adjustment/nodes";
 import { checkShape } from "../compiler/identity";
 import { abilities, creatureTypes } from "./references";
 import {
@@ -88,7 +88,7 @@ export function drawRaces<K extends RaceKind>(options: {
   if (!kinds?.length || new Set(kinds.map(typeId)).size !== kinds.length) throw Error("Expected distinct race types");
   const draw = drawNative({
     source: components.races,from: "definitions",count,replacement,
-    filter: matchAll(...definitionCriteria(query)),
+    filter: matchAll(...definitionCriteria(inspect(query))),
     ...(trace && { observe: (race: Target,index: Numeric) =>
       [debug(format(trace+" ",index," ",recordId(race)," ",textField("name",race)))] }),
   });

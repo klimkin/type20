@@ -1,7 +1,8 @@
 import { describeInput } from "../compiler/identity";
 import { checkTarget, pickType } from "../compiler/queries";
 import type { Action, Amount, Label, Predicate, Stat } from "../adjustment/nodes";
-import type { PickRef, Step } from "../adjustment";
+import type { PickRef } from "../adjustment/nodes";
+import type { Step } from "../adjustment";
 import { timing } from "./timing";
 import { valueMacros } from "./macros";
 

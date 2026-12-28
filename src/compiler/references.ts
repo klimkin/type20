@@ -1,5 +1,12 @@
 import { checkObject, describeInput } from "./identity";
 
+// A handle cannot be constructed or copied with object spread.
+// At runtime the compiler keeps the original object for identity checks.
+export declare class Node<T> {
+  protected readonly data: T;
+  private constructor();
+}
+
 export type Component<K extends string = string, C extends string = string> = Readonly<{ type: K; component: C }>;
 export type Filter<K extends string = string> = Readonly<{ type: K; group: string; tag: string; exclude?: boolean }>;
 export type Collection<K extends string = string> = Component<K> & Readonly<{
@@ -7,7 +14,7 @@ export type Collection<K extends string = string> = Component<K> & Readonly<{
 }>;
 export type Minion = Readonly<{
   id: string;
-  race?: string | Readonly<{ input: DefinitionChoice<"race">; directSpeeds: readonly string[] }>;
+  race?: string | Readonly<{ input: Node<DefinitionChoice<"race">>; directSpeeds: readonly string[] }>;
 }>;
 export type DefinitionFilter = Readonly<{
   groups?: Readonly<Record<string, readonly string[]>>;

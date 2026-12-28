@@ -1,4 +1,5 @@
 import { type Identity, recordHeader } from "./validation";
+import { checkHandle, inspect, type Choice as Menu } from "../adjustment/nodes";
 import type { Choice } from "../adjustment";
 import { describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { type CatalogRecord, tag } from "../compiler/records";
@@ -11,12 +12,13 @@ type FeatMenus = readonly [] | readonly [Choice] | readonly [Choice, Choice];
 export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: FeatMenus }): CatalogRecord<"Feat"> {
   const header = recordHeader("Feat", spec, { ...effectShape, inputs: "array?" });
   return withRuleContext(ruleLabel(spec.id, spec.name), () => {
-    const choices = new Map<Choice, Selection>();
+    const choices = new Map<Menu, Selection>();
     const candidates: Record<string, string> = {};
     const sources = [];
-    for (const input of spec.inputs ?? []) {
+    for (const input of inspect(spec.inputs ?? [])) {
       if (!input || input.kind !== "choice") throw Error("Feat inputs only accept choose(...) menus, received " + describeInput(input));
       const criteria = withRuleContext("inputs.from", () => pickCriteria(input.from));
+      checkHandle(input);
       if (input.from.minion || input.from.gizmo) throw Error("Pick menus require the current hero");
       if (choices.has(input)) throw Error("Duplicate feat input");
       const slot = choices.size + 1;

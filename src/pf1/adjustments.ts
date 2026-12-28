@@ -1,4 +1,4 @@
-import { node, inspect, type Data } from "../adjustment/nodes";
+import { node, inspect, checkHandle, type Data, type PickRef as PickData } from "../adjustment/nodes";
 import { armorClassId, bonusFields, dodgeField, restrictedBonusFields as onlyOn, signedField } from "./bonus-fields";
 import {
   add as increase, equal, forEach, join, maximum, plus, sequenceOf, signed, when, where,
@@ -8,7 +8,7 @@ import { naturalAttacks } from "./natural-attacks";
 import { proficiencyWeapons, damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
 import { lookup, quantity } from "./validation";
 import { checkTarget, pickType } from "../compiler/queries";
-import { components } from "./components";
+import { components, menus } from "./components";
 
 export const shields = { type: "armor", group: "EquipType", tag: "Shield" } as const;
 export const melee = { type: "weapon", group: "wCategory", tag: "Melee" } as const;
@@ -65,7 +65,7 @@ export const trait = typed("trait");
 
 type AllowedBonus<S extends Stat> =
   | (Data<S>["field"] extends "Bonus" | "tDamBonus" ? keyof typeof bonusFields : never)
-  | { [K in keyof typeof onlyOn]: Data<S>["target"] extends PickRef<(typeof onlyOn)[K][0]> ? K : never }[keyof typeof onlyOn];
+  | { [K in keyof typeof onlyOn]: Data<S>["target"] extends PickData<(typeof onlyOn)[K][0]> ? K : never }[keyof typeof onlyOn];
 
 export function add(stat: Stat, value: Amount): Addition;
 export function add<S extends Stat>(stat: S, value: Amount | TypedBonus<AllowedBonus<NoInfer<S>>>): Addition;
@@ -77,6 +77,7 @@ export function add(input: Stat | Armor | Weapon, value: Amount | TypedBonus): A
     const item = pickType(stat);
     if (item !== "weapon" && item !== "armor")
       throw Error("Expected a bonus target, weapon or armor. This check is unavailable in adjustments.");
+    checkHandle(stat);
     if (!value || typeof value !== "object" || !("type" in value) || value.type !== "enhancement")
       throw Error("Expected an equipment enhancement");
     if (typeof value.amount === "number" && value.amount < 0) throw Error("Unsupported typed penalty: enhancement");
@@ -108,14 +109,12 @@ export function add(input: Stat | Armor | Weapon, value: Amount | TypedBonus): A
 
 export const hero = {
   naturalAttacks,
-  weapons: { ...components.weapons, menu: "YourWep" },
-  armor: { ...components.armor, menu: "YourArmor" },
-  skills: { ...components.skills, menu: "Skill" },
-  classAbilities: { ...components.abilities, menu: "ClassAbil" },
+  ...menus,
 } as const;
 
 function checkedPick<T extends PickRef>(target: T, expected: string): T {
-  const type = pickType(target);
+  const type = pickType(inspect(target));
+  checkHandle(target);
   if (type !== expected) throw Error("Expected a " + expected + " pick, received " + type);
   return target;
 }
@@ -189,6 +188,7 @@ export function extraDamage(target: Weapon, label: Label): Action {
 
 export function situational(target: PickRef, label: Label): Action {
   if (typeof label === "string" && !label.trim()) throw Error("Expected a situation for situational");
+  if (target) checkHandle(target);
   return node({ kind: "situational", target, label });
 }
 
@@ -228,5 +228,5 @@ export function rangedAttack(target: Weapon): Amount {
 }
 
 export function attackCount(target: Weapon): Amount {
-  return node({ kind: "indexed", stat: { kind: "stat", target: checkedPick(target, "weapon"), field: "wNumAttTbl", step: "presentation" }, index: 0 });
+  return node({ kind: "indexed", stat: { kind: "stat", target: inspect(checkedPick(target, "weapon")), field: "wNumAttTbl", step: "presentation" }, index: 0 });
 }

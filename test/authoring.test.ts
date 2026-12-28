@@ -179,8 +179,10 @@ test("pick filters cannot silently turn an exclusion into an inclusion or an unf
   expect(() => pf.forEachBootstrap(pf.skills.fly, () => effects, skills)).toThrow("filter");
   for (const each of [program.forEachPick, program.forEachThing])
     expect(() => each(nested, [program.stop])).toThrow("exlcude");
-  expect(() => pf.feat({ ...base, inputs: [{ ...menu, from: nested }], effects })).toThrow("exlcude");
-  expect(() => compile(pf.adjustment({ ...base, inputs: [{ ...menu, from: skills }], effects }))).toThrow("filter");
+  // @ts-expect-error Direct builds can pass a literal menu.
+  expect(() => pf.feat({ ...base, inputs: [{ kind: "choice", from: nested }], effects })).toThrow("exlcude");
+  // @ts-expect-error Direct builds can pass a literal menu.
+  expect(() => compile(pf.adjustment({ ...base, inputs: [{ kind: "choice", from: skills }], effects }))).toThrow("filter");
   // @ts-expect-error A string must never invert an inclusion in a direct build.
   expect(() => pf.where(pf.hero.skills, { ...pf.knowledge, exclude: "false" })).toThrow("exclude");
 });
@@ -586,9 +588,10 @@ test("race menus and monster builders share creature type and size names", () =>
   const size = "small";
   const item = pf.monster({ ...monster, size, type });
   const menu = pf.chooseRace({ sizes: [size], types: [type] });
+  const xml = compile(pf.adjustment({ ...base, inputs: [menu.input], effects: [pf.title(menu.name)] }));
   for (const group of ["HasType", "RaceSize"]) {
     const value = item.tags!.find(t => t.group === group)!.tag;
-    expect(menu.input.groups![group]).toEqual([value]);
+    expect(xml).toContain(group + "." + value);
   }
   // @ts-expect-error A bare name cannot be mistaken for a typed reference.
   expect(() => pf.chooseRace({ types: ["animal"] })).toThrow("race type");

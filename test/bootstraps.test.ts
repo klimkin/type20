@@ -140,7 +140,7 @@ for (const [name, build] of Object.entries(idOnly)) {
 }
 
 test("an actor menu cannot disguise another record kind as a race query", () => {
-  const input = pf.chooseDefinition(pf.component("skill", "BaseRace"), { groups: { thingid: ["skFly"] } });
+  const input = pf.chooseDefinition(pf.components.skills, { groups: { thingid: ["skFly"] } });
   expect(() => compile(pf.adjustment({ ...base, effects, inputs: [input],
     // @ts-expect-error A skill query cannot choose a race.
     minion: { id: "mPet", race: { input, directSpeeds: [] } },

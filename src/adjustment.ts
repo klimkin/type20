@@ -1,23 +1,28 @@
-import { node, inspect, type Node } from "./adjustment/nodes";
+import { node, inspect, handle, checkHandle, type Node } from "./adjustment/nodes";
 import type * as IR from "./adjustment/nodes";
 import { checkCounter, type Counter as CounterData } from "./compiler/counter";
 import { checkObject, checkShape, type OptionShape, ruleLabel, withRuleContext } from "./compiler/identity";
 import { pickType, checkCollection, checkComponent, checkFilter, checkTarget, definitionGroups } from "./compiler/queries";
-import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
-export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
+import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice as DefinitionData, NativeRecord, Gizmo, Feature } from "./compiler/references";
+export type { Component, Filter, Collection, Minion, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export { component, record } from "./compiler/references";
+import { checkSource } from "./pf1/components";
 import { catalogRef, reference, type Reference } from "./pf1/validation";
 import { asFeature, recordId, recordName } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
 
-export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
-type Member<K extends string = string> = Readonly<{ kind: "member"; from: Collection<K> }>;
-export type PickRef<K extends string = string> = Choice<K> | Member<K> | Readonly<{ kind: "fixed"; type: K; id: string; displayName?: string }>
-  | Host<K>;
-// The item that carries a property. Each property record owns one.
-export type Host<K extends string = string> = Readonly<{ kind: "host"; type: K }>;
-export function where<K extends string>(from: Collection<K>, ...filters: Filter<NoInfer<K>>[]): Collection<K> {
+export type Choice<K extends string = string> = Node<IR.Choice<K>>;
+export type DefinitionChoice<K extends string = string> = Node<DefinitionData<K>>;
+type Member<K extends string = string> = Node<IR.Member<K>>;
+export type PickRef<K extends string = string> = Node<IR.PickRef<K>>;
+export type Host<K extends string = string> = Node<IR.Host<K>>;
+function checkPicks(from: Collection) {
   checkCollection(from);
+  checkSource(from.type, from.component, from.menu);
+}
+
+export function where<K extends string>(from: Collection<K>, ...filters: Filter<NoInfer<K>>[]): Collection<K> {
+  checkPicks(from);
   for (const filter of filters) checkFilter(from.type, filter);
   return { ...from, filters: [...(from.filters ?? []), ...filters] };
 }
@@ -36,23 +41,25 @@ export function chooseDefinition(source: string | Component, filter: DefinitionF
   for (const entry of filter.exclude ?? []) checkShape(entry, { group: "string", tag: "string" }, "Definition exclusion");
   const { component, type } = typeof source === "string" ? { component: source, type: source } : source;
   if (!type) throw Error("Expected a query component");
-  return { kind: "definitionChoice", component, recordType: type, ...filter };
+  return handle({ kind: "definitionChoice", component, recordType: type, ...filter });
 }
 export function definitionCount(query: DefinitionChoice): Label {
-  if (query?.kind !== "definitionChoice") throw Error("Expected a definition query for definitionCount");
+  if (inspect(query)?.kind !== "definitionChoice") throw Error("Expected a definition query for definitionCount");
+  checkHandle(query);
   return node({ kind: "definitionCount", query });
 }
 // Expressions must reference the same control object passed to inputs.
 export type Control = Choice | DefinitionChoice | Counter | TextInput;
 
 // Definitions are read-only. Looking one up never adds a pick to the hero.
-type Bootstrap = Readonly<{ kind: "bootstrap" }>;
+type Bootstrap = Node<IR.Bootstrap>;
 export type DefinitionRef<K extends string = string> = DefinitionChoice<K> | NativeRecord<K>;
 export type ThingRef = Bootstrap | DefinitionRef;
 export function pickOf<K extends string>(ref: NativeRecord<K>): PickRef<K> {
   checkTarget(ref, "pickOf");
   if (ref.kind !== "definition") throw Error("Expected a native record reference for pickOf");
-  return { kind: "fixed", type: ref.recordType, id: ref.id, ...(ref.displayName && { displayName: ref.displayName }) };
+  checkSource(ref.recordType, ref.component);
+  return handle({ kind: "fixed", type: ref.recordType, id: ref.id, ...(ref.displayName && { displayName: ref.displayName }) });
 }
 function namedTarget(ref: Reference) {
   const id = recordId(ref), displayName = recordName(ref);
@@ -70,7 +77,7 @@ export function gizmo(entity: string, ...contents: NativeRecord[]): Gizmo {
   return { entity, contents };
 }
 export function inGizmo<K extends string>(owner: Gizmo, source: Collection<K>): Collection<K> {
-  checkCollection(source);
+  checkPicks(source);
   if (source.minion || source.gizmo) throw Error("Collection already has an owner");
   return { ...source, gizmo: owner };
 }
@@ -90,10 +97,10 @@ export const hasBootstrap = (target: ThingRef, ref: Reference): Predicate =>
   node({ kind: "hasBootstrap", target, ...namedTarget(ref) });
 export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], source?: string | Component): Action => {
   checkTarget(target, "forEachBootstrap");
-  if (target.kind !== "definition" && target.kind !== "definitionChoice") throw Error("Expected a definition reference for forEachBootstrap");
+  if (inspect(target).kind !== "definition" && inspect(target).kind !== "definitionChoice") throw Error("Expected a definition reference for forEachBootstrap");
   if (typeof apply !== "function") throw Error("Expected a callback for forEachBootstrap");
   if (source !== undefined) checkComponent(source);
-  const item: Bootstrap = { kind: "bootstrap" };
+  const item: Bootstrap = handle({ kind: "bootstrap" });
   const component = typeof source === "string" ? source : source?.component;
   return node({ kind: "eachBootstrap", target, item, effects: apply(item), ...(component === undefined ? {} : { component }) });
 };
@@ -104,8 +111,9 @@ export function definitionIs(target: ThingRef, input: Reference): Predicate {
   checkTarget(target, "definitionIs");
   const ref = reference(input);
   if (!ref) throw Error("Missing definition reference");
-  if (typeof ref !== "string" && "recordType" in target && target.recordType !== ref.recordType)
-    throw Error("Expected a " + target.recordType + " reference");
+  const data = inspect(target);
+  if (typeof ref !== "string" && "recordType" in data && data.recordType !== ref.recordType)
+    throw Error("Expected a " + data.recordType + " reference");
   return node({ kind: "definitionIs", target, ...namedTarget(ref) });
 }
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => node({ kind: "tagIds", target, group });
@@ -113,12 +121,13 @@ export const tagNames = (target: PickRef | ThingRef, group: string): Label => no
 export const tagMax = (target: PickRef | ThingRef, group: string): Amount => node({ kind: "tagMax", target, group });
 export function appendDescription(label: Label, ref?: PickRef | Stat): Action {
   const target = inspect(ref);
+  if (target && target.kind !== "stat") checkHandle(target);
   return node({ kind: "appendDescription", label, ...(target && { target: target.kind === "stat" ? target.target : target }) });
 }
 
 export function choose<K extends string>(from: Collection<K>): Choice<K> {
-  checkCollection(from);
-  return { kind: "choice", from };
+  checkPicks(from);
+  return handle({ kind: "choice", from: Object.freeze({ ...from }) });
 }
 export function counter(options: { min?: number; max?: number; initial?: number } = {}): Counter {
   checkShape(options, { min: "value?", max: "value?", initial: "value?" }, "Counter");
@@ -163,7 +172,8 @@ export const below = comparison("below");
 export const equal = comparison("equal");
 export const atLeast = comparison("atLeast");
 export function matches<K extends string>(target: PickRef<K>, filter: Filter<NoInfer<K>>): Predicate {
-  const type = pickType(target);
+  const type = pickType(inspect(target));
+  checkHandle(target);
   checkFilter(type, filter);
   return node({ kind: "matches", target, filter });
 }
@@ -192,8 +202,9 @@ export function forEach<K extends string, T>(source: Collection<K> | View<K, T>,
   checkTarget(source, "forEach");
   if (typeof apply !== "function") throw Error("Expected a callback for forEach");
   if ("project" in source && typeof source.project !== "function") throw Error("Expected a view projection for forEach");
-  const item: Member<K> = { kind: "member", from: "project" in source ? source.from : source };
-  checkCollection(item.from);
+  const from = "project" in source ? source.from : source;
+  checkPicks(from);
+  const item: Member<K> = handle({ kind: "member", from });
   return node({ kind: "each", item, effects: apply("project" in source ? source.project(item) : item) });
 }
 
@@ -205,7 +216,10 @@ export const join = <T extends Label[]>(...parts: NonEmpty<T>): Label => node({ 
 export const attackSeries = (first: Amount, count: Amount, increment: number): Label =>
   node({ kind: "attackSeries", first, count, increment });
 export const title = (label: Label): Action => node({ kind: "title", label });
-export const annotate = (target: PickRef, label: Label): Action => node({ kind: "annotate", target, label });
+export function annotate(target: PickRef, label: Label): Action {
+  if (target) checkHandle(target);
+  return node({ kind: "annotate", target, label });
+}
 
 export type Addition = Node<IR.Addition>;
 export type Against = Node<IR.Against>;

@@ -1,3 +1,4 @@
+import { checkSource } from "./components";
 import { proficiencyWeapons } from "./combat-terms";
 import { checkCounter } from "../compiler/counter";
 import { signedField } from "./modifiers";
@@ -10,10 +11,11 @@ import { grantStages, scriptStep, timing } from "./timing";
 import { benefitTags, checkAdjustmentGrants } from "./grants";
 import { requireNative, identifier, signedInteger } from "./validation";
 import { abilityValue,nativeField,note,modify } from "./macros";
-import { inspect, type Control, type Action, type Amount, type Label, type Predicate, type Stat } from "../adjustment/nodes";
+import type { DefinitionChoice } from "../compiler/references";
+import { checkHandle, inspect, type PickRef, type ThingRef, type Control, type Action, type Amount, type Label, type Predicate, type Stat } from "../adjustment/nodes";
 import type {
-  Adjustment, Collection, DefinitionChoice, AdjustmentFeature, Filter,
-  Gizmo, Minion, PickRef, Prerequisite, Step, ThingRef,
+  Adjustment, Collection, AdjustmentFeature, Filter,
+  Gizmo, Minion, Prerequisite, Step,
 } from "../adjustment";
 import { reserve, reserveShared, type Bootstrap, type Thing, type ThingPart } from "../compiler/document";
 import { checkObject, checkShape, ruleLabel, thingId, validateIdentity, withRuleContext } from "../compiler/identity";
@@ -93,6 +95,9 @@ export class Context {
         this.bindings.set(input,{ field,owner: x.self });
       } else if (input.kind === "choice" || input.kind === "definitionChoice") {
         if (input.kind === "choice") checkCollection(input.from);
+        checkHandle(input);
+        if (input.kind === "definitionChoice" && input.component !== input.recordType)
+          checkSource(input.recordType, input.component);
         if (input.kind === "choice" && (input.from.minion || input.from.gizmo)) throw Error("Pick menus require the current hero");
         if (++menus > 2) throw Error("Only two selections fit on an adjustment");
         const group = menus === 1 ? "Adjustment" : "Adjust2nd";
@@ -190,6 +195,7 @@ export class Context {
   }
 
   reference(ref: ThingRef | PickRef): x.Target {
+    if (ref.kind !== "definition") checkHandle(ref);
     switch (ref.kind) {
       case "definition": return x.definition(ref.id);
       case "definitionChoice": return this.chosen(ref);
@@ -534,8 +540,9 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
   if (typeof race === "string") {
     races.push(["bootstrap", { thing: thingId(race) }]);
   } else {
-    if (race?.input?.kind !== "definitionChoice" || race.input.recordType !== "race") throw Error("Expected race choices");
-    const { input, directSpeeds } = race;
+    const input = inspect(race?.input);
+    if (input?.kind !== "definitionChoice" || input.recordType !== "race") throw Error("Expected race choices");
+    const { directSpeeds } = race;
     const ids = input.groups?.thingid;
     if (input.component !== "BaseRace" || !ids?.length) throw Error("Expected race choices");
     if (new Set(ids.map(value => value.toLowerCase())).size !== ids.length) throw Error("Duplicate race choice");

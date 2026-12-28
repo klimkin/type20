@@ -115,6 +115,24 @@ test("a catalog cannot silently discard a second record editor", () => {
   rejects(() => pf.catalog({ name: "Trial", records: [{ ...feat, editor }] }), /Conflicting record editors.*fEditor/);
 });
 
+// docs/simulator.md: the forged skill menu actually granted a weapon bonus.
+test("pick identity and menu source must agree even when types are skipped", () => {
+  const root = { id: "fStudy", name: "Study" };
+  const weaponAsSkill = { ...pf.hero.weapons, type: "skill" } as const;
+  const fake = { kind: "choice", from: weaponAsSkill } as never;
+  const menu = pf.choose(pf.hero.skills);
+  const { ...copy } = menu, { ...fixed } = pf.pickOf(pf.skills.fly);
+  for (const input of [fake, copy as never]) {
+    expect(() => pf.feat({ ...root, inputs: [input] })).toThrow(/builder/);
+    expect(() => compile(pf.adjustment({ ...root, inputs: [input], effects: [pf.title("Study")] }))).toThrow(/builder/);
+  }
+  expect(() => pf.skillBonus(fixed as never)).toThrow(/builder/);
+  expect(() => pf.choose(weaponAsSkill)).toThrow(/weapon/);
+  expect(() => pf.choose({ ...pf.hero.skills, menu: pf.hero.weapons.menu })).toThrow(/weapon/);
+  expect(() => pf.forEach(weaponAsSkill, () => [pf.title("Trial")])).toThrow(/weapon/);
+  expect(() => pf.feat({ ...root, inputs: [menu], effects: [pf.add(pf.skillBonus(menu), 2)] })).not.toThrow();
+});
+
 // docs/adjustments.md: inputs are counters, text controls or selection menus.
 // A selected menu must carry its source collection before emission can use it.
 test("adjustment controls diagnose missing values and malformed selection sources", () => {

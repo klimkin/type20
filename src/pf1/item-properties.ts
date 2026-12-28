@@ -2,7 +2,7 @@ import { grantStages } from "./timing";
 import { checkShape, describeInput, ruleLabel } from "../compiler/identity";
 import { quantity, nonnegative, type Identity, recordHeader } from "./validation";
 import { type Action as EffectAction, type Host } from "../adjustment";
-import type { Action, Label } from "../adjustment/nodes";
+import { handle, type Action, type Label, type Host as HostData } from "../adjustment/nodes";
 import { on, assignTag, hero, when } from "../program";
 import { cases, forEachPickWhere, stopIf, type Effects } from "../compiler/effects";
 import { absent, each, heroTagged, numberField, parent, present, tagValue } from "./expressions";
@@ -14,7 +14,7 @@ type Property<K extends string> = Identity<"itemProperty"> & RecordOptions<"equi
   price: { bonus: number; gold?: never } | { gold: number; bonus?: never }; casterLevel?: number;
 };
 
-function mentions(value: unknown, host: Host): boolean {
+function mentions(value: unknown, host: HostData): boolean {
   if (value === host) return true;
   return typeof value === "object" && value !== null && Object.values(value).some(v => mentions(v, host));
 }
@@ -28,13 +28,13 @@ function propertyText(action: Action): action is Extract<Action, { kind: "title"
 
 // A property's own text can name its carrier directly. Weapon statistics
 // and tags belong to each weapon receiving the property.
-function readsRecipient(label: Label, host: Host): boolean {
+function readsRecipient(label: Label, host: HostData): boolean {
   if (typeof label === "string" || label.kind === "name") return false;
   if (label.kind === "join") return label.parts.some(part => readsRecipient(part, host));
   return mentions(label, host);
 }
 
-function needsRecipient(action: Action, host: Host): boolean {
+function needsRecipient(action: Action, host: HostData): boolean {
   if ("effects" in action)
     return (action.kind === "when" && mentions(action.test, host)) ||
       action.effects.some(child => needsRecipient(child, host));
@@ -45,7 +45,7 @@ function needsRecipient(action: Action, host: Host): boolean {
 function property<K extends string>(spec: Property<K>, type: K, powerType: string, guards: Effects,
   spread?: (direct: Effects, passedOn: Effects) => Effects): CatalogRecord<"ItemPower"> {
   const header = recordHeader("ItemPower", spec, { ...effectShape, effects: "function?", price: "value", casterLevel: "value?" });
-  const host: Host<K> = { kind: "host", type };
+  const host = { kind: "host", type } as const;
   const { effects: build, price, ...record } = spec;
   const label = ruleLabel(spec.id, spec.name);
   if (!price || typeof price !== "object") throw Error(label + " — Expected a property price");
@@ -58,7 +58,7 @@ function property<K extends string>(spec: Property<K>, type: K, powerType: strin
     checkShape<{ gold: number }>(price, { gold: "value" }, label + " price");
     nonnegative(price.gold, "gold price", spec);
   }
-  const effects = build ? build(host) : [];
+  const effects = build ? build(handle(host)) : [];
   if (!Array.isArray(effects)) throw Error(label + " — Expected an array from effects, received " + describeInput(effects));
   if (!effects.length && !spec.grants?.length && !spec.uses) throw Error(label + " — Property without effects: " + spec.name + ", effects received []");
   const compiled = recordEffects({ ...record, effects }, { guards, host: { ref: host, target: parent },

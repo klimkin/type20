@@ -1,9 +1,9 @@
-import { node, inspect, type Action as ActionNode } from "../adjustment/nodes";
+import { node, inspect, type Choice, type Host, type Action as ActionNode } from "../adjustment/nodes";
 import { grantStages } from "./timing";
 import { grantLink, type GrantTarget } from "./grants";
 import { lookup } from "./validation";
 import { integerInRange, checkShape, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
-import { add, type Action, type Amount, type Choice, type Host, type NativeRecord } from "../adjustment";
+import { add, type Action, type Amount, type NativeRecord } from "../adjustment";
 import type { Effects } from "../compiler/effects";
 import { absent, fieldTest, numberField, present, self, type Numeric, type Selection, type Target } from "./expressions";
 import { stopIf } from "../compiler/effects";

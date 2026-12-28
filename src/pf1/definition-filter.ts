@@ -1,4 +1,4 @@
-import type { DefinitionChoice } from "../adjustment";
+import type { DefinitionChoice } from "../compiler/references";
 import { definitionGroups } from "../compiler/queries";
 import { grouped, matchAny, tagged, without, type Filter } from "./expressions";
 import { identifier } from "./validation";

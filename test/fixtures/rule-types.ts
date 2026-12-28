@@ -53,6 +53,20 @@ export function controls() {
   const skill = pf.choose(pf.hero.skills);
   const race = pf.chooseDefinition(pf.components.races);
   const menus = [weapon, skill] as const;
+  // docs/dsl.md: picks and menus retain their original identity.
+  // @ts-expect-error A fixed reference must come from pickOf.
+  pf.skillBonus({ kind: "fixed", type: "skill", id: "skFly" });
+  // @ts-expect-error A hand-written pick menu cannot claim a different kind.
+  pf.feat({ ...trial, inputs: [{ kind: "choice", from: pf.hero.skills }] });
+  // @ts-expect-error Definition menus must come from chooseDefinition.
+  pf.adjustment({ ...trial, inputs: [{ kind: "definitionChoice", component: "BaseRace", recordType: "race" }] });
+  const { ...copy } = skill;
+  // @ts-expect-error A copy of a menu has no binding.
+  pf.skillBonus(copy);
+  // @ts-expect-error Host references belong to the property callback.
+  pf.keen({ kind: "host", type: "weapon" });
+  // @ts-expect-error A loop member cannot be made by hand.
+  pf.weaponBonus({ kind: "member", from: pf.hero.weapons });
   const three = [...menus, pf.choose(pf.hero.armor)] as const;
   pf.feat({ ...trial, inputs: menus });
   // @ts-expect-error The two-menu limit applies to a variable too.

@@ -63,10 +63,14 @@ custom form entry points. Rules can share helpers within `rules/`.
 Diagnostics can reuse rules and import `type20/core` and `type20/herolab`.
 Keep imports of compiler internals inside the library.
 
-Actions, targets, predicates and calculated values are opaque in TypeScript.
+Actions, targets, predicates, picks, menus and calculated values are opaque in TypeScript.
 Build them with functions such as `add`, `skillBonus` and `above`. Pass the
 result to another builder unchanged. To vary a rule, pass different arguments
 to its builder. Copying an action with object spread loses its type.
+
+Use `pickOf` for a fixed record, `choose` for a hero pick and
+`chooseDefinition` for a definition. Reuse the same menu in `inputs`
+and in its effects. A copied menu loses its binding.
 
 In ordinary examples, pass the record or stat itself to the builder.
 Use [named references](catalogs.md#author-a-record) such as `skills.fly`

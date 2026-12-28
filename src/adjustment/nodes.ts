@@ -1,20 +1,32 @@
-import type { Control as Input, DefinitionRef, PickRef, Procedure, SavedCounters, Step, ThingRef } from "../adjustment";
-import type { Collection, DefinitionChoice, Filter, Minion } from "../compiler/references";
+import type { Control as Input, Procedure, SavedCounters, Step } from "../adjustment";
+import type { Collection, DefinitionChoice, Filter, Minion, NativeRecord, Node } from "../compiler/references";
 import type { Counter } from "../compiler/counter";
 import type { ValueMacro } from "../pf1/macros";
 
-// The public type has no constructible fields. Spreading a handle loses
-// its protected member, so changing a copy cannot produce another handle.
-// The compiler uses the original object, preserving control identity.
-export declare class Node<T> {
-  protected readonly data: T;
-  private constructor();
-}
+export type { Node };
 
 export type TextInput = Readonly<{ kind: "text"; initial: string }>;
 export type Control = Data<Input>;
-type Bootstrap = Extract<ThingRef, { kind: "bootstrap" }>;
-type Member = Extract<PickRef, { kind: "member" }>;
+export type Bootstrap = Readonly<{ kind: "bootstrap" }>;
+export type Choice<K extends string = string> = Readonly<{ kind: "choice"; from: Collection<K> }>;
+export type Member<K extends string = string> = Readonly<{ kind: "member"; from: Collection<K> }>;
+export type Host<K extends string = string> = Readonly<{ kind: "host"; type: K }>;
+export type PickRef<K extends string = string> = Choice<K> | Member<K> | Host<K>
+  | Readonly<{ kind: "fixed"; type: K; id: string; displayName?: string }>;
+type DefinitionRef = DefinitionChoice | NativeRecord;
+export type ThingRef = Bootstrap | DefinitionRef;
+
+// Bindings use object identity. An unchecked build must reject a copy
+// even when its enumerable fields happen to describe a valid menu.
+const handles = new WeakSet<object>();
+export function handle<const T extends PickRef | DefinitionChoice | Bootstrap>(value: T): Node<T> {
+  handles.add(value);
+  return Object.freeze(value) as unknown as Node<T>;
+}
+export function checkHandle(value: object) {
+  if (!handles.has(value)) throw Error("Expected a pick or menu from a builder such as pickOf, choose or chooseDefinition");
+}
+
 // A widened Stat may still be a check. It is safe to read as an amount
 // only when its type rules out that case.
 export type Stat = Readonly<{ kind: "stat"; target: PickRef; field: string; step: Step; displayName?: string; check?: true }>;
