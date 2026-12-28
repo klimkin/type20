@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { verificationWorkspace } from "./workspace";
 
@@ -41,16 +42,19 @@ function markdownHeadings(text: string) {
   return ids;
 }
 
-test("local Markdown heading links resolve in the README and guides", async () => {
+test("local links in the public documentation resolve to files, directories and headings", async () => {
   const pages = new Map<string,string>();
-  for (const file of ["README.md", ...new Bun.Glob("docs/**/*.md").scanSync()]) {
+  const guides = new Bun.Glob("docs/**/*.md").scanSync();
+  for (const file of ["README.md", "CONTRIBUTING.md", "THIRD_PARTY_NOTICES.md", ...guides]) {
     const text = await Bun.file(file).text();
     pages.set(resolve(file), text.replace(/^ *```[^\n]*\n[\s\S]*?^ *```\s*$/gm, ""));
   }
   const headings = new Map([...pages].map(([file,text]) => [file, markdownHeadings(text)]));
   for (const [file,text] of pages) {
-    for (const [link,path,anchor] of text.matchAll(/\]\(([^\s#):]*?\.md|)#([^\s)]+)\)/g)) {
+    for (const [link,path,anchor] of text.matchAll(/\]\(([^\s#):]*)(?:#([^\s)]+))?\)/g)) {
       const target = path ? resolve(dirname(file),decodeURIComponent(path)) : file;
+      expect(existsSync(target), file+" "+link).toBe(true);
+      if (!anchor || !target.endsWith(".md")) continue;
       const ids = headings.get(target);
       expect(ids, file+" "+link).toBeDefined();
       expect(ids!.has(decodeURIComponent(anchor!)), file+" "+link).toBe(true);
