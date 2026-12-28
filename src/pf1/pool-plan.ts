@@ -3,7 +3,7 @@ import { callable, declare, increase, procedure, set, stopIf, when } from "../co
 import { absent, atLeast, compareText, gt, local, lt, ne, present, subtract, type Text } from "./expressions";
 import { gather, groups, indexed } from "../compiler/collections";
 import { trackerStore } from "../patterns/tracker-store";
-import type { Plan } from "../patterns/plan";
+import type { Plan, PooledPlan } from "../patterns/plan";
 
 // Both files must reject an invalid tracker. Its saved layout only needs
 // the distinct pairs and their lifetimes, before sorting or naming rows.
@@ -35,7 +35,7 @@ export function poolSettings(plan: Plan) {
   return { prefix, policy, state };
 }
 
-export function poolPlan(plan: Plan) {
+export function poolPlan(plan: PooledPlan) {
   const { prefix, policy, state } = poolSettings(plan);
   const { checks, mods, lifetimes } = plan;
   const { cost } = policy;

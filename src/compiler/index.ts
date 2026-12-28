@@ -1,7 +1,7 @@
 import { type DataEntry,type Entity,type Thing,type ThingPart,renderEntries,dataFile } from "./document";
 import { type Evaluation, callsProcedure, compileSharedEvaluation } from "./program";
 
-function documentXml(body: string, signature = "Data", encoding = "UTF-8") {
+function documentXml(body: string, signature: "Data" | "Structure", encoding = "UTF-8") {
   return `<?xml version="1.0" encoding="${encoding}"?>
 <document signature="Hero Lab ${signature}">
 ${body}

@@ -95,7 +95,7 @@ function changingGuards(analysis: Analysis, effects: Effect[]) {
 
 // Adjacent effects in one script share a priority. Across separately
 // emitted entries a dependency needs a strictly later priority.
-export function resolve(analysis: Analysis, description: DescriptionStep = "checks") {
+export function resolve(analysis: Analysis, description: DescriptionStep) {
   analysis.validate();
   const effects = [...analysis.effects.values()];
   for (let i = 0; i < effects.length; i++)

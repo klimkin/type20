@@ -1,6 +1,6 @@
 import { node, type Node, type PlainAddition, type Against, type Data } from "../adjustment/nodes";
-import { checkMagnitude, signedFields } from "./modifiers";
-import { armorClassId, dodgeField } from "./bonus-fields";
+import { checkMagnitude } from "./modifiers";
+import { armorClassId, dodgeField, signedFields } from "./bonus-fields";
 import { integerInRange, checkShape, describeInput } from "../compiler/identity";
 import { signedInteger } from "./validation";
 import type { dodgeBonus } from "./adjustments";

@@ -1,7 +1,7 @@
 import { checkSource } from "./components";
 import { proficiencyWeapons } from "./combat-terms";
 import { checkCounter } from "../compiler/counter";
-import { signedField } from "./modifiers";
+import { signedField } from "./bonus-fields";
 import { inputsOf, conditionReads, schedule, TimingError } from "./dependencies";
 import { Analysis, analyzeAdjustment } from "./analysis";
 import { base, OrderingError, resolve, type Slot } from "./resolution";

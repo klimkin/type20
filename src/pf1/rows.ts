@@ -3,10 +3,10 @@ import type { DataEntry,Thing } from "../compiler/document";
 import { procedure,type Effects } from "../compiler/effects";
 import type { Numeric } from "./expressions";
 import { callsProcedure,compileProcedure,compilePrograms,scheduled } from "../compiler/program";
-import type { Plan } from "../patterns/plan";
+import type { RowPlan } from "../patterns/plan";
 import { scripts } from "./scripts";
 
-export function rowEntries(d: Plan): DataEntry[] {
+export function rowEntries(d: RowPlan): DataEntry[] {
   const { n, layout, slots: rows } = d;
   const { init, reference, show, display, ...steps } = scripts(d);
   // The bootstraps and priorities identify individual rows. Each script

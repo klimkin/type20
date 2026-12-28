@@ -15,6 +15,12 @@ test("author errors cannot mask a crash inside a builder", () => {
   expect(() => rejects(() => { throw Error("effects", { cause: crash }); }, /effects/)).toThrow(TypeError);
 });
 
+test("tag inheritance always targets the current record (examples/advanced/field-study.ts)", () => {
+  const leopard = pf.record(pf.components.races, "rmLeopard");
+  // @ts-expect-error A direct build must also reject an extra destination.
+  rejects(() => pf.inheritTags(leopard, "HasType", p.hero), /inheritTags.*current record/);
+});
+
 // docs/dsl.md and docs/commands.md: only declared reads are available.
 // See the fighter trial in docs/adjustments.md for the two valid reads.
 test("dynamic expressions cannot invent numeric reads or change their arguments", () => {

@@ -42,10 +42,6 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
   checkShape(batch, { native: "value?", mode: "string", replacement: "boolean?", pool: "array", count: "value" }, "Draw");
   const { count, pool, mode } = batch;
   for (const row of pool) checkShape(row, { target: "value", effect: "value" }, "Effect row");
-  const prefix = layout?.kind === "pools" ? layout.prefix : undefined;
-  const prefixes = layout && layout.kind !== "pools" ? layout :
-    { childPrefix: prefix ?? parent, tagPrefix: prefix ?? parent, labelPrefix: "#" };
-  literal(prefixes.labelPrefix);
   if (source.help) literal(source.help);
   if (source.reference) {
     if (source.reference.name !== undefined) literal(source.reference.name);
@@ -55,22 +51,25 @@ function validate({ id: parent, source, batch, layout, endWhen }: RowDefinition)
     );
   }
   requireValid(integerInRange(count, 1) && pool.length > 0 && (batch.native !== undefined || batch.replacement || count <= pool.length), "Invalid row count: " + describeInput(count) + ", pool: " + describeInput(pool));
-  requireValid(prefix !== undefined || count * 3 <= stateBudget, "Serialized rows exceed backend budget for row count: " + describeInput(count));
   requireValid(mode === "fixed" || mode === "sample", "Invalid batch mode: " + describeInput(mode));
   if (mode === "fixed") requireValid(count === pool.length, "Invalid fixed row count: " + describeInput(count));
   requireValid(endWhen === "manual" || endWhen === "allConsumed", "Invalid end condition: " + describeInput(endWhen));
-  if (prefix !== undefined) requireValid(count <= (layout?.kind === "pools" ? layout.tracking?.storage?.codec?.max ?? 35 : 35),"Pool exceeds counter capacity for row count: " + describeInput(count));
-  const slots = Array.from({ length: count }, (_, i) => i + 1);
-  if (prefix !== undefined) {
+  if (layout?.kind === "pools") {
+    const { prefix, tracking, reroll } = layout;
     id(prefix);
-    return { layout: prefixes, slots, prefix };
+    requireValid(count <= (tracking.storage?.codec?.max ?? 35), "Pool exceeds counter capacity for row count: " + describeInput(count));
+    return { prefix, tracking, reroll };
   }
+  requireValid(count * 3 <= stateBudget, "Serialized rows exceed backend budget for row count: " + describeInput(count));
+  const prefixes = layout ?? { childPrefix: parent, tagPrefix: parent, labelPrefix: "#" };
+  literal(prefixes.labelPrefix);
+  const slots = Array.from({ length: count }, (_, i) => i + 1);
   for (const i of slots) {
     id(prefixes.tagPrefix + i);
     id(prefixes.childPrefix + i);
     requireValid(prefixes.childPrefix + i !== parent, "Child ID duplicates parent");
   }
-  return { layout: prefixes, slots, prefix };
+  return { layout: prefixes, slots, prefix: undefined };
 }
 
 function guardsOf(selector: Selector) {
@@ -147,7 +146,8 @@ function tokens(keys: string[],alphabet: string) {
 }
 
 export function lower(definition: RowDefinition) {
-  const { layout, slots, prefix } = validate(definition);
+  const settings = validate(definition);
+  const { prefix, tracking } = settings;
   validateIdentity(definition);
   const {
     id: parent,
@@ -210,7 +210,6 @@ export function lower(definition: RowDefinition) {
     }
     return { ...guard, keys, flags };
   });
-  const tracking = definition.layout?.kind === "pools" ? definition.layout.tracking : undefined;
   if (tracking?.targetOrder !== undefined) {
     requireValid(tracking.editor === "counters", "targetOrder requires the counters editor");
     const remaining = new Map(checks);
@@ -228,11 +227,7 @@ export function lower(definition: RowDefinition) {
     id: parent,
     placement: definition.placement,
     source,
-    layout,
-    prefix,
-    tracking,
-    reroll: definition.layout?.kind === "pools" && !!definition.layout.reroll,
-    slots,
+    ...settings,
     endWhen,
     n: count,
     mode,
@@ -250,3 +245,5 @@ export function lower(definition: RowDefinition) {
   };
 }
 export type Plan = ReturnType<typeof lower>;
+export type RowPlan = Extract<Plan, { prefix: undefined }>;
+export type PooledPlan = Extract<Plan, { prefix: string }>;

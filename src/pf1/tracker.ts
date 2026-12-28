@@ -4,13 +4,13 @@ import { compileProcedure, compilePrograms, scheduled } from "../compiler/progra
 import type { DataEntry } from "../compiler/document";
 import { poolPlan } from "./pool-plan";
 import { poolScripts } from "./tracker-programs";
-import type { Plan } from "../patterns/plan";
+import type { PooledPlan } from "../patterns/plan";
 import { spellReference } from "./scripts";
 import { instances } from "./instances";
 import { poolForm,poolControls } from "./pool-form";
 import { counterGrid } from "./pool-grid";
 
-export function poolEntries(plan: Plan): DataEntry[] {
+export function poolEntries(plan: PooledPlan): DataEntry[] {
   const model = poolPlan(plan);
   const { consumables, entity, abilityId, source: { name } } = model;
   const reference = spellReference(plan);

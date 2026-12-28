@@ -14,7 +14,7 @@ import { Context } from "./adjustment-entries";
 import { requirement, type Requirement } from "./traits";
 
 // The checkbox label, or true to show the record's own name.
-export type Toggle = string | true;
+type Toggle = string | true;
 type Bound = { ref: Host; target: Target };
 type Spread = { target?: Target; combine: (direct: Effects, passedOn: Effects) => Effects };
 // Some native checks are not ready in every phase.

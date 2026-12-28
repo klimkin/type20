@@ -8,8 +8,6 @@ export function checkMagnitude(amount: number) {
   if (!Number.isSafeInteger(amount) || !amount) throw Error("Expected a signed check modifier amount, received " + describeInput(amount));
 }
 
-export { signedFields, signedField } from "./bonus-fields";
-
 export function applyModifier(target: Target, mod: Modifier, stacks: Numeric) {
   if (mod.operation === "maximum") return modify("bonus", mod.field, target, mod.delta, true);
   const change = mod.delta < 0 ? decrease : increase;

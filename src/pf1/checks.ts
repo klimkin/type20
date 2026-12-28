@@ -1,10 +1,10 @@
 import { node } from "../adjustment/nodes";
 import { integerInRange } from "../compiler/identity";
-import { saveIds } from "./bonus-fields";
+import { saveIds, signedFields } from "./bonus-fields";
 import { modifier, effectTarget, type Check } from "../dsl";
 import { child, each, type Filter } from "./expressions";
 import { forEachPick } from "../compiler/effects";
-import { applyModifier, checkMagnitude, signedFields } from "./modifiers";
+import { applyModifier, checkMagnitude } from "./modifiers";
 import type { Amount, Collection } from "../adjustment";
 
 export function collectionCheck(key: string,label: string,source: Collection,filter?: Filter) {

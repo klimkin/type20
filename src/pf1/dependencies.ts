@@ -11,8 +11,8 @@ import { valueMacros } from "./macros";
 // attributes in Attributes and external skill ranks at PostAttr 11000.
 // Attributes finish at Attributes/100002. BaseArmor adds arBonus at PostAttr 5000.
 // Specific weapons inherit damage at PostAttr 15000 and attacks at 21000.
-export type Read = { step: Step; source: string } | undefined;
-export function later(a: Step, b: Step) {
+type Read = { step: Step; source: string } | undefined;
+function later(a: Step, b: Step) {
   const [x, p] = timing[a], [y, q] = timing[b];
   return x === y ? p > q : phases.indexOf(x) > phases.indexOf(y);
 }
@@ -77,7 +77,7 @@ export function amountReads(value: Amount, onRead?: Observe): Read {
       if (value.check) throw Error("A check target is not a number. Use bonusOf for its additive field or totalOf for an individual skill or save.");
       if (value.step === "attributeBonus") {
         if (value.target.kind === "fixed") onRead?.(scoreAccess(value.target.id, value.target.displayName));
-        return { step: "scoresReady", source: value.step === "attributeBonus" ? "abilityScore" : value.field };
+        return { step: "scoresReady", source: "abilityScore" };
       }
       if (value.step === "presentation" || value.step === "actorSummary")
         return { step: value.step, source: value.field };

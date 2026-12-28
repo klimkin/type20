@@ -9,7 +9,7 @@ import {
   root,self,subtract,sum,tagged,textField,uppercase,type Numeric,
 } from "./expressions";
 import { drawPlan } from "../patterns/draw";
-import type { Plan } from "../patterns/plan";
+import type { Plan, RowPlan } from "../patterns/plan";
 
 const duration = textField("pDuration"),saved = textField("pDuration",root);
 const on = numberField("pIsOn"),parent = numberField("pIsOn",root);
@@ -38,7 +38,7 @@ export function spellReference({ source }: Plan): Effects {
   ];
 }
 
-export function scripts(d: Plan) {
+export function scripts(d: RowPlan) {
   const { n,layout,checks,mods,slots: rows } = d;
   const codes = checks.map(c => d.targetCode(c.key)).join("");
   const flags = local("flags","string"),alive = local("alive"),showAll = local("showall");

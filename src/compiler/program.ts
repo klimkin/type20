@@ -180,7 +180,7 @@ export function guarded(programs: readonly Program[],guards: Effects): Program[]
 }
 
 // Classic rejects large scripts near 64 branches. Keep each action with its locals.
-export function batches(phase: Phase,priority: number,blocks: Effects[],guards: Effects = []) {
+function batches(phase: Phase,priority: number,blocks: Effects[],guards: Effects) {
   const programs: Program[] = [];
   let batch: Effects = [],conditions = 0;
   const cost = (body: Effects) => renderEffects(body).match(/^ *(?:else)?if *\(/gm)?.length ?? 0;
