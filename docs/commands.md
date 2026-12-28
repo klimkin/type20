@@ -38,9 +38,16 @@ and hyphens with a hyphen. The default path is `output/Type20-<name>-DSL.user`
 or `.aug` for a structure. Export a string named `outputName` to replace
 `<name>-DSL` with a stable filename stem.
 
-An explicit output path overrides that default for one module. The CLI puts
-`Type20-` at the start of the filename exactly once. A companion structure
+An explicit output path overrides that default for one module. Give data
+files a `.user` extension and standalone structures a `.aug` extension.
+The CLI rejects a missing or mismatched extension before writing files.
+The CLI puts `Type20-` at the start of the filename exactly once. A companion structure
 uses the same stem and the `.aug` extension. Builds leave unrelated files in place.
+
+In a December 28, 2026 trial on a fresh hero, swapping the extensions
+on a tracker and its companion made Classic reject the data file under
+`.aug` because its document signature did not match. The same files
+loaded with the correct extensions.
 
 Both batch commands compile every source, check for filename collisions and
 stage all files before replacing existing output. A rule error leaves the

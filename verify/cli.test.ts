@@ -228,6 +228,21 @@ test("the CLI prefixes only the filename and keeps the pair together", async () 
   expect(await build("examples/training.ts", file("training.user"))).toEqual([file("Type20-training.user")]);
 });
 
+// docs/commands.md assigns one extension to each Hero Lab document kind.
+test("explicit outputs cannot swap data and structure files", async () => {
+  const structure = file("structure.ts");
+  await Bun.write(structure, `export default ${JSON.stringify(companion(harrowing))} as const;`);
+  const previous = Bun.file(file("Type20-held.aug"));
+  await Bun.write(previous, "original");
+  for (const path of ["held.aug", "held", "held.txt", "Type20-.user"])
+    await expect(build("rules/harrowing.ts", file(path))).rejects.toThrow(".user");
+  expect(await previous.text()).toBe("original");
+  expect(await Bun.file(file("Type20-held.aug.aug")).exists()).toBe(false);
+  await expect(build(structure, file("wrong.user"))).rejects.toThrow(".aug");
+  expect(await build(structure, file("layout.AUG"))).toEqual([file("Type20-layout.AUG")]);
+  expect(await Bun.file(file("Type20-layout.AUG")).text()).toBe(compile(companion(harrowing)!));
+}, 15000);
+
 test("probe timing, selection and reload", () => checkProbe(output("Type20-Check-DSL.user")));
 
 test("direct builds refuse retired options and ambiguous fallbacks without replacing output", async () => {

@@ -1,13 +1,16 @@
 #!/usr/bin/env bun
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { lstatSync, realpathSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { companion, compile, type Input } from "./herolab";
 
-function prefixed(path: string) {
-  const name = basename(path).replace(/^(?:Type20-)+/i, "");
-  return join(dirname(path), `Type20-${name}`);
+function outputPath(path: string, suffix: "user" | "aug") {
+  const ext = extname(path);
+  const stem = basename(path, ext).replace(/^(?:Type20-)+/i, "");
+  if (!stem.trim() || ext.toLowerCase() !== "." + suffix)
+    throw Error(`Expected a .${suffix} output filename, received ${path}`);
+  return join(dirname(path), `Type20-${stem}${ext}`);
 }
 
 type Artifact = { path: string; previousName: string; content: string };
@@ -62,14 +65,13 @@ export async function prepareArtifacts(input: string | readonly string[] = "buil
     const primary = Array.isArray(rule) ? rule[0]! : rule;
     const name = primary.source.name.replace(/[^A-Za-z0-9_-]+/g, "-");
     const suffix = primary.kind === "structure" ? "aug" : "user";
-    const file = output ?? join("output", `${outputName ?? name + "-DSL"}.${suffix}`);
+    const file = outputPath(output ?? join("output", `${outputName ?? name + "-DSL"}.${suffix}`), suffix);
     const structure = companion(rule);
     const files = [{ path: file, content: xml }];
-    if (structure) files.push({ path: file.replace(/(\.user)?$/i, ".aug"), content: compile(structure) });
-    for (const { path: requested, content } of files) {
-      const path = prefixed(requested);
+    if (structure) files.push({ path: file.replace(/\.user$/i, ".aug"), content: compile(structure) });
+    for (const { path, content } of files) {
       if (outputs.has(path.toLowerCase())) throw new Error(`Duplicate output: ${path}`);
-      const previousName = originalName ? originalName + (path.endsWith(".aug") ? ".aug" : ".user") : basename(requested);
+      const previousName = originalName ? originalName + extname(path).toLowerCase() : basename(path).slice("Type20-".length);
       outputs.set(path.toLowerCase(), { path, previousName, content });
     }
     const prefix = xml.match(/debug "(T20 [a-f0-9]{8} \w+) /)?.[1];
