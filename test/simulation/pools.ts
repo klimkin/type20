@@ -23,6 +23,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   type Binding = {id:string;field:string};
   const controls = new Map<string,{max?:Binding;used?:Binding}>();
   const childComponents = new Map<string,string>();
+  const childTags = new Map<string,string[]>();
   const children: Record<string,Fields> = {};
   for (const boot of child.all("bootstrap")) {
     const id = boot.attr("thing"), thing = doc.one("thing",{id});
@@ -31,6 +32,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
     const component = thing.attr("compset"), label = thing.attr("name");
     assert.equal(rowTemplate.attr("compset"),component);
     childComponents.set(id,component);
+    childTags.set(id,thing.all("tag").map(t => t.attr("group")+"."+t.attr("tag")));
     // Classic validates portal fields against the template's component set.
     // See the failed InPlay trial in docs/adjustment-storage.md.
     const portal = rowTemplate.one("portal");
@@ -109,7 +111,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
           if (childComponents.get(id) === "Tracker") limits[id] = row.trkMax!;
       }
       const {index,evaluate} = job;
-      if (!index) evaluate(root, { ...context,children,components });
+      if (!index) evaluate(root, { ...context,children,components,childTags });
       else if (root.pIsOn) evaluate(actions[index-1]!, { ...context, tags: tags[index-1]! });
     }
     for (const [i,a] of actions.entries()) {

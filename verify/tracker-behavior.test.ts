@@ -54,6 +54,27 @@ test("Harrowing pairs bonuses across rows and groups ongoing save penalties on t
   ]);
 });
 
+// Source: docs/adjustment-storage.md#iterating-over-counter-children.
+test("counter edits stay with their bonus even if children are visited backwards", () => {
+  const { fresh, run, field, useLimit } = pools(harrowing);
+  const hero = fresh(), options = { alignment: null };
+  run(hero, options);
+  hero.children = Object.fromEntries(Object.entries(hero.children).reverse());
+  field(hero, "Any d20 +2", "max", 1);
+  field(hero, "Fortitude +1", "max", 1);
+  run(hero, options);
+  expect(useLimit(hero, "Any d20 +2")).toBe(1);
+  expect(useLimit(hero, "Fortitude +1")).toBe(1);
+  field(hero, "Any d20 +2", "used", 1);
+  field(hero, "Skills -1", "max", 1);
+  expect(run(hero, options)).toEqual([[0,0,0,-1,0,0], zero]);
+  expect(hero.labels.summary).toBe("3 / 9 assigned");
+  expect(hero.labels.remaining).toBe("1 / 2 remaining");
+  run(hero, { ...options, loading: true });
+  expect(field(hero, "Any d20 +2", "used")).toBe(1);
+  expect(field(hero, "Fortitude +1", "used")).toBe(0);
+});
+
 // Source: docs/adjustment-storage.md, Fortitude counters on a fresh hero.
 test("Used limits follow the new draw immediately, without a manual edit", () => {
   const { fresh, run, press, field, useLimit } = pools(harrowing);

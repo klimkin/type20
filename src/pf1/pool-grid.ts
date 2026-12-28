@@ -1,10 +1,11 @@
 import { compileEditor,place,type Placement } from "../compiler/editor";
-import { allowEdits,cases,declare,set,stopIf,when,type Effect,type Effects } from "../compiler/effects";
-import { indexed,length,mid,same } from "../compiler/collections";
-import { decimal } from "../compiler/counter";
+import { gizmo,inGizmo } from "../adjustment";
+import { components } from "./components";
+import { allowEdits,cases,declare,forEachPick,increase,set,stopIf,when,type Effect,type Effects } from "../compiler/effects";
+import { indexed,length,mid,replaceCell,same } from "../compiler/collections";
 import { type DataEntry,type Thing } from "../compiler/document";
-import { absent,atLeast,attached,eq,format,gt,loading,local,lt,numberField,
-  present,subtract,type Numeric,type Test } from "./expressions";
+import { absent,atLeast,each,eq,gt,loading,local,lt,numberField,
+  present,subtract,tagNumber,type Numeric,type Test } from "./expressions";
 import { bindings,type poolControls } from "./pool-form";
 import { renderEditor } from "./owner-form";
 import type { PoolPlan } from "./pool-plan";
@@ -13,43 +14,50 @@ import { state as fields } from "./state";
 type Pool = PoolPlan["pools"][number];
 // A template can only bind fields owned by its pick. Keep the control,
 // component set and child identifier together for each column.
-const drawnColumn = { key:"C",compset:"InPlay",field:fields.userValue } as const;
-const usedColumn = { key:"U",compset:"Tracker",field:fields.trackerUsed } as const;
+const drawnColumn = { key:"C",compset:"InPlay",source:components.adjustments,field:fields.userValue } as const;
+const usedColumn = { key:"U",compset:"Tracker",source:components.trackers,field:fields.trackerUsed } as const;
 type Column = typeof drawnColumn | typeof usedColumn;
 const childId = (plan: PoolPlan,pool: Pool,column: Column) => plan.prefix+column.key+pool.index;
-const counter = (plan: PoolPlan,pool: Pool) => {
-  const pick = attached(childId(plan,pool,drawnColumn));
-  const tracker = attached(childId(plan,pool,usedColumn));
-  return { max: numberField(drawnColumn.field.id,pick),used: numberField(usedColumn.field.id,tracker),
-    ready: numberField("pMode",pick),bound: numberField("trkMax",tracker) };
-};
 
 // The controls are an editable copy. Only accept a complete, valid edit
 // from a previously displayed grid. Load, redraw and In-Play spending
 // always flow the other way, from the saved reading to the controls.
 function changes(plan: PoolPlan) {
-  const { state,pools,consumables,size } = plan;
+  const { state,pools,size } = plan;
   const { backing,empty } = state.layout;
   const saved = local("snapshot","string"),candidate = local("candidate","string"),prior = local("prior","string");
   const exists = present(length(backing));
   const snapshot = [declare(saved),set(saved,empty),when(exists,[set(saved,backing)]),...state.inspect(saved)];
-  // Only the child references are static. Pack their values once and
-  // check the candidate with the same procedure used for loaded data.
-  const drawn = pools.map(p => counter(plan,p).max);
-  const used = consumables.map(p => counter(plan,p).used);
-  const encode = (value:Numeric) => state.codec.encode(value);
+  // Display order and iteration order are independent of the save. Each
+  // child carries its one-based position within its own segment.
+  const index = local("cellidx"),ready = numberField("pMode",each);
+  const drawn = numberField(drawnColumn.field.id,each), used = numberField(usedColumn.field.id,each);
+  function visit(column: Column, body: Effects) {
+    const count = column === drawnColumn ? pools.length : size;
+    if (!count) return [];
+    return [forEachPick(inGizmo(gizmo(plan.entity),column.source),[
+      set(index,subtract(tagNumber(each,"Value"),1)),
+      stopIf(lt(index,0)),stopIf(atLeast(index,count)),...body,
+    ])];
+  }
+  function collect(column: Column) {
+    const amount = column === drawnColumn ? drawn : used;
+    const segment = column === drawnColumn ? state.counts : state.spent;
+    return visit(column,[
+      ...(column === drawnColumn ? [stopIf(absent(ready))] : []),
+      stopIf(lt(amount,0)),stopIf(gt(amount,state.codec.max)),
+      increase(index,segment.start),
+      replaceCell(candidate,empty.length,index,state.codec.encode(amount)),
+    ]);
+  }
   const spent = (data: typeof saved,slot:Numeric) => indexed(data,size,1,state.spent.start).at(slot);
   const read: Effects = [
     stopIf(present(loading)),stopIf(present(numberField("pMode"))),
-    ...pools.map(p => stopIf(absent(counter(plan,p).ready))),
-    ...snapshot,declare(candidate),declare(prior),set(prior,state.awards),
-    // Out-of-range decimal values make the string too long. Other
-    // alphabets need bounds before using the number as a string index.
-    ...(state.codec.alphabet === decimal.alphabet ? [] : [...drawn,...used].flatMap(value => [
-      stopIf(lt(value,0)),stopIf(gt(value,state.codec.max)),
-    ])),
-    set(candidate,state.create(format(...drawn.map(encode)),size ? state.readFlags(saved) : "",
-      size ? format(...used.map(encode)) : "")),
+    ...snapshot,declare(index),declare(candidate),declare(prior),set(prior,state.awards),
+    // Missing slots leave an invalid cell, so a partial
+    // edit can never replace a complete reading.
+    set(candidate,state.create("?".repeat(pools.length),size ? state.readFlags(saved) : "","?".repeat(size))),
+    ...collect(drawnColumn),...collect(usedColumn),
     stopIf(same(candidate,saved)),...state.inspect(candidate),
     ...(size ? indexed(saved,size,1,state.status.start).each((flag,slot) => [
       when(same(flag,"R").inverse(),[
@@ -61,14 +69,12 @@ function changes(plan: PoolPlan) {
   ];
   const counts = indexed(saved,pools.length,1,state.counts.start);
   const publish: Effects = [
-    ...snapshot,allowEdits,
-    ...pools.flatMap(p => {
-      const { max,used,ready,bound } = counter(plan,p);
-      return [
-        set(ready,1),set(max,state.codec.decode(counts.at(p.index))),
-        ...(p.consumable ? [set(bound,max),set(used,state.readSpent(saved,p.slot))] : []),
-      ];
-    }),
+    ...snapshot,allowEdits,declare(index),
+    ...visit(drawnColumn,[set(ready,1),set(drawn,state.codec.decode(counts.at(index)))]),
+    ...(size ? visit(usedColumn,[
+      set(numberField("trkMax",each),state.read(state.awards,index)),
+      set(used,state.readSpent(saved,index)),
+    ]) : []),
   ];
   return { read,publish };
 }
@@ -94,6 +100,7 @@ export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolContr
   function cell(pool: Pool,column: Column,left: number,top: number) {
     const id = childId(plan,pool,column);
     records.push(["thing",{id,name:pool.label,compset:column.compset},
+      ["tag",{group:"Value",tag:String(1+(column === drawnColumn ? pool.index : pool.slot))}],
       ["tag",{group:"Helper",tag:"NoSelect"}],["tag",{group:"Helper",tag:"Helper"}]]);
     cells.push({template:prefix+column.key,thing:id,left,top,width:counterWidth,height:30});
   }

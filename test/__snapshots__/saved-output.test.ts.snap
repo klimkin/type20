@@ -3636,24 +3636,6 @@ endif
     </bootstrap>
     <eval phase="PreLevel" priority="9899" index="2"><![CDATA[doneif (state.isload <> 0)
 doneif (field[pMode].value <> 0)
-doneif (gizmo.child[T20HaC0].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC1].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC2].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC3].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC4].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC5].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC6].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC7].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC8].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC9].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC10].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC11].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC12].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC13].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC14].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC15].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC16].field[pMode].value = 0)
-doneif (gizmo.child[T20HaC17].field[pMode].value = 0)
 var snapshot as string
 snapshot = "P1000000000000000000RRRRRRRRRRRR000000000000"
 if (length(field[Notes].text) <> 0) then
@@ -3669,10 +3651,30 @@ poolData = snapshot
 poolTotal = -1
 call T20HaCheck
 doneif (poolTotal < 0)
+var cellidx as number
 var candidate as string
 var prior as string
 prior = poolGrants
-candidate = "P1" & gizmo.child[T20HaC0].field[abUserVal].value & gizmo.child[T20HaC1].field[abUserVal].value & gizmo.child[T20HaC2].field[abUserVal].value & gizmo.child[T20HaC3].field[abUserVal].value & gizmo.child[T20HaC4].field[abUserVal].value & gizmo.child[T20HaC5].field[abUserVal].value & gizmo.child[T20HaC6].field[abUserVal].value & gizmo.child[T20HaC7].field[abUserVal].value & gizmo.child[T20HaC8].field[abUserVal].value & gizmo.child[T20HaC9].field[abUserVal].value & gizmo.child[T20HaC10].field[abUserVal].value & gizmo.child[T20HaC11].field[abUserVal].value & gizmo.child[T20HaC12].field[abUserVal].value & gizmo.child[T20HaC13].field[abUserVal].value & gizmo.child[T20HaC14].field[abUserVal].value & gizmo.child[T20HaC15].field[abUserVal].value & gizmo.child[T20HaC16].field[abUserVal].value & gizmo.child[T20HaC17].field[abUserVal].value & mid(snapshot,20,12) & gizmo.child[T20HaU0].field[trkUser].value & gizmo.child[T20HaU1].field[trkUser].value & gizmo.child[T20HaU3].field[trkUser].value & gizmo.child[T20HaU4].field[trkUser].value & gizmo.child[T20HaU6].field[trkUser].value & gizmo.child[T20HaU7].field[trkUser].value & gizmo.child[T20HaU9].field[trkUser].value & gizmo.child[T20HaU10].field[trkUser].value & gizmo.child[T20HaU12].field[trkUser].value & gizmo.child[T20HaU13].field[trkUser].value & gizmo.child[T20HaU15].field[trkUser].value & gizmo.child[T20HaU16].field[trkUser].value
+candidate = "P1" & "??????????????????" & mid(snapshot,20,12) & "????????????"
+foreach pick in gizmo from BaseInPlay
+  cellidx = eachpick.tagvalue[Value.?] - 1
+  doneif (cellidx < 0)
+  doneif (cellidx >= 18)
+  doneif (eachpick.field[pMode].value = 0)
+  doneif (eachpick.field[abUserVal].value < 0)
+  doneif (eachpick.field[abUserVal].value > 9)
+  cellidx += 2
+  candidate = left(candidate,cellidx) & eachpick.field[abUserVal].value & right(candidate,43-cellidx)
+nexteach
+foreach pick in gizmo from Tracker
+  cellidx = eachpick.tagvalue[Value.?] - 1
+  doneif (cellidx < 0)
+  doneif (cellidx >= 12)
+  doneif (eachpick.field[trkUser].value < 0)
+  doneif (eachpick.field[trkUser].value > 9)
+  cellidx += 32
+  candidate = left(candidate,cellidx) & eachpick.field[trkUser].value & right(candidate,43-cellidx)
+nexteach
 doneif (compare(candidate,snapshot) = 0)
 poolData = candidate
 poolTotal = -1
@@ -3977,66 +3979,21 @@ poolTotal = -1
 call T20HaCheck
 doneif (poolTotal < 0)
 trustme
-gizmo.child[T20HaC0].field[pMode].value = 1
-gizmo.child[T20HaC0].field[abUserVal].value = asc(mid(snapshot,2,1)) - 48
-gizmo.child[T20HaU0].field[trkMax].value = gizmo.child[T20HaC0].field[abUserVal].value
-gizmo.child[T20HaU0].field[trkUser].value = asc(mid(snapshot,32,1)) - 48
-gizmo.child[T20HaC1].field[pMode].value = 1
-gizmo.child[T20HaC1].field[abUserVal].value = asc(mid(snapshot,3,1)) - 48
-gizmo.child[T20HaU1].field[trkMax].value = gizmo.child[T20HaC1].field[abUserVal].value
-gizmo.child[T20HaU1].field[trkUser].value = asc(mid(snapshot,33,1)) - 48
-gizmo.child[T20HaC2].field[pMode].value = 1
-gizmo.child[T20HaC2].field[abUserVal].value = asc(mid(snapshot,4,1)) - 48
-gizmo.child[T20HaC3].field[pMode].value = 1
-gizmo.child[T20HaC3].field[abUserVal].value = asc(mid(snapshot,5,1)) - 48
-gizmo.child[T20HaU3].field[trkMax].value = gizmo.child[T20HaC3].field[abUserVal].value
-gizmo.child[T20HaU3].field[trkUser].value = asc(mid(snapshot,34,1)) - 48
-gizmo.child[T20HaC4].field[pMode].value = 1
-gizmo.child[T20HaC4].field[abUserVal].value = asc(mid(snapshot,6,1)) - 48
-gizmo.child[T20HaU4].field[trkMax].value = gizmo.child[T20HaC4].field[abUserVal].value
-gizmo.child[T20HaU4].field[trkUser].value = asc(mid(snapshot,35,1)) - 48
-gizmo.child[T20HaC5].field[pMode].value = 1
-gizmo.child[T20HaC5].field[abUserVal].value = asc(mid(snapshot,7,1)) - 48
-gizmo.child[T20HaC6].field[pMode].value = 1
-gizmo.child[T20HaC6].field[abUserVal].value = asc(mid(snapshot,8,1)) - 48
-gizmo.child[T20HaU6].field[trkMax].value = gizmo.child[T20HaC6].field[abUserVal].value
-gizmo.child[T20HaU6].field[trkUser].value = asc(mid(snapshot,36,1)) - 48
-gizmo.child[T20HaC7].field[pMode].value = 1
-gizmo.child[T20HaC7].field[abUserVal].value = asc(mid(snapshot,9,1)) - 48
-gizmo.child[T20HaU7].field[trkMax].value = gizmo.child[T20HaC7].field[abUserVal].value
-gizmo.child[T20HaU7].field[trkUser].value = asc(mid(snapshot,37,1)) - 48
-gizmo.child[T20HaC8].field[pMode].value = 1
-gizmo.child[T20HaC8].field[abUserVal].value = asc(mid(snapshot,10,1)) - 48
-gizmo.child[T20HaC9].field[pMode].value = 1
-gizmo.child[T20HaC9].field[abUserVal].value = asc(mid(snapshot,11,1)) - 48
-gizmo.child[T20HaU9].field[trkMax].value = gizmo.child[T20HaC9].field[abUserVal].value
-gizmo.child[T20HaU9].field[trkUser].value = asc(mid(snapshot,38,1)) - 48
-gizmo.child[T20HaC10].field[pMode].value = 1
-gizmo.child[T20HaC10].field[abUserVal].value = asc(mid(snapshot,12,1)) - 48
-gizmo.child[T20HaU10].field[trkMax].value = gizmo.child[T20HaC10].field[abUserVal].value
-gizmo.child[T20HaU10].field[trkUser].value = asc(mid(snapshot,39,1)) - 48
-gizmo.child[T20HaC11].field[pMode].value = 1
-gizmo.child[T20HaC11].field[abUserVal].value = asc(mid(snapshot,13,1)) - 48
-gizmo.child[T20HaC12].field[pMode].value = 1
-gizmo.child[T20HaC12].field[abUserVal].value = asc(mid(snapshot,14,1)) - 48
-gizmo.child[T20HaU12].field[trkMax].value = gizmo.child[T20HaC12].field[abUserVal].value
-gizmo.child[T20HaU12].field[trkUser].value = asc(mid(snapshot,40,1)) - 48
-gizmo.child[T20HaC13].field[pMode].value = 1
-gizmo.child[T20HaC13].field[abUserVal].value = asc(mid(snapshot,15,1)) - 48
-gizmo.child[T20HaU13].field[trkMax].value = gizmo.child[T20HaC13].field[abUserVal].value
-gizmo.child[T20HaU13].field[trkUser].value = asc(mid(snapshot,41,1)) - 48
-gizmo.child[T20HaC14].field[pMode].value = 1
-gizmo.child[T20HaC14].field[abUserVal].value = asc(mid(snapshot,16,1)) - 48
-gizmo.child[T20HaC15].field[pMode].value = 1
-gizmo.child[T20HaC15].field[abUserVal].value = asc(mid(snapshot,17,1)) - 48
-gizmo.child[T20HaU15].field[trkMax].value = gizmo.child[T20HaC15].field[abUserVal].value
-gizmo.child[T20HaU15].field[trkUser].value = asc(mid(snapshot,42,1)) - 48
-gizmo.child[T20HaC16].field[pMode].value = 1
-gizmo.child[T20HaC16].field[abUserVal].value = asc(mid(snapshot,18,1)) - 48
-gizmo.child[T20HaU16].field[trkMax].value = gizmo.child[T20HaC16].field[abUserVal].value
-gizmo.child[T20HaU16].field[trkUser].value = asc(mid(snapshot,43,1)) - 48
-gizmo.child[T20HaC17].field[pMode].value = 1
-gizmo.child[T20HaC17].field[abUserVal].value = asc(mid(snapshot,19,1)) - 48]]></eval>
+var cellidx as number
+foreach pick in gizmo from BaseInPlay
+  cellidx = eachpick.tagvalue[Value.?] - 1
+  doneif (cellidx < 0)
+  doneif (cellidx >= 18)
+  eachpick.field[pMode].value = 1
+  eachpick.field[abUserVal].value = asc(mid(snapshot,2+cellidx,1)) - 48
+nexteach
+foreach pick in gizmo from Tracker
+  cellidx = eachpick.tagvalue[Value.?] - 1
+  doneif (cellidx < 0)
+  doneif (cellidx >= 12)
+  eachpick.field[trkMax].value = asc(mid(poolGrants,cellidx,1)) - 48
+  eachpick.field[trkUser].value = asc(mid(snapshot,32+cellidx,1)) - 48
+nexteach]]></eval>
     <eval phase="Render" priority="150000" index="6"><![CDATA[var nperm as number
 field[abValue3].value = 0
 call T20HaMode
@@ -4187,122 +4144,152 @@ doneif (remain <= 0)
 field[livename].text = "Harrowing - " & field[actName].text & " (" & remain & "/" & granted & ")"]]></eval>
   </thing>
   <thing id="T20HaC6" name="Fortitude +1" compset="InPlay">
+    <tag group="Value" tag="7"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU6" name="Fortitude +1" compset="Tracker">
+    <tag group="Value" tag="5"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC7" name="Fortitude +2" compset="InPlay">
+    <tag group="Value" tag="8"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU7" name="Fortitude +2" compset="Tracker">
+    <tag group="Value" tag="6"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC3" name="Reflex +1" compset="InPlay">
+    <tag group="Value" tag="4"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU3" name="Reflex +1" compset="Tracker">
+    <tag group="Value" tag="3"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC4" name="Reflex +2" compset="InPlay">
+    <tag group="Value" tag="5"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU4" name="Reflex +2" compset="Tracker">
+    <tag group="Value" tag="4"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC12" name="Will +1" compset="InPlay">
+    <tag group="Value" tag="13"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU12" name="Will +1" compset="Tracker">
+    <tag group="Value" tag="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC13" name="Will +2" compset="InPlay">
+    <tag group="Value" tag="14"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU13" name="Will +2" compset="Tracker">
+    <tag group="Value" tag="10"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC0" name="Attack +1" compset="InPlay">
+    <tag group="Value" tag="1"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU0" name="Attack +1" compset="Tracker">
+    <tag group="Value" tag="1"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC1" name="Attack +2" compset="InPlay">
+    <tag group="Value" tag="2"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU1" name="Attack +2" compset="Tracker">
+    <tag group="Value" tag="2"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC9" name="Skills +1" compset="InPlay">
+    <tag group="Value" tag="10"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU9" name="Skills +1" compset="Tracker">
+    <tag group="Value" tag="7"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC10" name="Skills +2" compset="InPlay">
+    <tag group="Value" tag="11"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU10" name="Skills +2" compset="Tracker">
+    <tag group="Value" tag="8"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC15" name="Any d20 +1" compset="InPlay">
+    <tag group="Value" tag="16"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU15" name="Any d20 +1" compset="Tracker">
+    <tag group="Value" tag="11"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC16" name="Any d20 +2" compset="InPlay">
+    <tag group="Value" tag="17"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaU16" name="Any d20 +2" compset="Tracker">
+    <tag group="Value" tag="12"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC8" name="Fortitude -1" compset="InPlay">
+    <tag group="Value" tag="9"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC5" name="Reflex -1" compset="InPlay">
+    <tag group="Value" tag="6"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC14" name="Will -1" compset="InPlay">
+    <tag group="Value" tag="15"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC2" name="Attack -1" compset="InPlay">
+    <tag group="Value" tag="3"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC11" name="Skills -1" compset="InPlay">
+    <tag group="Value" tag="12"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>
   <thing id="T20HaC17" name="Any d20 -1" compset="InPlay">
+    <tag group="Value" tag="18"/>
     <tag group="Helper" tag="NoSelect"/>
     <tag group="Helper" tag="Helper"/>
   </thing>

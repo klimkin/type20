@@ -55,6 +55,14 @@ function tagFilter(source: string, use: TagUse) {
 }
 
 function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState> {
+  const children = /^foreach pick in gizmo from (BaseInPlay|Tracker)$/.exec(line);
+  if (children) return function* (f) {
+    const component = children[1] === "BaseInPlay" ? "InPlay" : "Tracker";
+    for (const [id,fields] of Object.entries(required(f.children,line))) {
+      if (required(f.components?.get(fields),line) === component)
+        yield { fields, tags: required(f.childTags?.get(id),line) };
+    }
+  };
   const bootstraps = /^foreach bootstrap in state\.thing\[(\w+)\](?: where "([^"]+)")?$/.exec(line);
   if (bootstraps) {
     const matches = bootstraps[2] ? tagFilter(bootstraps[2], use) : () => true;

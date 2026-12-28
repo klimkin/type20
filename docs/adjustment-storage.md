@@ -135,6 +135,19 @@ On load and reroll, the parent fills these controls from Notes. On other
 evaluations it validates edits before writing back to Notes. Changing
 `targetOrder` moves labels and controls together without changing the save.
 
+### Iterating over counter children
+
+In Classic on December 27, 2026, a gizmo loop rejected `InPlay` as a
+query component. `BaseInPlay` and `Tracker` worked. Each private child
+carries its one-based position in the Drawn or Used segment in a
+`Value` tag. The compiler calculates the absolute offset in a local
+because Classic rejected the nested subtraction inside `right()`.
+
+On an unaligned hero, adding Any d20 +2 and Fortitude +1 gave each
+its own 0/1 counter. Spending Any d20 left one of two uses. Adding
+Skills −1 brought the total to three assigned and lowered skills by
+one on the sheet. The two uses stayed separate.
+
 ## 6. Earlier Harrowing trials with the standard editor
 
 The earlier Harrowing build had one InPlay thing, one Ability thing and twelve

@@ -55,6 +55,7 @@ export type Options = Menus & {
   tagNames?: Record<string, string>;
   bootstraps?: Record<string, PickState[]>;
   children?: Record<string, Fields>;
+  childTags?: ReadonlyMap<string, string[]>;
   tags?: string[];
   knownTags?: readonly string[];
   hero?: Hero;
@@ -286,9 +287,12 @@ function reference(token: string, use: TagUse): Expression {
     if (f.focus !== "$class") throw Error("Missing class focus");
     return required(f.classLevel, token);
   };
-  if (token === "tagvalue[ClSpecWhen.?]") return f => {
-    const threshold = f.tags.find(t => t.startsWith("ClSpecWhen."));
-    return threshold ? Number(threshold.split(".")[1]) : 0;
+  if (token === "tagvalue[ClSpecWhen.?]" || token === "eachpick.tagvalue[Value.?]") return f => {
+    const child = token.startsWith("eachpick.");
+    const tags = child ? required(f.item,token).tags : f.tags;
+    const group = child ? "Value." : "ClSpecWhen.";
+    const tag = tags.find(t => t.startsWith(group));
+    return tag ? Number(tag.slice(group.length)) : 0;
   };
   if (token === "#totallevelcount[]") return f => required(f.level, token);
   if (token === "#BAB[]") return f => required(f.bab, token);
