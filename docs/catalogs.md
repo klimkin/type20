@@ -276,7 +276,7 @@ to a feat or race run as written. Use ordinary `effects` for game mechanics.
 | --- | --- |
 | Expressions | Combine `sum`, `multiply`, `divide`, `select` and comparisons. Use `format` and `signed` for text. |
 | Effects | Compose `set`, `increase`, `modify`, `when`, `cases` and `forEachPick`. Schedule them with `on`. |
-| State | Bind the saved `state.index`, `state.notes`, `state.choice(i)` or `state.skill(i)` to controls. Recompute `state.value()` and `state.text()` during evaluation. |
+| State | Bind `state.index` to a counter and `state.choice(i)` or `state.skill(i)` to menus. Use `state.notes` for saved text read and written by scripts. Recompute `state.value()` and `state.text()` during evaluation. |
 | Forms | Supply an `editor` with rows of controls. Use `repeat` for one-based slots, anchor a row to an earlier control and reuse a predicate in `visibility`. |
 | Validation | Each `requireThat` is mandatory. Any passing test satisfies one `prerequisite` or `validate`. Use `required` with exemptions for dependent picks and `distinct` for pairwise checks. |
 | Procedures | Use `procedure` for a shared calculation and include its `definition` in the catalog. Use `callable` for a procedure already supplied by Hero Lab. |

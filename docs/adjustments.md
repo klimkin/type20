@@ -13,6 +13,13 @@ Use printable ASCII for names, titles and situational notes that become
 script literals. Put accented prose in the ordinary adjustment's `help`
 field. Give `situational` a nonempty label.
 
+An adjustment ID can have up to 17 characters, including when a profile
+or a filtered menu uses it as a tag. On December 28, 2026, selecting a
+profile on `pRvProf9123` raised Reflex from +0 to +1 in Hero Lab. On
+`pRvMenu9123456789`, the melee menu offered Melee Touch Attack and
+Unarmed Strike. Selecting Unarmed Strike raised its attack from +0 to
++1 and its damage from 1d3 to 1d3+1.
+
 ## Try the examples
 
 Run these from the repository root. Both commands write standalone data files.

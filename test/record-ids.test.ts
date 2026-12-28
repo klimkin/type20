@@ -23,10 +23,11 @@ test("the live 17-character feat is granted once and both predicates see it", ()
   expect(run({}, { id: identity.id }, { id: long }).totals).toMatchObject({ svFort: 4, svRef: 5, svWill: 7 });
 });
 
-test("record definitions and references share the Classic ID limit", () => {
+test("record definitions, menu tags and references share the Hero Lab ID limit", () => {
   for (const length of [10, 11, 17, 18, 19, 20, 21]) {
     const id = long.padEnd(length, "Z").slice(0, length);
     const ref = pf.record(pf.components.feats, id);
+    const weapon = pf.choose(pf.where(pf.hero.weapons, pf.melee));
     const catalog = (record: pf.CatalogRecord) => compile(pf.catalog({ name: "Trial", records: [record] }));
     for (const build of [
       () => catalog(pf.feat({ ...identity, id })),
@@ -34,6 +35,11 @@ test("record definitions and references share the Classic ID limit", () => {
       () => catalog(pf.feat({ ...identity, grants: [ref] })),
       () => compile(pf.adjustment({ ...identity, grants: [ref] })),
       () => compile(pf.adjustment({ ...identity, id, effects: [pf.title("Active")] })),
+      // docs/adjustments.md, live profile and filtered menu trials.
+      () => compile(pf.adjustment({ ...identity, id, profiles: [
+        { id: "tTrial", name: "Trial", effects: [pf.add(pf.checks.reflex, 1)] },
+      ] })),
+      () => compile(pf.adjustment({ ...identity, id, inputs: [weapon], effects: [pf.add(pf.weaponBonus(weapon), 1)] })),
       () => compile(pf.adjustment({ ...identity, effects: [pf.when(pf.hasRecord(ref), pf.title("Found"))] })),
       () => compile(pf.adjustment({ ...identity, effects: [pf.when(pf.hasFeat(ref), pf.title("Found"))] })),
       () => compile(dataFile("Trial", [["thing", { ...identity, compset: "Feat" }, ["bootstrap", { thing: id }]]])),
