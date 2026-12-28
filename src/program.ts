@@ -1,6 +1,6 @@
 export {
   type Expr, type Field, type Numeric, type Text, type Test, type Target, type Selection, type Filter,
-  definition, childLives, bootstrapped, tagList, tagMaximum, tableNumber, uppercase, limit, loading, timing, root, attached, le, local, select, sum, subtract, multiply, divide, floor, format, signed, trimStart, compareText,
+  definition, childLives, bootstrapped, tagList, tagMaximum, tableNumber, uppercase, limit, loading, timing, root, le, local, select, sum, subtract, multiply, divide, floor, format, signed, trimStart, compareText,
   eq, ne, gt, lt, atLeast, present, absent, self, hero, master, anchor, focus, each, eachThing, child, find,
   numberField, textField, heroValue, tableText, displayName, recordId, isMinion, hasChild, tagValue, tagCount,
   labelText, selection, tagged, without, fieldTest, grouped, matchAll, matchAny,

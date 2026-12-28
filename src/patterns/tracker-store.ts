@@ -15,7 +15,6 @@ export function trackerStore(groups: number,slots: number,max: number,options?: 
   const codec = options?.codec ?? (max > decimal.max ? base36 : decimal);
   const field = options?.field ?? notes;
   const version = options?.version ?? (max > decimal.max ? "P2" : "P1");
-  if (max > codec.max) throw Error("Pool exceeds counter capacity");
   if (version === "P1" && codec.alphabet !== decimal.alphabet) throw Error("P1 needs decimal counters");
   const statuses = "RAP";
   const layout = allocate(version,{

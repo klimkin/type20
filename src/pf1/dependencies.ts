@@ -75,7 +75,7 @@ export function amountReads(value: Amount, onRead?: Observe): Read {
     case "totalOf": return { step: "presentation", source: "totalOf" };
     case "stat":
       if (value.check) throw Error("A check target is not a number. Use bonusOf for its additive field or totalOf for an individual skill or save.");
-      if (value.step === "attributeBonus" || value.field === "aModBonus") {
+      if (value.step === "attributeBonus") {
         if (value.target.kind === "fixed") onRead?.(scoreAccess(value.target.id, value.target.displayName));
         return { step: "scoresReady", source: value.step === "attributeBonus" ? "abilityScore" : value.field };
       }
@@ -158,7 +158,7 @@ export function schedule(step: Step, input: Read, id: string): Step {
     abilities: "class abilities", abilityValue: "ability values", enhancement: "equipment enhancements",
   };
   const sources: Record<string, string> = {
-    abilityScore: "the final ability score", attrvalue: "the final ability score", attrmod: "the ability modifier",
+    abilityScore: "the final ability score", attrmod: "the ability modifier",
     skillranks: "skill ranks", BAB: "base attack bonus",
     levelcount: "class level", totallevelcount: "character level", sourceClassLevel: "class level",
     "preceding sequence step": "the preceding sequence step",

@@ -1,6 +1,6 @@
 import { rally } from "./fixtures/documents";
 import { expect, test } from "bun:test";
-import { select } from "type20/core";
+import { program, select } from "type20/core";
 import { companion, compile, dataFile, structureFile } from "type20/herolab";
 import { checks, draw, effectPools, morale, spellAdjustment } from "type20/pf1";
 import training from "../examples/training";
@@ -97,6 +97,13 @@ test("pool definitions reject ambiguous lifetimes and unsupported sizes", () => 
     .toThrow("one lifetime");
   expect(compile(spellAdjustment({ ...base, onAdd: Array(10).fill(row) }))).toContain('"P2"');
   expect(() => compile(spellAdjustment({ ...base, onAdd: Array(36).fill(row) }))).toThrow("counter capacity");
+  // Two distinct symbols can store zero or one use, never two.
+  const layout = effectPools("Bin", { storage: { version: "B1", codec: program.counterCodec("01") } });
+  const binary = (n: number) => spellAdjustment({ ...base, layout, onAdd: Array(n).fill(row) });
+  for (const build of [compile, companion]) {
+    expect(() => build(binary(1))).not.toThrow();
+    expect(() => build(binary(2))).toThrow(/counter capacity/);
+  }
   const four = compile(spellAdjustment({ ...base, onAdd: [1, 2, 3, 4].map(n => ({
     target: checks.will, effect: morale(n).consumable(),
   })) }));

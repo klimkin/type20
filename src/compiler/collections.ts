@@ -61,7 +61,7 @@ export function indexed(source: Text,count: number,width = 1,start = 0) {
   function total(dest: Field<number>,amount: (entry: Text,index: Numeric) => Numeric) {
     return [set(dest,0),...each((entry,index) => [increase(dest,amount(entry,index))])];
   }
-  return { at,each,total,count };
+  return { at,each,total };
 }
 
 export function replaceCell(source: Field<string>,count: number,index: Numeric,value: Text | Numeric) {

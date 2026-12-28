@@ -44,7 +44,7 @@ export function counterEditor(rule: Adjustment): DataEntry[] {
 function counterList({ labels, prefix }: SavedCounters, name: string) {
   if (!labels.length || new Set(labels).size !== labels.length || labels.some(label => typeof label !== "string" || !label.trim()))
     throw Error("Expected distinct labels, received " + JSON.stringify(labels));
-  const { layout } = savedState(labels.length);
+  const layout = savedState(labels.length);
   const {backing,empty,fields} = layout;
   const step = sharedStepper(prefix+"Step",{field:backing,length:empty.length,max:9},[layout.init,...layout.verify]);
   const display = procedure(prefix+"Label",{cellIndex:"number"},({cellIndex}) => {

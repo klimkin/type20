@@ -8,13 +8,12 @@ import { notes, type Saved } from "./state";
 
 type Segment = { count: number; initial: string; alphabet: string; numeric: boolean };
 export const digits = decimal.segment;
-export const flags = (alphabet: string,count = 1,initial = alphabet.charAt(0)) =>
-  ({ count,initial,alphabet,numeric: false } as const);
+export const flags = (alphabet: string,count = 1) =>
+  ({ count,initial: alphabet.charAt(0),alphabet,numeric: false } as const);
 type Cell<T extends number|string> = {
   start: number; count: number; initial: string; text: Expr<string>;
   at: (index?: number) => Expr<T>;
   put: (index: number,value: T | Expr<T>) => Effect;
-  verify: Effect;
   check: (source: Text) => Effect;
 };
 type Fields<S extends Record<string,Segment>> = {
@@ -65,7 +64,7 @@ next`;
         return `${check}\n${sink} = left(${sink},${pos}) & ${output} & right(${sink},${empty.length-pos-1})`;
       });
     }
-    return [name,{ start,count,initial: initial.repeat(count),at,put,verify:check(backing),check,
+    return [name,{ start,count,initial: initial.repeat(count),at,put,check,
       text: expr<string>(s => `mid(${read(backing,s)},${start},${count})`) }];
   })) as unknown as Fields<S>;
   if (empty.length === version.length) throw Error("Empty saved state layout");
@@ -79,7 +78,7 @@ next`;
   });
   const check = (source: Text) => [headerFor(source),...Object.values(fields).map(f => f.check(source))];
   const verify = check(backing);
-  const layout = { fields,backing,empty,version,init,header:headerFor(backing),buttons,reset: set(backing,empty),
+  const layout = { fields,backing,empty,init,buttons,reset: set(backing,empty),
     check,verify } as const;
   type Counter = { [K in keyof S]: S[K]["numeric"] extends true ? K : never }[keyof S];
   function buttons(name: Counter,index: number,max: number,id: string,limits: { minimum?: Numeric; canIncrease?: Test } = {}) {

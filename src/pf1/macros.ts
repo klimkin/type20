@@ -12,7 +12,6 @@ export const valueMacros = {
   totallevelcount: { argument: "none", step: "afterLevels" },
   levelcount: { argument: "class", step: "afterLevels" },
   attrmod: { argument: "attribute", step: "scoresReady" },
-  attrvalue: { argument: "attribute", step: "scoresReady" },
   skillranks: { argument: "skill", step: "afterAttributes" },
   // Pathfinder forwards HasAbility at Final/900000000, after all bonus deadlines.
   hasability: { argument: "ability", step: "presentation" },

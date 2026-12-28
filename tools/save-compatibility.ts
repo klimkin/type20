@@ -252,7 +252,7 @@ export function saveLayout(input: Input): Layout {
       }
     }
     if (rule.kind === "adjustment" && rule.editor && "labels" in rule.editor) {
-      const { backing, empty } = savedState(rule.editor.labels.length).layout;
+      const { backing, empty } = savedState(rule.editor.labels.length);
       layout[rule.id + "/counters"] = JSON.stringify([backing.id, empty, ...rule.editor.labels]);
     }
     if (rule.kind === "data")

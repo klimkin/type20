@@ -41,7 +41,7 @@ export function describeAmount(value: Amount): string {
       return (value.kind === "bonusOf" ? "additive bonus to " : "total for ") +
         describeAccess(writeTarget({ kind: "add", stat: value.stat, amount: 0 })!);
     case "macro": {
-      const label = ({ attrmod: "modifier", attrvalue: "score",
+      const label = ({ attrmod: "modifier",
         totallevelcount: "character level", levelcount: "level", BAB: "base attack bonus", skillranks: "ranks",
       } as Record<string, string>)[value.name] ?? value.name;
       return value.id ? (value.displayName ?? value.id) + " " + label : label;

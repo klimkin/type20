@@ -92,7 +92,7 @@ test("saved counters allocate distinct slots and reject foreign bindings", () =>
   expect(xml).not.toContain("<bootstrap");
   expect(() => compile({ ...rule, editor: { ...editor } })).toThrow("Undeclared");
   expect(() => savedState(63)).toThrow("layout");
-  expect(() => savedState(2).digit(2)).toThrow("counter");
+  expect(() => savedState(2).fields.counts.at(2)).toThrow("counter");
   // @ts-expect-error The counter does not exist in this editor.
   count("Fuel");
 });

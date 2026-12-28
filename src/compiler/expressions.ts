@@ -306,7 +306,6 @@ export const hasFocus = expr<number>(() => "state.isfocus");
 export const eachThing: Target = { ...target(s => s.current("eachthing")), bootstrapSource: true };
 export const each = target(s => s.current("eachpick"));
 export const linked = (p: Target,id: string) => target(s => `${prefix(p,s)}linkage[${key(id)}]`);
-export const attached = (id: string) => target(() => `gizmo.child[${thingId(id)}]`);
 function heroChild(method: "child" | "childfound", id: string): Target {
   return { ...target(() => `hero.${method}[${thingId(id)}]`), childId: id };
 }

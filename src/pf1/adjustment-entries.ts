@@ -226,7 +226,7 @@ export class Context {
     switch (value.kind) {
       case "savedCount":
         if (value.editor !== this.editor) throw Error("Undeclared saved counter");
-        return materialize(x.parens(savedState(value.editor.labels.length).layout.fields.counts.at(value.index)));
+        return materialize(x.parens(savedState(value.editor.labels.length).fields.counts.at(value.index)));
       case "parameter":
         if (!this.parameterized) throw Error("Unbound activation parameter");
         return x.numberField("abValue2");
@@ -663,7 +663,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
   if (rule.editor && "labels" in rule.editor) {
     ctx.editor = rule.editor;
     const state = savedState(rule.editor.labels.length);
-    ctx.guards.push(...state.layout.verify);
+    ctx.guards.push(...state.verify);
   }
   const attached = attachedActor(ctx, reserved);
   if (rule.editor) attached.push(["child", { entity: ownerEntity(rule.editor.prefix)[1].id }]);
@@ -740,7 +740,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
     }
   }
   if (rule.editor && "labels" in rule.editor)
-    programs.push(scheduled("First",50,[e.allowEdits,savedState(rule.editor.labels.length).layout.init]));
+    programs.push(scheduled("First",50,[e.allowEdits,savedState(rule.editor.labels.length).init]));
   nativeForm(rule,ctx,programs,transfer);
   programs.push(...(rule.setup ?? []),...guarded(rule.programs ?? [],ctx.guards));
   const scripts = compilePrograms(programs);

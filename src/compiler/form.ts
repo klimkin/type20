@@ -9,15 +9,14 @@ type Input =
   | { kind: "button"; label: string; large?: boolean; confirm?: string; actions: Effects }
   | { kind: "toggle"; bind: Saved<number>; label: string }
   | { kind: "caption"; text: string; title?: boolean }
-  | { kind: "picker"; bind: Selection; component: string; initial?: string; filter?: Filter; visible?: number }
-  | { kind: "menu"; bind: Saved<number>; choices: readonly { display: string; value: number }[]; visible?: number }
+  | { kind: "picker"; bind: Selection; component: string; initial?: string; filter?: Filter }
+  | { kind: "menu"; bind: Saved<number>; choices: readonly { display: string; value: number }[] }
   | { kind: "counter"; bind: Saved<number> }
-  | { kind: "edit"; bind: Saved<string>; maxLength?: number }
   | { kind: "label"; body: Effects; warning?: boolean };
 export type Control = Input & {
   id: string; caption?: { id: string; text: string; showInvalid?: boolean; left?: number; top?: number };
 };
-type Axis = number | { relativeTo: string; edge: "left" | "right" | "top" | "width"; offset?: number };
+type Axis = number | { relativeTo: string; edge: "left" | "right" | "top"; offset?: number };
 export type Row = {
   controls: readonly Control[]; top: Axis; left: Axis; width?: number; gap?: number; equalWidth?: boolean;
 };
@@ -37,10 +36,9 @@ const controlShapes = {
   button: { ...common, label: "string", large: "boolean?", confirm: "string?", actions: "array" },
   toggle: { ...common, bind: "value", label: "string" },
   caption: { ...common, text: "string", title: "boolean?" },
-  picker: { ...common, bind: "value", component: "string", initial: "string?", filter: "value?", visible: "value?" },
-  menu: { ...common, bind: "value", choices: "array", visible: "value?" },
+  picker: { ...common, bind: "value", component: "string", initial: "string?", filter: "value?" },
+  menu: { ...common, bind: "value", choices: "array" },
   counter: { ...common, bind: "value" },
-  edit: { ...common, bind: "value", maxLength: "value?" },
   label: { ...common, body: "array", warning: "boolean?" },
 } satisfies { [K in Control["kind"]]: OptionShape<Extract<Control, { kind: K }>> };
 
@@ -50,7 +48,6 @@ export function input(c: Control): Portal {
   checkShape(c, controlShapes[c.kind], label);
   if (c.caption) checkShape(c.caption, { id: "string", text: "string", showInvalid: "boolean?", left: "value?", top: "value?" },
     label + " caption");
-  if ("visible" in c && c.visible !== undefined && !integerInRange(c.visible, 1)) throw Error(label + " — Invalid visible count");
   const id = key(c.id);
   switch (c.kind) {
     // With an empty mouseinfo Classic uses the owning record's description.
@@ -65,7 +62,7 @@ export function input(c: Control): Portal {
       ["label",{ text: c.text,...(c.title && { istitle: "yes" }) }]];
     case "picker": {
       const attrs = { field: key(c.bind.id),component: key(c.component),...(c.initial && { defthing: key(c.initial) }),
-        maxvisible: c.visible ?? 6,usepicks: "hero" };
+        maxvisible: 6,usepicks: "hero" };
       return ["portal",{ id,style: "menuNormal" },c.filter
         ? ["menu_things",attrs,["candidate",{},read(c.filter,new Scope())]] : ["menu_things",attrs]];
     }
@@ -73,13 +70,9 @@ export function input(c: Control): Portal {
       for (const choice of c.choices) checkShape(choice, { display: "string", value: "value" }, label + " choice");
       if (!c.choices.length || new Set(c.choices.map(c => c.value)).size !== c.choices.length ||
           c.choices.some(c => !Number.isFinite(c.value))) throw Error("Invalid menu choices");
-      return ["portal",{ id,style: "menuNormal" },["menu_literal",{ field: key(c.bind.id),maxvisible: c.visible ?? 6 },
+      return ["portal",{ id,style: "menuNormal" },["menu_literal",{ field: key(c.bind.id),maxvisible: 6 },
         ...c.choices.map(choice => ["choice",choice] as const)]];
     case "counter": return ["portal",{ id,style: "incrSimple" },["incrementer",{ field: key(c.bind.id) }]];
-    case "edit":
-      if (c.maxLength !== undefined && !integerInRange(c.maxLength, 1)) throw Error(label + " — Invalid maxLength");
-      return ["portal",{ id,style: "editNormal" },["edit",{ field: key(c.bind.id),
-      ...(c.maxLength !== undefined && { maxlength: c.maxLength }) }]];
     case "label": return ["portal",{ id,style: c.warning ? "lblWarning" : "lblNormal" },
       ["label",{},["labeltext",{},renderEffects(c.body,new Scope("label"))]]];
   }
@@ -95,7 +88,7 @@ function position({ rows,visibility }: Form) {
       return String(value);
     }
     checkShape(value, { relativeTo: "string", edge: "string", offset: "value?" }, "Editor position");
-    if (!["left", "right", "top", "width"].includes(value.edge)) throw Error("Invalid editor edge: " + value.edge);
+    if (!["left", "right", "top"].includes(value.edge)) throw Error("Invalid editor edge: " + value.edge);
     if (!placed.has(value.relativeTo)) throw Error("Unplaced control: "+value.relativeTo);
     const n = value.offset ?? 0;
     return portal(value.relativeTo)+"."+value.edge+(n ? (n > 0 ? " + " : " - ")+axis(Math.abs(n)) : "");
