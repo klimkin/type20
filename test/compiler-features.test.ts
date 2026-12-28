@@ -82,7 +82,7 @@ test("sharing an evaluation cannot capture a call to an external procedure", () 
 });
 
 test("concentration keeps the largest luck bonus and the largest luck penalty in either order", () => {
-  // docs/bonus-verification.md mode 17: same-type luck penalties do not stack.
+  // See mode 17 in docs/bonus-verification.md. Same-type luck penalties do not stack.
   for (const [a, b, expected] of [[2, 3, 3], [-2, -3, -3]] as const) {
     const rules = [a, b].map((amount, index) => pf.conferredChecks({
       id: "pLuck" + index, name: "Luck " + index, duration: "1 round", targets: [pf.checks.concentration], bonus: pf.luck(amount),

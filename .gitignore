@@ -5,3 +5,14 @@ test-log.txt
 *.tsbuildinfo
 *.log
 .DS_Store
+
+# Local reviews, private rules and Hero Lab data
+.codex-attachments/
+/private/
+*.por
+*.stock
+*.hlz
+*.user
+*.aug
+Type20-Editor-Things.htm
+Type20-Thing-IDs.txt

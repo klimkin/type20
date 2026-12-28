@@ -168,8 +168,8 @@ showed Attack +2 and Fortitude +2 at 1/1 with six of eight uses left.
 With explicit column tab order, the unaligned hero trial above gave
 the same counts and skill penalty.
 
-On December 28, 2026, A keyboard test verified both directions with a physical
-keyboard in Hero Lab. Tab moved focus down the +1 Drawn column, then
+On December 28, 2026, a physical keyboard test in Hero Lab verified
+both directions. Tab moved focus down the +1 Drawn column, then
 down +1 Used. It followed the same order on the right, +2 Drawn then
 +2 Used, before reaching Ongoing penalties. Shift+Tab retraced the
 same path in reverse.
