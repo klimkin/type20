@@ -221,6 +221,22 @@ test("a saved reading preserves its active attack, spent use and persistent pena
 
 const base = { id: "pTrial", source: { name: "Trial" }, endWhen: "manual" } as const;
 
+// Source: docs/trackers.md, How pools count a draw. The selected card
+// grants its printed penalty even when the table needs a wider index.
+test("the first and last cards keep their penalties across table sizes", () => {
+  for (const size of [10, 11, 36, 37]) {
+    const deck = Array.from({ length: size }, (_, i) => i + 1);
+    const rule = spellAdjustment({ ...base, layout: effectPools("Draw", { editor: "counters" }),
+      onAdd: draw(deck, 1, { replacement: false })
+        .map(n => ({ target: checks.will, effect: penalty(n).persistent() })),
+    });
+    const { fresh, run } = pools(rule);
+    for (const pick of [0, size - 1]) {
+      expect(run(fresh(), { random: () => pick })).toEqual([[0,0,0,0,-deck[pick]!,0], zero]);
+    }
+  }
+});
+
 test("sampled pools give the expected uses and bonus across deck and storage boundaries", () => {
   // Use a literal deck as the oracle. Different cards can award the same bonus.
   for (const [size, kinds, count, replacement] of [

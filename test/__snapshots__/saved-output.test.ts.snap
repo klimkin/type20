@@ -3725,79 +3725,67 @@ endif
 matches = 0
 if (hero.tagis[Alignment.Good] + hero.tagis[Alignment.Lawful] = 2) then
   if (compare(buf,"DRAW") = 0) then
-    opts = "010000000000000002040303030303030305070606060606060608100909"
-    opts = opts & "090909090911131212121212121214161515151515151517"
+    opts = "100000002433333335766666668A9999999BDCCCCCCCEGFFFFFFFH"
     matches += 1
   endif
 endif
 if (hero.tagis[Alignment.Good] + hero.tagis[Alignment.NeutralLC] = 2) then
   if (compare(buf,"DRAW") = 0) then
-    opts = "000100000000000200030403030303030503060706060606060806091009"
-    opts = opts & "090909091109121312121212121412151615151515151715"
+    opts = "0100000203433333536766666869A99999B9CDCCCCCECFGFFFFFHF"
     matches += 1
   endif
 endif
 if (hero.tagis[Alignment.Chaotic] + hero.tagis[Alignment.Good] = 2) then
   if (compare(buf,"DRAW") = 0) then
-    opts = "000001000000020000030304030303050303060607060606080606090910"
-    opts = opts & "090909110909121213121212141212151516151515171515"
+    opts = "00100020033433353366766686699A999B99CCDCCCECCFFGFFFHFF"
     matches += 1
   endif
 endif
 if (hero.tagis[Alignment.Lawful] + hero.tagis[Alignment.NeutralGE] = 2) then
   if (compare(buf,"DRAW") = 0) then
-    opts = "000000010002000000030303040305030303060606070608060606090909"
-    opts = opts & "100911090909121212131214121212151515161517151515"
+    opts = "000102000333435333666768666999A9B999CCCDCECCCFFFGFHFFF"
     matches += 1
   endif
 endif
 if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
   if (compare(buf,"LG") = 0) then
-    opts = "020000000100000000050303030403030303080606060706060606110909"
-    opts = opts & "091009090909141212121312121212171515151615151515"
+    opts = "200010000533343333866676666B999A9999ECCCDCCCCHFFFGFFFF"
     matches += 1
   endif
   if (compare(buf,"LE") = 0) then
-    opts = "000000000100020000030303030403050303060606060706080606090909"
-    opts = opts & "091009110909121212121312141212151515151615171515"
+    opts = "0000102003333435336666768669999A9B99CCCCDCECCFFFFGFHFF"
     matches += 1
   endif
   if (compare(buf,"CG") = 0) then
-    opts = "000002000100000000030305030403030303060608060706060606090911"
-    opts = opts & "091009090909121214121312121212151517151615151515"
+    opts = "00201000033534333366867666699B9A9999CCECDCCCCFFHFGFFFF"
     matches += 1
   endif
   if (compare(buf,"CE") = 0) then
-    opts = "000000000100000002030303030403030305060606060706060608090909"
-    opts = opts & "091009090911121212121312121214151515151615151517"
+    opts = "0000100023333433356666766689999A999BCCCCDCCCEFFFFGFFFH"
     matches += 1
   endif
 endif
 if (hero.tagis[Alignment.Chaotic] + hero.tagis[Alignment.NeutralGE] = 2) then
   if (compare(buf,"DRAW") = 0) then
-    opts = "000000020001000000030303050304030303060606080607060606090909"
-    opts = opts & "110910090909121212141213121212151515171516151515"
+    opts = "000201000333534333666867666999B9A999CCCECDCCCFFFHFGFFF"
     matches += 1
   endif
 endif
 if (hero.tagis[Alignment.Evil] + hero.tagis[Alignment.Lawful] = 2) then
   if (compare(buf,"DRAW") = 0) then
-    opts = "000002000000010000030305030303040303060608060606070606090911"
-    opts = opts & "090909100909121214121212131212151517151515161515"
+    opts = "00200010033533343366866676699B999A99CCECCCDCCFFHFFFGFF"
     matches += 1
   endif
 endif
 if (hero.tagis[Alignment.Evil] + hero.tagis[Alignment.NeutralLC] = 2) then
   if (compare(buf,"DRAW") = 0) then
-    opts = "000200000000000100030503030303030403060806060606060706091109"
-    opts = opts & "090909091009121412121212121312151715151515151615"
+    opts = "0200000103533333436866666769B99999A9CECCCCCDCFHFFFFFGF"
     matches += 1
   endif
 endif
 if (hero.tagis[Alignment.Chaotic] + hero.tagis[Alignment.Evil] = 2) then
   if (compare(buf,"DRAW") = 0) then
-    opts = "020000000000000001050303030303030304080606060606060607110909"
-    opts = opts & "090909090910141212121212121213171515151515151516"
+    opts = "200000001533333334866666667B9999999AECCCCCCCDHFFFFFFFG"
     matches += 1
   endif
 endif
@@ -3814,7 +3802,7 @@ for idx = 1 to 9
   rpos = random(length(poolstr))
   nitem = asc(mid(poolstr,rpos,1)) - 48
   poolstr = left(poolstr,rpos) & right(poolstr,length(poolstr)-rpos-1)
-  slot = (asc(mid(opts,nitem * 2,1)) - 48) * 10 + (asc(mid(opts,nitem * 2 + 1,1)) - 48)
+  slot = pos("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",mid(opts,nitem,1))
   amount = asc(mid(counts,slot,1)) - 47
   counts = left(counts,slot) & amount & right(counts,17-slot)
 next
