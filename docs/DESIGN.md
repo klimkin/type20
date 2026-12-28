@@ -6,6 +6,10 @@ language of the game.
 
 ## Authoring
 
+- Make invalid rules unrepresentable in the public types wherever practical.
+  Use compiler analysis for constraints that depend on the complete rule,
+  such as input ownership, conflicts and timing. Keep runtime checks for
+  dynamic data and callers that bypass TypeScript.
 - Use one vocabulary for targets and bonuses across rules, feats and gear.
   Prefer expressions such as `add(abilityScore("STR"), enhancement(2))`.
 - Use plain functions for ordinary effects. Keep independent declarations

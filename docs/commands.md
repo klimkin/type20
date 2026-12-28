@@ -1,7 +1,10 @@
 # Commands and outputs
 
 Run commands from the repository root with Bun 1.5.0 or later.
-Bun executes imported TypeScript modules, including during `explain`.
+The CLI type-checks all requested source files and their imports before
+executing any rule, including during `explain`. A type error leaves previous
+output untouched. Builders also validate inputs at runtime for dynamic
+values and calls that bypass TypeScript.
 
 ## Build and install
 
@@ -12,7 +15,7 @@ Bun executes imported TypeScript modules, including during `explain`.
 | `bun run build` | Run `check` and compile `rules/*.ts`, excluding declaration files. |
 | `bun run build:catalogs` | Run `check` and build the four [catalog examples](catalogs.md). |
 | `bun src/cli.ts --help` | Show command syntax. `build` takes no output argument. |
-| `bun src/cli.ts <source.ts> [output]` | Compile one module directly. Run `bun run check` separately for project type checks and lint. Builders still validate options in direct builds. |
+| `bun src/cli.ts <source.ts> [output]` | Type-check and compile one module. Run `bun run check` for project-wide checks and lint. |
 | `bun src/cli.ts explain <source.ts>` | Report effects, conditions, dependencies and timing without writing generated files. Explicit scripts are opaque. |
 | `bun run install [--rule <source.ts>] [directory]` | Check, build and [install](install.md) one module or all default rules. |
 | `bun run probe` | Build and simulate the [reload diagnostic](probe.md) alone. |

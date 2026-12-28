@@ -17,12 +17,12 @@ const harrowingPath = output("Type20-Harrowing-DSL");
 
 const pf1 = pathToFileURL(resolve("src/pf1/index.ts")).href;
 
-// Exercise the actual CLI without a type check. Failure must leave
-// both an absent destination and a previous successful build alone.
+// Deliberately suppress static errors in these malformed fixtures to
+// exercise the independent runtime checks and output preservation.
 function directBuild(name: string, source: (input: string) => string) {
   const input = file(name + ".ts"), output = Bun.file(file("Type20-" + name + ".user"));
   async function run(expression: string) {
-    await Bun.write(input, source(expression));
+    await Bun.write(input, "// @ts-nocheck\n" + source(expression));
     return $`bun ${resolve("src/cli.ts")} ${input} ${file(name + ".user")}`.cwd(dir).quiet().nothrow();
   }
   return {
@@ -43,6 +43,25 @@ function directBuild(name: string, source: (input: string) => string) {
     },
   };
 }
+
+// docs/commands.md: even a late type error must prevent all rule execution.
+test("build and explain check entry points and imports before executing them", async () => {
+  const cwd = file("typecheck");
+  const first = join(cwd, "rules/first.ts");
+  const last = join(cwd, "rules/last.ts");
+  const previous = join(cwd, "Type20-saved.user");
+  await Bun.write(first, 'throw Error("ran a rule"); export default {};');
+  await Bun.write(last, 'import { answer } from "../answer"; export default answer;');
+  await Bun.write(join(cwd, "answer.ts"), 'export const answer: number = "invalid";');
+  await Bun.write(previous, "previous");
+  for (const args of [["build"], [last, "saved.user"], ["explain", last]]) {
+    const run = await $`bun ${resolve("src/cli.ts")} ${args}`.cwd(cwd).quiet().nothrow();
+    expect(run.exitCode).not.toBe(0);
+    expect(run.stderr.toString()).toContain("TS2322");
+    expect(run.stderr.toString()).not.toContain("ran a rule");
+    expect(await Bun.file(previous).text()).toBe("previous");
+  }
+});
 
 test("a single-file build rejects old catalog names before writing a file", async () => {
   const trial = directBuild("old-role", role => `import { catalog, monster } from ${JSON.stringify(pf1)};
@@ -120,7 +139,7 @@ test("a late name collision preserves the last complete pair in a batch", async 
   const source = pathToFileURL(resolve("examples/wards.ts")).href;
   for (const name of ["first.ts", "second.ts"]) {
     await Bun.write(join(cwd, "rules", name),
-      `export { default } from ${JSON.stringify(source)}; export const outputName = "Trial";`);
+      `// @ts-nocheck\nexport { default } from ${JSON.stringify(source)}; export const outputName = "Trial";`);
   }
   const pair = ["user", "aug"].map(ext => join(cwd, "output", "Type20-Trial." + ext));
   for (const path of pair) await Bun.write(path, "previous");

@@ -48,7 +48,7 @@ test("invalid conferred targets and modifiers fail before emitting a rule", () =
 test("transpile-only builds reject unsupported bonuses and targets", () => {
   expect(() => conferredChecks({
     id: "pSacred", name: "Sacred", targets: [checks.will], duration: "1 min.",
-    // @ts-expect-error A single-file build can bypass the type checker.
+    // @ts-expect-error Dynamic calls must still reject unsupported bonuses.
     bonus: sacred(1),
   })).toThrow(/luck and morale.*sacred/);
   // @ts-expect-error Unknown stacking type.

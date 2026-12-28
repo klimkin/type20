@@ -225,7 +225,7 @@ test("bad creature options name the rejected input before Hero Lab sees it", () 
     [{ size: undefined }, "creature size"],
   ] as const;
   for (const [input, name] of cases) {
-    // @ts-expect-error Direct builds do not type-check their input.
+    // @ts-expect-error Exercise the runtime check with an invalid input.
     expect(() => creatureForm({ ...form, ...input })).toThrow(name);
   }
   // @ts-expect-error Misspelled ability in a monster.

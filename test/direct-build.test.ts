@@ -4,7 +4,7 @@ import * as pf from "type20/pf1";
 import { creatureForm } from "type20/custom-forms";
 import { program as p } from "type20/core";
 
-// docs/commands.md: direct builds run without TypeScript. Check that
+// docs/commands.md: programmatic calls can bypass TypeScript. Check that
 // author mistakes are caught at the public boundary, before emission.
 function rejects(build: () => unknown, problem: RegExp) {
   let error: unknown;
@@ -44,7 +44,7 @@ test("missing operands are diagnosed before an operation uses them", () => {
   rejects(() => pf.switchedOff({} as never), /ability ID.*switchedOff/);
 });
 
-// docs/commands.md: direct builds validate author input without type checking.
+// docs/commands.md: dynamic inputs still need validation at runtime.
 // The public signatures require a component, procedure and bootstrap callback.
 test("definition operations diagnose missing and malformed operands", () => {
   const race = pf.record(pf.components.races, "rHuman");
@@ -210,7 +210,7 @@ test("program constructors reject empty arguments, aliases and invalid counts", 
   expect(() => p.decimal.segment(1, 9)).not.toThrow();
 });
 
-// docs/commands.md: runtime checks still apply when direct builds skip types.
+// docs/commands.md: runtime checks still apply when callers skip types.
 // Procedure parameters come from the declared signature; priorities are integers.
 test("direct programs validate explicit procedure arguments and priorities", () => {
   const procedure = p.callable("Trial", { count: "number" });

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
-import { lstatSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { companion, compile, type Input } from "./herolab";
@@ -11,6 +11,17 @@ function prefixed(path: string) {
 }
 
 type Artifact = { path: string; previousName: string; content: string };
+
+// Check the actual entry points, including files outside the project's
+// include list. No module in a batch should run before the last one passes.
+async function checkSources(sources: readonly string[]) {
+  if (!sources.length) return;
+  const files = sources.map(source => realpathSync(resolve(source)));
+  const options = ["--strict", "--noUncheckedIndexedAccess", "--exactOptionalPropertyTypes",
+    "--checkJs", "--noEmit", "--allowImportingTsExtensions"];
+  const result = await Bun.$`${process.execPath} check --no-script ${options} ${files}`.quiet().nothrow();
+  if (result.exitCode) throw Error("Type check failed\n" + result.stderr.toString() + result.stdout.toString());
+}
 
 // A batch shares one directory, including any companion .aug files.
 // Finish compilation and stage every file before replacing any output.
@@ -38,6 +49,7 @@ export async function prepareArtifacts(input: string | readonly string[] = "buil
   const sources = input === "build"
     ? [...new Bun.Glob("rules/*.ts").scanSync()].filter(file => !file.endsWith(".d.ts"))
     : typeof input === "string" ? [input] : input;
+  await checkSources(sources);
   const outputs = new Map<string, Artifact>();
   for (const source of sources) {
     const { default: rule, outputName, originalName }: { default: Input; outputName?: string; originalName?: string } =
@@ -77,6 +89,7 @@ export async function build(input?: string, output?: string) {
 }
 
 async function explainFile(source: string) {
+  await checkSources([source]);
   const { explain } = await import("./explain");
   const { default: rule } = await import(pathToFileURL(resolve(source)).href);
   return explain(rule);
