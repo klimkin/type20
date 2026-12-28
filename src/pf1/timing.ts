@@ -1,5 +1,5 @@
 import type { Step } from "../adjustment";
-import { at,type Options,type Schedule } from "../compiler/program";
+import { at,type Phase,type Options,type Schedule } from "../compiler/program";
 import type { Effects } from "../compiler/effects";
 
 const stages = {
@@ -21,12 +21,12 @@ const stages = {
   damageSummary: { phase: "Final", priority: 500010 },
   summary: { phase: "Render", priority: 10000 },
   display: { phase: "Render", priority: 150000 },
-};
+} as const;
 export const grantStages = {
   conditional: { phase: "First", priority: 500 },
   activated: { phase: "First", priority: 400 },
   advancement: { phase: "First", priority: 502 },
-};
+} as const;
 
 export type Stage = keyof typeof stages | Step | Schedule;
 export function on(stage: Stage,body: Effects,options: Options = {}) {
@@ -37,7 +37,7 @@ export function on(stage: Stage,body: Effects,options: Options = {}) {
   return at({ phase, priority }, body, options);
 }
 
-export const timing: Record<Step, [string, number]> = {
+export const timing: Record<Step, [Phase, number]> = {
   selectForm: ["First", 50],
   beforeForm: ["First", 900],
   reach: ["Render", 1000],

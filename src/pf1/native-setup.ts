@@ -35,7 +35,7 @@ function nativeProcedure(stage: Stage,procedure: Procedure) {
 }
 
 export function polyFormSetup({ source,procedures }: PolyForm,transfer?: ReturnType<typeof sharedTagTransfer>) {
-  const first = (priority: number) => ({ phase: "First",priority });
+  const first = (priority: number) => ({ phase: "First",priority } as const);
   const inherit = transfer ? [transfer.invoke({formTags:sourceTags(source,"PolyAllow")})] :
     inheritTags(source,"PolyAllow");
   return [

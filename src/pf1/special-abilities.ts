@@ -81,7 +81,7 @@ export function classAbility(input: ClassAbility): CatalogRecord<"CustomSpec" | 
   // Archetypes mark replaced entries during First. Languages initialize
   // at PreLevel/10000, before ShowSpec. Check each entry's own class.
   const flag = "abValue5";
-  const condition = { stage: { phase: "PreLevel", priority: 9999 }, test: fieldTest(flag, present) };
+  const condition = { stage: { phase: "PreLevel", priority: 9999 } as const, test: fieldTest(flag, present) };
   const eligible = at({ phase: "PreLevel", priority: 9998 }, [
     set(numberField(flag), 0), disabled,
     call("foctoclass"), stopIf(absent(hasFocus)),

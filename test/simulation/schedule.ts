@@ -4,7 +4,7 @@ import type { Fields, Options } from "./expressions";
 import { script } from "./script";
 
 // Keep the oracle independent of the compiler's stage table.
-const phases = ["First", "PreLevel", "PostLevel", "PreAttr", "Attributes", "PostAttr", "Final", "Render"];
+const phases = ["First", "PreLevel", "Level", "PostLevel", "PreAttr", "Attr", "PostAttr", "Final", "Validation", "Render"];
 
 export function point(name: string, priority: number) {
   const phase = phases.indexOf(name);

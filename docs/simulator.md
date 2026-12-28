@@ -388,3 +388,32 @@ to a text field remains valid.
 After quoting the literal, the single row showed **#1 READY**.
 Activating it changed the label to **ACTIVE** and Will from +0 to +2.
 Switching it off left **USED**, zero remaining and Will back at +0.
+
+### Script scope and phase IDs
+
+On December 28, 2026, Classic rejected a read of `eachpick` outside
+a pick loop and a schedule using `Nonsense`. The phase display names
+Levels and Attributes also failed as IDs. The same ten evaluations
+loaded with First, PreLevel, Level, PostLevel, PreAttr, Attr, PostAttr,
+Final, Validation and Render in the order shown in the timing report.
+
+Classic refused a bootstrap loop over `state.thing[rHuman]`. A definition
+loop over the human race allowed a bootstrap loop over `eachthing`.
+Reading `eachpick` in that loop failed to compile. Reading `eachthing`
+returned the linked record `raHuSkill` on a new hero.
+
+A procedure set a local inside the fixed range 1 to 1. Its caller
+displayed **Result 7**. A pick loop, in contrast, can have no matches.
+
+### Loop exits
+
+On December 28, 2026, a disposable adjustment counted one visit before
+`break` and 100 more after it. Classic showed **404 3333 48076 606**
+for a range, human bootstraps, animal definitions and attribute picks.
+It executed both statements on every iteration. `leave` failed to
+compile. A simulator that treats `break` as an early exit understates
+the scan cost and can hide effects applied to later picks.
+
+With a loop-local exit flag the same probe showed **1 1 1 1 1**,
+including a fifth case with a calculated `while` condition. Classic
+still visits the rest of a collection, skipping the guarded effects.

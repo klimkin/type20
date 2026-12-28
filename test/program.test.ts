@@ -442,7 +442,18 @@ test("a tracker combines fixed and native targets with a nonnumeric persistent p
 });
 
 test("invalid script options cannot silently change timing or selection", () => {
-  const stage = { phase: "First", priorty: 200 };
+  // docs/simulator.md, Script scope and phase IDs. Check the raw schedule
+  // both at construction and after a caller modifies a program.
+  for (const phase of ["Nonsense", "Levels", "Attributes"]) {
+    // @ts-expect-error A raw phase must be a Classic ID.
+    expect(() => p.on({ phase }, [p.stop])).toThrow(/Unknown script phase/);
+    const program = p.on({phase: "Attr"}, [p.stop]);
+    expect(() => generate(program)).not.toThrow();
+    if (program.kind !== "run") throw Error("Expected an evaluation");
+    Object.assign(program.stage, { phase });
+    expect(() => generate(program)).toThrow(phase);
+  }
+  const stage = { phase: "First", priorty: 200 } as const;
   expect(() => generate(p.on(stage, [p.stop]))).toThrow("priorty");
   expect(() => generate(p.on({ phase: "First", priority: NaN }, [p.stop]))).toThrow("priority");
   const options = { index: 1, summry: "Check" };

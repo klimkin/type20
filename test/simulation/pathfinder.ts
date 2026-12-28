@@ -143,7 +143,7 @@ function native(base: Character) {
       if (base.level !== undefined) options.level = base.level;
       if (base.bab !== undefined) options.bab = base.bab;
     }),
-    at("Attributes", 100002, () => {
+    at("Attr", 100002, () => {
       for (const id of attributes) {
         scores[id] = (base.scores?.[id] ?? 10) + delta(id);
         modifiers[id] = Math.floor((scores[id]! - 10) / 2);

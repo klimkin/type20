@@ -3,6 +3,7 @@ import { checkTarget, pickType } from "../compiler/queries";
 import type { Action, Amount, Label, Predicate, Stat } from "../adjustment/nodes";
 import type { PickRef } from "../adjustment/nodes";
 import type { Step } from "../adjustment";
+import { phases } from "../compiler/program";
 import { timing } from "./timing";
 import { valueMacros } from "./macros";
 
@@ -11,7 +12,6 @@ import { valueMacros } from "./macros";
 // Attributes finish at Attributes/100002. BaseArmor adds arBonus at PostAttr 5000.
 // Specific weapons inherit damage at PostAttr 15000 and attacks at 21000.
 export type Read = { step: Step; source: string } | undefined;
-const phases = ["First", "PreLevel", "PostLevel", "PreAttr", "PostAttr", "Final", "Render"];
 export function later(a: Step, b: Step) {
   const [x, p] = timing[a], [y, q] = timing[b];
   return x === y ? p > q : phases.indexOf(x) > phases.indexOf(y);

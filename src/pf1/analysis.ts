@@ -17,7 +17,7 @@ export type Effect = {
   target: Access | undefined;
   scheduled?: Step;
   reason?: string;
-  slot?: [string, number];
+  slot?: (typeof timing)[Step];
   before: Map<Effect, string>;
 };
 

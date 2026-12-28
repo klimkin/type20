@@ -2,7 +2,7 @@ import { checkDictionary, checkObject, checkShape, describeInput, withRuleContex
 import { compileForm, type Form } from "./form";
 import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
-import { compilePrograms, compileProcedure, type Program } from "./program";
+import { checkSchedule, compilePrograms, compileProcedure, type Program } from "./program";
 import type { Procedure } from "./effects";
 import type { Feature, NativeRecord } from "./references";
 
@@ -100,6 +100,7 @@ function bootstrap(grant: Grant, owner: string): Bootstrap {
   if (grant.requiresOwner !== undefined && grant.requiresOwner.component !== owner)
     throw Error("Grant " + grant.id + " requires " + grant.requiresOwner.label);
   const { id, condition, tags, values } = grant;
+  if (condition) checkSchedule(condition.stage);
   return ["bootstrap", { thing: thingId(id) },
     ...(condition ? [["containerreq", condition.stage, read(condition.test,new Scope())] as const] : []),
     ...(tags ?? []).map(t => ["autotag", t] as const),

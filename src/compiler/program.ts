@@ -3,7 +3,10 @@ import type { ThingPart,DataEntry } from "./document";
 import { Scope, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
 
-export type Schedule = { phase: string; priority?: number };
+// Raw IDs accepted by Classic, in evaluation order (docs/simulator.md).
+export const phases = ["First", "PreLevel", "Level", "PostLevel", "PreAttr", "Attr", "PostAttr", "Final", "Validation", "Render"] as const;
+export type Phase = typeof phases[number];
+export type Schedule = { phase: Phase; priority?: number };
 export const callsProcedure = (body: string) => /^\s*call\s/im.test(body);
 export type Options = { index?: number; leadingNewline?: boolean; explicitIndex?: boolean };
 export type Program =
@@ -15,10 +18,15 @@ function checkPriority(priority?: number) {
   if (priority !== undefined && !Number.isSafeInteger(priority)) throw Error("Expected an integer priority, received " + describeInput(priority));
 }
 
-export function at(stage: Schedule,body: Effects,options: Options = {}): Program {
+export function checkSchedule(stage: Schedule) {
   checkShape(stage, { phase: "string", priority: "value?" }, "Script stage");
-  checkShape(options, { index: "value?", leadingNewline: "boolean?", explicitIndex: "boolean?" }, "Script");
+  if (!phases.includes(stage.phase)) throw Error("Unknown script phase: " + stage.phase);
   checkPriority(stage.priority);
+}
+
+export function at(stage: Schedule,body: Effects,options: Options = {}): Program {
+  checkSchedule(stage);
+  checkShape(options, { index: "value?", leadingNewline: "boolean?", explicitIndex: "boolean?" }, "Script");
   return { kind: "run",stage,body,options };
 }
 export const requireThat = (message: string,test: Test): Program => ({ kind: "require",message,test });
@@ -63,14 +71,14 @@ function checkProgram(rule: Program) {
   }
 }
 
-function indices(explicit: (number | undefined)[],offset = 0) {
+function indices(explicit: (number | undefined)[]) {
   const used = new Set<number>();
   for (const id of explicit) {
     if (id === undefined) continue;
-    if (!integerInRange(id, offset + 1) || used.has(id)) throw Error("Invalid or duplicate script index: "+id);
+    if (!integerInRange(id, 1) || used.has(id)) throw Error("Invalid or duplicate script index: "+id);
     used.add(id);
   }
-  let next = offset+1;
+  let next = 1;
   return (id?: number) => {
     if (id !== undefined) return id;
     while (used.has(next)) next++;
@@ -84,16 +92,16 @@ export type Evaluation = Extract<ThingPart,readonly ["eval",...unknown[]]>;
 // for that decision without adding compiler metadata to the XML tuples.
 const evaluationBodies = new WeakMap<Evaluation,Effects>();
 
-export function compilePrograms(programs: readonly Program[],offset = 0,guards: Effects = []): ThingPart[] {
+export function compilePrograms(programs: readonly Program[]): ThingPart[] {
   for (const rule of programs) checkProgram(rule);
-  const evaluation = indices(programs.map(p => p.kind === "run" ? p.options.index : undefined),offset);
+  const evaluation = indices(programs.map(p => p.kind === "run" ? p.options.index : undefined));
   const validation = indices(programs.map(p => p.kind === "validate" ? p.index : undefined));
   return programs.map((rule): ThingPart => {
     const s = new Scope(({ run:"eval", require:"exprreq", prerequisite:"validate", validate:"evalrule" } as const)[rule.kind]);
     if (rule.kind === "run") {
       const id = evaluation(rule.options.index);
       const timing = { ...rule.stage,...(id !== 1 || rule.options.index || rule.options.explicitIndex ? { index: id } : {}) };
-      const effects = [...guards,...rule.body];
+      const effects = rule.body;
       const body = (rule.options.leadingNewline ? "\n" : "")+renderEffects(effects,s);
       const script: Evaluation = ["eval",timing,body];
       evaluationBodies.set(script,effects);
@@ -145,7 +153,7 @@ export function compileSharedEvaluation(id: string, script: Evaluation) {
   if (code === script[2] || "\n"+code === script[2]) return [tag,attributes,script[2]] as const;
 }
 
-export const scheduled = (phase: string,priority: number,body: Effects,index?: number) =>
+export const scheduled = (phase: Phase,priority: number,body: Effects,index?: number) =>
   at({ phase,priority },body,index === undefined ? { explicitIndex: true } : { index });
 
 // Explicit programs can access a selected pick without a DSL input handle.
@@ -166,7 +174,7 @@ export function guarded(programs: readonly Program[],guards: Effects): Program[]
 }
 
 // Classic rejects large scripts near 64 branches. Keep each action with its locals.
-export function batches(phase: string,priority: number,blocks: Effects[],guards: Effects = []) {
+export function batches(phase: Phase,priority: number,blocks: Effects[],guards: Effects = []) {
   const programs: Program[] = [];
   let batch: Effects = [],conditions = 0;
   const cost = (body: Effects) => renderEffects(body).match(/^ *(?:else)?if *\(/gm)?.length ?? 0;
@@ -192,7 +200,7 @@ export function batches(phase: string,priority: number,blocks: Effects[],guards:
 export class BatchSchedule {
   private readonly groups = new Map<string, Map<number, Schedule[][]>>();
 
-  emit(phase: string, priority: number, blocks: Effects[], guards: Effects) {
+  emit(phase: Phase, priority: number, blocks: Effects[], guards: Effects) {
     const programs = batches(phase, priority, blocks, guards);
     const groups = this.groups.get(phase) ?? new Map<number, Schedule[][]>();
     const runs = groups.get(priority) ?? [];

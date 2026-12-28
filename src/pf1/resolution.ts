@@ -4,7 +4,7 @@ import { Analysis, concurrent, describeAccess, describeEffect, inSequence, limit
 import { finalValue, inputsOf, latest, overlaps, pickAccess, schedule } from "./dependencies";
 import { scriptStep, timing } from "./timing";
 
-export type Slot = [string, number];
+export type Slot = (typeof timing)[Step];
 
 type DescriptionStep = "checks" | "actorSummary" | "presentation";
 
