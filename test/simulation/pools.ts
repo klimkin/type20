@@ -12,7 +12,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   const doc = typeof source === "string" ? data(source + ".user") : parseXml(compile(source));
   const entities = typeof source === "string" ? readXml(source + ".aug") : parseXml(compile(companion(source)!));
   const things = doc.all("thing");
-  const procedures = new Map(doc.all("procedure").map(p => [p.attr("id"), p.text]));
+  const procedures = doc.procedures;
   const master = things.find(t => t.all("child").length)!;
   const ability = master.all("bootstrap").length ? doc.one("thing",{ compset:"Ability" }) : undefined;
   const child = master.one("child");
@@ -66,7 +66,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   for (const portal of template.all("portal")) {
     const id = portal.attr("id");
     for (const label of portal.all("label").flatMap(l => l.all("labeltext")))
-      labels.set(id,script(label.text,"Label"));
+      labels.set(id,script(label.text,"Label",procedures));
     for (const action of portal.all("action")) {
       if (action.attr("action") === "info") continue;
       const label = /^(inc|dec)/.test(id) ? id : action.attr("buttontext");
@@ -84,7 +84,7 @@ export function pools(source: string | Input, { prepaid = false, version = "P1",
   }).sort((a,b) => a.abValue2 - b.abValue2);
   instances.forEach((a,i) => assert.equal(a.abValue2,i+1));
   const initialTags = ability?.all("tag").map(t => t.attr("group") + "." + t.attr("tag")) ?? [];
-  const jobs = schedule([master,...(ability ? instances.map(() => ability) : [])], undefined, procedures);
+  const jobs = schedule([master,...(ability ? instances.map(() => ability) : [])]);
   // Pathfinder timing.xml, Field trkUser: Bound (User Value). Reading trkMax
   // at the end of a pass hides late changes that Classic has already missed.
   const bound = point("Render",1000);

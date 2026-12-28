@@ -7,15 +7,16 @@ import { poolScripts } from "./tracker-programs";
 import type { Plan } from "../patterns/plan";
 import { spellReference } from "./scripts";
 import { instances } from "./instances";
-import { poolForm } from "./pool-form";
+import { poolForm,poolControls } from "./pool-form";
 import { counterGrid } from "./pool-grid";
 
 export function poolEntries(plan: Plan): DataEntry[] {
   const model = poolPlan(plan);
   const { consumables, entity, abilityId, source: { name } } = model;
   const reference = spellReference(plan);
-  const { init, prepare, abilities, apply, display } = poolScripts(model);
-  const grid = model.tracking?.editor === "counters" ? counterGrid(model) : undefined;
+  const { init, prepare, abilities, apply, display, procedures } = poolScripts(model);
+  const controls = poolControls(model);
+  const grid = model.tracking?.editor === "counters" ? counterGrid(model,controls) : undefined;
   const help = [
     model.tracking?.instructions ?? "Open the wrench to review or edit effects.",
     model.size && (model.policy.cost === 1 && !model.policy.prepaid ? "On In-Play activate for a roll, then uncheck to spend one." : model.instructions),
@@ -24,7 +25,7 @@ export function poolEntries(plan: Plan): DataEntry[] {
     plan.source.help,
   ].filter(Boolean).join(" ");
   return [
-    compileProcedure(model.validator),
+    compileProcedure(model.validator),...procedures.map(compileProcedure),...controls.procedures,
     ["thing", { id: plan.id, name, compset: "InPlay", uniqueness: "useronce", description: help },
       ["fieldval", { field: "pSource", value: name }],
       ["fieldval", { field: "pIsOn", value: 1 }],
@@ -48,6 +49,6 @@ export function poolEntries(plan: Plan): DataEntry[] {
       ]),
       ["child", { entity }, ...grid?.children ?? []],
     ],
-    ...abilities, ...grid?.entries ?? poolForm(model),
+    ...abilities, ...grid?.entries ?? poolForm(model,controls),
   ];
 }

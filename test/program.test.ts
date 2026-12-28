@@ -210,7 +210,7 @@ test("procedure calls exchange parameters and keep scratch variables private", (
       rate.invoke({ units: 4 }),p.append(p.state.name,rate.parameters.title)]),
   ] })] }));
   const doc = parseXml(xml);
-  const procedures = new Map(doc.all("procedure").map(p => [p.attr("id"), p.text]));
+  const procedures = doc.procedures;
   const run = script(doc.one("thing").one("eval").text, "PostLevel", procedures);
   const fields = { gCost: 0, livename: "Ward " };
   run(fields);

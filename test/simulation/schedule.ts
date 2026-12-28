@@ -23,10 +23,10 @@ export function timing(event: Element) {
 type Time = ReturnType<typeof timing>;
 export const chronological = (a: Time, b: Time) => a.phase - b.phase || a.priority - b.priority;
 
-export function schedule(things: Element[], names = declaredTags(things), procedures?: ReadonlyMap<string, string>) {
+export function schedule(things: Element[], names = declaredTags(things)) {
   return things.flatMap((thing, index) => thing.all("eval").map(event => {
     const time = timing(event);
-    const run = script(event.text, time.label, procedures);
+    const run = script(event.text, time.label, thing.procedures);
     const evaluate = (fields: Fields, options: Options = {}) => run(fields, {
       ...options, ...(thing.attributes.compset && { component: thing.attributes.compset }),
       knownTags: options.knownTags ? [...names, ...options.knownTags] : names,

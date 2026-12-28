@@ -10,6 +10,8 @@ When a rule needs a capability the DSL lacks, review the existing DSL, compiler,
 
 Design new primitives for reuse beyond the motivating rule. Demonstrate each with an independent example or test. Treat discoveries from live Hero Lab trials as input to the DSL design.
 
+Follow the [generated rules principle](docs/DESIGN.md#generated-rules). Check the emitted Hero Lab scripts for repeated operations even when the TypeScript that produces them is already shared.
+
 ## Bug fixes
 
 Trace each bug from the public API through type checking, direct builds, compilation and observable behavior. Review other builders and entry points that share the same assumptions. Fix the underlying cause at the shared boundary and test both the reported case and related cases that should succeed or fail. Check existing rules for regressions.

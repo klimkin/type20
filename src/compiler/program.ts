@@ -4,6 +4,7 @@ import { Scope, read, key, checkTest, absent, compareText, present, type Test, t
 import { renderEffects, type Procedure, type Effects } from "./effects";
 
 export type Schedule = { phase: string; priority?: number };
+export const callsProcedure = (body: string) => /^\s*call\s/im.test(body);
 export type Options = { index?: number; leadingNewline?: boolean; explicitIndex?: boolean };
 export type Program =
   | { kind: "run"; stage: Schedule; body: Effects; options: Options }

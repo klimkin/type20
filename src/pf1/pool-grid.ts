@@ -1,14 +1,14 @@
 import { compileEditor,place,type Placement } from "../compiler/editor";
-import { allowEdits,declare,increase,set,stop,stopIf,when,type Effects } from "../compiler/effects";
-import { character,length,same } from "../compiler/collections";
+import { allowEdits,declare,set,stopIf,when,type Effects } from "../compiler/effects";
+import { indexed,length,mid,same } from "../compiler/collections";
+import { decimal } from "../compiler/counter";
 import { type DataEntry,type Thing } from "../compiler/document";
-import { absent,atLeast,attached,select,eq,format,gt,labelText,loading,local,lt,ne,numberField,
-  parens,present,subtract,type Numeric } from "./expressions";
-import { bindings } from "./pool-form";
+import { absent,atLeast,attached,select,eq,format,gt,loading,local,lt,numberField,
+  present,type Numeric } from "./expressions";
+import { bindings,type poolControls } from "./pool-form";
 import { renderEditor } from "./owner-form";
 import type { PoolPlan } from "./pool-plan";
 import { state as fields } from "./state";
-import { dim } from "../patterns/pool-form";
 
 type Pool = PoolPlan["pools"][number];
 // A template can only bind fields owned by its pick. Keep the control,
@@ -28,43 +28,45 @@ const counter = (plan: PoolPlan,pool: Pool) => {
 // from a previously displayed grid. Load, redraw and In-Play spending
 // always flow the other way, from the saved reading to the controls.
 function changes(plan: PoolPlan) {
-  const { state,pools,n } = plan;
-  const { backing,empty,verify,version } = state.layout;
-  const total = local("alloc"),saved = local("candidate","string"),flags = local("flags","string");
-  const exists = present(length(backing)),previous = local("previous");
+  const { state,pools,consumables,size } = plan;
+  const { backing,empty } = state.layout;
+  const saved = local("snapshot","string"),candidate = local("candidate","string"),prior = local("prior","string");
+  const exists = present(length(backing));
+  const snapshot = [declare(saved),set(saved,empty),when(exists,[set(saved,backing)]),...state.inspect(saved)];
+  // Only the child references are static. Pack their values once and
+  // check the candidate with the same procedure used for loaded data.
+  const drawn = pools.map(p => counter(plan,p).max);
+  const used = consumables.map(p => counter(plan,p).used);
+  const encode = (value:Numeric) => state.codec.encode(value);
+  const spent = (data: typeof saved,slot:Numeric) => indexed(data,size,1,state.spent.start).at(slot);
   const read: Effects = [
     stopIf(present(loading)),stopIf(present(numberField("pMode"))),
-    declare(total),declare(saved),declare(flags),declare(previous),set(flags,state.status.initial),
-    when(exists,[...verify,set(flags,state.status.text)]),
     ...pools.map(p => stopIf(absent(counter(plan,p).ready))),
-    ...pools.flatMap(p => {
-      const { max,used } = counter(plan,p);
-      return [
-        stopIf(lt(max,0)),increase(total,max),
-        ...(p.consumable ? [
-          stopIf(lt(used,0)),stopIf(gt(used,max)),
-          when(exists,[when(same(state.status.at(p.slot),"R").inverse(),[
-            set(previous,state.spent.at(p.slot)),stopIf(ne(used,previous)),
-            set(previous,state.counts.at(p.index)),stopIf(ne(max,previous)),
-          ])]),
-        ] : []),
-      ];
-    }),
-    stopIf(gt(total,n)),
-    when(absent(total),[stopIf(absent(length(backing)))]),
-    set(saved,format(version,...pools.map(p => state.codec.encode(counter(plan,p).max)),
-      flags,...plan.consumables.map(p => state.codec.encode(counter(plan,p).used)))),
-    stopIf(ne(length(saved),empty.length)),stopIf(same(saved,backing)),allowEdits,set(backing,saved),
+    ...snapshot,declare(candidate),declare(prior),set(prior,state.awards),
+    // Out-of-range decimal values make the string too long. Other
+    // alphabets need bounds before using the number as a string index.
+    ...(state.codec.alphabet === decimal.alphabet ? [] : [...drawn,...used].flatMap(value => [
+      stopIf(lt(value,0)),stopIf(gt(value,state.codec.max)),
+    ])),
+    set(candidate,state.create(format(...drawn.map(encode)),size ? state.readFlags(saved) : "",
+      size ? format(...used.map(encode)) : "")),
+    stopIf(same(candidate,saved)),...state.inspect(candidate),
+    ...(size ? indexed(saved,size,1,state.status.start).each((flag,slot) => [
+      when(same(flag,"R").inverse(),[
+        stopIf(same(mid(prior,slot,1),mid(state.awards,slot,1)).inverse()),
+        stopIf(same(spent(saved,slot),spent(candidate,slot)).inverse()),
+      ]),
+    ]) : []),
+    allowEdits,set(backing,candidate),
   ];
+  const counts = indexed(saved,pools.length,1,state.counts.start);
   const publish: Effects = [
-    when(exists,verify),allowEdits,
+    ...snapshot,allowEdits,
     ...pools.flatMap(p => {
       const { max,used,ready,bound } = counter(plan,p);
       return [
-        set(ready,1),when(exists,[
-          set(max,state.counts.at(p.index)),
-          ...(p.consumable ? [set(bound,max),set(used,state.spent.at(p.slot))] : []),
-        ],[set(max,0),...(p.consumable ? [set(bound,0),set(used,0)] : [])]),
+        set(ready,1),set(max,state.codec.decode(counts.at(p.index))),
+        ...(p.consumable ? [set(bound,max),set(used,state.readSpent(saved,p.slot))] : []),
       ];
     }),
   ];
@@ -82,23 +84,9 @@ function template(plan: PoolPlan,column: Column): DataEntry {
     ...controls,["position",{},position]];
 }
 
-function rowLabel(plan: PoolPlan,p: Pool): Effects {
-  const { state } = plan;
-  const name = p.label, count = local("amount"), spent = local("spent");
-  return [
-    set(labelText,dim+name),stopIf(lt(fields.value(),0)),stopIf(absent(length(state.layout.backing))),
-    declare(count),set(count,state.counts.at(p.index)),stopIf(absent(count)),stopIf(absent(numberField("pIsOn"))),
-    ...(p.consumable ? [
-      when(same(state.status.at(p.slot),"A"),[set(labelText,format("{text 005a50}{b}"+name+" ",character(149))),stop]),
-      declare(spent),set(spent,state.spent.at(p.slot)),stopIf(eq(count,spent)),
-    ] : [stopIf(present(fields.value(3)))]),
-    set(labelText,name),
-  ];
-}
-
-export function counterGrid(plan: PoolPlan) {
-  const { prefix,consumables,ongoing,state } = plan;
-  const view = bindings(plan);
+export function counterGrid(plan: PoolPlan,controls: ReturnType<typeof poolControls>) {
+  const { prefix,consumables,ongoing } = plan;
+  const view = bindings(plan,controls);
   const width = 564, stride = 272, step = 32;
   const content: Placement[] = [];
   const cells: { template:string; thing:string; left:number; top:number; width:number; height:number }[] = [];
@@ -150,7 +138,7 @@ export function counterGrid(plan: PoolPlan) {
       const column = bonus ? i%2 : Math.floor(i/rows);
       const row = bonus ? Math.floor(i/2) : i%rows;
       const left = 10+column*stride,top = y+row*step;
-      content.push(place({kind:"label",id:"row"+p.index,body:rowLabel(plan,p)},left,top+4,114));
+      content.push(place(view.rows[p.index]!.caption,left,top+4,114));
       cell(p,drawnColumn,left+120,top);
       if (bonus) cell(p,usedColumn,left+120+usedLeft,top);
     });
@@ -158,14 +146,9 @@ export function counterGrid(plan: PoolPlan) {
   }
   section(consumables,true);
   section(ongoing,false);
-  const total = local("granted"),used = local("spent");
   const valid = visible(atLeast(mode,0));
   content.push(place(view.summary,10,y+5,238,valid));
-  if (consumables.length) content.push(place({kind:"label",id:"remaining",body:[
-    declare(total),declare(used),when(view.initialized,consumables.flatMap(p => [
-      increase(total,parens(state.counts.at(p.index))),increase(used,parens(state.spent.at(p.slot))),
-    ])),set(labelText,format(subtract(total,used)," / ",total," remaining")),
-  ]},width-248,y+5,238,valid));
+  if (consumables.length) content.push(place({...view.hint,id:"remaining"},width-248,y+5,238,valid));
   const entries: DataEntry[] = [
     ...records,template(plan,drawnColumn),...(consumables.length ? [template(plan,usedColumn)] : []),
     ...renderEditor({prefix,title:view.title,width,height:y+38,content},cells),

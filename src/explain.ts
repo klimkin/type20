@@ -99,7 +99,7 @@ export function explain(input: Input): string {
     lines.push("id" in rule ? ruleLabel(rule.id, rule.source.name) : rule.source.name);
     if (rule.kind === "adjustment") {
       lines.push("  Condition: adjustment enabled");
-      adjustmentEntries(rule, new Set(), new Map(), report => lines.push(...explainAnalysis(report)));
+      adjustmentEntries(rule, new Set(), {things:new Map()}, report => lines.push(...explainAnalysis(report)));
       if (rule.programs?.length || rule.setup?.length || rule.polyForm) lines.push("  Explicit or native programs (opaque)");
     } else if (rule.kind === "rows") {
       const { mode, count, replacement } = rule.batch;

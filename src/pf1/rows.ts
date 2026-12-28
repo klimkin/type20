@@ -1,12 +1,26 @@
 import { adjustmentTag, trackerTags } from "./placement";
-import type { Thing } from "../compiler/document";
-import { compilePrograms,scheduled } from "../compiler/program";
+import type { DataEntry,Thing } from "../compiler/document";
+import { procedure,type Effects } from "../compiler/effects";
+import type { Numeric } from "./expressions";
+import { callsProcedure,compileProcedure,compilePrograms,scheduled } from "../compiler/program";
 import type { Plan } from "../patterns/plan";
 import { scripts } from "./scripts";
 
-export function rowEntries(d: Plan): Thing[] {
+export function rowEntries(d: Plan): DataEntry[] {
   const { n, layout, slots: rows } = d;
-  const { init, reference, show, overview, transition, apply, label } = scripts(d);
+  const { init, reference, show, overview, ...steps } = scripts(d);
+  // The bootstraps and priorities identify individual rows. Each script
+  // reads the same parent value at a different one-based slot.
+  const procedures: DataEntry[] = [];
+  function perRow(suffix: string,build: (slot: Numeric) => Effects) {
+    if (n === 1) return build;
+    const action = procedure(layout.childPrefix+suffix,{ rowIndex:"number" },({rowIndex}) => build(rowIndex));
+    const body = compileProcedure(action.definition);
+    if (callsProcedure(body[2])) return build;
+    procedures.push(body);
+    return (rowIndex: number) => [action.invoke({rowIndex})];
+  }
+  const transition = perRow("T",steps.transition),apply = perRow("A",steps.apply),label = perRow("L",steps.label);
   const name = d.source.name;
   const usage =
     "Check a READY row to apply it. Uncheck to spend it. ONGOING rows stay on while enabled.";
@@ -25,7 +39,7 @@ export function rowEntries(d: Plan): Thing[] {
     ...compilePrograms([scheduled("PreLevel",9900+i,transition(i),1),scheduled("PreLevel",10000+i,apply(i),2),
       scheduled("Render",99999989+i,label(i),3)]),
   ];
-  return [[
+  return [...procedures,[
     "thing",{ id: d.id,name,compset: "InPlay",uniqueness: "useronce",description: help },
     ["fieldval",{ field: "pSource",value: name }],["fieldval",{ field: "pDuration",value: "DRAW" }],
     ["fieldval",{ field: "pMinimum",value: 0 }],["fieldval",{ field: "pMaximum",value: 1 }],

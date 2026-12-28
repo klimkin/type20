@@ -13,7 +13,7 @@ import bellwater from "../examples/bellwater";
 import { script, valid } from "./simulation/script";
 import { hero } from "./simulation/expressions";
 import { saveLayout, incompatibilities } from "../tools/save-compatibility";
-import { parseXml } from "../tools/xml";
+import { expandEvaluations, parseXml } from "../tools/xml";
 
 const fixture = { id: "demo", name: "Demo" };
 const generate = (...records: Parameters<typeof catalog>[0]["records"]) =>
@@ -328,6 +328,7 @@ test("bellskates share spell scaling but each sting has its own damage or poison
 
 test("bellskate hit points round down and only deepwater variants improve damage reduction and Fly", () => {
   const document = parseXml(compile(bellwater));
+  expandEvaluations(document);
   for (const [id, dice, hp, deep] of [
     ["rT20Ferry", 3, 16, false], ["rT20Buoy", 4, 22, false], ["rT20Keel", 5, 27, true],
     ["rT20Hush", 8, 44, true], ["rT20Squall", 9, 49, true],

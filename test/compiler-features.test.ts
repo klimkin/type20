@@ -45,6 +45,35 @@ for (const [name, type, expected] of [
   });
 }
 
+// docs/DESIGN.md and docs/adjustments.md: shared code still reads each
+// adjustment's own counter, and an unchecked adjustment has no effect.
+test("shared evaluations retain the calling record's counter and switch", () => {
+  function bonus(id: string) {
+    const amount = pf.counter({min:1,max:8});
+    return pf.adjustment({id,name:id,inputs:[amount],effects:[pf.add(pf.checks.will,amount)]});
+  }
+  const xml = compile([bonus("pFirst"),bonus("pSecond")]);
+  const doc = parseXml(xml);
+  const calls = doc.all("thing").map(t => t.one("eval").text.trim());
+  expect(calls[0]).toMatch(/^call /);
+  expect(calls[0]).toBe(calls[1]!);
+  const run = pathfinder(xml);
+  const first = {id:"pFirst",fields:{pAdjust:2,pIsOn:1}};
+  const second = {id:"pSecond",fields:{pAdjust:5,pIsOn:1}};
+  expect(run({},first,second).totals.svWill).toBe(7);
+  expect(run({},{id:first.id,fields:{pAdjust:2,pIsOn:0}},second).totals.svWill).toBe(5);
+});
+
+// docs/catalogs.md: authored procedure calls resolve by ID in Hero Lab.
+test("sharing an evaluation cannot capture a call to an external procedure", () => {
+  const rules = ["pNorth","pSouth"].map(id => pf.adjustment({id,name:id,effects:[pf.add(pf.checks.reflex,2)]}));
+  const external = parseXml(compile(rules)).one("procedure").attr("id").toLowerCase();
+  const caller = pf.adjustment({id:"pOther",name:"Other",effects:[pf.call(pf.procedure(external),"checks")]});
+  const bundle = parseXml(compile([...rules,caller]));
+  expect([...bundle.procedures.keys()].map(id => id.toLowerCase())).not.toContain(external);
+  expect(bundle.one("thing",{id:caller.id}).one("eval").text).toContain("call "+external);
+});
+
 test("concentration keeps the largest luck bonus and the largest luck penalty in either order", () => {
   // docs/bonus-verification.md mode 17: same-type luck penalties do not stack.
   for (const [a, b, expected] of [[2, 3, 3], [-2, -3, -3]] as const) {

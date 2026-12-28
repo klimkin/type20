@@ -19,6 +19,12 @@ for example `[checks.will, checks.attack]`. One-use effects fill the grid
 across each row. Ongoing effects fill the left column first. Saved counts
 and In-Play slots keep their original order.
 
+The compiler passes each row's slot to shared procedures. In a pooled
+tracker the same check validates a saved reading and a proposed edit.
+It also calculates the granted and remaining uses and whether the reading
+has ended. The editor keeps separate references to the native controls
+because Drawn and Used belong to different Hero Lab component sets.
+
 Consumable rows use **READY**, **ACTIVE** and **USED**. Check a ready row
 before the roll and uncheck it to spend the use. **ONGOING** rows stay
 active while the parent is enabled. The parent counter selects live rows

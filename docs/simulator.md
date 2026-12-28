@@ -114,9 +114,10 @@ with and without a +1 weapon bonus per four levels.
 - Use a temporary defect to check that a regression test fails for the
   right reason. Renaming a compiler temporary should leave it passing.
 
-The [item tests](../test/catalog.test.ts) supply the exported procedure
-bodies to the evaluator. It supports one call level and shares locals
-declared by both caller and procedure. The [tracker tests](../test/simulation/pools.ts)
+Each simulated evaluation resolves procedures in its own source document,
+even when the test selects a single record. The evaluator supports one
+call level and shares locals declared by both caller and procedure.
+The [tracker tests](../test/simulation/pools.ts)
 derive visibility from the emitted tags and allow clicks only on visible
 controls. These checks do not model Hero Lab's entire editor.
 

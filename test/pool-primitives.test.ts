@@ -225,9 +225,10 @@ test("indexed saved cells read and replace the first middle and last cell at wid
 test("three counter buttons preserve their neighbors and stop at zero and nine", () => {
   const rule = adjustment({ id: "pStores", name: "Stores", editor: { prefix: "Store", labels: ["Food", "Water", "Oil"] } });
   const doc = parseXml(compile(rule)), portals = doc.all("template")[0]!.all("portal");
+  const procedures = doc.procedures;
   for (let index = 0; index < 3; index++) {
     const fields = { Notes: "C1444" };
-    const click = (prefix: string) => script(portals.find(portal => portal.attr("id") === prefix + index)!.one("action").one("trigger").text, "Trigger")(fields);
+    const click = (prefix: string) => script(portals.find(portal => portal.attr("id") === prefix + index)!.one("action").one("trigger").text, "Trigger",procedures)(fields);
     for (let n = 0; n < 12; n++) click("inc");
     expect(fields.Notes).toBe("C1" + [4, 4, 4].map((v, i) => i === index ? 9 : v).join(""));
     for (let n = 0; n < 12; n++) click("dec");

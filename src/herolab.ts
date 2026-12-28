@@ -2,6 +2,8 @@ import { ruleLabel, withRuleContext } from "./compiler/identity";
 import type { Definition } from "./dsl";
 import { lower } from "./patterns/plan";
 import { adjustmentEntries } from "./pf1/adjustment-entries";
+import { sharedTagTransfer } from "./pf1/native-setup";
+import { compileProcedure } from "./compiler/program";
 import { counterEditor,ownerEntity } from "./pf1/owner-form";
 import { poolEntries } from "./pf1/tracker";
 import { poolSettings } from "./pf1/pool-plan";
@@ -39,13 +41,24 @@ export function compile(input: Input): string {
   const definitions = "kind" in input ? [input] : input;
   if (!definitions.length) throw new Error("Empty Hero Lab bundle");
   const reserved = new Set<string>();
-  const shared = new Map<string, Thing>();
+  const forms = definitions.flatMap(d => d.kind === "adjustment" && d.polyForm ? [d.id] : []).sort();
+  const transfer = forms.length > 1 ? sharedTagTransfer(forms[0]+"Tag") : undefined;
+  const shared = {things:new Map<string,Thing>(),...(transfer && {transfer})};
+  const records = new Set<Thing>();
   const multiline = new Set<DataEntry>();
   const parts = definitions.map(definition => withRuleContext(definitionLabel(definition), () => {
-    if (definition.kind === "data") return definition.entries;
+    if (definition.kind === "data") {
+      // Raw data files own their scripts. Only lift compiler-built records.
+      if ("records" in definition && typeof definition.entries !== "function")
+        for (const entry of definition.entries) if (entry[0] === "thing") records.add(entry);
+      return definition.entries;
+    }
     if (definition.kind === "adjustment") {
       const editor = counterEditor(definition);
-      return [...adjustmentEntries(definition, reserved, shared), ...editor];
+      const things = adjustmentEntries(definition,reserved,shared);
+      for (const thing of things) records.add(thing);
+      return [...editor.filter(e => e[0] === "procedure"),...things,
+        ...editor.filter(e => e[0] !== "procedure")];
     }
     const plan = lower(definition);
     if (plan.prefix !== undefined) return poolEntries(plan);
@@ -53,10 +66,11 @@ export function compile(input: Input): string {
       reserve(reserved, "Custom tag", plan.layout.tagPrefix + i);
     }
     const rows = rowEntries(plan);
-    rows.forEach(row => multiline.add(row));
+    for (const row of rows) if (row[0] === "thing") multiline.add(row);
     return rows;
   }));
   const encoding = definitions.some(d => d.kind === "data" || d.kind === "adjustment" || d.kind === "rows" && d.layout?.kind === "pools")
     ? "UTF-8" : "ISO-8859-1";
-  return compileData(parts,{ reserved,multiline,encoding });
+  if (transfer) parts.push([compileProcedure(transfer.definition)]);
+  return compileData(parts,{ reserved,multiline,encoding,records });
 }

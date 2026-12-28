@@ -19,6 +19,17 @@ language of the game.
   picks where a missing target should report an error. Keep that choice
   in the compiler.
 
+## Generated rules
+
+When multiple records perform the same operation with different data,
+prefer a shared procedure, template or iteration with explicit parameters.
+Generate separate code only when Hero Lab requires distinct references,
+timing or behavior.
+
+For example, pass a row number to one procedure and keep the timing on
+each caller. Keep a separate template for each component set when the
+controls bind to different fields. Preserve saved IDs and slot order.
+
 ## At the table
 
 - Follow Hero Lab's native layout, fonts, spacing and controls. For

@@ -4,7 +4,14 @@ import { SaxesParser } from "saxes";
 export class Element {
   text = "";
   readonly children: Element[] = [];
-  constructor(readonly tag: string, readonly attributes: Record<string,string>) {}
+  readonly #document: Element;
+  constructor(readonly tag: string, readonly attributes: Record<string,string>, document?: Element) {
+    this.#document = document ?? this;
+  }
+
+  get procedures() {
+    return new Map(this.#document.all("procedure").map(p => [p.attr("id"),p.text]));
+  }
 
   attr(key: string) {
     const value = this.attributes[key];
@@ -23,12 +30,28 @@ export class Element {
   }
 }
 
+// For structural inspection, a complete parameterless pick evaluation
+// can be read at its call site. Preserve external and parameterized calls.
+export function expandEvaluations(document: Element,keep = new Set<string>()) {
+  const picks = new Map(document.all("procedure").filter(p =>
+    p.attributes.context === "pick" && !keep.has(p.attr("id"))).map(p => [p.attr("id"),p]));
+  const expanded = new Set<Element>();
+  for (const thing of document.all("thing")) for (const evaluation of thing.all("eval")) {
+    const id = /^call (\w+)$/.exec(evaluation.text.trim())?.[1];
+    const body = id && picks.get(id);
+    if (!body) continue;
+    evaluation.text = body.text;
+    expanded.add(body);
+  }
+  for (const entry of expanded) document.children.splice(document.children.indexOf(entry),1);
+}
+
 export function parseXml(xml: string) {
   const parser = new SaxesParser({ xmlns: false });
   const root = new Element("", {});
   const stack = [root];
   parser.on("opentag", ({name,attributes}) => {
-    const node = new Element(name,attributes);
+    const node = new Element(name,attributes,stack[1]);
     stack.at(-1)!.children.push(node);
     stack.push(node);
   });

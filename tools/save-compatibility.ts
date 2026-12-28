@@ -9,7 +9,7 @@ import { Analysis, analyzeAdjustment } from "../src/pf1/analysis";
 import type { Action, Control } from "../src/adjustment";
 import type { CatalogRecord } from "../src/compiler/records";
 import { compilePrograms, type Program } from "../src/compiler/program";
-import { parseXml, type Element } from "./xml";
+import { expandEvaluations, parseXml, type Element } from "./xml";
 
 // Keep one entry per persisted identity or slot. Labels, script priorities
 // and default amounts can change without reinterpreting an existing save.
@@ -219,6 +219,7 @@ function controls(thing: Element, layout: Layout, records: Map<string, Element>)
 
 function definitions(xml: string, layout: Layout) {
   const root = parseXml(xml);
+  expandEvaluations(root);
   const records = new Map(root.all("thing").map(t => [t.attr("id"), t]));
   for (const thing of records.values()) controls(thing, layout, records);
   for (const entity of root.all("entity")) layout["entity/" + entity.attr("id")] = entity.attr("form");

@@ -15,6 +15,7 @@ type Cell<T extends number|string> = {
   at: (index?: number) => Expr<T>;
   put: (index: number,value: T | Expr<T>) => Effect;
   verify: Effect;
+  check: (source: Text) => Effect;
 };
 type Fields<S extends Record<string,Segment>> = {
   [K in keyof S]: Cell<S[K]["numeric"] extends true ? number : string>
@@ -43,11 +44,11 @@ export function allocate<S extends Record<string,Segment>>(version: string,schem
       const value = mid(backing,pos,1);
       return codec ? codec.decode(value) : value;
     };
-    const verify = effect(s => {
+    const check = (source: Text) => effect(s => {
       if (!count) return "";
       const index = s.temporary("digitidx","number",() => "");
       return `for ${index} = ${start} to ${start+count-1}
-  doneif (pos("${alphabet}",mid(${read(backing,s)},${index},1)) = -1)
+  doneif (pos("${alphabet}",mid(${read(source,s)},${index},1)) = -1)
 next`;
     });
     function put(index: number,value: Text | Numeric) {
@@ -64,12 +65,12 @@ next`;
         return `${check}\n${sink} = left(${sink},${pos}) & ${output} & right(${sink},${empty.length-pos-1})`;
       });
     }
-    return [name,{ start,count,initial: initial.repeat(count),at,put,verify,
+    return [name,{ start,count,initial: initial.repeat(count),at,put,verify:check(backing),check,
       text: expr<string>(s => `mid(${read(backing,s)},${start},${count})`) }];
   })) as unknown as Fields<S>;
   if (empty.length === version.length) throw Error("Empty saved state layout");
-  const header = effect(s => {
-    const source = read(backing,s);
+  const headerFor = (value: Text) => effect(s => {
+    const source = read(value,s);
     return `doneif (length(${source}) <> ${empty.length})\ndoneif (compare(left(${source},2),"${version}") <> 0)`;
   });
   const init = effect(s => {
@@ -78,8 +79,9 @@ next`;
   });
   // Use the same guard as the owner's evaluations, including any checks
   // the owner adds after allocating the individual fields.
-  const layout = { fields,backing,empty,version,init,header,buttons,reset: set(backing,empty),
-    verify: [header,...Object.values(fields).map(f => f.verify)] };
+  const check = (source: Text) => [headerFor(source),...Object.values(fields).map(f => f.check(source))];
+  const layout = { fields,backing,empty,version,init,header:headerFor(backing),buttons,reset: set(backing,empty),
+    check,verify:check(backing) };
   type Counter = { [K in keyof S]: S[K]["numeric"] extends true ? K : never }[keyof S];
   function buttons(name: Counter,index: number,max: number,id: string,limits: { minimum?: Numeric; canIncrease?: Test } = {}) {
     checkShape(limits, { minimum: "value?", canIncrease: "value?" }, "Counter limits");

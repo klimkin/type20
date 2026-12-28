@@ -1,39 +1,31 @@
 import {
-  absent, compareText, eq, format, gt, le, local, lt, ne, numberField, parens, present, root, self, subtract,
+  absent, compareText, eq, format, le, local, lt, ne, numberField, present, root, self, subtract,
   textField,
 } from "./expressions";
 import {
-  allowEdits, cases, declare, increase, removeTag, set, stop, stopIf, when,
+  allowEdits, cases, declare, removeTag, set, stop, stopIf, when,
 } from "../compiler/effects";
 import { indexed, length, position, range, replaceCell, same } from "../compiler/collections";
 import { lifecycle, spend } from "../compiler/lifecycle";
 import type { PoolPlan } from "./pool-plan";
 
-export function prepare({ state,consumables,ongoing,size,n,policy }: PoolPlan) {
-  const flags = local("flags","string"),uses = local("uses","string"),awards = local("awards","string");
-  const spent = local("spent"),total = local("total"),slot = local("slot"),busy = local("busy"),amount = local("amount");
+export function prepare({ state,size,n,policy }: PoolPlan) {
+  const flags = local("flags","string"),uses = local("uses","string");
+  const slot = local("slot"),amount = local("amount"),spent = local("spent");
   const saved = state.layout.backing,grants = textField("abText");
   if (!size) return [set(grants,"")];
-  const invalid = -Math.max(100,(size-1)*state.codec.max);
   const status = indexed(flags,size).at(slot);
-  const count = (i: number) => parens(state.counts.at(i));
   return [
-    ...[flags,uses,spent,total,awards,slot,busy,amount].map(declare),set(grants,""),
-    ...state.layout.verify,
+    ...[flags,uses,spent,slot,amount].map(declare),set(grants,""),
+    ...state.summarize,
     set(flags,state.status.text),set(uses,state.readUses(saved)),
-    ...consumables.flatMap(p => [set(amount,count(p.index)),set(awards,format(awards,state.codec.encode(amount)))]),
-    ...ongoing.map(p => increase(total,count(p.index))),
-    range(slot,0,size-1,[
-      set(spent,state.read(uses,slot)),stopIf(lt(spent,0)),stopIf(gt(spent,state.codec.max)),
-      stopIf(eq(position(state.statuses,status),-1)),set(amount,state.read(awards,slot)),increase(total,amount),
-      when(present(compareText(status,"R")),policy.prepaid ? [increase(busy,1)] : [
-          when(policy.cost === 1 ? eq(spent,amount) : lt(subtract(amount,spent),policy.cost),
-            [replaceCell(flags,size,slot,"R")],[increase(busy,1)]),
-        ]),
-      when(gt(spent,amount),[set(total,invalid)]),
-    ]),
-    ...(policy.exclusive ? [stopIf(gt(busy,1))] : []),
-    when(eq(total,n),[when(present(numberField("pIsOn")),[set(grants,awards)])]),
+    ...(!policy.prepaid ? [range(slot,0,size-1,[
+      when(present(compareText(status,"R")),[
+        set(spent,state.read(uses,slot)),set(amount,state.read(state.awards,slot)),
+        when(lt(subtract(amount,spent),policy.cost),[replaceCell(flags,size,slot,"R")]),
+      ]),
+    ])] : []),
+    when(eq(state.allocated,n),[when(present(numberField("pIsOn")),[set(grants,state.awards)])]),
     // Disabling the parent removes the abilities before their own evaluations run.
     when(absent(length(grants)),policy.exclusive && policy.pause ? [
         set(slot,position(flags,"A")),when(ne(slot,-1),[replaceCell(flags,size,slot,"P")]),

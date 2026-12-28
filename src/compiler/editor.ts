@@ -1,8 +1,8 @@
 import { checkShape, integerInRange } from "./identity";
 import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
-import { decrease, declare, effect, increase, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
-import { eq,gt,le,local,lt,read,Scope,type Numeric,type Test } from "./expressions";
+import { declare, effect, increase, procedure, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
+import { gt,local,lt,read,Scope,type Numeric,type Test } from "./expressions";
 import { mid,replaceCell } from "./collections";
 import type { Saved } from "./state";
 
@@ -43,19 +43,46 @@ export function compileEditor(editor: Editor) {
   return { controls,position };
 }
 
-export function stepper({ codec = decimal,field,offset,length,max,prepare,id,minimum,canIncrease }: {
-  codec?: CounterCodec; field: Saved<string>; offset: number; length: number; max: number; prepare: Effects; id: string; minimum?: Numeric; canIncrease?: Test;
-}): Control[] {
+type CounterField = { codec?: CounterCodec; field: Saved<string>; length: number; max: number };
+type ButtonLimits = { minimum?: Numeric; canIncrease?: Test };
+
+function change({codec = decimal,field,length,max}: CounterField,offset: Numeric,delta: Numeric,minimum: Numeric) {
   if (!integerInRange(max, 1, codec.max)) throw Error("Invalid counter limit");
-  const amount = local("amount"), floor = local("mincount");
+  const amount = local("amount");
+  return [
+    declare(amount),set(amount,codec.decode(mid(field,offset,1))),
+    stopIf(lt(amount,0)),stopIf(gt(amount,max)),increase(amount,delta),
+    stopIf(lt(amount,0)),...(minimum === 0 ? [] : [stopIf(lt(amount,minimum))]),stopIf(gt(amount,max)),
+    replaceCell(field,length,offset,codec.encode(amount)),
+  ];
+}
+
+function buttons(id: string,limits: ButtonLimits,prepare: Effects,edit: (delta: number,floor: Numeric) => Effects): Control[] {
   return ([-1,1] as const).map(delta => ({
     kind: "button",id: (delta > 0 ? "inc" : "dec")+id,label: delta > 0 ? "+" : "-",
     actions: [
-      declare(amount),...prepare,set(amount,codec.decode(mid(field,offset,1))),
-      stopIf(lt(amount,0)),stopIf(gt(amount,max)),stopIf(eq(amount,delta > 0 ? max : 0)),
-      ...(delta < 0 && minimum !== undefined ? [declare(floor),set(floor,minimum),stopIf(le(amount,floor))] : []),
-      ...(delta > 0 && canIncrease !== undefined ? [stopIf(canIncrease.inverse())] : []),
-      delta > 0 ? increase(amount,1) : decrease(amount,1),replaceCell(field,length,offset,codec.encode(amount)),
+      ...prepare,
+      ...(delta > 0 && limits.canIncrease ? [stopIf(limits.canIncrease.inverse())] : []),
+      ...edit(delta,delta < 0 ? limits.minimum ?? 0 : 0),
     ],
   }));
+}
+
+export function stepper(spec: CounterField & ButtonLimits & {offset: number; prepare: Effects; id: string}) {
+  return buttons(spec.id,spec,spec.prepare,(delta,floor) => {
+    if (typeof floor === "number") return change(spec,spec.offset,delta,floor);
+    const minimum = local("mincount");
+    return [declare(minimum),set(minimum,floor),...change(spec,spec.offset,delta,minimum)];
+  });
+}
+
+export function sharedStepper(id: string,spec: CounterField,guard: Effects) {
+  const edit = procedure(id,{stepAt:"number",stepBy:"number",stepMin:"number"},({stepAt,stepBy,stepMin}) =>
+    [...guard,...change(spec,stepAt,stepBy,stepMin)]);
+  return {
+    definition: edit.definition,
+    buttons(key: string,stepAt: number,prepare: Effects = [],limits: ButtonLimits = {}) {
+      return buttons(key,limits,prepare,(stepBy,stepMin) => [edit.invoke({stepAt,stepBy,stepMin})]);
+    },
+  };
 }

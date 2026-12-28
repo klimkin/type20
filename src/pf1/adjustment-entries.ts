@@ -22,7 +22,7 @@ import { savedState } from "../compiler/saved-state";
 import { pickType, checkCollection, checkFilter } from "../compiler/queries";
 import * as x from "./expressions";
 import * as e from "../compiler/effects";
-import { polyFormSetup } from "./native-setup";
+import { polyFormSetup,type sharedTagTransfer } from "./native-setup";
 import { same } from "../compiler/collections";
 import { compilePrograms, guarded, scheduled, prerequisite, type Program } from "../compiler/program";
 import { isDeepStrictEqual } from "node:util";
@@ -565,14 +565,16 @@ function attachedActor(ctx: Context, reserved: Set<string>): ThingPart[] {
   return [["minion", { id }, ["tag", { group: "Hero", tag: "FixedRace" }], ...races]];
 }
 
-function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[]) {
+type Bundle = { things: Map<string,Thing>; transfer?: ReturnType<typeof sharedTagTransfer> };
+
+function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[],transfer: Bundle["transfer"]) {
   const form = rule.polyForm;
   if (!form) return;
   requireKind(form.source, "adjustment");
   if (form.source.id.toLowerCase() === rule.id.toLowerCase()) throw Error("PolyForm cannot inherit itself");
   ctx.fields.push(["fieldval", { field: "pDuration", value: form.duration }]);
   ctx.tags.push(["tag", { group: "Helper", tag: "AdjPolymor" }]);
-  scripts.push(...polyFormSetup(form));
+  scripts.push(...polyFormSetup(form,transfer));
 }
 
 export function checkPrerequisite(spec: Prerequisite): Program {
@@ -586,12 +588,12 @@ function requirements(checks: readonly Prerequisite[] = []): ThingPart[] {
   return compilePrograms(checks.map(checkPrerequisite));
 }
 
-export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shared: Map<string, Thing>,
+export function adjustmentEntries(input: Adjustment, reserved: Set<string>, shared: Bundle,
   report?: (analysis: Analysis) => void): Thing[] {
   return withRuleContext(ruleLabel(input.id, input.source.name), () => buildAdjustment(input, reserved, shared, report));
 }
 
-function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<string, Thing>,
+function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:shared,transfer}: Bundle,
   report?: (analysis: Analysis) => void): Thing[] {
   validateIdentity(input);
   checkAdjustmentGrants(input);
@@ -714,7 +716,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, shared: Map<s
   }
   if (rule.editor && "labels" in rule.editor)
     programs.push(scheduled("First",50,[e.allowEdits,savedState(rule.editor.labels.length).layout.init]));
-  nativeForm(rule,ctx,programs);
+  nativeForm(rule,ctx,programs,transfer);
   programs.push(...(rule.setup ?? []),...guarded(rule.programs ?? [],ctx.guards));
   const scripts = compilePrograms(programs);
   report?.(analysis);

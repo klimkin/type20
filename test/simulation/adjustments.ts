@@ -85,6 +85,7 @@ export function granted(requirement: string, tags: readonly string[], known?: re
 
 export function checkForms(xml: string) {
   const doc = parseXml(xml);
+  const procedures = doc.procedures;
   function transform(id: string, selection?: string, pIsOn = 1) {
     const thing = doc.one("thing",{id}), h = hero();
     const options: Options = { component: thing.attr("compset"), hero: h, tags: [], knownTags: declaredTags(doc.all("thing")) };
@@ -102,7 +103,7 @@ export function checkForms(xml: string) {
     const grants: Record<string,Record<string,string>[]> = {};
     const events = [...thing.all("eval"),...thing.all("bootstrap").map(b => b.one("containerreq"))];
     for (const { event, label } of events.map(event => ({event,...timing(event)})).sort(chronological)) {
-      if (event.tag === "eval") script(event.text,label)(fields,options);
+      if (event.tag === "eval") script(event.text,label,procedures)(fields,options);
       else if (granted(event.text, h.tags, options.knownTags)) {
         const boot = thing.all("bootstrap").find(b => b.children.includes(event))!;
         const id = boot.attr("thing");

@@ -1,7 +1,7 @@
 import { describeInput, integerInRange } from "../compiler/identity";
-import { declare, increase, procedure, set, stopIf, when } from "../compiler/effects";
-import { compareText, gt, local, lt, ne } from "./expressions";
-import { groups, indexed } from "../compiler/collections";
+import { callable, declare, increase, procedure, set, stopIf, when } from "../compiler/effects";
+import { absent, atLeast, compareText, gt, local, lt, ne, present, subtract, type Text } from "./expressions";
+import { gather, groups, indexed } from "../compiler/collections";
 import { trackerStore } from "../patterns/tracker-store";
 import type { Plan } from "../patterns/plan";
 
@@ -64,33 +64,55 @@ export function poolPlan(plan: Plan) {
     const label = ambiguous ? pool.target+" "+pool.mod.label : pool.label;
     return { ...pool,index,label,ambiguous };
   });
-  const allocated = local("allocated"), occupied = local("occupied");
-  const grant = local("checkgrant"), spent = local("checkspent");
+  const consumables = entries.filter(p => p.consumable);
+  const allocated = local("allocated"), occupied = local("occupied"), payable = local("payable");
+  const grant = local("checkgrant"), spent = local("checkspent"), remaining = local("remaining");
+  const expires = plan.endWhen === "allConsumed";
+  const trackBusy = policy.exclusive || (expires && policy.prepaid);
+  const awardPositions = consumables.map(p => state.counts.start+p.index);
   // A doneif inside a Hero Lab procedure returns to the caller. Leave
   // the caller's negative sentinel untouched until every check passes.
-  const validate = procedure(prefix + "Check", { poolTotal: "number" }, ({ poolTotal }) => [
-    ...state.layout.verify,
+  const signature = {poolData:"string",poolTotal:"number"} as const;
+  const validate = procedure(prefix + "Check", {
+    ...signature, poolGrants:"string", poolGiven:"number", poolLeft:"number", poolEnded:"number",
+  }, ({ poolData,poolTotal,poolGrants,poolGiven,poolLeft,poolEnded }) => [
+    ...state.layout.check(poolData),
     declare(allocated),
-    ...indexed(state.counts.text, entries.length).total(allocated, entry => state.codec.decode(entry)),
+    ...indexed(poolData,entries.length,1,state.counts.start).total(allocated, entry => state.codec.decode(entry)),
     stopIf(gt(allocated, plan.n)),
-    ...(slots ? [declare(grant), declare(spent)] : []),
-    ...entries.filter(p => p.consumable).flatMap(p => [
-      set(grant, state.counts.at(p.index)), set(spent, state.spent.at(p.slot)), stopIf(gt(spent, grant)),
-    ]),
-    ...(policy.exclusive && slots ? [
-      declare(occupied), set(occupied, 0),
-      ...indexed(state.status.text, slots).each(status => [when(ne(compareText(status, "R"), 0), [increase(occupied, 1)])]),
-      stopIf(gt(occupied, 1)),
+    set(poolGrants,gather(poolData,awardPositions)),set(poolGiven,0),set(poolLeft,0),set(poolEnded,0),
+    ...(slots ? [
+      ...[grant,spent,remaining,occupied,payable].map(declare),
+      ...indexed(poolData,slots,1,state.status.start).each((status,slot) => [
+        set(grant,state.read(poolGrants,slot)),set(spent,state.readSpent(poolData,slot)),
+        stopIf(gt(spent,grant)),set(remaining,subtract(grant,spent)),
+        increase(poolGiven,grant),increase(poolLeft,remaining),
+        ...(trackBusy ? [when(ne(compareText(status,"R"),0),[increase(occupied,1)])] : []),
+        ...(expires ? [when(atLeast(remaining,cost),[increase(payable,1)])] : []),
+      ]),
+      ...(policy.exclusive ? [stopIf(gt(occupied,1))] : []),
+      // A prepaid use still counts while active or paused. An entirely
+      // persistent reading has no charges to exhaust.
+      ...(expires ? [
+        ...(policy.prepaid ? [increase(payable,occupied)] : []),
+        when(present(poolGiven),[when(absent(payable),[set(poolEnded,1)])]),
+      ] : []),
     ] : []),
     set(poolTotal, allocated),
   ]);
-  const { poolTotal } = validate.parameters;
-  state.layout.verify = [validate.invoke({ poolTotal: -1 }), stopIf(lt(poolTotal, 0))];
+  const { poolTotal,poolGrants,poolGiven,poolLeft,poolEnded } = validate.parameters;
+  const inspect = (poolData:Text) => [validate.invoke({ poolData,poolTotal:-1 }),stopIf(lt(poolTotal,0))];
+  // A button needs only the allocation count. Hero Lab returns the
+  // other results only to callers that declare them.
+  const check = callable(validate.definition.id,signature);
+  state.layout.verify = [check.invoke({poolData:state.layout.backing,poolTotal:-1}),stopIf(lt(poolTotal,0))];
+  const summarize = inspect(state.layout.backing);
   const choices = [...new Set(plan.cases.map(c => c.input).filter(c => c !== "DRAW"))];
   return {
-    ...plan, policy,instructions,prefix, choices, state: { ...state, allocated: poolTotal }, size: slots, pools: entries,
+    ...plan, policy,instructions,prefix, choices, state: { ...state, inspect,summarize,allocated:poolTotal,
+      awards:poolGrants, granted:poolGiven, left:poolLeft, ended:poolEnded }, size: slots, pools: entries,
     validator: validate.definition,
-    consumables: entries.filter(p => p.consumable), ongoing: entries.filter(p => !p.consumable),
+    consumables, ongoing: entries.filter(p => !p.consumable),
     entity: prefix + "Ent", abilityId: prefix + "Use",
   };
 }

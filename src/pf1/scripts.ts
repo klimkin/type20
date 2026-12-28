@@ -6,7 +6,7 @@ import {
 import { left,length,mid,position,range,right,same } from "../compiler/collections";
 import {
   absent,compareText,eachThing,eq,format,hero,isRoot,loading,local,lt,matchAll,offset,ne,numberField,present,recordId,
-  root,self,sum,tagged,textField,uppercase,
+  root,self,subtract,sum,tagged,textField,uppercase,type Numeric,
 } from "./expressions";
 import { drawPlan } from "../patterns/draw";
 import type { Plan } from "../patterns/plan";
@@ -95,9 +95,9 @@ export function scripts(d: Plan) {
     ])] : []),
     set(description,hist),
   ];
-  const transition = (row: number) => [
+  const transition = (row: Numeric) => [
     stopIf(absent(isRoot)),...[flags,prev,cur,armed,now].map(declare),
-    set(flags,left(saved,n)),stopIf(ne(length(saved),3*n)),set(prev,mid(flags,row-1,1)),set(cur,prev),
+    set(flags,left(saved,n)),stopIf(ne(length(saved),3*n)),set(prev,mid(flags,subtract(row,1),1)),set(cur,prev),
     set(armed,position(flags,"A")),set(now,on),allowEdits,
     cases([[same(prev,"N"),[set(cur,"R")]],[absent(loading),[
       when(present(parent),[cases([
@@ -106,15 +106,15 @@ export function scripts(d: Plan) {
       ])]),
     ]]]),
     when(present(compareText(prev,cur)),[
-      set(saved,format(...(row > 1 ? [left(flags,row-1)] : []),cur,...(row < n ? [right(flags,n-row)] : []),right(saved,2*n))),
+      set(saved,format(left(flags,subtract(row,1)),cur,right(saved,subtract(3*n,row)))),
     ]),choose(on,same(cur,"A"),1,0),
   ];
-  const read = (row: number) => [
+  const read = (row: Numeric) => [
     stopIf(absent(isRoot)),...[flags,buf,cur,which,amount,alive].map(declare),
     set(flags,left(saved,n)),stopIf(ne(length(saved),3*n)),set(buf,right(saved,2*n)),
-    set(cur,mid(flags,row-1,1)),set(which,position(codes,mid(buf,2*row-2,1))),set(amount,mid(buf,2*row-1,1)),...life,
+    set(cur,mid(flags,subtract(row,1),1)),set(which,position(codes,mid(buf,offset(row,2,-2),1))),set(amount,mid(buf,offset(row,2,-1),1)),...life,
   ];
-  const apply = (row: number) => [
+  const apply = (row: Numeric) => [
     ...read(row),...[enabled,gone].map(declare),set(enabled,parent),set(gone,0),
     when(same(cur,"X"),[set(gone,1)]),...(expires ? [when(absent(alive),[set(gone,1)])] : []),allowEdits,
     when(present(gone),[set(on,0),when(absent(numberField("pAdjust",root)),[removeTag(self,"Helper",adjustmentTag(d.placement))]),stop]),
@@ -122,12 +122,12 @@ export function scripts(d: Plan) {
     when(present(compareText(cur,"P")),[stopIf(present(compareText(cur,"A")))]),...writes,
   ];
   const pause = [absent(parent),[set(status,"PAUSED")]] as const;
-  const label = (row: number) => [
+  const label = (row: Numeric) => [
     ...read(row),...[nm,status,val].map(declare),...lookup,set(status,"READY"),
     cases([[same(cur,"X"),[set(status,"USED")]],
       [same(cur,"P"),[set(status,"ONGOING"),expires ? cases([[absent(alive),[set(status,"ENDED")]],pause]) : when(...pause)]],
       [same(cur,"A"),[set(status,"ACTIVE"),when(...pause)]]]),
-    set(name,format(layout.labelPrefix+row+" ",status," ",val," ",nm)),set(description,name),
+    set(name,format(layout.labelPrefix,row," ",status," ",val," ",nm)),set(description,name),
   ];
   return { init: initialize(d),reference: spellReference(d),show,overview,transition,apply,label };
 }

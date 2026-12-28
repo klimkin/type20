@@ -2,6 +2,22 @@ import { expect, test } from "bun:test";
 import { companion, compile } from "type20/herolab";
 import { parseXml } from "../tools/xml";
 import rules, { outputName } from "../rules/beast-shape";
+import { script } from "./simulation/script";
+
+// docs/poly-form.md: each rank inherits only its own native PolyAllow tags.
+test("bundling ranks keeps each form's eligibility separate", () => {
+  const doc = parseXml(compile([...rules].reverse()));
+  const permissions = ["PolyAllow.A","PolyAllow.B","PolyAllow.C"];
+  const definitions = Object.fromEntries([1,2,3,4].map(rank => [
+    "pBeasShap"+rank,{ fields:{},tags:["Helper.NoIncr",...permissions.slice(0,rank-1)] },
+  ]));
+  for (const rank of [4,1,3,2]) {
+    const setup = doc.one("thing",{id:"pT20Beast"+rank}).one("eval",{phase:"First",priority:"100"});
+    const tags: string[] = [];
+    script(setup.text,"First",doc.procedures)({}, {definitions,tags,knownTags:permissions});
+    expect(tags).toEqual(permissions.slice(0,rank-1));
+  }
+});
 
 test("production keeps its four saved IDs and delegates every rank to Pathfinder", () => {
   expect(outputName).toBe("Beast-Shape");

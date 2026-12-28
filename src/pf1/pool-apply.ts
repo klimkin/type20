@@ -4,7 +4,6 @@ import {
 } from "./expressions";
 import { allowEdits, declare, set, stopIf, when } from "../compiler/effects";
 import { indexed, length, same } from "../compiler/collections";
-import { expiry } from "./pool-expiry";
 import type { PoolPlan } from "./pool-plan";
 
 export function apply(plan: PoolPlan) {
@@ -21,12 +20,11 @@ export function apply(plan: PoolPlan) {
     ];
   }
   const persistent = ongoing.flatMap(write);
-  const expires = endWhen === "allConsumed" ? expiry(plan) : undefined;
   return [
     declare(amount),declare(flags),
     when(present(request),[allowEdits,set(request,0)]),stopIf(absent(numberField("pIsOn"))),
-    ...state.layout.verify,
-    ...(expires ? [...expires.effects,when(absent(expires.ended),persistent)] : persistent),
+    ...state.summarize,
+    ...(endWhen === "allConsumed" && persistent.length ? [when(absent(state.ended),persistent)] : persistent),
     ...(size ? [stopIf(ne(length(grants),size)),set(flags,state.status.text)] : []),
     ...consumables.flatMap(write),
   ];

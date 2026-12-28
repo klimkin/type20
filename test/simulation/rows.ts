@@ -2,21 +2,20 @@ import assert from "node:assert/strict";
 import { cards, data, firstNine, penalties, readings, rows, saved, zero } from "./reading";
 
 export function checkRows(legacyPath: string, rowsPath: string) {
-  const doc = data(legacyPath), master = doc.children[0]!;
+  const doc = data(legacyPath), things = doc.all("thing"), master = things[0]!;
   assert.equal(master.attr("name"),"Harrowing");
   assert.equal(master.attr("uniqueness"),"useronce");
-  assert.equal(doc.children.length,10);
-  const ids = new Set(doc.children.map(t => t.attr("id")));
+  assert.equal(things.length,10);
+  const ids = new Set(things.map(t => t.attr("id")));
   assert.equal(ids.size,10);
-  assert(doc.children.every(t => t.tag === "thing" && t.attr("compset") === "InPlay"));
+  assert(things.every(t => t.attr("compset") === "InPlay"));
   assert.equal(master.all("bootstrap").length,9);
   master.all("bootstrap").forEach((boot,i) => {
-    assert.equal(boot.attr("thing"),doc.children[i+1]!.attr("id"));
+    assert.equal(boot.attr("thing"),things[i+1]!.attr("id"));
     boot.one("autotag",{tag:"AdjSpell"});
     assert.equal(boot.one("containerreq",{phase:"First",priority:"99"}).text,"hero#Custom.TsHrow"+(i+1));
   });
-  assert.equal(doc.children.flatMap(t => t.all("eval")).length,31);
-  const {fresh,run} = rows(doc.children);
+  const {fresh,run} = rows(things);
   let tested = 0;
   for (const {alignment,opposite,draw,rows: expected,penalty} of readings()) {
     const state = fresh(alignment === "N" ? opposite : "DRAW");
@@ -99,7 +98,7 @@ export function checkRows(legacyPath: string, rowsPath: string) {
 
 function checkIndependentRows(legacy: Set<string>, path: string) {
   const doc = data(path);
-  assert.equal(doc.children.length,9);
+  assert.equal(doc.all("thing").length,9);
   const claimed = new Set<string>(), visibility = new Set<string>();
   function scenario(id: string, count: number, tag: string) {
     const parent = doc.one("thing",{id});
@@ -111,7 +110,6 @@ function checkIndependentRows(legacy: Set<string>, path: string) {
       assert(!visibility.has(condition));
       visibility.add(condition);
       const child = doc.one("thing",{id:boot.attr("thing")});
-      assert(child.all("eval").some(e => e.text.includes(`delete[Helper.${tag}]`)));
       parts.push(child);
     }
     assert.equal(parts.length,count+1);

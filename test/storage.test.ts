@@ -24,16 +24,17 @@ test("saved counters allocate distinct slots and reject foreign bindings", () =>
   const { editor, count } = savedCounters("Camp", "Rations", "Water");
   const rule = adjustment({ id: "pCamp", name: "Supplies", editor, effects: [title(numberText(count("Water")))] });
   const xml = compile(rule);
-  const template = parseXml(xml).one("template");
+  const document = parseXml(xml),template = document.one("template");
+  const procedures = document.procedures;
   const portal = (id: string) => template.one("portal", { id });
   const apply = adjustments(xml);
   const press = (fields: Fields, id: string) => {
     const action = portal(id).one("action");
     expect(action.attr("buttontext")).toBe(id.startsWith("inc") ? "+" : "-");
-    script(action.one("trigger").text, "Trigger")(fields, { parent: fields });
+    script(action.one("trigger").text, "Trigger", procedures)(fields, { parent: fields });
     apply(rule.id, fields);
   };
-  const labels = [0, 1].map(i => script(portal("val" + i).one("label").one("labeltext").text, "Label"));
+  const labels = [0, 1].map(i => script(portal("val" + i).one("label").one("labeltext").text, "Label",procedures));
   expect([0, 1].map(i => portal("name" + i).one("label").attr("text"))).toEqual(["Rations", "Water"]);
   for (const [button, saved, rations, water] of [
     ["inc0", "C133", "3", "3"], ["dec0", "C113", "1", "3"],

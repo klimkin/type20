@@ -15,6 +15,19 @@ export const character = (value: Numeric) => expr<string>(s => `chr(${read(value
 export const digit = (value: Text,delta = 0) => expr<number>(s => `asc(${read(value,s)}) - ${48-delta}`,30);
 export const same = (a: Text,b: Text) => eq(compareText(a,b),0);
 
+// Gather selected counters in slot order without decoding and encoding
+// every character. Adjacent counters take one slice of the source field.
+export function gather(source: Text,positions: readonly number[]) {
+  const spans: { start: number; length: number }[] = [];
+  for (const start of positions) {
+    if (!integerInRange(start,0)) throw Error("Invalid counter position");
+    const last = spans.at(-1);
+    if (last && start === last.start+last.length) last.length++;
+    else spans.push({start,length:1});
+  }
+  return spans.length ? format(...spans.map(s => mid(source,s.start,s.length))) : "";
+}
+
 export function range(index: Local<number>,first: number,last: number,body: Effects) {
   if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first > last) throw Error("Invalid loop bounds: first " + describeInput(first) + ", last " + describeInput(last));
   return effect(s => {

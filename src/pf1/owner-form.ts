@@ -1,9 +1,11 @@
 import { checkShape, describeInput } from "../compiler/identity";
 import type { Adjustment, SavedCounters } from "../adjustment";
-import { declare,set } from "../compiler/effects";
+import { declare,procedure,set } from "../compiler/effects";
+import { compileProcedure } from "../compiler/program";
+import { digit,mid } from "../compiler/collections";
 import { format,labelText,local } from "../compiler/expressions";
 import { state } from "./state";
-import { compileEditor,place,type Editor } from "../compiler/editor";
+import { compileEditor,place,sharedStepper,type Editor } from "../compiler/editor";
 import { savedState } from "../compiler/saved-state";
 import { formSections } from "../compiler/form";
 import type { DataEntry, Entity } from "../compiler/document";
@@ -41,17 +43,23 @@ export function counterEditor(rule: Adjustment): DataEntry[] {
 function counterList({ labels, prefix }: SavedCounters, name: string) {
   if (!labels.length || new Set(labels).size !== labels.length || labels.some(label => typeof label !== "string" || !label.trim()))
     throw Error("Expected distinct labels, received " + JSON.stringify(labels));
-  const { layout,buttons } = savedState(labels.length);
-  return renderEditor({ prefix,title: name,width: 260,height: 20+labels.length*32,
+  const { layout } = savedState(labels.length);
+  const {backing,empty,fields} = layout;
+  const step = sharedStepper(prefix+"Step",{field:backing,length:empty.length,max:9},[layout.init,...layout.verify]);
+  const display = procedure(prefix+"Label",{cellIndex:"number"},({cellIndex}) => {
+    const amount = local("amount");
+    return [set(labelText,"?"),...layout.verify,declare(amount),set(amount,digit(mid(backing,cellIndex,1))),
+      set(labelText,format("",amount))];
+  },"label");
+  return [compileProcedure(step.definition),compileProcedure(display.definition),
+    ...renderEditor({ prefix,title: name,width: 260,height: 20+labels.length*32,
     content: labels.flatMap((text,i) => {
-      const amount = local("amount"),y = 10+i*32;
+      const cellIndex = fields.counts.start+i,y = 10+i*32;
       return [
         place({ kind: "caption",id: "name"+i,text },10,y,142),
-        place({ kind: "label",id: "val"+i,body: [
-          set(labelText,"?"),...layout.verify,declare(amount),set(amount,layout.fields.counts.at(i)),set(labelText,format("",amount)),
-        ] },190,y,20),
-        ...buttons(i,9).map((button,k) => place(button,154+k*61,y,28)),
+        place({ kind: "label",id: "val"+i,body: [display.invoke({cellIndex})] },190,y,20),
+        ...step.buttons(String(i),cellIndex).map((button,k) => place(button,154+k*61,y,28)),
       ];
     }),
-  });
+  })];
 }
