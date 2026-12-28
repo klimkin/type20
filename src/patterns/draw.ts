@@ -4,11 +4,31 @@ import { mid, same } from "../compiler/collections";
 import { sample, sampleNative } from "../compiler/sampling";
 import type { Plan } from "./plan";
 
-export function guard(tags: readonly string[]) {
-  return tags.length ? eq(sum(...tags.map(tag => {
+function guard(tags: readonly string[]) {
+  return eq(sum(...tags.map(tag => {
     const [group,id] = tag.split(".");
     return tagValue(hero,group!,id!);
-  })),tags.length) : eq(1,1);
+  })),tags.length);
+}
+
+type DrawCase = Plan["cases"][number];
+type Run = [DrawCase,...DrawCase[]];
+
+// Keep overlapping guards in order. Only consecutive alternatives with
+// the same sorted tags and the same input mode can share a test.
+export function guardedCases({ cases }: Plan, emit: (choices: Readonly<Run>) => Effects) {
+  const runs: Run[] = [];
+  for (const entry of cases) {
+    const run = runs.at(-1);
+    if (run && (run[0].input === "DRAW") === (entry.input === "DRAW")
+      && run[0].tags.join(" ") === entry.tags.join(" ")) run.push(entry);
+    else runs.push([entry]);
+  }
+  return runs.flatMap(run => {
+    const { tags } = run[0];
+    const body = emit(run);
+    return tags.length ? [when(guard(tags),body)] : body;
+  });
 }
 
 export function table(dest: Field<string>,text: string) {
@@ -17,12 +37,10 @@ export function table(dest: Field<string>,text: string) {
 
 // Rows need each outcome in draw order. A pool only needs its final counts.
 // Both must use the same selector and consume exactly the same random picks.
-export function selectCase({ cases }: Plan, select: (choice: Plan["cases"][number]) => Effects) {
+export function selectCase(plan: Plan, select: (choice: DrawCase) => Effects) {
   const input = local("buf","string"), matches = local("matches");
-  const resolve = [set(matches,0), ...cases.map(c => {
-    const choose = when(same(input,c.input),[...select(c), increase(matches,1)]);
-    return c.tags.length ? when(guard(c.tags),[choose]) : choose;
-  })];
+  const resolve = [set(matches,0), ...guardedCases(plan, choices => choices.map(c =>
+    when(same(input,c.input),[...select(c), increase(matches,1)])))];
   return { input, matches, declarations: [declare(input), declare(matches)], resolve };
 }
 

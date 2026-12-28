@@ -346,9 +346,7 @@ if (compare(mid(flags,0,1),"A") = 0) then
 endif]]></eval>
     <eval phase="Render" priority="150000" index="6"><![CDATA[field[abValue3].value = 0
 field[abValue].value = 0
-if (1 = 1) then
-  field[abValue].value = 1
-endif
+field[abValue].value = 1
 if (length(field[Notes].text) <> 0) then
   field[abValue].value = 0
 endif
@@ -873,9 +871,7 @@ if (compare(mid(flags,0,1),"A") = 0) then
 endif]]></eval>
     <eval phase="Render" priority="150000" index="6"><![CDATA[field[abValue3].value = 0
 field[abValue].value = 0
-if (1 = 1) then
-  field[abValue].value = 1
-endif
+field[abValue].value = 1
 if (length(field[Notes].text) <> 0) then
   field[abValue].value = 0
 endif
@@ -2261,9 +2257,7 @@ if (compare(mid(flags,1,1),"A") = 0) then
 endif]]></eval>
     <eval phase="Render" priority="150000" index="6"><![CDATA[field[abValue3].value = 0
 field[abValue].value = 0
-if (1 = 1) then
-  field[abValue].value = 1
-endif
+field[abValue].value = 1
 if (length(field[Notes].text) <> 0) then
   field[abValue].value = 0
 endif
@@ -2938,9 +2932,7 @@ if (compare(mid(flags,1,1),"A") = 0) then
 endif]]></eval>
     <eval phase="Render" priority="150000" index="6"><![CDATA[field[abValue3].value = 0
 field[abValue].value = 0
-if (1 = 1) then
-  field[abValue].value = 1
-endif
+field[abValue].value = 1
 field[livename].text = "Wild watch - Set up"
 field[abText2].text = "Check Duration"
 if (field[abValue].value = 2) then
@@ -3530,29 +3522,11 @@ if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
     field[abValue].value = 2
     if (field[abUserVal].value = 1) then
       field[abValue].value = 3
-    endif
-  endif
-endif
-if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
-  if (field[abValue].value <> 3) then
-    field[abValue].value = 2
-    if (field[abUserVal].value = 2) then
+    elseif (field[abUserVal].value = 2) then
       field[abValue].value = 3
-    endif
-  endif
-endif
-if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
-  if (field[abValue].value <> 3) then
-    field[abValue].value = 2
-    if (field[abUserVal].value = 3) then
+    elseif (field[abUserVal].value = 3) then
       field[abValue].value = 3
-    endif
-  endif
-endif
-if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
-  if (field[abValue].value <> 3) then
-    field[abValue].value = 2
-    if (field[abUserVal].value = 4) then
+    elseif (field[abUserVal].value = 4) then
       field[abValue].value = 3
     endif
   endif
@@ -3783,22 +3757,16 @@ if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
     opts = opts & "091009090909141212121312121212171515151615151515"
     matches += 1
   endif
-endif
-if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
   if (compare(buf,"LE") = 0) then
     opts = "000000000100020000030303030403050303060606060706080606090909"
     opts = opts & "091009110909121212121312141212151515151615171515"
     matches += 1
   endif
-endif
-if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
   if (compare(buf,"CG") = 0) then
     opts = "000002000100000000030305030403030303060608060706060606090911"
     opts = opts & "091009090909121214121312121212151517151615151515"
     matches += 1
   endif
-endif
-if (hero.tagis[Alignment.NeutralGE] + hero.tagis[Alignment.NeutralLC] = 2) then
   if (compare(buf,"CE") = 0) then
     opts = "000000000100000002030303030403030305060606060706060608090909"
     opts = opts & "091009090911121212121312121214151515151615151517"

@@ -7,7 +7,7 @@ import { length } from "../compiler/collections";
 import { allowEdits,cases,declare,procedure,set,stop,stopIf,when,type Effects } from "../compiler/effects";
 import { groupDraw } from "./group-draw";
 import { apply } from "./pool-apply";
-import { guard } from "../patterns/draw";
+import { guardedCases } from "../patterns/draw";
 import type { Thing } from "../compiler/document";
 import type { PoolPlan } from "./pool-plan";
 import { prepare,activation } from "./pool-lifecycle";
@@ -19,11 +19,12 @@ const hint = fields.text(2);
 function choiceDisplay(plan: PoolPlan) {
   return [
     set(mode,0),
-    ...plan.cases.map(({ tags,input }) => when(guard(tags),[
-      input === "DRAW" ? set(mode,1) : when(ne(mode,3),[
-        set(mode,2),when(eq(choice,plan.choices.indexOf(input)+1),[set(mode,3)]),
+    ...guardedCases(plan, choices => choices[0].input === "DRAW" ? [set(mode,1)] : [
+      when(ne(mode,3),[
+        set(mode,2),
+        cases(choices.map(({ input }) => [eq(choice,plan.choices.indexOf(input)+1),[set(mode,3)]])),
       ]),
-    ])),
+    ]),
     ...(plan.reroll ? [] : [when(present(length(plan.state.layout.backing)),[set(mode,0)])]),
   ];
 }
