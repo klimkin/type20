@@ -274,6 +274,14 @@ including all companion files, were byte-identical to `32aeeac`.
 | Ward Practice | 22,244 | 17,342 |
 | Wild Watch | 27,878 | 19,650 |
 
+### Dodge and deflection
+
+On December 27, 2026, a fresh hero at AC 10 received a plain +1 dodge
+bonus and a +2 deflection bonus incorrectly addressed to dodge. Classic
+showed AC 13, touch 13 and flat-footed 12. The +2 went to deflection
+and survived flat-footed. Type20 now requires the general AC target
+for deflection.
+
 ### Menu identity
 
 On December 27, 2026, a hand-written skill menu used the weapon

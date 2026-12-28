@@ -161,8 +161,16 @@ test("a timed rage power reports the invalid class or bonus in game terms", () =
   const power = { id: "cPower", name: "Power", class: pf.classes.barbarian, duration: 3,
     toggle: "Act", display: ["Gain ", " AC"] as const, bonus: pf.add(pf.dodgeBonus, 1) };
   rejects(() => pf.ragePower({ ...power, class: {} as never }), /barbarian class.*object \{\}/);
+  // @ts-expect-error Dynamic calls still require a dodge bonus.
   expect(() => pf.ragePower({ ...power, bonus: pf.add(pf.checks.will, 1) }))
     .toThrow(/Power .*Expected a dodge bonus to AC$/);
+  const stance = { id: power.id, name: power.name, toggle: power.toggle, display: power.display };
+  // @ts-expect-error A situation does not turn a save into dodge.
+  expect(() => pf.barbarianStance({ ...stance, bonus: pf.against("fear", pf.add(pf.checks.will, 1)) }))
+    .toThrow(/Expected a dodge bonus/);
+  // @ts-expect-error Only fixed amounts and class scaling work in a rage power.
+  expect(() => pf.ragePower({ ...power, bonus: pf.add(pf.dodgeBonus, pf.characterLevel) }))
+    .toThrow(/fixed amount or scaling/);
 });
 
 test("invalid catalog, adjustment and form inputs cannot become ordinary rules", () => {
@@ -235,6 +243,9 @@ test("record names, class tags and totals retain their distinct meanings", () =>
   rejects(() => pf.hasRecord("fDodge" as never), /record for hasRecord/);
   rejects(() => pf.classLevels(pf.classes.barbarian as never), /class tag/);
   rejects(() => pf.totalOf(pf.abilityScore("STR") as never), /individual skills and saves/);
+  // docs/simulator.md: deflection bypassed the dodge target and survived flat-footed.
+  // @ts-expect-error Only armorClassBonus accepts deflection.
+  rejects(() => pf.add(pf.dodgeBonus, pf.deflection(2)), /no bonus types.*dodge/);
   // @ts-expect-error Dodge has its own field and cannot carry a morale bonus.
   rejects(() => pf.add(pf.dodgeBonus, pf.morale(1)), /no bonus types/);
 });

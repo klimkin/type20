@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
   activation, add, adjustment, armorClassBonus, atLeast, below, bonusOf, capAt, checks, choose, competence,
-  damageBonus, deflection, dodgeBonus, floorAt, hero, join, morale, multiply,
+  damageBonus, deflection, floorAt, hero, join, morale, multiply,
   pickOf, skills, resistance, sequenceOf, set, signed, skillBonus, title, totalOf, when, type Action,
 } from "type20/pf1";
 import { adjustments } from "./simulation/adjustments";
@@ -73,7 +73,7 @@ test("neither order nor a sequence can make an individual limit include other fi
     [floorAt(stealth, 2), add(checks.skills, -3)],
     [capAt(stealth, 5), add(stealth, competence(9))],
     [capAt(checks.will, 5), add(checks.will, resistance(9))],
-    [capAt(armorClassBonus, 5), add(dodgeBonus, deflection(9))],
+    [capAt(armorClassBonus, 5), add(armorClassBonus, deflection(9))],
     [capAt(stealth, 5), add(checks.skills, competence(9))],
   ] as const) {
     expect(() => build(bound, change)).toThrow(/limit/);

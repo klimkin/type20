@@ -1,4 +1,4 @@
-import { node, inspect, checkHandle, type Data, type PickRef as PickData } from "../adjustment/nodes";
+import { node, inspect, checkHandle, type Data, type Node, type PlainAddition, type Against as Note, type PickRef as PickData } from "../adjustment/nodes";
 import { armorClassId, bonusFields, dodgeField, restrictedBonusFields as onlyOn, signedField } from "./bonus-fields";
 import {
   add as increase, equal, forEach, join, maximum, plus, sequenceOf, signed, when, where,
@@ -65,9 +65,11 @@ export const trait = typed("trait");
 
 type AllowedBonus<S extends Stat> =
   | (Data<S>["field"] extends "Bonus" | "tDamBonus" ? keyof typeof bonusFields : never)
-  | { [K in keyof typeof onlyOn]: Data<S>["target"] extends PickData<(typeof onlyOn)[K][0]> ? K : never }[keyof typeof onlyOn];
+  | (Data<S>["field"] extends "Bonus"
+    ? { [K in keyof typeof onlyOn]: Data<S>["target"] extends PickData<(typeof onlyOn)[K][0]> ? K : never }[keyof typeof onlyOn]
+    : never);
 
-export function add(stat: Stat, value: Amount): Addition;
+export function add<S extends Stat, A extends Amount>(stat: S, value: A): Node<PlainAddition<Data<S>, Data<A>>>;
 export function add<S extends Stat>(stat: S, value: Amount | TypedBonus<AllowedBonus<NoInfer<S>>>): Addition;
 export function add(item: Armor | Weapon, value: TypedBonus<"enhancement">): Addition;
 export function add(input: Stat | Armor | Weapon, value: Amount | TypedBonus): Addition {
@@ -100,6 +102,7 @@ export function add(input: Stat | Armor | Weapon, value: Amount | TypedBonus): A
   if (type === "resistance" || type === "deflection") {
     const [expected, native] = onlyOn[type];
     if (kind !== expected) throw Error(`A ${type} bonus does not apply to ${kind}`);
+    if (field !== "Bonus") throw Error("This value has no bonus types: " + (stat.target.kind === "fixed" ? stat.target.displayName ?? field : field));
     // Resistance and deflection always apply to the save or AC as a whole.
     return node({ ...bonus, field: native, additiveField: "Bonus" });
   }
@@ -192,6 +195,7 @@ export function situational(target: PickRef, label: Label): Action {
   return node({ kind: "situational", target, label });
 }
 
+export function against<A extends Addition>(situation: string, input: A): Node<Note<Data<A>>>;
 export function against(situation: string, input: Addition): Against {
   const contribution = inspect(input);
   if (contribution?.kind === "add" ? !contribution.stat?.target :

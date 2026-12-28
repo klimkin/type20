@@ -47,6 +47,23 @@ export function targets(useSave: boolean) {
   pf.add(target, pf.resistance(2));
 }
 
+// docs/adjustments.md, rage powers and stances use fixed or scaling dodge.
+export function stances() {
+  const power = { ...trial, toggle: "Act", display: ["Gain ", " AC"] as const };
+  const timed = { ...power, class: pf.classes.barbarian, duration: 3 };
+  pf.barbarianStance({ ...power, bonus: pf.add(pf.dodgeBonus, 1) });
+  const dodge = pf.add(pf.dodgeBonus, pf.scaling({ base: 1, everyLevels: 6 }));
+  pf.ragePower({ ...timed, bonus: pf.against("melee", dodge) });
+  // @ts-expect-error A Will bonus is not a dodge bonus.
+  pf.barbarianStance({ ...power, bonus: pf.add(pf.checks.will, 1) });
+  // @ts-expect-error A note still has to describe dodge.
+  pf.ragePower({ ...timed, bonus: pf.against("traps", pf.add(pf.checks.reflex, 1)) });
+  // @ts-expect-error An arbitrary expression is not a stance progression.
+  pf.ragePower({ ...timed, bonus: pf.add(pf.dodgeBonus, pf.characterLevel) });
+  // @ts-expect-error Deflection applies to general AC only.
+  pf.add(pf.dodgeBonus, pf.deflection(1));
+}
+
 // docs/adjustments.md, selection menus, counters and text slots.
 export function controls() {
   const weapon = pf.choose(pf.hero.weapons);

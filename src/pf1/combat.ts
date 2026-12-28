@@ -1,9 +1,9 @@
-import { node, type Data } from "../adjustment/nodes";
+import { node, type Node, type PlainAddition, type Against, type Data } from "../adjustment/nodes";
 import { checkMagnitude, signedFields } from "./modifiers";
 import { armorClassId, dodgeField } from "./bonus-fields";
 import { integerInRange, checkShape, describeInput } from "../compiler/identity";
 import { signedInteger } from "./validation";
-import type { Addition, Against } from "../adjustment";
+import type { dodgeBonus } from "./adjustments";
 import { grantStages } from "./timing";
 import { baseAttackValue } from "./macros";
 import {
@@ -24,7 +24,8 @@ export function scaling(spec: Progression) {
   if (!integerInRange(everyLevels, 1)) throw Error("Invalid level interval for everyLevels, received " + describeInput(everyLevels));
   return node({ kind: "classScaling", base, everyLevels });
 }
-export type StanceBonus = Addition | Against;
+type Dodge = PlainAddition<Data<typeof dodgeBonus>, number | Data<ReturnType<typeof scaling>>>;
+export type StanceBonus = Node<Dodge | Against<Dodge>>;
 
 export function stanceAmount(bonus: Data<StanceBonus>, rule: { id: string; name: string }) {
   if (!bonus || typeof bonus !== "object" || "apply" in bonus) throw Error("Use add(dodgeBonus, amount) or against for a situational bonus");

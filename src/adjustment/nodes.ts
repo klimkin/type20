@@ -70,9 +70,11 @@ type TypedAddition = Readonly<{
   // A typed contribution is stored separately from the field that limits can change.
   field: string; additiveField: string;
 }>;
-export type Addition = (NumericAction & { kind: "add" }) | TypedAddition;
-export type Against = Readonly<{
-  kind: "situational"; target: PickRef; label: Label; contribution: Addition; description: string; situation: string;
+export type PlainAddition<S extends Stat = Stat, A extends Amount = Amount> =
+  Readonly<{ kind: "add"; stat: S; amount: A }>;
+export type Addition = PlainAddition | TypedAddition;
+export type Against<A extends Addition = Addition> = Readonly<{
+  kind: "situational"; target: PickRef; label: Label; contribution: A; description: string; situation: string;
 }>;
 
 export type Action = NumericAction | PropertyAction
