@@ -93,7 +93,9 @@ export const classAbilities = {
 };
 export const archetypes = { firstWorldCaller: named("archetype", "arWizFirstWorldCa", "First World Caller") };
 export const templates = { feyTouched: named("template", "tmFeyTouch", "Fey-Touched") };
-export const raceGroups = { troll: named("raceGroup", "Troll", "Troll") };
+// RaceGroup tags classify heroes. They have no corresponding pick ID.
+export type RaceGroup = { readonly group: "RaceGroup"; readonly tag: string };
+export const raceGroups = { troll: { group: "RaceGroup", tag: "Troll" } } as const satisfies Record<string, RaceGroup>;
 export const languages = { auran: named("language", "lAuran", "Auran") };
 
 export function userSource(source: string, name?: string): Publication {

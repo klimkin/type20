@@ -13,6 +13,7 @@ import {
 } from "../program";
 import type { Prerequisite } from "../adjustment";
 import { checkPrerequisite } from "./adjustment-entries";
+import type { RaceGroup } from "./references";
 
 export const hitDice = heroValue("tHitDice");
 export const disabled = stopIf(present(tagValue(self,"Helper","SpcDisable")));
@@ -60,7 +61,7 @@ export function racialImprovements(improve: readonly Improvement[], skills: read
   return changes.length ? [on("initialize",changes)] : [];
 }
 
-export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord<"Feat"> | RecordRef<"feat"> } | { companion: RecordRef<"classAbility"> } | { raceGroup: RecordRef<"raceGroup"> });
+export type Requirement = Prerequisite | { message: string } & ({ masterHas: CatalogRecord<"Feat"> | RecordRef<"feat"> } | { companion: RecordRef<"classAbility"> } | { raceGroup: string | RaceGroup });
 export function requirement(req: Requirement): Program {
   if ("test" in req) return checkPrerequisite(req);
   if ("masterHas" in req) {
@@ -72,7 +73,10 @@ export function requirement(req: Requirement): Program {
     return requireThat(req.message, present(tagValue(hero, "CompAvail", withRuleContext("requirements.companion", () => referenceId(req.companion, "classAbility")))));
   }
   checkShape(req, { message: "string", raceGroup: "value" }, "Requirement");
-  return requireThat(req.message, present(tagValue(hero, "RaceGroup", withRuleContext("requirements.raceGroup", () => referenceId(req.raceGroup, "raceGroup")))));
+  const group = req.raceGroup;
+  if (typeof group !== "string" && (group?.group !== "RaceGroup" || typeof group.tag !== "string"))
+    throw Error("Expected a race group reference, received " + describeInput(group));
+  return requireThat(req.message, present(tagValue(hero, "RaceGroup", typeof group === "string" ? group : group.tag)));
 }
 
 export function companionAdvancement(level: number) {

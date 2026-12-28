@@ -192,6 +192,11 @@ Declare the menu in `inputs`. Use `nameOf(skills.perception)` to inspect the
 definition, `hasRecord(skills.perception)` to check for a live pick, and
 `pickOf` to address that pick. Guard optional picks with `when`.
 
+Use `{ raceGroup: raceGroups.troll, message: "Must be a Troll." }` in
+`requirements`. Race groups are tags. In a December 28, 2026 trial,
+Classic rejected `hasRecord(raceGroups.troll)` at compile time because
+there was no thing named `Troll`.
+
 In adjustments, profiles and creature forms, pass existing records directly. You can grant abilities, class abilities, feats, languages,
 trackers and weapons. For example, use `grants: [abilities.scent]` or
 `grants: [weapons.longspear]`. To improve Fly, use

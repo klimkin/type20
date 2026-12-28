@@ -6,11 +6,22 @@ import { hero } from "./simulation/expressions";
 import {
   above, checks, abilityScore, adjustment, all, any, atLeast, baseAttack, catalog, characterLevel, classLevels, feat,
   hasAbility, hasFeat, hasRace, hasType, prerequisite, abilities, skills, skillRanks, type Predicate,
-  racialAbility, classAbility, classes, monster, feats, classAbilities, creatureTypes, components, record,
+  racialAbility, classAbility, classes, monster, feats, classAbilities, creatureTypes, components, record, raceGroups, hasRecord, hasBootstrap,
 } from "type20/pf1";
 
 const withFeat = (...requirements: NonNullable<Parameters<typeof feat>[0]["requirements"]>) =>
   compile(catalog({ name: "Test", records: [feat({ id: "fTest", name: "Test", requirements })] }));
+
+// Classic rejected a pick lookup for Troll in the December 28 trial (docs/adjustments.md).
+test("race groups classify heroes and cannot be used as records", () => {
+  expect(withFeat({ message: "Troll", raceGroup: raceGroups.troll })).toContain("hero.tagis[RaceGroup.Troll]");
+  // @ts-expect-error A race group has no live pick.
+  expect(() => hasRecord(raceGroups.troll)).toThrow(/record for hasRecord/);
+  // @ts-expect-error A tag cannot be a bootstrapped thing either.
+  expect(() => hasBootstrap(feats.rapidShot, raceGroups.troll)).toThrow(/record reference/);
+  // @ts-expect-error A replacement needs an actual feat.
+  expect(() => feat({ id: "fTroll", name: "Troll", replaces: raceGroups.troll })).toThrow(/replacement reference/);
+});
 
 test("a prerequisite can reference another feat in this catalog", () => {
   const first = feat({ id: "fFirst", name: "First" });

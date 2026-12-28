@@ -24,7 +24,7 @@ export const references = {
   belt: record(components.gear, "ioOther", "Belt"),
   class: pf.classes.ranger, creatureType: pf.creatureTypes.animal, domain: pf.domains.law,
   classAbility: pf.classAbilities.guardedStance, archetype: pf.archetypes.firstWorldCaller,
-  template: pf.templates.feyTouched, raceGroup: pf.raceGroups.troll, language: pf.languages.auran,
+  template: pf.templates.feyTouched, language: pf.languages.auran,
   wondrousItem: record(component("wondrousItem", "Wondrous"), "ioRing"),
   itemProperty: record(component("itemProperty", "ItemPower"), "ipIce"),
   mechanics: record(component("mechanics", "Mechanics"), "mech"),
