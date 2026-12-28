@@ -55,7 +55,7 @@ export const innate = {
   skill: (ref: AbilityTarget, amount: number, condition: string) =>
     grantLink("ability", ref, [], { abText: condition, abValue: signedInteger(amount, "skill modifier") }),
   advancement(ref: GrantTarget<"advancement">, level: number) {
-    return { ...grantLink("advancement", ref), condition: companionAdvancement(level) };
+    return { ...grantLink("advancement", ref), requiresOwner: { component: "AnimalComp", label: "an animal companion" } as const, condition: companionAdvancement(level) };
   },
   alternateForm(this: void, spell: PolymorphSpell, shape: string, ...override: [] | [ability: AbilityTarget]) {
     if (!spell?.polymorphEffect) throw Error("Expected a spell with a polymorph effect for alternateForm");
@@ -82,13 +82,16 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
 }
 
 type RaceSize = Size | { id: (typeof sizes)[Size]; name?: string };
-function sizeTag(spec: Creature, label = false) {
+function sizeTag(spec: Pick<Creature, "id" | "name" | "size">, label = false) {
   const size = namedId(sizes, spec.size, "creature size", spec, { labeled: true });
   const name = typeof spec.size === "string" ? (label ? spec.size[0]!.toUpperCase() + spec.size.slice(1) : undefined) : spec.size.name;
   return tag("RaceSize", size, name);
 }
 type StatBlock = Partial<Record<AbilityScore,number>>;
-type Creature<K extends string = string> = Identity<K> & { alignment: Alignment; size: RaceSize; type: RecordRef<"creatureType">; grants: readonly Gift[] };
+type Creature<K extends string = string> = Identity<K> & {
+  alignment: Alignment; size: RaceSize; type: RecordRef<"creatureType">;
+  grants: readonly (Gift | (K extends "animalCompanion" ? ReturnType<typeof innate.advancement> : never))[];
+};
 const roles = { spellcaster: "Spell", combat: "Combat", skill: "Skill", any: "Any", special: "Special" } as const;
 export type Monster = Creature<"race"> & {
   role: NamedChoice<typeof roles>; pickName: string; environment: string; organization: string; treasure: string;

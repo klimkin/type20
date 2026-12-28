@@ -44,7 +44,8 @@ export type Link<K extends string = string> = RecordRef<K> | Feature<K>;
 type Value = number | string;
 type Fields = Readonly<Record<string, Value | undefined>>;
 type Tag = { group: string; tag: string; name?: string; abbrev?: string };
-type Grant = {
+type Grant<Owner extends string = string> = {
+  requiresOwner?: { component: Owner; label: string };
   // A reference must be lowered before entering a record's bootstrap list.
   kind?: never;
   id: string; tags?: readonly Tag[]; values?: Fields;
@@ -55,7 +56,7 @@ export type CatalogRecord<C extends string = string> = {
   identity: RecordIdentity; component: C;
   uniqueness?: "unique" | "useronce"; stacking?: "merge"; transaction?: number;
   fields?: Fields; tables?: Record<string, Record<number, number>>;
-  tags?: readonly Tag[]; grants?: readonly Grant[]; programs?: readonly Program[];
+  tags?: readonly Tag[]; grants?: readonly Grant<C>[]; programs?: readonly Program[];
   editor?: Form;
   companion?: CatalogRecord;
   validateCatalog?: (records: readonly CatalogRecord[]) => void;
@@ -67,7 +68,7 @@ export function tag(group: string, tag: Value, name?: string, abbrev = name): Ta
   return { group: key(group), tag: String(tag), ...(name === undefined ? {} : { name, abbrev: abbrev ?? name }) };
 }
 
-export function link(id: string, tags: readonly Tag[] = [], values: Fields = {}): Grant {
+export function link(id: string, tags: readonly Tag[] = [], values: Fields = {}): Grant<never> {
   return { id: thingId(id), tags, values };
 }
 
@@ -93,9 +94,11 @@ function tables(owner: string, values: NonNullable<CatalogRecord["tables"]> = {}
   });
 }
 
-function bootstrap(grant: Grant): Bootstrap {
+function bootstrap(grant: Grant, owner: string): Bootstrap {
   if (!grant || typeof grant !== "object" || "kind" in grant)
     throw Error("Expected a compiled grant. Use an innate helper for a creature grant.");
+  if (grant.requiresOwner !== undefined && grant.requiresOwner.component !== owner)
+    throw Error("Grant " + grant.id + " requires " + grant.requiresOwner.label);
   const { id, condition, tags, values } = grant;
   return ["bootstrap", { thing: thingId(id) },
     ...(condition ? [["containerreq", condition.stage, read(condition.test,new Scope())] as const] : []),
@@ -144,7 +147,7 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
     // Hero Lab requires evaluations before validation and prerequisites.
     const order = { run: 0, validate: 1, require: 2, prerequisite: 3 };
     const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);
-    const grants = (r.grants ?? []).map(bootstrap);
+    const grants = (r.grants ?? []).map(g => bootstrap(g, r.component));
     checkGrantList(grants);
     return ["thing", { id: thingId(id), name, compset: key(r.component),
       ...(description !== undefined && { description }), ...(summary !== undefined && { summary }),

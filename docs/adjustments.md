@@ -645,3 +645,16 @@ during and after activation.
 | Rapid Shot Preview | `hasRecord(feats.rapidShot)` checks for the feat. `attackSeries(first, count, -5)` formats the attacks. The preview disappears while the feat is active. |
 | Type20 Beast Shape I | Choose Cat, Leopard. Check bite and claws, then disable and confirm restoration. |
 | Type20 Beast Shape II–IV | Compare Leopard's grab at II and rake at III. Check Ankheg at IV. |
+
+## References that depend on the owner
+
+On December 28, Classic 8.9h with Pathfinder 14.19 reported missing
+`abilActive` and `abilAct2` fields on Fly when a hero enabled an
+adjustment that checked `switchedOff(skills.fly)`. Use an ability,
+class ability, feat or activatable item on the hero. Check that the
+hero has the record before reading its switch.
+
+A three-HD animal with an advancement grant on its subtype reported
+a missing `anCompLev` field on the subtype. Only an animal companion
+can own `innate.advancement`. For an unconditional creature benefit,
+use `innate.ability`.

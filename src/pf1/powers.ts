@@ -20,7 +20,7 @@ import { components } from "./components";
 
 export function inheritedTemplate(spec: Identity<"template"> & {
   page: number; summoning: string; challenge: { fromHD: number; increase: number };
-  grants: NonNullable<CatalogRecord["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
+  grants: NonNullable<CatalogRecord<"Template">["grants"]>; defenses: Defenses; familiar?: Familiar; societyLegal?: boolean;
 }): CatalogRecord<"Template"> {
   const header = recordHeader("Template", spec, {
     page: "value", summoning: "string", challenge: "value", grants: "array", defenses: "value", familiar: "value?",

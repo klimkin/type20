@@ -32,7 +32,10 @@ const helpers = {
   onHit: (ref: First<typeof innate.onHit>) => creature(innate.onHit(ref, "bite")),
   poison: (ref: First<typeof innate.poison>) => creature(innate.poison(ref, "sting", 2, 4)),
   skill: (ref: First<typeof innate.skill>) => creature(innate.skill(ref, 2, "at night")),
-  advancement: (ref: First<typeof innate.advancement>) => creature(innate.advancement(ref, 4)),
+  advancement: (ref: First<typeof innate.advancement>) => pf.animalCompanion({
+    ...base, size: "medium", alignment: "N", type: pf.creatureTypes.animal, hands: 0, classes: [pf.classes.druid],
+    byLevel: {}, grants: [innate.advancement(ref, 4)],
+  }),
   atWill: (ref: First<typeof innate.atWill>) => creature(innate.atWill(ref, "stTrial")),
   alternateForm: (ref: NonNullable<Parameters<typeof innate.alternateForm>[2]>) =>
     creature(innate.alternateForm(pf.spells.alterSelf, "a human", ref)),

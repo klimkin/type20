@@ -160,3 +160,11 @@ export function expressions() {
   // @ts-expect-error The target's native field is private.
   return pf.checks.will.field;
 }
+
+export function ownerFields() {
+  // @ts-expect-error Fly has no activation fields.
+  pf.switchedOff(pf.skills.fly);
+  const gift = pf.innate.advancement(pf.abilities.scent, 2);
+  // @ts-expect-error A subtype has no companion level.
+  pf.creatureSubtype({ ...trial, requiresType: pf.creatureTypes.animal, classSkills: [], grants: [gift] });
+}

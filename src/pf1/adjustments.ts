@@ -6,7 +6,7 @@ import {
 } from "../adjustment";
 import { naturalAttacks } from "./natural-attacks";
 import { proficiencyWeapons, damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
-import { lookup, quantity } from "./validation";
+import { lookup, quantity, reference, referenceId, type Reference } from "./validation";
 import { checkTarget, pickType } from "../compiler/queries";
 import { components, menus } from "./components";
 
@@ -219,11 +219,14 @@ export function against(situation: string, input: Addition): Against {
 
 // Read this only after checking that the hero has the ability.
 // Some abilities offer two ways to activate, as Rapid Shot does with its mythic version.
-export function switchedOff(ability: { id: string }): Predicate {
+const switches = ["ability", "classAbility", "feat", "gear", "wondrousItem"] as const;
+export function switchedOff(ability: Exclude<Reference<typeof switches[number]>, string>): Predicate {
   checkTarget(ability, "switchedOff");
-  if (typeof ability.id !== "string" || !ability.id.trim())
+  const ref = reference(ability);
+  if (!ref || typeof ref === "string" || typeof ref.id !== "string" || !ref.id.trim())
     throw Error("Expected an ability ID for switchedOff");
-  const active = (field: string) => fixed("ability", ability.id, field, "presentation");
+  const id = referenceId(ref, ...switches);
+  const active = (field: string) => fixed("ability", id, field, "presentation");
   return equal(plus(active("abilActive"), active("abilAct2")), 0);
 }
 

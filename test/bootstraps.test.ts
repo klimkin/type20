@@ -188,3 +188,25 @@ test("each generated row links to its own adjustment in the same file", () => {
     }
   }
 });
+
+// docs/adjustments.md, References that depend on the owner. Level belongs
+// to the companion itself, even if it also has a race, template or subtype.
+test("only companions can evaluate companion advancement grants", () => {
+  const gift = pf.innate.advancement(pf.abilities.scent, 2);
+  for (const [name, build] of Object.entries(creatures)) {
+    const generate = () => catalog(build(gift as never));
+    if (name === "animalCompanion") expect(generate).not.toThrow();
+    else expect(generate).toThrow(/animal companion/);
+  }
+});
+
+test("activation reads require a hero record with an activation switch", () => {
+  const supported = new Set(["ability", "classAbility", "feat", "gear", "wondrousItem"]);
+  for (const ref of Object.values(references)) {
+    const check = () => pf.switchedOff(ref as never);
+    if (typeof ref === "object" && supported.has(ref.recordType)) expect(check).not.toThrow();
+    else expect(check).toThrow(/reference|target/);
+  }
+  const toggle = pf.feat({ ...base, toggle: true, effects: [pf.add(pf.checks.will, 1)] });
+  expect(() => pf.switchedOff(toggle)).not.toThrow();
+});
