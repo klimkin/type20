@@ -290,13 +290,13 @@ test("program constructors reject empty arguments, aliases and invalid counts", 
 // docs/commands.md: runtime checks still apply when callers skip types.
 // Procedure parameters come from the declared signature; priorities are integers.
 test("direct programs validate explicit procedure arguments and priorities", () => {
-  const procedure = p.callable("Trial", { count: "number" });
+  const procedure = p.callable("Trial", { amount: "number" });
   const invoke = (args: Parameters<typeof procedure.invoke>[0]) =>
     p.compilePrograms([p.on("level", [procedure.invoke(args)])]);
   rejects(() => invoke({ other: 1 } as never), /Invalid procedure parameter: other/);
   // @ts-expect-error An explicit undefined argument is not an omitted parameter.
-  rejects(() => invoke({ count: undefined }), /Invalid procedure parameter: count/);
-  expect(() => invoke({ count: 1 })).not.toThrow();
+  rejects(() => invoke({ amount: undefined }), /Invalid procedure parameter: amount/);
+  expect(() => invoke({ amount: 1 })).not.toThrow();
   expect(() => invoke({})).not.toThrow();
   for (const priority of [0.5, NaN, Infinity])
     rejects(() => p.validate("Trial", [p.present(1)], { priority }), /integer priority/);

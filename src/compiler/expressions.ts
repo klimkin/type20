@@ -29,8 +29,10 @@ export class Scope {
     this.initialized.add(name);
   }
   private requireInitialized(name: string) {
-    if (this.procedure && !this.terminated && !this.initialized.has(name))
-      throw new UninitializedProcedureLocal(`Procedure ${this.procedure} must set ${name} before reading it on every call`);
+    if (this.procedure && !this.terminated && !this.initialized.has(name)) {
+      const hint = [...this.variables].find(([,allocated]) => allocated === name)?.[0].hint ?? name;
+      throw new UninitializedProcedureLocal(`Procedure ${this.procedure} must set ${hint} before reading it on every call`);
+    }
   }
   // A branch or a loop can be skipped. Only writes made on every path
   // can initialize a scratch variable for the following statement.
@@ -60,8 +62,8 @@ export class Scope {
   private customFields = new Map<string,string>();
   private variables = new Map<Local<number | string>, string>();
   private referenced = new Set<Local<number | string>>();
-  // Classic 8.9h reserves "activated" even in a local declaration.
-  private names = new Set(["activated"]);
+  // Classic reserves these words even in local declarations (docs/simulator.md).
+  private names = new Set(["activated", "count"]);
   private parameters = new Map<string,string>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {

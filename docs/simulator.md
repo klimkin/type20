@@ -296,6 +296,20 @@ without `trustme` in its PostLevel evaluation. With two identical
 feats it rejected the same write in their generated pick procedure.
 Both feats compiled with permission in the shared body.
 
+On December 28, 2026, Classic rejected `var count as number` as an
+invalid use of a reserved word on a fresh hero. It reported both
+inline feat evaluations and the generated procedure for the other
+two feats. Like `activated`, `count` needs a different local name.
+Procedure parameters must match the caller by name, so Type20 rejects
+these names in signatures.
+
+With the compiler allocating `count2` for the same local hint, Classic
+loaded all four feats. Two inline evaluations relied on fresh locals.
+The other two feats shared one procedure with an explicit reset.
+Skills & Feats showed 3 for all four, then 4 for all four after adding
+a club. The test hero had no levels, so Hero Lab also flagged the four
+extra feats.
+
 In a second PostLevel trial, two feats called the same generated
 procedure once each. Both counted three weapons on a fresh hero
 (Unarmed Strike and two touch attacks) and four after adding a club.

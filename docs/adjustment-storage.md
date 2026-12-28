@@ -170,6 +170,12 @@ the same counts and skill penalty. Clicking focused the selected
 counter. Sending Tab through automation moved focus out of the dialog,
 so the full keyboard traversal remains unverified.
 
+On December 28, 2026, clicking Fortitude +1 Drawn on an unaligned hero
+gave it focus and showed 0/1 Used. Sending Tab targeted the disabled
+parent window instead of the editor. The same focus loss occurred in
+the standard feat search box when sending text. This leaves the physical
+Tab order unknown.
+
 ## 6. Earlier Harrowing trials with the standard editor
 
 The earlier Harrowing build had one InPlay thing, one Ability thing and twelve

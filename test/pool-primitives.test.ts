@@ -179,14 +179,17 @@ test("native drawers visit installed records, respect ownership, and can include
     .toContain("for ordinal = 0 to 179");
 });
 
-test("Classic's reserved activated name is unavailable to both locals and procedure parameters", () => {
-  const value = p.local("Activated");
-  const source = xml(p.declare(value),p.set(value,7),p.set(p.state.value(),value));
-  expect(source).not.toMatch(/var activated as/i);
-  const fields = {pIsOn:1,abValue:0};
-  adjustments(source)("pSupplies",fields);
-  expect(fields.abValue).toBe(7);
-  expect(() => xml(p.callable("SetBonus",{activated:"number"}).bind)).toThrow("procedure parameter");
+// docs/simulator.md: Classic rejects reserved declarations, even inside a procedure.
+test("reserved names are renamed for locals and refused for named parameters", () => {
+  for (const name of ["Activated", "count", "COUNT"]) {
+    const value = p.local(name);
+    const source = xml(p.declare(value),p.set(value,7),p.set(p.state.value(),value));
+    expect(source).not.toMatch(/var (activated|count) as/i);
+    const fields = {pIsOn:1,abValue:0};
+    adjustments(source)("pSupplies",fields);
+    expect(fields.abValue).toBe(7);
+    expect(() => xml(p.callable("SetBonus",{[name]:"number"}).bind)).toThrow("procedure parameter");
+  }
 });
 
 // Source: docs/trackers.md, samplePick chooses one matching hero pick.
