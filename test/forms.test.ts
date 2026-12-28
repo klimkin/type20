@@ -82,9 +82,12 @@ test("spell trample is a single special, while natural attacks can repeat", () =
   const trample = { kind: "trample", damage: "1d6" } as const;
   for (const attacks of [[{ ...trample, count: 2 }], [trample, trample]])
     expect(() => creatureForm({ ...shape, attacks })).toThrow(/only one trample/);
-  expect(() => creatureForm({ ...shape, attacks: [
+  const profile = creatureForm({ ...shape, attacks: [
     { ...trample, count: 1 }, { kind: "claws", damage: "1d4", count: 4 },
-  ] })).not.toThrow();
+  ] });
+  const xml = compile(adjustment({ id: "pFourClaw", name: "Four claws", profiles: [profile] }));
+  // Classic caps each claw pick at two attacks on a two-handed hero.
+  expect(xml.match(/bootstrap thing="wClaw"/g)).toHaveLength(2);
 });
 
 test("trample scales with the signed Strength modifier", () => {
@@ -141,14 +144,14 @@ test("non-spell profiles share selection, conditions and linked grants", () => {
   expect(() => creatureForm({ id: "x", name: "Invalid", size: "small", speed: -1 })).toThrow("movement speed");
 });
 
-test("large profile groups use bounded conditions and retain action order and repeated grants", () => {
+test("large profile groups use bounded conditions and share grants across profiles", () => {
   const profiles = Array.from({ length: 300 }, (_, i) => ({
     id: "stance" + i, name: "Stance " + i, help: "Style " + i,
     effects: [add(checks.initiative, 2), add(checks.attack, 1), add(checks.initiative, 2)],
-    grants: [senses.scent, senses.scent],
+    grants: [senses.scent],
   }));
   const xml = compile(adjustment({ id: styles.id, name: "Styles", profiles, exclusive: "t20Stances" }));
-  expect(xml.match(/bootstrap thing="xScent"/g)).toHaveLength(2);
+  expect(xml.match(/bootstrap thing="xScent"/g)).toHaveLength(1);
   expect(xml.match(/hero\.child\[Initiative\]/g)).toHaveLength(2);
   expect(xml.match(/hero\.child\[Attack\]/g)).toHaveLength(1);
   expect(xml).toContain('description="Style 299"');

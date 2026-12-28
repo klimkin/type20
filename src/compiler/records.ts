@@ -103,6 +103,23 @@ function bootstrap(grant: Grant): Bootstrap {
     ...fields(id, values).map(v => ["assignval", v] as const)];
 }
 
+// An ID may be reused with different parameters or at different levels.
+// Compare the actual attachments. The implicit prerequisite waiver on a
+// feat is permission to grant it, not a different benefit.
+export function checkGrantList(grants: readonly Bootstrap[], inherited?: ReadonlySet<string>) {
+  const seen = new Set(inherited);
+  for (const [, { thing }, ...parts] of grants) {
+    const parameters = parts.flatMap(part => {
+      if (part[0] === "autotag" && part[1].group === "thing" && part[1].tag === "skipprereq") return [];
+      return [JSON.stringify(part)];
+    });
+    const key = JSON.stringify([thing.toLowerCase(), parameters.sort()]);
+    if (seen.has(key)) throw Error("Duplicate grant of " + thing + ". List the same benefit only once.");
+    seen.add(key);
+  }
+  return seen;
+}
+
 export function checkIdentity(identity: RecordIdentity) {
   checkObject(identity, "Record identity");
   const { id, name, replaces } = identity;
@@ -127,6 +144,8 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
     // Hero Lab requires evaluations before validation and prerequisites.
     const order = { run: 0, validate: 1, require: 2, prerequisite: 3 };
     const programs = [...r.programs ?? [], ...r.identity.programs ?? []].sort((a,b) => order[a.kind] - order[b.kind]);
+    const grants = (r.grants ?? []).map(bootstrap);
+    checkGrantList(grants);
     return ["thing", { id: thingId(id), name, compset: key(r.component),
       ...(description !== undefined && { description }), ...(summary !== undefined && { summary }),
       ...(replaces !== undefined && { replaces: thingId(recordId(replaces)) }),
@@ -137,7 +156,7 @@ function thing(r: CatalogRecord,editor?: ReturnType<typeof compileForm>): Thing 
       ...tables(ruleLabel(id, name), r.tables),
       ...(sources ?? []).map(s => ["usesource", s] as const),
       ...(r.tags ?? []).map(t => ["tag", t] as const),
-      ...(r.grants ?? []).map(bootstrap), ...compilePrograms(programs),
+      ...grants, ...compilePrograms(programs),
       ...(editor ? [["child", { entity: editor.entity[1].id }] as const] : []),
     ];
   });

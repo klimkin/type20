@@ -9,6 +9,33 @@ import { references } from "./fixtures/references";
 const base = { id: "xTrial", name: "Trial" };
 const catalog = (record: pf.CatalogRecord) => compile(pf.catalog({ name: "Trial", records: [record] }));
 const creature = { ...base, size: "medium", alignment: "N", type: pf.creatureTypes.animal } as const;
+
+// Classic applied both copies of each custom benefit (docs/adjustments.md).
+test("an owner cannot grant the same benefit twice through different references", () => {
+  const gift = pf.feat({ id: "fGift", name: "Gift", effects: [pf.add(pf.checks.will, 2)] });
+  const sense = pf.racialAbility({ id: "raGift", name: "Gift", effects: [pf.add(pf.checks.fortitude, 3)] });
+  for (const target of [gift, sense]) {
+    const grants = [target, pf.catalogRef(target)];
+    for (const build of [
+      () => compile(pf.adjustment({ ...base, grants })),
+      () => catalog(pf.feat({ ...base, grants })),
+      () => catalog(pf.racialAbility({ ...base, grants })),
+      () => catalog(pf.wondrousItem({ ...base, slot: "waist", grants })),
+      () => catalog(pf.creatureSubtype({ ...base, requiresType: creature.type, classSkills: [],
+        grants: grants.map(g => pf.innate.ability(g)) })),
+    ]) expect(build).toThrow(new RegExp("Duplicate grant.*" + target.identity.id));
+  }
+  expect(() => catalog(pf.feat({ ...base, grants: [pf.abilities.scent, "xScent"] }))).toThrow(/Duplicate grant/);
+  expect(() => catalog(pf.feat({ ...base, grants: [pf.senses.darkvision(30), pf.senses.darkvision(60)] }))).not.toThrow();
+});
+
+test("only simultaneously active profile grants collide", () => {
+  const gift = pf.abilities.scent;
+  const profile = { id: "tFox", name: "Fox", grants: [gift] };
+  expect(() => compile(pf.adjustment({ ...base, profiles: [profile], grants: [gift] }))).toThrow(/Fox.*Duplicate grant/);
+  expect(() => compile(pf.adjustment({ ...base, profiles: [{ ...profile, grants: [gift, gift] }] }))).toThrow(/Duplicate grant/);
+  expect(() => compile(pf.adjustment({ ...base, profiles: [profile, { ...profile, id: "tWolf", name: "Wolf" }] }))).not.toThrow();
+});
 type Gift = ReturnType<typeof pf.innate.ability>;
 const creatures = {
   creatureSubtype: (gift: Gift) => pf.creatureSubtype({

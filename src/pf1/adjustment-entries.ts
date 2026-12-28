@@ -21,6 +21,7 @@ import { reserve, reserveShared, type Bootstrap, type Thing, type ThingPart } fr
 import { checkObject, checkShape, ruleLabel, thingId, validateIdentity, withRuleContext } from "../compiler/identity";
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
+import { checkGrantList } from "../compiler/records";
 import { savedState } from "../compiler/saved-state";
 import { pickType, checkCollection, checkFilter } from "../compiler/queries";
 import * as x from "./expressions";
@@ -437,7 +438,7 @@ function selectionGuard(field: string,owner = x.self) {
   return e.stopIf(x.absent(x.selection(field,owner).selected));
 }
 
-function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): ThingPart {
+function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): Bootstrap {
   const properties = grant.kind === "grant" ? grant.properties ?? {} : {};
   // Native weapons can run as early as First/495.
   const stage = grant.kind === "grant" && grant.recordType === "weapon" ? grantStages.activated : grantStages.conditional;
@@ -641,6 +642,14 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
     }
     specials.set(feature.id, feature.special);
   }
+  const attachments = rule.grants.flatMap(grant => grant.kind === "activation" && grant.instances
+    ? instances(grant.id, grant.instances) : [bootstrap(grant)]);
+  const always = checkGrantList(attachments);
+  for (const profile of rule.profiles ?? []) {
+    // An explicit claw count can require several identical weapon picks.
+    const distinct = (profile.grants ?? []).filter(g => !(g.recordType === "weapon" && g.properties?.wMain));
+    withRuleContext("Profile " + profile.name, () => checkGrantList(distinct.map(g => bootstrap(g)), always));
+  }
   const ctx = new Context(inspect(rule.inputs ?? []), rule.id, undefined, rule.minion, gizmo, analysis);
   if (rule.initiallyEnabled !== undefined) ctx.fields.push(["fieldval",{ field: "pIsOn",value: Number(rule.initiallyEnabled) }]);
   if (rule.editor && "labels" in rule.editor) {
@@ -709,9 +718,8 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
   const abilities = rule.grants.map(grant =>
     grant.kind === "activation" || grant.kind === "ability" ? ctx.ability(grant, !!rule.profiles) : undefined);
   analysis.finishBatches();
+  grants.push(...attachments);
   for (const [index, grant] of rule.grants.entries()) {
-    if (grant.kind === "activation" && grant.instances) grants.push(...instances(grant.id, grant.instances));
-    else grants.push(bootstrap(grant));
     const ability = abilities[index];
     if (ability) define(ability());
     if (grant.kind === "resource") {

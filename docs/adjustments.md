@@ -197,6 +197,13 @@ Use `{ raceGroup: raceGroups.troll, message: "Must be a Troll." }` in
 Classic rejected `hasRecord(raceGroups.troll)` at compile time because
 there was no thing named `Troll`.
 
+List each benefit once. In a December 28, 2026 trial on a new hero,
+Classic showed Power Attack and Scent once each despite duplicate grants.
+With two copies of a custom feat and a racial ability it applied both
+twice, giving +4 Will and +6 Fortitude instead of +2 and +3.
+Type20 rejects identical grants on one owner. Distinct parameters,
+activation instances and grants from separate owners remain independent.
+
 In adjustments, profiles and creature forms, pass existing records directly. You can grant abilities, class abilities, feats, languages,
 trackers and weapons. For example, use `grants: [abilities.scent]` or
 `grants: [weapons.longspear]`. To improve Fly, use
@@ -558,8 +565,9 @@ rejects bare IDs here because their kind is unknown.
 
 Each profile has a stable ID, a name, and effects or grants. The compiler produces
 a menu of definitions, selects the form before conditional grants are evaluated,
-and combines identical grants shared by several profiles. Repeating a grant
-within one profile preserves its count. Each profile adjustment can be added
+and combines identical grants shared by several profiles. A profile cannot
+repeat an unconditional grant or its own grant. Use the attack's `count`
+for multiple claws. Each profile adjustment can be added
 once per hero because its active choice is recorded on the hero. Use stable
 IDs across releases to preserve choices when reordering the catalog.
 

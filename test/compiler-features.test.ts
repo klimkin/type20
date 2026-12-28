@@ -259,15 +259,14 @@ test("fixed class language grants follow the granting class's earned thresholds"
   expect(option.one("bootstrap", { thing: "lAuran" }).all("containerreq")).toEqual([]);
 });
 
-test("profile effects apply only for the chosen profile and identical grants preserve multiplicity", () => {
-  // docs/property-testing.md, Profiles: no selected profile has no effects. An authored repeated grant is two grants.
+test("profile effects apply only for the chosen profile", () => {
+  // docs/property-testing.md, Profiles: no selection has no profile effects.
   const profiles = [
     { id: "tOne", name: "One", effects: [pf.add(pf.checks.will, 2)] },
     { id: "tTwo", name: "Two", effects: [pf.add(pf.checks.reflex, 3)] },
   ];
-  const xml = parseXml(compile(pf.adjustment({ ...identity, profiles, grants: [pf.abilities.scent, pf.abilities.scent] })));
+  const xml = parseXml(compile(pf.adjustment({ ...identity, profiles })));
   const thing = xml.one("thing", { id: identity.id });
-  expect(thing.all("bootstrap").filter(grant => grant.attr("thing") === "xScent")).toHaveLength(2);
   for (const [selected, will, reflex] of [["", 0, 0], ["tOne", 2, 0], ["tTwo", 0, 3]] as const) {
     const character = hero();
     character.sheet = { svWill: 0, svRef: 0 };

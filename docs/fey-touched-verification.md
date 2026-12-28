@@ -1,5 +1,11 @@
 # Fey-Touched verification
 
+On December 28, 2026, two temporary adjustments on a new, unsaved
+hero granted the same low-light vision record as Fey-Touched. Two
+grants showed one Low-Light Vision entry in Specials. Turning off
+that adjustment removed the entry. A single grant restored it once.
+The Type20 template now grants it once.
+
 On December 27, 2026, Hero Lab Classic 8.9h and Pathfinder 14.19 loaded
 a fresh, unsaved Fighter 5 with no race and every ability score at 10.
 The temporary AAA Fey 27 record copied Fey-Touched without its source

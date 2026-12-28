@@ -316,7 +316,7 @@ Use the same names in catalog attacks and ordinary effects. For example,
 `thrownAttack` takes `damageType: "bludgeoning"` and `casterLevelManeuvers`
 takes `maneuvers: ["grapple", "bullRush", "trip", "disarm"]`.
 
-Use `byLevel` with human-readable levels. For example, the Trollhound’s level 7 values compile to array index 6. The Fey-Touched replacement retains the original's two low-light vision grants.
+Use `byLevel` with human-readable levels. For example, the Trollhound’s level 7 values compile to array index 6. Fey-Touched grants [low-light vision once](fey-touched-verification.md).
 
 Use save targets in template defenses, for example
 `saves: [{ target: checks.will, amount: 2 }]`. Use `checks.saves` for all three saves.
