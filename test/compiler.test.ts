@@ -97,20 +97,29 @@ test("lint checks fail closed on an interrupted process or missing report", () =
   }
 });
 
-test("PF1 modules cannot import public entry points even in the same folder", () => {
-  for (const path of ["./custom-forms", "./custom-forms.ts", "./index.js", "../pf1"])
+// Each fixture runs a separate Bun lint process. Give each its own
+// deadline and report the exact syntax that crossed a layer boundary.
+for (const path of ["./custom-forms", "./custom-forms.ts", "./index.js", "../pf1"])
+  test("PF1 modules cannot import the entry point " + path, () => {
     assert.throws(() => checkLayers("src/pf1/timing.ts", `import type * as T from "${path}"`), /timing.ts imports/);
+  });
+
+for (const [file, code, error] of [
+  ["src/patterns/plan.ts", 'export * from "../herolab"', /plan.ts imports ..\/herolab/],
+  ["src/compiler/queries.ts", 'export type X = import("../pf1").Action', /imports ..\/pf1/],
+  ["src/pf1/bonus-items/index.ts", 'export type * from "../index"', /imports ..\/index/],
+] as const) test(file + " rejects " + code, () => {
+  assert.throws(() => checkLayers(file, code), error);
 });
 
-test("source boundaries apply to type references, re-exports and runtime imports", () => {
-  assert.throws(() => checkLayers("src/pf1/timing.ts", 'import "../cli"'), /timing.ts imports ..\/cli/);
-  assert.throws(() => checkLayers("src/patterns/plan.ts", 'export * from "../herolab"'), /plan.ts imports ..\/herolab/);
-  assert.throws(() => checkLayers("src/compiler/queries.ts", 'export type X = import("../pf1").Action'), /imports ..\/pf1/);
-  assert.throws(() => checkLayers("src/pf1/bonus-items/index.ts", 'export type * from "../index"'), /imports ..\/index/);
-  for (const code of [
-    'await import("../cli" as const)', 'require(("../cli" satisfies string)!)',
-    'await import(\n  `../cli` as\n  const\n)', 'require("../cli")',
-  ]) assert.throws(() => checkLayers("src/pf1/timing.ts", code), /timing.ts imports ..\/cli/);
+for (const code of [
+  'import "../cli"', 'await import("../cli" as const)', 'require(("../cli" satisfies string)!)',
+  'await import(\n  `../cli` as\n  const\n)', 'require("../cli")',
+]) test("PF1 rejects " + JSON.stringify(code), () => {
+  assert.throws(() => checkLayers("src/pf1/timing.ts", code), /timing.ts imports ..\/cli/);
+});
+
+test("source boundaries allow ordinary strings and same-layer type exports", () => {
   checkLayers("src/pf1/timing.ts", 'const label = "../cli" as const');
   checkLayers("src/compiler/sub/queries.ts", 'export type * from "../program"');
 });
