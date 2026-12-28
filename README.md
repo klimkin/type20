@@ -5,6 +5,10 @@ for Hero Lab Classic. Describe what a rule changes and when it applies.
 Type20 generates the scripts, controls and evaluation order that Hero Lab
 uses on the character sheet.
 
+Type20 is an independent, pre-1.0 project. It targets Hero Lab Classic
+on Windows with Pathfinder First Edition data. Start with a copy of
+your portfolio when testing a change.
+
 ## Quick start
 
 From a checkout with Bun 1.5.0 or later, run these commands in the
@@ -32,3 +36,11 @@ is a separate step.
 
 Run `bun test` for fast unit tests. Run `bun run test:all` for type checks,
 lint, unit tests and [offline verification](docs/property-testing.md).
+See [Contributing](CONTRIBUTING.md) for the testing workflow and how
+to keep local rules separate.
+
+## License
+
+Type20 is available under the [ISC license](LICENSE).
+See [third-party notices](THIRD_PARTY_NOTICES.md) for compatibility
+and attribution.
