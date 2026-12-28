@@ -57,8 +57,9 @@ test("a different skill item controls its slot policy, price, limits and linked 
   const wrongCaster = { ...item, caster: { ...item.caster, divisior: 5 } };
   expect(() => bonusItems({ ...spec, items: [wrongCaster] })).toThrow("divisior");
   const file = bonusItems(spec);
+  expect(file).not.toHaveProperty("purchaseRanges");
   const cheaper = bonusItems({ ...spec, items: [{ ...spec.items[0], max: 5 }] });
-  expect(incompatibilities({ shoes: saveLayout(file) }, { shoes: saveLayout(cheaper) }).join())
+  expect(incompatibilities({ shoes: saveLayout(file) }, { shoes: saveLayout({ ...cheaper }) }).join())
     .toContain("demo/purchase range: expected 2..8, found 2..5");
   const xml = compile(file);
   expect(xml).toContain('field[livename].text = "Shoes of "');

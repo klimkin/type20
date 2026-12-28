@@ -3,6 +3,7 @@ import {
   abilityId, bindItemSlot, catalog, customMagicItem, grantSkillRanks, selectionList, sharedProcedure, whileEquipped,
   type CatalogRecord, type ItemAppearance,
 } from "type20/pf1";
+import { withRanges } from "./ranges";
 import { bonusEditor, type BonusEditor } from "./editor";
 import { groupedNames, listNames, rankSuffix, selectedCount, type GroupNames } from "./naming";
 import { price, type ItemPricing } from "./pricing";
@@ -146,5 +147,5 @@ export function bonusItems<C extends string = "Wondrous", const S extends readon
   // The incrementer's bounds live in scripts, outside the editor XML.
   const purchaseRanges = spec.items.flatMap(item => item.target === "ability" ? [] :
     [{ id: item.id, min: item.min, max: item.max }]);
-  return { ...file, purchaseRanges };
+  return withRanges(file, purchaseRanges);
 }

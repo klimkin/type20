@@ -3,13 +3,17 @@ import type * as IR from "./adjustment/nodes";
 import { checkCounter, type Counter as CounterData } from "./compiler/counter";
 import { checkObject, checkShape, type OptionShape, type NonEmpty, ruleLabel, withRuleContext } from "./compiler/identity";
 import { pickType, checkCollection, checkComponent, checkFilter, checkTarget, definitionGroups } from "./compiler/queries";
-import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice as DefinitionData, NativeRecord, Gizmo, Feature } from "./compiler/references";
-export type { Component, Filter, Collection, Minion, NativeRecord, Gizmo, Feature } from "./compiler/references";
+import type { Component, Filter, Collection, Minion as Actor, DefinitionFilter, DefinitionChoice as DefinitionData, NativeRecord, Gizmo, Feature } from "./compiler/references";
+export type { Component, Filter, Collection, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export { component, record } from "./compiler/references";
 import { checkSource } from "./pf1/components";
 import { catalogRef, reference, type Reference } from "./pf1/validation";
 import { asFeature, recordId, recordName } from "./compiler/records";
 import type { GrantKind } from "./pf1/grants";
+
+export type Minion = Actor & Readonly<{
+  race?: string | Readonly<{ input: DefinitionChoice<"race">; directSpeeds: readonly string[] }>;
+}>;
 
 export type Choice<K extends string = string> = Node<IR.Choice<K>>;
 export type DefinitionChoice<K extends string = string> = Node<DefinitionData<K>>;
@@ -92,7 +96,6 @@ export function call(procedure: Procedure, step: Step): Action {
   checkProcedure(procedure, "Procedure call");
   return node({ kind: "call", procedure, step });
 }
-export const definitionValue = (target: ThingRef, field: string): Amount => node({ kind: "definitionValue", target, field });
 export const hasBootstrap = (target: ThingRef, ref: Reference): Predicate =>
   node({ kind: "hasBootstrap", target, ...namedTarget(ref) });
 export const forEachBootstrap = <const E extends readonly Action[]>(target: DefinitionRef, apply: (item: Bootstrap) => NonEmpty<E>, source?: string | Component): Action => {
@@ -118,7 +121,6 @@ export function definitionIs(target: ThingRef, input: Reference): Predicate {
 }
 export const tagIds = (target: PickRef | ThingRef, group: string): Label => node({ kind: "tagIds", target, group });
 export const tagNames = (target: PickRef | ThingRef, group: string): Label => node({ kind: "tagNames", target, group });
-export const tagMax = (target: PickRef | ThingRef, group: string): Amount => node({ kind: "tagMax", target, group });
 export function appendDescription(label: Label, ref?: PickRef | Stat): Action {
   const target = inspect(ref);
   if (target && target.kind !== "stat") checkHandle(target);

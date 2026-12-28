@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { pathfinder } from "./simulation/pathfinder";
 import { compile } from "type20/herolab";
 import { program } from "type20/core";
+import { tagMax } from "../src/adjustment/read";
 import * as pf from "type20/pf1";
 import { creatureForm } from "type20/custom-forms";
 
@@ -28,7 +29,7 @@ test("a missing effect target names the operation even without a type check", ()
     }
     for (const invalid of [
       pf.title(pf.nameOf(missing as never)),
-      pf.add(pf.checks.will, pf.tagMax(missing as never, "Value")),
+      pf.add(pf.checks.will, tagMax(missing as never, "Value")),
       pf.when(pf.hasBootstrap(missing as never, pf.abilities.scent), ...effects),
       pf.annotate(missing as never, "Note"),
     ]) expect(() => compile(pf.adjustment({ ...base, effects: [invalid] }))).toThrow(/Trial .*Missing target/);

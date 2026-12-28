@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { companion, compile, type Input } from "../src/herolab";
 import { savedState } from "../src/compiler/saved-state";
 import { spellPlan } from "../src/pf1/spells";
+import { purchaseRanges } from "../src/pf1/bonus-items/ranges";
 import { poolPlan } from "../src/pf1/pool-plan";
 import { textSlots } from "../src/pf1/adjustment-entries";
 import { Analysis, analyzeAdjustment } from "../src/pf1/analysis";
@@ -254,8 +255,8 @@ export function saveLayout(input: Input): Layout {
       const { backing, empty } = savedState(rule.editor.labels.length).layout;
       layout[rule.id + "/counters"] = JSON.stringify([backing.id, empty, ...rule.editor.labels]);
     }
-    if (rule.kind === "data" && "purchaseRanges" in rule && Array.isArray(rule.purchaseRanges))
-      for (const { id, min, max } of rule.purchaseRanges) layout[id + "/purchase range"] = min + ".." + max;
+    if (rule.kind === "data")
+      for (const { id, min, max } of purchaseRanges(rule)) layout[id + "/purchase range"] = min + ".." + max;
     if (rule.kind !== "rows") continue;
     const plan = spellPlan(rule);
     layout[rule.id + "/keys"] = [plan.n, ...plan.checks.map(c => plan.targetCode(c.key) + "=" + c.key).sort(),

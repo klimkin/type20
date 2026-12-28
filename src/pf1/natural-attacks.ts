@@ -1,7 +1,8 @@
 import {
-  inGizmo, join, maximum, nameOf, numberText, tagMax, tagNames, view, where,
+  inGizmo, join, maximum, nameOf, numberText, tagNames, view, where,
   type Collection, type Feature, type Minion, type PickRef, type PolyForm,
 } from "../adjustment";
+import { tagMax } from "../adjustment/read";
 import type { NaturalAttack } from "./creature";
 import { lookup, quantity } from "./validation";
 import { components } from "./components";

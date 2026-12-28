@@ -8,7 +8,8 @@ import type { Alignment } from "./alignment";
 import { abilityNames, type AbilityScore } from "./checks";
 import { axes } from "./alignment";
 import { sizes, type Size, maneuvers, type Energy, type Maneuver, type NaturalAttack } from "./creature";
-import { abilities } from "./references";
+import { skills } from "./components";
+import { abilities, creatureTypes } from "./references";
 import { quantity, signedInteger, nonnegative, referenceId, type Identity, type NamedChoice, recordHeader, lookup, namedId } from "./validation";
 import { grantLink, type GrantTarget } from "./grants";
 import { attacks, attackCount, naturalDamage } from "./natural-attacks";
@@ -76,7 +77,7 @@ export function creatureSubtype(spec: Identity<"subtype"> & {
     }),
     uniqueness: "unique",
     tags: [...(spec.societyLegal === false ? [societyExcluded] : []), tag("NeedType",referenceId(spec.requiresType, "creatureType")),
-      tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => referenceId(skill, "skill")).map(skill => tag("ClassSkill",skill,skill === "skDisguise" ? "Disguise" : undefined))],
+      tag("SubtypeCls","Kind"), ...spec.classSkills.map(skill => referenceId(skill, "skill")).map(skill => tag("ClassSkill",skill,skill === skills.disguise.id ? skills.disguise.displayName : undefined))],
     grants: spec.grants, programs: spec.perHitDie ? withRuleContext(ruleLabel(spec.id, spec.name), () => scaleByHitDice(spec.perHitDie!)) : [],
   };
 }
@@ -162,7 +163,7 @@ export function animalCompanion(spec: Creature<"animalCompanion"> & {
     fields: { rNumHands: quantity(spec.hands, "number of hands", spec) }, tables,
     tags: [
       ...lookup(axes, spec.alignment, "alignment", spec).map(a => a.startsWith("Neutral") ? tag("Alignment",a,"Neutral","N") : tag("Alignment",a)),
-      tag("HasType",type, type === "tpMagBeast" ? "Magical Beast" : undefined),
+      tag("HasType",type, type === creatureTypes.magicalBeast.id ? creatureTypes.magicalBeast.name : undefined),
       sizeTag(spec, true),
       ...(spec.quadruped ? [tag("Helper","Quadruped","Quadruped"), tag("SlotSet","selMISQuad","Quadruped")] : []),
       ...spec.classes.map(ref => tag("CompList",referenceId(ref, "class"))),

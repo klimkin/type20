@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  adjustment, appendDescription, components, definitionValue, forEach, forEachBootstrap, record,
-  hasBootstrap, hero, idOf, join, nameOf, signed, tagIds, tagMax, title, when, type Label,
+  adjustment, appendDescription, components, forEach, forEachBootstrap, record,
+  hasBootstrap, hero, idOf, join, nameOf, signed, tagIds, title, when, type Label,
 } from "type20/pf1";
+import { definitionValue, tagMax } from "../src/adjustment/read";
 import probe from "../diagnostics/native-race";
 
 test("profile selectors read native races without granting the race or its powers", () => {

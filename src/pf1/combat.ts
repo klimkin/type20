@@ -153,11 +153,11 @@ export function checkModifiers(bonus: CheckBonus, targets: readonly ConferredTar
   return { programs: rules, stacking, stackingTag: concentration || resistance ? stackingTag : undefined };
 }
 
-export const replaceBaseAttack = (level: Numeric) =>
+const replaceBaseAttack = (level: Numeric) =>
   subtract(level,numberField("tManSize",child("Maneuver")),baseAttackValue);
 
 export function casterWeapon(id: string,weapon: string,maneuvers: readonly string[],prefix: string,
-  calculate: (level: Numeric) => Numeric = replaceBaseAttack,maxProjectiles?: number) {
+  maxProjectiles?: number) {
   if (maxProjectiles !== undefined && !integerInRange(maxProjectiles, 1))
     throw Error("Invalid projectile limit for maxProjectiles, received " + describeInput(maxProjectiles));
   const attribute = selection("pChosen"), source = selection("pChosen2");
@@ -171,7 +171,7 @@ export function casterWeapon(id: string,weapon: string,maneuvers: readonly strin
       useWeapon,giveTags(focus,"RanAttOver"),set(numberField("wSizeMod",focus),0),
       extraDamage(focus,format(" x ",projectiles),""),
       ...maneuvers.map(m => assignTag(child(m),"DescInfo",id)),
-      declare(modifier),set(modifier,calculate(level)),
+      declare(modifier),set(modifier,replaceBaseAttack(level)),
       forEachPick("ManType",[
         giveTags(each,"CMBOver"),set(textField("livename",each),format(prefix,textField("name",each))),
         when(gt(modifier,0),[modify("bonus","cmbBonus",each,modifier)],[modify("penalty","cmbPenalty",each,modifier)]),

@@ -12,10 +12,7 @@ export type Filter<K extends string = string> = Readonly<{ type: K; group: strin
 export type Collection<K extends string = string> = Component<K> & Readonly<{
   menu?: string; filters?: readonly Filter<K>[]; minion?: Minion; gizmo?: Gizmo;
 }>;
-export type Minion = Readonly<{
-  id: string;
-  race?: string | Readonly<{ input: Node<DefinitionChoice<"race">>; directSpeeds: readonly string[] }>;
-}>;
+export type Minion = Readonly<{ id: string }>;
 export type DefinitionFilter = Readonly<{
   groups?: Readonly<Record<string, readonly string[]>>;
   exclude?: readonly Readonly<{ group: string; tag: string }>[];

@@ -12,8 +12,11 @@ export * from "./references";
 export * from "./requirements";
 export * from "./item-properties";
 export * from "./special-abilities";
-export * from "./catalog";
-export * from "./creatures";
+export {
+  tag, sharedProcedure, catalogRef, prose, catalog, whileEquipped, wondrousItem, deity, animalTrick,
+  type CatalogRecord, type Publication, type Identity, type BodySlot,
+} from "./catalog";
+export { innate, creatureSubtype, monster, animalCompanion, type Monster } from "./creatures";
 export { hitDice } from "./traits";
 export * from "./powers";
 export { feat } from "./feat";

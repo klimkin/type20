@@ -2,9 +2,10 @@ import { node, inspect } from "../adjustment/nodes";
 import { type NonEmpty, checkShape } from "../compiler/identity";
 import { abilities, creatureTypes } from "./references";
 import {
-  above, chooseDefinition, record, definitionIs, definitionValue, forEach, forEachBootstrap, hasBootstrap,
+  above, chooseDefinition, record, definitionIs, forEach, forEachBootstrap, hasBootstrap,
   idOf, nameOf, tagNames, when, type Action, type Amount, type DefinitionRef, type NativeRecord, type Label, type Minion, type Predicate,
 } from "../adjustment";
+import { definitionValue } from "../adjustment/read";
 import { drawNative, type Row } from "../dsl";
 import { debug, format, matchAll, present, recordId, tagValue, textField, type Numeric, type Target } from "../program";
 import { definitionCriteria } from "./definition-filter";

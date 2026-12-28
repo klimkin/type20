@@ -11,7 +11,7 @@ import {
 import { clearUnusedTag, stanceAmount, stanceLevel, stancePrograms, casterWeapon, checkModifiers, type StanceBonus } from "./combat";
 import type { CheckBonus, ConferredTarget } from "./checks";
 import { Context } from "./adjustment-entries";
-export { replaceBaseAttack, scaling } from "./combat";
+export { scaling } from "./combat";
 import { societyExcluded } from "./creatures";
 import { damageTag, maneuverId, type CombatManeuver, type DamageType } from "./combat-terms";
 import { quantity, recordHeader, type NamedChoice, type Identity, lookup, namedId } from "./validation";
@@ -166,10 +166,10 @@ export function thrownAttack(spec: Identity<"weapon"> & {
 
 export function casterLevelManeuvers(spec: Identity<"adjustment"> & {
   attack: ReturnType<typeof thrownAttack>; maneuvers: readonly CombatManeuver[]; prefix: string;
-  calculate?: Parameters<typeof casterWeapon>[4]; maxProjectiles?: number;
+  maxProjectiles?: number;
 }): CatalogRecord<"InPlay"> {
   const header = recordHeader("InPlay", spec, {
-    attack: "value", maneuvers: "array", prefix: "string", calculate: "function?", maxProjectiles: "value?",
+    attack: "value", maneuvers: "array", prefix: "string", maxProjectiles: "value?",
   });
   if (spec.attack?.component !== "Weapon" || !spec.attack.identity)
     throw Error(ruleLabel(spec.id, spec.name) + " — Expected a thrown attack record");
@@ -182,6 +182,6 @@ export function casterLevelManeuvers(spec: Identity<"adjustment"> & {
     },
     fields: { pUsePicks: 1, pUsePicks2: 1 },
     tags: [tag("Helper","AdjSpell"), tag("OthAdjCat","Spell"), tag("Adjust2nd","YourWep"), tag("Adjustment","Attribute")],
-    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers.map(maneuverId), spec.prefix, spec.calculate, spec.maxProjectiles),
+    ...casterWeapon(spec.id, spec.attack.identity.id, spec.maneuvers.map(maneuverId), spec.prefix, spec.maxProjectiles),
   };
 }

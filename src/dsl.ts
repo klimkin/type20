@@ -1,5 +1,7 @@
 import { type NonEmpty, checkShape } from "./compiler/identity";
-import type { Effects, Numeric } from "./program";
+import type { Effects } from "./compiler/effects";
+import type { Numeric, Target, Test } from "./compiler/expressions";
+import type { NativeQuery } from "./compiler/sampling";
 export type Check = Readonly<{
   key: string; label: string; picks: readonly string[];
   apply?: (modifier: Modifier,stacks: Numeric) => Effects;
@@ -49,9 +51,9 @@ export function select<const T extends readonly Branch[]>(branches: NonEmpty<T>,
 }
 
 export type Row = Readonly<{ target: Check; effect: Effect | Selector }>;
-type NativeDistribution = import("./program").NativeQuery & {
-  predicates: readonly ((target: import("./program").Target) => import("./program").Test)[];
-  observe?: (target: import("./program").Target,index: Numeric) => Effects;
+type NativeDistribution = NativeQuery & {
+  predicates: readonly ((target: Target) => Test)[];
+  observe?: (target: Target,index: Numeric) => Effects;
 };
 export type Batch = Readonly<{ native?: NativeDistribution; mode: "sample" | "fixed"; replacement?: boolean; pool: readonly Row[]; count: number }>;
 
@@ -88,7 +90,7 @@ export type ActivationPolicy = Readonly<{
   spendOn?: "activate" | "deactivate";
   concurrency?: "exclusive" | "independent";
   disabled?: "pause" | "release";
-  canActivate?: (slot: Numeric,remaining: Numeric) => readonly import("./program").Test[];
+  canActivate?: (slot: Numeric,remaining: Numeric) => readonly Test[];
 }>;
 
 export type Tracking = Readonly<{

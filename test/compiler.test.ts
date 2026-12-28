@@ -53,7 +53,7 @@ const dependencies: Record<string, readonly string[]> = {
   patterns: ["compiler", "dsl"],
   program: ["compiler", "pf1"],
   adjustment: ["compiler", "program", "pf1"],
-  dsl: ["compiler", "patterns", "program", "adjustment"],
+  dsl: ["compiler", "patterns"],
   core: ["compiler", "patterns", "program", "dsl"],
   pf1: pf1Dependencies,
   "pf1-entry": ["pf1", ...pf1Dependencies],
@@ -87,6 +87,12 @@ function checkLayers(path: string, source?: string) {
 
 test("source dependencies point toward the compiler and away from entry points and presets", () => {
   checkLayers("src");
+  // This set must be closed under dependencies, even when a new
+  // intermediate layer gets permission to reach Pathfinder.
+  const generic = new Set(["compiler","patterns","dsl"]);
+  for (const layer of generic)
+    for (const edge of dependencies[layer]!)
+      assert(generic.has(edge), layer + " can reach " + edge);
 });
 
 test("lint checks fail closed on an interrupted process or missing report", () => {
@@ -128,11 +134,19 @@ test("source boundaries allow ordinary strings and same-layer type exports", () 
 test("core and Pathfinder provide distinct authoring tools", () => {
   assert.deepEqual(Object.keys(core).filter(key => Object.hasOwn(pf1,key)), []);
   assert.equal(typeof pf1.add, "function");
-  assert.equal("records" in pf1, false);
+  for (const key of ["records", "societyExcluded", "bodySlots", "tagMax", "definitionValue", "replaceBaseAttack"])
+    assert.equal(key in pf1, false, key);
   assert.equal(typeof core.program.on, "function");
 });
 
 test("the compiler and generic DSL stay independent of game data and rules", () => {
+  const ids = new Set([
+    ...Object.values(pf1.checks).flatMap(check => "picks" in check ? check.picks : []),
+    ...Object.values(pf1).flatMap(table => typeof table === "object" && table !== null
+      ? Object.values(table).flatMap(record => record && typeof record === "object" &&
+        "recordType" in record && "id" in record && typeof record.id === "string" ? [record.id] : []) : []),
+  ]);
+  assert(ids.has("svWill") && ids.has("skDisguise"));
   const files = [
     "src/core.ts",
     "src/dsl.ts",
@@ -143,6 +157,8 @@ test("the compiler and generic DSL stay independent of game data and rules", () 
   ];
   for (const file of files) {
     const source = readFileSync(file,"utf8");
+    for (const token of source.match(/\b\w+\b/g) ?? [])
+      assert(!ids.has(token), file + " contains " + token);
     assert.doesNotMatch(source, /alignment|bonluck|AdjSpell|AdjConfer|PolyAllow|pIsOn|pDuration|BaseRace/i, file);
   }
   assert.doesNotMatch(
