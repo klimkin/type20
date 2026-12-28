@@ -78,6 +78,12 @@ function indices(explicit: (number | undefined)[],offset = 0) {
   };
 }
 
+export type Evaluation = Extract<ThingPart,readonly ["eval",...unknown[]]>;
+
+// Sharing is decided after records have been assembled. Keep the source
+// for that decision without adding compiler metadata to the XML tuples.
+const evaluationBodies = new WeakMap<Evaluation,Effects>();
+
 export function compilePrograms(programs: readonly Program[],offset = 0,guards: Effects = []): ThingPart[] {
   for (const rule of programs) checkProgram(rule);
   const evaluation = indices(programs.map(p => p.kind === "run" ? p.options.index : undefined),offset);
@@ -87,8 +93,11 @@ export function compilePrograms(programs: readonly Program[],offset = 0,guards: 
     if (rule.kind === "run") {
       const id = evaluation(rule.options.index);
       const timing = { ...rule.stage,...(id !== 1 || rule.options.index || rule.options.explicitIndex ? { index: id } : {}) };
-      const body = (rule.options.leadingNewline ? "\n" : "")+renderEffects([...guards,...rule.body],s);
-      return ["eval",timing,body];
+      const effects = [...guards,...rule.body];
+      const body = (rule.options.leadingNewline ? "\n" : "")+renderEffects(effects,s);
+      const script: Evaluation = ["eval",timing,body];
+      evaluationBodies.set(script,effects);
+      return script;
     }
     const { message } = rule;
     if (typeof message !== "string" || !message.trim())
@@ -113,6 +122,15 @@ export function compileProcedure(p: Procedure & { shared?: string }): Extract<Da
     throw Error("Unknown procedure context, received " + describeInput(p.context));
   const scope = new Scope(p.context === "label" ? "label" : "procedure",p.id);
   return ["procedure",{ id: key(p.id),...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },renderEffects(p.body,scope)];
+}
+
+export function compileSharedEvaluation(id: string, script: Evaluation) {
+  const body = evaluationBodies.get(script);
+  if (!body) return;
+  const [tag,attributes,code] = compileProcedure({ id, context: "pick", body });
+  // Preserve the caller's optional leading newline. If the script would
+  // otherwise change in procedure context, leave the evaluations inline.
+  if (code === script[2] || "\n"+code === script[2]) return [tag,attributes,script[2]] as const;
 }
 
 export const scheduled = (phase: string,priority: number,body: Effects,index?: number) =>

@@ -1,5 +1,6 @@
 import { checkGroup, checks, collectionCheck, components, effectPools, luck, programEffect, spellAdjustment } from "type20/pf1";
 import { script } from "./simulation/script";
+import { hero } from "./simulation/expressions";
 import { adjustments } from "./simulation/adjustments";
 import { parseXml } from "../tools/xml";
 import { expect, test } from "bun:test";
@@ -225,24 +226,60 @@ function procedureTrial(body: p.Effects, context: p.Procedure["context"] = "pick
   return compile(catalog({ name: "Trial", procedures: [probe.definition], records: [feat(fixture)] }));
 }
 
-// Source: docs/simulator.md, the single and paired PostLevel feats.
-test("evaluations need permission at the write, including before script sharing", () => {
-  const write = p.set(p.state.userValue, 1);
-  const build = (body: p.Effects, n: number) => compile(catalog({ name: "Counters",
+function countingFeats(body: p.Effects, n: number) {
+  return compile(catalog({ name: "Counters",
     records: Array.from({length: n}, (_, i) => feat({
       id: "fCount"+i, name: "Counter "+i, programs: [p.on("level", body)],
     })),
   }));
+}
+
+// Source: docs/simulator.md, the single and paired PostLevel feats.
+test("evaluations need permission at the write, including before script sharing", () => {
+  const write = p.set(p.state.userValue, 1);
   for (const n of [1, 2]) {
-    expect(() => build([write], n)).toThrow(/allowEdits.*abUserVal/);
-    expect(() => build([p.when(p.present(1), [p.allowEdits]), write], n)).toThrow(/allowEdits/);
-    expect(() => build([p.allowEdits, write], n)).not.toThrow();
+    expect(() => countingFeats([write], n)).toThrow(/allowEdits.*abUserVal/);
+    expect(() => countingFeats([p.when(p.present(1), [p.allowEdits]), write], n)).toThrow(/allowEdits/);
+    expect(() => countingFeats([p.allowEdits, write], n)).not.toThrow();
   }
   const edit = p.set(p.textField("pSource", p.root), "Trial");
   const rule = (body: p.Effects) => compile(adjustment({ id: "pTrial", name: "Trial", setup: [p.on("level", body)] }));
   expect(() => rule([edit])).toThrow(/allowEdits.*pSource/);
   expect(() => rule([p.allowEdits, edit])).not.toThrow();
   expect(() => script("field[abUserVal].value = 1", "PostLevel")).toThrow(/trustme/);
+});
+
+// docs/catalogs.md requires a reset for every procedure. The paired
+// PostLevel trial in docs/simulator.md supplies the observed counts.
+test("automatically shared counters require initialization on every path", () => {
+  const count = p.local("count"), reset = p.set(count, 0);
+  const tally = (...start: p.Effects) => [
+    p.declare(count), ...start,
+    p.forEachPick(components.weapons.component, [p.increase(count, 1)]),
+    p.set(p.state.value(), count),
+  ];
+  expect(() => countingFeats(tally(), 1)).not.toThrow();
+  for (const body of [tally(), tally(p.when(p.present(p.state.index), [reset]))]) {
+    expect(() => countingFeats(body, 2)).toThrow(/Procedure .*must set count/);
+    expect(() => compile(["pFirst", "pSecond"].map(id =>
+      adjustment({ id, name: id, setup: [p.on("level", body)] })))).toThrow(/Procedure .*must set count/);
+  }
+
+  const xml = countingFeats(tally(reset), 2);
+  expect(parseXml(xml).procedures.size).toBe(1);
+  const apply = adjustments(xml), h = hero();
+  for (const name of ["Unarmed Strike", "Melee Touch", "Ranged Touch"])
+    h.weapons.push({ fields: { name }, tags: [] });
+  function checkCounts(expected: number) {
+    for (const id of ["fCount0", "fCount1"]) {
+      const fields = { abValue: 0 };
+      apply(id, fields, { hero: h });
+      expect(fields.abValue).toBe(expected);
+    }
+  }
+  checkCounts(3);
+  h.weapons.push({ fields: { name: "Club" }, tags: [] });
+  checkCounts(4);
 });
 
 test("procedures require their own permission before each saved edit", () => {

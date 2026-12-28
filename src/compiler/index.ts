@@ -1,5 +1,5 @@
 import { type DataEntry,type Entity,type Thing,type ThingPart,renderEntries,dataFile } from "./document";
-import { callsProcedure } from "./program";
+import { type Evaluation, callsProcedure, compileSharedEvaluation } from "./program";
 
 function documentXml(body: string, signature = "Data", encoding = "UTF-8") {
   return `<?xml version="1.0" encoding="${encoding}"?>
@@ -25,7 +25,6 @@ function shareEvaluations(records: ReadonlySet<Thing>,entries: readonly DataEntr
     for (const part of parts) if (part[0] === "eval")
       for (const call of part[2].matchAll(/^\s*call\s+(\w+)/gim)) taken.add(call[1]!.toLowerCase());
   }
-  type Evaluation = Extract<ThingPart,readonly ["eval",...unknown[]]>;
   const groups = new Map<string,{owner:string; script:Evaluation}[]>();
   for (const [,record,...parts] of records) for (const script of parts) {
     if (script[0] !== "eval" || callsProcedure(script[2])) continue;
@@ -43,8 +42,10 @@ function shareEvaluations(records: ReadonlySet<Thing>,entries: readonly DataEntr
     const id = group.map(({owner,script}) => owner+"E"+(script[1].index ?? 1)).sort()
       .find(name => name.length <= 20 && !taken.has(name.toLowerCase()));
     if (!id) continue;
+    const procedure = compileSharedEvaluation(id,group[0]!.script);
+    if (!procedure) continue;
     taken.add(id.toLowerCase());
-    procedures.push(["procedure",{id,context:"pick"},group[0]!.script[2]]);
+    procedures.push(procedure);
     for (const {script} of group) {
       const [,timing,,...dependencies] = script;
       calls.set(script,["eval",timing,"call "+id,...dependencies]);

@@ -291,6 +291,11 @@ also apply to calls from buttons and labels.
   must assign the local. A loop can run zero times. Use a parameter for
   values you intend to pass between calls.
 
+Type20 can turn identical evaluations on different records into one
+procedure. The same initialization checks apply when this happens.
+Initialize accumulators before the loop, even if the script first
+appears on just one record.
+
 The [program tests](../test/program.test.ts) include a two-choice item with linear pricing, a form with a dependent picker and a procedure called twice with different inputs.
 
 ## Reference catalogs

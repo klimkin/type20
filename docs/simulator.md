@@ -296,6 +296,13 @@ without `trustme` in its PostLevel evaluation. With two identical
 feats it rejected the same write in their generated pick procedure.
 Both feats compiled with permission in the shared body.
 
+In a second PostLevel trial, two feats called the same generated
+procedure once each. Both counted three weapons on a fresh hero
+(Unarmed Strike and two touch attacks) and four after adding a club.
+Each matched a counter explicitly reset to zero and reported one call.
+We saw no carryover between feats. Repeated calls within a single
+evaluation behave differently, as the “1 then 2” trial below shows.
+
 On December 27, 2026, a separate trial on new, unsaved Pathfinder heroes
 tested pick procedures with one write each. Without `trustme`, Classic
 refused `Notes`, `pSource`, `pDuration`, `pAdjust`, `pIsOn`, `pMode`,
