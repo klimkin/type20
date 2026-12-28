@@ -1,6 +1,6 @@
 import { type NonEmpty, integerInRange, checkShape, describeInput } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
-import { Scope, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
+import { Scope, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
 
 export type Schedule = { phase: string; priority?: number };
@@ -127,7 +127,16 @@ export function compileProcedure(p: Procedure & { shared?: string }): Extract<Da
 export function compileSharedEvaluation(id: string, script: Evaluation) {
   const body = evaluationBodies.get(script);
   if (!body) return;
-  const [tag,attributes,code] = compileProcedure({ id, context: "pick", body });
+  let procedure;
+  try {
+    procedure = compileProcedure({ id, context: "pick", body });
+  } catch (error) {
+    // Inline evaluations start with fresh locals. A procedure can retain
+    // them across calls, so relying on that initial value prevents sharing.
+    if (error instanceof UninitializedProcedureLocal) return;
+    throw error;
+  }
+  const [tag,attributes,code] = procedure;
   // Preserve the caller's optional leading newline. If the script would
   // otherwise change in procedure context, leave the evaluations inline.
   if (code === script[2] || "\n"+code === script[2]) return [tag,attributes,script[2]] as const;

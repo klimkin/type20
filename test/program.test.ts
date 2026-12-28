@@ -249,37 +249,40 @@ test("evaluations need permission at the write, including before script sharing"
   expect(() => script("field[abUserVal].value = 1", "PostLevel")).toThrow(/trustme/);
 });
 
-// docs/catalogs.md requires a reset for every procedure. The paired
-// PostLevel trial in docs/simulator.md supplies the observed counts.
-test("automatically shared counters require initialization on every path", () => {
+// docs/catalogs.md: sharing is optional, but every procedure needs a reset.
+// The paired PostLevel trial in docs/simulator.md supplies the observed counts.
+test("adding another record preserves counters that depend on fresh evaluation locals", () => {
   const count = p.local("count"), reset = p.set(count, 0);
   const tally = (...start: p.Effects) => [
     p.declare(count), ...start,
     p.forEachPick(components.weapons.component, [p.increase(count, 1)]),
     p.set(p.state.value(), count),
   ];
-  expect(() => countingFeats(tally(), 1)).not.toThrow();
-  for (const body of [tally(), tally(p.when(p.present(p.state.index), [reset]))]) {
-    expect(() => countingFeats(body, 2)).toThrow(/Procedure .*must set count/);
-    expect(() => compile(["pFirst", "pSecond"].map(id =>
-      adjustment({ id, name: id, setup: [p.on("level", body)] })))).toThrow(/Procedure .*must set count/);
+  function checkCounts(xml: string, ids: string[], shared: boolean) {
+    expect(parseXml(xml).procedures.size).toBe(shared ? 1 : 0);
+    const apply = adjustments(xml), h = hero();
+    for (const name of ["Unarmed Strike", "Melee Touch", "Ranged Touch"])
+      h.weapons.push({ fields: { name }, tags: [] });
+    function check(expected: number) {
+      for (const id of ids) {
+        const fields = { abValue: 0, usrIndex: 0 };
+        apply(id, fields, { hero: h });
+        expect(fields.abValue).toBe(expected);
+      }
+    }
+    check(3);
+    h.weapons.push({ fields: { name: "Club" }, tags: [] });
+    check(4);
   }
 
-  const xml = countingFeats(tally(reset), 2);
-  expect(parseXml(xml).procedures.size).toBe(1);
-  const apply = adjustments(xml), h = hero();
-  for (const name of ["Unarmed Strike", "Melee Touch", "Ranged Touch"])
-    h.weapons.push({ fields: { name }, tags: [] });
-  function checkCounts(expected: number) {
-    for (const id of ["fCount0", "fCount1"]) {
-      const fields = { abValue: 0 };
-      apply(id, fields, { hero: h });
-      expect(fields.abValue).toBe(expected);
-    }
+  for (const body of [tally(), tally(p.when(p.present(p.state.index), [reset]))]) {
+    checkCounts(countingFeats(body, 1), ["fCount0"], false);
+    checkCounts(countingFeats(body, 2), ["fCount0", "fCount1"], false);
+    const ids = ["pFirst", "pSecond"];
+    checkCounts(compile(ids.map(id => adjustment({ id, name: id, setup: [p.on("level", body)] }))), ids, false);
+    expect(() => procedureTrial(body)).toThrow(/Procedure Trial must set count/);
   }
-  checkCounts(3);
-  h.weapons.push({ fields: { name: "Club" }, tags: [] });
-  checkCounts(4);
+  checkCounts(countingFeats(tally(reset), 2), ["fCount0", "fCount1"], true);
 });
 
 test("procedures require their own permission before each saved edit", () => {

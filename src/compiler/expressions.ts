@@ -7,6 +7,8 @@ export function key(id: string) {
 
 export type ScriptKind = "eval" | "evalrule" | "validate" | "label" | "trigger" | "exprreq" | "procedure" | "position";
 
+export class UninitializedProcedureLocal extends Error {}
+
 export class Scope {
   constructor(readonly script: ScriptKind = "eval", readonly procedure?: string) {}
   private initialized = new Set<string>();
@@ -28,7 +30,7 @@ export class Scope {
   }
   private requireInitialized(name: string) {
     if (this.procedure && !this.terminated && !this.initialized.has(name))
-      throw Error(`Procedure ${this.procedure} must set ${name} before reading it on every call`);
+      throw new UninitializedProcedureLocal(`Procedure ${this.procedure} must set ${name} before reading it on every call`);
   }
   // A branch or a loop can be skipped. Only writes made on every path
   // can initialize a scratch variable for the following statement.
