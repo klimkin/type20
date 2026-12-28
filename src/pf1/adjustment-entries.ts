@@ -15,7 +15,7 @@ import type {
   Gizmo, Minion, PickRef, Predicate, Prerequisite, Stat, Step, ThingRef,
 } from "../adjustment";
 import { reserve, reserveShared, type Bootstrap, type Thing, type ThingPart } from "../compiler/document";
-import { checkShape, ruleLabel, thingId, validateIdentity, withRuleContext } from "../compiler/identity";
+import { checkObject, checkShape, ruleLabel, thingId, validateIdentity, withRuleContext } from "../compiler/identity";
 import { ownerEntity } from "./owner-form";
 import { instances } from "./instances";
 import { savedState } from "../compiler/saved-state";
@@ -79,6 +79,7 @@ export class Context {
     let texts = 0;
     let hasCounter = false;
     for (const input of inputs) {
+      checkObject(input, "Adjustment input");
       if (this.bindings.has(input)) throw Error("Duplicate input");
       if (input.kind === "text") {
         checkShape(input, { kind: "string", initial: "string" }, "Text input");
@@ -87,6 +88,7 @@ export class Context {
         this.fields.push(["fieldval", { field, value: input.initial }]);
         this.bindings.set(input,{ field,owner: x.self });
       } else if (input.kind === "choice" || input.kind === "definitionChoice") {
+        if (input.kind === "choice") checkCollection(input.from);
         if (input.kind === "choice" && (input.from.minion || input.from.gizmo)) throw Error("Pick menus require the current hero");
         if (++menus > 2) throw Error("Only two selections fit on an adjustment");
         const group = menus === 1 ? "Adjustment" : "Adjust2nd";
@@ -103,7 +105,6 @@ export class Context {
             ["fieldval", { field: "pUsePicks" + suffix, value: 1 }]);
           this.tags.push(["tag", { group, tag: id, name: input.from.type }]);
         } else {
-          checkCollection(input.from);
           if (!input.from.menu) throw Error("Collection has no selection menu");
           // The native skill and class ability menus otherwise select a
           // definition, which cannot receive changes on this character.
@@ -430,10 +431,7 @@ function bootstrap(grant: Grant, requirement = "fieldval:pIsOn <> 0"): ThingPart
   const properties = grant.kind === "grant" ? grant.properties ?? {} : {};
   // Native weapons can run as early as First/495.
   const stage = grant.kind === "grant" && grant.recordType === "weapon" ? grantStages.activated : grantStages.conditional;
-  const tags = Object.entries(properties).map(([group, tag]) => {
-    if (typeof tag !== "string" || !/^[a-zA-Z0-9_]{1,10}$/.test(tag)) throw Error("Invalid granted property");
-    return ["autotag", { group: identifier(group), tag }] as const;
-  });
+  const tags = Object.entries(properties).map(([group, tag]) => ["autotag", { group, tag }] as const);
   if (grant.kind === "grant" && !grant.special) {
     for (const benefit of benefitTags("adjustment", grant.recordType)) tags.push(["autotag", benefit]);
   }
@@ -675,7 +673,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
     feature.kind === "grant" && feature.properties?.Custom ? [feature.properties.Custom] : []));
   for (const tag of markers) {
     reserveShared(reserved, "Custom tag", tag);
-    if (tag !== rule.exclusive) ctx.tags.push(["tag", { group: "Custom", tag: identifier(tag), name: tag }]);
+    if (tag !== rule.exclusive) ctx.tags.push(["tag", { group: "Custom", tag, name: tag }]);
   }
   for (const [id, { name, description, label }] of specials) {
     const scripts: ThingPart[] = [];

@@ -123,6 +123,8 @@ export class TimingError extends Error {
 }
 
 export function schedule(step: Step, input: Read, id: string): Step {
+  if (typeof step !== "string" || !Object.hasOwn(timing, step))
+    throw Error(id + " — Unknown effect stage: " + describeInput(step));
   if (!input || !later(input.step, step)) return step;
 
   switch (step) {

@@ -1,3 +1,5 @@
+import { checkObject, describeInput } from "./identity";
+
 export type Component<K extends string = string, C extends string = string> = Readonly<{ type: K; component: C }>;
 export type Filter<K extends string = string> = Readonly<{ type: K; group: string; tag: string; exclude?: boolean }>;
 export type Collection<K extends string = string> = Component<K> & Readonly<{
@@ -26,5 +28,9 @@ export function component<K extends string, C extends string = string>(type: K, 
 }
 
 export function record<K extends string, C extends string = string>(source: Component<K, C>, id: string, displayName?: string): NativeRecord<K, C> {
+  checkObject(source, "Record component");
+  if (typeof source.type !== "string" || !source.type || typeof source.component !== "string" || !source.component)
+    throw Error("Expected a record component");
+  if (typeof id !== "string" || !id.trim()) throw Error("Expected a Hero Lab ID for record, received " + describeInput(id));
   return { kind: "definition", recordType: source.type, component: source.component, id, ...(displayName && { displayName }) };
 }

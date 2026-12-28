@@ -44,6 +44,74 @@ test("missing operands are diagnosed before an operation uses them", () => {
   rejects(() => pf.switchedOff({} as never), /ability ID.*switchedOff/);
 });
 
+// docs/commands.md: direct builds validate author input without type checking.
+// The public signatures require a component, procedure and bootstrap callback.
+test("definition operations diagnose missing and malformed operands", () => {
+  const race = pf.record(pf.components.races, "rHuman");
+  for (const missing of [undefined, null, false]) {
+    rejects(() => pf.record(missing as never, "rHuman"), /Record component/);
+    rejects(() => pf.record(pf.components.races, missing as never), /Hero Lab ID/);
+    rejects(() => pf.definitionCount(missing as never), /definition query/);
+    rejects(() => pf.call(missing as never, "checks"), /Procedure call/);
+    rejects(() => pf.forEachBootstrap(missing as never, () => []), /forEachBootstrap/);
+    rejects(() => pf.forEachBootstrap(race, missing as never), /callback.*forEachBootstrap/);
+  }
+  rejects(() => pf.record({} as never, "rHuman"), /record component/);
+  rejects(() => pf.call({ kind: "definition", id: "rHuman" } as never, "checks"), /procedure/);
+  rejects(() => pf.forEachBootstrap(pf.hero.weapons as never, () => []), /definition reference/);
+  expect(pf.record(pf.hero.weapons, "wDagger").recordType).toBe("weapon");
+  expect(pf.call(pf.procedure("Trial"), "checks").kind).toBe("call");
+  expect(pf.forEachBootstrap(race, () => [pf.title("Trial")]).kind).toBe("eachBootstrap");
+});
+
+// docs/adjustments.md and docs/beast-shape.md: calls need a named stage
+// and the hooks of a native form are procedures, not record references.
+test("procedure calls and native form hooks validate their operands", () => {
+  const base = { id: "pHook", name: "Hook" };
+  const form = pf.beastShape(1).polyForm;
+  for (const step of [undefined, "check", "toString"])
+    rejects(() => compile(pf.adjustment({ ...base, effects: [
+      pf.call(pf.procedure("Trial"), step as never),
+    ] })), /Hook.*Trial.*stage/);
+  rejects(() => pf.adjustment({ ...base, polyForm: { ...form, procedures: {
+    ...form.procedures, abilities: { kind: "definition", id: "rHuman" } as never,
+  } } }), /abilities.*procedure/);
+});
+
+// Classic's script branch limit (recorded in compiler/program.ts) permits
+// splitting independent actions, but a single action has to fit together.
+test("a large rule can split at independent actions but not inside one guard", () => {
+  const build = (...effects: pf.Action[]) => compile(pf.adjustment({ id: "pLarge", name: "Large", effects }));
+  const lines = Array.from({ length: 70 }, () => pf.when(pf.equal(1, 1), pf.add(pf.checks.will, 1)));
+  expect(() => build(...lines)).not.toThrow();
+  rejects(() => build(pf.when(pf.equal(1, 1), ...lines)), /too many conditions/i);
+});
+
+// docs/catalogs.md: each record owns a single editor.
+test("a catalog cannot silently discard a second record editor", () => {
+  const editor = { id: "Trial", title: "Trial", panel: "Edit", template: "Trial", width: 150, height: 50,
+    rows: [{ controls: [{ kind: "button", id: "drop", label: "Drop", actions: [p.stop] }], top: 10, left: 10 }] } as const;
+  const feat = pf.feat({ id: "fEditor", name: "Trial", editor });
+  expect(() => pf.catalog({ name: "Trial", records: [feat] })).not.toThrow();
+  rejects(() => pf.catalog({ name: "Trial", records: [{ ...feat, editor }] }), /Conflicting record editors.*fEditor/);
+});
+
+// docs/adjustments.md: inputs are counters, text controls or selection menus.
+// A selected menu must carry its source collection before emission can use it.
+test("adjustment controls diagnose missing values and malformed selection sources", () => {
+  const build = (input: pf.Control) => compile(pf.adjustment({
+    id: "pInputs", name: "Inputs", inputs: [input], effects: [pf.title("Trial")],
+  }));
+  for (const missing of [undefined, null, false]) {
+    rejects(() => build(missing as never), /Inputs .*Adjustment input.*options object/);
+    rejects(() => build({ kind: "choice", from: missing } as never), /Collection.*options object/);
+  }
+  expect(() => build(pf.counter())).not.toThrow();
+  expect(() => build(pf.text())).not.toThrow();
+  expect(() => build(pf.choose(pf.hero.weapons))).not.toThrow();
+  expect(() => build(pf.chooseDefinition(pf.components.races))).not.toThrow();
+});
+
 test("native skill lookups require a definition even when the string is a valid ID", () => {
   // @ts-expect-error docs/adjustments.md uses a skill definition for ranks.
   rejects(() => pf.skillRanks("will"), /skill/);
@@ -140,4 +208,93 @@ test("program constructors reject empty arguments, aliases and invalid counts", 
   }
   rejects(() => p.decimal.segment(1, 10), /initial counter/);
   expect(() => p.decimal.segment(1, 9)).not.toThrow();
+});
+
+// docs/commands.md: runtime checks still apply when direct builds skip types.
+// Procedure parameters come from the declared signature; priorities are integers.
+test("direct programs validate explicit procedure arguments and priorities", () => {
+  const procedure = p.callable("Trial", { count: "number" });
+  const invoke = (args: Parameters<typeof procedure.invoke>[0]) =>
+    p.compilePrograms([p.on("level", [procedure.invoke(args)])]);
+  rejects(() => invoke({ other: 1 } as never), /Invalid procedure parameter: other/);
+  // @ts-expect-error An explicit undefined argument is not an omitted parameter.
+  rejects(() => invoke({ count: undefined }), /Invalid procedure parameter: count/);
+  expect(() => invoke({ count: 1 })).not.toThrow();
+  expect(() => invoke({})).not.toThrow();
+  for (const priority of [0.5, NaN, Infinity])
+    rejects(() => p.validate("Trial", [], { priority }), /integer priority/);
+  expect(() => p.validate("Trial", [], { priority: 0 })).not.toThrow();
+});
+
+// docs/adjustments.md: filters belong to their collection's record type,
+// including filters supplied as nested conditions in a direct build.
+test("direct builds validate collection sources and nested filter types", () => {
+  rejects(() => pf.inGizmo(pf.gizmo("Trial"), undefined as never), /Collection/);
+  const target = pf.choose(pf.hero.weapons);
+  rejects(() => compile(pf.adjustment({ id: "pFilter", name: "Filter", effects: [
+    pf.when({ kind: "matches", target, filter: { type: "race", group: "thingid", tag: "rHuman" } } as never,
+      pf.title("Trial")),
+  ] })), /Expected a weapon filter, received race/);
+});
+
+// docs/adjustments.md: the parent adjustment and an activation own distinct
+// counters. New special abilities cannot also reference an existing record.
+test("direct adjustment grants retain distinct ownership and reference roles", () => {
+  const amount = pf.counter();
+  const effect = pf.title("Trial");
+  const build = (grants: readonly pf.Grant[], inputs: readonly pf.Control[] = []) =>
+    compile(pf.adjustment({ id: "pGrantRoles", name: "Grant roles", grants, inputs }));
+  const activation = pf.activation({ id: "aTrial", name: "Trial", amount, effects: [effect] });
+  rejects(() => build([activation], [amount]), /Counter already owned by parent/);
+  expect(() => build([activation], [pf.counter()])).not.toThrow();
+  const special = pf.special("xTrial", "Trial", "Trial description");
+  for (const extra of [{ recordType: "ability" }, { properties: {} }])
+    rejects(() => build([{ ...special, ...extra } as never]), /new special.*existing record/);
+  expect(() => build([special])).not.toThrow();
+});
+
+// The public Feature contract stores tag IDs as text, including numeric
+// names. Validate them before sharing profile grants or reserving markers.
+test("grant properties require text across adjustment, profile and feat grants", () => {
+  const base = { id: "pGift", name: "Gift" };
+  const grant = (properties: Record<string, string>) => ({ kind: "grant", id: "xGift", properties } as const);
+  for (const build of [
+    (gift: ReturnType<typeof grant>) => compile(pf.adjustment({ ...base, grants: [gift] })),
+    (gift: ReturnType<typeof grant>) => compile(pf.adjustment({ ...base, profiles: [
+      { id: "tGift", name: "Gift", grants: [gift] },
+    ] })),
+    (gift: ReturnType<typeof grant>) => pf.feat({ ...base, grants: [gift] }),
+  ]) {
+    for (const group of ["Custom", "Value"])
+      rejects(() => build(grant({ [group]: 23 as never })), new RegExp("xGift.*" + group + ".*23"));
+    expect(() => build(grant({ Custom: "Trial", Value: "23" }))).not.toThrow();
+  }
+});
+
+// docs/commands.md: direct builds retain each builder's required input shape.
+// Conferred targets name fixed picks; occupancy needs a condition to clear.
+test("direct builders reject malformed prices identities and conferred targets", () => {
+  const identity = { id: "pValidation", name: "Validation" };
+  rejects(() => pf.weaponProperty({ ...identity, price: "gold" as never,
+    effects: () => [pf.title("Trial")] }), /property price/);
+  rejects(() => pf.customMagicItem({ identity: { ...identity, description: false as never },
+    editor: { id: "Trial", title: "Trial", template: "Trial", panel: "Trial", width: 100, height: 100, rows: [] } }), /text for description/);
+  rejects(() => pf.equipmentOccupancy({ ...identity, slot: "offHand", occupiedBy: [] }), /occupancy fields/);
+  const checks = { ...identity, duration: "1 min.", bonus: pf.luck(1) };
+  for (const target of [
+    { key: "X", label: "Trial", picks: [] },
+    { key: "X", label: "Trial", picks: ["svWill"], apply: () => [] },
+  ]) rejects(() => pf.conferredChecks({ ...checks, targets: [target] }), /check with fixed picks/);
+  expect(() => pf.conferredChecks({ ...checks, targets: [pf.checks.will] })).not.toThrow();
+});
+
+// docs/native-race.md: race choices use BaseRace and creature types retain
+// their known identity, even when direct builds bypass their static types.
+test("direct race queries retain creature identity and race components", () => {
+  for (const change of [{ id: "tpDragon" }, { recordType: "ability" }])
+    rejects(() => pf.chooseRace({ types: [{ ...pf.creatureTypes.animal, ...change } as never] }), /creature type/);
+  expect(() => pf.chooseRace({ types: [pf.creatureTypes.animal] })).not.toThrow();
+  const input = pf.chooseDefinition({ type: "race", component: "BaseSkill" }, { groups: { thingid: ["rOwl"] } });
+  rejects(() => compile(pf.adjustment({ id: "pRaceInput", name: "Race input", inputs: [input],
+    minion: { id: "familiar", race: { input, directSpeeds: [] } }, effects: [pf.title("Trial")] })), /Expected race choices/);
 });

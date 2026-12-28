@@ -36,7 +36,10 @@ export function chooseDefinition(source: string | Component, filter: DefinitionF
   if (!type) throw Error("Expected a query component");
   return { kind: "definitionChoice", component, recordType: type, ...filter };
 }
-export const definitionCount = (query: DefinitionChoice): Label => ({ kind: "definitionCount", query });
+export function definitionCount(query: DefinitionChoice): Label {
+  if (query?.kind !== "definitionChoice") throw Error("Expected a definition query for definitionCount");
+  return { kind: "definitionCount", query };
+}
 // Expressions must reference the same control object passed to inputs.
 export type Control = Choice | DefinitionChoice | Counter | TextInput;
 
@@ -71,14 +74,22 @@ export function inGizmo<K extends string>(owner: Gizmo, source: Collection<K>): 
 }
 export type Procedure = Readonly<{ kind: "procedure"; id: string }>;
 export const procedure = (id: string): Procedure => ({ kind: "procedure", id });
+function checkProcedure(entry: Procedure, context: string) {
+  checkObject(entry, context);
+  if (entry.kind !== "procedure") throw Error(context + " — Expected a procedure");
+  checkShape(entry, { kind: "string", id: "string" }, context);
+}
 export function call(procedure: Procedure, step: Step): Action {
-  if (procedure.kind !== "procedure") throw Error("Expected a procedure");
+  checkProcedure(procedure, "Procedure call");
   return { kind: "call", procedure, step };
 }
 export const definitionValue = (target: ThingRef, field: string): Amount => ({ kind: "definitionValue", target, field });
 export const hasBootstrap = (target: ThingRef, ref: Reference): Predicate =>
   ({ kind: "hasBootstrap", target, ...namedTarget(ref) });
 export const forEachBootstrap = (target: DefinitionRef, apply: (item: Bootstrap) => readonly Action[], source?: string | Component): Action => {
+  checkTarget(target, "forEachBootstrap");
+  if (target.kind !== "definition" && target.kind !== "definitionChoice") throw Error("Expected a definition reference for forEachBootstrap");
+  if (typeof apply !== "function") throw Error("Expected a callback for forEachBootstrap");
   if (source !== undefined) checkComponent(source);
   const item: Bootstrap = { kind: "bootstrap" };
   const component = typeof source === "string" ? source : source?.component;
@@ -352,10 +363,8 @@ export function adjustment(input: Spec) {
   if (spec.polyForm !== undefined) {
     checkShape(spec.polyForm, { source: "value", gizmo: "value", procedures: "value", duration: "string" }, entryLabel(input) + " — Polymorph");
     checkShape(spec.polyForm.procedures, { abilities: "value", modifiers: "value", eligibility: "value" }, entryLabel(input) + " — Polymorph procedures");
-    for (const [key, entry] of Object.entries(spec.polyForm.procedures)) {
-      checkShape(entry, { kind: "string", id: "string" }, entryLabel(input) + " — Polymorph " + key);
-      if (entry.kind !== "procedure") throw Error("Expected a procedure for " + key);
-    }
+    for (const [key, entry] of Object.entries(spec.polyForm.procedures))
+      checkProcedure(entry, entryLabel(input) + " — Polymorph " + key);
   }
   for (const owner of [spec.gizmo, spec.polyForm?.gizmo])
     if (owner !== undefined) checkShape(owner, { entity: "string", contents: "array" }, entryLabel(input) + " — Gizmo");

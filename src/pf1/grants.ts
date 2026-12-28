@@ -1,7 +1,7 @@
 import type { Adjustment, AdjustmentFeature } from "../adjustment";
 import { checkDictionary, describeInput, thingId, withRuleContext } from "../compiler/identity";
 import { link, tag, type Link } from "../compiler/records";
-import { requireLinkKind, reference, type CatalogOf } from "./validation";
+import { identifier, requireLinkKind, reference, type CatalogOf } from "./validation";
 
 const benefits = ["ability", "classAbility", "feat", "language"] as const;
 const creatureTraits = [...benefits, "subtype"] as const;
@@ -37,7 +37,18 @@ function checkedGrant(destination: Destination, target: Link) {
     throw Error("Expected an existing record to grant");
   if (target.kind === "grant") {
     if (target.special) throw Error("Expected an existing ability");
-    if (target.properties !== undefined) checkDictionary(target.properties, target.id + " grant properties");
+    if (target.properties !== undefined) {
+      checkDictionary(target.properties, target.id + " grant properties");
+      for (const [group, value] of Object.entries(target.properties)) {
+        if (typeof value !== "string")
+          throw Error(target.id + " — Expected text for grant property " + group + ", received " + describeInput(value));
+        if (destination === "adjustment") {
+          identifier(group);
+          if (group === "Custom") identifier(value);
+          else if (!/^\w{1,10}$/.test(value)) throw Error("Invalid granted property " + group + ": " + value);
+        }
+      }
+    }
     // An external ID may have no known kind.
     if (!("recordType" in target)) {
       requireLinkKind(target.id, ...kinds[destination]);
