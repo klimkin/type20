@@ -11,6 +11,7 @@ export class UninitializedProcedureLocal extends Error {}
 
 export class Scope {
   constructor(readonly script: ScriptKind = "eval", readonly procedure?: string) {}
+  selectionReads?: Set<string>;
   private initialized = new Set<string>();
   private editsAllowed = false;
   private terminated = false;
@@ -290,7 +291,10 @@ export const macroField = (name: string,id: string) =>
 export type Selection = { id: string; chosen: Target; selected: Expr<number> };
 export function selection(field: string,p = self): Selection {
   const id = key(field);
-  return { id, chosen: target(s => `${prefix(p,s)}field[${id}].chosen`), selected: expr(s => `${prefix(p,s)}field[${id}].ischosen`) };
+  return { id, chosen: target(s => {
+    if (p === self) s.selectionReads?.add(id);
+    return `${prefix(p,s)}field[${id}].chosen`;
+  }), selected: expr(s => `${prefix(p,s)}field[${id}].ischosen`) };
 }
 
 function filter(emit: (s: Scope) => string,precedence = 100): Filter {

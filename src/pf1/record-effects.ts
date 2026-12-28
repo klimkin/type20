@@ -155,7 +155,7 @@ function compileActions(spec: { name: string; id: string; toggle?: Toggle; effec
   }
   const checks = (phase: string) => [
     ...(typeof guards === "function" ? guards(phase) : guards),
-    ...(choices ? Array.from(choices.values(), slot => stopIf(absent(slot.selected))) : []),
+    ...(choices ? Array.from(choices.values(), slot => context.menuGuard(slot.id)) : []),
     ...(toggle !== undefined ? [stopIf(absent(numberField("abilActive")))] : []),
   ];
   return {

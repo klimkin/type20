@@ -69,6 +69,14 @@ and class abilities are used with appropriate operations. Hero Lab supplies the 
 and values each evaluation. Disabling the parent or leaving a required selection
 empty skips the generated actions.
 
+A menu is required when the rule reads the selected pick or definition,
+even if only an activation or a daily use count reads it. Declaring a
+menu alone keeps its saved slot without blocking effects.
+On December 28, 2026, an adjustment with an unused skill menu gave
+Reflex +0 until Acrobatics was selected, then +5. With the corrected
+guards, a new unsaved hero got +5 with No Selection. Its single feat
+and ability grants gave Will +2 and Fortitude +3.
+
 An adjustment supports two selection menus, one counter and two text controls
 (Source, then Duration). A profile catalog takes over the selection menu.
 TypeScript checks literal input lists. Use `as const` when storing a list
@@ -445,7 +453,7 @@ feat({
 })
 ```
 
-If either menu is empty or the feat is disabled, Hero Lab skips all its
+If a required menu is empty or the feat is disabled, Hero Lab skips all its
 effects. Menu order determines where Hero Lab saves each choice, so keep
 that order stable after publishing. Feats do not accept counters.
 Wondrous items accept neither menus nor counters through `inputs`.

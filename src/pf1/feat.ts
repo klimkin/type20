@@ -7,6 +7,7 @@ import { present, self, stopIf, tagValue, type Selection } from "../program";
 import { pickCriteria } from "./adjustment-entries";
 import { effectShape, recordEffects, type RecordOptions } from "./record-effects";
 import { state } from "./state";
+import { collectMenuReads } from "../compiler/program";
 
 type FeatMenus = readonly [] | readonly [Choice] | readonly [Choice, Choice];
 export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: FeatMenus }): CatalogRecord<"Feat"> {
@@ -30,6 +31,7 @@ export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: FeatMen
     const { programs, tags, fields, grants, analysis } = recordEffects(spec, {
       guards: [stopIf(present(tagValue(self, "Helper", "FtDisable")))], choices,
     });
+    if (choices.size && spec.programs) collectMenuReads(spec.programs, analysis.requiredMenus);
     return {
       ...header, fields: { ...fields, ...candidates }, grants, analysis,
       tags: [...(spec.toggle !== undefined || spec.uses ? [tag("Helper", "ShowSpec")] : []), ...tags, ...sources],

@@ -13,6 +13,35 @@ import { duel, focused, tuned } from "./fixtures/adjustments";
 import { hasRecord, feats, switchedOff } from "type20/pf1";
 import { activation, checks, resource } from "type20/pf1";
 import { appendDescription, floorDivide, join, signed, situational, text, title } from "type20/pf1";
+import { program as p } from "type20/core";
+import { chooseDefinition, components } from "type20/pf1";
+
+// docs/adjustments.md, December 28 Classic trial with No Selection.
+test("unused pick and definition menus do not gate adjustments or activations", () => {
+  const rule = adjustment({ id: "pMenu", name: "Menu", inputs: [choose(hero.skills), chooseDefinition(components.races)],
+    effects: [add(checks.reflex, 5)],
+    grants: [activation({ id: "aSample", name: "Sample", effects: [add(checks.will, 2)] })] });
+  const run = adjustments(compile(rule));
+  for (const enabled of [0, 1]) {
+    const character = makeHero();
+    character.sheet = { svRef: 0, svWill: 0 };
+    run(rule.id, { pIsOn: enabled }, { hero: character }, [{ id: "aSample", fields: { abilActive: 1 } }]);
+    expect(character.sheet).toMatchObject(enabled ? { svRef: 5, svWill: 2 } : { svRef: 0, svWill: 0 });
+  }
+});
+
+test("a script reading only the second slot still requires its selection", () => {
+  const rule = adjustment({ id: "pMenu", name: "Menu", inputs: [choose(hero.skills), choose(hero.skills)],
+    effects: [add(checks.reflex, 5)],
+    programs: [p.on("checkModifiers", [p.increase(p.numberField("Bonus", p.selection("pChosen2").chosen), 3)])] });
+  const run = adjustments(compile(rule));
+  const character = makeHero(), skill = { id: "skSwim", Bonus: 0 };
+  character.sheet = { svRef: 0 };
+  run(rule.id, { pIsOn: 1 }, { hero: character });
+  expect(character.sheet.svRef).toBe(0);
+  run(rule.id, { pIsOn: 1 }, { hero: character, menus: { pChosen2: skill } });
+  expect([character.sheet.svRef, skill.Bonus]).toEqual([5, 3]);
+});
 
 test("a description on a stat goes to the pick that owns it", () => {
   const weapon = choose(hero.weapons);

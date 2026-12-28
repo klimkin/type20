@@ -74,7 +74,7 @@ test("feats reject extra menus, duplicate bindings and counters before emission"
   expect(() => feat({ ...spec, inputs: [counter()] })).toThrow("Feat inputs only accept choose(...) menus");
 });
 
-test("a daily use calculation reads the selected skill and waits for both menus", () => {
+test("a daily use calculation waits for the skill, independent of an unused first slot", () => {
   const skill = choose(hero.skills);
   const record = feat({ id: "fStudy", name: "Study", inputs: [choose(hero.weapons), skill],
     uses: { count: plus(2, bonusOf(skillBonus(skill))), per: "day" } });
@@ -84,6 +84,6 @@ test("a daily use calculation reads the selected skill and waits for both menus"
     const fields = { trkMax: 0 };
     const menus = { ...(first && { usrChosen1: { id: "wOther", Bonus: 7 } }), ...(second && { usrChosen2: { id: "skSwim", Bonus: 3 } }) };
     for (const run of steps) run(fields, { menus, tags: disabled ? ["Helper.FtDisable"] : [] });
-    expect(fields.trkMax).toBe(first && second && !disabled ? 5 : 0);
+    expect(fields.trkMax).toBe(second && !disabled ? 5 : 0);
   }
 });

@@ -100,7 +100,12 @@ test("shared abilities, trackers and validation are emitted in the proper scopes
 test("reusing a child cannot silently change its parent bindings", () => {
   const shared = activation({ id: "aTest", name: "Test", effects: [add(checks.initiative, 1)] });
   const rule = adjustment({ id: "pOne", name: "One", grants: [shared] });
-  expect(() => compile([rule, { ...rule, id: "pTwo", inputs: [chooseDefinition(components.armor)] }]))
+  const armor = chooseDefinition(components.armor);
+  const other = { ...rule, id: "pTwo", inputs: [armor] };
+  // An unread slot does not change the child's eligibility. Once the
+  // parent reads its selection, the shared activation must wait too.
+  expect(() => compile([rule, other])).not.toThrow();
+  expect(() => compile([rule, { ...other, effects: [appendDescription(nameOf(armor))] }]))
     .toThrow("Conflicting definition");
 });
 

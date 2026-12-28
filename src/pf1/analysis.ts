@@ -253,6 +253,7 @@ function writeConflict(first: Effect, second: Effect) {
 // One occurrence per leaf, including repeated uses of the same declaration.
 // Clone action nodes only. Pick, input and loop bindings depend on identity.
 export class Analysis {
+  readonly requiredMenus = new Set<string>();
   readonly effects = new Map<Action, Effect>();
   readonly batches = new BatchSchedule();
 

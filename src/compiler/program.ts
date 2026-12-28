@@ -148,6 +148,18 @@ export function compileSharedEvaluation(id: string, script: Evaluation) {
 export const scheduled = (phase: string,priority: number,body: Effects,index?: number) =>
   at({ phase,priority },body,index === undefined ? { explicitIndex: true } : { index });
 
+// Explicit programs can access a selected pick without a DSL input handle.
+// A test of ischosen alone is safe even when the menu is empty.
+export function collectMenuReads(programs: readonly Program[], fields: Set<string>) {
+  for (const program of programs) {
+    checkProgram(program);
+    if (program.kind !== "run") continue;
+    const scope = new Scope();
+    scope.selectionReads = fields;
+    renderEffects(program.body, scope);
+  }
+}
+
 export function guarded(programs: readonly Program[],guards: Effects): Program[] {
   for (const rule of programs) checkProgram(rule);
   return programs.map(p => p.kind === "run" ? { ...p,body: [...guards,...p.body] } : p);

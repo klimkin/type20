@@ -28,7 +28,7 @@ import * as x from "./expressions";
 import * as e from "../compiler/effects";
 import { polyFormSetup,type sharedTagTransfer } from "./native-setup";
 import { same } from "../compiler/collections";
-import { compilePrograms, guarded, scheduled, prerequisite, type Program } from "../compiler/program";
+import { collectMenuReads, compilePrograms, guarded, scheduled, prerequisite, type Program } from "../compiler/program";
 import { isDeepStrictEqual } from "node:util";
 
 export const textSlots = ["pSource", "pDuration"] as const;
@@ -77,7 +77,7 @@ export class Context {
       this.guards = [e.stopIf(x.absent(x.numberField("pIsOn",x.root)))];
       for (const [input,{ field }] of parent.bindings) {
         this.bindings.set(input,{ field,owner: x.root });
-        if (input.kind === "choice" || input.kind === "definitionChoice") this.guards.push(selectionGuard(field,x.root));
+        if (input.kind === "choice" || input.kind === "definitionChoice") this.guards.push(this.menuGuard(field,x.root));
       }
       return;
     }
@@ -122,7 +122,7 @@ export class Context {
             this.fields.push(["fieldval", { field: "pUsePicks" + suffix, value: 1 }]);
           this.tags.push(["tag", { group, tag: identifier(input.from.menu) }]);
         }
-        this.guards.push(selectionGuard(field));
+        this.guards.push(this.menuGuard(field));
         this.bindings.set(input,{ field,owner: x.self });
       } else {
         if (hasCounter) throw Error("Only one adjustment counter is available");
@@ -178,8 +178,16 @@ export class Context {
     return binding;
   }
 
+  // Effects, daily counts and activations are lowered separately. Decide
+  // which declared slots gate the whole rule only after all are bound.
+  menuGuard(field: string, owner = x.self) {
+    const guard = selectionGuard(field, owner);
+    return e.effect(s => this.analysis.requiredMenus.has(field) ? e.renderEffects([guard], s) : "");
+  }
+
   chosen(input: Control) {
     const { field,owner } = this.binding(input);
+    this.analysis.requiredMenus.add(field);
     return x.selection(field,owner).chosen;
   }
 
@@ -651,6 +659,7 @@ function buildAdjustment(input: Adjustment, reserved: Set<string>, {things:share
     withRuleContext("Profile " + profile.name, () => checkGrantList(distinct.map(g => bootstrap(g)), always));
   }
   const ctx = new Context(inspect(rule.inputs ?? []), rule.id, undefined, rule.minion, gizmo, analysis);
+  if (ctx.bindings.size && rule.programs) collectMenuReads(rule.programs, analysis.requiredMenus);
   if (rule.initiallyEnabled !== undefined) ctx.fields.push(["fieldval",{ field: "pIsOn",value: Number(rule.initiallyEnabled) }]);
   if (rule.editor && "labels" in rule.editor) {
     ctx.editor = rule.editor;
