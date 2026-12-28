@@ -1,5 +1,5 @@
 import { recordId, recordName, type CatalogRecord, type RecordRef } from "../compiler/records";
-import { type Reference, requireKind } from "./validation";
+import { type Reference, requireKind, requireNative } from "./validation";
 import { abilityId, abilityNames, type AbilityScore } from "./checks";
 import { above, type Amount, type NativeRecord, type Predicate } from "../adjustment";
 
@@ -15,7 +15,7 @@ export const hasFeat = has("hasfeat", "feat");
 export const hasAbility = has("hasability", "ability", "classAbility");
 export const hasRace = has("hasrace", "race");
 export const hasType = has("hastype", "creatureType");
-export const skillRanks = (skill: NativeRecord<"skill">): Amount => read("skillranks", requireKind(skill, "skill"));
+export const skillRanks = (skill: NativeRecord<"skill">): Amount => read("skillranks", requireNative(skill, "skill"));
 export function classLevels(classTag: string): Amount {
   if (typeof classTag !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(classTag) || /^cHelp/i.test(classTag))
     throw Error('Expected a class tag such as classLevels("Ranger"), not a class helper');

@@ -1,4 +1,4 @@
-import { integerInRange, checkShape } from "../compiler/identity";
+import { integerInRange, checkObject, checkShape } from "../compiler/identity";
 import {
   absent, distinct, format, labelText, matchAll, multiply, repeat, set, state, textField, without,
   type Control, type Effect, type Filter, type Form, type Row, type Test, type Visibility,
@@ -35,7 +35,7 @@ export function selectionOrdinal(index: number) {
 export function selectionList(spec: SelectionSpec) {
   const options = { target: "string", count: "value?", sequential: "boolean?", controlPrefix: "string?",
     filter: "value?", initialPick: "string?" } as const;
-  if (spec.target === "custom") checkShape(spec, { ...options, component: "string", label: "string" }, "Purchase selections");
+  if (spec?.target === "custom") checkShape(spec, { ...options, component: "string", label: "string" }, "Purchase selections");
   else checkShape(spec, options, "Purchase selections");
   if (!["ability", "skill", "custom"].includes(spec.target)) throw Error("Unknown selection target: " + spec.target);
   const count = spec.count ?? 3;
@@ -66,7 +66,9 @@ export function selectionList(spec: SelectionSpec) {
 
 export type SelectionList = ReturnType<typeof selectionList>;
 
-export function uniqueSelections({ fields,label,ability,sequential }: SelectionList,unless?: (first: number,second: number) => readonly Test[]) {
+export function uniqueSelections(list: SelectionList,unless?: (first: number,second: number) => readonly Test[]) {
+  checkObject(list, "Purchase selections");
+  const { fields,label,ability,sequential } = list;
   return distinct(fields,pick => textField(ability ? "aAbbr" : "name",pick),
     (a,b) => `${selectionOrdinal(b+1)} ${label} should be different from ${selectionOrdinal(a+1)} one`,
     { sequential,...(unless && { unless }) });
@@ -82,6 +84,7 @@ export function purchaseEditor(spec: PurchaseForm, list: SelectionList, options:
   checkShape(options, { choices: "array?", extra: "value?", warning: "value?" }, "Purchase editor");
   const { choices,extra,warning } = options;
   if (extra !== undefined) checkShape(extra, { list: "value", disabled: "value", locked: "array" }, "Extra selections");
+  checkObject(list, "Purchase selections");
   const { ability,controls: targets,fields } = list;
   const location: Control = {
     id: "chSlot",kind: "picker",bind: purchaseSlot,component: "ItemSlot",initial: slotId(spec.defaultSlot),

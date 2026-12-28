@@ -1,4 +1,5 @@
 import { checkMagnitude, signedFields } from "./modifiers";
+import { armorClassId, dodgeField } from "./bonus-fields";
 import { integerInRange, checkShape, describeInput } from "../compiler/identity";
 import { signedInteger } from "./validation";
 import type { Addition, Against } from "../adjustment";
@@ -25,12 +26,12 @@ export function scaling(spec: Progression) {
 export type StanceBonus = Addition | Against;
 
 export function stanceAmount(bonus: StanceBonus, rule: { id: string; name: string }) {
-  if ("apply" in bonus) throw Error("Use add(dodgeBonus, amount) or against for a situational stance");
+  if (!bonus || typeof bonus !== "object" || "apply" in bonus) throw Error("Use add(dodgeBonus, amount) or against for a situational bonus");
   const effect = bonus.kind === "situational" ? bonus.contribution : bonus;
-  if (effect.kind !== "add" || effect.stat.field !== "tACDodge") throw Error("Expected a dodge bonus for this stance");
-  if (typeof effect.amount === "number") return signedInteger(effect.amount, "stance bonus", rule);
-  if (effect.amount.kind !== "classScaling")
-    throw Error("Stance bonus requires a fixed amount or scaling");
+  if (effect?.kind !== "add" || effect.stat?.field !== dodgeField) throw Error("Expected a dodge bonus to AC");
+  if (typeof effect.amount === "number") return signedInteger(effect.amount, "dodge bonus", rule);
+  if (effect.amount?.kind !== "classScaling")
+    throw Error("A dodge bonus here requires a fixed amount or scaling");
   return effect.amount;
 }
 
@@ -64,7 +65,7 @@ export function stancePrograms(spec: {
   ];
 }
 
-const dodgeArmor = (amount: Numeric) => increase(numberField("tACDodge",find("ArmorClass")),amount);
+const dodgeArmor = (amount: Numeric) => increase(numberField(dodgeField,find(armorClassId)),amount);
 
 // Armor Class has one total, so a bonus against some attacks only is listed as a situational note.
 const conditionalArmor = (amount: Numeric,condition: string) =>

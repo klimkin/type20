@@ -1,4 +1,4 @@
-import { checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
+import { checkShape, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { amountReads, schedule } from "./dependencies";
 import { Analysis, describeAmount } from "./analysis";
 import type { Amount } from "../adjustment";
@@ -57,7 +57,7 @@ export function ragePower(spec: TimedPower) {
   return withRuleContext(label, () => {
     if (spec.class.recordType !== "class" ||
         (spec.class.id !== classes.barbarian.id && spec.class.id !== classes.unchainedBarbarian.id))
-      throw Error("Expected a barbarian class, received " + (spec.class.name ?? spec.class.id ?? spec.class));
+      throw Error("Expected a barbarian class, received " + (spec.class.name ?? spec.class.id ?? describeInput(spec.class)));
     if (typeof spec.duration === "number") quantity(spec.duration, "rage power duration", spec, 1);
     schedule("abilityValue", amountReads(spec.duration), label);
     return buildPower(spec, spec.class, spec.duration);

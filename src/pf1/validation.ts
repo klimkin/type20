@@ -1,4 +1,4 @@
-import { integerInRange, checkShape, describeInput, type OptionShape, ruleLabel } from "../compiler/identity";
+import { integerInRange, checkObject, checkShape, describeInput, type OptionShape, ruleLabel } from "../compiler/identity";
 import type { Component, NativeRecord } from "../adjustment";
 import { checkIdentity, identityShape, isRecordRef, recordId, type CatalogRecord, type Link, type NamedRef, type RecordIdentity, type RecordRef } from "../compiler/records";
 import { components } from "./components";
@@ -37,7 +37,10 @@ type ComponentsByKind = { [C in ComponentSet as (typeof replacements)[C]["kind"]
 type RecordsByKind = { [K in keyof ComponentsByKind]: CatalogRecord<ComponentsByKind[K]> };
 export type CatalogOf<K extends string> = RecordsByKind[K & keyof RecordsByKind];
 // Refer to an authored record without guessing its kind from the ID.
-export function catalogRef<C extends ComponentSet>({ component, identity }: CatalogRecord<C>): NamedRef<(typeof replacements)[C]["kind"]> {
+export function catalogRef<C extends ComponentSet>(record: CatalogRecord<C>): NamedRef<(typeof replacements)[C]["kind"]> {
+  checkObject(record, "Catalog record");
+  const { component, identity } = record;
+  checkIdentity(identity);
   if (!Object.hasOwn(replacements, component)) throw Error("Unknown catalog component: " + component);
   return { kind: "reference", recordType: replacements[component].kind, id: identity.id, name: identity.name };
 }
@@ -93,6 +96,14 @@ export function requireKind<T extends RecordRef | CatalogRecord>(ref: T, ...expe
   if (ref && typeof ref === "object" && !("identity" in ref) && !isRecordRef(ref))
     throw Error("Expected a record reference, received " + describeInput(ref));
   return requireLinkKind(ref, ...expected);
+}
+
+// These consumers read fields on a definition. A raw ID is only valid
+// for the separate APIs whose signature accepts a RecordRef.
+export function requireNative<K extends string>(ref: NativeRecord<K>, kind: K) {
+  if (ref?.kind !== "definition")
+    throw Error("Expected a native " + words(kind) + " reference, received " + describeInput(ref));
+  return requireKind(ref, kind);
 }
 
 export function requireLinkKind<T extends Link | CatalogRecord>(ref: T, ...expected: string[]): T {

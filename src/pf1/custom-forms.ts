@@ -10,7 +10,7 @@ import { movement } from "./race";
 import { skills } from "./components";
 import { abilities } from "./references";
 import { abilityNames } from "./checks";
-import { checkShape, ruleLabel } from "../compiler/identity";
+import { checkObject, checkShape, ruleLabel } from "../compiler/identity";
 import { lookup, quantity, signedInteger } from "./validation";
 import { abilityModifier } from "./requirements";
 
@@ -48,6 +48,7 @@ function spellTrample(id: string, damage: NaturalAttack["damage"]) {
 }
 
 export function creatureForm(form: CreatureForm): Profile {
+  checkObject(form, "Creature form");
   const size = lookup(sizes, form.size, "creature size", form);
   checkShape(form, {
     id: "string", name: "string", help: "string?", size: "string", speed: "value", reach: "value?", polymorph: "boolean?",

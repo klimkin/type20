@@ -353,6 +353,11 @@ Explicit `program.on` blocks and `call(procedure, step)` choose their own
 timing. The compiler cannot infer their reads and writes. See
 [Catalog programs](catalogs.md#catalog-programs).
 
+With `program.bonus`, resistance requires a fixed saving throw or all
+saves. Dodge requires Armor Class. Use `program.child` or `program.find`
+with the corresponding ID. A menu choice or loop variable does not
+establish which fields are available, even in an item callback.
+
 ### Share an evaluation
 
 An adjustment can combine declarative actions with `programs`. Both share

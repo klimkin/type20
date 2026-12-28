@@ -85,7 +85,7 @@ export type Expr<T> = { readonly [render]: (scope: Scope, writing?: boolean) => 
 export type Numeric = number | Expr<number>;
 export type Text = string | Expr<string>;
 export type Test = Expr<boolean> & { inverse(): Test };
-export type Target = Expr<PickType> & { readonly target: true };
+export type Target = Expr<PickType> & { readonly target: true; readonly childId?: string };
 export type Filter = Expr<FilterType> & { readonly filter: true };
 export type Field<T> = Expr<T> & { readonly writable: true };
 export type Local<T> = Field<T> & { hint: string; kind: "number" | "string" };
@@ -199,8 +199,11 @@ export const eachThing = target(() => "eachthing");
 export const each = target(() => "eachpick");
 export const linked = (p: Target,id: string) => target(s => `${prefix(p,s)}linkage[${key(id)}]`);
 export const attached = (id: string) => target(() => `gizmo.child[${thingId(id)}]`);
-export const child = (id: string) => target(() => `hero.child[${thingId(id)}]`);
-export const find = (id: string) => target(() => `hero.childfound[${thingId(id)}]`);
+function heroChild(method: "child" | "childfound", id: string): Target {
+  return { ...target(() => `hero.${method}[${thingId(id)}]`), childId: id };
+}
+export const child = (id: string) => heroChild("child", id);
+export const find = (id: string) => heroChild("childfound", id);
 export function prefix(p: Target,s: Scope) {
   if (!p || typeof p !== "object" || p.target !== true || typeof p[render] !== "function")
     throw Error("Expected a pick target, received " + describeInput(p));

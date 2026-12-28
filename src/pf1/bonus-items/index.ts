@@ -44,6 +44,7 @@ function pick<T extends object, K extends keyof T>(spec: T, ...keys: K[]): Pick<
 }
 
 function validate(spec: CustomItem) {
+  if (!spec || typeof spec !== "object") throw Error("Expected a bonus item record");
   const common = {
     ...identityShape, target: "string", pricing: "value", caster: "value", form: "value", layout: "function?",
     required: "string", count: "value?", checkSlot: "string", affinity: "value", appearance: "value?",
@@ -75,10 +76,6 @@ function validate(spec: CustomItem) {
 
 function prepare(spec: CustomItem,slots: readonly Slot[]) {
   validate(spec);
-  const { bonus, name } = spec;
-  if (!spec.apply && (bonus === "resistance" || bonus === "dodge"))
-    throw Error(name + " — A " + bonus + " bonus requires " +
-      (bonus === "resistance" ? "a saving throw" : "Armor Class") + " target. Provide an explicit apply callback.");
   const group = spec.target === "custom" ? spec.affinityGroup : spec.target === "ability" ? "AttribCat" : "ClassSkill";
   const list = selectionList(spec.target === "custom"
     ? pick(spec, "target", "count", "label", "component", "controlPrefix")

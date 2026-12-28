@@ -120,9 +120,11 @@ type SpellAdjustment = Readonly<{
 }>;
 
 export function spellAdjustment(input: SpellAdjustment) {
-  const { onAdd, ...spec } = input;
   checkShape(input, { id: "string", source: "value", layout: "value?", onAdd: "value", endWhen: "string",
-    placement: "string?" }, ruleLabel(spec.id, spec.source?.name));
+    placement: "string?" }, input?.id ? ruleLabel(input.id, input.source?.name) : "Spell adjustment");
+  const { onAdd, ...spec } = input;
+  if (typeof onAdd !== "object" || (!Array.isArray(onAdd) && !("pool" in onAdd)))
+    throw Error(ruleLabel(spec.id, spec.source?.name) + " — Expected a list or draw for onAdd");
   const batch: Batch = "pool" in onAdd ? onAdd : { mode: "fixed", pool: onAdd, count: onAdd.length };
   return { ...spec, kind: "rows" as const, batch };
 }

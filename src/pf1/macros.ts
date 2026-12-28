@@ -3,7 +3,7 @@ import { thingId } from "../compiler/identity";
 import { increase, macro } from "../compiler/effects";
 import type { PickRef } from "../adjustment";
 import { lookup, signedInteger } from "./validation";
-import { bonusFields, dodgeField, restrictedBonusFields } from "./bonus-fields";
+import { bonusFields, dodgeField, restrictedBonusFields, requireBonusOwner } from "./bonus-fields";
 
 const bonusMacros = {
   enhancement: "enhancementbonus", competence: "competencebonus",
@@ -17,6 +17,8 @@ export type Bonus = keyof typeof bonusMacros | keyof typeof programBonusFields |
 // Native bonus macros can bypass the ordinary adjustment expression compiler.
 const modifierAmount = (value: Numeric) => typeof value === "number" ? signedInteger(value, "modifier") : value;
 export function bonus(kind: Bonus,p: Target,amount: Numeric) {
+  if (!p?.target) throw Error("Expected a target for the program bonus");
+  requireBonusOwner(kind, p.childId);
   const value = modifierAmount(amount);
   if (kind === "enhancement" || kind === "competence") return macro(bonusMacros[kind],[p,{number:value}]);
   if (kind === "dodge") return increase(numberField(dodgeField,p),value);

@@ -1,4 +1,4 @@
-import { checkDictionary, checkShape, describeInput, withRuleContext, type OptionShape, ruleLabel, thingId } from "./identity";
+import { checkDictionary, checkObject, checkShape, describeInput, withRuleContext, type OptionShape, ruleLabel, thingId } from "./identity";
 import { compileForm, type Form } from "./form";
 import { dataFile, type Bootstrap, type Thing } from "./document";
 import { key, type Filter, read, Scope } from "./expressions";
@@ -104,6 +104,7 @@ function bootstrap(grant: Grant): Bootstrap {
 }
 
 export function checkIdentity(identity: RecordIdentity) {
+  checkObject(identity, "Record identity");
   const { id, name, replaces } = identity;
   if (typeof name !== "string" || !name.trim()) throw Error("Missing record name");
   if (Object.hasOwn(identity, "replaces") && replaces == null)

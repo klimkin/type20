@@ -1,4 +1,4 @@
-import { ruleLabel, withRuleContext } from "./compiler/identity";
+import { describeInput, ruleLabel, withRuleContext } from "./compiler/identity";
 import type { Definition } from "./dsl";
 import { lower } from "./patterns/plan";
 import { adjustmentEntries } from "./pf1/adjustment-entries";
@@ -20,7 +20,21 @@ function definitionLabel(definition: Data | ReturnType<typeof structureFile>) {
     typeof definition.source?.name === "string" ? definition.source.name : undefined);
 }
 
+function checkInput(input: Input) {
+  for (const entry of Array.isArray(input) ? input : [input]) {
+    if (!entry || typeof entry !== "object" ||
+        !["data", "structure", "adjustment", "rows"].includes(entry.kind) ||
+        (entry.kind === "structure" && Array.isArray(input)))
+      throw Error("Expected a Hero Lab definition, received " + describeInput(entry));
+    if (typeof entry.source?.name !== "string") {
+      const label = "id" in entry ? entry.id : "Hero Lab definition";
+      throw Error(label + " — Expected a source name, received " + describeInput(entry.source?.name));
+    }
+  }
+}
+
 export function companion(input: Input) {
+  checkInput(input);
   const definitions = "kind" in input ? [input] : input;
   const entities = definitions.flatMap(d => withRuleContext(definitionLabel(d), () => {
     if (d.kind === "data") return d.entities;
@@ -35,6 +49,7 @@ export function companion(input: Input) {
 }
 
 export function compile(input: Input): string {
+  checkInput(input);
   if ("kind" in input && input.kind === "structure") {
     return compileStructure(input.entries);
   }

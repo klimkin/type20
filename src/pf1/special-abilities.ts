@@ -1,4 +1,4 @@
-import { describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
+import { checkObject, describeInput, ruleLabel, withRuleContext } from "../compiler/identity";
 import { referenceId, recordHeader, type Identity, lookup } from "./validation";
 import { abilityId, type AbilityScore } from "./checks";
 import type { Amount } from "../adjustment";
@@ -63,6 +63,7 @@ const effectiveLevel = (source: Target) =>
   sum(numberField("cTotalLev", source), numberField("xExtraLev"), numberField("xEffectLev"));
 
 export function classAbility(input: ClassAbility): CatalogRecord<"CustomSpec" | "ClSpecial"> {
+  checkObject(input, "Class ability");
   const { optionFor, ...spec } = input;
   if ("optionFor" in input && (!Array.isArray(optionFor) || !optionFor.length)) throw Error(ruleLabel(spec.id, spec.name) + " — Expected a class menu: " + spec.name + ", optionFor received " + describeInput(optionFor));
   const source = linked(root, optionFor ? "table" : "varies");

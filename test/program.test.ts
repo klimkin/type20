@@ -9,6 +9,24 @@ import { bonusItems } from "type20/bonus-items";
 import { compile, companion } from "type20/herolab";
 import { pathfinder } from "./simulation/pathfinder";
 
+// docs/native-name-verification.md, Macro parsing trial. These fields
+// belong to saves and Armor Class, even in a custom item callback.
+test("restricted program bonuses require a known owner", () => {
+  for (const pick of [p.child, p.find]) {
+    for (const save of ["svFort", "svRef", "svWill", "svAll"]) {
+      expect(() => p.bonus("resistance", pick(save), 1)).not.toThrow();
+      expect(() => p.bonus("dodge", pick(save), 1)).toThrow(/Armor Class/);
+    }
+    expect(() => p.bonus("dodge", pick("ArmorClass"), 2)).not.toThrow();
+    expect(() => p.bonus("resistance", pick("ArmorClass"), 2)).toThrow(/saving throw/);
+    for (const target of [pick("skStealth"), pick("svOther"), p.each, p.self]) {
+      expect(() => p.bonus("resistance", target, 2)).toThrow(/saving throw/);
+      expect(() => p.bonus("dodge", target, 2)).toThrow(/Armor Class/);
+      expect(() => p.bonus("competence", target, 2)).not.toThrow();
+    }
+  }
+});
+
 const fixture = { id: "fDemo", name: "Example", requirements: [] };
 const generate = (...programs: p.Program[]) => compile(catalog({
   name: "Demo", records: [wondrousItem({ id: fixture.id, name: fixture.name, slot: "hands", programs })],

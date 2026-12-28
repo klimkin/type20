@@ -32,13 +32,13 @@ export function customMagicItem<C extends string = "Wondrous">(spec:
   Omit<CatalogRecord,"component" | "transaction" | "editor" | "grants" | "identity" | "analysis"> & EquipmentOptions & {
   identity: ComponentIdentity<NoInfer<C>>; editor: Form; appearance?: ItemAppearance<C>;
 }): CatalogRecord<C | "Wondrous"> {
+  checkIdentity(spec?.identity);
   const label = ruleLabel(spec.identity.id, spec.identity.name);
   checkShape(spec, { ...effectShape, identity: "value", editor: "value", appearance: "value?", uniqueness: "string?",
     stacking: "string?", fields: "dictionary?", tables: "dictionary?", tags: "array?", programs: "array?",
     companion: "value?", validateCatalog: "function?" }, label);
   const { appearance = { component: "Wondrous", type: "Wonder", school: "Enchant" },
     tags = [], editor, grants, ...record } = spec;
-  checkIdentity(record.identity);
   checkShape(record.identity, identityShape, label);
   checkShape<ItemAppearance>(appearance, { component: "string", type: "string", school: "string" }, label + " appearance");
   checkReplacement(appearance.component, record.identity);

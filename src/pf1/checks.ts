@@ -1,4 +1,5 @@
 import { integerInRange } from "../compiler/identity";
+import { saveIds } from "./bonus-fields";
 import { modifier, effectTarget, type Check } from "../dsl";
 import { child, each, type Filter } from "./expressions";
 import { forEachPick } from "../compiler/effects";
@@ -27,10 +28,10 @@ function check<const K extends string, const I extends string>(key: K, label: st
 
 const d20Checks = {
   attack: check("A", "Attack", "Attack", "attack"),
-  reflex: check("R", "Reflex", "svRef", "save"),
-  fortitude: check("F", "Fortitude", "svFort", "save"),
+  reflex: check("R", "Reflex", saveIds.reflex, "save"),
+  fortitude: check("F", "Fortitude", saveIds.fortitude, "save"),
   skills: check("S", "Skills", "AllSkills", "skills", "all skills"),
-  will: check("W", "Will", "svWill", "save"),
+  will: check("W", "Will", saveIds.will, "save"),
   initiative: check("I", "Initiative", "Initiative", "initiative"),
 } as const satisfies Record<string, Check>;
 
@@ -54,7 +55,7 @@ export type SaveCheck = typeof checks["saves" | "fortitude" | "reflex" | "will"]
 export const checks = {
   ...d20Checks,
   anyD20: checkGroup("D","Any d20",...Object.values(d20Checks)),
-  saves: check("saves", "Saves", "svAll", "save", "all saves"),
+  saves: check("saves", "Saves", saveIds.saves, "save", "all saves"),
   knowledge: check("knowledge", "Knowledge skills", "AllKnow", "skills"),
   concentration: { kind: "concentration" },
   overcomeSpellResistance: { kind: "overcomeSpellResistance" },

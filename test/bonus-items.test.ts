@@ -25,7 +25,7 @@ test("ability and skill items reject bonus types restricted to saves or Armor Cl
   // Native resistance is a save's svResist, while dodge is ArmorClass.tACDodge; neither belongs to a chosen ability or skill.
   const skill = { id: "ioSkill", name: "Skill item", target: "skill", min: 1, max: 5,
     form: item.form, required: "Pick a skill", pricing: item.pricing, caster: item.caster,
-    checkSlot: item.checkSlot, affinity: { preferred: {} },
+    checkSlot: item.checkSlot, affinity: { preferred: { skFly: ["head"] } },
   } as const;
   for (const entry of [item, skill]) for (const bonus of ["resistance", "dodge"] as const) {
     // @ts-expect-error Restricted bonuses need an explicit target-specific application.
@@ -34,6 +34,9 @@ test("ability and skill items reject bonus types restricted to saves or Armor Cl
   }
   for (const bonus of ["morale", "insight", "luck"] as const)
     expect(compile(bonusItems({ ...crown, items: [{ ...item, bonus }] }))).toContain("#applybonus[Bon");
+  // Supplying a callback cannot bypass the same field ownership check.
+  expect(() => bonusItems({ ...crown, items: [{ ...item, apply: (target, amount) =>
+    [p.bonus("resistance", target, amount)] }] })).toThrow(/saving throw/);
   const resistance = { ...item, bonus: "resistance", apply: (_target: p.Target, amount: p.Numeric) =>
     [p.bonus("resistance", p.child("svWill"), amount)] } as const;
   expect(compile(bonusItems({ ...crown, items: [resistance] }))).toContain("#applybonus[svResist, hero.child[svWill]");

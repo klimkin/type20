@@ -30,7 +30,7 @@ function validateSupplement(spec: Gear, records: readonly CatalogRecord[]) {
 }
 
 export function gear(spec: Gear): CatalogRecord<"Gear"> {
-  if (Object.hasOwn(spec, "supplements") && !spec.supplements)
+  if (spec && Object.hasOwn(spec, "supplements") && !spec.supplements)
     throw Error(ruleLabel(spec.id, spec.name) + " — Missing supplement target. Check the gear reference or omit supplements.");
   const header = recordHeader("Gear", spec, {
     ...effectShape, cost: "value", weight: "value", clothing: "boolean?", merge: "boolean?",

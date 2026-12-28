@@ -1,6 +1,6 @@
-import { checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
+import { checkObject, checkShape, ruleLabel, withRuleContext } from "../compiler/identity";
 import { quantity, nonnegative, referenceId, checkReplacement, recordHeader, type Identity, type NamedChoice, lookup, namedId } from "./validation";
-import { catalog as buildCatalog, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
+import { catalog as buildCatalog, checkIdentity, type RecordRef, type CatalogRecord, tag } from "../compiler/records";
 import { bonus, find, numberField, on, present, when, type Effect } from "../program";
 import type { Action } from "../adjustment";
 import { effectShape, equipmentEffects, type EquipmentOptions } from "./record-effects";
@@ -13,10 +13,15 @@ export { prose } from "../compiler/prose";
 
 // Custom records can enter a catalog without going through a named builder.
 export function catalog(spec: Parameters<typeof buildCatalog>[0]) {
-  checkShape(spec, { name: "string", author: "string?", records: "array", procedures: "array?" }, spec.name);
-  for (const { component, identity, companion } of spec.records) {
-    checkReplacement(component, identity);
-    if (companion) checkReplacement(companion.component, companion.identity);
+  checkShape(spec, { name: "string", author: "string?", records: "array", procedures: "array?" }, spec?.name ?? "Catalog");
+  function validate(record: CatalogRecord) {
+    checkObject(record, spec.name + " — Catalog record");
+    checkIdentity(record.identity);
+    checkReplacement(record.component, record.identity);
+  }
+  for (const record of spec.records) {
+    validate(record);
+    if (record.companion !== undefined) validate(record.companion);
   }
   return buildCatalog(spec);
 }

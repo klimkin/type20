@@ -262,6 +262,9 @@ feat({
 | Character level or levels in a class | `atLeast(characterLevel, 5)`, `atLeast(classLevels("Magus"), 4)` |
 | Base attack bonus or ability score | `atLeast(baseAttack, 6)`, `atLeast(abilityScore("DEX"), 13)` |
 
+`skillRanks` requires a skill definition such as `skills.fly`. A string
+ID alone gives the compiler no way to check that it names a skill.
+
 The four `has…` predicates also accept matching record references such as
 `hasFeat(feats.powerAttack)` and `hasType(creatureTypes.animal)`. Direct
 builds reject missing references, references of the wrong kind and grants

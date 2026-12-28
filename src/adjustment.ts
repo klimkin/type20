@@ -1,5 +1,5 @@
 import { checkCounter, type Counter } from "./compiler/counter";
-import { checkShape, type OptionShape, ruleLabel, withRuleContext } from "./compiler/identity";
+import { checkObject, checkShape, type OptionShape, ruleLabel, withRuleContext } from "./compiler/identity";
 import { pickType, checkCollection, checkComponent, checkFilter, checkTarget, definitionGroups } from "./compiler/queries";
 import type { Component, Filter, Collection, Minion, DefinitionFilter, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
 export type { Component, Filter, Collection, Minion, DefinitionChoice, NativeRecord, Gizmo, Feature } from "./compiler/references";
@@ -190,6 +190,9 @@ type Apply<T> = (item: T) => readonly Action[];
 export function forEach<K extends string, T>(source: View<K, T>, apply: Apply<T>): Action;
 export function forEach<K extends string>(source: Collection<K>, apply: Apply<Member<K>>): Action;
 export function forEach<K extends string, T>(source: Collection<K> | View<K, T>, apply: Apply<Member<K> | T>): Action {
+  checkTarget(source, "forEach");
+  if (typeof apply !== "function") throw Error("Expected a callback for forEach");
+  if ("project" in source && typeof source.project !== "function") throw Error("Expected a view projection for forEach");
   const item: Member<K> = { kind: "member", from: "project" in source ? source.from : source };
   checkCollection(item.from);
   return { kind: "each", item, effects: apply("project" in source ? source.project(item) : item) };
@@ -266,7 +269,9 @@ export type Grant =
 export function special(id: string, name: string, description: string, label?: Label): Special {
   return { kind: "grant", id, special: { name, description, ...(label !== undefined ? { label } : {}) } };
 }
-function entryLabel({ id, name }: Pick<Reusable, "id" | "name">) {
+function entryLabel(entry: Pick<Reusable, "id" | "name">, context = "Record") {
+  checkObject(entry, context);
+  const { id, name } = entry;
   if (typeof id !== "string") throw Error("Expected a record ID");
   return ruleLabel(id, typeof name === "string" ? name : undefined);
 }
@@ -332,12 +337,12 @@ type Spec = Readonly<{
   exclusive?: string;
 }>;
 export function adjustment(input: Spec) {
-  const { name, effects = [], grants = [], profiles, ...spec } = input;
   checkShape(input, {
     id: "string", name: "string", help: "string?", initiallyEnabled: "boolean?", setup: "array?", programs: "array?",
     editor: "value?", placement: "string?", category: "string?", minion: "value?", polyForm: "value?", gizmo: "value?",
     requirements: "array?", inputs: "array?", effects: "array?", grants: "array?", profiles: "array?", exclusive: "string?",
-  }, entryLabel(input));
+  }, entryLabel(input, "Adjustment"));
+  const { name, effects = [], grants = [], profiles, ...spec } = input;
   if (spec.minion !== undefined) {
     checkShape(spec.minion, { id: "string", race: "value?" }, entryLabel(input) + " — Attached actor");
     const { race } = spec.minion;
@@ -356,7 +361,7 @@ export function adjustment(input: Spec) {
     if (owner !== undefined) checkShape(owner, { entity: "string", contents: "array" }, entryLabel(input) + " — Gizmo");
   for (const profile of profiles ?? [])
     checkShape(profile, { id: "string", name: "string", help: "string?", effects: "array?", grants: "array?" },
-      entryLabel(profile));
+      entryLabel(profile, entryLabel(input) + " profile"));
   function normalize<T extends Grant>(ref: T | Existing): T | Feature<GrantKind<"adjustment">> {
     if (ref && typeof ref === "object" && "identity" in ref) return asFeature(catalogRef(ref));
     if (typeof ref === "string" || ref?.kind === "definition" || ref?.kind === "reference") return asFeature(ref);

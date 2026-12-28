@@ -8,7 +8,7 @@ import { definitionCriteria } from "./definition-filter";
 import { adjustmentCategory, adjustmentTag } from "./placement";
 import { grantStages, scriptStep, timing } from "./timing";
 import { benefitTags, checkAdjustmentGrants } from "./grants";
-import { requireKind, identifier, signedInteger } from "./validation";
+import { requireNative, identifier, signedInteger } from "./validation";
 import { abilityValue,nativeField,note,modify } from "./macros";
 import type {
   Action, Adjustment, Amount, Collection, Control, DefinitionChoice, AdjustmentFeature, Filter, Grant, Label,
@@ -570,7 +570,7 @@ type Bundle = { things: Map<string,Thing>; transfer?: ReturnType<typeof sharedTa
 function nativeForm(rule: Adjustment, ctx: Context, scripts: Program[],transfer: Bundle["transfer"]) {
   const form = rule.polyForm;
   if (!form) return;
-  requireKind(form.source, "adjustment");
+  requireNative(form.source, "adjustment");
   if (form.source.id.toLowerCase() === rule.id.toLowerCase()) throw Error("PolyForm cannot inherit itself");
   ctx.fields.push(["fieldval", { field: "pDuration", value: form.duration }]);
   ctx.tags.push(["tag", { group: "Helper", tag: "AdjPolymor" }]);

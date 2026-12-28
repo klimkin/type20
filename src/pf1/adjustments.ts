@@ -1,4 +1,4 @@
-import { bonusFields, dodgeField, restrictedBonusFields as onlyOn, signedField } from "./bonus-fields";
+import { armorClassId, bonusFields, dodgeField, restrictedBonusFields as onlyOn, signedField } from "./bonus-fields";
 import {
   add as increase, equal, forEach, join, maximum, plus, sequenceOf, signed, when, where,
   type Action, type Addition, type Against, type Amount, type CheckTarget, type Filter, type Label, type PickRef, type Predicate, type Stat,
@@ -21,15 +21,16 @@ export const damageBonus = fixed("damage", "Damage", "tDamBonus", "damage");
 // The native Flanking condition applies this modifier only while active.
 export const flankingBonus = fixed("condition", "pstFlankin", "abValue2", "conditionBonus", "Flanking");
 
-export const armorClassBonus = fixed("armorClass", "ArmorClass", "Bonus", "checks", "Armor Class");
+export const armorClassBonus = fixed("armorClass", armorClassId, "Bonus", "checks", "Armor Class");
 
-export const dodgeBonus = fixed("armorClass", "ArmorClass", dodgeField, "checks", "dodge bonus to AC");
+export const dodgeBonus = fixed("armorClass", armorClassId, dodgeField, "checks", "dodge bonus to AC");
 export const naturalArmorBonus = fixed("armor", "mNatural", "Bonus", "naturalArmor", "natural armor");
 export const speedBonus = fixed("speed", "Speed", "Bonus", "checks");
 
 function maneuver(id: CombatManeuver, value: "CMB" | "CMD") {
+  const target = maneuverId(id);
   const name = id.replace(/[A-Z]/g, c => " " + c.toLowerCase());
-  return fixed("maneuver", maneuverId(id), "man" + value, "checks", name + " " + value);
+  return fixed("maneuver", target, "man" + value, "checks", name + " " + value);
 }
 export const maneuverBonus = (id: CombatManeuver) => maneuver(id, "CMB");
 export const maneuverDefense = (id: CombatManeuver) => maneuver(id, "CMD");
@@ -183,10 +184,11 @@ export function situational(target: PickRef, label: Label): Action {
 }
 
 export function against(situation: string, contribution: Addition): Against {
-  if (contribution.kind !== "add" && contribution.kind !== "bonus")
+  if (contribution?.kind === "add" ? !contribution.stat?.target :
+      contribution?.kind !== "bonus" || !contribution.target)
     throw Error("against accepts only add");
+  if (typeof situation !== "string" || !situation.trim()) throw Error("Expected a situation for against");
   situation = situation.trim();
-  if (!situation) throw Error("Expected a situation for against");
   const target = contribution.kind === "add" ? contribution.stat.target : contribution.target;
   const dynamic = contribution.kind === "bonus" && typeof contribution.amount !== "number";
   const bothSigns = dynamic && (contribution.bonusType === "morale" || contribution.bonusType === "luck");
@@ -203,6 +205,8 @@ export function against(situation: string, contribution: Addition): Against {
 // Some abilities offer two ways to activate, as Rapid Shot does with its mythic version.
 export function switchedOff(ability: { id: string }): Predicate {
   checkTarget(ability, "switchedOff");
+  if (typeof ability.id !== "string" || !ability.id.trim())
+    throw Error("Expected an ability ID for switchedOff");
   const active = (field: string) => fixed("ability", ability.id, field, "presentation");
   return equal(plus(active("abilActive"), active("abilAct2")), 0);
 }

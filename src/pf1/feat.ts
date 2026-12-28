@@ -8,8 +8,8 @@ import { effectShape, recordEffects, type RecordOptions } from "./record-effects
 import { state } from "./state";
 
 export function feat(spec: Identity<"feat"> & RecordOptions & { inputs?: readonly Choice[] }): CatalogRecord<"Feat"> {
+  const header = recordHeader("Feat", spec, { ...effectShape, inputs: "array?" });
   return withRuleContext(ruleLabel(spec.id, spec.name), () => {
-    const header = recordHeader("Feat", spec, { ...effectShape, inputs: "array?" });
     const choices = new Map<Choice, Selection>();
     const candidates: Record<string, string> = {};
     const sources = [];
