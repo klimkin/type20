@@ -122,8 +122,7 @@ export class Scope {
   private referenced = new Set<Local<number | string>>();
   // Classic reserves these words even in local declarations (docs/simulator.md).
   private names = new Set(reserved);
-  private parameters = new Map<string,string>();
-  readonly parameterOwners = new Map<string,string>();
+  readonly parameters = new Map<string,{ kind: string; owners: Set<string>; assignments: number }>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
     const id = path.toLowerCase();
@@ -154,7 +153,7 @@ export class Scope {
     return name;
   }
   bound(name: string,kind: string) {
-    if (this.parameters.get(name.toLowerCase()) !== kind) throw Error("Unbound procedure parameter: "+name);
+    if (this.parameters.get(name.toLowerCase())?.kind !== kind) throw Error("Unbound procedure parameter: "+name);
     return name;
   }
   allocate(v: Local<number | string>) {
@@ -185,7 +184,7 @@ export class Scope {
     // A later statement can still reference a local declared inside a branch.
     return this.pending !== undefined || this.referenced.has(v);
   }
-  parameter(name: string, kind: string, owner: string) {
+  parameter(name: string, kind: string, owner: string, supplied: boolean) {
     if (!identifier.test(name))
       throw Error("Invalid procedure parameter " + name + ". Use 1 to 20 letters, digits or underscores, starting with a letter.");
     const id = name.toLowerCase();
@@ -193,14 +192,14 @@ export class Scope {
         (id.startsWith(privatePrefix) && /^[1-9]\d*$/.test(id.slice(privatePrefix.length))) ||
         (id.startsWith(nestedPrefix) && /^[0-9a-f]{4}[0-9a-z]{1,2}$/.test(id.slice(nestedPrefix.length))))
       throw Error("Reserved procedure parameter name: " + name);
-    const previous = this.parameterOwners.get(id);
-    if (this.procedure && previous && previous.toLowerCase() !== owner.toLowerCase())
-      throw Error(`Procedure ${this.procedure} shares parameter ${name} between ${previous} and ${owner}. Rename one parameter.`);
-    if (this.names.has(id) && this.parameters.get(id) !== kind)
+    const previous = this.parameters.get(id);
+    if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);
-    if (this.parameters.has(id)) return false;
-    this.parameters.set(id,kind);
-    this.parameterOwners.set(id,owner);
+    const binding = previous ?? { kind, owners: new Set<string>(), assignments: 0 };
+    binding.owners.add(owner.toLowerCase());
+    if (supplied) binding.assignments++;
+    if (previous) return false;
+    this.parameters.set(id,binding);
     this.names.add(id);
     return true;
   }

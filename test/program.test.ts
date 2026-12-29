@@ -414,6 +414,38 @@ test("private values survive a three-procedure call chain", () => {
   expect(fields.livename).toBe("Outer 5 inner 77");
 });
 
+// docs/simulator.md, Nested procedure calls. The cleric's feat displayed
+// 11 when the two procedures received 5 and 3 through the same variable.
+test("sibling procedures can each supply their own amount", () => {
+  const addOne = p.procedure("AddOne", { amount: "number" }, ({ amount }) =>
+    [p.increase(p.state.value(), amount)]);
+  const addDouble = p.procedure("AddDouble", { amount: "number" }, ({ amount }) =>
+    [p.increase(p.state.value(), p.multiply(amount, 2))]);
+  function build(...calls: p.Effect[]) {
+    const both = p.procedure("Both", {}, () => calls);
+    return parseXml(compile(catalog({ name: "Trial",
+      procedures: [both.definition, addOne.definition, addDouble.definition],
+      records: [feat({ ...fixture, programs: [p.on("display", [
+        p.set(p.state.value(), 0), both.invoke(), p.set(p.state.name, p.format("Sibling sum ", p.state.value())),
+      ])] })],
+    })));
+  }
+  const first = addOne.invoke({ amount: 5 }), second = addDouble.invoke({ amount: 3 });
+  for (const doc of [build(first, second), build(second, first)]) {
+    const fields = { livename: "", abValue: 0 };
+    script(doc.one("thing").one("eval").text, "Render", doc.procedures)(fields);
+    expect(fields.livename).toBe("Sibling sum 11");
+  }
+  // docs/catalogs.md, sharing an input requires a fresh value at every call.
+  expect(() => build(first, addDouble.invoke())).toThrow(/Both.*amount/);
+  expect(() => build(addOne.invoke(), second)).toThrow(/Both.*amount/);
+  expect(() => build(first, second, addOne.invoke())).toThrow(/Both.*amount/);
+  expect(() => build(first, second, p.callable("AddDouble", {}).invoke())).toThrow(/Both.*amount/);
+  expect(() => build(first, p.callable("AddDouble", {}).invoke())).toThrow(/Both.*AddDouble.*amount/);
+  const label = p.callable("Label", { amount: "string" });
+  expect(() => build(first, label.invoke({ amount: "three" }))).toThrow(/conflicting.*amount/i);
+});
+
 // docs/simulator.md, Nested procedure calls. Hero Lab shares matching
 // declarations even when the caller omits the argument.
 test("a nested call cannot silently replace its caller's output parameter", () => {
@@ -422,7 +454,7 @@ test("a nested call cannot silently replace its caller's output parameter", () =
     const outer = p.procedure("Outer", { result: "number" }, ({ result }) => [p.set(result, 5), call]);
     return compile(catalog({ name: "Trial", procedures: [outer.definition, inner.definition], records: [feat(fixture)] }));
   };
-  for (const call of [inner.invoke(), p.callable("Inner", { RESULT: "number" }).invoke(),
+  for (const call of [inner.invoke(), inner.invoke({ result: 3 }), p.callable("Inner", { RESULT: "number" }).invoke(),
     p.callable("Inner", {}).invoke()]) {
     expect(() => build(call)).toThrow(/Outer.*Inner.*result|Outer.*result.*Inner/i);
   }

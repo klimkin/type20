@@ -146,11 +146,12 @@ export function callable<P extends Signature>(id: string, signature: P) {
   if (new Set(entries.map(([name]) => name.toLowerCase())).size !== entries.length)
     throw Error("Duplicate procedure parameter");
   const parameters = Object.fromEntries(entries.map(([name,kind]) => [name,writable(s => s.bound(name,kind))])) as ParametersOf<P>;
-  const bind = effect(s => entries.filter(([name,kind]) => s.parameter(name,kind,id))
+  const bind = (args?: Partial<ArgumentsOf<P>>) => effect(s => entries.filter(([name,kind]) =>
+    s.parameter(name,kind,id,args !== undefined && Object.hasOwn(args,name)))
     .map(([name,kind]) => `var ${name} as ${kind}`).join("\n"));
   function invoke(args: Partial<ArgumentsOf<P>> = {}, target?: Target) {
     checkDictionary(args,"Procedure arguments");
-    return effect(s => renderEffects([bind,
+    return effect(s => renderEffects([bind(args),
       ...Object.entries(args).map(([name,v]) => {
         if (!Object.hasOwn(signature,name) || v === undefined) throw Error("Invalid procedure parameter: "+name);
         return effect(ctx => key(name)+" = "+read(v,ctx));
@@ -158,7 +159,7 @@ export function callable<P extends Signature>(id: string, signature: P) {
       ...(target ? [concentrate(target)] : []), effect(() => "call "+key(id)),
     ],s));
   }
-  return { bind, parameters, invoke };
+  return { bind: bind(), parameters, invoke };
 }
 
 export function procedure<P extends Signature>(id: string,signature: P,

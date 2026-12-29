@@ -129,7 +129,7 @@ export function compilePrograms(programs: readonly Program[]): ThingPart[] {
 }
 
 type ProcedureEntry = Extract<DataEntry,readonly ["procedure",...unknown[]]>;
-const parameterOwners = new WeakMap<ProcedureEntry, ReadonlyMap<string,string>>();
+const procedureParameters = new WeakMap<ProcedureEntry, Scope["parameters"]>();
 
 // Resolve across the whole output, including procedures defined in other
 // catalogs. A call into a separately installed file has no body to inspect.
@@ -150,11 +150,11 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
       visit(target);
       // Even a parameter omitted from a callable's signature can leak
       // through matching declarations in two adjacent procedure bodies.
-      const nested = parameterOwners.get(target);
-      for (const [name, owner] of parameterOwners.get(entry) ?? []) {
+      const nested = procedureParameters.get(target);
+      for (const [name, binding] of procedureParameters.get(entry) ?? []) {
         const other = nested?.get(name);
-        if (other && owner.toLowerCase() !== other.toLowerCase())
-          throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${name} from ${owner} and ${other}. Rename one parameter.`);
+        if (other && ![...binding.owners].some(owner => other.owners.has(owner)))
+          throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${name}. Rename one parameter.`);
       }
     }
     path.pop();
@@ -176,6 +176,16 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
   const scope = new Scope(kind, id, caller === "stub" ? "" : undefined);
   let code = renderEffects(p.body, scope);
   const calls = procedureCalls(code);
+  // A sibling input is safe only if every call supplies it. Include
+  // calls made through a second, incomplete callable signature.
+  for (const [name, { owners, assignments }] of scope.parameters) {
+    if (owners.size === 1) continue;
+    const users = calls.filter(call => owners.has(call.toLowerCase()));
+    if (owners.has(id.toLowerCase()) || !users.length)
+      throw Error(`Procedure ${id} shares parameter ${name} between ${[...owners].join(" and ")}. Rename one parameter.`);
+    if (assignments !== users.length)
+      throw Error(`Procedure ${id} must supply ${name} on every call to ${[...new Set(users)].join(" and ")}.`);
+  }
   if (calls.length) {
     // Leaf procedures can reuse the same short names. A procedure
     // that calls another needs names disjoint from all its callees.
@@ -188,7 +198,7 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
     code = renderEffects(p.body, new Scope(kind, id, namespace));
   }
   const entry: ProcedureEntry = ["procedure",{ id,...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },code];
-  parameterOwners.set(entry,scope.parameterOwners);
+  procedureParameters.set(entry,scope.parameters);
   return entry;
 }
 

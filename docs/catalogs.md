@@ -331,7 +331,11 @@ names both procedures so you can rename one.
 Use distinct parameter names for an outer procedure and the procedures
 it calls. Hero Lab shares matching variables even if a call omits the
 argument. Pass the outer value explicitly under the inner parameter's
-name. Repeated calls to the same procedure can reuse its parameters.
+name. Two procedures called by the same outer procedure can share an
+input name such as `amount` if its type matches and every call supplies
+a value. Both calls use one variable, so copy any result you need
+before the next call. Repeated calls to the same procedure can reuse
+its parameters.
 Direct and indirect recursion are refused. The compiler checks call
 cycles across catalogs in one output file. It cannot inspect procedures
 defined only in other installed files.

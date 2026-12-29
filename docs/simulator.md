@@ -494,6 +494,12 @@ procedure IDs. With compact private names, a three-procedure chain
 using IDs that differed only in their final character displayed
 **Outer 5 inner 77**. The third procedure wrote 99 to its own local.
 
+An unsaved cleric's feat called a parameterless procedure with two
+sibling calls. It passed `amount: 5` to a procedure that added the
+amount and `amount: 3` to one that added double the amount. Hero Lab
+displayed **Sibling sum 11**. The caller declared `amount` once and
+assigned it before each call.
+
 ### Row history and labels
 
 On December 28, 2026, Classic loaded a one-row tracker and a two-row
