@@ -40,6 +40,17 @@ test("overlapping targets apply once regardless of order", () => {
   expect(generate(checks.reflex)).toContain("#applybonus[BonLuck, hero.child[svRef], bonus]");
 });
 
+test("Fortitude receives one luck bonus when also included in all saves", () => {
+  // Pathfinder Core Rulebook, Stacking. Overlapping targets of the same effect apply once.
+  const { saves, fortitude } = checks;
+  for (const xml of [generate(fortitude, saves), generate(saves, fortitude)]) {
+    expect(xml).toBe(generate(saves));
+    const run = pathfinder(xml);
+    const result = run({ saves: { svFort: 0 } }, { id: "pFocus", fields: { pIsOn: 1, pAdjust: 2 } });
+    expect(result.totals.svFort).toBe(2);
+  }
+});
+
 test("concentration and overcoming spell resistance work independently", () => {
   const focus = generate(checks.concentration);
   expect(focus).toContain("herofield[tConcCheck].value += 1");

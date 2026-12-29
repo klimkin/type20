@@ -287,15 +287,15 @@ test("fixed class language grants follow the granting class's earned thresholds"
   expect(option.one("bootstrap", { thing: "lAuran" }).all("containerreq")).toEqual([]);
 });
 
-test("profile effects apply only for the chosen profile", () => {
+function checkProfile(effects: pf.Action[], expectedWill: number) {
   // docs/property-testing.md, Profiles: no selection has no profile effects.
   const profiles = [
-    { id: "tOne", name: "One", effects: [pf.add(pf.checks.will, 2)] },
+    { id: "tOne", name: "One", effects },
     { id: "tTwo", name: "Two", effects: [pf.add(pf.checks.reflex, 3)] },
   ];
   const xml = parseXml(compile(pf.adjustment({ ...identity, profiles })));
   const thing = xml.one("thing", { id: identity.id });
-  for (const [selected, will, reflex] of [["", 0, 0], ["tOne", 2, 0], ["tTwo", 0, 3]] as const) {
+  for (const [selected, will, reflex] of [["", 0, 0], ["tOne", expectedWill, 0], ["tTwo", 0, 3]] as const) {
     const character = hero();
     character.sheet = { svWill: 0, svRef: 0 };
     const selectedThing = selected ? xml.one("thing", { id: selected }) : undefined;
@@ -307,6 +307,17 @@ test("profile effects apply only for the chosen profile", () => {
     });
     expect(character.sheet).toEqual({ svWill: will, svRef: reflex });
   }
+}
+
+test("profile effects apply only for the chosen profile", () => {
+  checkProfile([pf.add(pf.checks.will, 2)], 2);
+});
+
+test("a profile caps Will after additions in either declaration order", () => {
+  // docs/semantics.md, Limits and ability scores. The cap belongs only to the active profile.
+  const bonus = pf.add(pf.checks.will, 9), cap = pf.capAt(pf.checks.will, 5);
+  checkProfile([bonus, cap], 5);
+  checkProfile([cap, bonus], 5);
 });
 
 test("an exclusive profile adjustment blocks a second adjustment in the same group", () => {

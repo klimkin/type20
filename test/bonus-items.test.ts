@@ -21,12 +21,21 @@ test("an unknown bonus cannot become a nonexistent Hero Lab macro", () => {
   expect(compile(bonusItems({ ...crown, items: [{ ...item, bonus: "enhancement" }] }))).toContain("#enhancementbonus[");
 });
 
+const skill = { id: "ioSkill", name: "Skill item", target: "skill", min: 1, max: 5,
+  form: item.form, required: "Pick a skill", pricing: item.pricing, caster: item.caster,
+  checkSlot: item.checkSlot, affinity: { preferred: { skFly: ["head"] } },
+} as const;
+
+test("omitting the item bonus uses the standard type for its target", () => {
+  // Pathfinder Core Rulebook, Magic Item Creation, Estimating Magic Item Gold Piece Values.
+  for (const [entry, bonus] of [[item, "enhancement"], [skill, "competence"]] as const) {
+    const standard = compile(bonusItems({ ...crown, items: [{ ...entry, bonus }] }));
+    expect(compile(bonusItems({ ...crown, items: [entry] }))).toBe(standard);
+  }
+});
+
 test("ability and skill items reject bonus types restricted to saves or Armor Class", () => {
   // Native resistance is a save's svResist, while dodge is ArmorClass.tACDodge; neither belongs to a chosen ability or skill.
-  const skill = { id: "ioSkill", name: "Skill item", target: "skill", min: 1, max: 5,
-    form: item.form, required: "Pick a skill", pricing: item.pricing, caster: item.caster,
-    checkSlot: item.checkSlot, affinity: { preferred: { skFly: ["head"] } },
-  } as const;
   for (const entry of [item, skill]) for (const bonus of ["resistance", "dodge"] as const) {
     // @ts-expect-error Restricted bonuses need an explicit target-specific application.
     expect(() => bonusItems({ ...crown, items: [{ ...entry, bonus }] }))
