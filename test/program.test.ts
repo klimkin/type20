@@ -326,6 +326,10 @@ test("reading a local after a conditional requires initialization on either path
     ]);
   }
   const first = [p.set(scratch, 7)], second = [p.set(scratch, 12)];
+  // Keep the other path nonempty so it cannot be optimized away.
+  const unrelated = [p.set(p.state.value(2), 1)];
+  expect(() => build(first, unrelated)).toThrow(/Trial.*set scratch/);
+  expect(() => build(unrelated, second)).toThrow(/Trial.*set scratch/);
   expect(() => build(first, [])).toThrow(/Trial.*set scratch/);
   expect(() => build([], second)).toThrow(/Trial.*set scratch/);
   expect(() => build(first, second)).not.toThrow();
