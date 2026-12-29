@@ -60,6 +60,7 @@ const dependencies: Record<string, readonly string[]> = {
   herolab: ["compiler", "patterns", "pf1", "dsl", "adjustment"],
   explain: ["compiler", "pf1", "adjustment", "herolab"],
   cli: ["herolab", "explain"],
+  "simulator-build": ["herolab", "simulator"],
 };
 
 // Public entry points can use implementation modules, never the reverse.
@@ -77,6 +78,8 @@ function layer(file?: string) {
 function checkLayers(path: string, source?: string) {
   for (const { file, specifier, target } of imports(path, source)) {
     const from = layer(file)!, to = layer(target);
+    if (from === "simulator-build" && specifier === "saxes") continue;
+    if (from === "simulator" && to !== "simulator") throw Error(`${file} imports ${specifier}`);
     if (from === "preset") {
       if (to === "preset" || specifier === "type20/core" || specifier === "type20/pf1") continue;
     } else if (specifier.startsWith("node:") || (to && dependencies[from]?.includes(to)) ||

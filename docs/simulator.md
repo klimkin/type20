@@ -1,9 +1,74 @@
 # Testing character results
 
-The [Pathfinder simulator](../test/simulation/pathfinder.ts) runs evaluation
-scripts from compiled Hero Lab XML on a small character you supply. Use it
-to check what reaches the sheet, which weapon changes, or what a player
-sees in a title. It lives in the test suite and needs no Hero Lab install.
+The [Pathfinder simulator](../src/simulator/index.ts) runs supported rules on
+a supplied character. The public API and the [test adapter](../test/simulation/pathfinder.ts)
+share an evaluator. Neither requires a Hero Lab install.
+
+## Build a package once
+
+Run this step in the authoring project. Supply a catalog revision and one or
+more Type20 inputs. Each input keeps its own procedure namespace.
+
+```ts
+import { buildCatalog } from "type20/simulator/build";
+import { add, adjustment, checks, luck } from "type20/pf1";
+
+const gift = adjustment({
+  id: "pGift", name: "Gift", effects: [add(checks.will, luck(2))],
+});
+await Bun.write("rules.json", JSON.stringify(buildCatalog("example-1", gift)));
+```
+
+The builder compiles rules and parses XML. Bundle the resulting JSON alongside
+the application. Version 1 contains defaults, grant links, scheduled script
+bodies, procedures and known tags. Only load trusted, locally built packages.
+The runtime prepares selected scripts on first use and reuses them across
+evaluations. It never evaluates JavaScript from a catalog.
+
+## Evaluate offline
+
+```ts
+import { createSimulator, type RulePackage } from "type20/simulator";
+import rules from "./rules.json";
+
+const simulator = createSimulator(rules as RulePackage);
+const request = {
+  character: {
+    scores: { aCON: 10, aDEX: 10, aWIS: 14 }, saves: { svFort: 0, svRef: 0, svWill: 3 },
+    speed: 30, initiative: 0, concentration: 0,
+  },
+  entries: [{ id: "pGift", instance: "gift-1" }],
+};
+const result = simulator.evaluate(request);
+// Will is +7 from base +3, Wisdom +2 and the +2 luck bonus.
+console.log(result.totals.svWill, result.diagnostics);
+```
+
+Keep definition IDs stable. Use distinct instance IDs for repeated copies.
+Each run creates fresh picks. The result reports additive fields separately
+from totals. Inspect each total's status before using its value. The sources
+list records changes made by scripts, including timing, instance, applied
+amount and the winner of a stacking conflict. Attack and Damage are general
+modifiers. Supply the pre-effect concentration value for a single caster.
+
+For an imported AC that already includes an active ward, supply
+`imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs.
+When that ward ends, the total becomes unresolved and retains 18 as
+`lastKnown`. Supply the underlying facts before using a recalculated value.
+Missing definitions, cyclic grants and unsupported conditional grants produce
+diagnostics. The affected instance is blocked. The caller supplies manual
+decisions about targets and situations.
+
+To propose a cost, include `resources: [{ id: "daily", maximum: 3, spent: 1 }]`
+and `controls: [{ instance: "gift-1", pool: "daily", cost: 1 }]` in the
+request. Call `simulator.resolve(request, "gift-1")` to get a proposed change
+from one spent use to two. Recheck the current character revision before
+applying it once. Repeating the call consumes nothing.
+
+Run `bun run verify:browser` for the isolated package replay. See the
+[live druid trial](simulator-calibration.md) for the spell combinations.
+
+## Legacy verification adapter
 
 For example, in a test under `verify/` you can check why Will shows +9
 even though the additive bonus field holds +2.
@@ -179,9 +244,9 @@ discarded without saving.
 
 ## Where Hero Lab is still needed
 
-The simulator covers selected scripts and calculations. It does not load a
-game database, discover granted records, implement a character builder or
-open portfolios. Unsupported instructions, unknown phases and explicit
+The legacy adapter covers selected scripts and calculations. It does not load
+a game database, discover granted records or open portfolios.
+Unsupported instructions, unknown phases and explicit
 before/after constraints fail simulation. Matching totals alone cannot
 establish the precise native timing of a tie or a new stacking exception.
 

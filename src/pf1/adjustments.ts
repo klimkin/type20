@@ -30,6 +30,7 @@ export const armorClassBonus = fixed("armorClass", armorClassId, "Bonus", "check
 export const dodgeBonus = fixed("armorClass", armorClassId, dodgeField, "checks", "dodge bonus to AC");
 export const naturalArmorBonus = fixed("armor", "mNatural", "Bonus", "naturalArmor", "natural armor");
 export const speedBonus = fixed("speed", "Speed", "Bonus", "checks");
+export const baseLandSpeed = fixed("speed", "Speed", "tSpeed", "checks", "base land speed");
 
 function maneuver(id: CombatManeuver, value: "CMB" | "CMD") {
   const target = maneuverId(id);
@@ -50,13 +51,15 @@ export const fighterGroup = (id: keyof typeof fighterGroups): Filter<"weapon"> =
 export const weaponProficiency = <const T extends readonly Filter<"weapon">[]>(...filters: NonEmpty<T>): Action =>
   node({ kind: "proficiency", weapons: proficiencyWeapons(where(components.weapons, ...filters)) });
 
-export type BonusType = keyof typeof bonusFields | "resistance" | "deflection";
+export type BonusType = keyof typeof bonusFields | keyof typeof onlyOn;
 type TypedBonus<T extends BonusType = BonusType> = { type: T; amount: Amount };
 const typed = <T extends BonusType>(type: T) => <A extends Amount>(amount: A) => ({ type, amount });
 export const enhancement = typed("enhancement");
 export const competence = typed("competence");
 export const resistance = typed("resistance");
 export const deflection = typed("deflection");
+export const armor = typed("armor");
+export const shield = typed("shield");
 export const sacred = typed("sacred");
 export const profane = typed("profane");
 export const circumstance = typed("circumstance");
@@ -100,11 +103,11 @@ export function add(input: Stat | Armor | Weapon, value: Amount | TypedBonus): A
     return node({ ...bonus, penalty: true, field: signed.penalty });
   }
   const kind = pickType(target);
-  if (type === "resistance" || type === "deflection") {
+  if (type === "resistance" || type === "deflection" || type === "armor" || type === "shield") {
     const [expected, native] = onlyOn[type];
     if (kind !== expected) throw Error(`A ${type} bonus does not apply to ${kind}`);
     if (field !== "Bonus") throw Error("This value has no bonus types: " + (stat.target.kind === "fixed" ? stat.target.displayName ?? field : field));
-    // Resistance and deflection always apply to the save or AC as a whole.
+    // Restricted modifiers have their own fields on the save or AC pick.
     return node({ ...bonus, field: native, additiveField: "Bonus" });
   }
   if (field !== "Bonus" && field !== "tDamBonus") throw Error("This value has no bonus types: " + field);

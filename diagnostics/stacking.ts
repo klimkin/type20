@@ -9,7 +9,7 @@ const mode = counter({ min: 0, max: 24, initial: 0 });
 const stealth = skillBonus(pickOf(skills.stealth));
 const three = abilityModifier("CHA");
 // Modes 1–10 in docs/bonus-verification.md. Mode 11 handles the two specialized types.
-type General = Exclude<BonusType, "resistance" | "deflection">;
+type General = Exclude<BonusType, "resistance" | "deflection" | "armor" | "shield">;
 export const bonuses: { [K in General]: (amount: Amount) => { type: K; amount: Amount } } = {
   alchemical, competence, enhancement, insight, luck, morale, profane, sacred, trait, circumstance,
 };

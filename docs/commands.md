@@ -70,6 +70,7 @@ operating system interrupts that step, rerun the build before installing.
 | --- | --- |
 | `bun test` or `bun run test` | Fast unit tests in `test/`, including compiler output and simulator primitives |
 | `bun run verify:sim` | Focused [character simulation](simulator.md) and recorded Hero Lab cases |
+| `bun run verify:browser` | Pack Type20, bundle the public evaluator and replay the recorded bonuses in a local Chromium page with network requests blocked. Set `TYPE20_BROWSER` to choose an executable. |
 | `bun run verify` | Includes the simulation suite, offline builds, saved layouts, XML round trips and [generated checks](property-testing.md) with a fixed seed |
 | `bun run verify:extended` | Full verification with a fresh seed printed for replay. Set `FC_RUNS` to increase trials per property. |
 | `bun run test:all` | Type checking, linting, unit tests and offline verification |

@@ -9,7 +9,8 @@
     "verify:catalogs": "bun run check && bun tools/build-catalogs.ts --verify",
     "probe": "bun src/cli.ts diagnostics/probe.ts && bun test/simulation/probe.ts",
     "test": "bun test",
-    "verify:sim": "bun test ./verify/sheet.test.ts ./verify/pathfinder.test.ts ./verify/composition.test.ts ./verify/substitution.test.ts ./verify/resolution.test.ts ./verify/adjustments.test.ts ./verify/calibration.test.ts ./verify/gear.test.ts",
+    "verify:browser": "bun tools/offline-simulator.ts",
+    "verify:sim": "bun test ./verify/simulator.test.ts ./verify/sheet.test.ts ./verify/pathfinder.test.ts ./verify/composition.test.ts ./verify/substitution.test.ts ./verify/resolution.test.ts ./verify/adjustments.test.ts ./verify/calibration.test.ts ./verify/gear.test.ts",
     "compare:output": "bun tools/compare-output.ts",
     "verify": "bun test ./verify/",
     "verify:extended": "FC_ROTATE=1 bun test ./verify/",
@@ -19,11 +20,11 @@
   "type": "module",
   "packageManager": "bun@1.5.0",
   "dependencies": {
-    "@types/bun": "1.5.0"
+    "@types/bun": "1.5.0",
+    "saxes": "6.0.0"
   },
   "devDependencies": {
-    "fast-check": "5.0.1",
-    "saxes": "6.0.0"
+    "fast-check": "5.0.1"
   },
   "overrides": {
     "undici-types": "8.14.1"
@@ -34,6 +35,8 @@
     "url": "git+https://github.com/klimkin/type20.git"
   },
   "exports": {
+    "./simulator": "./src/simulator/index.ts",
+    "./simulator/build": "./src/simulator-build/index.ts",
     "./core": "./src/core.ts",
     "./pf1": "./src/pf1/index.ts",
     "./custom-forms": "./src/pf1/custom-forms.ts",

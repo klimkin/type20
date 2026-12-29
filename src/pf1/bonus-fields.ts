@@ -15,6 +15,7 @@ export const bonusFields = {
 
 export const restrictedBonusFields = {
   resistance: ["save", "svResist"], deflection: ["armorClass", "tACDeflect"],
+  armor: ["armorClass", "tACArmor"], shield: ["armorClass", "tACShield"],
 } as const;
 
 export const dodgeField = "tACDodge";

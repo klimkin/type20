@@ -1,0 +1,117 @@
+import effects from "../diagnostics/companion-effects";
+import { catalog, feat } from "type20/pf1";
+import * as fc from "fast-check";
+import { property } from "./property";
+import foretell from "../rules/foretell";
+import { expect, test } from "bun:test";
+import { compile } from "type20/herolab";
+import { buildCatalog } from "type20/simulator/build";
+import { createSimulator } from "type20/simulator";
+import trials from "../diagnostics/bonus-totals";
+import { pathfinder } from "../test/simulation/pathfinder";
+
+// rules/foretell.ts keeps the wizard's daily budget separate from each recipient.
+test("A3 spending a round does not create an aura on the recipient", () => {
+  const budget = catalog({ name: "Budget", records: [feat({ id: "fRounds", name: "Rounds" })] });
+  const { evaluate, resolve } = createSimulator(buildCatalog("budget", budget, foretell));
+  const request = { character: { scores: { aDEX: 10 }, initiative: 0 }, entries: [{ id: "fRounds" }],
+    controls: [{ instance: "fRounds", pool: "daily", cost: 1 }], resources: [{ id: "daily", maximum: 8, spent: 0 }] };
+  const proposal = resolve(request, "fRounds");
+  expect(proposal.change).toEqual({ instance: "fRounds", pool: "daily", before: 0, after: 1 });
+  expect(request.resources[0]!.spent).toBe(0);
+  const after = evaluate({ ...request, resources: [{ ...request.resources[0]!, spent: proposal.change!.after }] });
+  expect(after.actions[0]!.remaining).toBe(7);
+  expect(after.totals.Initiative!.value).toBe(0);
+});
+
+// A4 import contract. The original 18 already includes the active armor.
+test("A4 never adds an imported effect twice or guesses the result of its expiry", () => {
+  const { evaluate } = createSimulator(buildCatalog("import", effects));
+  const imported = { ac: { value: 18, includes: ["ward"] } };
+  const request = { character: {}, entries: [{ id: "pT20Mage", instance: "ward" }], imported };
+  expect(evaluate(request).totals.ac).toEqual({ status: "imported", value: 18, sources: [] });
+  for (const entries of [[], [{ ...request.entries[0]!, fields: { pIsOn: 0 } }]]) {
+    const result = evaluate({ ...request, entries });
+    expect(result.totals.ac).toEqual({ status: "unresolved", lastKnown: 18, sources: [] });
+    expect(result.diagnostics.some(d => d.field === "ac" && d.instance === "ward")).toBe(true);
+  }
+});
+
+// A4 invalid catalog references must not enable the affected action.
+test("A4 blocks only bad sources and preserves independent calculations", () => {
+  const loop = catalog({ name: "Loop", records: [
+    feat({ id: "fLoopA", name: "A", grants: ["fLoopB"] }),
+    feat({ id: "fLoopB", name: "B", grants: ["fLoopA"] }),
+  ] });
+  const { evaluate, resolve } = createSimulator(buildCatalog("invalid", loop, effects));
+  const entries = ["fLoopA", "missing", "pT20Mage"].map(id => ({ id }));
+  const request = { character: { scores: { aDEX: 10 } }, entries,
+    controls: entries.map(({ id }) => ({ instance: id, pool: "shared", cost: 1 })),
+    resources: [{ id: "shared", maximum: 1, spent: 0 }] };
+  const result = evaluate(request);
+  expect(result.diagnostics.find(d => d.field === "grants")?.message).toContain("fLoopA → fLoopB → fLoopA");
+  expect(result.diagnostics.find(d => d.field === "definition")?.id).toBe("missing");
+  expect(result.totals.ac!.value).toBe(14);
+  for (const id of ["missing", "fLoopA"]) expect(resolve(request, id).change).toBeUndefined();
+  expect(resolve(request, "pT20Mage").change?.after).toBe(1);
+});
+
+const replay = createSimulator(buildCatalog("repeat", effects, foretell));
+property("A3 independent effects survive reordering and JSON replay",
+  fc.record({ speed: fc.integer({ min: 1, max: 20 }), dex: fc.integer({ min: 1, max: 30 }),
+    mask: fc.integer({ min: 0, max: 7 }) }), ({ speed, dex, mask }) => {
+    const character = { scores: { aDEX: dex }, speed: speed * 5, saves: { svRef: 0 }, initiative: 0 };
+    const entries = ["pT20Mage", "pT20Slow", "pT20FtlA"].filter((_, i) => mask & (1 << i)).map(id => ({ id }));
+    const before = replay.evaluate({ character, entries });
+    const after = replay.evaluate(JSON.parse(JSON.stringify({ character, entries: [...entries].reverse() })));
+    expect(after.totals).toEqual(before.totals);
+    // Slow's text rounds half speed down to the next five feet.
+    expect(after.totals.speed!.value).toBe((mask & 2 ? Math.floor(speed / 2) : speed) * 5);
+  });
+
+test("A1 both entry points replay docs/bonus-verification.md, Skill and save reads", () => {
+  const run = pathfinder(compile(trials));
+  const catalog = buildCatalog("observed", trials);
+  const { evaluate } = createSimulator(catalog);
+  const character = { skills: { skStealth: { base: 0 } }, saves: { svWill: 0, svFort: 0, svRef: 0 },
+    scores: { aWIS: 10, aCON: 10, aDEX: 10 }, speed: 30, initiative: 0, concentration: 0 };
+  const rows = [[2,2,2,2], [9,9,11,11], [9,14,11,15], [9,14,11,13]];
+  for (const [i, expected] of rows.entries()) {
+    const entries = trials.slice(0, i + 1).map(({ id }) => ({ id }));
+    const request = { character, entries };
+    const before = JSON.stringify({ catalog, request });
+    const result = evaluate(request);
+    expect(result.diagnostics).toEqual([]);
+    const { fields, totals } = result;
+    expect([fields.skStealth, totals.skStealth!.value, fields.svWill, totals.svWill!.value]).toEqual(expected);
+    const legacy = run(character, ...entries);
+    expect([legacy.hero.sheet.skStealth, legacy.totals.skStealth, legacy.hero.sheet.svWill, legacy.totals.svWill]).toEqual(expected);
+    expect(evaluate(request)).toEqual(JSON.parse(JSON.stringify(result)));
+    expect(JSON.stringify({ catalog, request })).toBe(before);
+  }
+});
+
+// docs/simulator-calibration.md, A3. Each row is an independent observation.
+// Columns are AC, touch, flat-footed, speed, attack, Reflex, initiative and concentration.
+test("A3 native spell adjustments and Type20 Foretell on the unsaved druid", () => {
+  const { evaluate } = createSimulator(buildCatalog("druid", effects, foretell));
+  const character = {
+    scores: { aDEX: 10, aWIS: 10, aCON: 10 }, speed: 30, initiative: 0, concentration: 1,
+    saves: { svRef: 0, svFort: 2, svWill: 2 }, level: 1, bab: 0,
+  };
+  const rows = [
+    [10,10,10,30,0,0,0,1], [14,10,14,30,0,0,0,1],
+    [9,9,9,15,-1,-1,0,1], [13,9,13,15,-1,-1,0,1],
+    [10,10,10,30,2,2,2,1], [14,10,14,30,2,2,2,1],
+    [9,9,9,15,1,1,2,1], [13,9,13,15,1,1,2,1],
+  ];
+  for (const [mask, expected] of rows.entries()) {
+    const entries = ["pT20Mage", "pT20Slow", "pT20FtlA"].map((id, i) =>
+      ({ id, fields: { pIsOn: (mask >> i) & 1 } }));
+    const { diagnostics, totals } = evaluate({ character, entries });
+    expect(diagnostics).toEqual([]);
+    expect(["ac","touch","flatFooted","speed","Attack","svRef","Initiative","concentration"]
+      .map(id => totals[id]!.value)).toEqual(expected);
+  }
+  expect(evaluate({ character, entries: [] }).totals.ac!.value).toBe(10);
+});
