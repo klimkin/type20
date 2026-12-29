@@ -105,6 +105,8 @@ function loopBody(body: Effects,s: Scope,kind: "eachpick" | "eachthing") {
   return indent(flag ? guardLoop(flag,code) : code);
 }
 export const forEachPick = (source: Query,body: Effects,filter?: Filter) => iterate(source,body,filter,false);
+export const forEachSibling = (component: string, body: Effects) =>
+  effect(s => `foreach pick in parent.gizmo from ${key(component)}\n${loopBody(body,s,"eachpick")}\nnexteach`);
 // Hero Lab evaluates the text as a tag expression for each pick.
 export const forEachPickWhere = (component: string,expression: string,body: Effects) =>
   effect(s => `foreach pick in hero from ${key(component)} where ${expression}\n${loopBody(body,s,"eachpick")}\nnexteach`);

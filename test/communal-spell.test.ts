@@ -3,7 +3,19 @@ import { compile } from "type20/herolab";
 import communal from "../examples/communal-spell";
 import { parseXml } from "../tools/xml";
 import { granted } from "./simulation/adjustments";
-import { valid } from "./simulation/script";
+import { script, valid } from "./simulation/script";
+
+// The prepared entry must explain the house rule without hiding the base spell.
+test("Communal Protection from Good keeps its exact title and explains how to share time", () => {
+  const power = parseXml(compile(communal)).one("thing", { compset: "Metamagic" });
+  const carrier = { livename: "Communal protection from good", CustDesc: "Original protection effects." };
+  const siblings = [{ fields: { name: "Protection from Good" }, tags: ["component.BaseSpell"] }];
+  for (const evaluation of power.all("eval")) script(evaluation.text)({}, { carrier, siblings });
+  expect(carrier.livename).toBe("Communal Protection from Good");
+  expect(carrier.CustDesc).toContain("willing recipients");
+  expect(carrier.CustDesc).toContain("3, 3 and 2 minutes");
+  expect(carrier.CustDesc).toContain("Original protection effects.");
+});
 
 // Reproduce the cleric and multiclass preparation trials in docs/metamagic.md.
 test("Communal Spell is free to clerics and costs one higher cleric slot", () => {

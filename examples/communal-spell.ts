@@ -11,6 +11,15 @@ const communalSpell = metamagicFeat({
     id: "mmT20Comm", label: "Communal", slotIncrease: 1,
     castingClass: classes.cleric, excludePersonal: true,
     excludeDurations: ["instantaneous", "permanent", "concentration", "rounds"],
+    castingNote: prose`
+      **Communal** Touch willing recipients. Split the listed duration as
+      evenly as possible, in whole increments of one caster level or one
+      listed time unit for a fixed duration. Each recipient needs at least
+      one increment. Pay costly material components for each recipient.
+
+      **Example** At caster level 8, a spell lasting 1 minute per level
+      gives three recipients 3, 3 and 2 minutes.
+    `,
   },
   summary: "Divide a beneficial cleric spell's duration among willing creatures.",
   description: prose`

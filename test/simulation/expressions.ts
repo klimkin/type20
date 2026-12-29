@@ -50,6 +50,7 @@ export type Options = Menus & {
   parent?: Fields;
   carrier?: Fields;
   carrierTags?: readonly string[];
+  siblings?: readonly PickState[];
   anchor?: Fields;
   master?: PickState;
   definitions?: Record<string, PickState>;

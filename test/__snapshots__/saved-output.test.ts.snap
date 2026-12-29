@@ -5867,6 +5867,14 @@ exports[`examples/communal-spell.ts builds the same files as before: output/Type
     <fieldval field="mmLevel" value="1"/>
     <fieldval field="mmAbbr" value="Communal"/>
     <tag group="MMPrereq" tag="fT20ComSpl"/>
+    <eval phase="Render" priority="99999999"><![CDATA[foreach pick in parent.gizmo from BaseSpell
+  if (length(parent.field[livename].text) >= length(eachpick.field[name].text)) then
+    if (compare(uppercase(right(parent.field[livename].text,length(eachpick.field[name].text))),uppercase(eachpick.field[name].text)) = 0) then
+      parent.field[livename].text = left(parent.field[livename].text,length(parent.field[livename].text) - length(eachpick.field[name].text)) & eachpick.field[name].text
+    endif
+  endif
+nexteach
+parent.field[CustDesc].text = "{b}Communal{/b} Touch willing recipients. Split the listed duration as evenly as possible, in whole increments of one caster level or one listed time unit for a fixed duration. Each recipient needs at least one increment. Pay costly material components for each recipient.{br}{br}{b}Example{/b} At caster level 8, a spell lasting 1 minute per level gives three recipients 3, 3 and 2 minutes." & "{br}{br}" & parent.field[CustDesc].text]]></eval>
     <exprreq message="Prepare this spell as a cleric."><![CDATA[parent.tagis[SpellType.cHelpClr] <> 0]]></exprreq>
     <exprreq message="Cannot modify a personal spell."><![CDATA[tagis[sRange.Personal] = 0]]></exprreq>
     <exprreq message="Cannot modify instantaneous spells."><![CDATA[tagis[sDuration.Instant] = 0]]></exprreq>

@@ -55,6 +55,8 @@ export function tagFilter(source: string, use: TagUse) {
 }
 
 function collection(line: string, use: TagUse): (f: Frame) => Iterable<PickState> {
+  if (line === "foreach pick in parent.gizmo from BaseSpell")
+    return f => required(f.siblings, line).filter(pick => pick.tags.includes("component.BaseSpell"));
   const children = /^foreach pick in gizmo from (BaseInPlay|Tracker)$/.exec(line);
   if (children) return function* (f) {
     const component = children[1] === "BaseInPlay" ? "InPlay" : "Tracker";

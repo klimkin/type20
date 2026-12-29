@@ -2,10 +2,28 @@ import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import { catalog, classes, metamagicFeat, skills } from "type20/pf1";
 import { parseXml } from "../tools/xml";
-import { valid } from "./simulation/script";
+import { script, valid } from "./simulation/script";
 
 const feat = { id: "fEcho", name: "Echo Spell" };
 const modifier = { id: "mmEcho", label: "Echoing", slotIncrease: 2 };
+
+// The game supplies a lowercased name but retains the original spell in
+// the same custom spell as the power (docs/metamagic.md).
+test("a modifier preserves the spell's spelling, other powers and unrelated names", () => {
+  const power = metamagicFeat({ ...feat, modifier });
+  const doc = parseXml(compile(catalog({ name: "Echo", records: [power] })));
+  const entry = doc.one("thing", { compset: "Metamagic" });
+  const siblings = [{ fields: { name: "Bear's Endurance" }, tags: ["component.BaseSpell"] }];
+  for (const [before, after] of [
+    ["Echoing bear's endurance", "Echoing Bear's Endurance"],
+    ["Silent echoing bear's endurance", "Silent echoing Bear's Endurance"],
+    ["My preparation", "My preparation"],
+  ] as const) {
+    const carrier: { livename: string; CustDesc: string } = { livename: before, CustDesc: "Original spell." };
+    for (const evaluation of entry.all("eval")) script(evaluation.text)({}, { carrier, siblings });
+    expect(carrier).toEqual({ livename: after, CustDesc: "Original spell." });
+  }
+});
 
 // Native pairing and slot contract observed in the Pathfinder editor (docs/metamagic.md).
 test("each power requires its own feat and carries its own slot cost and prefix", () => {
@@ -47,6 +65,7 @@ test("direct builds refuse invalid metamagic options", () => {
     expect(() => metamagicFeat({ ...feat, modifier: { ...modifier, slotIncrease } })).toThrow(/slot increase/);
   expect(() => metamagicFeat({ ...feat, modifier: { ...modifier, id: "FEcho" } })).toThrow(/separate IDs/);
   expect(() => metamagicFeat({ ...feat, modifier: { ...modifier, label: " " } })).toThrow(/label/);
+  expect(() => metamagicFeat({ ...feat, modifier: { ...modifier, castingNote: " " } })).toThrow(/casting note/);
   // @ts-expect-error A skill cannot supply a spell slot.
   expect(() => metamagicFeat({ ...feat, modifier: { ...modifier, castingClass: skills.fly } })).toThrow(/class reference/);
   // @ts-expect-error Duration names are checked in direct builds too.

@@ -1,6 +1,8 @@
 import { checkObject, checkShape, ruleLabel, thingId, withRuleContext } from "../compiler/identity";
 import { type CatalogRecord, type NamedRef, tag } from "../compiler/records";
-import { absent, present, requireThat, self, tagValue, type Program } from "../program";
+import { absent, atLeast, each, format, left, length, on, present, requireThat, right, same, self, set, subtract,
+  tagValue, textField, uppercase, when, type Program } from "../program";
+import { forEachSibling } from "../compiler/effects";
 import { parent } from "./expressions";
 import { feat } from "./feat";
 import { lookup, quantity, requireKind } from "./validation";
@@ -15,9 +17,31 @@ const durations = {
 type Modifier = {
   id: string; label: string; slotIncrease: number;
   castingClass?: NamedRef<"class">;
+  castingNote?: string;
   excludePersonal?: boolean;
   excludeDurations?: readonly (keyof typeof durations)[];
 };
+
+function preparedSpell(modifier: Modifier) {
+  // Hero Lab lowercases the base spell when it builds the combined name.
+  // Restore only that suffix so other metamagic prefixes survive.
+  const name = textField("livename", parent);
+  const original = textField("name", each);
+  const suffix = length(original);
+  const description = textField("CustDesc", parent);
+  return on("presentation", [
+    forEachSibling("BaseSpell", [
+      when(atLeast(length(name), suffix), [
+        when(same(uppercase(right(name, suffix)), uppercase(original)), [
+          set(name, format(left(name, subtract(length(name), suffix)), original)),
+        ]),
+      ]),
+    ]),
+    ...(modifier.castingNote ? [
+      set(description, format(modifier.castingNote.replaceAll("\\n", "{br}"), "{br}{br}", description)),
+    ] : []),
+  ]);
+}
 
 function modifierRequirements(modifier: Modifier) {
   const programs: Program[] = [];
@@ -46,11 +70,12 @@ export function metamagicFeat(spec: Parameters<typeof feat>[0] & { modifier: Mod
   const base = feat(options);
   return withRuleContext(ruleLabel(spec.id, spec.name), () => {
     checkShape(modifier, { id: "string", label: "string", slotIncrease: "value", castingClass: "value?",
-      excludePersonal: "boolean?", excludeDurations: "array?" }, "modifier");
+      castingNote: "string?", excludePersonal: "boolean?", excludeDurations: "array?" }, "modifier");
     const { id, label, slotIncrease } = modifier;
     thingId(id);
     if (id.toLowerCase() === spec.id.toLowerCase()) throw Error("Use separate IDs for the feat and modifier");
     if (!label.trim()) throw Error("Missing metamagic label");
+    if (modifier.castingNote !== undefined && !modifier.castingNote.trim()) throw Error("Empty casting note");
     quantity(slotIncrease, "slot increase", undefined, 0, 9);
     const { name, description, summary, sources } = spec;
     return {
@@ -61,7 +86,7 @@ export function metamagicFeat(spec: Parameters<typeof feat>[0] & { modifier: Mod
           ...(summary && { summary }), ...(sources && { sources }) },
         uniqueness: "unique", fields: { mmLevel: slotIncrease, mmAbbr: label },
         tags: [tag("MMPrereq", spec.id)],
-        programs: modifierRequirements(modifier),
+        programs: [...modifierRequirements(modifier), preparedSpell(modifier)],
       },
     };
   });

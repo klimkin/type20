@@ -6,6 +6,11 @@ stable IDs. The modifier's `label` prefixes the prepared spell name and
 `slotIncrease` is a whole number from 0 to 9. Hero Lab calculates the slot
 cost in **Custom / Metamagic Spell**.
 
+The modifier preserves the base spell's capitalization, including words
+such as “from” in **Communal Protection from Good**. Put instructions
+needed at the table in `modifier.castingNote`. Type20 adds that note
+above the original spell text. Use `prose` for emphasis and paragraphs.
+
 The optional `castingClass` restricts the class preparing the spell.
 Use `excludePersonal` for personal range and `excludeDurations` for any
 of `instantaneous`, `permanent`, `concentration` and `rounds`. These are
@@ -41,8 +46,8 @@ Spell**, pick the base spell and add **Communal Spell**. Hero Lab names
 the prepared spell and charges a slot one level higher.
 
 Check that the spell benefits a single creature other than just the
-caster and has a suitable duration. At casting, divide the duration
-among willing recipients using the increments in the feat description.
+caster and has a suitable duration. Follow the note on the prepared
+spell to divide the duration among willing recipients.
 Hero Lab keeps the base duration. It doesn't track the recipients or
 divide their time automatically.
 
@@ -63,6 +68,11 @@ On an unsaved cleric 3 with Wisdom 12, adding a +1 Communal power to
 Shield of Faith showed total spell level 2. The cleric panel showed
 **Communal shield of faith** and used the ordinary second-level slot,
 leaving the first-level slots untouched.
+
+Hero Lab generated **Communal protection from good** in the prepared
+spell's live name. Its child list still showed **Protection from Good**.
+The custom spell's `CustDesc` field contained the base spell text and its
+`DescAppend` field was empty.
 
 A second trial used Resistance on a cleric 1 / druid 1. Checking
 `SpellType` directly on the chooser incorrectly flagged both classes.
