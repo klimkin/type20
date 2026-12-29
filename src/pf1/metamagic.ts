@@ -77,7 +77,10 @@ export function metamagicFeat(spec: Parameters<typeof feat>[0] & { modifier: Mod
     if (!label.trim()) throw Error("Missing metamagic label");
     if (modifier.castingNote !== undefined && !modifier.castingNote.trim()) throw Error("Empty casting note");
     quantity(slotIncrease, "slot increase", undefined, 0, 9);
-    const { name, description, summary, sources } = spec;
+    const { name, description, sources } = spec;
+    // Hero Lab appends the power's summary to the prepared spell. A
+    // casting note already explains the modifier above the spell text.
+    const summary = modifier.castingNote ? undefined : spec.summary;
     return {
       ...base, uniqueness: "useronce",
       tags: [...base.tags ?? [], tag("fCategory", "Metamagic")],

@@ -10,9 +10,10 @@ const modifier = { id: "mmEcho", label: "Echoing", slotIncrease: 2 };
 // The game supplies a lowercased name but retains the original spell in
 // the same custom spell as the power (docs/metamagic.md).
 test("a modifier preserves the spell's spelling, other powers and unrelated names", () => {
-  const power = metamagicFeat({ ...feat, modifier });
+  const power = metamagicFeat({ ...feat, modifier, summary: "Repeat the spell." });
   const doc = parseXml(compile(catalog({ name: "Echo", records: [power] })));
   const entry = doc.one("thing", { compset: "Metamagic" });
+  expect(entry.attr("summary")).toBe("Repeat the spell.");
   const siblings = [{ fields: { name: "Bear's Endurance" }, tags: ["component.BaseSpell"] }];
   for (const [before, after] of [
     ["Echoing bear's endurance", "Echoing Bear's Endurance"],

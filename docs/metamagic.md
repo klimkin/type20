@@ -9,7 +9,9 @@ cost in **Custom / Metamagic Spell**.
 The modifier preserves the base spell's capitalization, including words
 such as “from” in **Communal Protection from Good**. Put instructions
 needed at the table in `modifier.castingNote`. Type20 adds that note
-above the original spell text. Use `prose` for emphasis and paragraphs.
+above the original spell text. The summary stays on the feat. Type20
+also supplies it to the power when there is no casting note. Use `prose`
+for emphasis and paragraphs.
 
 The optional `castingClass` restricts the class preparing the spell.
 Use `excludePersonal` for personal range and `excludeDurations` for any
@@ -73,6 +75,11 @@ Hero Lab generated **Communal protection from good** in the prepared
 spell's live name. Its child list still showed **Protection from Good**.
 The custom spell's `CustDesc` field contained the base spell text and its
 `DescAppend` field was empty.
+
+On **Communal Protection from Spores**, the prepared spell showed the
+correct capitalization and the casting note above the base spell text.
+With a summary on the metamagic power, Hero Lab also displayed
+“Communal Spell” and the summary below the spell text.
 
 A second trial used Resistance on a cleric 1 / druid 1. Checking
 `SpellType` directly on the chooser incorrectly flagged both classes.

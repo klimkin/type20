@@ -7,14 +7,19 @@ import { script, valid } from "./simulation/script";
 
 // The prepared entry must explain the house rule without hiding the base spell.
 test("Communal Protection from Good keeps its exact title and explains how to share time", () => {
-  const power = parseXml(compile(communal)).one("thing", { compset: "Metamagic" });
+  const doc = parseXml(compile(communal));
+  const power = doc.one("thing", { compset: "Metamagic" });
   const carrier = { livename: "Communal protection from good", CustDesc: "Original protection effects." };
   const siblings = [{ fields: { name: "Protection from Good" }, tags: ["component.BaseSpell"] }];
   for (const evaluation of power.all("eval")) script(evaluation.text)({}, { carrier, siblings });
   expect(carrier.livename).toBe("Communal Protection from Good");
   expect(carrier.CustDesc).toContain("willing recipients");
-  expect(carrier.CustDesc).toContain("3, 3 and 2 minutes");
-  expect(carrier.CustDesc).toContain("Original protection effects.");
+  expect(carrier.CustDesc).not.toContain("Example");
+  expect(carrier.CustDesc).toEndWith("Original protection effects.");
+  // The modifier summary appeared as a second explanation on Protection
+  // from Spores. Keep the summary on the feat alone (docs/metamagic.md).
+  expect(power.attributes.summary).toBeUndefined();
+  expect(doc.one("thing", { compset: "Feat" }).attr("summary")).toContain("duration");
 });
 
 // Reproduce the cleric and multiclass preparation trials in docs/metamagic.md.
