@@ -62,6 +62,19 @@ the duration among willing recipients.
 Hero Lab keeps the base duration. It doesn't track the recipients or
 divide their time automatically.
 
+## Regression coverage
+
+The [modifier tests](../test/metamagic.test.ts) exercise duration
+exclusions one at a time. They also grant the same feat through two
+classes and reserve it for spells prepared by a third class. This
+separates learning the feat from using a spell slot.
+
+The [class feat tests](../test/class-feat.test.ts) check the number of
+grants and the resulting save bonus. The [Communal Spell tests](../test/communal-spell.test.ts)
+check the example's eligibility, slot cost, title and casting note.
+The simulator evaluates compiled conditions. Confirm the actual feat
+picker, slot consumption and multiclass grant count in Hero Lab.
+
 ## Live observations
 
 An unsaved cleric 1 gained one green bonus feat and retained the

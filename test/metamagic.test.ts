@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { catalog, classes, metamagicFeat, skills } from "type20/pf1";
+import { catalog, classes, classFeat, metamagicFeat, skills } from "type20/pf1";
 import { parseXml } from "../tools/xml";
+import { granted } from "./simulation/adjustments";
 import { script, valid } from "./simulation/script";
 
 const feat = { id: "fEcho", name: "Echo Spell" };
@@ -61,7 +62,54 @@ test("a power checks the casting class separately from base spell characteristic
     expect(allowed("cHelpClr", duration)).toBe(false);
 });
 
+// docs/metamagic.md, duration exclusions are independent. A single
+// exclusion must leave every other kind of spell available.
+test("each duration exclusion rejects only its own spells", () => {
+  const cases = [
+    ["instantaneous", "Instant"], ["permanent", "Permanent"],
+    ["rounds", "Round"], ["concentration", "Concent"],
+  ] as const;
+  for (const [exclude, blocked] of cases) {
+    const power = metamagicFeat({ ...feat, modifier: { ...modifier, excludeDurations: [exclude] } });
+    const entry = parseXml(compile(catalog({ name: "Echo", records: [power] }))).one("thing", { id: modifier.id });
+    const allowed = (...tags: string[]) => entry.all("exprreq").every(rule =>
+      valid("validif (" + rule.text + ")", {}, { tags: tags.map(tag => "sDuration." + tag) }));
+    for (const [, duration] of cases) expect(allowed(duration)).toBe(duration !== blocked);
+    expect(allowed("Minute", "PerLevel")).toBe(true);
+    expect(allowed("PerLevel", blocked)).toBe(false);
+  }
+});
+
+// docs/metamagic.md, Grant a feat automatically. In this rule clerics
+// and rogues learn Echo once, but only druid preparations can use it.
+test("a shared metamagic grant and the preparing class are independent", () => {
+  const power = metamagicFeat({ ...feat, modifier: { ...modifier, castingClass: classes.druid },
+    sources: [{ source: "EchoBook" }] });
+  const records = classFeat({ id: "mEcho", classes: [classes.rogue, classes.cleric], feat: power });
+  const doc = parseXml(compile(catalog({ name: "Echo", records })));
+  const entry = doc.one("thing", { compset: "Metamagic" });
+  const required = entry.one("tag", { group: "MMPrereq" }).attr("tag");
+  for (const thing of doc.all("thing")) expect(thing.one("usesource").attr("source")).toBe("EchoBook");
+  const grants = doc.all("thing").flatMap(t => t.all("bootstrap")).filter(g => g.attr("thing") === required);
+  function copies(...tags: string[]) {
+    return grants.filter(g => granted(g.one("containerreq").text, tags)).length;
+  }
+  expect(copies("Classes.Druid")).toBe(0);
+  expect(copies("Classes.Rogue", "Classes.Druid")).toBe(1);
+  expect(copies("Classes.Cleric", "Classes.Druid")).toBe(1);
+  expect(copies("Classes.Cleric", "Classes.Druid", "Classes.Rogue", "Classes.Rogue")).toBe(1);
+  // The multiclass hero prepares the same spell from either class list.
+  function preparedBy(caster: string) {
+    return entry.all("exprreq").every(rule => valid("validif (" + rule.text + ")", {}, {
+      tags: ["sClass.cHelpClr", "sClass.cHelpDrd"], carrierTags: ["SpellType." + caster],
+    }));
+  }
+  expect(preparedBy("cHelpClr")).toBe(false);
+  expect(preparedBy("cHelpDrd")).toBe(true);
+});
+
 test("direct builds refuse invalid metamagic options", () => {
+  expect(() => metamagicFeat({ ...feat, modifier: { ...modifier, slotIncrease: 9 } })).not.toThrow();
   for (const slotIncrease of [-1, 1.5, 10, NaN])
     expect(() => metamagicFeat({ ...feat, modifier: { ...modifier, slotIncrease } })).toThrow(/slot increase/);
   expect(() => metamagicFeat({ ...feat, modifier: { ...modifier, id: "FEcho" } })).toThrow(/separate IDs/);

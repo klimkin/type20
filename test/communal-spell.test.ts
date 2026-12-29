@@ -23,30 +23,31 @@ test("Communal Protection from Good keeps its exact title and explains how to sh
   expect(catalog.one("thing", { compset: "Feat" }).attr("summary")).toContain("duration");
 });
 
-function eligible(classes: string[], caster: string, ...durations: string[]) {
+function eligible(classes: string[], caster: string, range: string, ...durations: string[]) {
   const required = modifier.one("tag", { group: "MMPrereq" }).attr("tag");
   const grant = catalog.one("thing", { compset: "Mechanics" }).one("bootstrap", { thing: required });
   return granted(grant.one("containerreq").text, classes) &&
     modifier.all("exprreq").every(rule => valid("validif (" + rule.text + ")", {}, {
-      carrierTags: ["SpellType." + caster], tags: ["sRange.Touch", ...durations.map(d => "sDuration." + d)],
+      carrierTags: ["SpellType." + caster], tags: ["sRange." + range, ...durations.map(d => "sDuration." + d)],
     }));
 }
 
 // Reproduce the cleric and multiclass preparation trials in docs/metamagic.md.
 test("Communal Spell is free to clerics and costs one higher cleric slot", () => {
-  expect(eligible(["Classes.Druid"], "cHelpDrd", "Minute")).toBe(false);
+  expect(eligible(["Classes.Druid"], "cHelpDrd", "Touch", "Minute")).toBe(false);
   const both = ["Classes.Cleric", "Classes.Druid"];
-  expect(eligible(both, "cHelpDrd", "Minute")).toBe(false);
-  expect(eligible(both, "cHelpClr", "Minute")).toBe(true);
+  expect(eligible(both, "cHelpDrd", "Touch", "Minute")).toBe(false);
+  expect(eligible(both, "cHelpClr", "Touch", "Minute")).toBe(true);
   expect(modifier.one("fieldval", { field: "mmLevel" }).attr("value")).toBe("1");
   expect(modifier.one("fieldval", { field: "mmAbbr" }).attr("value")).toBe("Communal");
 });
 
 // Communal Spell house rule in docs/metamagic.md.
 test("fixed rounds and rounds per level qualify unless the spell requires concentration", () => {
-  const cleric = (...durations: string[]) => eligible(["Classes.Cleric"], "cHelpClr", ...durations);
+  const cleric = (...durations: string[]) => eligible(["Classes.Cleric"], "cHelpClr", "Touch", ...durations);
   expect(cleric("Round")).toBe(true);
   expect(cleric("Round", "PerLevel")).toBe(true);
+  expect(eligible(["Classes.Cleric"], "cHelpClr", "Personal", "Round", "PerLevel")).toBe(false);
   expect(cleric("Concent")).toBe(false);
   expect(cleric("Concent", "Round", "PerLevel")).toBe(false);
   expect(cleric("Concent", "Minute")).toBe(false);
