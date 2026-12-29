@@ -17,7 +17,9 @@ The optional `castingClass` restricts the class preparing the spell.
 Use `excludePersonal` for personal range and `excludeDurations` for any
 of `instantaneous`, `permanent`, `concentration` and `rounds`. These are
 native validation warnings. The Everything filter can show invalid options.
-The player checks restrictions expressed only in the spell text.
+Check the spell text even when no warning appears. For example, the
+cleric's Detect Magic required concentration but drew no warning in the
+[live trial](#range-and-duration-warnings).
 
 ## Grant a feat automatically
 
@@ -115,3 +117,22 @@ level 1 and warned on druid preparation. The base spell's class list
 cannot distinguish those cases. Changing the cleric base spell to Bleed
 turned the power red. Switching back to Resistance cleared the warning.
 The duration check reads the chooser's own `sDuration` tags.
+
+### Range and duration warnings
+
+In Hero Lab 8.9h with Pathfinder 14.19, an unsaved cleric used four
+zero-cost powers, each with just one exclusion. In **Custom / Metamagic
+Spell**, the following choices turned the corresponding power red.
+
+| Exclusion | Warning | No warning for this exclusion |
+| --- | --- | --- |
+| Personal range | Divine Favor | Bestow Curse |
+| Permanent duration | Bestow Curse | Divine Favor |
+| Concentration | Detect Evil | Detect Magic |
+| Rounds | Command | Divine Favor |
+
+The spell picker described both Detect Evil and Detect Magic as requiring
+concentration. A separate check of the installed base spells found two
+records named Detect Magic. One had `sDuration.Concent` and one did not.
+Type20 checks the tags available on the chosen spell. Looking up another
+spell by name would give ambiguous results.

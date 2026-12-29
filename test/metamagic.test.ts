@@ -62,6 +62,25 @@ test("a power checks the casting class separately from base spell characteristic
     expect(allowed("cHelpClr", duration)).toBe(false);
 });
 
+// docs/metamagic.md, Range and duration warnings. The cleric switched
+// from Divine Favor to Bestow Curse with both powers selected.
+test("switching spells clears the personal warning and triggers the permanent one", () => {
+  const powers = [
+    metamagicFeat({ ...feat, modifier: { ...modifier, excludePersonal: true } }),
+    metamagicFeat({ id: "fBrief", name: "Brief Spell", modifier: {
+      id: "mmBrief", label: "Brief", slotIncrease: 0, excludeDurations: ["permanent"],
+    } }),
+  ];
+  const entries = parseXml(compile(catalog({ name: "Cleric", records: powers })))
+    .all("thing").filter(entry => entry.attr("compset") === "Metamagic");
+  function warnings(...tags: string[]) {
+    return entries.filter(entry => entry.all("exprreq").some(rule =>
+      !valid("validif (" + rule.text + ")", {}, { tags }))).map(entry => entry.attr("name"));
+  }
+  expect(warnings("sRange.Personal", "sDuration.Minute")).toEqual(["Echo Spell"]);
+  expect(warnings("sRange.Touch", "sDuration.Permanent")).toEqual(["Brief Spell"]);
+});
+
 // docs/metamagic.md, duration exclusions are independent. A single
 // exclusion must leave every other kind of spell available.
 test("each duration exclusion rejects only its own spells", () => {
