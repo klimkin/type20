@@ -446,6 +446,24 @@ test("sibling procedures can each supply their own amount", () => {
   expect(() => build(first, label.invoke({ amount: "three" }))).toThrow(/conflicting.*amount/i);
 });
 
+// docs/catalogs.md, nested calls and shared inputs. Diagnostics should
+// point back to the names as written in the procedure declarations.
+test("parameter errors preserve procedure and parameter spelling across case-insensitive matches", () => {
+  const addOne = p.procedure("AddOne", { bonusAmount: "number" }, () => [p.stop]);
+  const build = (outer: p.Procedure) => compile(catalog({ name: "Trial",
+    procedures: [outer, addOne.definition], records: [feat(fixture)],
+  }));
+  for (const call of [addOne.invoke(), p.callable("addone", {}).invoke()]) {
+    const outer = p.procedure("AddTwice", { bonusAmount: "number" }, () => [call]);
+    expect(() => build(outer.definition)).toThrow("Procedures AddTwice and AddOne share parameter bonusAmount.");
+  }
+  const both = p.procedure("AddBoth", {}, () => [
+    addOne.invoke({ bonusAmount: 5 }), p.callable("AddDouble", { BONUSAMOUNT: "number" }).invoke(),
+    p.callable("ADDONE", { bonusAmount: "number" }).invoke({ bonusAmount: 3 }),
+  ]);
+  expect(() => build(both.definition)).toThrow("Procedure AddBoth must supply bonusAmount on every call to AddOne and AddDouble.");
+});
+
 // docs/simulator.md, Nested procedure calls. Hero Lab shares matching
 // declarations even when the caller omits the argument.
 test("a nested call cannot silently replace its caller's output parameter", () => {

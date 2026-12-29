@@ -151,10 +151,10 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
       // Even a parameter omitted from a callable's signature can leak
       // through matching declarations in two adjacent procedure bodies.
       const nested = procedureParameters.get(target);
-      for (const [name, binding] of procedureParameters.get(entry) ?? []) {
-        const other = nested?.get(name);
-        if (other && ![...binding.owners].some(owner => other.owners.has(owner)))
-          throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${name}. Rename one parameter.`);
+      for (const [key, binding] of procedureParameters.get(entry) ?? []) {
+        const other = nested?.get(key);
+        if (other && ![...binding.owners.keys()].some(owner => other.owners.has(owner)))
+          throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${binding.name}. Rename one parameter.`);
       }
     }
     path.pop();
@@ -178,11 +178,11 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
   const calls = procedureCalls(code);
   // A sibling input is safe only if every call supplies it. Include
   // calls made through a second, incomplete callable signature.
-  for (const [name, { owners, assignments }] of scope.parameters) {
+  for (const { name, owners, assignments } of scope.parameters.values()) {
     if (owners.size === 1) continue;
-    const users = calls.filter(call => owners.has(call.toLowerCase()));
+    const users = calls.flatMap(call => owners.get(call.toLowerCase()) ?? []);
     if (owners.has(id.toLowerCase()) || !users.length)
-      throw Error(`Procedure ${id} shares parameter ${name} between ${[...owners].join(" and ")}. Rename one parameter.`);
+      throw Error(`Procedures ${[...owners.values()].join(" and ")} share parameter ${name}. Rename one parameter.`);
     if (assignments !== users.length)
       throw Error(`Procedure ${id} must supply ${name} on every call to ${[...new Set(users)].join(" and ")}.`);
   }

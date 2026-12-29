@@ -122,7 +122,8 @@ export class Scope {
   private referenced = new Set<Local<number | string>>();
   // Classic reserves these words even in local declarations (docs/simulator.md).
   private names = new Set(reserved);
-  readonly parameters = new Map<string,{ kind: string; owners: Set<string>; assignments: number }>();
+  // Match names case-insensitively, but report the first spelling the author used.
+  readonly parameters = new Map<string,{ name: string; kind: string; owners: Map<string,string>; assignments: number }>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
     const id = path.toLowerCase();
@@ -195,8 +196,9 @@ export class Scope {
     const previous = this.parameters.get(id);
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);
-    const binding = previous ?? { kind, owners: new Set<string>(), assignments: 0 };
-    binding.owners.add(owner.toLowerCase());
+    const binding = previous ?? { name, kind, owners: new Map<string,string>(), assignments: 0 };
+    const ownerId = owner.toLowerCase();
+    if (!binding.owners.has(ownerId)) binding.owners.set(ownerId,owner);
     if (supplied) binding.assignments++;
     if (previous) return false;
     this.parameters.set(id,binding);
