@@ -317,6 +317,20 @@ test("procedures require their own permission before each saved edit", () => {
   expect(() => procedureTrial([p.set(p.state.text(), p.state.notes)])).not.toThrow();
 });
 
+test("reading a local after a conditional requires initialization on either path", () => {
+  // docs/catalogs.md, procedure locals. Only assignments on every continuing path count.
+  const scratch = p.local("scratch");
+  function build(yes: p.Effects, no: p.Effects) {
+    return procedureTrial([
+      p.declare(scratch), p.when(p.present(p.state.index), yes, no), p.set(p.state.value(), scratch),
+    ]);
+  }
+  const first = [p.set(scratch, 7)], second = [p.set(scratch, 12)];
+  expect(() => build(first, [])).toThrow(/Trial.*set scratch/);
+  expect(() => build([], second)).toThrow(/Trial.*set scratch/);
+  expect(() => build(first, second)).not.toThrow();
+});
+
 test("a procedure cannot read a previous call's scratch value through a branch or loop", () => {
   const count = p.local("count"), label = p.local("label", "string");
   const condition = p.present(p.state.index);

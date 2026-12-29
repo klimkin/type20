@@ -222,6 +222,17 @@ test("samplePick gives each eligible weapon an equal chance and skips empty sets
   }
 });
 
+test("a saved index selects a complete two-character cell at runtime", () => {
+  // docs/dsl.md, Collections. The index counts cells, even after a header.
+  const cells = p.indexed(p.state.notes, 3, 2, 1);
+  const run = adjustments(xml(p.set(p.state.text(), cells.at(p.state.index))));
+  for (const [usrIndex, expected] of ["A1", "B2", "C3"].entries()) {
+    const fields = { pIsOn: 1, Notes: "!A1B2C3", usrIndex, abText: "" };
+    run("pSupplies", fields);
+    expect(fields.abText).toBe(expected);
+  }
+});
+
 // Source: docs/dsl.md, saved cells retain their neighbors when one is replaced.
 test("indexed saved cells read and replace the first middle and last cell at widths one and two", () => {
   for (const width of [1, 2]) {
