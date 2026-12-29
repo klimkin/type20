@@ -4,7 +4,8 @@
 deities and a family of flying rays. [Gear](../examples/gear.ts) demonstrates
 equipment. [River Patrol](../examples/river-patrol.ts) combines items, companions
 and adjustments. [Outfitter](../examples/advanced/outfitter.ts) builds two
-purchase forms. All four examples build without Hero Lab.
+purchase forms. [Communal Spell](../examples/communal-spell.ts) grants a
+metamagic feat to clerics. All examples build without Hero Lab.
 
 ```powershell
 bun run build:catalogs
@@ -17,6 +18,7 @@ bun run build:catalogs
 | `output/Type20-Outfitter.user` | Two items, shared procedures, 16 validation rules and two purchase forms |
 | `output/Type20-Outfitter.aug` | Two entities with purchase templates and the custom magic item bootstrap |
 | `output/Type20-Gear.user` | Ghost cape, a Strength belt, furs and a cold weather outfit |
+| `output/Type20-Communal-Spell.user` | A cleric house rule with a feat, a metamagic power and an automatic grant |
 
 ## Install
 
@@ -548,7 +550,7 @@ to 10 and leaves a grant of 13 alone.
 
 ## Verify catalog round trips
 
-Run `bun run verify:catalogs` to build all four examples in a temporary
+Run `bun run verify:catalogs` to build all catalog examples in a temporary
 directory. The [verifier](../tools/verify-herolab.ts) imports each document,
 type-checks the generated TypeScript, rebuilds the XML and compares the
 elements, attributes, scripts and child order. It also checks the companion

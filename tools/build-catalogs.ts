@@ -7,6 +7,7 @@ import { verify } from "./verify-herolab";
 
 const catalogs = [
   "examples/river-patrol.ts", "examples/bellwater/index.ts", "examples/advanced/outfitter.ts", "examples/gear.ts",
+  "examples/communal-spell.ts",
 ];
 
 const { values } = argumentsFor({ options: { verify: { type: "boolean" } } });

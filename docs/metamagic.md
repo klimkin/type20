@@ -32,6 +32,20 @@ references are `classes.cleric`, `classes.druid` and `classes.rogue`.
 The granting class determines who receives the feat. A modifier's
 `castingClass` separately determines which slots it can use.
 
+## Try Communal Spell
+
+The [example](../examples/communal-spell.ts) is a Pathfinder 1e house
+rule. Build it with `bun src/cli.ts examples/communal-spell.ts`.
+After installation, open the **Cleric** tab, add a **Custom / Metamagic
+Spell**, pick the base spell and add **Communal Spell**. Hero Lab names
+the prepared spell and charges a slot one level higher.
+
+Check that the spell benefits a single creature other than just the
+caster and has a suitable duration. At casting, divide the duration
+among willing recipients using the increments in the feat description.
+Hero Lab keeps the base duration. It doesn't track the recipients or
+divide their time automatically.
+
 ## Live observations
 
 An unsaved cleric 1 gained one green bonus feat and retained the
