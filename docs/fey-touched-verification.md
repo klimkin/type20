@@ -1,5 +1,11 @@
 # Fey-Touched verification
 
+The [First World Caller](https://www.aonprd.com/ArchetypeDisplay.aspx?FixedName=Wizard+First+World+Caller)
+gets the Fey-Touched template through Fey Familiar, which alters arcane
+bond (*Heroes from the Fringe*, p. 17). That familiar qualifies at first
+level without Improved Familiar. The caster level and feat checks still
+apply to familiars acquiring the template through Improved Familiar.
+
 On December 28, 2026, two temporary adjustments on a new, unsaved
 hero granted the same low-light vision record as Fey-Touched. Two
 grants showed one Low-Light Vision entry in Specials. Turning off

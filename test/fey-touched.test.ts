@@ -39,21 +39,32 @@ test("Fey-Touched raises challenge rating only from five Hit Dice", () => {
   }
 });
 
-test("Fey-Touched familiars require both third caster level and Improved Familiar", () => {
-  // Fey-Touched's 'at 3rd level'; Improved Familiar prerequisites. First World Caller is deliberately excluded pending question 1.
+function familiarFailures(casterLevel: number, improved: boolean, firstWorldCaller: boolean) {
   const knownTags = ["CompIs.cArcFamil", "CompPower.arWizFirstWorldCa"];
+  const creature = hero();
+  creature.tags = ["CompIs.cArcFamil"];
+  if (firstWorldCaller) creature.tags.push("CompPower.arWizFirstWorldCa");
+  return template.all("prereq").filter(prereq => !valid(prereq.one("validate").text, {}, {
+    hero: creature, anchor: { CompLevBas: casterLevel },
+    master: { fields: {}, tags: improved ? ["HasFeat.fImpFamil"] : [] }, knownTags,
+  })).map(prereq => prereq.attr("message"));
+}
+
+test("ordinary Fey-Touched familiars require both third caster level and Improved Familiar", () => {
+  // Fey-Touched's 'at 3rd level'; Improved Familiar prerequisites.
   for (const casterLevel of [2, 3]) for (const improved of [false, true]) {
-    const creature = hero();
-    creature.tags = ["CompIs.cArcFamil"];
-    const failures = template.all("prereq").filter(prereq => !valid(prereq.one("validate").text, {}, {
-      hero: creature, anchor: { CompLevBas: casterLevel },
-      master: { fields: {}, tags: improved ? ["HasFeat.fImpFamil"] : [] }, knownTags,
-    })).map(prereq => prereq.attr("message"));
-    expect(failures).toEqual([
+    expect(familiarFailures(casterLevel, improved, false)).toEqual([
       ...(casterLevel < 3 ? ["Master's caster level 3 required."] : []),
       ...(improved ? [] : ["Improved Familiar feat required."]),
     ]);
   }
+});
+
+test("First World Caller grants Fey-Touched through arcane bond at first level", () => {
+  // Heroes from the Fringe p. 17, Fey Familiar. See docs/fey-touched-verification.md.
+  expect(familiarFailures(1, false, true)).toEqual([]);
+  expect(familiarFailures(2, true, true)).toEqual([]);
+  expect(familiarFailures(3, false, true)).toEqual([]);
 });
 
 test("Fey-Touched's familiar prerequisites do not apply to other companions", () => {

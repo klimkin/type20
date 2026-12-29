@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import * as pf from "type20/pf1";
+import { parseXml } from "../tools/xml";
 
 const buildRecord = (record: Parameters<typeof pf.catalog>[0]["records"][number]) =>
   compile(pf.catalog({ name: "Input checks", records: [record] }));
@@ -8,6 +9,17 @@ const buildRecord = (record: Parameters<typeof pf.catalog>[0]["records"][number]
 const identity = { id: "xInputs", name: "Input trial" };
 const defenses = { reduction: { ability: pf.abilities.coldIronDamageReduction, tiers: [{ fromHD: 1, amount: 1 }, { fromHD: 5, amount: 2 }] }, saves: [] } as const;
 const template = { ...identity, page: 1, summoning: "Trial", challenge: { fromHD: 1, increase: 1 }, grants: [], defenses };
+
+test("only an explicit Society exclusion marks a creature subtype as ineligible", () => {
+  // Hero Lab editor, Helper.NoPathSoc: Not Allowed for Pathfinder Society Characters.
+  for (const [options, excluded] of [[{}, false], [{ societyLegal: true }, false], [{ societyLegal: false }, true]] as const) {
+    const subtype = pf.creatureSubtype({
+      ...identity, ...options, requiresType: pf.creatureTypes.animal, classSkills: [], grants: [],
+    });
+    const tags = parseXml(buildRecord(subtype)).one("thing", { id: identity.id }).all("tag");
+    expect(tags.some(tag => tag.attr("group") === "Helper" && tag.attr("tag") === "NoPathSoc")).toBe(excluded);
+  }
+});
 
 test("template options reject one invalid value after a successful direct build (docs/commands.md)", () => {
   const build = (changes: object) => buildRecord(pf.inheritedTemplate({ ...template, ...changes }));
