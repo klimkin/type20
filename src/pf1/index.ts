@@ -21,6 +21,7 @@ export { hitDice } from "./traits";
 export * from "./powers";
 export { feat } from "./feat";
 export { metamagicFeat } from "./metamagic";
+export { classFeat } from "./class-feat";
 export { occupies, grantSkillRanks, purchaseSlot, bindItemSlot, customMagicItem, type ItemAppearance } from "./items";
 export * from "./item-editor";
 export { programEffect, effectPools, effectTarget, drawNative, draw } from "../dsl";

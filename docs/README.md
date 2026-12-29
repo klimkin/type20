@@ -18,6 +18,7 @@ bonus, change what it depends on and see the compiler adjust the timing.
 - [Choose an example or find a diagnostic](dsl.md#where-to-find-examples)
 - [Build an adjustment or a feat with menus](adjustments.md)
 - [Define equipment, abilities and creatures in a catalog](catalogs.md)
+- [Create a metamagic feat or grant a feat by class](metamagic.md)
 - [Import and rebuild Hero Lab files](import.md)
 
 **Check a change**

@@ -12,7 +12,34 @@ of `instantaneous`, `permanent`, `concentration` and `rounds`. These are
 native validation warnings. The Everything filter can show invalid options.
 The player checks restrictions expressed only in the spell text.
 
+## Grant a feat automatically
+
+Use `classFeat({ id, class: classes.cleric, feat: myFeat })` as the
+catalog's `records`, or spread its result among other records. Pass the
+authored feat once. The result already includes the feat, any associated
+power and a rule that grants the feat at the first class level. The
+additional ID belongs to the grant. The feat is hidden from manual
+selection and the grant waives feat prerequisites. Spell restrictions
+still apply when the player prepares a spell.
+
+The helper needs a feat definition so it can hide that definition from
+the chooser, as observed on the druid below. A reference to an installed
+feat such as `feats.rapidShot` supplies no definition to edit. This is a
+Type20 input error before any file can be loaded in Hero Lab.
+
+This works for ordinary and metamagic feats. The supported class
+references are `classes.cleric`, `classes.druid` and `classes.rogue`.
+The granting class determines who receives the feat. A modifier's
+`castingClass` separately determines which slots it can use.
+
 ## Live observations
+
+An unsaved cleric 1 gained one green bonus feat and retained the
+ordinary feat choice (0/1 spent). At cleric 3 there was still one
+copy. A druid 1 had no copy and could not select it in the normal
+feat list with Everything enabled. Adding cleric levels granted one
+copy. The conditional grant worked at First/500. Hero Lab rejected
+First/9999 as too late for the feat.
 
 In Hero Lab's Pathfinder editor, Bouncing Spell pairs a feat with a
 Metamagic record. The latter names the feat in `MMPrereq`, sets the slot

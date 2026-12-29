@@ -77,7 +77,7 @@ export function checkStacking(xml: string) {
 }
 
 export function granted(requirement: string, tags: readonly string[], known?: readonly string[]) {
-  const tag = /^hero#(Custom\.\w+)$/.exec(requirement.trim());
+  const tag = /^hero#((?:Custom|Classes)\.\w+)$/.exec(requirement.trim());
   if (!tag) throw Error("Unsupported grant condition: " + requirement);
   checkTag(tag[1]!, known);
   return tags.includes(tag[1]!);
