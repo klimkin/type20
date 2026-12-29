@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { catalog, classes, classFeat, metamagicFeat, skills } from "type20/pf1";
+import { catalog, classes, classFeat, metamagicFeat, prose, skills } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 import { granted } from "./simulation/adjustments";
 import { script, valid } from "./simulation/script";
@@ -125,6 +125,22 @@ test("a shared metamagic grant and the preparing class are independent", () => {
   }
   expect(preparedBy("cHelpClr")).toBe(false);
   expect(preparedBy("cHelpDrd")).toBe(true);
+});
+
+// docs/metamagic.md, casting notes become script text on the prepared spell.
+test("casting notes allow plain apostrophes and prose paragraphs but reject unsafe text", () => {
+  function build(castingNote: string) {
+    const power = metamagicFeat({ ...feat, modifier: { ...modifier, castingNote } });
+    return compile(catalog({ name: "Echo", records: [power] }));
+  }
+  for (const note of ['Say "echo".', "Say “echo”.", "Caster’s turn", "Café", "a\\b", "a]]>b", "a\tb", "a\nb"])
+    expect(() => build(note)).toThrow(/literal/i);
+  const entry = parseXml(build(prose`Caster's turn.
+
+    Repeat once.`)).one("thing", { id: modifier.id });
+  const carrier = { livename: "Echoing light", CustDesc: "Original spell." };
+  for (const evaluation of entry.all("eval")) script(evaluation.text)({}, { carrier, siblings: [] });
+  expect(carrier.CustDesc).toBe("Caster's turn.{br}{br}Repeat once.{br}{br}Original spell.");
 });
 
 test("direct builds refuse invalid metamagic options", () => {

@@ -13,6 +13,13 @@ above the original spell text. The summary stays on the feat. Type20
 also supplies it to the power when there is no casting note. Use `prose`
 for emphasis and paragraphs.
 
+Keep `castingNote` in printable ASCII. Type20 embeds it in a Hero Lab
+script, so the build rejects straight double quotes, curly quotes,
+accented letters, tabs, raw line breaks and `]]>`. Straight apostrophes
+are fine. Use `prose` with a blank line between paragraphs, or write
+`\\n` in a TypeScript string for a line break. Other backslashes in
+the resulting note are invalid.
+
 The optional `castingClass` restricts the class preparing the spell.
 Use `excludePersonal` for personal range and `excludeDurations` for any
 of `instantaneous`, `permanent`, `concentration` and `rounds`. These are
