@@ -101,13 +101,12 @@ test("a separate supplies editor uses named fields for repeated controls and a c
   expect(() => build({ ...editor,content: [...editor.content,...editor.content] })).toThrow("Duplicate control");
 });
 
-test("sampling can draw repeated indexes or select one matching native pick", () => {
+test("sampling more indexes than the population requires replacement", () => {
   const options = { size: 2,count: 5,replacement: true };
-  const script = xml(...p.sample(options,i => [p.increase(p.state.value(),i)]),
-    ...p.samplePick(components.skills,pick => [p.increase(p.numberField("Bonus",pick),1)],p.tagged("Helper","ClassSkill")));
-  expect(script).toContain("random(2)");
-  expect(script).toMatch(/if \(random\(\w+\) = 0\) then/);
-  expect(script).toContain("perform eachpick.setfocus");
+  const run = adjustments(xml(...p.sample(options,i => [p.increase(p.state.value(),i)])));
+  const fields = { pIsOn: 1, abValue: 0 };
+  run("pSupplies", fields, { random: limit => limit - 1 });
+  expect(fields.abValue).toBe(5);
   expect(() => p.sample({ ...options,replacement: false },() => [])).toThrow("sample count");
 });
 
@@ -192,20 +191,34 @@ test("reserved names are renamed for locals and refused for named parameters", (
   }
 });
 
-// Source: docs/trackers.md, samplePick chooses one matching hero pick.
-test("samplePick selects exactly one of zero, one or three weapons and can reach each", () => {
-  const apply = adjustments(xml(...p.samplePick(components.weapons, pick => [p.increase(p.numberField("Bonus", pick), 1)])));
+// docs/dsl.md, Sampling. Explore every random branch with its probability,
+// without assuming how many draws the sampler makes or their ranges.
+test("samplePick gives each eligible weapon an equal chance and skips empty sets", () => {
+  const apply = adjustments(xml(...p.samplePick(components.weapons,
+    pick => [p.increase(p.numberField("Bonus", pick), 1)], p.tagged("Helper", "Keen"))));
   for (const count of [0, 1, 3]) {
-    for (let chosen = 0; chosen < Math.max(1, count); chosen++) {
+    const probabilities = Array<number>(count).fill(0);
+    function visit(prefix: number[], probability: number) {
       const character = hero();
-      character.weapons = Array.from({ length: count }, () => ({ fields: { Bonus: 0 }, tags: [] }));
+      character.weapons = Array.from({ length: count + 1 }, (_, i) =>
+        ({ fields: { Bonus: 0 }, tags: i === 0 ? [] : ["Helper.Keen"] }));
       let call = 0;
       apply("pSupplies", { pIsOn: 1 }, { hero: character, random: limit => {
-        const index = call++;
-        return limit === 1 || index === chosen ? 0 : 1;
+        if (call < prefix.length) return prefix[call++]!;
+        expect(limit).toBeGreaterThan(0);
+        probability /= limit;
+        for (let i = 1; i < limit; i++) visit([...prefix, i], probability);
+        prefix.push(0);
+        call++;
+        return 0;
       } });
-      expect(character.weapons.map(w => w.fields.Bonus)).toEqual(Array.from({ length: count }, (_, i) => Number(i === chosen)));
+      const [excluded, ...eligible] = character.weapons.map(w => Number(w.fields.Bonus));
+      expect(excluded).toBe(0);
+      expect(eligible.filter(Boolean)).toEqual(count ? [1] : []);
+      eligible.forEach((bonus, i) => { probabilities[i] = probabilities[i]! + probability * bonus });
     }
+    visit([], 1);
+    for (const chance of probabilities) expect(chance).toBeCloseTo(1 / count, 12);
   }
 });
 

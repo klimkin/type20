@@ -79,6 +79,10 @@ Use `pickOf` for a fixed record, `choose` for a hero pick and
 `chooseDefinition` for a definition. Reuse the same menu in `inputs`
 and in its effects. A copied menu loses its binding.
 
+`definitionCount(race.input)` returns the number of installed definitions
+matching a `chooseRace` query as text, including `"0"` for no matches.
+It needs no selection. Use it outside bootstrap loops.
+
 In ordinary examples, pass the record or stat itself to the builder.
 Use [named references](catalogs.md#author-a-record) such as `skills.fly`
 or `classes.barbarian`. Keep your own record IDs stable. The
@@ -315,7 +319,7 @@ Low-level programs and tracker editors live in `type20/core`.
 | Collections | `groups` groups input data at build time. `indexed` reads fixed-width entries in Hero Lab and provides `each` and `total`. `lookup` dispatches by runtime key. |
 | Lifecycle | `initializeOrReset` gates setup on fresh state or a reset request. `lifecycle` compares requested and previous states, checks availability and handles resume. Use `spend` on the transition that consumes a charge. |
 | Interaction | A dynamic `Editor` combines `place`, buttons, toggles and labels. A named counter's `buttons` use its allocated slot. Their optional `minimum` and `canIncrease` limits can depend on other counters. Catalog forms support the same controls. |
-| Sampling | `program.sample` visits drawn indexes. `program.samplePick` selects one eligible pick from a component on the current character and skips the callback for an empty collection. |
+| Sampling | `program.sample` visits drawn indexes. `program.samplePick` gives each eligible pick on the current character an equal chance and skips the callback when none match. |
 
 Use named stages such as `"level"` with `program.on`. When a rule needs a
 raw schedule, supply a [Classic phase ID](simulator.md#script-scope-and-phase-ids)

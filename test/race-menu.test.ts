@@ -1,11 +1,29 @@
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
 import {
-  adjustment, appendDescription, chooseDefinition, chooseRace, definitionCount, definitionIs,
+  adjustment, appendDescription, chooseDefinition, chooseRace, creatureTypes, definitionCount, definitionIs,
   forEachBootstrap, nameOf, title, when,
 } from "type20/pf1";
 import probe from "../diagnostics/race-menu";
 import { adjustments } from "./simulation/adjustments";
+
+test("definitionCount reports matching installed races without a selection", () => {
+  // docs/dsl.md, definitionCount. A non-animal stays in the catalog even for zero matches.
+  const race = chooseRace({ types: [creatureTypes.animal] });
+  const rule = adjustment({ id: "pCensus", name: "Census", effects: [title(definitionCount(race.input))] });
+  const run = adjustments(compile(rule));
+  for (const count of [0, 1, 3]) {
+    const catalog = [
+      { fields: { id: "other" }, tags: ["component.BaseRace"] },
+      ...Array.from({ length: count }, (_, i) => ({
+        fields: { id: "animal" + i }, tags: ["component.BaseRace", "HasType.tpAnimal"],
+      })),
+    ];
+    const fields = { pIsOn: 1, livename: "Original" };
+    run(rule.id, fields, { catalog });
+    expect(fields.livename).toBe(String(count));
+  }
+});
 
 // docs/adjustments.md: no menu choice means no effects. The simulator
 // would throw on a read of the missing race, even if later overwritten.
