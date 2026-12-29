@@ -1,5 +1,5 @@
 import { type DataEntry,type Entity,type Thing,type ThingPart,renderEntries,dataFile } from "./document";
-import { type Evaluation, callsProcedure, compileSharedEvaluation, procedureCalls } from "./program";
+import { type Evaluation, callsProcedure, checkProcedureCalls, compileSharedEvaluation, procedureCalls } from "./program";
 
 function documentXml(body: string, signature: "Data" | "Structure", encoding = "UTF-8") {
   return `<?xml version="1.0" encoding="${encoding}"?>
@@ -76,6 +76,7 @@ export function compileData(parts: readonly ReturnType<typeof dataFile>["entries
       if (!result.length) throw new Error("Empty Hero Lab document");
       entries.push(...result);
     }
+    checkProcedureCalls(entries);
     const { procedures,replace } = shareEvaluations(options.records,entries);
     entries.unshift(...procedures);
     entries.sort((a,b) => sections.indexOf(a[0])-sections.indexOf(b[0]));

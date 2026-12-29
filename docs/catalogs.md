@@ -328,6 +328,14 @@ Type20 derives short private names from the IDs of procedures that call
 others. If two IDs on a call produce the same short prefix, the build
 names both procedures so you can rename one.
 
+Use distinct parameter names for an outer procedure and the procedures
+it calls. Hero Lab shares matching variables even if a call omits the
+argument. Pass the outer value explicitly under the inner parameter's
+name. Repeated calls to the same procedure can reuse its parameters.
+Direct and indirect recursion are refused. The compiler checks call
+cycles across catalogs in one output file. It cannot inspect procedures
+defined only in other installed files.
+
 Two [Hero Lab procedure rules](simulator.md#shared-button-and-label-procedures)
 also apply to calls from buttons and labels.
 

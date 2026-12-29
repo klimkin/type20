@@ -146,7 +146,7 @@ export function callable<P extends Signature>(id: string, signature: P) {
   if (new Set(entries.map(([name]) => name.toLowerCase())).size !== entries.length)
     throw Error("Duplicate procedure parameter");
   const parameters = Object.fromEntries(entries.map(([name,kind]) => [name,writable(s => s.bound(name,kind))])) as ParametersOf<P>;
-  const bind = effect(s => entries.filter(([name,kind]) => s.parameter(name,kind))
+  const bind = effect(s => entries.filter(([name,kind]) => s.parameter(name,kind,id))
     .map(([name,kind]) => `var ${name} as ${kind}`).join("\n"));
   function invoke(args: Partial<ArgumentsOf<P>> = {}, target?: Target) {
     checkDictionary(args,"Procedure arguments");

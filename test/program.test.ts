@@ -414,6 +414,34 @@ test("private values survive a three-procedure call chain", () => {
   expect(fields.livename).toBe("Outer 5 inner 77");
 });
 
+// docs/simulator.md, Nested procedure calls. Hero Lab shares matching
+// declarations even when the caller omits the argument.
+test("a nested call cannot silently replace its caller's output parameter", () => {
+  const inner = p.procedure("Inner", { result: "number" }, ({ result }) => [p.set(result, 77)]);
+  const build = (call: p.Effect) => {
+    const outer = p.procedure("Outer", { result: "number" }, ({ result }) => [p.set(result, 5), call]);
+    return compile(catalog({ name: "Trial", procedures: [outer.definition, inner.definition], records: [feat(fixture)] }));
+  };
+  for (const call of [inner.invoke(), p.callable("Inner", { RESULT: "number" }).invoke(),
+    p.callable("Inner", {}).invoke()]) {
+    expect(() => build(call)).toThrow(/Outer.*Inner.*result|Outer.*result.*Inner/i);
+  }
+});
+
+test("indirect procedure recursion fails across catalogs, shared leaves remain valid", () => {
+  // docs/catalogs.md, a procedure cannot reenter its own storage.
+  function part(id: string, ...calls: string[]) {
+    const proc = p.procedure(id, {}, () => calls.length ? calls.map(c => p.callable(c, {}).invoke()) : [p.stop]);
+    return catalog({ name: id, procedures: [proc.definition], records: [feat({ id: "f" + id, name: id })] });
+  }
+  const start = part("Alpha", "beta");
+  expect(() => compile([start, part("Beta", "Alpha")])).toThrow(/Alpha -> Beta -> Alpha/);
+  expect(() => compile([start, part("Beta", "Gamma"), part("Gamma", "ALPHA")]))
+    .toThrow(/Alpha -> Beta -> Gamma -> Alpha/);
+  expect(() => compile([start, part("Beta", "Leaf"), part("Other", "Leaf"), part("Leaf")])).not.toThrow();
+  expect(() => compile(start)).not.toThrow();
+});
+
 test("a procedure cannot reenter its own private storage (docs/catalogs.md)", () => {
   const again = p.callable("Again", {});
   const recursive = p.procedure("Again", {}, () => [again.invoke()]);

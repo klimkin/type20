@@ -128,17 +128,53 @@ export function compilePrograms(programs: readonly Program[]): ThingPart[] {
   });
 }
 
-export function compileProcedure(p: Procedure & { shared?: string }): Extract<DataEntry,readonly ["procedure",...unknown[]]> {
+type ProcedureEntry = Extract<DataEntry,readonly ["procedure",...unknown[]]>;
+const parameterOwners = new WeakMap<ProcedureEntry, ReadonlyMap<string,string>>();
+
+// Resolve across the whole output, including procedures defined in other
+// catalogs. A call into a separately installed file has no body to inspect.
+export function checkProcedureCalls(entries: readonly DataEntry[]) {
+  const definitions = new Map<string,ProcedureEntry>();
+  for (const entry of entries) if (entry[0] === "procedure") definitions.set(entry[1].id.toLowerCase(),entry);
+  const complete = new Set<ProcedureEntry>();
+  const path: ProcedureEntry[] = [];
+  function visit(entry: ProcedureEntry) {
+    if (complete.has(entry)) return;
+    const start = path.indexOf(entry);
+    if (start !== -1)
+      throw Error("Recursive procedure call " + [...path.slice(start),entry].map(p => p[1].id).join(" -> "));
+    path.push(entry);
+    for (const call of procedureCalls(entry[2])) {
+      const target = definitions.get(call.toLowerCase());
+      if (!target) continue;
+      visit(target);
+      // Even a parameter omitted from a callable's signature can leak
+      // through matching declarations in two adjacent procedure bodies.
+      const nested = parameterOwners.get(target);
+      for (const [name, owner] of parameterOwners.get(entry) ?? []) {
+        const other = nested?.get(name);
+        if (other && owner.toLowerCase() !== other.toLowerCase())
+          throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${name} from ${owner} and ${other}. Rename one parameter.`);
+      }
+    }
+    path.pop();
+    complete.add(entry);
+  }
+  for (const entry of definitions.values()) visit(entry);
+}
+
+export function compileProcedure(p: Procedure & { shared?: string }): ProcedureEntry {
   return renderProcedure(p, "script");
 }
 
-function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | "stub"): Extract<DataEntry,readonly ["procedure",...unknown[]]> {
+function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | "stub"): ProcedureEntry {
   checkShape(p, { id: "string", context: "string", body: "array", shared: "string?" }, "Procedure");
   if (p.context !== "pick" && p.context !== "label")
     throw Error("Unknown procedure context, received " + describeInput(p.context));
   const id = key(p.id);
   const kind = p.context === "label" ? "label" : "procedure";
-  let code = renderEffects(p.body, new Scope(kind, id, caller === "stub" ? "" : undefined));
+  const scope = new Scope(kind, id, caller === "stub" ? "" : undefined);
+  let code = renderEffects(p.body, scope);
   const calls = procedureCalls(code);
   if (calls.length) {
     // Leaf procedures can reuse the same short names. A procedure
@@ -151,7 +187,9 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
     }
     code = renderEffects(p.body, new Scope(kind, id, namespace));
   }
-  return ["procedure",{ id,...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },code];
+  const entry: ProcedureEntry = ["procedure",{ id,...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },code];
+  parameterOwners.set(entry,scope.parameterOwners);
+  return entry;
 }
 
 export function compileSharedEvaluation(id: string, script: Evaluation) {
