@@ -10,7 +10,7 @@ const communalSpell = metamagicFeat({
   modifier: {
     id: "mmT20Comm", label: "Communal", slotIncrease: 1,
     castingClass: classes.cleric, excludePersonal: true,
-    excludeDurations: ["instantaneous", "permanent", "concentration", "rounds"],
+    excludeDurations: ["instantaneous", "permanent", "concentration"],
     castingNote: prose`
       **Communal** Touch willing recipients. Split the listed duration as
       evenly as possible, in whole increments of one caster level or one
@@ -24,8 +24,9 @@ const communalSpell = metamagicFeat({
 
     **Benefit** When preparing a cleric spell that benefits one creature
     and can target someone other than you, you may prepare it as communal.
-    The spell must have a finite duration of at least 1 minute and must
-    not require concentration. Personal, mass and communal spells are ineligible.
+    Spells with a timed duration qualify, including those measured in rounds.
+    Spells that require concentration are ineligible, as are instantaneous,
+    permanent, personal, mass and communal spells.
 
     **Slot** A communal spell uses a cleric slot one level higher than
     normal. Its spell level and caster level stay the same.

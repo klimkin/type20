@@ -53,9 +53,12 @@ After installation, open the **Cleric** tab, add a **Custom / Metamagic
 Spell**, pick the base spell and add **Communal Spell**. Hero Lab names
 the prepared spell and charges a slot one level higher.
 
-Check that the spell benefits a single creature other than just the
-caster and has a suitable duration. Follow the note on the prepared
-spell to divide the duration among willing recipients.
+Check that the spell benefits one creature and can target someone other
+than the caster. Both fixed rounds and rounds per level qualify.
+Concentration spells are ineligible even if they have a time limit or
+continue for a few rounds afterward. Instantaneous and permanent spells
+are also ineligible. Follow the note on the prepared spell to divide
+the duration among willing recipients.
 Hero Lab keeps the base duration. It doesn't track the recipients or
 divide their time automatically.
 
