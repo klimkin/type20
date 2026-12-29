@@ -13,6 +13,7 @@ function accepts<K extends string, Q extends Component[]>(kind: K, ...queries: Q
 const classAbility = accepts("classAbility", components.abilities);
 const replacements = {
   Feat: accepts("feat"),
+  Metamagic: accepts("metamagic"),
   Gear: accepts("gear"),
   Wondrous: accepts("wondrousItem", components.gear),
   Weapon: accepts("weapon", components.gear),

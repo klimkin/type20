@@ -20,6 +20,7 @@ function trial<S extends pf.Identity>(build: (spec: S) => pf.CatalogRecord, spec
 
 const builders = {
   feat: trial(pf.feat, base),
+  metamagicFeat: trial(pf.metamagicFeat, { ...base, modifier: { id: "mmTest", label: "Test", slotIncrease: 1 } }),
   gear: trial(pf.gear, { ...base, cost: 2, weight: 1 }),
   wondrousItem: trial(pf.wondrousItem, { ...base, slot: "waist" }),
   armorProperty: trial(pf.armorProperty, property),
@@ -68,7 +69,7 @@ type Accepted<B extends Builder> = {
 const magicItems = ["gear", "belt", "wondrousItem"] as const;
 const classPowers = ["abilities", "classAbility"] as const;
 const allowed = {
-  feat: ["feats"], gear: ["gear", "belt", "coat", "otherGear"],
+  feat: ["feats"], metamagicFeat: ["feats"], gear: ["gear", "belt", "coat", "otherGear"],
   wondrousItem: magicItems, customMagicItem: magicItems, bonusItems: magicItems,
   armorProperty: ["itemProperty"], weaponProperty: ["itemProperty"],
   deity: ["deity"], animalTrick: ["animalTrick"], creatureSubtype: ["subtype"],

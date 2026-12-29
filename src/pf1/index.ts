@@ -20,6 +20,7 @@ export { innate, creatureSubtype, monster, animalCompanion, type Monster } from 
 export { hitDice } from "./traits";
 export * from "./powers";
 export { feat } from "./feat";
+export { metamagicFeat } from "./metamagic";
 export { occupies, grantSkillRanks, purchaseSlot, bindItemSlot, customMagicItem, type ItemAppearance } from "./items";
 export * from "./item-editor";
 export { programEffect, effectPools, effectTarget, drawNative, draw } from "../dsl";

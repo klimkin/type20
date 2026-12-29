@@ -28,6 +28,7 @@ export const references = {
   wondrousItem: record(component("wondrousItem", "Wondrous"), "ioRing"),
   itemProperty: record(component("itemProperty", "ItemPower"), "ipIce"),
   mechanics: record(component("mechanics", "Mechanics"), "mech"),
+  metamagic: record(component("metamagic", "Metamagic"), "mmEcho"),
   deity: record(component("deity", "Deity"), "deiRiver"),
   subtype: record(component("subtype", "Subtype"), "stRiver"),
   animalCompanion: record(component("animalCompanion", "AnimalComp"), "cCat"),
@@ -40,7 +41,7 @@ export const references = {
 // kind. Exact gear, ability and race references do not denote broad queries.
 type Key = keyof typeof references;
 const examples = {
-  Feat: "feats", Gear: "coat", Wondrous: "wondrousItem", Weapon: "weapons", ItemPower: "itemProperty",
+  Feat: "feats", Metamagic: "metamagic", Gear: "coat", Wondrous: "wondrousItem", Weapon: "weapons", ItemPower: "itemProperty",
   InPlay: "adjustments", Mechanics: "mechanics", Template: "template", Deity: "deity", Race: "races",
   Subtype: "subtype", AnimalComp: "animalCompanion", AnimTrick: "animalTrick", RaceSpec: "scent",
   Ability: "scent", CustomSpec: "classAbility", ClSpecial: "classAbility", Tracker: "trackers",

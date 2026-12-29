@@ -49,6 +49,7 @@ export type Options = Menus & {
   minionChildren?: Record<string, Record<string, PickState>>;
   parent?: Fields;
   carrier?: Fields;
+  carrierTags?: readonly string[];
   anchor?: Fields;
   master?: PickState;
   definitions?: Record<string, PickState>;
@@ -356,11 +357,12 @@ function reference(token: string, use: TagUse): Expression {
     return Number(Object.hasOwn(f.hero.abilities, id) || f.hero.feats.has(id) ||
       Object.hasOwn(f.hero.sheet, id) || f.hero.equipment.some(pick => pick.fields.id === id));
   };
-  const tag = /^(?:(hero|master|eachpick|eachthing)\.)?(tagis|tagcount)\[(\w+\.\w+)\]$/.exec(token);
+  const tag = /^(?:(hero|master|parent|eachpick|eachthing)\.)?(tagis|tagcount)\[(\w+\.\w+)\]$/.exec(token);
   if (tag) {
     const id = use(tag[3]!);
     return f => {
-      const tags = tag[1] === "hero" ? f.hero.tags : tag[1] === "master" ? required(f.master, token).tags : tag[1] ? required(f.item,token).tags : f.tags;
+      const tags = tag[1] === "hero" ? f.hero.tags : tag[1] === "master" ? required(f.master, token).tags :
+        tag[1] === "parent" ? required(f.carrierTags, token) : tag[1] ? required(f.item,token).tags : f.tags;
       return tag[2] === "tagis" ? Number(tags.includes(id)) : tags.filter(t => t === id).length;
     };
   }

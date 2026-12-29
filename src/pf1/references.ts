@@ -13,6 +13,7 @@ function named<K extends string>(recordType: K, id: string, name: string): Named
 
 const pathfinderClass = <I extends string>(id: I, name: string) => ({ ...named("class", id, name), id });
 export const classes = {
+  cleric: pathfinderClass("cHelpClr", "Cleric"),
   unchainedBarbarian: pathfinderClass("cHelpBbnUn", "Barbarian (Unchained)"),
   barbarian: pathfinderClass("cHelpBbn", "Barbarian"),
   druid: pathfinderClass("cHelpDrd", "Druid"),
