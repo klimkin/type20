@@ -424,6 +424,28 @@ test("a procedure parameter cannot alias a private variable of another call (doc
   }
 });
 
+test("procedure parameters retain their full names up to the Hero Lab declaration limit", () => {
+  // docs/simulator.md, Procedure parameter length. Include both sides of the former ten-letter cutoff.
+  for (const length of [10, 11, 20]) {
+    const name = "a".repeat(length);
+    const step = p.procedure("Length", { [name]: "number" }, args => [p.increase(args[name]!, 3)]);
+    const doc = parseXml(compile(catalog({ name: "Trial", procedures: [step.definition], records: [
+      feat({ ...fixture, programs: [p.on("level", [
+        step.invoke({ [name]: 4 }), p.set(p.state.value(), step.parameters[name]!),
+      ])] }),
+    ] })));
+    const fields = { abValue: 0 };
+    script(doc.one("thing").one("eval").text, "PostLevel", doc.procedures)(fields);
+    expect(fields.abValue).toBe(7);
+  }
+  for (const length of [21, 25, 26]) {
+    const name = "a".repeat(length);
+    const call = p.callable("Length", { [name]: "string" });
+    expect(() => generate(p.on("level", [call.invoke()]))).toThrow("procedure parameter " + name + ". Use 1 to 20");
+    expect(() => script("var " + name + " as string")).toThrow();
+  }
+});
+
 test("procedure calls exchange parameters and keep scratch variables private", () => {
   const rate = p.procedure("rate",{ units: "number",price: "number",title: "string" },({ units,price,title }) => {
     const raw = p.local("units");

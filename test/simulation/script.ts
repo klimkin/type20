@@ -255,7 +255,8 @@ function statement(line: string, use: TagUse): Statement {
       byType[field] = stack(byType[field] ?? 0,amount);
     };
   }
-  const declaration = /^var (\w{1,10}) as (number|string)$/.exec(line);
+  // docs/simulator.md, Procedure parameter length. The same declaration occurs on both sides of a call.
+  const declaration = /^var ([a-zA-Z]\w{0,19}) as (number|string)$/.exec(line);
   if (declaration && /^(count|activated)$/i.test(declaration[1]!))
     throw Error("Reserved variable name: " + declaration[1]);
   if (declaration) return f => { f.locals[declaration[1]!] ??= declaration[2] === "number" ? 0 : ""; };

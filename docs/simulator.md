@@ -466,6 +466,20 @@ The second caller variable kept its value even with a name matching the
 compiler's first private variable. Only declared parameters should carry
 values across a call.
 
+### Procedure parameter length
+
+On December 29, 2026, Hero Lab 8.9h (64-bit) compiled the Pathfinder
+14.19 data through Develop → Compile Data Files. This was a compilation
+check only. No character was needed or changed.
+
+Six temporary Type20 feats each called a separate procedure that set a
+numeric parameter. The feat read that parameter into its displayed name.
+Names started with `test`, the two-digit length and enough `v` characters
+to reach that length. Hero Lab reported “Invalid identifier in declaration”
+in both caller and procedure for 21, 25 and 26 characters. A second build
+with only 10, 11 and 20 characters succeeded. After removing the probe,
+the original Pathfinder data compiled successfully again.
+
 ### Nested procedure calls
 
 On a new hero on December 28, 2026, an adjustment called a procedure

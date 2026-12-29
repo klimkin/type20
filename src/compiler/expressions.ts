@@ -1,7 +1,9 @@
 import { type NonEmpty, describeInput, integerInRange, literal, thingId } from "./identity";
 
+const identifier = /^[A-Za-z][A-Za-z0-9_]{0,19}$/;
+
 export function key(id: string) {
-  if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(id)) throw Error("Invalid record ID: " + id);
+  if (typeof id !== "string" || !identifier.test(id)) throw Error("Invalid record ID: " + id);
   return id;
 }
 
@@ -183,12 +185,14 @@ export class Scope {
     return this.pending !== undefined || this.referenced.has(v);
   }
   parameter(name: string, kind: string) {
-    const id = key(name).toLowerCase();
+    if (!identifier.test(name))
+      throw Error("Invalid procedure parameter " + name + ". Use 1 to 20 letters, digits or underscores, starting with a letter.");
+    const id = name.toLowerCase();
     if (reserved.has(id) ||
         (id.startsWith(privatePrefix) && /^[1-9]\d*$/.test(id.slice(privatePrefix.length))) ||
         (id.startsWith(nestedPrefix) && /^[0-9a-f]{4}[0-9a-z]{1,2}$/.test(id.slice(nestedPrefix.length))))
       throw Error("Reserved procedure parameter name: " + name);
-    if (id.length > 10 || (this.names.has(id) && this.parameters.get(id) !== kind))
+    if (this.names.has(id) && this.parameters.get(id) !== kind)
       throw Error("Conflicting procedure parameter: " + name);
     if (this.parameters.has(id)) return false;
     this.parameters.set(id,kind);

@@ -321,6 +321,8 @@ keeps locals private across [nested calls](simulator.md#nested-procedure-calls).
 Assign inputs on each call and write outputs on every return path. Choose
 fields and components supported by the target record in Hero Lab.
 
+Parameter names start with a letter and may contain letters, digits and
+underscores, up to [20 characters](simulator.md#procedure-parameter-length).
 Avoid the compiler's `t20p` and `t20q` prefixes in parameter names.
 Type20 derives short private names from the IDs of procedures that call
 others. If two IDs on a call produce the same short prefix, the build
