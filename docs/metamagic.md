@@ -39,6 +39,12 @@ references are `classes.cleric`, `classes.druid` and `classes.rogue`.
 The granting class determines who receives the feat. A modifier's
 `castingClass` separately determines which slots it can use.
 
+To grant the same feat to any of several classes, use a single
+`classFeat({ id: "mTraining", classes: [classes.cleric, classes.druid], feat: training })`.
+Supply either `class` or a nonempty `classes` list. One condition checks
+all eligible classes, so a multiclass hero qualifies for one grant.
+Separate calls would define the same feat ID twice.
+
 ## Try Communal Spell
 
 The [example](../examples/communal-spell.ts) is a Pathfinder 1e house
@@ -61,6 +67,11 @@ copy. A druid 1 had no copy and could not select it in the normal
 feat list with Everything enabled. Adding cleric levels granted one
 copy. The conditional grant worked at First/500. Hero Lab rejected
 First/9999 as too late for the feat.
+
+Hero Lab's Pathfinder compiler accepted a single grant with
+`hero#Classes.Cleric | hero#Classes.Druid` at First/500. It also
+accepted two separate grants pointing to one definition. The
+multiclass grant count has been checked in the simulator only.
 
 In Hero Lab's Pathfinder editor, Bouncing Spell pairs a feat with a
 Metamagic record. The latter names the feat in `MMPrereq`, sets the slot

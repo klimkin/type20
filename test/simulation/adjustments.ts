@@ -77,10 +77,13 @@ export function checkStacking(xml: string) {
 }
 
 export function granted(requirement: string, tags: readonly string[], known?: readonly string[]) {
-  const tag = /^hero#((?:Custom|Classes)\.\w+)$/.exec(requirement.trim());
-  if (!tag) throw Error("Unsupported grant condition: " + requirement);
-  checkTag(tag[1]!, known);
-  return tags.includes(tag[1]!);
+  const options = requirement.split("|").map(term => {
+    const tag = /^hero#((?:Custom|Classes)\.\w+)$/.exec(term.trim());
+    if (!tag) throw Error("Unsupported grant condition: " + requirement);
+    checkTag(tag[1]!, known);
+    return tag[1]!;
+  });
+  return options.some(tag => tags.includes(tag));
 }
 
 export function checkForms(xml: string) {

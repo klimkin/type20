@@ -3,6 +3,7 @@ import { compile } from "type20/herolab";
 import { add, catalog, checks, classes, classFeat, feat, feats, racialAbility, skills } from "type20/pf1";
 import { parseXml } from "../tools/xml";
 import { granted } from "./simulation/adjustments";
+import { pathfinder } from "./simulation/pathfinder";
 
 const training = feat({ id: "fTraining", name: "Training", effects: [add(checks.will, 1)] });
 const spec = { id: "mTraining", class: classes.cleric, feat: training };
@@ -26,6 +27,41 @@ test("an automatic feat follows class membership once per hero", () => {
   expect(grants[0]!.one("containerreq").attributes).toMatchObject({ phase: "First", priority: "500" });
   const ordinary = parseXml(compile(catalog({ name: "Ordinary", records: [training] })));
   expect(ordinary.one("thing").all("tag").some(t => t.attr("tag") === "Helper")).toBe(false);
+});
+
+// The shared training rule grants +3 Reflex once to clerics or druids.
+// See docs/metamagic.md for the live compiler check.
+test("one training grant covers either class and a hero with both", () => {
+  const gift = feat({ id: "fJoint", name: "Joint training", effects: [add(checks.reflex, 3)] });
+  const records = classFeat({ id: "mJoint", classes: [classes.cleric, classes.druid], feat: gift });
+  const xml = compile(catalog({ name: "Training", records }));
+  const run = pathfinder(xml);
+  const grants = parseXml(xml).all("thing").flatMap(t => t.all("bootstrap"));
+  expect(grants).toHaveLength(1);
+  function reflex(...tags: string[]) {
+    const entries = grants.filter(g => granted(g.one("containerreq").text, tags))
+      .map(g => ({ id: g.attr("thing") }));
+    return run({ saves: { svRef: 1 } }, ...entries).totals.svRef;
+  }
+  expect(reflex()).toBe(1);
+  expect(reflex("Classes.Rogue")).toBe(1);
+  expect(reflex("Classes.Cleric")).toBe(4);
+  expect(reflex("Classes.Druid")).toBe(4);
+  expect(reflex("Classes.Druid", "Classes.Cleric", "Classes.Druid")).toBe(4);
+});
+
+test("grant lists are nonempty, exclusive and validate every class in direct builds", () => {
+  const base = { id: "mShared", feat: training };
+  // @ts-expect-error An empty literal grants to nobody.
+  expect(() => classFeat({ ...base, classes: [] })).toThrow(/at least one/);
+  const computed = [classes.cleric, classes.druid].filter(() => false);
+  expect(() => classFeat({ ...base, classes: computed })).toThrow(/at least one/);
+  // @ts-expect-error Choose one form.
+  expect(() => classFeat({ ...spec, classes: [classes.druid] })).toThrow(/either class or classes/);
+  // @ts-expect-error Each entry must describe a class.
+  expect(() => classFeat({ ...base, classes: [classes.cleric, skills.fly] })).toThrow(/class reference/);
+  // @ts-expect-error A granting class is required.
+  expect(() => classFeat(base)).toThrow(/at least one/);
 });
 
 // The earlier multiclass rogue trial confirmed the level tag (docs/property-testing.md).
