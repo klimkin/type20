@@ -576,6 +576,43 @@ test("a fighter exchange checks each available source after removing the old pic
   expect(choice.issues.filter(i => i.field === "feat")).toMatchObject([{level:3,message:"Old"}]);
 });
 
+// Core Fighter, Bonus Feats, and the instance order in docs/simulator.md.
+// A grant's child needs a free instance. An exchange reserves the new
+// instance and releases the old one before ordinary choices at that level.
+test("equipment grants and newly freed entries use the post-exchange instance IDs", () => {
+  const records = [old,feat({id:"fNew",name:"New"}),feat({id:"fOther",name:"Other"}),
+    feat({id:"fPack",name:"Pack",grants:["fOld"]}),
+    feat({id:"fPick",name:"Pick",requirements:[prerequisite("Old",hasFeat(old))]})];
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew","fOther","fPick"]}};
+  const api = createSimulator(buildRulesPackage({revision:"grants",progression},catalog({name:"Sources",records})));
+  const step = {class:"Fighter",roll:5};
+  const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
+  const ring = (rule:string,instance:string) => ({size:"medium",items:[
+    {id:"iRing",instance,location:"equipped",weight:0,rule,permanentFromLevel:1}]}) as const;
+  const run = (levels:Level[],entries:Request["entries"],equipment?:ReturnType<typeof ring>) =>
+    api.evaluate({entries,build:{levels,scores,speed:30},...(equipment && {equipment})}).advancement!;
+  const pick = [take("fPick")];
+  const occupied = [{id:"fOther",instance:"fOld"}];
+  const pack = ring("fPack","ring");
+  expect(run(pick,[],pack).choices.combatFeat).toEqual(["fPick"]);
+  expect(run(pick,occupied,pack).issues).toMatchObject([{message:"Old"}]);
+  expect(run(pick,[{id:"fPack"}],ring("fOther","fOld")).issues).toMatchObject([{message:"Old"}]);
+  const swap = {...step,replaceCombatFeat:{from:"fOld",to:"fNew"}};
+  const withPick = [take("fOld"),take("fPick"),step,swap];
+  expect(run(withPick,occupied,pack).choices.combatFeat).toEqual(["fOld","fPick"]);
+  expect(run(withPick,[],ring("fOld","fNew")).choices.combatFeat).toEqual(["fOld","fPick"]);
+  for (const [general,bonus] of [["fPick","fOther"],["fOther","fPick"]] as const) {
+    const choices = {feat:[general],combatFeat:[bonus]};
+    expect(run([{...step,choices}],[],ring("fOld","fOther")).choices).toEqual(choices);
+  }
+  const four = [take("fOld"),step,step,swap];
+  for (const levels of [four,[...four,step]]) for (const id of ["fPick","fNew"]) {
+    const result = run(levels,[{id,instance:"fOld",permanentFromLevel:3}]);
+    expect(result.choices.combatFeat).toEqual(["fOld"]);
+    expect(result.issues.filter(i => i.field === "replaceCombatFeat")).toMatchObject([{level:4}]);
+  }
+});
+
 // Core Skills, Acquiring Skills. Intelligence 11 to 12 adds a rank per
 // Hit Die. A favored level can grant a rank in place of a hit point.
 test("open Intelligence and favored class choices can supply a missing rank", () => {

@@ -143,6 +143,7 @@ function dependsOnExchange(rule:Definition, facts:Options, before:Set<string>, a
 // A -> B requires B to be present, so A and B never coexist by accident.
 function lostPrerequisite(exchanges:Exchange[], entries:Entry[], known:Set<string>, explicit:Definition[],
   possible:(check:(facts:Options) => boolean) => boolean, featsOf:(roots:Entry[]) => Set<string>) {
+  if (!explicit.length) return;
   // Preserve earned feats no longer visible in an active graph.
   const owned = featsOf(entries);
   const independent = [...known].filter(id => !owned.has(id));
@@ -332,30 +333,38 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       if (ids.has(key)) collisions.add(key);
       ids.add(key);
     }
-    function sources(roots:Entry[]) {
+    function sources(roots:Entry[], reserve?:string) {
       const selected = expand(records,roots,[],classes).active;
       const taken = new Map(selected.map(e => [instanceKey(e),e.id]));
+      if (reserve) taken.set(reserve,reserve);
       const eligible = present.filter(e => {
         const key = instanceKey(e);
         if (collisions.has(key)) return false;
         const owner = taken.get(key);
         return !owner || owner === e.id;
       });
-      function feats(sources:Entry[]) {
-        const active = sources.length ? expand(records,sources,[],classes,new Set(),false,false).active : [];
-        return active.filter(e => records.get(e.id)?.component === "Feat").map(e => e.id);
-      }
-      const supplied = feats(eligible.filter(e => !worn.has(e)));
+      // Check grants in a shared instance namespace. A worn parent can
+      // conflict with a supplied child ID, or vice versa. Prefer an
+      // independent feat to an item granting a duplicate of that feat.
+      const permanent = eligible.filter(e => !worn.has(e));
+      const items = eligible.filter(e => worn.has(e));
+      const group = expand(records,[...permanent,...items],[],classes,new Set(),false,false);
+      const independent = items.length && permanent.length ? expand(records,
+        permanent.filter(e => !group.blocked.has(instanceKey(e))),[],classes,new Set(),false,false) : group;
+      const supplied = permanent.length ? independent.active
+        .filter(e => records.get(e.id)?.component === "Feat").map(e => e.id) : [];
       const owned = new Set([...suppliedHistory,...supplied]);
       for (const item of selected) if (records.get(item.id)?.component === "Feat") owned.add(item.id);
-      const accessible = new Set([...owned,...feats(eligible.filter(e => worn.has(e)))]);
+      const accessible = new Set(owned);
+      for (const item of group.active) if (records.get(item.id)?.component === "Feat") accessible.add(item.id);
       return {owned,accessible,supplied};
     }
     function refresh() {
       const current = sources(entries);
       for (const feat of current.supplied) suppliedHistory.add(feat);
       for (const feat of current.owned) learned.add(feat);
-      context.feats.clear();
+      // All choices at this level share its starting access. A trade
+      // explicitly resets the context before processing those choices.
       for (const feat of current.accessible) context.feats.add(feat);
       for (const feat of learned) context.feats.add(feat);
       return current;
@@ -381,7 +390,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         modifiers:Object.fromEntries(Object.entries(scores).map(([k,v]) => [k,modifier(v)])),
         ranks:new Proxy(ranks,{get:(values,key:string) => Math.min(level,(values[key] ?? 0)+open)})});
     };
-    const explicit = present.flatMap(entry => {
+    const explicit = () => present.flatMap(entry => {
       const rule = records.get(entry.id);
       return !worn.has(entry) && rule?.component === "Feat" && rule.requirements.length &&
         suppliedHistory.has(entry.id) && !qualifying.has(entry.id) ? [rule] : [];
@@ -409,7 +418,9 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       else {
         const old = entries.find(entry => entry.id === from && !entry.instance)!;
         const remaining = entries.filter(entry => entry !== old);
-        const retained = sources(remaining);
+        // The replacement reserves its instance but cannot supply its
+        // own prerequisites. Removing the old pick can free another source.
+        const retained = sources(remaining,to);
         const lost = new Set([...current.owned].filter(key => !retained.owned.has(key)));
         const candidate = hero();
         for (const key of retained.accessible) candidate.feats.add(key);
@@ -420,9 +431,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           const before = new Set([...original.hero.feats].filter(feat => context.feats.has(feat)));
           const after = new Set([...before].filter(feat => candidate.feats.has(feat)));
           return dependsOnExchange(records.get(key)!,original,before,after,true);
-        }) || explicit.some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
+        }) || explicit().some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
         const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate});
-        if (needed) reject("Cannot replace a prerequisite feat");
+        if (retained.owned.has(to)) reject("Replacement must be an eligible new combat feat");
+        else if (needed) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
         else {
           qualifying.delete(from);
@@ -518,8 +530,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       }
       pending = deferred;
     }
-    if (exchanges.length && explicit.length) {
-      const invalid = lostPrerequisite(exchanges,entries,context.feats,explicit,possible,roots => sources(roots).accessible);
+    if (exchanges.length && present.length) {
+      const invalid = lostPrerequisite(exchanges,entries,context.feats,explicit(),possible,roots => sources(roots).accessible);
       if (invalid !== undefined) return invalid;
     }
     for (const [field, slots] of Object.entries(budget)) {

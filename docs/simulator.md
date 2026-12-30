@@ -325,7 +325,10 @@ independent sources distinct IDs. A collision between supplied entries
 or items blocks both sources. An ID occupied by a different level choice
 blocks the incoming source. Other sources still count, including grants
 of the same feat. If an exchange frees the ID, the newly available
-source can satisfy a prerequisite from that point on.
+source can satisfy a prerequisite from that point on. Its own requirements
+also count immediately. The exchange reserves the new ID before checking
+which sources remain available. The ordinary feat slots at a level share
+the same starting access and can supply prerequisites for each other.
 
 Before accepting a build, check both `advancement.issues` and sheet
 `diagnostics` (in a preview, `issues` and `conflicts`). A dated source
