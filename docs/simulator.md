@@ -228,6 +228,11 @@ Trapfinding applies to trap searches and Disable
 Device. Decide whether the target qualifies for precision damage before
 confirming a hit. Supply confirmed critical status separately. An attack
 proposes ammunition use only with `use: true`. The caller owns all rolls.
+For an attack of opportunity, set `opportunity: true` and `mode: "single"`.
+The caller determines reach and provocation. The Core simulator requires
+a melee attack without cover or total concealment. Set `weapon.ranged`
+for a ranged use, including a thrown weapon. Ranged attacks get no
+flanking bonus.
 See the Core [equipment](https://legacy.aonprd.com/coreRulebook/equipment.html),
 [encumbrance](https://legacy.aonprd.com/coreRulebook/additionalRules.html)
 and [combat](https://legacy.aonprd.com/coreRulebook/combat.html) rules.

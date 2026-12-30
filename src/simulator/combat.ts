@@ -61,7 +61,9 @@ export function strikes(context: Context, input: Strike) {
     reasons.push("Missing attack base or modifiers");
   if (input.opportunity && (input.mode !== "single" || input.cover || input.concealment === "total"))
     reasons.push("Opportunity attacks require a single attack without cover or total concealment");
-  if (!input.outcomes && sneakAttack && input.precisionEligible === undefined && !input.concealment)
+  if (input.opportunity && primary?.weapon?.ranged)
+    reasons.push("Opportunity attacks require a melee weapon");
+  if (!reasons.length && !input.outcomes && sneakAttack && input.precisionEligible === undefined && !input.concealment)
     decisions.push("Is the target eligible for precision damage?");
   function add(item: Item, off: boolean) {
     const weapon = item.weapon!;

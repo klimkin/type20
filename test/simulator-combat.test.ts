@@ -150,6 +150,34 @@ test("C2 weapon use separates grip, off hand, ranged attacks and ammunition", ()
   expect(engine.attack(ranged, { ...shots, use: true }).costs).toEqual([{ instance: "quiver", before: 5, after: 3 }]);
 });
 
+// Core Combat, Threatened Squares, Making an Attack of Opportunity and Flanking.
+// BAB +7, Dex +3 with the bow. Only the melee attack gets the +2 for flanking.
+test("a ranged attack cannot threaten or flank, even with ammunition ready", () => {
+  const bow: Item = { id:"wLongbow",instance:"bow",weight:3,location:"equipped",
+    weapon:{ grip:"two",critical:3,dice:1,sides:8,proficient:true,ranged:true,ammunition:"arrow" } };
+  const arrows: Item = { id:"arrow",instance:"quiver",weight:0.1,quantity:5,location:"stowed" };
+  const shot = { weapon:"bow",mode:"single",ammunition:"quiver",use:true } as const;
+  const ranged = request(bow,arrows);
+  const normal = engine.attack(ranged,{ ...shot,flanking:true });
+  expect(normal.available).toBe(true);
+  expect(normal.rows[0]).toMatchObject({ attack:10,attackTerms:{ flanking:0 } });
+  expect(normal.costs).toEqual([{ instance:"quiver",before:5,after:4 }]);
+  const blocked = engine.attack(ranged,{ ...shot,opportunity:true });
+  expect(blocked).toMatchObject({ available:false,rows:[],hits:[],costs:[] });
+  expect(blocked.reasons).toContain("Opportunity attacks require a melee weapon");
+
+  const thrown: Item = { ...sword,weapon:{ ...sword.weapon!,ranged:true,strength:"full" } };
+  const strike = { weapon:"blade",mode:"single",opportunity:true } as const;
+  const rogue: Request = { character:{ ...character,sneakAttack:2 },entries:[],
+    equipment:{ size:"medium",items:[thrown] } };
+  expect(engine.attack(rogue,strike)).toMatchObject({ available:false,decisions:[],rows:[] });
+  const melee = engine.attack(request(sword),{ ...strike,flanking:true });
+  expect(melee.available).toBe(true);
+  expect(melee.rows[0]).toMatchObject({ attack:13,attackTerms:{ flanking:2 } });
+  expect(engine.attack(request(sword),{ ...strike,concealment:"total" }).available).toBe(false);
+  expect(engine.attack(request(sword),{ ...strike,mode:"full" }).available).toBe(false);
+});
+
 // Core Rogue, Sneak Attack, Trapfinding, Evasion and Uncanny Dodge.
 test("C3 precision dice are conditional and never multiplied by a critical", () => {
   const rogue = { ...request(sword), character: { ...character, classes: { Rogue: 3 } } } as Request;
