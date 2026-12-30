@@ -669,13 +669,15 @@ test("a ring cannot merge sibling grants or erase a supplied feat hidden by shar
   const step = {class:"Fighter",roll:5};
   const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
   const swap = {...step,replaceCombatFeat:{from:"fNew",to:"fKit"}};
+  const other = feat({id:"fOther",name:"Other"});
   for (const grants of [["fOld","fExtra"],["fExtra","fOld"]]) {
-    const records = [old,extra,feat({id:"fNew",name:"New"}),feat({id:"fKit",name:"Kit",grants}),
+    const records = [old,extra,other,feat({id:"fNew",name:"New"}),feat({id:"fKit",name:"Kit",grants}),
       feat({id:"fPack",name:"Pack",grants:["fOld"]}),
+      feat({id:"fPickO",name:"Pick O",requirements:[prerequisite("Other",hasFeat(other))]}),
       feat({id:"fPick",name:"Pick",requirements:[prerequisite("Old",hasFeat(old))]}),
       feat({id:"fPickX",name:"Pick X",requirements:[prerequisite("Extra",hasFeat(extra))]})];
     const progression = {...coreProgression,featCategories:{
-      combatFeat:["fOld","fExtra","fNew","fKit","fPack","fPick","fPickX"]}};
+      combatFeat:["fOld","fExtra","fNew","fKit","fPack","fPick","fPickX","fPickO"]}};
     const api = createSimulator(buildRulesPackage({revision:"siblings",progression},catalog({name:"Kit",records})));
     const run = (levels:Level[],rule:string,instance:string,entries:Request["entries"]=[]) =>
       api.evaluate({entries,build:{levels,scores,speed:30},equipment:{size:"medium",items:[
@@ -688,6 +690,29 @@ test("a ring cannot merge sibling grants or erase a supplied feat hidden by shar
     for (const id of ["fPack","fOld","fNew"]) {
       const result = run([take(id)],"fNew","ring",[{id:"fPack",instance:"p"},off]);
       expect(result.issues).toMatchObject([{id,message:"Missing, automatic or duplicate feat"}]);
+    }
+    // Both grants can move together, leaving the old ID available.
+    const items = ["fOld","fExtra"].map((rule,i) => ({id:"i"+i,instance:i ? "own" : "fExtra",
+      location:"equipped" as const,weight:0,rule,permanentFromLevel:1}));
+    for (const prefix of [[take("fKit")],[take("fNew"),step,step,swap,step]]) {
+      const levels = [...prefix,take("fPickO")];
+      const entries = [{id:"fOther",instance:"fOld",permanentFromLevel:prefix.length === 1 ? 2 : 5}];
+      const result = api.evaluate({entries,build:{levels,scores,speed:30},equipment:{size:"medium",items}});
+      expect(result.advancement!.choices.combatFeat).toEqual(["fKit","fPickO"]);
+    }
+    const supplied = [{id:"fOld",instance:"fExtra"},{id:"fKit",instance:"kit"}];
+    for (const id of ["fKit","fExtra"])
+      expect(run([take(id)],"fExtra","own",supplied).issues).toMatchObject([{id,message:"Missing, automatic or duplicate feat"}]);
+    // The feat DSL guards effects with FtDisable. The simulator's
+    // pIsOn switch also suppresses grants. Sharing preserves both cases.
+    const trade = [take("fNew"),step,step,{...step,replaceCombatFeat:{from:"fNew",to:"fOld"}}];
+    for (const levels of [[take("fOld")],trade]) {
+      for (const state of [{tags:["Helper.FtDisable"]},{fields:{pIsOn:0}}]) {
+        const entries = [{id:"fPack",instance:"p",...state}];
+        const baseline = api.evaluate({entries,build:{levels,scores,speed:30}}).advancement!;
+        expect(run(levels,"fPack","ring",entries).issues).toEqual(baseline.issues);
+        expect(baseline.issues).toHaveLength(state.tags ? 1 : 0);
+      }
     }
   }
 });
