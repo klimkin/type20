@@ -181,7 +181,6 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
 function replay(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[],
   lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>) {
   const exchanges: Exchange[] = [];
-  const checksExchanges = build.levels.some(pick => pick.replaceCombatFeat);
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
     throw Error("Invalid permanent start level: " + entry.id);
@@ -325,25 +324,43 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     };
     for (const schedule of [spec.features,...schools]) unlock(schedule);
     const context = hero();
-    // An equipped source can satisfy a prerequisite without using up
-    // the option to learn that feat independently of the item.
-    function refresh() {
-      const graph = expand(records, [...present, ...entries], [], classes);
-      for (const item of graph.active) if (records.get(item.id)?.component === "Feat") context.feats.add(item.id);
-      const own = present.some(e => worn.has(e)) ?
-        expand(records, [...present.filter(e => !worn.has(e)), ...entries], [], classes) : graph;
-      for (const item of own.active) if (records.get(item.id)?.component === "Feat") learned.add(item.id);
-      // A conflict can also block an automatic class grant at the
-      // level it first becomes available. Check the build in isolation.
-      if (present.length && (graph.blocked.size || own.blocked.size)) {
-        for (const item of expand(records,entries,[],classes).active) {
-          if (records.get(item.id)?.component === "Feat") learned.add(item.id);
-        }
-      }
-      for (const feat of learned) context.feats.add(feat);
-      return own;
+    // Filter colliding instances before expanding grants. Otherwise a
+    // rejected root can claim a feat's ID and suppress a valid source.
+    const ids = new Set<string>(), collisions = new Set<string>();
+    for (const item of present) {
+      const key = instanceKey(item);
+      if (ids.has(key)) collisions.add(key);
+      ids.add(key);
     }
-    const ownership = refresh();
+    function sources(roots:Entry[]) {
+      const selected = expand(records,roots,[],classes).active;
+      const taken = new Map(selected.map(e => [instanceKey(e),e.id]));
+      const eligible = present.filter(e => {
+        const key = instanceKey(e);
+        if (collisions.has(key)) return false;
+        const owner = taken.get(key);
+        return !owner || owner === e.id;
+      });
+      function feats(sources:Entry[]) {
+        const active = sources.length ? expand(records,sources,[],classes,new Set(),false,false).active : [];
+        return active.filter(e => records.get(e.id)?.component === "Feat").map(e => e.id);
+      }
+      const supplied = feats(eligible.filter(e => !worn.has(e)));
+      const owned = new Set([...suppliedHistory,...supplied]);
+      for (const item of selected) if (records.get(item.id)?.component === "Feat") owned.add(item.id);
+      const accessible = new Set([...owned,...feats(eligible.filter(e => worn.has(e)))]);
+      return {owned,accessible,supplied};
+    }
+    function refresh() {
+      const current = sources(entries);
+      for (const feat of current.supplied) suppliedHistory.add(feat);
+      for (const feat of current.owned) learned.add(feat);
+      context.feats.clear();
+      for (const feat of current.accessible) context.feats.add(feat);
+      for (const feat of learned) context.feats.add(feat);
+      return current;
+    }
+    const current = refresh();
     const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });
     const prerequisiteFacts = { level, classes, bab, scores:permanentScores, ranks:knownRanks,
       creatureTypes:build.creatureTypes ?? [], knownTags:build.knownTags ?? [], races:build.races ?? [],
@@ -367,39 +384,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     const explicit = present.flatMap(entry => {
       const rule = records.get(entry.id);
       return !worn.has(entry) && rule?.component === "Feat" && rule.requirements.length &&
-        context.feats.has(entry.id) && !qualifying.has(entry.id) ? [rule] : [];
+        suppliedHistory.has(entry.id) && !qualifying.has(entry.id) ? [rule] : [];
     });
-    // A supplied feat can outlive a collision even when a bonus slot
-    // also holds the same feat. Track its ownership separately by level.
-    if (checksExchanges && present.length) {
-      const external = present.filter(e => !worn.has(e));
-      // The same definition may occupy both a learned and supplied
-      // slot. A different definition with that instance blocks the
-      // supplied root and all of its grants from the start.
-      const blocked = new Set(ownership.blocked);
-      for (const root of external) {
-        const instance = instanceKey(root);
-        if (blocked.has(instance) && entries.some(e => instanceKey(e) === instance && e.id === root.id))
-          blocked.delete(instance);
-      }
-      const independent = expand(records,external,[],classes,blocked,false,false);
-      for (const entry of independent.active)
-        if (learned.has(entry.id)) suppliedHistory.add(entry.id);
-    }
-    function ownedFeats(roots:Entry[]) {
-      const owned = new Set(suppliedHistory);
-      for (const item of expand(records,roots,[],classes).active)
-        if (records.get(item.id)?.component === "Feat") owned.add(item.id);
-      return owned;
-    }
-    function accessibleFeats(roots:Entry[]) {
-      const accessible = ownedFeats(roots);
-      // Check items with the actual remaining entries so blocked items
-      // cannot qualify a feat. Item access never becomes ownership.
-      if (worn.size) for (const item of expand(records,[...present,...roots],[],classes).active)
-        if (records.get(item.id)?.component === "Feat") accessible.add(item.id);
-      return accessible;
-    }
     // Save the qualifying facts before adding the selected feat. Later
     // increases, penalties and newly learned alternatives cannot change
     // which prerequisites this character used at the time.
@@ -423,11 +409,11 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       else {
         const old = entries.find(entry => entry.id === from && !entry.instance)!;
         const remaining = entries.filter(entry => entry !== old);
-        const retained = ownedFeats(remaining);
-        const lost = new Set([...ownedFeats(entries)].filter(key => !retained.has(key)));
-        const accessible = worn.size ? accessibleFeats(remaining) : retained;
+        const retained = sources(remaining);
+        const lost = new Set([...current.owned].filter(key => !retained.owned.has(key)));
         const candidate = hero();
-        for (const key of context.feats) if (!lost.has(key) || accessible.has(key)) candidate.feats.add(key);
+        for (const key of retained.accessible) candidate.feats.add(key);
+        for (const key of learned) if (!lost.has(key)) candidate.feats.add(key);
         const needed = refused.has(level) || [...candidate.feats].some(key => {
           const original = qualifying.get(key);
           if (!original?.hero) return false;
@@ -533,7 +519,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       pending = deferred;
     }
     if (exchanges.length && explicit.length) {
-      const invalid = lostPrerequisite(exchanges,entries,context.feats,explicit,possible,accessibleFeats);
+      const invalid = lostPrerequisite(exchanges,entries,context.feats,explicit,possible,roots => sources(roots).accessible);
       if (invalid !== undefined) return invalid;
     }
     for (const [field, slots] of Object.entries(budget)) {

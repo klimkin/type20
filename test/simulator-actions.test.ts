@@ -544,6 +544,38 @@ test("a blocked ring and a previously earned copy have different effects on figh
   }
 });
 
+// Simulator instance history and Core Fighter, Bonus Feats. Blocked
+// roots cannot take ownership of an independent copy or its grants.
+test("a fighter exchange checks each available source after removing the old pick", () => {
+  const records = [old,feat({id:"fNew",name:"New"}),feat({id:"fOther",name:"Other"}),
+    feat({id:"fPack",name:"Pack",grants:["fOld"]}),
+    feat({id:"fPick",name:"Pick",requirements:[prerequisite("Old",hasFeat(old))]})];
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew","fOther","fPack"]}};
+  const engine = createSimulator(buildRulesPackage({revision:"sources",progression},catalog({name:"Sources",records})));
+  const step = {class:"Fighter",roll:5};
+  const worn = {size:"medium",items:[{id:"iRing",instance:"ring",location:"equipped",
+    weight:0,rule:"fOther",permanentFromLevel:1}]} as const;
+  function run(entries:Request["entries"],from="fOld",ring=false) {
+    const levels = [{...step,choices:{combatFeat:[from]}},{...step,choices:{combatFeat:["fOther"]}},
+      step,{...step,replaceCombatFeat:{from,to:"fNew"}}];
+    return engine.evaluate({entries:[{id:"fPick"},...entries],build:{levels,scores,speed:30},
+      ...(ring && {equipment:worn})}).advancement!.choices.combatFeat;
+  }
+  const bad = {id:"fOld",instance:"fOther",permanentFromLevel:3};
+  expect(run([bad])).toEqual(["fOld","fOther"]);
+  for (const id of ["fOld","fPack"]) for (const start of [3,4]) {
+    const good = {id,instance:"independent",permanentFromLevel:start};
+    for (const entries of [[bad,good],[good,bad]])
+      expect(run(entries)).toEqual(["fNew","fOther"]);
+  }
+  expect(run([{...bad,instance:"fPack"}],"fPack")).toEqual(["fNew","fOther"]);
+  const colliding = {...bad,instance:"ring"};
+  expect(run([colliding],"fOld",true)).toEqual(["fOld","fOther"]);
+  const levels = [step,step,{...step,choices:{feat:["fPick"]}}];
+  const choice = engine.evaluate({entries:[colliding],equipment:worn,build:{scores,speed:30,levels}}).advancement!;
+  expect(choice.issues.filter(i => i.field === "feat")).toMatchObject([{level:3,message:"Old"}]);
+});
+
 // Core Skills, Acquiring Skills. Intelligence 11 to 12 adds a rank per
 // Hit Die. A favored level can grant a rank in place of a hit point.
 test("open Intelligence and favored class choices can supply a missing rank", () => {

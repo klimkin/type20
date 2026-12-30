@@ -320,10 +320,12 @@ that point, check the sheet diagnostics before using a result.
   leaves previously earned feats and their valid grants in advancement
   history for later prerequisites and duplicate checks.
 
-At each level, dated entries start before that level's choices. A supplied
-copy that starts with an instance ID already occupied by a different
-selection cannot establish independent ownership. Its grants do not
-count toward Fighter exchanges. Give independent sources distinct IDs.
+At each level, dated entries start before that level's choices. Give
+independent sources distinct IDs. A collision between supplied entries
+or items blocks both sources. An ID occupied by a different level choice
+blocks the incoming source. Other sources still count, including grants
+of the same feat. If an exchange frees the ID, the newly available
+source can satisfy a prerequisite from that point on.
 
 Before accepting a build, check both `advancement.issues` and sheet
 `diagnostics` (in a preview, `issues` and `conflicts`). A dated source
