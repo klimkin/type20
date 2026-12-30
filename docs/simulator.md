@@ -643,12 +643,15 @@ uses such as suppressing an item.
   feat was also selected or supplied explicitly, that copy still counts
   when checking prerequisites. Resolve any duplicate on the sheet.
   For a supplied feat without a recorded acquisition step, the engine
-  checks eligibility at the exchange and each subsequent level of the
-  proposed build. For example, if the feat needs the old feat and BAB +6,
+  checks eligibility at the exchange, after that level's other choices
+  and at subsequent levels. Dated entries participate from their start
+  level. For example, if the feat needs the old feat and BAB +6,
   a level 4 exchange can be legal in a four-level build and rejected
   when previewing level 6. Later choices then see the original feat.
-  For incomplete builds it also checks each score and skill at its upper
-  bound with open increases and ranks. These bounds can overstate what
+  The simulator checks exchanges newest first and considers combinations
+  of trades when a feat has several prerequisites. For incomplete builds
+  it also checks upper bounds from open ability increases, skill ranks
+  and favored class benefits. These bounds can overstate what
   can be spent across several requirements. Complete those choices and
   replay to get a definite answer.
   An unresolved requirement naming the traded feat can block the exchange.

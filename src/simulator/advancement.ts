@@ -117,6 +117,48 @@ function reviseRanks(awards: RankAward[][], changes: number[], level: number, ou
 }
 
 type Lasting = (base: Character, effects: Entry[]) => Record<string,number>;
+type Exchange = {level:number; replacement:string; lost:Set<string>; added:Set<string>};
+
+// Check the same compiled conditions on either side of the trade. A
+// supplied feat has no recorded qualification and must first be eligible.
+function dependsOnExchange(rule:Definition, facts:Options, before:Set<string>, after:Set<string>, selected=false) {
+  const prior = {...hero(),feats:before}, retained = {...hero(),feats:after};
+  let required = false;
+  for (const test of rule.requirements) {
+    try {
+      if (!valid(test.script,{}, {...facts,hero:prior})) {
+        if (!selected) return false;
+      } else if (!valid(test.script,{}, {...facts,hero:retained})) required = true;
+    } catch {
+      // An unrelated unsupported condition cannot create a dependency.
+      for (const feat of before) if (!after.has(feat) && (test.script.includes("#hasfeat[" + feat + "]") ||
+        test.script.includes("hero.childlives[" + feat + "]"))) required = true;
+    }
+  }
+  return required;
+}
+
+// Undo trades newest first. Keep both alternatives for independent
+// exchanges, since two lost prerequisites can mask each other. Undoing
+// A -> B requires B to be present, so A and B never coexist by accident.
+function lostPrerequisite(exchanges:Exchange[], known:Set<string>, explicit:Definition[],
+  possible:(check:(facts:Options) => boolean) => boolean) {
+  if (!explicit.length) return;
+  const alternatives = [known];
+  for (let i=exchanges.length-1; i>=0; i--) {
+    const exchange = exchanges[i]!;
+    const count = alternatives.length;
+    for (let j=0; j<count; j++) {
+      const after = alternatives[j]!;
+      if (!after.has(exchange.replacement)) continue;
+      const before = new Set([...after].filter(id => !exchange.added.has(id)));
+      for (const id of exchange.lost) before.add(id);
+      for (const rule of explicit)
+        if (possible(facts => dependsOnExchange(rule,facts,before,after))) return exchange.level;
+      alternatives.push(before);
+    }
+  }
+}
 
 export function advance(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[] = [],
   lasting?: Lasting, worn = new Set<Entry>()) {
@@ -133,7 +175,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
 
 function replay(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[],
   lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>) {
-  const pendingExchanges: {level:number; needed:(facts:Options, known:Set<string>) => boolean}[] = [];
+  const exchanges: Exchange[] = [];
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
     throw Error("Invalid permanent start level: " + entry.id);
@@ -300,16 +342,25 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       modifiers:Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,modifier(v)])) };
     // For supplied feats only, also check the upper bounds attainable
     // with unspent ranks and increases. Never allocate those choices.
-    function possible(needed:(facts:Options, known:Set<string>) => boolean, retained:Set<string>) {
-      if (needed(prerequisiteFacts,retained)) return true;
+    const possible = (needed:(facts:Options) => boolean) => {
+      if (needed(prerequisiteFacts)) return true;
       const extra = outstanding.filter(c => c.field === "increase").length;
-      const open = outstanding.reduce((sum,c) => sum + (c.field === "ranks" ? c.remaining : 0),0);
+      const benefits = outstanding.filter(c => c.field === "benefit").length;
+      const highestInt = modifier(permanentScores.aINT+extra);
+      const gain = (base:number) => Math.max(1,base+highestInt) - Math.max(1,base+currentInt);
+      const bonus = history.reduce((sum,h) => sum + gain(catalog.classes[h.class]!.ranks),gain(spec.ranks));
+      const open = Math.max(0,totalRanks-spentRanks+benefits+bonus);
       if (!extra && !open) return false;
       const scores = Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,v+extra]));
       return needed({...prerequisiteFacts,scores,
         modifiers:Object.fromEntries(Object.entries(scores).map(([k,v]) => [k,modifier(v)])),
-        ranks:new Proxy(ranks,{get:(values,key:string) => Math.min(level,(values[key] ?? 0)+open)})},retained);
-    }
+        ranks:new Proxy(ranks,{get:(values,key:string) => Math.min(level,(values[key] ?? 0)+open)})});
+    };
+    const explicit = present.flatMap(entry => {
+      const rule = records.get(entry.id);
+      return !worn.has(entry) && rule?.component === "Feat" && rule.requirements.length &&
+        context.feats.has(entry.id) && !qualifying.has(entry.id) ? [rule] : [];
+    });
     // Save the qualifying facts before adding the selected feat. Later
     // increases, penalties and newly learned alternatives cannot change
     // which prerequisites this character used at the time.
@@ -338,44 +389,17 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           .filter(key => !retained.has(key)));
         const candidate = hero();
         for (const key of context.feats) if (!lost.has(key)) candidate.feats.add(key);
-        const deferredChecks: typeof pendingExchanges = [];
         const needed = refused.has(level) || [...candidate.feats].some(key => {
           const original = qualifying.get(key);
-          // Automatic grants bypass feat selection. Only explicit inputs
-          // without an acquisition step need a current eligibility check.
-          if (!original && !present.some(entry => entry.id === key && !worn.has(entry))) return false;
-          const available = original?.hero?.feats ?? context.feats;
-          const absent = [...lost].filter(feat => available.has(feat));
-          if (!absent.length) return false;
-          const tests = records.get(key)?.requirements ?? [];
-          if (!tests.length) return false;
-          const depends = (facts:Options, retained:Set<string>) => {
-            const after = hero();
-            for (const feat of retained) if (!original || available.has(feat)) after.feats.add(feat);
-            const before = {...hero(),feats:new Set([...after.feats,...absent])};
-            let required = false;
-            for (const test of tests) {
-              try {
-                if (!valid(test.script,{}, {...facts,hero:before})) {
-                  if (!original) return false;
-                } else if (!valid(test.script,{}, {...facts,hero:after})) required = true;
-              } catch {
-                // An unrelated unsupported condition cannot create a dependency.
-                if (absent.some(feat => test.script.includes("#hasfeat[" + feat + "]") ||
-                  test.script.includes("hero.childlives[" + feat + "]"))) required = true;
-              }
-            }
-            return required;
-          };
-          if (original) return depends(original,candidate.feats);
-          deferredChecks.push({level,needed:depends});
-          return possible(depends,candidate.feats);
-        });
+          if (!original?.hero) return false;
+          const before = new Set([...original.hero.feats].filter(feat => context.feats.has(feat)));
+          const after = new Set([...before].filter(feat => !lost.has(feat)));
+          return dependsOnExchange(records.get(key)!,original,before,after,true);
+        }) || explicit.some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
         const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate});
         if (needed) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
         else {
-          pendingExchanges.push(...deferredChecks);
           qualifying.delete(from);
           remember(to,candidate.feats);
           entries[entries.indexOf(old)] = {id:to};
@@ -385,6 +409,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           for (const key of lost) learned.delete(key);
           context.feats.clear();
           refresh();
+          const added = new Set([...context.feats].filter(key => !candidate.feats.has(key)));
+          exchanges.push({level,replacement:to,lost,added});
         }
       }
     }
@@ -467,8 +493,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       }
       pending = deferred;
     }
-    for (const check of pendingExchanges)
-      if (check.level < level && possible(check.needed,context.feats)) return check.level;
+    const invalid = lostPrerequisite(exchanges,context.feats,explicit,possible);
+    if (invalid !== undefined) return invalid;
     for (const [field, slots] of Object.entries(budget)) {
       const remaining = slots - (accepted[field] ?? 0);
       if (remaining > 0) outstanding.push({ level, field, remaining });

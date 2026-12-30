@@ -389,3 +389,57 @@ test("fighter exchanges account for supplied feats throughout the proposed build
   const picked = {...first,choices:{...first.choices,feat:["fGrant"]}};
   expect(run([picked,step,step,exchange]).choices.combatFeat).toEqual(["fOld"]);
 });
+
+// Core Fighter, Bonus Feats. Check the retained feat against the whole
+// sequence, including the other bonus feat chosen at an exchange level.
+test("supplied prerequisites distinguish independent trades from a replacement chain", () => {
+  const a = feat({id:"fA",name:"A"}), b = feat({id:"fB",name:"B"});
+  const c = feat({id:"fC",name:"C"}), d = feat({id:"fD",name:"D"});
+  const both = (n:number) => feat({id:"fBoth"+n,name:"Both "+n,requirements:[
+    prerequisite("A",hasFeat(a)),prerequisite("B",hasFeat(b)),prerequisite("BAB",atLeast(baseAttack,n))]});
+  const either = feat({id:"fEither",name:"Either",requirements:[
+    prerequisite("A or C",any(hasFeat(a),hasFeat(c))),prerequisite("BAB",atLeast(baseAttack,10))]});
+  const progression = {...coreProgression,featCategories:{combatFeat:["fA","fB","fC","fD"]}};
+  const engine = createSimulator(buildRulesPackage({revision:"series",progression},
+    catalog({name:"Series",records:[a,b,c,d,both(4),both(8),both(10),either]})));
+  const step = {class:"Fighter",roll:5};
+  const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
+  const swap = (from:string,to:string) => ({...step,replaceCombatFeat:{from,to}});
+  const run = (levels:Level[],id:string,start=1) => engine.evaluate({entries:[{id,permanentFromLevel:start}],
+    build:{scores,speed:30,levels}}).advancement!;
+  const first = [take("fA"),take("fB"),step,swap("fA","fC")];
+  for (const id of ["fBoth8","fBoth10"]) {
+    const result = run([...first,step,step,step,swap("fB","fD"),step,step],id);
+    expect(result.choices.combatFeat).toEqual(["fA","fB"]);
+    expect(result.issues.map(i => i.level)).toEqual([4,8]);
+  }
+  const chain = run([...first,step,step,step,swap("fC","fD"),step,step],"fEither");
+  expect(chain.choices.combatFeat).toEqual(["fC","fB"]);
+  expect(chain.issues).toMatchObject([{level:8,field:"replaceCombatFeat"}]);
+  const same = [take("fA"),step,step,{...swap("fA","fC"),...take("fB")}];
+  for (const levels of [same,[...same,step]]) {
+    expect(run(levels,"fBoth4",4).choices.combatFeat).toEqual(["fA","fB"]);
+    expect(run(levels,"fBoth4",5).choices.combatFeat).toEqual([levels.length === 4 ? "fC" : "fA","fB"]);
+  }
+});
+
+// Core Skills, Acquiring Skills. Intelligence 11 to 12 adds a rank per
+// Hit Die. A favored level can grant a rank in place of a hit point.
+test("open Intelligence and favored class choices can supply a missing rank", () => {
+  const skill = feat({id:"fSkill",name:"Skill",requirements:[prerequisite("Climb and Old",
+    all(hasFeat(old),atLeast(skillRanks(skills.climb),1)))]});
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew"]}};
+  const engine = createSimulator(buildRulesPackage({revision:"ranks",progression},
+    catalog({name:"Ranks",records:[old,skill,feat({id:"fNew",name:"New"})]})));
+  const step = {class:"Fighter",roll:5,ranks:["skSwim","skPercep"]};
+  const swap = {...step,replaceCombatFeat:{from:"fOld",to:"fNew"}};
+  const run = (last:Level,favored?:string) => engine.evaluate({entries:[{id:"fSkill"}],
+    build:{scores:{...scores,aINT:11},speed:30,...(favored && {favored}),
+      levels:[{...step,choices:{combatFeat:["fOld"]}},step,step,last]}}).advancement!.choices.combatFeat;
+  const spent = {...swap,ranks:[...step.ranks,"skClimb"]};
+  expect(run({...swap,increase:"aDEX"})).toEqual(["fNew"]);
+  expect(run(swap)).toEqual(["fOld"]);
+  expect(run({...spent,increase:"aINT"})).toEqual(["fOld"]);
+  expect(run({...swap,increase:"aDEX"},"Fighter")).toEqual(["fOld"]);
+  expect(run({...spent,increase:"aDEX",benefit:"rank"},"Fighter")).toEqual(["fOld"]);
+});
