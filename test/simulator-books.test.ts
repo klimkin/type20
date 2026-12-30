@@ -163,12 +163,17 @@ test("a pending bond follows its wizard and a pending charge follows the item", 
   expect(api.spells(ally,{...owner,id:"other"}).cast(bond).available).toBe(true);
   const build = (bond:string) => ({speed:30,scores:{aINT:18,aDEX:10,aCON:10,aSTR:10,aCHA:10,aWIS:10},
     levels:Array.from({length:8},(_,i) => ({class:"Wizard",roll:4,...(!i && {choices:{bond:[bond]}})}))});
-  const problems = (casters:Caster[],choice:string) => api.preview({...ally,casters},build(choice))
+  const problems = (casters:Caster[],choice:string,target = "pc") =>
+    api.preview({...ally,timeline:{...ally.timeline,target},casters},build(choice))
     .conflicts.filter(c => c.id === owner.id);
   expect(problems([owner],"object")).toEqual([]);
   expect(problems([owner],"familiar").map(c => c.field)).toEqual(["bond"]);
   expect(problems([],"object").map(c => c.field)).toEqual(["bond"]);
   expect(problems([{...owner,bondSpent:true}],"object").map(c => c.field)).toEqual(["bond"]);
+  expect(problems([{...owner,class:"Cleric"}],"object").map(c => c.field)).toContain("bond");
+  expect(problems([{...owner,actor:"pc"}],"familiar","ally")).toEqual([]);
+  expect(problems([],"familiar","ally")).toEqual([]);
+  expect(problems([{...owner,actor:"ally"}],"object").map(c => c.field)).toEqual(["bond"]);
   for (const kind of ["scroll","wand"] as const) {
     const item = {id:"device",kind,spell:"arcaneEye",tradition:"Wizard" as const,casterLevel:7,charges:1,deciphered:true};
     const use = {...target,via:{kind:"item" as const,item}};

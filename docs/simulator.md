@@ -262,6 +262,11 @@ That warning preserves the explicit choice and each item's charge control.
 If the choice fails, a charge requires the item's own rule to work.
 An imported total naming the suppressed effect needs recalculation.
 Only equivalent picks share imported contributions, including their grants.
+An armor bonus or check penalty from the same physical item remains
+independent of its feat. Use `item.rule` for passive effects. To supply a
+toggle, omit `item.rule` and provide a separate entry with a distinct
+instance ID and `fields: { gIsEquip: 1, abilActive: 1 }`. Update that
+entry with the equipment and switch state. Include its own ID in imports.
 A dated item can satisfy a prerequisite without preventing the character
 from learning the same feat independently.
 Store expenditures under `request.spent` keyed by pool ID or item instance.
@@ -407,8 +412,10 @@ timeline. Changing the target leaves a pending cast's original preparation
 reserved until the cast completes or is interrupted. Bond uses follow
 the caster ID. A pending scroll or wand charge follows the physical
 item ID within its kind across actors. Supply charges before pending costs
-are applied. Include the caster in previews so that a lost preparation
-or bonded object is reported as a conflict.
+are applied. Preview the build with its actor as `timeline.target`.
+Include the caster so a lost preparation or bonded object is reported
+as a conflict. Previews skip other actors' casters and pending costs.
+A pending cast with no actor still blocks every actor.
 
 ```ts
 import { createSimulator, type RulePackage } from "type20/simulator";

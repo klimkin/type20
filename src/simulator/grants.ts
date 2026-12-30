@@ -15,7 +15,7 @@ export function granted(requirement: string, tags: readonly string[], known?: re
 export const key = (entry: Entry) => entry.instance ?? entry.id;
 
 export function expand(records: Map<string, Definition>, roots: readonly Entry[], diagnostics: Diagnostic[],
-  classes?: Readonly<Record<string, number>>, excluded = new Set<string>(), classic = false) {
+  classes?: Readonly<Record<string, number>>, excluded = new Set<string>(), classic = false, includeMechanics = true) {
   const tags = Object.entries(classes ?? {}).filter(([, count]) => count > 0).map(([id]) => "Classes." + id);
   const active = new Map<string, Entry>();
   const sources = new Map<string, Set<string>>();
@@ -26,7 +26,7 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
   // reference and distinct definitions that collide on the same key.
   const attempted = new Set<Entry>();
   const supplied = new Map<string, Entry>();
-  const mechanics = classes ? [...records.values()].filter(rule => rule.component === "Mechanics")
+  const mechanics = classes && includeMechanics ? [...records.values()].filter(rule => rule.component === "Mechanics")
     .map(({ id }) => ({ id })) : [];
   const candidates = [...roots, ...mechanics];
   for (const root of candidates) {

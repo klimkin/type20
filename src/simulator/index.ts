@@ -291,18 +291,20 @@ export function createSimulator(catalog: RulePackage) {
     for (const [field, saved] of Object.entries(imported ?? {})) {
       const sources = totals[field]?.sources ?? [];
       const expired = saved.includes.filter(id => {
-        if (controls.has(id) && !aliases.has(id)) return true;
         if (sources.some(s => s.instance === id && (s.timing === "Equipment" || s.timing === "Class"))) return false;
+        if (controls.has(id) && !aliases.has(id)) return true;
         if (equipment?.items.some(item => item.instance === id && !item.rule && equipped(item))) return false;
         const owner = aliases.get(id) ?? id;
         const entry = active.find(e => key(e) === owner);
         if (!entry) return true;
         const fields = result.entries[owner]!;
         const definition = records.get(entry.id)!;
-        const activation = definition.events.some(event => event.body.includes("field[abilActive]"));
+        const activation = definition.tags.includes("User.Activation");
         return fields.pIsOn === 0 || fields.gIsEquip === 0 || (activation && fields.abilActive === 0);
       });
-      const included = new Set(saved.includes.map(id => aliases.get(id) ?? id));
+      // The same instance can supply physical armor and a shared feat.
+      const included = new Set(saved.includes);
+      for (const id of saved.includes) if (aliases.has(id)) included.add(aliases.get(id)!);
       const added = sources.filter(source => !included.has(source.instance));
       const uncertain = unavailable.get(field);
       if (!expired.length && !added.length && !uncertain && !overloaded.has(field)) {
@@ -333,8 +335,8 @@ export function createSimulator(catalog: RulePackage) {
       const owner = controls.get(key(item));
       if (owner === undefined) continue;
       if (active.some(e => key(e) === owner)) usable.add(key(item));
-      else if (failed.has(owner) && !aliases.has(key(item))) {
-        const trial = expand(records,[item],[],character.classes);
+      else if (!aliases.has(key(item)) && roots.filter(e => key(e) === owner).length === 1) {
+        const trial = expand(records,[item],[],character.classes,new Set(),false,false);
         if (trial.blocked.has(key(item))) continue;
         try {
           run(character,...trial.active);
@@ -470,7 +472,9 @@ export function createSimulator(catalog: RulePackage) {
       if (a?.spent && !b) conflicts.push({ id, field:"pool", message:"Spent pool would disappear" });
       return { id, before:a, after:b };
     });
-    const casters = (request.casters ?? []).map(caster => {
+    const target = request.timeline?.target;
+    const local = (request.casters ?? []).filter(c => !target || !c.actor || c.actor === target);
+    const casters = local.map(caster => {
       const id = caster.id;
       const previous = (before.advancement?.classes ?? request.character?.classes)?.[caster.class];
       const old = previous && catalog.spells ? spells(request,caster) : undefined;
@@ -487,8 +491,9 @@ export function createSimulator(catalog: RulePackage) {
       }
       return { id, before:old?.slots ?? [], after:current?.slots ?? [], preparations:caster.preparations };
     });
-    for (const cost of request.timeline?.pending?.costs ?? []) {
-      const caster = request.casters?.find(c => c.id === cost.source);
+    const pending = request.timeline?.pending;
+    if (pending && (!pending.actor || pending.actor === target)) for (const cost of pending.costs) {
+      const caster = local.find(c => c.id === cost.source);
       if (cost.kind === "slot" && (!caster || !caster.preparations.some(p => p.id === cost.id && !p.spent)))
         conflicts.push({ id:cost.source, field:cost.id, message:"Pending cast needs its original preparation" });
       if (cost.kind === "bond" && (caster?.class !== "Wizard" || caster.bondSpent ||

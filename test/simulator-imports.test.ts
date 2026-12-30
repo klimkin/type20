@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { classes, classFeat, feats, hasRecord, switchedOff } from "type20/pf1";
 import { abilityModifier, abilityScore, activation, add, adjustment, armorClassBonus, catalog,
   annotate, atLeast, characterLevel, checks, choose, enhancement, feat, hero, join, naturalArmorBonus, pickOf,
   plus, signed, skillBonus, skills, title, totalOf, when, wondrousItem } from "type20/pf1";
@@ -129,6 +130,49 @@ test("A4 inactive picks expire an included bonus", () => {
       expect(result.totals.svWill).toMatchObject({ status: "unresolved", lastKnown: 2 });
       expect(result.diagnostics.find(d => d.field === "svWill")).toMatchObject({ instance, id });
     }
+  }
+});
+
+// Ring's Will bonus is passive. Only the title reads Power Attack's switch.
+// Core Rulebook, Armor. A +3 armor bonus and -1 check penalty come from the item.
+test("a worn rule's own switch and its physical armor are independent", () => {
+  const engine = createSimulator(buildCatalog("armor",catalog({name:"Armor",records:[
+    feat({id:"fPassive",name:"Passive",effects:[add(checks.will,2),
+      when(hasRecord(feats.powerAttack),when(switchedOff(feats.powerAttack),title("PA off")))]}),
+    feat({id:"fGuard",name:"Guard",toggle:true,effects:[add(checks.will,2)]}),
+  ]})));
+  const armor = {id:"armor",instance:"mail",location:"equipped" as const,weight:1,
+    defense:{kind:"light" as const,bonus:3,checkPenalty:-1,failure:0,proficient:true}};
+  const save = (value:number) => ({value,includes:["mail"]});
+  for (const rule of ["fPassive","fGuard"]) for (const fields of [undefined,{}, {abilActive:1}]) {
+    const request = {character:{scores:{aSTR:10,aDEX:10,aWIS:10},saves:{svWill:0},
+      skills:{skClimb:{base:0,ability:"aSTR" as const}}},entries:fields ? [{id:rule,fields}] : [],
+      equipment:{size:"medium" as const,items:[{...armor,rule}]}};
+    const imported = {ac:save(13),skClimb:save(-1),svWill:save(2)};
+    const result = engine.evaluate({...request,imported});
+    expect(result.totals.ac!.status).toBe("imported");
+    expect(result.totals.skClimb!.status).toBe("imported");
+    expect(result.totals.svWill!.status).toBe(rule === "fPassive" && !fields?.abilActive ? "imported" : "unresolved");
+  }
+});
+
+// A missing menu choice belongs to the explicit pick. The charged item
+// needs only its own rule and grants. The independent class feat needs CHA.
+test("validating a charge ignores failures in unrelated class mechanics", () => {
+  const menu = choose(hero.skills);
+  const engine = createSimulator(buildCatalog("charges",catalog({name:"Charges",records:[
+    feat({id:"fMenu",name:"Menu",inputs:[menu],effects:[add(skillBonus(menu),2)]}),
+    feat({id:"fBad",name:"Bad",effects:[add(checks.reflex,abilityModifier("CHA"))]}),
+    feat({id:"fGone",name:"Gone",grants:["fAbsent"]}),
+    ...classFeat({id:"mClass",classes:[classes.cleric],feat:feat({id:"fBase",name:"Base",
+      effects:[add(checks.will,abilityModifier("CHA"))]})}),
+  ]})));
+  for (const rule of ["fMenu","fBad","fGone"]) {
+    const item = {id:"ring",instance:"a",rule,location:"equipped" as const,weight:0,charges:{maximum:1,cost:1}};
+    const request = {character:{...character,classes:{Cleric:1}},entries:[{id:rule,menus:["skMissing"]}],
+      equipment:{size:"medium" as const,items:[item]}};
+    expect(engine.evaluate(request).diagnostics.some(d => d.id === "fBase" && d.field === "evaluation")).toBe(true);
+    expect(engine.resolve(request,"a").change?.after).toBe(rule === "fMenu" ? 1 : undefined);
   }
 });
 
