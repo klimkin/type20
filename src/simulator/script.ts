@@ -304,7 +304,8 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
   function trace<T>(run: (f: Frame) => T) {
     const line = plan.get(cursor - 1);
     if (!line) return run;
-    const outputs = [...line.writes].map(dest => ({ dest, owner: location(dest.target)[0] }));
+    const outputs = [...line.writes].map(dest => ({ dest, owner: location(dest.target)[0],
+      candidates: [...dest.candidates].map(loop => collection(loop.source,use)) }));
     const guards = [...line.guards].map(dest => {
       // If the skipped code would set focus, its source loop supplies the
       // recipient. Otherwise use the focus already in the running frame.
@@ -345,10 +346,15 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
         for (const prior of trace.written.get(fields) ?? [])
           for (const dest of line.reads) binding(dest).copies.add(prior);
       } });
-      for (const { dest, owner } of outputs) {
+      for (const { dest, owner, candidates } of outputs) {
         const fields = owner(f);
         if (dest.replace) trace.written.delete(fields);
         record(dest, fields);
+        for (const items of candidates) {
+          try {
+            for (const pick of items(f)) if (pick.fields !== fields) record(dest,pick.fields,true);
+          } catch { /* The skipped collection may not be available. */ }
+        }
       }
       return result;
     };

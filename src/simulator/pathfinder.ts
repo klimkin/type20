@@ -253,7 +253,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
           const row = required(records.get(child), "counter " + child);
           const initial = row.component === "Tracker" ? { trkUser: 0, trkMax: 0 } : { pMode: 0, abUserVal: 0 };
           children[child] = { ...initial, ...row.defaults };
-          childTags.set(child, row.tags);
+          childTags.set(child, [...row.tags]);
           components.set(children[child]!, row.component);
         }
         Object.assign(tracker, { children, childTags, catalog: [], loading: true });

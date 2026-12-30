@@ -311,26 +311,9 @@ export function createSimulator(catalog: RulePackage) {
         diagnostics.push({ instance: key(error.entry), id: error.entry.id, field: "livename", message: error.message });
       }
     }
-    // When multiple checks changed, isolate indirect changes of recipient
-    // from independent checks read by other scripts. Share trials across picks.
-    const indirect = new Map<string, Set<string>>();
-    const candidates = alternate ? [...checks.keys()].filter(id => result.observed.has(id) || alternate.observed.has(id)) : [];
-    function recipients(field: string) {
-      const cached = indirect.get(field);
-      if (cached) return cached;
-      const remaining = new Map(checks);
-      remaining.delete(field);
-      const changed = new Set<string>();
-      try {
-        const without = run.trial(character,active,remaining);
-        for (const [id,fields] of Object.entries(without.entries))
-          if (fields.livename !== alternate!.entries[id]!.livename) changed.add(id);
-      } catch (error) {
-        if (!(error instanceof RuleFailure)) throw error;
-      }
-      indirect.set(field,changed);
-      return changed;
-    }
+    // The dependency trace covers both the choice of recipient and the
+    // text. If an opaque script changes a title without a traced cause,
+    // report the change without blaming unrelated imported checks.
     for (const entry of active) {
       const instance = key(entry);
       const fields = result.entries[instance]!;
@@ -343,11 +326,10 @@ export function createSimulator(catalog: RulePackage) {
           if (actual.has(field)) reads.add(field);
           else reads.delete(field);
         }
-        // A check can select a different focus even if the later write
-        // itself is unconditional and uses only fixed text.
         if (fields.livename !== other.livename && ![...reads].some(id => checks.has(id))) {
-          const causes = candidates.length > 1 ? candidates.filter(id => recipients(id).has(instance)) : candidates;
-          for (const field of causes.length ? causes : candidates) reads.add(field);
+          delete fields.livename;
+          diagnostics.push({ instance, id: entry.id, field: "livename",
+            message: "The title changes when imported checks are applied. Its exact dependencies are unknown." });
         }
       }
       for (const field of reads) {

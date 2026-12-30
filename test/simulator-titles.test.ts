@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
-import { adjustment, annotate, catalog, choose, components, feat, hero, pickOf, record, signed,
+import { adjustment, annotate, catalog, choose, components, feat, gizmo, hero, inGizmo, pickOf, record, signed,
   skillBonus, skills, title, totalOf, wondrousItem } from "type20/pf1";
 import { buildCatalog } from "type20/simulator/build";
 import { createSimulator, type Character } from "type20/simulator";
@@ -291,6 +291,79 @@ test("a missing check on a newly reached path leaves native state intact", () =>
   expect(result.entries.pMissing!.abText).toBe("Original");
   expect(result.totals.skStealth!.value).toBe(7);
   expect(result.diagnostics.some(d => d.field === "livename" && d.message.includes("skClimb"))).toBe(true);
+});
+
+// docs/simulator.md, isolated replay. The only assignment to Mark is
+// inside the high-Stealth branch and must be local to that evaluation.
+test("neither native nor diagnostic writes change the package's child tags", () => {
+  const slots = gizmo("Slots",record(components.adjustments,"pChild"));
+  const pack = buildCatalog("isolation",[
+    display("pChild",p.on("display",[p.set(p.state.text(),"child")])),
+    adjustment({ id: "pOwner", name: "Owner", effects: [], gizmo: slots, programs: [p.on("display",[
+      p.set(p.state.text(),"clean"),
+      p.forEachPick(inGizmo(slots,components.adjustments),[
+        p.when(p.eq(p.tagValue(p.each,"Custom","Mark"),1),[p.set(p.state.text(),"seen")]),
+        p.when(p.atLeast(total,5),[p.assignTag(p.each,"Custom","Mark")]),
+      ]),
+    ])] }),
+    display("pLabel",p.on("display",[p.forEachPick("BaseWep",[
+      p.concentrate(p.each),p.append(p.textField("livename",p.focus),p.format("",total)),
+    ])])),
+  ]);
+  const original = structuredClone(pack), api = createSimulator(pack);
+  for (const [base,value] of [[0,4],[0,7],[0,4],[3,7],[0,4]] as const) {
+    const result = api.evaluate({ character: { ...character, knownTags: ["Custom.Mark"],
+      skills: { skStealth: { base, ability: "aDEX" } } },
+      entries: [{ id: "pOwner" },{ id: "pLabel" }], ...(base === 0 && value === 7 && { imported: imported(value) }) });
+    expect(result.blocked).toEqual([]);
+    expect(result.entries.pOwner!.abText).toBe("clean");
+    expect(pack).toEqual(original);
+  }
+});
+
+// docs/simulator.md, focused titles. Both the choice of recipient and
+// the text depend on checks. A separate Swim read supplies neither.
+test("trace selection through unresolved checks, failed trials, saves and copies", () => {
+  const item = (id: string) => wondrousItem({ id, name: id, slot: "neck", cost: 1, effects: [] });
+  const select = (id: string) => p.forEachPick("BaseEquip",[p.concentrate(p.each)],p.tagged("thingid",id));
+  const other = select("ioOther"), pair = select("ioPair"), ready = p.atLeast(total,5);
+  const focus = p.textField("livename",p.focus), change = p.when(ready,[pair]);
+  const save = p.numberField("svTotal",p.child("svRef")), mark = p.append(focus,"Ready");
+  const read = (id: string) => p.set(p.state.text(),p.format("",p.numberField("skTotal",p.child(id))));
+  const api = createSimulator(buildCatalog("selection",catalog({ name: "Gear", records: [item("ioPair"),item("ioOther")] }),[
+    display("pChange",p.on("display",[other,change,mark])),
+    display("pCopy",p.on("display",[other,change,p.set(live,focus)])),
+    display("pBoth",p.on("display",[other,change,p.append(focus,p.format("",save))])),
+    display("pEither",p.on("display",[other,change,p.when(p.atLeast(save,5),[pair]),mark])),
+    display("pRead",p.on("display",[read("skSwim")])),
+    display("pMissing",p.on("display",[p.when(ready,[read("skFly")])])),
+  ]));
+  const gear = [{ id: "ioOther", fields: { livename: "Other" } },{ id: "ioPair", fields: { livename: "Pair" } }];
+  const supplied = { ...character, saves: { svRef: 0 }, knownTags: ["thingid.ioPair","thingid.ioOther"],
+    skills: { ...character.skills, skSwim: { base: 4 } } };
+  for (const id of ["pChange","pCopy"]) for (const missing of [true,false]) {
+    const result = api.evaluate({ character: missing ? { ...supplied, scores: {} } : supplied,
+      entries: [...gear,{ id }], ...(!missing && { imported: { skStealth: { value: 7, includes: ["gone"] } } }) });
+    const affected = id === "pChange" ? ["ioOther","ioPair"] : ["pCopy"];
+    expect(result.blocked).toEqual([]);
+    expect(result.totals.skStealth!.status).toBe("unresolved");
+    expect(result.diagnostics.filter(d => d.field === "livename" && d.message.includes("skStealth"))
+      .map(d => d.instance).sort()).toEqual(affected);
+    for (const key of affected) expect(result.entries[key]!.livename).toBeUndefined();
+  }
+  for (const id of ["pBoth","pEither","pChange"]) {
+    const result = api.evaluate({ character: supplied, entries: [...gear,{ id },{ id: "pRead" },
+      ...(id === "pChange" ? [{ id: "pMissing" }] : [])],
+      imported: { ...imported(7), svRef: { value: 8, includes: [] }, skSwim: { value: 6, includes: [] } } });
+    expect(result.blocked).toEqual([]);
+    for (const item of gear) {
+      const warnings = result.diagnostics.filter(d => d.field === "livename" && d.instance === item.id);
+      const causes = id === "pChange" ? ["skStealth"] : ["skStealth","svRef"];
+      expect(warnings).toHaveLength(causes.length);
+      for (const field of causes) expect(warnings.some(d => d.message.includes(field))).toBe(true);
+      expect(result.entries[item.id]!.livename).toBeUndefined();
+    }
+  }
 });
 
 // docs/simulator.md, annotations belong to their recipients.

@@ -7,10 +7,10 @@ export function scriptLines(source: string) {
 
 type Loop = { source: string };
 type Focus = { loop: Loop; at: number };
-type Destination = { target: string; replace: boolean; loop?: Loop; focus?: Focus };
+type Destination = { target: string; replace: boolean; loop?: Loop; focus?: Focus; candidates: Set<Loop> };
 type Line = { at: number; reads: Set<Destination>; writes: Set<Destination>; guards: Set<Destination>; loop?: Loop; call?: TitlePlan };
 export type TitlePlan = Map<number, Line>;
-type Input = { from: Input[]; control?: Input[]; check?: Line; guard?: Line };
+type Input = { from: Input[]; control?: Input[]; check?: Line; guard?: Line; selected?: Loop; recipient?: Input };
 type Variables = Map<string, Input>;
 
 export function titlePlan<T extends { body: string }>(events: readonly T[], procedures: ReadonlyMap<string,string>) {
@@ -59,11 +59,15 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
   }
 
   let sequence = 0;
-  function walk(source: string, locals: Variables, outer: Input, collection?: Loop, focus?: Focus): TitlePlan {
+  function walk(source: string, locals: Variables, outer: Input, collection?: Loop, focus?: Focus, initial?: Input): TitlePlan {
     const lines = scriptLines(source);
     // Call sites may pass different arguments and operate on different
     // recipients, even when their procedure text is identical.
     const trace: TitlePlan = new Map();
+    // The interpreter passes focus into a procedure by value. Treat it
+    // like a local across branches and iterations within this frame.
+    const selection: Variables = new Map();
+    if (initial) selection.set("focus",initial);
     const guards = [outer];
     const loops: Input[] = [];
     const collections = [collection];
@@ -100,8 +104,16 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
       }
       const current = collections.at(-1);
       if (line.startsWith("foreach ")) collections.push({ source: raw });
-      if (line.endsWith(".setfocus") || line === "call foctoclass")
+      if (line.endsWith(".setfocus") || line === "call foctoclass") {
         focus = line === "perform eachpick.setfocus" && current ? { loop: current, at } : undefined;
+        if (focus) input.selected = focus.loop;
+        assign(selection,"focus",input);
+      }
+      if (line.includes("focus.") || line.includes("state.isfocus")) {
+        const selected = slot(selection,"focus");
+        input.from.push(selected);
+        if (line.startsWith("focus.field[livename].text ")) input.recipient = selected;
+      }
       function record() {
         let info = trace.get(i);
         if (!info) trace.set(i, info = { at, reads: new Set(), writes: new Set(), guards: new Set(),
@@ -143,7 +155,7 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
           const shared = [...body.matchAll(/^\s*var (\w+) as /gm)].map(m => m[1]!).filter(id => locals.has(id));
           for (const id of shared) callee.set(id, slot(locals,id));
           stack.add(call);
-          record().call = walk(body, callee, input, collections.at(-1), focus);
+          record().call = walk(body, callee, input, collections.at(-1), focus, slot(selection,"focus"));
           stack.delete(call);
           for (const id of shared) assign(locals, id, callee.get(id)!);
         }
@@ -153,7 +165,7 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
       if (target.endsWith("field[livename].text")) {
         // Resolve copies by the identity of the pick at runtime. Eachpick,
         // focus and a menu can all refer to the same display field.
-        const destination = { target, replace: set[2] === "=",
+        const destination = { target, replace: set[2] === "=", candidates: new Set<Loop>(),
           ...(target.startsWith("eachpick.") && current && { loop: current }),
           ...(target.startsWith("focus.") && focus && { focus }) };
         record().writes.add(destination);
@@ -187,6 +199,19 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
   for (const input of affected) for (const user of users.get(input)!) affected.add(user);
   for (const [target, input] of titles) {
     const pending = [input], visited = new Set<Input>();
+    // Without a replacement check we cannot run the other path. Retain
+    // the possible recipients of a conditional selection for that case.
+    if (input.recipient && affected.has(input.recipient)) {
+      const choices = [input.recipient];
+      while (choices.length) {
+        const choice = choices.pop()!;
+        if (visited.has(choice)) continue;
+        visited.add(choice);
+        if (choice.selected) target.candidates.add(choice.selected);
+        else if (!choice.control) choices.push(...choice.from);
+      }
+      visited.clear();
+    }
     while (pending.length) {
       const value = pending.pop()!;
       if (visited.has(value)) continue;

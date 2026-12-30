@@ -73,8 +73,10 @@ when a check-dependent condition runs. If an accepted import changes a
 check and a script uses a focused title, an isolated replay traces which
 items receive the text with the imported value. Only diagnostics use
 this comparison. A replay that needs missing inputs reports the error
-and keeps the native evaluation. With unresolved checks the simulator
-can withhold titles conservatively across branches and iterations.
+and keeps the native evaluation. When a replay fails or a check is
+unresolved, the simulator traces checks used to select a recipient as
+well as the ones used in its text. It can withhold titles for several
+possible recipients across branches and iterations.
 Custom programs should select their recipient before testing the check.
 A target chosen only inside a skipped branch may be unknown when no
 replacement total is available. Use the structured totals for
