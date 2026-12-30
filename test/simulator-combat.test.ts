@@ -69,15 +69,44 @@ test("unknown rules and invalid item numbers cannot authorize attacks", () => {
 });
 
 // Simulator completeness contract. The loadout is valid. Only the
-// class rule, feat selection or grant lacks a definition.
+// build definition or grant is missing. A slot error on its own is
+// independent of whether a rule exists.
 test("missing build definitions cannot authorize a complete attack", () => {
   const host = feat({id:"fHost",name:"Host",grants:["pGhost"]});
-  const api = createSimulator({...buildCatalog("missing",catalog({name:"Host",records:[host]})),
+  const rules = buildCatalog("missing",catalog({name:"Host",records:[host,feat({id:"fKnown",name:"Known"})]}));
+  const api = createSimulator({...rules,
     progression:{...coreProgression,featureRules:{bravery:"pMissing"}}});
   const scores = {aSTR:18,aDEX:16,aCON:10,aWIS:10,aINT:10,aCHA:10};
   const equipment = {size:"medium" as const,items:[sword]};
   const fighter = {class:"Fighter",roll:5};
   const choose = (id:string) => ({...fighter,choices:{feat:[id]}});
+  const plain = createSimulator({...rules,progression:coreProgression});
+  const strict = {equipment,entries:[],requireComplete:true,healthUnrestricted:true} as const;
+  for (const selection of [
+    {levels:[fighter,choose("fAbsent")]},
+    {levels:[{...fighter,choices:{feat:["fKnown","fAbsent"]}}]},
+    {levels:[{...fighter,choices:{wizardFeat:["fAbsent"]}}]},
+    {levels:[fighter],races:["rElf"]},
+    {levels:[{class:"Cleric",choices:{domain:["fire","air"]}}]},
+    {levels:[{class:"Wizard",choices:{school:["necromancy"]}}]},
+  ]) {
+    const input = {...strict,build:{scores,speed:30,...selection}};
+    expect(plain.evaluate(input).context.missing).toContain("rule definition");
+    expect(plain.attack(input,{weapon:"blade",mode:"single"}).available).toBe(false);
+  }
+  for (const levels of [[fighter,choose("fKnown")],[{class:"Cleric",choices:{domain:["air","air"]}}]]) {
+    const result = plain.evaluate({...strict,build:{scores,speed:30,levels}});
+    expect(result.advancement!.issues).toHaveLength(1);
+    expect(result.advancement!.missingDefinitions).toEqual([]);
+  }
+  for (const levels of [[fighter,fighter],[fighter,{class:"Monk"},fighter]]) {
+    const input = {build:{scores,speed:30,levels},equipment,entries:[]};
+    expect(api.evaluate(input).totals.svWill!.status).toBe("unresolved");
+    const imported = {svWill:{value:3,includes:[]}};
+    expect(api.evaluate({...input,imported}).totals.svWill).toMatchObject({status:"unresolved",lastKnown:3});
+  }
+  const scoped = api.evaluate({build:{scores,speed:30,levels:[choose("fAbsent")]},equipment,entries:[]});
+  expect(scoped.totals.svWill).toMatchObject({status:"calculated",omittedRules:["fAbsent"]});
   for (const levels of [[fighter,fighter],[choose("fAbsent")],[choose("fHost")]]) {
     const input = {build:{scores,speed:30,levels},equipment,entries:[],requireComplete:true,healthUnrestricted:true as const};
     const result = api.evaluate(input);

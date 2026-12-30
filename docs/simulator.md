@@ -121,10 +121,14 @@ play withholds all totals, including imports, and lists the missing
 definition in the diagnostics. A scoped preview can still show results
 from independent rules when an undated definition is absent. Those
 totals list the missing instances in `omittedRules`. An unknown
-permanent definition prevents even that preview, including a missing
-grant from a learned feat. Check `advancement.missingDefinitions` for
-unavailable build rules. Complete play also blocks a request with an
-unknown feat choice, even when advancement rejected that choice.
+permanent definition prevents even that preview. This includes a missing
+class, an unlocked feature rule or a grant from a learned feat.
+`advancement.missingPermanentDefinitions` lists absent classes and unlocked
+rule definitions. Check `advancement.missingDefinitions` for the wider set
+of unavailable build rules. Complete play also blocks an unknown race,
+option or feat, even when advancement rejected the choice for lack of a
+slot. A duplicate or over-budget choice of a known rule remains a build
+issue without marking that definition missing.
 
 To propose a cost, include `resources: [{ id: "daily", maximum: 3, spent: 1 }]`
 and `controls: [{ instance: "gift-1", pool: "daily", cost: 1 }]` in the
@@ -390,8 +394,9 @@ reservation before calculating ranks. Give the bonus a separate ID.
 The simulator checks conflicting choices individually. For two mutually
 exclusive reservations, the earlier feat ID in lexical order takes
 priority. A successful exchange releases the original instance at the
-exchange level. Retaking the feat uses that instance again. A later
-choice cannot displace a prerequisite of the exchange that enabled it.
+exchange level. Retaking the feat uses that instance again. The exchange
+precedes ordinary choices at that level. The simulator rejects a later
+pick that would displace a permanent source needed for the exchange.
 An exchange cannot repair uncertainty at earlier levels.
 For a prerequisite involving one uncertain skill, the simulator accepts
 it only if the compiled condition holds for every possible rank count

@@ -300,6 +300,15 @@ test("colliding choices are reconciled individually using the final owners at ea
   const later = run(paired,"fOld",[{id:"pMight",instance:"fAim",permanentFromLevel:2}]).advancement!;
   expect(later.choices.combatFeat).toEqual(["fStrong"]);
   expect(later.issues.filter(i => i.level === 4)).toMatchObject([{field:"combatFeat",id:"fAim"}]);
+  // Exchange priority is independent of any unrelated source freed
+  // by the exchange. Swap needs no Intelligence bonus to qualify.
+  paired[3] = {...paired[3]!,choices:{combatFeat:["fSwap"]}};
+  for (const instance of ["fOld","separate"]) {
+    const result = run(paired,instance,[{id:"pMight",instance:"fSwap",permanentFromLevel:2}]).advancement!;
+    expect(result.choices.combatFeat).toEqual(["fStrong"]);
+    expect(result.permanentScores.aSTR).toBe(16);
+    expect(result.issues.filter(i => i.level === 4)).toMatchObject([{field:"combatFeat",id:"fSwap"}]);
+  }
   // Only two ranks are certain. The two further awards cannot be used
   // as evidence of a third rank, even for an exchange.
   for (const to of ["fClimb","fExpert"]) {

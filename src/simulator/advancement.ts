@@ -240,8 +240,11 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const outstanding: Choice[] = [];
   const issues: Issue[] = [];
   const missingDefinitions = new Set<string>();
-  for (const id of new Set(build.races)) if (!Object.hasOwn(races,id))
+  const missingPermanentDefinitions = new Set<string>();
+  for (const id of new Set(build.races)) if (!Object.hasOwn(races,id)) {
+    missingDefinitions.add(id);
     issues.push({level:1,field:"race",id,message:"No race rules in this progression"});
+  }
   const entries: Entry[] = [];
   const awards: RankAward[][] = [];
   // A later instance conflict cannot revoke an already earned feat.
@@ -281,6 +284,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     const spec = Object.hasOwn(catalog.classes, id) && catalog.classes[id];
     if (!spec) {
       missingDefinitions.add(id);
+      missingPermanentDefinitions.add(id);
       issue("class", id, "Missing class definition");
       break;
     }
@@ -389,6 +393,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         if (rule && features[name] === 1) {
           if (!records.has(rule)) {
             missingDefinitions.add(rule);
+            missingPermanentDefinitions.add(rule);
             issue("feature",name,"Missing feature rule: " + rule);
           }
           else entries.push({ id: rule, instance: "feature/" + name });
@@ -527,7 +532,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       const {from,to} = pick.replaceCombatFeat;
       const reject = (reason:string) => issue("replaceCombatFeat",to,reason);
       const rule = records.get(to);
-      if (!rule) missingDefinitions.add(to);
+      if (rule?.component !== "Feat") missingDefinitions.add(to);
       if (conflict.rejected.has(to)) reject(circular);
       else if (id !== "Fighter" || n % 4 || !fighterBonuses.has(from))
         reject("A prior fighter bonus feat is required at fighter level 4, 8, 12, 16 or 20");
@@ -588,25 +593,30 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       const unmet: Issue[] = [];
       for (const choice of pending) {
         const { field, selectedId, slot } = choice;
+        // A slot error does not establish whether the definition exists.
+        const isFeat = field === "feat" || field.endsWith("Feat");
+        const options = catalog.options[field];
+        const specificWeapon = field === "weaponMastery" && Object.hasOwn(build.weapons ?? {},selectedId);
+        const knownOption = specificWeapon || Object.hasOwn(options ?? {},selectedId);
+        const needs = catalog.optionRequirements?.[field]?.[selectedId];
+        const missingGrant = needs?.requiresRule && !catalog.featureRules?.[selectedId];
+        if (isFeat ? records.get(selectedId)?.component !== "Feat" : !knownOption || missingGrant)
+          missingDefinitions.add(selectedId);
         const allowed = budget[field] ?? 0;
         if (slot >= allowed) {
           issue(field, selectedId, "No choice available at this level");
           continue;
         }
-        const options = catalog.options[field];
-        if (!options && field !== "feat" && !field.endsWith("Feat")) {
+        if (!options && !isFeat) {
           issue(field, selectedId, "Missing option definitions");
           continue;
         }
         if (options) {
-          const specificWeapon = field === "weaponMastery" && Object.hasOwn(build.weapons ?? {},selectedId);
-          if ((!specificWeapon && !Object.hasOwn(options, selectedId)) || choices[field]?.includes(selectedId)) {
+          if (!knownOption || choices[field]?.includes(selectedId)) {
             issue(field, selectedId, "Unknown or duplicate option");
             continue;
           }
-          const needs = catalog.optionRequirements?.[field]?.[selectedId];
-          if (needs?.requiresRule && !catalog.featureRules?.[selectedId]) {
-            missingDefinitions.add(selectedId);
+          if (missingGrant) {
             issue(field,selectedId,"Missing rule for granted feat");
             continue;
           }
@@ -625,9 +635,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           unlock(selected);
           refresh();
         }
-        if (field === "feat" || field.endsWith("Feat")) {
+        if (isFeat) {
           const rule = records.get(selectedId);
-          if (!rule) missingDefinitions.add(selectedId);
           if (conflict.rejected.has(selectedId)) {
             issue(field,selectedId,circular);
             continue;
@@ -670,14 +679,19 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       if (conflict.released) occupied.delete(conflict.released);
       if (exchange?.level === level) {
         const freed = instanceKey(exchange.original);
-        if (!conflict.released && permanent.some(e => instanceKey(e) === freed)) {
-          scoreConflicts.set(level,{...conflict,released:freed});
-          return;
+        if (!conflict.released) {
+          // Remember the accepted trade even if its old ID was unused.
+          // Only a newly available source needs an immediate replay.
+          conflict.released = freed;
+          if (permanent.some(e => instanceKey(e) === freed)) {
+            scoreConflicts.set(level,conflict);
+            return;
+          }
         }
       } else if (conflict.released) {
-        // A later pick must not invalidate the exchange that made it
-        // possible. Try again without that pick before refusing the trade.
-        if (last && !last.instance && last.id !== pick.replaceCombatFeat?.to) {
+        // The exchange precedes ordinary picks at this level.
+        if (last && !last.instance) {
+          if (last.id === pick.replaceCombatFeat?.to) delete conflict.released;
           rejected.add(last.id);
           reserved.pop();
           return;
@@ -694,11 +708,12 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         return;
       }
       for (const entry of reserved) occupied.add(instanceKey(entry));
-      // Reserve one at a time. Try generated features first, then feat
-      // IDs in stable order, so one circular choice cannot reject peers.
+      // Reserve one at a time in advancement order. Ordinary feat
+      // choices use stable ID order so a circular choice cannot reject peers.
+      const priority = (e:Entry) => e.instance ? 0 : e === exchange?.replacement ? 1 : 2;
       const added = entries.filter(e => !occupied.has(instanceKey(e)) &&
         permanent.some(p => instanceKey(p) === instanceKey(e)))
-        .sort((a,b) => Number(!!b.instance)-Number(!!a.instance) || (a.id < b.id ? -1 : 1))[0];
+        .sort((a,b) => priority(a)-priority(b) || (a.id < b.id ? -1 : 1))[0];
       if (added) {
         scoreConflicts.set(level,{...conflict,reserved:[...reserved,added]});
         return;
@@ -754,6 +769,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     initiative:0, ...(bonus && { initiativeFeature:bonus }), races: build.races ?? [] };
   const scoreStatus:ScoreStatus = history.some(h => h.scoreStatus === "unresolved") ? "unresolved" : "calculated";
   return { character, entries, permanentScores, scoreStatus, missingDefinitions:[...missingDefinitions],
+    missingPermanentDefinitions:[...missingPermanentDefinitions],
     unresolvedRanks:[...unresolvedRanks], history, classes, hitDice: level, bab, attacks: attacks(bab), saves,
     ...(hp !== undefined && { hp }), favoredHP, ranks: rankBudgetKnown ? totalRanks : undefined, features, choices, outstanding, issues };
 }

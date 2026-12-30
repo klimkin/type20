@@ -193,8 +193,8 @@ export function createSimulator(catalog: RulePackage) {
     const unknown = new Map<string, Entry>();
     for (const id of advancement?.history.at(-1)?.unresolvedScores ?? []) unknown.set(id,{id,instance:"advancement"});
     const attempted = new Set<Entry>();
-    const missingId = strict && advancement?.missingDefinitions[0];
-    let missingRule:Entry | undefined = missingId ? {id:missingId,instance:"advancement"} : undefined;
+    const missingId = advancement?.missingPermanentDefinitions[0] ?? (strict ? advancement?.missingDefinitions[0] : undefined);
+    let missingRule:Entry | undefined = missingId !== undefined ? {id:missingId,instance:"advancement"} : undefined;
     let graph, result;
     for (;;) {
       const errors: Diagnostic[] = [];
