@@ -457,6 +457,40 @@ test("an independent copy survives an exchange or the removal of its granting fe
   expect(retained.issues).toEqual([]);
 });
 
+// Core Fighter, Bonus Feats. Under the simulator's advancement contract,
+// equipped grants qualify without spending a slot, and an instance
+// collision leaves earlier earned prerequisites in the history.
+test("exchange checks preserve item access and the history of colliding feat entries", () => {
+  const other = feat({id:"fOther",name:"Other"});
+  const needs = (id:string,bab:number,both:boolean) => feat({id,name:id,requirements:[
+    prerequisite("Old",hasFeat(old)),prerequisite("BAB",atLeast(baseAttack,bab)),
+    ...(both ? [prerequisite("Other",hasFeat(other))] : [])]});
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew"]}};
+  const engine = createSimulator(buildRulesPackage({revision:"access",progression},
+    catalog({name:"Access",records:[old,other,feat({id:"fNew",name:"New"}),
+      needs("fEarly",4,false),needs("fLate",10,false),needs("fBoth4",4,true),needs("fBoth10",10,true)]})));
+  const step = {class:"Fighter",roll:5};
+  const levels = [{...step,choices:{combatFeat:["fOld"]}},step,step,
+    {...step,replaceCombatFeat:{from:"fOld",to:"fNew"}},step,step,step,step,step,step];
+  const run = (id:string,rule?:string,entries:Request["entries"]=[],steps:Level[]=levels) =>
+    engine.evaluate({entries:[{id},...entries],build:{scores,speed:30,levels:steps},
+      equipment:{size:"medium",items:rule ? [{id:"iRing",instance:"ring",location:"equipped",
+        weight:0,rule,permanentFromLevel:1}] : []}}).advancement!;
+  for (const id of ["fBoth4","fBoth10"]) {
+    expect(run(id).choices.combatFeat).toEqual(["fNew"]);
+    expect(run(id,"fOther").choices.combatFeat).toEqual(["fOld"]);
+    const collision = run(id,undefined,[{id:"fOther",permanentFromLevel:1},{id:"fOther",permanentFromLevel:5}]);
+    expect(collision.issues.filter(i => i.field === "replaceCombatFeat")).toMatchObject([{level:4}]);
+    expect(collision.choices.combatFeat).toEqual(["fOld"]);
+  }
+  for (const id of ["fEarly","fLate"]) {
+    expect(run(id).choices.combatFeat).toEqual(["fOld"]);
+    expect(run(id,"fOld").choices.combatFeat).toEqual(["fNew"]);
+  }
+  const again = [...levels.slice(0,4),{...step,choices:{feat:["fOld"]}}];
+  expect(run("fEarly","fOld",[],again).choices.feat).toEqual(["fOld"]);
+});
+
 // Core Skills, Acquiring Skills. Intelligence 11 to 12 adds a rank per
 // Hit Die. A favored level can grant a rank in place of a hit point.
 test("open Intelligence and favored class choices can supply a missing rank", () => {

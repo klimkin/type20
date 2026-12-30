@@ -332,6 +332,9 @@ conflict and replay the build.
 
 An equipped item's `rule` with `permanentFromLevel` can satisfy a
 prerequisite without preventing independent acquisition of that feat.
+If you exchange a Fighter bonus feat that a dated ring also grants,
+the ring can still satisfy prerequisites. You can learn the feat again.
+Replay the build without the ring to check which choices depend on it.
 This exemption applies only to equipment rules.
 
 Store expenditures under `request.spent` keyed by pool ID or item instance.
