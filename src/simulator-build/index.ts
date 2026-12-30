@@ -81,10 +81,13 @@ export function buildCatalog(revision: string, ...inputs: Input[]) {
 
 // Attach the declarative character and casting tables to the compiled records.
 // A linked effect must name a definition in this same offline package.
-export function buildRulesPackage(tables: Pick<RulePackage, "revision" | "progression" | "spells" | "powers" | "pools">,
+export function buildRulesPackage(tables: Pick<RulePackage, "revision" | "progression" | "spells" | "powers" | "pools" | "metamagicEffects">,
   ...inputs: Input[]): RulePackage {
   const rules = buildCatalog(tables.revision, ...inputs);
   const ids = new Set(rules.definitions.map(rule => rule.id));
+  for (const id of Object.keys(tables.metamagicEffects ?? {}))
+    if (!rules.definitions.some(def => def.id === id && def.component === "Metamagic"))
+      throw Error("Missing metamagic definition: " + id);
   for (const id of Object.values(tables.progression?.featureRules ?? {}))
     if (!ids.has(id)) throw Error("Missing feature rule: " + id);
   const pools = new Set<string>();

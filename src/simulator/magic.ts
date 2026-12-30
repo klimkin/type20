@@ -1,3 +1,4 @@
+import { library } from "./books";
 import { modifier } from "./advancement";
 import { guidance, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
 
@@ -5,6 +6,7 @@ export type Tradition = "Wizard" | "Cleric";
 type Alignment = "good" | "evil" | "lawful" | "chaotic";
 export type Spell = {
   school: string;
+  tags?: readonly string[];
   levels: Partial<Record<Tradition, number>>;
   domains?: Readonly<Record<string, number>>;
   alignment?: Alignment;
@@ -20,8 +22,8 @@ export type Spell = {
   rays?: { first: number; every: number; maximum: number; dice: number; sides: number; energy: string };
 };
 export type SpellList = Readonly<Record<string, Spell>>;
-export type Book = { id: string; pages: number; spells: readonly string[]; accessible: boolean };
-export type Preparation = { id: string; spell: string; slots: readonly string[]; extend?: boolean; spent?: boolean };
+export type Book = { id: string; pages: number; borrowed?: boolean; spells: readonly string[]; accessible: boolean };
+export type Preparation = { id: string; spell: string; slots: readonly string[]; extend?: boolean; metamagic?: readonly string[]; borrowed?: { book:string; deciphered:boolean; passed:boolean }; spent?: boolean };
 export type Powers = {
   familiars: Readonly<Record<string, { field: string; bonus: number }>>;
   domains: Readonly<Record<string, { id: string; requiredLevel: number; daily: number; range: number;
@@ -32,6 +34,7 @@ export type Caster = {
   class: Tradition;
   actor?: string;
   startingIntelligence?: number;
+  learned?: Readonly<Record<number,readonly string[]>>;
   capacityScores?: { aINT?: number; aWIS?: number; aCHA?: number };
   casterLevel?: number;
   preparations: readonly Preparation[];
@@ -70,7 +73,7 @@ export type SpellItem = {
 };
 export type Cast = {
   instance: string;
-  via: { kind: "prepared"; id: string; convert?: string } | { kind: "bond"; spell: string; extend?: boolean }
+  via: { kind: "prepared"; id: string; convert?: string } | { kind: "bond"; spell: string; extend?: boolean; metamagic?: readonly string[] }
     | { kind: "item"; item: SpellItem; checkPassed?: boolean } | { kind: "roll"; spell: string; casterLevel: number };
   targets?: readonly string[];
   split?: Readonly<Record<string, number>>;
@@ -79,6 +82,8 @@ export type Cast = {
 type Slot = { id: string; level: number; type: "normal" | "domain" | "school" };
 type CastingFacts = {
   limits: string[];
+  intelligence?: number[];
+  metamagic?: (id:string,tags:readonly string[]) => { reasons:string[]; slotIncrease?:number; effect?:string };
   restricted: boolean;
   level: number;
   score: number | undefined;
@@ -124,7 +129,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   const books = caster.books ?? [];
   const lookup = (id: string) => Object.hasOwn(list,id) ? list[id] : undefined;
   const known = (id: string, accessible: boolean) =>
-    books.some(book => (!accessible || book.accessible) && book.spells.includes(id));
+    books.some(book => !book.borrowed && (!accessible || book.accessible) && book.spells.includes(id));
   const alignment = [...caster.alignment ?? [], ...caster.deity ?? []];
   const polarity = alignment.includes("good") ? "positive" : alignment.includes("evil") ? "negative" : caster.polarity;
   const slots: Slot[] = [];
@@ -140,8 +145,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   function domainLevel(spell: Spell) {
     return caster.domains?.flatMap(id => spell.domains?.[id] ?? []) ?? [];
   }
-  function domainBase(spell: Spell, level: number, extend: boolean) {
-    return domainLevel(spell).filter(n => n + Number(extend) <= level).sort((a,b) => a - b)[0];
+  function domainBase(spell: Spell, level: number, increase: number) {
+    return domainLevel(spell).filter(n => n + increase <= level).sort((a,b) => a - b)[0];
   }
   function schoolRequirements() {
     if (wizard && caster.school && caster.school !== "universalist" &&
@@ -149,6 +154,30 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
         caster.opposition.includes(school!) || caster.opposition.includes(caster.school)))
       return ["Choose two distinct opposition schools"];
     return [];
+  }
+  function modifiers(pick:Preparation, spell:Spell) {
+    const ids = pick.metamagic ?? [];
+    const reasons:string[] = [];
+    if (new Set(ids).size !== ids.length) reasons.push("Duplicate metamagic");
+    let extend = !!pick.extend;
+    let increase = Number(extend), heighten = 0;
+    if (extend && !caster.extend) reasons.push("Cannot extend spell");
+    for (const id of ids) {
+      const result = facts.metamagic?.(id,spell.tags ?? []);
+      if (!result || result.slotIncrease === undefined) {
+        reasons.push("Missing metamagic definition: " + id);
+        continue;
+      }
+      reasons.push(...result.reasons);
+      increase += result.slotIncrease;
+      if (result.effect === "heighten") heighten += result.slotIncrease;
+      if (result.effect === "extend") {
+        if (extend) reasons.push("Duplicate Extend");
+        extend = true;
+      }
+    }
+    if (extend && (!spell.ticksPerLevel || spell.concentration)) reasons.push("Cannot extend spell");
+    return { reasons,extend,increase,heighten };
   }
   function validate(pick: Preparation, studying: boolean) {
     const spell = lookup(pick.spell);
@@ -161,12 +190,17 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       occupied.some(slot => slot?.level !== first.level)) reasons.push("Incorrect slot count or level");
     if (occupied.some(slot => slot?.type === "school" && spell.school !== school))
       reasons.push("Reserved for specialty school");
-    const base = first.type === "domain" ? domainBase(spell, first.level, !!pick.extend)
+    const meta = modifiers(pick,spell);
+    reasons.push(...meta.reasons);
+    const base = first.type === "domain" ? domainBase(spell, first.level, meta.increase)
       : spell.levels[caster.class];
-    if (base === undefined || base + Number(!!pick.extend) > first.level) reasons.push("Spell ineligible for slot");
-    if (base !== undefined && score !== undefined && score < 10 + base) reasons.push("Casting score too low");
-    if (wizard && studying && !spell.memory && !known(pick.spell,true)) reasons.push("Accessible spellbook required");
-    if (pick.extend && (!caster.extend || !spell.ticksPerLevel || spell.concentration)) reasons.push("Cannot extend spell");
+    if (base === undefined || base + meta.increase > first.level) reasons.push("Spell ineligible for slot");
+    if (base !== undefined && score !== undefined && score < 10 + base + meta.heighten) reasons.push("Casting score too low");
+    if (wizard && studying && !spell.memory) {
+      const loan = pick.borrowed;
+      if (loan) reasons.push(...volumes.borrow(loan.book,pick.spell,loan.deciphered,loan.passed).reasons);
+      else if (!known(pick.spell,true)) reasons.push("Accessible spellbook required");
+    }
     if (!wizard && spell.alignment && alignment.includes(opposed[spell.alignment])) reasons.push("Opposed alignment");
     return reasons;
   }
@@ -207,31 +241,6 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     }
     return { minutes, reasons, ...(!reasons.length && { proposed: { ...caster, preparations: [...retained,...picks] } }) };
   }
-  function copy(bookId: string, scroll: SpellItem, learned: boolean): {
-    reasons: string[]; retryDays?: number; studyMinutes?: number; dc?: number; writeMinutes?: number;
-    pages?: number; gp?: number; proposed?: { book: Book; removeFromScroll: string };
-  } {
-    const book = books.find(b => b.id === bookId);
-    const spell = lookup(scroll.spell);
-    const n = spell?.levels.Wizard;
-    const reasons: string[] = [];
-    if (!wizard || n === undefined || scroll.kind !== "scroll" || !scroll.deciphered ||
-      scroll.tradition !== "Wizard" || !Number.isSafeInteger(scroll.charges) || scroll.charges <= 0) reasons.push("Deciphered arcane scroll required");
-    if (!book?.accessible || !Number.isSafeInteger(book.pages) || book.pages < 0 || book.spells.includes(scroll.spell)) reasons.push("Book unavailable or already contains spell");
-    const pages = Math.max(1,n ?? 0);
-    let used = 0;
-    for (const id of book?.spells ?? []) {
-      const size = lookup(id)?.levels.Wizard;
-      if (size === undefined) reasons.push("Unknown page count for " + id);
-      else used += Math.max(1,size);
-    }
-    if (book && used + pages > book.pages) reasons.push("Insufficient pages");
-    if (reasons.length || n === undefined || !book) return { reasons };
-    const check = { studyMinutes: 60, dc: 15 + n };
-    if (!learned) return { reasons, ...check, retryDays: 7 };
-    return { reasons, ...check, writeMinutes: n ? 60 * n : 30, pages, gp: n ? 10 * n * n : 5,
-      proposed: { book: { ...book, spells: [...book.spells,scroll.spell] }, removeFromScroll: scroll.id } };
-  }
   const maximum = facts.channelScore === undefined || wizard ? undefined : 3 + modifier(facts.channelScore);
   function channel(kind: "damage" | "heal") {
     const reasons = [...blocked("standard")];
@@ -255,6 +264,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const checks: { purpose: string; dc: number; modifier?: number; passed?: boolean }[] = [];
     let casterLevel = cl;
     let id = "", extend = false, domain = false;
+    let increase = 0, heighten = 0;
+    let applied: readonly string[] = [];
     let occupied: readonly string[] = [];
     let checkDC: number | undefined;
     if (via.kind === "prepared") {
@@ -266,7 +277,11 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
           (other.id === pick.id || other.slots.some(slot => pick.slots.includes(slot))))) reasons.push("Conflicting preparations");
         id = pick.spell;
         occupied = pick.slots;
-        extend = !!pick.extend;
+        const definition = lookup(id);
+        if (definition && via.convert === undefined) {
+          ({ extend,increase,heighten } = modifiers(pick,definition));
+          applied = pick.metamagic ?? [];
+        }
         const slot = slots.find(s => s.id === pick.slots[0]);
         domain = slot?.type === "domain";
         if (via.convert !== undefined) {
@@ -281,7 +296,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     } else if (via.kind === "bond") {
       id = via.spell;
       reasons.push(...schoolRequirements());
-      if (!wizard || caster.bond !== "object" || caster.bondSpent || !known(id,false) || via.extend)
+      if (!wizard || caster.bond !== "object" || caster.bondSpent || !known(id,false) || via.extend || via.metamagic?.length)
         reasons.push("Bond unavailable or spell ineligible");
       costs.push({ source: caster.id, kind: "bond", id: "bond" });
     } else if (via.kind === "item") {
@@ -311,7 +326,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const occupiedLevel = slots.find(slot => slot.id === occupied[0])?.level;
     if ((via.kind === "bond" || via.kind === "prepared") && concentration === undefined)
       reasons.push("Unresolved casting score or concentration");
-    const baseLevel = domain && spell ? domainBase(spell, occupiedLevel ?? 0, extend)
+    const baseLevel = domain && spell ? domainBase(spell, occupiedLevel ?? 0, increase)
       : spell?.levels[via.kind === "item" ? via.item.tradition : caster.class];
     if (via.kind === "item" && spell?.levels[caster.class] === undefined) reasons.push("Spell not on class list");
     if (!Number.isSafeInteger(casterLevel) || casterLevel < 1) reasons.push("Invalid caster level");
@@ -388,8 +403,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
         facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck + casterLevel - cl }),
       ...(concentration !== undefined && { concentration }),
       ...(occupiedLevel !== undefined && { occupiedLevel }),
-      ...(baseLevel !== undefined && { baseLevel, effectiveLevel: baseLevel,
-        ...(dcAbility !== undefined && { dc: 10 + baseLevel + dcAbility }) }),
+      ...(baseLevel !== undefined && { baseLevel, effectiveLevel: baseLevel + heighten, metamagic:applied,
+        ...(dcAbility !== undefined && { dc: 10 + baseLevel + heighten + dcAbility }) }),
       ...(checkDC && { checkDC }), duration, rays, ...(pending && { pending }),
       costs: available && !pending ? costs : [], effects: available && !pending ? effects : [] };
   }
@@ -416,6 +431,11 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     ...(facts.initial !== undefined && { firstLevel: 3 + Math.max(0,modifier(facts.initial)) }), later: (level - 1) * 2,
     cantrips: Object.keys(list).filter(id => list[id]!.levels.Wizard === 0 && !opposition(list[id]!)).sort(),
   } : undefined;
+  const learning = !free ? [] : Array.from({ length:level },(_,i) => ({
+    level:i+1, count:i ? 2 : free.firstLevel, highest:progression[i]!.length - 1,
+    intelligence:i ? facts.intelligence?.[i] ?? facts.capacity : facts.initial,
+  }));
+  const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements());
   const preparationIssues = caster.preparations.flatMap(pick => {
     const reasons = validate(pick,false);
     if (caster.preparations.some(other => other !== pick &&
@@ -427,6 +447,6 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     return { ...slot, state:!pick ? "open" : pick.spent ? "spent" : "prepared", preparation:pick?.id };
   });
   return { source: caster.id, daily, slots, occupancy, preparationIssues, ...(concentration !== undefined && { concentration }), casterLevel: cl,
-    ...(facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck }), prepare, channel, copy, cast,
+    ...(facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck }), prepare, channel, ...volumes, cast,
     ...(free && { free }), domainPower, ...(familiar && { familiar }) };
 }

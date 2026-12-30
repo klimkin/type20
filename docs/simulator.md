@@ -322,6 +322,33 @@ const catalog = buildRulesPackage({
 await Bun.write("core.json", JSON.stringify(catalog));
 ```
 
+### Books, learning and modifiers
+
+`spells(request, caster).learning` lists free choices per wizard level.
+Use `learn(bookId, { 1: firstChoices, 2: laterChoices })` for one or
+more earned levels. The proposal includes the starting cantrips, tracks
+claimed levels in `learned` and lists outstanding levels separately.
+Supply enough spell definitions for the choices. The sample list alone
+does not cover every starting selection.
+
+`copy` accepts the existing scroll input or a source with `kind: "book"`,
+`id`, `spell` and `deciphered`. Inspect the study DC, specialty bonus,
+time, cost and page count. Only scrolls return a removal instruction.
+For a borrowed volume, set `borrowed: true` on the book, call `borrow`
+for the two DCs and include `borrowed: { book, deciphered, passed }` on
+the preparation. Keep a lost book in the record as inaccessible.
+`replace(bookId, preparationId)` writes from an unspent preparation.
+See [Arcane Magical Writings](https://legacy.aonprd.com/coreRulebook/magic.html).
+
+Use the modifier IDs in `preparation.metamagic`. The simulator checks
+compiled prerequisites against the character, casting class and spell
+`tags`, adds slot increases and returns the selected IDs. For mechanical
+changes, map the IDs to `extend` or a fixed increase of `heighten` in
+`metamagicEffects`. Other modifiers affect eligibility and slot cost only.
+The legacy Extend flag remains available. Check `occupancy` for open,
+prepared and spent slots and `preparationIssues` after a build change.
+See [spellbook examples](../test/simulator-books.test.ts).
+
 The browser receives that JSON. Keep a stable caster ID per class.
 Slot IDs are local to the caster. The first number gives the slot level.
 The suffix is a one-based index, `school` or `domain`. A single opposition
