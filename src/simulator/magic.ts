@@ -90,6 +90,7 @@ export type Cast = CastingInput & {
 };
 type Slot = { id: string; level: number; type: "normal" | "domain" | "school" };
 type CastingFacts = {
+  baseIntelligence?:number | undefined;
   equipment?:Equipment | undefined;
   currentWizard?:boolean;
   familiarStats?:ReturnType<typeof import("./class-actions").familiarStats>;
@@ -425,7 +426,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     // uses one spoken word. Check both before proposing an activation roll.
     if (!reading && via.kind !== "roll") {
       if ((wand || parts?.verbal) && input.components?.speech === false) reasons.push("Verbal component required");
-      if (wand && (facts.hands ?? 0) >= 2 && !facts.equipment?.items.some(item =>
+      if (wand && !input.components?.freeHand && (facts.hands ?? 0) >= 2 && !facts.equipment?.items.some(item =>
         equipped(item) && item.instance === via.item.id && (item.weapon || item.defense?.kind === "shield")))
         reasons.push("A hand must hold the wand");
       if (!wand && parts?.somatic && !(input.components?.freeHand ?? ((facts.hands ?? 0) < 2)))
@@ -530,7 +531,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       overrides.set(step,override);
     const recorded = caster.learned?.[step] && caster.learningOverrides?.[step];
     return { level:step, count:i ? 2 : free.firstLevel, highest:progression[i]!.length - 1,
-      intelligence:i ? recorded ?? overrides.get(step) ?? history ?? facts.initial : facts.initial };
+      intelligence:i ? recorded ?? overrides.get(step) ?? history ?? facts.baseIntelligence : facts.initial };
   });
   function unavailable(id:string) {
     const reasons = [...preparationIssues.find(issue => issue.preparation === id)?.reasons ?? []];

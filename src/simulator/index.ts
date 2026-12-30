@@ -617,6 +617,7 @@ export function createSimulator(catalog: RulePackage) {
         equipment:result.equipment}),
       metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags),
       currentWizard:result.advancement?.history.at(-1)?.class === "Wizard",
+      baseIntelligence:character.scores?.aINT,
       intelligence:result.advancement?.history.filter(step => step.class === "Wizard").map(step => step.intelligence) ?? [],
       limits:result.limits, restricted:!!result.restricted,
       ...(request.timeline && { timeline: request.timeline }),

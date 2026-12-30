@@ -1,4 +1,5 @@
 import {expect,test} from "bun:test";
+import {baseAttack,classLevels,hasRecord,skillRanks,skills} from "type20/pf1";
 import { createSimulator, deliver, dismiss, elapse, interrupt, type Cast, type Caster, type Request, type Level } from "type20/simulator";
 import { buildRulesPackage } from "type20/simulator/build";
 import { coreProgression, coreSpells } from "type20/simulator/core";
@@ -256,6 +257,18 @@ test("a caster may briefly let go of a staff but needs a free hand between two w
     const wizard = api.spells(request,{id:"w",class:"Wizard",preparations:[]});
     expect(wizard.cast({...ward,via:{kind:"item",item}}).available).toBe(items.length === 1);
     expect(api.activate(request,item,{instance:"m",targets:["here"],rolls:{activate:20}}).available).toBe(items.length === 1);
+    const occupied = (second:NonNullable<Request["equipment"]>["items"][number],freeHand?:boolean) => {
+      const user = {...request,equipment:{...request.equipment,items:[sword,second]}};
+      const attempt = {...ward,components:freeHand === undefined ? {} : {freeHand}};
+      return [api.spells(user,{id:"w",class:"Wizard",preparations:[]}).cast({...attempt,via:{kind:"item",item}}).available,
+        api.activate(user,item,{...attempt,rolls:{activate:20}}).available];
+    };
+    const shield = {instance:"shield",id:"shield",location:"equipped",weight:2,
+      defense:{kind:"shield",bonus:1,failure:5,checkPenalty:-1,proficient:true}} as const;
+    expect(occupied(shield)).toEqual([false,false]);
+    expect(occupied(shield,false)).toEqual([false,false]);
+    expect(occupied(shield,true)).toEqual([true,true]);
+    expect(occupied({...sword,instance:"wand"},false)).toEqual([true,true]);
   }
 });
 
@@ -299,4 +312,38 @@ test("exchange checks the original qualification and isolates unrelated missing 
   const drained = run("fDrain","fBoth");
   expect(drained.permanentScores.aSTR).toBe(9);
   expect(drained.choices.combatFeat).toEqual(["fOld","fBoth"]);
+});
+
+// Core Fighter, Bonus Feats. Only alternatives available when a feat
+// qualified can release a prerequisite. Class grants skip qualification.
+test("both feat predicates, class and skill thresholds and automatic grants replay at exchange", () => {
+  const other = feat({id:"fOther",name:"Other"});
+  const requires = (id:string,condition:Parameters<typeof prerequisite>[1]) =>
+    feat({id,name:id,requirements:[prerequisite(id,condition)]});
+  const records = [old,other,feat({id:"fNew",name:"New"}),feat({id:"fSpare",name:"Spare"}),
+    requires("fRecord",hasRecord(old)),
+    requires("fClass",any(hasFeat(old),atLeast(classLevels("Fighter"),4))),
+    requires("fRank",any(hasFeat(old),atLeast(skillRanks(skills.climb),4))),
+    requires("fLate",any(hasRecord(old),hasFeat(other))),
+    requires("fEarlier",any(hasFeat(old),atLeast(classLevels("Fighter"),8))),
+    requires("fGrant",all(hasFeat(old),atLeast(baseAttack,11)))];
+  const progression = {...coreProgression,featureRules:{bravery:"fGrant"},featCategories:{
+    combatFeat:["fOld","fNew","fRecord","fClass","fRank","fLate","fEarlier","fSpare"]}};
+  const engine = createSimulator(buildRulesPackage({revision:"swap",progression},catalog({name:"Training",records})));
+  const step = {class:"Fighter",ranks:["skClimb"],roll:5};
+  const swap = {...step,replaceCombatFeat:{from:"fOld",to:"fNew"}};
+  const first = {...step,choices:{combatFeat:["fOld"]}};
+  const run = (levels:Level[]) => engine.evaluate({entries:[],build:{scores,speed:30,levels}}).advancement!;
+  const granted = run([first,step,step,swap]);
+  expect(granted.choices.combatFeat).toEqual(["fNew"]);
+  expect(granted.entries.map(entry => entry.id)).toContain("fGrant");
+  for (const id of ["fRecord","fClass","fRank","fLate"]) {
+    const result = run([first,{...step,choices:{combatFeat:[id]}},{...step,choices:{feat:["fOther"]}},swap]);
+    expect(result.choices.combatFeat).toEqual(["fOld",id]);
+    expect(result.issues.map(issue => issue.field)).toEqual(["replaceCombatFeat"]);
+  }
+  const middle = {...step,replaceCombatFeat:{from:"fSpare",to:"fEarlier"}};
+  const chain = run([first,{...step,choices:{combatFeat:["fSpare"]}},step,middle,step,step,step,swap]);
+  expect(chain.choices.combatFeat).toEqual(["fOld","fEarlier"]);
+  expect(chain.issues).toMatchObject([{level:8,field:"replaceCombatFeat"}]);
 });

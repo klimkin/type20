@@ -312,18 +312,33 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
         for (const key of context.feats) if (!lost.has(key)) candidate.feats.add(key);
         const needed = [...candidate.feats].some(key => {
           const original = qualifying.get(key);
+          // Automatic grants bypass feat selection. Only explicit inputs
+          // without an acquisition step need a current eligibility check.
+          if (!original && !present.some(entry => entry.id === key && !worn.has(entry))) return false;
           const available = original?.hero?.feats ?? context.feats;
           const absent = [...lost].filter(feat => available.has(feat));
+          if (!absent.length) return false;
           const facts = original ?? prerequisiteFacts;
-          const without = {...hero(),feats:new Set([...available].filter(feat => candidate.feats.has(feat)))};
-          return records.get(key)?.requirements.some(test => {
-            if (!absent.some(feat => test.script.includes("#hasfeat[" + feat + "]"))) return false;
+          const before = {...hero(),feats:new Set([...available].filter(feat => context.feats.has(feat)))};
+          const after = {...hero(),feats:new Set([...before.feats].filter(feat => !lost.has(feat)))};
+          const tests = records.get(key)?.requirements ?? [];
+          const passes = (test:Definition["requirements"][number], state:typeof context) => {
             try {
-              return !valid(test.script,{}, {...facts,hero:without});
+              return valid(test.script,{}, {...facts,hero:state});
             } catch {
-              // A supplied feat may require a check unavailable during advancement.
-              return true;
+              return undefined;
             }
+          };
+          // An independently unmet requirement on a supplied feat means
+          // it never qualified on the current evidence.
+          const prior = tests.map(test => passes(test,before));
+          if (!original && prior.includes(false)) return false;
+          return tests.some((test,index) => {
+            const remaining = passes(test,after);
+            if (prior[index] !== undefined && remaining !== undefined) return prior[index] && !remaining;
+            // Only a supplied, unevaluable condition needs the conservative fallback.
+            return absent.some(feat => test.script.includes("#hasfeat[" + feat + "]") ||
+              test.script.includes("hero.childlives[" + feat + "]"));
           });
         });
         const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate});

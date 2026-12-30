@@ -445,7 +445,8 @@ override applies to a later selection, the proposal stores it under that wizard
 level in `learningOverrides`. Without build history every later claim
 records the Intelligence used. Keep these values with their claims even
 after equipment changes. A new capacity override applies only to unclaimed
-levels. Claims without a recorded override use the revised build scores.
+levels. Claims without a recorded override use the revised build scores
+or the supplied character's base Intelligence for later levels.
 For older saves, restore any known historical override with the claim.
 An automatic
 starting cantrip cannot take a free pick later, even after losing the book.
@@ -591,8 +592,10 @@ armor and shield percentage against `failureRoll` (d100). Supply component
 metadata for custom spells in armor. Under the [activation rules](https://legacy.aonprd.com/coreRuleBook/magicItems.html),
 scrolls use the final words and gestures and wands require speech.
 [Wands](https://legacy.aonprd.com/coreRuleBook/magicItems/wands.html)
-bypass the armor check and must fit in a hand. The hand holding the wand
-need not be free for gestures. Neither device requires new materials or foci.
+bypass the armor check and must fit in a hand. Use `freeHand: true`
+when a hand is available despite the equipment defaults. A wand already
+held as a weapon uses its own item instance. The hand holding the wand need
+not be free for gestures. Neither device requires new materials or foci.
 Inspect `checks` and `decisions` for the next roll. An unanswered check
 proposes no cost. **A failed casting can spend resources.** If `failed`
 is present, apply the proposed costs even though `available` is false.
@@ -628,8 +631,9 @@ uses such as suppressing an item.
   levels 4, 8, 12, 16 and 20 allow one `replaceCombatFeat: { from, to }`
   on that level. The engine checks the prior fighter slot, eligible
   combat feats and prerequisites at the time each retained feat was learned.
-  A supplied feat has no recorded acquisition step. If a requirement
-  names the traded feat and cannot be checked, the exchange is refused.
+  Automatic grants bypass selection requirements. For an explicit feat
+  without an acquisition step, the engine checks current eligibility.
+  An unresolved requirement naming the traded feat can block the exchange.
   Supply the ordinary level choices separately.
 - [Rogue](https://legacy.aonprd.com/coreRulebook/classes/rogue.html)
   level 20 unlocks `engine.masterStrike(request, input)`. Supply the

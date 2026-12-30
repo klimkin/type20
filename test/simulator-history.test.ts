@@ -115,6 +115,18 @@ test("ordinary claims ignore later capacity overrides and supplied characters ke
   }
 });
 
+// Core Wizard, a third-level spell requires Intelligence 13. A supplied
+// hero's starting Intelligence applies only to the initial choice.
+test("older claims use the supplied score and a missing later score stays unknown", () => {
+  const pc = {entries:[],character:{scores,classes:{Wizard:5}}};
+  const learned = {5:["haste","slow"]};
+  const legacy = {...wizard,startingIntelligence:12,learned};
+  expect(api.spells(pc,legacy).learningIssues).toEqual([]);
+  const missing = {entries:[],character:{classes:{Wizard:5}}};
+  expect(api.spells(missing,{...wizard,startingIntelligence:18}).learn("source",learned).proposed).toBeUndefined();
+  expect(api.spells(missing,legacy).learningIssues).toHaveLength(1);
+});
+
 // Core Wizard, Spellbooks. Starting cantrips exclude opposition schools.
 test("automatic cantrips cannot be claimed again even after book loss", () => {
   const picks = {2:["light","obscuringMist"]};
