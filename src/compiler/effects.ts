@@ -3,13 +3,28 @@ import { checkDictionary, type NonEmpty } from "./identity";
 import { checkCollection } from "./queries";
 import {
   expr, guardLoop, matchAll, tagged, without, Scope, key, read, destination, prefix, writable, focus, checkTest, type Expr, type Numeric, type Text, type Target,
-  type Local, type Field, type Filter, type Test,
+  type Local, type Field, type Filter, type Test, type ScriptKind,
 } from "./expressions";
 
 const emit = Symbol();
 export type Effect = { readonly [emit]: (scope: Scope) => string; readonly declares?: Local<number|string> };
 export type Effects = readonly Effect[];
 export function effect(fn: (scope: Scope) => string): Effect { return { [emit]: fn }; }
+
+// Calls can exchange even an omitted parameter with the caller. Reserve
+// private names for intermediate expressions and loop flags in callers,
+// retaining the usual output everywhere else.
+export function renderScript(body: Effects, kind: ScriptKind, selections?: Set<string>) {
+  const scope = new Scope(kind);
+  scope.isolateTemporaries = true;
+  if (selections) scope.selectionReads = selections;
+  const code = renderEffects(body,scope);
+  if (!scope.temporaryCount || /^\s*call\s+/im.test(code)) return { scope,code };
+  const plain = new Scope(kind);
+  if (selections) plain.selectionReads = selections;
+  return { scope: plain, code: renderEffects(body,plain) };
+}
+
 export function renderEffects(body: Effects, scope = new Scope()): string {
   if (!Array.isArray(body)) throw Error("Expected a list of program effects");
   const lines = body.map(action => {

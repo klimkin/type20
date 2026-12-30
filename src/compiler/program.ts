@@ -1,7 +1,7 @@
 import { type NonEmpty, integerInRange, checkShape, describeInput } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
 import { Scope, scriptBindings, nestedNamespace, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
-import { renderEffects, type Procedure, type Effects } from "./effects";
+import { renderEffects, renderScript, type Procedure, type Effects } from "./effects";
 
 // Raw IDs accepted by Classic, in evaluation order (docs/simulator.md).
 export const phases = ["First", "PreLevel", "Level", "PostLevel", "PreAttr", "Attr", "PostAttr", "Final", "Validation", "Render"] as const;
@@ -98,16 +98,17 @@ export function compilePrograms(programs: readonly Program[]): ThingPart[] {
   const evaluation = indices(programs.map(p => p.kind === "run" ? p.options.index : undefined));
   const validation = indices(programs.map(p => p.kind === "validate" ? p.index : undefined));
   return programs.map((rule): ThingPart => {
-    const s = new Scope(({ run:"eval", require:"exprreq", prerequisite:"validate", validate:"evalrule" } as const)[rule.kind]);
     if (rule.kind === "run") {
       const id = evaluation(rule.options.index);
       const timing = { ...rule.stage,...(id !== 1 || rule.options.index || rule.options.explicitIndex ? { index: id } : {}) };
       const effects = rule.body;
-      const body = (rule.options.leadingNewline ? "\n" : "")+renderEffects(effects,s);
+      const { scope, code } = renderScript(effects,"eval");
+      const body = (rule.options.leadingNewline ? "\n" : "") + code;
       const script: Evaluation = ["eval",timing,body];
       evaluationBodies.set(script,effects);
-      return s.remember(script);
+      return scope.remember(script);
     }
+    const s = new Scope(({ require:"exprreq", prerequisite:"validate", validate:"evalrule" } as const)[rule.kind]);
     const { message } = rule;
     if (typeof message !== "string" || !message.trim())
       throw Error(rule.kind === "validate" ? "Empty validation message" : "Empty prerequisite message");
@@ -177,18 +178,25 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
         if (id !== call) throw Error(`Procedure ${call} must be called as ${id}.`);
         const caller = scriptBindings.get(node);
         const callee = scriptBindings.get(target);
+        // Without a signature on either side a case difference can
+        // simply mean two independent locals, as it does in Classic.
+        if (!caller && !callee) continue;
         const locals = declarations(child);
-        for (const name of declarations(target[2])) {
+        const names = declarations(target[2]);
+        for (const name of names) {
           const key = name.toLowerCase();
-          if (caller && locals.includes(name) && !caller.has(key))
+          const binding = caller?.get(key);
+          if (caller && locals.includes(name) && !binding)
             throw Error(`Private local ${name} would be shared with procedure ${id}. Rename the local.`);
           // A nested call may bind names outside the public signature.
           // Raw data files expose only the declarations themselves.
           if (callee && !callee.get(key)?.owners.has(id.toLowerCase())) continue;
-          const binding = caller?.get(key);
+          if (binding?.name === name && !binding.owners.has(id.toLowerCase()))
+            throw Error(`Parameter ${name} of ${[...binding.owners.values()].join(" and ")} would be shared with ${id}. Rename it or use separate scripts.`);
+          if (locals.includes(name)) continue;
           const argument = caller ? binding?.owners.has(id.toLowerCase()) && binding.name
             : locals.find(local => local.toLowerCase() === key);
-          if (argument && argument !== name)
+          if (argument && !names.includes(argument))
             throw Error(`Procedure ${id} expects parameter ${name}, received ${argument}.`);
         }
       }
@@ -265,9 +273,7 @@ export function collectMenuReads(programs: readonly Program[], fields: Set<strin
   for (const program of programs) {
     checkProgram(program);
     if (program.kind !== "run") continue;
-    const scope = new Scope();
-    scope.selectionReads = fields;
-    renderEffects(program.body, scope);
+    renderScript(program.body,"eval",fields);
   }
 }
 

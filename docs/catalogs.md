@@ -325,15 +325,20 @@ Copy procedure and parameter names exactly, including capitalization.
 [Classic rejects a different procedure name and silently keeps differently
 named variables separate](simulator-calibration.md#weapon-timing-and-procedure-spelling).
 Type20 checks the spelling against declarations in the same output.
-It checks DSL calls against the procedure signature. For raw data files
-only the emitted variable declarations are available. A private local
-that would be shared with a called procedure needs a different name.
+It checks DSL calls against the procedure signature. When one side is
+a raw data file, the compiler uses its variable declarations. When both
+sides are raw, it checks only the procedure ID because neither script
+identifies its parameters. Check the shared names yourself in that case.
+A private local or another procedure's output that would be shared
+with an omitted parameter needs a different name.
 If two procedures use names such as `amount` and `Amount`, call them
 from separate scripts or rename one parameter. Type20 reserves a
 single spelling per script.
 Parameter names start with a letter and may contain letters, digits and
 underscores, up to [20 characters](simulator.md#procedure-parameter-length).
-Avoid the compiler's `t20p` and `t20q` prefixes in parameter names.
+Avoid the compiler's `t20p`, `t20q` and `t20v` prefixes in parameter names.
+Scripts that call procedures use `t20v` followed by a number for
+temporary values and loop flags so an omitted output cannot overwrite them.
 Type20 derives short private names from the IDs of procedures that call
 others. If two IDs on a call produce the same short prefix, the build
 names both procedures so you can rename one.

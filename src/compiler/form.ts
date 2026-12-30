@@ -2,7 +2,7 @@ import { checkShape, integerInRange, type OptionShape } from "./identity";
 import type { Portal, DataEntry, Entity } from "./document";
 import type { Saved } from "./state";
 import { key, read, Scope, type Test, type Selection, type Filter } from "./expressions";
-import { renderEffects, type Effects } from "./effects";
+import { renderScript, type Effects } from "./effects";
 
 type Input =
   | { kind: "info" }
@@ -43,8 +43,8 @@ const controlShapes = {
 } satisfies { [K in Control["kind"]]: OptionShape<Extract<Control, { kind: K }>> };
 
 function controlScript<T extends "trigger" | "labeltext">(tag: T, body: Effects) {
-  const scope = new Scope(tag === "trigger" ? "trigger" : "label");
-  return scope.remember([tag,{},renderEffects(body,scope)]);
+  const { scope, code } = renderScript(body,tag === "trigger" ? "trigger" : "label");
+  return scope.remember([tag,{},code]);
 }
 
 export function input(c: Control): Portal {

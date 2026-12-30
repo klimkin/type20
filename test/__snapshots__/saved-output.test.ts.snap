@@ -990,9 +990,9 @@ field[abValue3].value = poolEnded
 field[livename].text = "Watch reserve (" & poolLeft & "/" & poolGiven & ")"
 field[abText2].text = ""
 if (poolTotal < 12) then
-  var part as number
-  part = 12 - poolTotal
-  field[abText2].text = "Add " & part & " to reach 12."
+  var t20v1 as number
+  t20v1 = 12 - poolTotal
+  field[abText2].text = "Add " & t20v1 & " to reach 12."
   field[livename].text = "Watch reserve - Edit " & poolTotal & "/12"
 endif]]></eval>
     <child entity="T20WaEnt"/>
@@ -1515,9 +1515,9 @@ field[abValue3].value = poolEnded
 field[livename].text = "Watch shift (" & poolLeft & "/" & poolGiven & ")"
 field[abText2].text = ""
 if (poolTotal < 12) then
-  var part as number
-  part = 12 - poolTotal
-  field[abText2].text = "Add " & part & " to reach 12."
+  var t20v1 as number
+  t20v1 = 12 - poolTotal
+  field[abText2].text = "Add " & t20v1 & " to reach 12."
   field[livename].text = "Watch shift - Edit " & poolTotal & "/12"
 endif]]></eval>
     <child entity="T20ShEnt"/>
@@ -3219,9 +3219,9 @@ field[abValue3].value = poolEnded
 field[livename].text = "Ward practice (" & poolLeft & "/" & poolGiven & ")"
 field[abText2].text = ""
 if (poolTotal < 8) then
-  var part as number
-  part = 8 - poolTotal
-  field[abText2].text = "Add " & part & " to reach 8."
+  var t20v1 as number
+  t20v1 = 8 - poolTotal
+  field[abText2].text = "Add " & t20v1 & " to reach 8."
   field[livename].text = "Ward practice - Edit " & poolTotal & "/8"
 endif]]></eval>
     <child entity="T20WdEnt"/>
@@ -3768,10 +3768,10 @@ else
   for drawidx = 0 to 2
     skipnum = random(remain)
     itemidx = 0
-    var exited as number
-    exited = 0
+    var t20v1 as number
+    t20v1 = 0
     foreach thing in BaseRace where "(HasType.tpAnimal | HasType.tpMagBeast) & !component.BaseComp & !Helper.Obsolete"
-      if (exited = 0) then
+      if (t20v1 = 0) then
         token = "|" & itemidx & "|"
         if (pos(selected,token) = -1) then
           if (skipnum = 0) then
@@ -3787,13 +3787,13 @@ else
               amount = asc(mid(counts,slot,1)) - 47
               counts = left(counts,slot) & amount & right(counts,1-slot)
             endif
-            exited = 1
+            t20v1 = 1
           endif
-          if (exited = 0) then
+          if (t20v1 = 0) then
             skipnum -= 1
           endif
         endif
-        if (exited = 0) then
+        if (t20v1 = 0) then
           itemidx += 1
         endif
       endif
@@ -3899,9 +3899,9 @@ field[abValue3].value = poolEnded
 field[livename].text = "Wild watch (" & poolLeft & "/" & poolGiven & ")"
 field[abText2].text = ""
 if (poolTotal < 3) then
-  var part as number
-  part = 3 - poolTotal
-  field[abText2].text = "Add " & part & " to reach 3."
+  var t20v1 as number
+  t20v1 = 3 - poolTotal
+  field[abText2].text = "Add " & t20v1 & " to reach 3."
   field[livename].text = "Wild watch - Edit " & poolTotal & "/3"
 endif]]></eval>
     <child entity="T20WiEnt"/>

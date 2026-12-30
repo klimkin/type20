@@ -46,6 +46,8 @@ export class Scope {
   constructor(readonly script: ScriptKind = "eval", readonly procedure?: string,
     private readonly namespace = procedure ? privatePrefix : "") {}
   selectionReads?: Set<string>;
+  temporaryCount = 0;
+  isolateTemporaries = false;
   private initialized = new Set<string>();
   private editsAllowed = false;
   private terminated = false;
@@ -60,7 +62,7 @@ export class Scope {
       const code = paths.path(render);
       // Only fixed, inclusive ranges guarantee at least one iteration.
       if (kind === "range") paths.merge();
-      if (needsFlag) loop.flag ??= this.allocate(local("exited"));
+      if (needsFlag) loop.flag ??= this.scratch("exited","number");
       const flag = loop.flag;
       if (flag) this.pending!.push("var "+flag+" as number",flag+" = 0");
       return { code, flag };
@@ -78,7 +80,7 @@ export class Scope {
     if (!loop) throw Error("exitLoop requires an enclosing loop");
     if (!this.terminated) loop.exits.push(new Set(this.initialized));
     this.terminate();
-    loop.flag ??= this.allocate(local("exited"));
+    loop.flag ??= this.scratch("exited","number");
     return loop.flag+" = 1";
   }
   terminate() { this.terminated = true; }
@@ -154,9 +156,13 @@ export class Scope {
       this.pending = parent;
     }
   }
+  private scratch(hint: string,kind: "number" | "string") {
+    if (this.isolateTemporaries) hint = "t20v" + (++this.temporaryCount);
+    return this.allocate(kind === "number" ? local(hint) : local(hint,"string"));
+  }
   temporary(hint: string,kind: "number" | "string",body: (name: string) => string) {
     if (!this.pending) throw Error("A calculated expression needs a script context");
-    const name = this.allocate(kind === "number" ? local(hint) : local(hint,"string"));
+    const name = this.scratch(hint,kind);
     const assignment = body(name);
     this.pending.push("var "+name+" as "+kind);
     if (assignment) this.pending.push(assignment);
@@ -199,7 +205,7 @@ export class Scope {
     if (!identifier.test(name))
       throw Error("Invalid procedure parameter " + name + ". Use 1 to 20 letters, digits or underscores, starting with a letter.");
     const id = name.toLowerCase();
-    if (reserved.has(id) ||
+    if (reserved.has(id) || /^t20v[1-9]\d*$/.test(id) ||
         (id.startsWith(privatePrefix) && /^[1-9]\d*$/.test(id.slice(privatePrefix.length))) ||
         (id.startsWith(nestedPrefix) && /^[0-9a-f]{4}[0-9a-z]{1,2}$/.test(id.slice(nestedPrefix.length))))
       throw Error("Reserved procedure parameter name: " + name);

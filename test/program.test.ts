@@ -533,6 +533,61 @@ test("buttons and standalone data files obey the same call contract", () => {
   }
 });
 
+// docs/simulator-calibration.md, Weapon timing and procedure spelling.
+// A case difference keeps two variables separate in Classic. An opaque
+// data file has no signature to say which variables are parameters.
+test("raw callers can keep their own differently spelled variables", () => {
+  const inner = p.procedure("Inner",{ result: "number" },({ result }) => [p.set(result,77)]);
+  const defs = catalog({ name: "Definitions", procedures: [inner.definition], records: [feat(fixture)] });
+  const raw = dataFile("Imported",[["procedure",{ id: "Inner", context: "pick" },
+    parseXml(compile(defs)).procedures.get("Inner")!]]);
+  function body(hint: string) {
+    const own = p.local(hint);
+    return parseXml(generate(p.on("display",[p.declare(own),p.set(own,5),
+      p.callable("Inner",{}).invoke(),p.set(p.state.value(),own)]))).one("thing").one("eval").text;
+  }
+  const caller = (code: string) => dataFile("Caller",[["thing",{ id: "fRaw", name: "Caller", compset: "Feat" },
+    ["eval",{ phase: "Render" },code]]]);
+  const doc = parseXml(compile([caller(body("Result")),raw]));
+  const fields = { abValue: 0 };
+  script(doc.one("thing").one("eval").text,"Render",doc.procedures)(fields);
+  expect(fields.abValue).toBe(5);
+  // Compiler pass-through only. An exact declaration takes precedence.
+  for (const target of [raw,defs])
+    expect(() => compile([caller(body("Result")+"\n"+body("result")),target])).not.toThrow();
+});
+
+// docs/simulator.md, Nested procedure calls. Matching declarations
+// exchange values even when a call leaves out the output parameter.
+test("omitted outputs cannot overwrite another result or capture a temporary", () => {
+  const inner = p.procedure("Inner",{ result: "number" },({ result }) => [p.set(result,77)]);
+  const defs = catalog({ name: "Definitions", procedures: [inner.definition], records: [feat(fixture)] });
+  const raw = dataFile("Imported",[["procedure",{ id: "Inner", context: "pick" },
+    parseXml(compile(defs)).procedures.get("Inner")!]]);
+  const call = p.callable("Inner",{}).invoke();
+  const choose = p.set(p.state.value(),p.select(p.gt(p.state.value(),1),2,3));
+  const first = p.procedure("First",{ result: "number" },({ result }) => [p.set(result,5)]);
+  const outer = p.procedure("Outer",{ result: "number" },({ result }) => [p.set(result,5),call]);
+  function caller(...body: p.Effect[]) {
+    return catalog({ name: "Caller", procedures: [first.definition],
+      records: [feat({ id: "fCaller", name: "Caller", programs: [p.on("display",body)] })] });
+  }
+  for (const target of [defs,raw]) {
+    for (const effects of [[choose,call],[call,choose],[choose,inner.invoke()]]) {
+      const doc = parseXml(compile([caller(...effects),target]));
+      const code = doc.all("thing").find(t => t.attr("id") === "fCaller")!.one("eval").text;
+      const fields = { abValue: 4 };
+      expect(code).toContain("var t20v1 as number");
+      script(code,"Render",doc.procedures)(fields);
+      expect(fields.abValue).toBe(2);
+    }
+    expect(() => compile([caller(first.invoke(),call,p.set(p.state.value(),first.parameters.result)),target]))
+      .toThrow(/result.*First.*Inner/);
+    expect(() => compile([catalog({ name: "Nested", procedures: [outer.definition],
+      records: [feat({ id: "fNested", name: "Nested" })] }),target])).toThrow(/result.*Outer.*Inner|Outer.*Inner.*result/);
+  }
+});
+
 // docs/catalogs.md, nested calls. Only a procedure's own parameters
 // form its signature. The inner callable's variable belongs to its call.
 test("a nested call's bindings are not the outer signature", () => {
@@ -603,7 +658,7 @@ test("a procedure cannot reenter its own private storage (docs/catalogs.md)", ()
 });
 
 test("a procedure parameter cannot alias a private variable of another call (docs/catalogs.md)", () => {
-  for (const name of ["t20p1", "T20P23", "T20Qabcd1"]) {
+  for (const name of ["t20p1", "T20P23", "T20Qabcd1", "t20v1", "T20V23"]) {
     const proc = p.procedure("Trial", { [name]: "number" }, () => [p.stop]);
     expect(() => generate(p.on("level", [proc.invoke()]))).toThrow(/Reserved procedure parameter/);
   }

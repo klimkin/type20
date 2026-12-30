@@ -1,8 +1,8 @@
 import { checkShape, integerInRange, type NonEmpty } from "./identity";
 import { decimal,type CounterCodec } from "./counter";
 import { input,type Control } from "./form";
-import { allowEdits, declare, effect, increase, procedure, renderEffects, set, stopIf, type Effect, type Effects } from "./effects";
-import { expr,gt,key,local,lt,read,Scope,type Numeric,type Test } from "./expressions";
+import { allowEdits, declare, effect, increase, procedure, renderScript, set, stopIf, type Effect, type Effects } from "./effects";
+import { expr,gt,key,local,lt,read,type Numeric,type Test } from "./expressions";
 import { mid,replaceCell } from "./collections";
 import type { Saved } from "./state";
 
@@ -39,15 +39,14 @@ export function compileEditor(editor: Editor) {
     return [input(part.control)];
   });
   if (!controls.length) throw Error("Empty editor");
-  const positionScope = new Scope("position");
-  const position = renderEffects(content.map(part => {
+  const { code: position, scope: positionScope } = renderScript(content.map(part => {
     if (!("control" in part)) return part;
     const axes = ["left","top","width","visible"] as const;
     return effect(s => axes.flatMap(axis => {
       const value = part[axis];
       return axis === "width" && value === "native" ? [] : [`portal[${part.control.id}].${axis} = ${read(value,s)}`];
     }).join("\n"));
-  }),positionScope);
+  }),"position");
   return { controls,position,positionScope };
 }
 
