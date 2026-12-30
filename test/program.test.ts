@@ -531,9 +531,16 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   expect(() => build(first,second,read)).toThrow(error);
   for (const id of ["ProcA","PROCA"]) {
     const variant = p.callable(id,{ Amount: "number" }).invoke({ Amount: 2 });
-    expect(() => build(first,variant)).toThrow(/in ProcA differ only in case\. Use the spelling declared by the procedure\.$/);
+    const advice = /differ only in case\. Use the spelling declared by ProcA\.$/;
+    for (const body of [[first,variant],[first,variant,second],[lowerCall(),first,variant]]) {
+      expect(() => build(...body)).toThrow(advice);
+      expect(() => generate(p.on("display",body))).toThrow(advice);
+    }
   }
-  const clash = p.callable("Text",{ amount: "string" }).invoke({ amount: "x" });
+  function lowerCall() { return p.callable("More",{ amount:"number" }).invoke({ amount:1 }); }
+  const text = p.callable("Text",{ amount: "string" });
+  const clash = text.invoke({ amount: "x" });
+  expect(() => build(first,second,p.set(p.state.name,text.parameters.amount))).toThrow(/Unbound procedure parameter: amount/);
   expect(() => build(first,second,clash)).toThrow(/in ProcA and ProcB and Text differ only in case/);
   expect(() => generate(p.on("display",[first,second,clash]))).toThrow(error);
   expect(() => build(first,second,p.set(b.parameters.Amount,4))).toThrow(error);

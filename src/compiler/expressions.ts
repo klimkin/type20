@@ -171,9 +171,9 @@ export class Scope {
     if (assignment) this.pending.push(assignment);
     return name;
   }
-  checkParameterSpelling(name?: string) {
+  checkParameterSpelling(name?: string, declaration = false) {
     const conflict = this.declarations.find(d => d.first !== d.name &&
-      (name === undefined || d.name === name || d.first === name));
+      (name === undefined || d.name === name || (declaration && d.first === name)));
     if (!conflict) return;
     // A lookup can fail partway through rendering. Report the owners of
     // this pair declared up to that point, excluding other case variants.
@@ -183,7 +183,9 @@ export class Scope {
       const id = d.owner.toLowerCase();
       if ((d.name === first || d.name === other) && !owners.has(id)) owners.set(id,d.owner);
     }
-    const advice = owners.size === 1 ? "Use the spelling declared by the procedure." :
+    const repeated = [...owners].filter(([id]) =>
+      [first,other].every(spelling => this.declarations.some(d => d.name === spelling && d.owner.toLowerCase() === id)));
+    const advice = repeated.length ? "Use the spelling declared by " + repeated.map(([,owner]) => owner).join(" and ") + "." :
       this.procedure && owners.has(this.procedure.toLowerCase())
       ? "Rename one parameter." : "Rename one parameter or call the procedures in separate scripts.";
     throw Error(`Parameters ${first} and ${other} in ${[...owners.values()].join(" and ")} differ only in case. ${advice}`);
@@ -238,7 +240,7 @@ export class Scope {
     // A procedure can collect more declarations until a conflicting
     // reference, a type clash or the end of its body. Scripts stop at the first clash.
     if (previous && (previous.kind !== kind || (!this.procedure && previous.name !== name)))
-      this.checkParameterSpelling(name);
+      this.checkParameterSpelling(name,true);
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);
     const binding = previous ?? { name, kind, owners: new Map<string,string>(), assignments: 0, referenced: false };
