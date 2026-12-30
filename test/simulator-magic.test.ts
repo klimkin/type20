@@ -1,6 +1,6 @@
 import { abilityScore, add, adjustment, characterLevel, enhancement } from "type20/pf1";
 import { expect, test } from "bun:test";
-import { applyEffects, createSimulator, elapse, interrupt, type Caster, type Preparation, type SpellItem } from "type20/simulator";
+import { guidance, applyEffects, createSimulator, elapse, interrupt, type Caster, type Preparation, type SpellItem } from "type20/simulator";
 import { buildCatalog, buildRulesPackage } from "type20/simulator/build";
 import { corePowers, coreSpells, coreProgression } from "type20/simulator/core";
 
@@ -265,4 +265,22 @@ test("initial wizard choices precede ability increases, and a specialist must ch
   expect(mage.free!.firstLevel).toBe(6);
   expect(mage.cast({ instance: "spell", via: { kind: "bond", spell: "arcaneEye" }, targets: ["pc"] }).reasons)
     .toContain("Choose two distinct opposition schools");
+});
+
+// Core Rulebook, Wizard, Spellbooks. Joining the class later uses the
+// Intelligence score at the first Wizard level, including prior increases.
+test("starting Intelligence follows class entry and permits a supplied historical value", () => {
+  const api = createSimulator(buildRulesPackage({ revision: "later", spells: coreSpells, progression: coreProgression }));
+  const build = { scores: { ...hero.scores, aINT: 15, aSTR: 10, aDEX: 10, aCON: 10 }, speed: 30,
+    levels: [...Array.from({ length: 3 },() => ({ class: "Fighter", roll: 5 })),
+      { class: "Fighter", roll: 5, increase: "aINT" as const }, { class: "Wizard", roll: 4 }] };
+  expect(api.spells({ build, entries: [] },wizard).free!.firstLevel).toBe(6);
+  expect(api.spells({ build, entries: [] },{ ...wizard, startingIntelligence: 18 }).free!.firstLevel).toBe(7);
+});
+
+// A legacy single-actor timeline has no actor field. The preparation's
+// source ID belongs to the class and must never be treated as a target ID.
+test("an unscoped pending cast occupies the current character", () => {
+  const start = caster(wizard,8).cast({ instance: "eye", via: { kind: "bond", spell: "arcaneEye" }, targets: ["pc"] });
+  expect(guidance(start,"pc").some(action => action.available)).toBe(false);
 });

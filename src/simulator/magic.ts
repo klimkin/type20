@@ -331,7 +331,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       dice: hits?.[index] === false ? 0 : ray!.dice, sides: ray!.sides, energy: ray!.energy }));
     const available = !reasons.length && !decisions.length;
     const pending: Pending | undefined = available && spell?.castingTicks && via.kind !== "roll"
-      ? { actor: caster.actor ?? caster.id, instance, remaining: spell.castingTicks, costs, effects } : undefined;
+      ? { ...(caster.actor && { actor: caster.actor }), instance, remaining: spell.castingTicks, costs, effects } : undefined;
     const dcAbility = via.kind === "item" && baseLevel !== undefined ? Math.floor(baseLevel / 2) : ability;
     return { available, reasons, decisions, source: caster.id, spell: id, occupied, casterLevel,
       ...(concentration !== undefined && { concentration }),

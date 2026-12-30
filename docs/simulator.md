@@ -221,17 +221,18 @@ needs a spellbook entry. Supply an independent `Caster` for the cleric.
 The engine uses the class level unless you supply an adjusted caster level.
 The caller applies accepted costs to that caster or item once. Supply
 `actor` on the caster when multiple creatures share a timeline. Only
-that creature is occupied during a pending cast. For a single creature
-the actor defaults to the caster ID.
+that creature is occupied during a pending cast. If omitted, the request's timeline target supplies the actor. Without
+either value a pending cast is unscoped and occupies the current creature.
+Use unscoped casts only with single-creature timelines.
 
 The spell list uses the current evaluated ability for DCs and checks.
 By default, daily capacity uses the character's base scores after level
 increases. For lasting effects such as a headband worn for 24 hours, set
 `capacityScores` on the caster to the final lasting scores. The caller
 decides when the [permanent bonus](https://legacy.aonprd.com/coreRulebook/glossary.html)
-takes effect. Initial wizard spell choices use starting Intelligence
-from the build. With a supplied character, set `startingIntelligence`
-if it differs from the supplied base score.
+takes effect. Initial wizard spell choices use Intelligence at the first wizard level
+in an ordered build, or the supplied base Intelligence for a character.
+Set `startingIntelligence` to override either with a historical score.
 
 | Operation | Result and caller decisions |
 | --- | --- |

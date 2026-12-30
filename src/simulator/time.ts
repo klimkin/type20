@@ -12,7 +12,7 @@ export type Effect = {
 };
 export type Cost = { kind: "slot" | "bond" | "wand" | "scroll" | "channel" | "domain"; source: string; id: string };
 export type Pending = {
-  actor: string;
+  actor?: string;
   instance: string;
   remaining: number;
   costs: readonly Cost[];
@@ -86,7 +86,7 @@ export type Turn = { standard?: boolean; move?: boolean; swift?: boolean; fullRo
 export function guidance(state: Timeline, target: string, used: Turn = {}) {
   const limits = state.effects.filter(e => e.targets.includes(target) && e.restriction === "staggered")
     .map(e => e.instance).sort();
-  const busy = state.pending?.actor === target ? ["Completing " + state.pending.instance] : [];
+  const busy = state.pending && (!state.pending.actor || state.pending.actor === target) ? ["Completing " + state.pending.instance] : [];
   const actions = ["standard","move","fullAttack","fullRound","swift"] as const;
   return actions.map(action => {
     const reasons = [...busy];

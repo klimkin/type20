@@ -21,6 +21,7 @@ export type Definition = {
   grants: { id: string; tags: string[]; fields: Fields; condition?: string }[];
   children?: string[];
   targets: string[];
+  weaponFilters?: string[];
   events: Evaluation[];
   document: number;
   error?: string;

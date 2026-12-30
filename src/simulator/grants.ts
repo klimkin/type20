@@ -21,10 +21,14 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
   const sources = new Map<string, Set<string>>();
   const blocked = new Set(excluded);
   const feats = new Map<string, string>();
+  // Preserve every path before validation, including siblings of a bad
+  // reference and distinct definitions that collide on the same key.
+  const attempted = new Set<Entry>();
   const supplied = new Map<string, Entry>();
   const mechanics = classes ? [...records.values()].filter(rule => rule.component === "Mechanics")
     .map(({ id }) => ({ id })) : [];
-  for (const root of [...roots, ...mechanics]) {
+  const candidates = [...roots, ...mechanics];
+  for (const root of candidates) {
     const instance = key(root);
     if (records.get(root.id)?.component === "Feat") {
       const previous = feats.get(root.id);
@@ -39,12 +43,12 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
     }
     supplied.set(instance, root);
   }
-  for (const root of supplied.values()) {
+  for (const root of candidates) {
     const instance = key(root);
-    if (blocked.has(instance)) continue;
     const pending = new Map<string, Entry>();
     const parents = new Map<string, Set<string>>();
     function visit(entry: Entry, path: readonly string[]) {
+      attempted.add(entry);
       const { id } = entry;
       const rule = records.get(id);
       const field = path.length ? "grants" : "definition";
@@ -55,8 +59,8 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
       if (!rule) return invalid("Missing definition: " + [...path, id].join(" → "));
       if (path.includes(id)) return invalid("Cyclic grant: " + [...path, id].join(" → "));
       const owner = key(entry);
-      if (blocked.has(owner)) return invalid("Unavailable grant: " + owner);
-      if (supplied.has(owner) && supplied.get(owner)!.id !== id) return invalid("Conflicting instance: " + owner);
+      if (blocked.has(owner) && path.length) return invalid("Unavailable grant: " + owner);
+      if (path.length && supplied.has(owner) && supplied.get(owner)!.id !== id) return invalid("Conflicting instance: " + owner);
       if (pending.has(owner)) return;
       pending.set(owner, entry);
       if (entry.fields?.pIsOn === 0) return;
@@ -93,6 +97,6 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
       sources.set(id, all);
     }
   }
-  return { active: [...active.values()], blocked,
+  return { active: [...active.values()], attempted, blocked,
     grants: Object.fromEntries([...sources].map(([id, parents]) => [id, [...parents].sort()])) };
 }

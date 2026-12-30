@@ -75,7 +75,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const issues: Issue[] = [];
   const entries: Entry[] = [];
   const history: { level: number; class: string; classLevel: number; die: number; roll?: number;
-    ranks: number; budget: Record<string, number>; unlocks: string[] }[] = [];
+    intelligence: number; ranks: number; budget: Record<string, number>; unlocks: string[] }[] = [];
   const specializations = new Map<string, Schedule[]>();
   const dice: number[] = [];
   let bab = 0, favoredHP = 0, totalRanks = 0;
@@ -216,7 +216,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
       unlocks.push(name);
     }
     history.push({ level, class: id, classLevel: n, die: spec.die, ...(roll !== undefined && { roll }),
-      ranks: allowance, budget, unlocks });
+      intelligence: scores.aINT, ranks: allowance, budget, unlocks });
   }
   const skills: NonNullable<Character["skills"]> = {};
   for (const [id, count] of Object.entries(ranks)) {

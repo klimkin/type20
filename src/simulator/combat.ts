@@ -50,8 +50,9 @@ export function strikes(context: Context, input: Strike) {
   function add(item: Item, off: boolean) {
     const weapon = item.weapon!;
     const key = Object.hasOwn(context.local, item.instance) ? item.instance : item.id;
-    if (context.unresolved.includes(key)) {
-      reasons.push("Unresolved weapon bonus: " + key);
+    const unavailable = [item.instance,item.id].find(id => context.unresolved.includes(id));
+    if (unavailable) {
+      reasons.push("Unresolved weapon bonus: " + unavailable);
       return;
     }
     const local = context.local[key];

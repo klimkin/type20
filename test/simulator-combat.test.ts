@@ -1,4 +1,4 @@
-import { add, adjustment, abilityModifier, abilityScore, checks, pickOf, weaponBonus, weapons } from "type20/pf1";
+import { atLeast, forEach, hero, when, where, add, adjustment, abilityModifier, abilityScore, checks, pickOf, weaponBonus, weapons } from "type20/pf1";
 import { expect, test } from "bun:test";
 import { createSimulator, damage, recover, type Character, type Item, type Request } from "type20/simulator";
 import { buildCatalog } from "type20/simulator/build";
@@ -123,9 +123,11 @@ test("a failed Strength rule prevents attacks and invalidates load and maneuver 
   ] });
   const api = createSimulator(buildCatalog("load",rule));
   const input: Request = { ...request(sword, { id: "pack", instance: "pack", location: "stowed", weight: 36 }),
-    character: { ...character, scores: { aSTR: 10, aDEX: 16, aWIS: 10 },
+    character: { ...character, classes: { Rogue: 2 }, scores: { aSTR: 10, aDEX: 16, aWIS: 10 },
       skills: { skStealth: { base: 0, ability: "aDEX" } } }, entries: [{ id: "pPower" }] } as Request;
   const result = api.evaluate(input);
+  expect(result.defenses.evasion).toBe(false);
+  expect(result.gear!.checkPenalty).toBeUndefined();
   for (const id of ["ac","touch","speed","skStealth","cmb","cmd"]) expect(result.totals[id]!.status).toBe("unresolved");
   expect(api.attack(input,{ weapon: "blade", mode: "single" }).available).toBe(false);
   const imported = { cmb: { value: 7, includes: [] }, cmd: { value: 20, includes: [] } };
@@ -176,4 +178,28 @@ test("nonlethal thresholds, overflow and stabilization by healing", () => {
   expect(damage({ ...health, temporary: 10 }, [], { amount: 5, nonlethal: true }).condition).toBe("conscious");
   expect(damage(health,[],{ amount: 23, nonlethal: true }).health).toMatchObject({ hp: 1, nonlethal: 20 });
   expect(recover({ ...health, hp: -5 },2).condition).toBe("stable");
+});
+
+// Failed conditional modifiers must block both the weapon result and use.
+// The simulator's known tag filter limits this to the affected picks.
+test("failed weapon loops and fixed references cover instance and definition IDs", () => {
+  const slashing = { type: "weapon", group: "wType", tag: "S" } as const;
+  const check = atLeast(abilityModifier("CHA"),1);
+  const api = createSimulator(buildCatalog("failed",[
+    adjustment({ id: "pAll", name: "All", effects: [
+      when(check,forEach(hero.weapons,w => [add(weaponBonus(w),2)]))] }),
+    adjustment({ id: "pSlash", name: "Slash", effects: [
+      when(check,forEach(where(hero.weapons,slashing),w => [add(weaponBonus(w),2)]))] }),
+    adjustment({ id: "pFixed", name: "Fixed", effects: [when(check,add(weaponBonus(pickOf(weapons.dagger)),2))] }),
+  ]));
+  const pick = { attack: 7, damage: 0, attackAbility: "aSTR" as const, damageAbility: "aSTR" as const };
+  for (const id of ["pAll","pSlash","pFixed"]) for (const key of ["blade","wDagger"]) {
+    const input: Request = { character: { ...character, weapons: {
+      [key]: { ...pick, tags: ["wType.S"] }, wClub: { ...pick, tags: ["wType.B"] },
+    } }, equipment: { size: "medium", items: [{ ...sword, id: "wDagger" }] }, entries: [{ id }] };
+    const result = api.evaluate(input);
+    expect(result.weapons[key]).toBeUndefined();
+    expect(api.attack(input,{ weapon: "blade", mode: "single" }).available).toBe(false);
+    if (id === "pSlash") expect(result.weapons.wClub).toBeDefined();
+  }
 });

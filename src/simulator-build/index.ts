@@ -15,13 +15,16 @@ function fields(nodes: Element[]) {
 // can skip a whole branch, or the evaluator can reject a later phase.
 function destinations(events: string[], procedures: ReadonlyMap<string,string>) {
   const targets = new Set<string>();
+  const weaponFilters = new Set<string>();
   const seen = new Set<string>();
   function scan(body: string) {
     for (const match of body.matchAll(/^\s*(?:hero\.child(?:found)?\[(\w+)\]\.field\[\w+\]\.value|herofield\[(\w+)\]\.value|#skill(?:bonus|innate)\[(\w+)\])\s*[-+*/]?=|#apply(?:bonus|penalty)\[\w+,\s*hero\.child(?:found)?\[(\w+)\]/gm))
       targets.add((match[1] ?? match[2] ?? match[3] ?? match[4])!);
-    for (const [,filter,actions] of body.matchAll(/foreach pick in hero from BaseSkill([^\n]*)\n([\s\S]*?)nexteach/g)) {
-      if (/eachpick\.field\[Bonus\]\.value\s*[-+*/]?=|#apply(?:bonus|penalty)\[\w+,\s*eachpick/.test(actions!))
-        targets.add(filter!.trim() === 'where "Helper.SkCatKnow"' ? "AllKnow" : "AllSkills");
+    for (const [,kind,filter,actions] of body.matchAll(/foreach pick in hero from (BaseSkill|BaseWep|BaseAttr)([^\n]*)\n([\s\S]*?)nexteach/g)) {
+      if (!/eachpick\.field\[Bonus\]\.value\s*[-+*/]?=|#apply(?:bonus|penalty)\[\w+,\s*eachpick/.test(actions!)) continue;
+      if (kind === "BaseWep") weaponFilters.add(/where "([^"]+)"/.exec(filter!)?.[1] ?? "");
+      else if (kind === "BaseAttr") for (const id of ["aSTR","aDEX","aCON","aINT","aWIS","aCHA"]) targets.add(id);
+      else targets.add(filter!.trim() === 'where "Helper.SkCatKnow"' ? "AllKnow" : "AllSkills");
     }
     for (const [,id] of body.matchAll(/^\s*call (\w+)/gm)) if (id && !seen.has(id)) {
       seen.add(id);
@@ -29,7 +32,7 @@ function destinations(events: string[], procedures: ReadonlyMap<string,string>) 
     }
   }
   for (const body of events) scan(body);
-  return [...targets];
+  return { targets: [...targets], ...(weaponFilters.size && { weaponFilters: [...weaponFilters] }) };
 }
 
 // Each document has its own procedure namespace. Unselected records with
@@ -46,7 +49,7 @@ export function prepare(revision: string, ...xml: string[]): RulePackage {
       defaults: { id: thing.attributes.replaces ?? id }, events: [], targets: [], grants: [], tags: [], requirements: [],
     };
     try {
-      rule.targets = destinations(thing.all("eval").map(node => node.text), doc.procedures);
+      Object.assign(rule, destinations(thing.all("eval").map(node => node.text), doc.procedures));
       Object.assign(rule.defaults, fields(thing.all("fieldval")));
       rule.tags = thing.all("tag").map(tag => tag.attr("group") + "." + tag.attr("tag"));
       rule.requirements = [...thing.all("prereq"), ...thing.all("exprreq")].map(req => ({

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { prepare } from "type20/simulator/build";
 import { compile } from "type20/herolab";
-import { forEach, hero, knowledge, where, abilityModifier, add, adjustment, any, atLeast, below, catalog, characterLevel, checks,
+import { abilityScore, forEach, hero, knowledge, where, abilityModifier, add, adjustment, any, atLeast, below, catalog, characterLevel, checks,
   classes, classFeat, components, feat, hasFeat, luck, pickOf, prerequisite, record, skillBonus, skillRanks,
   skills, when } from "type20/pf1";
 import { createSimulator, type Build } from "type20/simulator";
@@ -102,4 +102,52 @@ test("skipped loops, invalid schedules and missing grants keep lost targets unre
   } }, entries: ["pScholar","fProblem","pEarly"].map(id => ({ id })) });
   for (const id of ["skKnowArca","svRef","svWill"]) expect(result.totals[id]!.status).toBe("unresolved");
   expect(result.totals.skClimb!.value).toBe(0);
+});
+
+// A4. Imported-only fields must track the same dependencies as local fields.
+test("a missing calculation does not hide a failed import dependency", () => {
+  const rule = adjustment({ id: "pLoad", name: "Load", effects: [
+    add(abilityScore("STR"),4), add(checks.reflex,abilityModifier("CHA")),
+  ] });
+  const hide = adjustment({ id: "pHide", name: "Hide", effects: [add(skillBonus(pickOf(skills.stealth)),2)] });
+  const api = createSimulator(buildCatalog("unknown",[rule,hide]));
+  const imported = { cmb: { value: 7, includes: [] }, cmd: { value: 20, includes: [] },
+    skStealth: { value: 4, includes: [] } };
+  const result = api.evaluate({ character, imported, entries: [{ id: "pLoad" },{ id: "pHide" }] });
+  for (const [id, { value }] of Object.entries(imported))
+    expect(result.totals[id]).toEqual({ status: "unresolved", lastKnown: value, sources: [] });
+});
+
+// A4. A duplicate selection loses no valid contribution. A missing or
+// cyclic sibling blocks the whole grant, including the healthy child.
+test("retain a surviving feat and track every branch of a rejected grant", () => {
+  const child = feat({ id: "fKid", name: "Kid", effects: [add(checks.will,2)] });
+  for (const bad of ["fMissing","fLoop"]) for (const order of [[bad,"fKid"],["fKid",bad]]) {
+    const api = createSimulator(buildCatalog("siblings", catalog({ name: "Group", records: [
+      child, feat({ id: "fLoop", name: "Loop", grants: ["fPack"] }),
+      feat({ id: "fPack", name: "Pack", grants: order }),
+    ] })));
+    const kid = { id: "fKid", instance: "first" };
+    const pack = { id: "fPack" };
+    expect(api.evaluate({ character, entries: [pack] }).totals.svWill!.status).toBe("unresolved");
+    expect(api.evaluate({ character, entries: [pack,kid] }).totals.svWill!.value).toBe(2);
+    const duplicate = api.evaluate({ character, entries: [kid,{ id: "fKid", instance: "second" }] });
+    expect(duplicate.diagnostics.some(d => d.message === "Duplicate feat")).toBe(true);
+    expect(duplicate.totals.svWill!.value).toBe(2);
+  }
+});
+
+test("a conflicting instance ID invalidates both definitions in either order", () => {
+  const api = createSimulator(buildCatalog("collision",catalog({ name: "Group", records: [
+    feat({ id: "fRoot", name: "Root", grants: ["fMind"] }),
+    feat({ id: "fMind", name: "Mind", effects: [add(checks.will,2)] }),
+  ] }),[
+    adjustment({ id: "pMind", name: "Mind", effects: [add(checks.will,2)] }),
+    adjustment({ id: "pBody", name: "Body", effects: [add(checks.reflex,2)] }),
+  ]));
+  for (const ids of [["pMind","pBody"],["pBody","pMind"],["fRoot","pBody"],["pBody","fRoot"]]) {
+    const result = api.evaluate({ character, entries: ids.map(id => ({ id, instance: "same" })) });
+    expect(result.totals.svWill!.status).toBe("unresolved");
+    expect(result.totals.svRef!.status).toBe("unresolved");
+  }
 });
