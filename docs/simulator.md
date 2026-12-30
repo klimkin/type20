@@ -258,6 +258,8 @@ effect in Pathfinder mode. Each still has its own charges.
 Explicit controls and imports can refer to either worn instance while
 both are present. Removing a named source invalidates the import.
 Different menu choices or customized picks trigger duplicate diagnostics.
+That warning preserves the explicit choice and each item's charge control.
+Only equivalent picks share imported contributions, including their grants.
 A dated item can satisfy a prerequisite without preventing the character
 from learning the same feat independently.
 Store expenditures under `request.spent` keyed by pool ID or item instance.
@@ -398,7 +400,9 @@ The suffix is a one-based index, `school` or `domain`. A single opposition
 preparation occupies two slots. Costs refer to the preparation ID so
 both slots are expended together. Keep caster IDs unique on a shared
 timeline. Changing the target leaves a pending cast's original preparation
-reserved until the cast completes or is interrupted.
+reserved until the cast completes or is interrupted. Bond uses follow
+the caster ID. A pending scroll or wand charge follows the physical
+item ID across actors. Supply charges before pending costs are applied.
 
 ```ts
 import { createSimulator, type RulePackage } from "type20/simulator";

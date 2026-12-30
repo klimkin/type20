@@ -219,7 +219,8 @@ test("shared feat effects preserve physical charges and situational skill notes"
 // Companion import contract. Only equivalent, active copies can share the ring's +2 bonus.
 test("worn feat aliases apply to imports and custom controls, never to different choices", () => {
   const choice = choose(hero.skills);
-  const engine = createSimulator(buildRulesPackage({revision:"aliases"},catalog({name:"Rings",records:[
+  const engine = createSimulator(buildRulesPackage({revision:"aliases",progression:coreProgression},mind,catalog({name:"Rings",records:[
+    feat({id:"fPack",name:"Pack",grants:["pMind"]}),
     feat({id:"fRing",name:"Ring",effects:[add(checks.will,insight(2))]}),
     feat({id:"fMenu",name:"Menu",inputs:[choice],effects:[add(skillBonus(choice),3)]}),
   ]})));
@@ -240,6 +241,27 @@ test("worn feat aliases apply to imports and custom controls, never to different
   const selected = engine.evaluate({character,entries:[{id:"fMenu",menus:["skStealth"]}],
     equipment:{size:"medium",items:[ring("a","fMenu")]}});
   expect(selected.diagnostics.some(d => d.message === "Duplicate feat")).toBe(true);
+  // Menu picks can conflict, but the charge is physical and Mind still grants +4 INT.
+  for (const entry of [{id:"fMenu",menus:["skStealth"]},{id:"fRing",fields:{pIsOn:1}}]) {
+    const item = {...ring("a",entry.id),permanentFromLevel:1,charges:{maximum:3,cost:1}};
+    const request = {build:{scores,speed:30,levels:[{class:"Wizard"}]},equipment:{size:"medium" as const,items:[item]},
+      entries:[{...entry,permanentFromLevel:1},{id:"pMind",permanentFromLevel:1}]};
+    expect(engine.resolve(request,"a").change?.after).toBe(1);
+    const sheet = engine.evaluate(request);
+    expect(sheet.advancement).toMatchObject({permanentScores:{aINT:14},ranks:4,issues:[]});
+    expect(sheet.diagnostics.some(d => d.message === "Duplicate feat")).toBe(entry.id === "fMenu");
+    const classic = engine.evaluate({...request,compatibility:"heroLab"});
+    expect(classic.advancement).toMatchObject({permanentScores:{aINT:14},ranks:4,issues:[]});
+    expect(classic.entries.a?.id).toBe(entry.id);
+  }
+  for (const id of ["a","c"]) {
+    const items = [ring("b","fPack"),ring(id,"fPack")];
+    const request = {character:{scores,skills:{skKnowArc:{base:0,ability:"aINT" as const}}},entries:[],
+      equipment:{size:"medium" as const,items},imported:{skKnowArc:{value:2,includes:["b/pMind"]}}};
+    expect(engine.evaluate(request).totals.skKnowArc!.status).toBe("imported");
+    expect(engine.evaluate({...request,equipment:{...request.equipment,items:items.slice(1)}})
+      .totals.skKnowArc!.status).toBe("unresolved");
+  }
 });
 
 // Core Rulebook, Fighter bravery and armor mastery, Rogue advanced talents.
@@ -256,8 +278,11 @@ test("class levels supply automatic defenses but improved evasion requires a cho
   expect(api.evaluate({build:{...build,levels:rogue},entries:[]}).defenses.improvedEvasion).toBe(true);
   expect(api.evaluate({character:{scores,classes:{Rogue:10}},entries:[]}).defenses.improvedEvasion).toBeUndefined();
   const plate = {...armor,defense:{...armor.defense,kind:"heavy" as const}};
-  expect(api.evaluate({character:{scores,classes:{Rogue:10}},entries:[],
-    equipment:{size:"medium",items:[plate]}}).defenses.improvedEvasion).toBe(false);
+  for (const stats of [scores,{aDEX:10}]) {
+    const user = {character:{scores:stats,classes:{Rogue:10}},entries:[]};
+    expect(api.evaluate({...user,equipment:{size:"medium",items:[plate]}}).defenses.improvedEvasion).toBe(false);
+    expect(api.evaluate({...user,equipment:{size:"medium",items:[]}}).defenses.improvedEvasion).toBeUndefined();
+  }
 });
 
 // Each iteration in this program tests one independent stop condition before the write.

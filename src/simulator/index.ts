@@ -12,7 +12,7 @@ import { equipped, takesCheckPenalty, withProficiencies, type Equipment } from "
 export type { Defense, Equipment, Item, WeaponProfile } from "./equipment";
 import { advance, matches, modifier, requirements, skillAbility, type Build, type Attribute } from "./advancement";
 export type { Build, Level, Progression, Attribute } from "./advancement";
-import { expand, key, shareWornFeats } from "./grants";
+import { expand, grantAliases, key, shareWornFeats } from "./grants";
 import type { RulePackage } from "./catalog";
 import { cmdBonusFields, explain, evaluator, RuleFailure, type Contribution, type Character, type Entry } from "./pathfinder";
 
@@ -125,12 +125,12 @@ export function createSimulator(catalog: RulePackage) {
       supplied.push({ id:item.rule, instance:item.instance, fields:{ gIsEquip:1 },
         ...(item.permanentFromLevel !== undefined && { permanentFromLevel:item.permanentFromLevel }) });
     const worn = new Set(supplied.slice(request.entries.length));
-    const sharedFeats = (roots:Entry[], aliases?:Map<string,string>) => request.compatibility === "heroLab" ?
-      roots : shareWornFeats(records,roots,worn,aliases);
+    const classic = request.compatibility === "heroLab";
     const history = supplied.filter((e,i) => i < request.entries.length || e.permanentFromLevel !== undefined);
     const advancement = build && advance(build, catalog.progression!, records, history, (base,permanent) => {
       const issues: Diagnostic[] = [];
-      const graph = expand(records,sharedFeats(permanent),issues,base.classes);
+      const roots = classic ? permanent : shareWornFeats(records,permanent,worn);
+      const graph = expand(records,roots,issues,base.classes,new Set(),classic);
       if (issues.length) throw Error(issues[0]!.message);
       return run(base,...graph.active).scores;
     },worn);
@@ -149,9 +149,10 @@ export function createSimulator(catalog: RulePackage) {
     const timeline = request.timeline;
     for (const effect of timeline?.effects ?? []) if (effect.rule && effect.targets.includes(timeline!.target))
       roots.push({ id: effect.rule, instance: effect.instance });
-    const aliases = new Map<string,string>();
-    const entries = sharedFeats(roots,aliases);
     const diagnostics: Diagnostic[] = [];
+    const aliases = new Map<string,string>();
+    const controls = new Map<string,string>();
+    const entries = classic ? roots : shareWornFeats(records,roots,worn,{ controls,imports:aliases,diagnostics });
     const failed = new Set<string>();
     const unknown = new Map<string, Entry>();
     const attempted = new Set<Entry>();
@@ -173,6 +174,7 @@ export function createSimulator(catalog: RulePackage) {
       }
     }
     const { active } = graph;
+    grantAliases(records,active,roots,aliases);
     for (const entry of attempted) {
       const rule = records.get(entry.id);
       if (!rule) continue;
@@ -290,8 +292,8 @@ export function createSimulator(catalog: RulePackage) {
       const sources = totals[field]?.sources ?? [];
       const expired = saved.includes.filter(id => !sources.some(s => s.instance === id && (s.timing === "Equipment" || s.timing === "Class")) &&
         !equipment?.items.some(item => item.instance === id && equipped(item)) && !active.some(entry => {
-        if (key(entry) !== id) return false;
-        const fields = result.entries[id]!;
+        if (key(entry) !== (aliases.get(id) ?? id)) return false;
+        const fields = result.entries[key(entry)]!;
         const definition = records.get(entry.id)!;
         const activation = definition.events.some(event => event.body.includes("field[abilActive]"));
         return fields.pIsOn !== 0 && fields.gIsEquip !== 0 && (!activation || fields.abilActive !== 0);
@@ -321,7 +323,7 @@ export function createSimulator(catalog: RulePackage) {
       }
     }
     const { actions,resources } = resourcesFor(request,catalog.pools ?? [],character,
-      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,aliases,diagnostics);
+      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,controls,diagnostics);
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
@@ -339,11 +341,13 @@ export function createSimulator(catalog: RulePackage) {
     const featureCount = (id:string) => advancement ? advancement.features[id] ?? 0 : !fighter ? 0 :
       catalog.progression?.classes.Fighter?.features[id]?.filter(at => at <= fighter).length;
     const mastery = featureCount("armorMastery");
+    const armorBlocks = equipment?.items.some(i => equipped(i) && (i.defense?.kind === "medium" || i.defense?.kind === "heavy"));
+    const canImprove = advancement ? !!advancement.features.improvedEvasion : rogue >= 10 ? undefined : false;
     const defenses = {
       bravery: featureCount("bravery"),
       armorMastery: mastery === undefined ? undefined : mastery && equipment?.items.some(i => i.defense && equipped(i)) ? 5 : 0,
-      improvedEvasion: gear?.evasion === false ? false : !advancement && rogue >= 10 ? undefined :
-        !!advancement?.features.improvedEvasion,
+      improvedEvasion: canImprove === false || armorBlocks ? false : gear?.load === "unknown" ? undefined :
+        gear?.evasion === false ? false : canImprove,
       trapfinding: rogue ? Math.max(1, Math.floor(rogue / 2)) : 0,
       trapSense: Math.floor(rogue / 3),
       evasion: rogue >= 2 && (gear?.evasion ?? true),
@@ -477,7 +481,7 @@ export function createSimulator(catalog: RulePackage) {
     if (!power || power.component !== "Metamagic") return { reasons: ["Missing metamagic definition"] };
     try { checkSpellTags(tags,vocabulary); }
     catch (error) { return { reasons:[String(error)],slotIncrease:Number(power.defaults.mmLevel) }; }
-    const reasons = requirements(power, { tags:[...tags], carrierTags: ["SpellType." + caster] });
+    const reasons = requirements(power, { tags:[...tags], knownTags:catalog.spellTags ?? [], carrierTags: ["SpellType." + caster] });
     for (const group of ["sRange.","sDuration."]) {
       if (power.requirements.some(rule => rule.script.includes("tagis[" + group)) &&
         !hasSpellFact(tags,group)) reasons.push("Missing spell metadata: " + group.slice(0,-1));

@@ -10,7 +10,8 @@ type Copy = {
 // physical page count. A proposal never mutates either volume.
 export function library(caster: Caster, lookup: (id:string) => Spell | undefined, school:string | undefined,
   grants: readonly { level:number; count:number | undefined; highest:number; intelligence:number | undefined }[],
-  cantrips: readonly string[], requirements: string[], unavailable: (id:string) => string[], limits: readonly string[]) {
+  cantrips: readonly string[], requirements: string[], unavailable: (id:string) => string[],
+  reservedItem: (item:SpellItem) => boolean, limits: readonly string[]) {
   const books = caster.books ?? [];
   const find = (id:string) => {
     const matches = books.filter(b => b.id === id);
@@ -78,6 +79,7 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
       else duplicate = !from.borrowed;
     } else if (source.kind !== "scroll" || !source.deciphered || source.tradition !== "Wizard" ||
       !Number.isSafeInteger(source.charges) || source.charges < 1) reasons.push("Deciphered arcane scroll required");
+    else if (reservedItem(source)) reasons.push("Item reserved for pending cast");
     const book = write(bookId,[source.spell],reasons);
     if (!book || n === undefined) return { reasons };
     const writing = writingCost(n);

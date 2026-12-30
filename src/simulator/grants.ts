@@ -113,7 +113,7 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
 // each item's charge account and any real instance collisions. Prefer an
 // explicit feat pick, then a stable item ID independent of inventory order.
 export function shareWornFeats(records: Map<string,Definition>, roots: Entry[], worn: Set<Entry>,
-  aliases?: Map<string,string>) {
+  sharing?: { controls: Map<string,string>; imports: Map<string,string>; diagnostics: Diagnostic[] }) {
   if (!worn.size) return roots;
   const owners = new Map<string,Entry>();
   const instances = new Set<string>();
@@ -132,10 +132,32 @@ export function shareWornFeats(records: Map<string,Definition>, roots: Entry[], 
     if (!owner || owner === entry || collisions.has(key(entry))) return true;
     if (worn.has(owner) && disabled(entry)) return false;
     if (!worn.has(entry)) return true;
-    // A selected skill, custom fields or tags can change the effect.
-    // Keep non-equivalent picks for the ordinary duplicate diagnostic.
-    if (!worn.has(owner) && (owner.menus?.length || owner.tags?.length || Object.keys(owner.fields ?? {}).length)) return true;
-    aliases?.set(key(entry),key(owner));
+    // Charges belong to the item. A customized pick can still have a
+    // different effect, so it cannot stand in for the item in an import.
+    sharing?.controls.set(key(entry),key(owner));
+    const custom = owner.menus?.length || owner.tags?.length || Object.entries(owner.fields ?? {})
+      .some(([name,value]) => value !== 1 || (name !== "gIsEquip" && name !== "pIsOn"));
+    if (custom) sharing?.diagnostics.push({ id:entry.id,instance:key(entry),field:"instance",message:"Duplicate feat" });
+    else sharing?.imports.set(key(entry),key(owner));
     return false;
   });
+}
+
+// Follow actual grant edges. An arbitrary instance ID containing a slash
+// need not be a grant. Unique child feats already have their own identity.
+export function grantAliases(records: Map<string,Definition>, active: readonly Entry[], roots: readonly Entry[],
+  aliases: Map<string,string>) {
+  if (!aliases.size) return;
+  const instances = new Set([...roots,...active].map(key));
+  const children = new Map<string,string[]>();
+  for (const entry of active) {
+    if (!entry.parent || !key(entry).startsWith(entry.parent + "/") || records.get(entry.id)?.component === "Feat") continue;
+    const ids = children.get(entry.parent) ?? [];
+    ids.push(key(entry));
+    children.set(entry.parent,ids);
+  }
+  for (const [alias,owner] of aliases) for (const child of children.get(owner) ?? []) {
+    const path = alias + child.slice(owner.length);
+    if (!instances.has(path)) aliases.set(path,child);
+  }
 }

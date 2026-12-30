@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { program as p } from "type20/core";
 import { createSimulator, type Caster, type Preparation } from "type20/simulator";
 import { catalog, classes, metamagicFeat } from "type20/pf1";
 import { coreProgression,coreSpells } from "type20/simulator/core";
@@ -148,6 +149,32 @@ test("switching the timeline target never releases a committed preparation", () 
   expect(ally.replace(book.id,ward.id).reasons).toEqual([]);
 });
 
+// Core Rulebook, Wizard Arcane Bond, spell completion and spell trigger items.
+// A pending Arcane Eye reserves its cost until completion or interruption.
+test("a pending bond follows its wizard and a pending charge follows the item", () => {
+  const user = { character:{classes:{Wizard:8},scores:{aINT:18}},entries:[] };
+  const owner = {...wizard,bond:"object" as const,books:[book,{...book,id:"known",spells:["arcaneEye"]}]};
+  const actor = api.spells({...user,timeline:{target:"pc",effects:[]}},owner);
+  const target = {instance:"eye",targets:["pc"]};
+  const bond = {...target,via:{kind:"bond" as const,spell:"arcaneEye"}};
+  const pending = actor.cast(bond).pending!;
+  const ally = {...user,timeline:{target:"ally",effects:[],pending}};
+  expect(api.spells(ally,owner).cast(bond).reasons).toEqual(["Bond reserved for pending cast"]);
+  expect(api.spells(ally,{...owner,id:"other"}).cast(bond).available).toBe(true);
+  for (const kind of ["scroll","wand"] as const) {
+    const item = {id:"device",kind,spell:"arcaneEye",tradition:"Wizard" as const,casterLevel:7,charges:1,deciphered:true};
+    const use = {...target,via:{kind:"item" as const,item}};
+    const pending = actor.cast(use).pending!;
+    const view = {...user,timeline:{target:"ally",effects:[],pending}};
+    const other = api.spells(view,{...wizard,id:"other"});
+    expect(other.cast(use)).toMatchObject({available:false,costs:[],reasons:["Item reserved for pending cast"]});
+    expect(api.activate(view,item,target).reasons).toContain("Item reserved for pending cast");
+    for (const change of [{charges:2},{id:"different"}])
+      expect(other.cast({...use,via:{kind:"item",item:{...item,...change}}}).available).toBe(true);
+    if (kind === "scroll") expect(other.copy(book.id,item,true).reasons).toEqual(["Item reserved for pending cast"]);
+  }
+});
+
 // docs/simulator.md, Books. Learning is a build choice, studying needs an available actor.
 test("book work respects incapacitation and pending casts without duplicating reasons", () => {
   const loan = {...book,id:"loan",borrowed:true,spells:[ward.spell,"blur"]};
@@ -222,6 +249,15 @@ test("custom spell metadata survives a package round trip", () => {
   expect(trial.metamagic(pc,"mmRange","cHelpWiz",["sRange.miles"]).reasons.join()).toContain("Unknown spell tag");
   for (const tag of ["sRange.personal","sRange.?","sDuration.instant","sRange.miles"])
     expect(() => buildRulesPackage({revision:"tags",spellTags:["sRange.Miles",tag]})).toThrow(/Invalid spell tag/);
+  // Distance's extra requirement forbids exactly the declared range.
+  const base = metamagicFeat({id:"fFar",name:"Distance",modifier:{id:"mmFar",label:"Distance",slotIncrease:1}});
+  const limit = p.requireThat("No miles",p.absent(p.tagValue(p.self,"sRange","Miles")));
+  const far = {...base,companion:{...base.companion!,programs:[...base.companion!.programs!,limit]}};
+  const engine = createSimulator(buildRulesPackage({revision:"distance",spellTags:["sRange.Miles"]},
+    catalog({name:"Distance",records:[far]})));
+  const user = {...pc,entries:[{id:"fFar"}]};
+  expect(engine.metamagic(user,"mmFar","cHelpWiz",["sRange.Miles"]).reasons).toEqual(["No miles"]);
+  expect(engine.metamagic(user,"mmFar","cHelpWiz",["sRange.Close"]).reasons).toEqual([]);
 });
 
 // docs/metamagic.md, Range restriction above and Core Rulebook, Extend Spell and Heighten Spell.

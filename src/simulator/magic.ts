@@ -118,7 +118,10 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   const actor = caster.actor ?? timeline?.target ?? "";
   const busy = !!timeline && occupiedByCast(timeline,actor).length > 0;
   // A different actor can act, but cannot reuse this caster's reserved slot.
-  const reserved = new Set(timeline?.pending?.costs.filter(c => c.source === caster.id && c.kind === "slot").map(c => c.id));
+  const committed = timeline?.pending?.costs ?? [];
+  const reserved = new Set(committed.filter(c => c.source === caster.id && c.kind === "slot").map(c => c.id));
+  const reservedItem = (item:SpellItem) =>
+    committed.filter(c => c.kind === item.kind && c.id === item.id).length >= item.charges;
   const turn = guidance(timeline ?? { effects:[] },actor,
     !caster.actor || caster.actor === timeline?.target ? timeline?.used : undefined,facts.restricted);
   const blocked = (action: "standard" | "fullRound") =>
@@ -302,6 +305,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     } else if (via.kind === "bond") {
       id = via.spell;
       reasons.push(...schoolRequirements());
+      if (committed.some(c => c.source === caster.id && c.kind === "bond"))
+        reasons.push("Bond reserved for pending cast");
       if (!wizard || caster.bond !== "object" || caster.bondSpent || !known(id,false) || via.extend || via.metamagic?.length)
         reasons.push("Bond unavailable or spell ineligible");
       costs.push({ source: caster.id, kind: "bond", id: "bond" });
@@ -310,6 +315,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       id = item.spell;
       casterLevel = item.casterLevel;
       if (!Number.isSafeInteger(item.charges) || item.charges < 1) reasons.push("Empty item");
+      else if (reservedItem(item)) reasons.push("Item reserved for pending cast");
       if (facts.activation) {
         if (item.locked) reasons.push("Use Magic Device retry unavailable for this item");
       } else if (item.kind === "scroll") {
@@ -446,7 +452,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (reserved.has(id)) reasons.push("Preparation reserved for pending cast");
     return reasons;
   }
-  const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable,
+  const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable,reservedItem,
     [...facts.limits,...(busy ? ["Resolve pending cast before spellbook work"] : [])]);
   const preparationIssues = caster.preparations.flatMap((pick,index) => {
     const reasons = validate(pick,false);
