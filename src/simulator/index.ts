@@ -1,3 +1,7 @@
+import { strikes, type Strike } from "./combat";
+export { condition, damage, recover, type DefenseEffect, type Health, type Injury, type Strike } from "./combat";
+import { equipped, type Equipment } from "./equipment";
+export type { Defense, Equipment, Item, WeaponProfile } from "./equipment";
 import { advance, modifier, requirements, type Build, type Attribute } from "./advancement";
 export type { Build, Level, Progression, Attribute } from "./advancement";
 import { expand, key } from "./grants";
@@ -10,6 +14,7 @@ export type Imported = { value: number; includes: readonly string[] };
 export type Resource = { id: string; maximum: number; spent: number; recovery?: "rest" };
 export type Control = { instance: string; pool: string; cost: number };
 export type Request = ({ character: Character; build?: never } | { build: Build; character?: never }) & {
+  equipment?: Equipment;
   compatibility?: "pathfinder" | "heroLab";
   entries: readonly Entry[];
   imported?: Readonly<Record<string, Imported>>;
@@ -24,9 +29,12 @@ export type Total = {
   sources: Contribution[];
 };
 
-function targets(character: Character, field: string) {
+function targets(character: Character, field: string): string[] {
+  if (field === "flatFooted" && character.uncannyDodge) return targets(character, "ac");
+  if (field === "cmb") return ["Attack"];
+  if (field === "cmd") return ["ArmorClass","tACDodge"];
   if (field === "ac" || field === "flatFooted" || field === "touch")
-    return ["ArmorClass", ...(field === "touch" ? [] : ["mNatural"]), ...(field === "flatFooted" ? [] : ["tACDodge"])];
+    return ["ArmorClass", ...(field === "touch" ? [] : ["mNatural"]), ...(field === "flatFooted" ? [] : ["tACDodge","dexCap"])];
   if (field === "speed") return ["Speed", "tSpeed"];
   if (field === "concentration") return ["tConcCheck"];
   if (["svFort", "svRef", "svWill"].includes(field)) return [field, "svAll"];
@@ -60,7 +68,7 @@ function explain(changes: Change[], fields: string[]): Contribution[] {
 // claim a final total when all of its required base facts were supplied.
 function linkedAbility(character: Character, field: string) {
   const linked: Record<string, string> = {
-    ac: "aDEX", touch: "aDEX", flatFooted: "aDEX", Initiative: "aDEX",
+    cmb: "aSTR", cmd: "aDEX", ac: "aDEX", touch: "aDEX", flatFooted: "aDEX", Initiative: "aDEX",
     svRef: "aDEX", svWill: "aWIS", svFort: "aCON",
   };
   return (linked[field] ?? character.skills?.[field]?.ability) as Attribute | undefined;
@@ -83,16 +91,24 @@ export function createSimulator(catalog: RulePackage) {
   function evaluate(request: Request) {
     const { imported, resources = [], controls = [], build } = request;
     if (build && !catalog.progression) throw Error("Package has no advancement rules");
-    const advancement = build && advance(build, catalog.progression!, records);
-    const character = advancement?.character ?? request.character!;
+    const advancement = build && advance(build, catalog.progression!, records, request.entries);
+    const base = advancement?.character ?? request.character!;
+    const equipment = request.equipment ?? base.equipment;
+    const character: Character = { ...base, ...(equipment && {
+      equipment: { ...equipment, armorTraining: advancement?.features.armorTraining ?? equipment.armorTraining ?? 0 },
+    }), ...((advancement?.features.uncannyDodge || (base.classes?.Rogue ?? 0) >= 4) && { uncannyDodge: true }) };
     const entries = [...request.entries, ...advancement?.entries ?? []];
+    for (const item of equipment?.items ?? []) if (item.rule && equipped(item))
+      entries.push({ id: item.rule, instance: item.instance, fields: { gIsEquip: 1 } });
     const diagnostics: Diagnostic[] = [];
     const failed = new Set<string>();
-    const unknown = new Set<string>();
+    const unknown = new Map<string, string>();
+    const attempted = new Map<string, Entry>();
     let graph, result;
     for (;;) {
       const errors: Diagnostic[] = [];
       graph = expand(records, entries, errors, character.classes, failed, request.compatibility === "heroLab");
+      for (const entry of graph.active) attempted.set(key(entry), entry);
       try {
         result = run(character, ...graph.active);
         diagnostics.push(...errors);
@@ -101,38 +117,53 @@ export function createSimulator(catalog: RulePackage) {
         if (!(error instanceof RuleFailure)) throw error;
         const { entry } = error;
         diagnostics.push({ id: entry.id, instance: key(entry), field: "evaluation", message: error.message });
-        for (const target of error.targets) unknown.add(target);
+        for (const target of error.targets) unknown.set(target, key(entry));
         failed.add(key(entry));
       }
     }
     const { active } = graph;
+    for (const [instance, entry] of attempted) {
+      if (active.some(e => key(e) === instance)) continue;
+      const rule = records.get(entry.id)!;
+      for (const target of [...rule.targets, ...entry.menus ?? []]) unknown.set(target, instance);
+    }
     const { hero, changes, notes, scores, modifiers, weapons } = result;
+    for (const message of result.gear?.problems ?? [])
+      diagnostics.push({ instance: "equipment", id: "equipment", field: "loadout", message });
     const totals: Record<string, Total> = {};
     for (const [field, value] of Object.entries(result.totals)) {
-      const relevant = field === "touch"
+      const relevant = field === "cmd"
+        ? changes.filter(c => c.target === "tACDodge" || (c.target === "ArmorClass" && c.instance !== "size" &&
+          (c.amount < 0 || ["ModCirc","tACDeflect","BonInsight","BonLuck","BonMorale","BonProfane","BonSacred"].includes(c.field))))
+        : field === "touch"
         ? changes.filter(c => c.field !== "tACArmor" && c.field !== "tACShield") : changes;
       const related = targets(character, field);
       const sources = explain(relevant, related);
-      const ability = linkedAbility(character, field);
-      if (ability) {
+      const dependencies = [linkedAbility(character, field), ...(field === "cmd" ? ["aSTR" as const] : [])];
+      for (const ability of dependencies) if (ability) {
         related.push(ability);
         let score = character.scores?.[ability];
-        const apply = (n: number) => field === "flatFooted" ? Math.min(0, modifier(n)) : modifier(n);
+        const apply = (n: number) => field === "flatFooted" && !character.uncannyDodge ? Math.min(0, modifier(n)) : modifier(n);
         for (const source of explain(changes, [ability])) {
           const next = score === undefined ? undefined : score + source.applied;
           sources.push({ ...source, applied: score === undefined || next === undefined ? 0 : apply(next) - apply(score) });
           score = next;
         }
       }
-      const required = missing(character, field) ?? related.find(id => unknown.has(id));
+      const uncertainLoad = result.gear?.load === "unknown" &&
+        (["ac","touch","speed"].includes(field) || ["aSTR","aDEX"].includes(character.skills?.[field]?.ability ?? ""));
+      const required = missing(character, field) ?? (uncertainLoad ? "aSTR" : undefined) ?? related.find(id => unknown.has(id));
       if (required && !Object.hasOwn(imported ?? {}, field)) {
-        diagnostics.push({ instance: "character", id: required, field, message: "Missing base fact: " + required });
+        const source = unknown.get(required);
+        diagnostics.push(source ? { instance: source, id: attempted.get(source)!.id, field,
+          message: "Unavailable contribution from " + source } :
+          { instance: "character", id: required, field, message: "Missing base fact: " + required });
         totals[field] = { status: "unresolved", sources };
       } else totals[field] = { status: "calculated", value, sources };
     }
     for (const [field, saved] of Object.entries(imported ?? {})) {
       const sources = totals[field]?.sources ?? [];
-      const expired = saved.includes.filter(id => !active.some(entry => {
+      const expired = saved.includes.filter(id => !equipment?.items.some(item => item.instance === id && equipped(item)) && !active.some(entry => {
         if (key(entry) !== id) return false;
         const fields = result.entries[id]!;
         const definition = records.get(entry.id)!;
@@ -175,7 +206,15 @@ export function createSimulator(catalog: RulePackage) {
       delete scores[id];
       delete modifiers[id];
     }
-    return { ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
+    const rogue = character.classes?.Rogue ?? 0;
+    const defenses = {
+      trapfinding: rogue ? Math.max(1, Math.floor(rogue / 2)) : 0,
+      trapSense: Math.floor(rogue / 3),
+      evasion: rogue >= 2 && (result.gear?.evasion ?? true),
+      uncannyDodge: !!character.uncannyDodge,
+      improvedUncannyDodge: rogue >= 8,
+    };
+    return { defenses, ...(result.gear && { gear: result.gear }), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
       fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, notes, diagnostics, actions };
   }
   function resolve(request: Request, instance: string, operation: "spend" | "restore" = "spend") {
@@ -203,5 +242,21 @@ export function createSimulator(catalog: RulePackage) {
     }
     return { reasons, slotIncrease: Number(power.defaults.mmLevel) };
   }
-  return { evaluate, resolve, preview, metamagic };
+  function attack(request: Request, input: Strike) {
+    const { advancement, totals, modifiers, gear } = evaluate(request);
+    const character = advancement?.character ?? request.character!;
+    const equipment = request.equipment ?? character.equipment;
+    return strikes({ ...(equipment && { equipment }), totals, modifiers,
+      ...(character.bab !== undefined && { bab: character.bab }),
+      sneakAttack: advancement?.features.sneakAttack ?? character.sneakAttack ?? Math.ceil((character.classes?.Rogue ?? 0) / 2),
+      problems: gear?.problems ?? [] }, input);
+  }
+  function rest(request: Request) {
+    const { diagnostics } = evaluate(request);
+    const invalid = diagnostics.filter(d => d.field === "pool");
+    const changes = (request.resources ?? []).filter(pool => pool.recovery === "rest" && pool.spent &&
+      !invalid.some(issue => issue.id === pool.id)).map(pool => ({ pool: pool.id, before: pool.spent, after: 0 }));
+    return { changes, diagnostics: invalid };
+  }
+  return { evaluate, resolve, preview, metamagic, attack, rest };
 }

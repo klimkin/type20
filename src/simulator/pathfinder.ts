@@ -1,3 +1,4 @@
+import { protection, type Equipment } from "./equipment";
 import type { Definition, RulePackage } from "./catalog";
 import { hero, required, type Fields, type Options, type Menus, type PickState } from "./expressions";
 import { chronological, point, program } from "./schedule";
@@ -20,6 +21,9 @@ export type Character = Pick<Options, "races" | "creatureTypes" | "classes"> & {
   saves?: Partial<Record<keyof typeof saves, number>>;
   skills?: Record<string, Skill>;
   weapons?: Record<string, Weapon>;
+  equipment?: Equipment;
+  uncannyDodge?: boolean;
+  sneakAttack?: number;
   level?: number;
   bab?: number;
   initiative?: number;
@@ -62,7 +66,8 @@ export class RuleFailure extends Error {
   }
 }
 
-function native(base: Character) {
+function native(base: Character, changes: Change[]) {
+  let gear: ReturnType<typeof protection> | undefined;
   const h = hero();
   const skills = base.skills ?? {};
   const weapons = base.weapons ?? {};
@@ -124,20 +129,30 @@ function native(base: Character) {
   }
   function finish() {
     checkTargets();
+    if (base.equipment) gear = protection(base, base.equipment, h, changes, scores, modifiers);
     for (const [key, attribute] of Object.entries(saves))
       distribute(key, (base.saves?.[key as keyof typeof saves] ?? 0) + modifiers[attribute]!, "svAll");
     for (const [key, skill] of Object.entries(skills)) {
       const value = skill.base + (skill.ranks ?? 0) + (skill.ability ? modifiers[skill.ability]! : 0);
       distribute(key, value, "AllSkills", ...skill.knowledge ? ["AllKnow"] : []);
     }
-    const dex = modifiers.aDEX!;
+    const dex = modifiers.aDEX! + (gear?.lost ?? 0);
     const common = 10 + delta("ArmorClass");
     totals.ac = common + dex + natural + delta("tACDodge");
     const armor = h.bonuses.ArmorClass;
     totals.touch = common - (armor?.tACArmor ?? 0) - (armor?.tACShield ?? 0) + dex + delta("tACDodge");
-    totals.flatFooted = common + Math.min(0, dex) + natural;
+    totals.flatFooted = base.uncannyDodge ? totals.ac : common + Math.min(0, dex) + natural;
     totals.speed = h.sheet.tSpeed! + delta("Speed");
-    totals.Initiative = (base.initiative ?? 0) + dex + delta("Initiative");
+    totals.Initiative = (base.initiative ?? 0) + modifiers.aDEX! + delta("Initiative") + (gear?.attackPenalty ?? 0);
+    if (gear && base.bab !== undefined && base.scores?.aSTR !== undefined) {
+      totals.cmb = base.bab + modifiers.aSTR! - gear.sizeBonus + delta("Attack") - gear.sizeBonus;
+      const acTypes = ["ModCirc","tACDeflect","BonInsight","BonLuck","BonMorale","BonProfane","BonSacred"];
+      const defenses = Object.entries(armor ?? {}).reduce((sum,[type,n]) =>
+        acTypes.includes(type) || n < 0 ? sum + n : sum, 0);
+      totals.cmd = 10 + base.bab + modifiers.aSTR! + modifiers.aDEX! - gear.sizeBonus + defenses
+        + delta("tACDodge") + changes.filter(c => c.target === "ArmorClass" && c.field === "Bonus"
+          && c.instance !== "size" && c.amount < 0).reduce((sum,c) => sum + c.amount, 0);
+    }
     totals.Attack = delta("Attack");
     totals.Damage = delta("Damage");
     totals.concentration = (base.concentration ?? 0) + delta("tConcCheck");
@@ -174,13 +189,13 @@ function native(base: Character) {
     at("PostAttr", 21000, () => inherit("attack")),
     at("Render", -1, finish),
   ];
-  return { h, options, components, scores, modifiers, totals, attacks, picks, events, checkTargets };
+  return { h, options, components, scores, modifiers, totals, attacks, picks, events, checkTargets, gear: () => gear };
 }
 
 // Decode only the records under test. Reuse parsed scripts across trials,
 // never the mutable picks or the hero. Parents and children share one timeline.
 export function evaluator(catalog: RulePackage, explain = false) {
-  if (catalog.version !== 1) throw Error("Unsupported simulator package version");
+  if (catalog.version !== 2) throw Error("Unsupported simulator package version");
   const records = new Map<string, Definition>();
   const programs = new Map<string, ReturnType<typeof program>>();
   for (const rule of catalog.definitions) {
@@ -189,8 +204,8 @@ export function evaluator(catalog: RulePackage, explain = false) {
   }
   const procedures = catalog.procedures.map(entries => new Map(entries));
   return (base: Character, ...entries: Entry[]) => {
-    const { h, options, components, scores, modifiers, totals, attacks, picks, events, checkTargets } = native(base);
     const changes: Change[] = [];
+    const { h, options, components, scores, modifiers, totals, attacks, picks, events, checkTargets, gear } = native(base, changes);
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
     const pick = (id: string) => required(picks.get(id), "pick " + id);
@@ -217,7 +232,21 @@ export function evaluator(catalog: RulePackage, explain = false) {
         if (["Feat", "Ability", "RaceSpec"].includes(component))
           h.abilities[alias] = fields;
       }
-      const tags = [...entry.tags ?? []];
+      const tags = [...thing.tags ?? [], ...entry.tags ?? []];
+      const tracker: Options = {};
+      if (thing.children) {
+        const children: Record<string, Fields> = {};
+        const childTags = new Map<string,string[]>();
+        for (const child of thing.children) {
+          const row = required(records.get(child), "counter " + child);
+          const initial = row.component === "Tracker" ? { trkUser: 0, trkMax: 0 } : { pMode: 0, abUserVal: 0 };
+          children[child] = { ...initial, ...row.defaults };
+          childTags.set(child, row.tags);
+          components.set(children[child]!, row.component);
+        }
+        Object.assign(tracker, { children, childTags, catalog: [], loading: true });
+        Object.assign(fields, { pMode: 0, abUserVal: 0, pDuration: "", Notes: "" }, entry.fields);
+      }
       if (component === "Gear" || component === "Wondrous")
         h.equipment.push({ fields, tags });
       const adjustment = component === "InPlay";
@@ -256,10 +285,10 @@ export function evaluator(catalog: RulePackage, explain = false) {
         };
         try {
           job.evaluate(fields, {
-            ...options, tags, ...selections[key],
+            ...options, ...tracker, tags, ...selections[key],
             ...(explain && { bonuses, onWrite, onAbility }),
             ...(entry.parent && { parent: required(instances[entry.parent], entry.parent),
-              parentMenus: required(selections[entry.parent], entry.parent) }),
+              parentComponent: components.get(instances[entry.parent]!)!, parentMenus: required(selections[entry.parent], entry.parent) }),
           });
           if (explain) checkTargets();
           for (const bonus of bonuses) changes.push({ ...source, ...bonus });
@@ -274,6 +303,6 @@ export function evaluator(catalog: RulePackage, explain = false) {
       catch (error) { throw new RuleFailure(entry, error); }
     }
     for (const event of events.sort(chronological)) event.run();
-    return { changes, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+    return { gear: gear(), changes, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
   };
 }

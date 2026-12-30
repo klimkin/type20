@@ -1,0 +1,81 @@
+import { expect, test } from "bun:test";
+import { abilityModifier, add, adjustment, any, atLeast, below, catalog, characterLevel, checks,
+  classes, classFeat, components, feat, hasFeat, luck, pickOf, prerequisite, record, skillBonus, skillRanks,
+  skills, when } from "type20/pf1";
+import { createSimulator, type Build } from "type20/simulator";
+import { coreProgression } from "type20/simulator/core";
+import { buildCatalog } from "type20/simulator/build";
+import { grants } from "../diagnostics/companion-effects";
+
+const first = feat({ id: "fOne", name: "First" });
+const climb = skillRanks(record(components.skills, "skClimb"));
+const rules = buildCatalog("dependencies", grants, catalog({ name: "Tests", records: [
+  first, feat({ id: "fGrant", name: "Grant", grants: ["fOne"] }),
+  feat({ id: "fNext", name: "Next", requirements: [prerequisite("First", hasFeat(first))] }),
+  feat({ id: "fRank", name: "Rank", requirements: [prerequisite("Untrained", below(climb,5)),
+    prerequisite("Either", any(atLeast(climb,3), atLeast(characterLevel,1)))] }),
+  feat({ id: "fLoss", name: "Loss", grants: ["fAbsent"], effects: [add(checks.reflex, 3)] }),
+  feat({ id: "fAbsent", name: "Absent", effects: [add(checks.will, characterLevel)] }),
+  ...classFeat({ id: "mTeach", class: classes.cleric, feat: feat({ id: "fFree", name: "Free" }) }),
+] }), [
+  adjustment({ id: "pEarlier", name: "Early", effects: [add(checks.reflex, 2), add(checks.will, abilityModifier("CHA"))] }),
+  adjustment({ id: "pBranch", name: "Guarded", effects: [when(atLeast(abilityModifier("CHA"),1),add(checks.will,2))] }),
+  adjustment({ id: "pBoth", name: "Both", effects: [add(checks.will,luck(2)), add(skillBonus(pickOf(skills.stealth)),2)] }),
+  adjustment({ id: "pTalk", name: "Talk", effects: [add(skillBonus(pickOf(record(components.skills,"skDiplo"))),2)] }),
+]);
+const { evaluate } = createSimulator({ ...rules, progression: { ...coreProgression,
+  featCategories: { combatFeat: ["fOne","fNext"] } } });
+const character = { scores: { aDEX: 10, aWIS: 10 }, saves: { svRef: 0, svWill: 0 } };
+const facts = { scores: { ...character.scores, aSTR: 10, aCON: 10, aINT: 10, aCHA: 10 }, speed: 30, concentration: 1 };
+
+// Public API contract. A calculation cannot rely on a rule dropped during replay.
+test("failures invalidate every lost contribution, including ancestors and skipped writes", () => {
+  for (const id of ["pEarlier","pBranch","fAbsent","pBoth","fLoss"]) {
+    const result = evaluate({ character, entries: [{ id }] });
+    expect(result.totals.svWill!.status).toBe("unresolved");
+    expect(result.diagnostics.some(d => d.field === "svWill" && d.instance !== "character")).toBe(true);
+    expect(result.totals.svRef!.status).toBe(["pEarlier","fLoss"].includes(id) ? "unresolved" : "calculated");
+  }
+  expect(() => createSimulator(JSON.parse(JSON.stringify({ ...rules, version: 1 })))).toThrow("version");
+  expect(evaluate({ character, entries: [{ id: "mTeach" }] }).blocked).toContain("mTeach");
+});
+
+// Core Rulebook, Classes and Skills. IDs from the 2026-12-22 Hero Lab Thing Details report.
+test("matching class skills and skill specialization IDs take the trained bonus", () => {
+  for (const [id,ranks] of [["Rogue",["skDiplo","skLinguist","skKnowDun","skCrafArmr","skProfSold","skPerfAct"]],
+    ["Cleric",["skKnowArca","skKnowNobl"]]] as const) {
+    const build = { ...facts, levels: [{ class: id, ranks }] };
+    const result = evaluate({ build, entries: [{ id: "pTalk" }] });
+    expect(result.advancement!.issues).toEqual([]);
+    for (const name of ranks) expect(result.totals[name]!.value).toBe(name === "skDiplo" ? 6 : 4);
+    expect(result.totals.concentration!.value).toBe(1);
+  }
+});
+
+// Same-level prerequisites may be satisfied by another choice or its automatic grant.
+test("feat grants participate in prerequisites, regardless of object key order", () => {
+  function choose(choices: NonNullable<Build["levels"][number]["choices"]>, entries: { id: string }[] = []) {
+    return evaluate({ build: { ...facts, levels: [{ class: "Fighter", choices }] }, entries });
+  }
+  for (const id of ["fOne","fGrant"]) {
+    const a = choose({ feat: [id], combatFeat: ["fNext"] });
+    expect(a.advancement!.issues).toEqual([]);
+    expect(choose({ combatFeat: ["fNext"], feat: [id] })).toEqual(a);
+  }
+  expect(choose({ feat: ["fRank"] }).advancement!.issues).toEqual([]);
+  expect(choose({ feat: ["fGrant"], combatFeat: ["fOne"] }).advancement!.issues).toHaveLength(1);
+  const entries = [{ id: "fOne" }];
+  expect(choose({ feat: ["fNext"] }, entries).advancement!.issues).toEqual([]);
+  const duplicate = choose({ feat: ["fOne"] }, entries);
+  expect(duplicate.advancement!.issues).toHaveLength(1);
+  expect(duplicate.entries.fOne).toBeDefined();
+});
+
+// docs/simulator-calibration.md, Two independent grants.
+test("Classic mode counts each nonunique grant even without a manual selection", () => {
+  for (const count of [2,3]) {
+    const entries = ["fT20Parent","fT20Other","fT20Child"].slice(0,count).map(id => ({ id }));
+    expect(evaluate({ character, entries, compatibility: "heroLab" }).totals.svWill!.value).toBe(count * 2);
+    expect(evaluate({ character, entries }).totals.svWill!.value).toBe(2);
+  }
+});

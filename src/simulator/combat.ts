@@ -1,0 +1,165 @@
+import { attacks } from "./advancement";
+import { equipped, type Equipment, type Item } from "./equipment";
+import type { Total } from "./index";
+
+export type Strike = {
+  weapon: string;
+  mode: "single" | "full" | "twoHanded" | "twoWeapon";
+  offHand?: string;
+  twoWeaponFighting?: boolean;
+  ammunition?: string;
+  use?: boolean;
+  critical?: boolean;
+  precisionEligible?: boolean;
+};
+type Context = {
+  equipment?: Equipment;
+  totals: Record<string, Total>;
+  modifiers: Record<string, number>;
+  bab?: number;
+  sneakAttack: number;
+  problems: string[];
+};
+
+// Core Rulebook, Combat, Full Attack and Two-Weapon Fighting. A row is
+// one attack. The caller decides which rolls hit and confirm a critical.
+export function strikes(context: Context, input: Strike) {
+  const { equipment, bab, sneakAttack, modifiers, totals } = context;
+  const reasons = [...context.problems];
+  const decisions: string[] = [];
+  const rows: { instance: string; attack: number; dice: number; sides: number; bonus: number;
+    precisionDice: number; precisionSides: number; multiplier: number }[] = [];
+  const costs: { instance: string; before: number; after: number }[] = [];
+  const items = equipment?.items ?? [];
+  const held = items.filter(equipped);
+  const primary = held.find(i => i.instance === input.weapon);
+  const secondary = held.find(i => i.instance === input.offHand);
+  const dual = input.mode === "twoWeapon";
+  const twoHands = input.mode === "twoHanded" || primary?.weapon?.grip === "two";
+  if (!primary?.weapon) reasons.push("Equip the weapon");
+  if (twoHands && (primary?.weapon?.grip === "light" ||
+    held.some(i => i !== primary && (i.weapon || (i.defense?.kind === "shield" && !i.defense.freeHand)))))
+    reasons.push("Two free hands required");
+  if (dual && (!secondary?.weapon || primary === secondary || twoHands))
+    reasons.push("Equip a distinct off-hand weapon");
+  if (bab === undefined || totals.Attack?.value === undefined || totals.Damage?.value === undefined)
+    reasons.push("Missing attack base or modifiers");
+  if (sneakAttack && input.precisionEligible === undefined) decisions.push("Is the target eligible for precision damage?");
+  function add(item: Item, off: boolean) {
+    const weapon = item.weapon!;
+    const { enhancement = 0, grip, ranged, strength = ranged ? "none" : "full" } = weapon;
+    const ability = ranged ? modifiers.aDEX : modifiers.aSTR;
+    const str = modifiers.aSTR;
+    if (ability === undefined || (strength !== "none" && str === undefined)) {
+      reasons.push("Missing weapon ability");
+      return;
+    }
+    const penalty = dual ? (off ? -10 : -6) + (secondary?.weapon?.grip === "light" ? 2 : 0)
+      + (input.twoWeaponFighting ? off ? 6 : 2 : 0) : 0;
+    const attack = ability + enhancement + totals.Attack!.value! + penalty - (weapon.proficient ? 0 : 4);
+    const scale = off ? 0.5 : twoHands && grip !== "light" ? 1.5 : 1;
+    const damage = strength === "none" ? 0 : str! < 0 ? str! : strength === "penalty" ? 0 : Math.floor(str! * scale);
+    const multiplier = input.critical ? weapon.critical : 1;
+    const series = off || input.mode === "single" ? [bab!] : attacks(bab!);
+    for (const base of series) rows.push({ instance: item.instance, attack: base + attack,
+      dice: multiplier * weapon.dice, sides: weapon.sides, multiplier,
+      bonus: multiplier * (damage + enhancement + totals.Damage!.value!),
+      precisionDice: input.precisionEligible ? sneakAttack : 0, precisionSides: 6 });
+    if (weapon.ammunition) {
+      const stack = items.find(i => i.id === weapon.ammunition && i.instance === input.ammunition &&
+        i.location !== "dropped" && i.location !== "consumed");
+      const quantity = stack?.quantity ?? 0;
+      const cost = costs.find(c => c.instance === stack?.instance);
+      if (!stack || (cost?.after ?? quantity) < series.length) reasons.push("Insufficient ammunition");
+      else if (cost) cost.after -= series.length;
+      else costs.push({ instance: stack.instance, before: quantity, after: quantity - series.length });
+    }
+  }
+  if (!reasons.length) {
+    add(primary!, false);
+    if (dual) add(secondary!, true);
+  }
+  const available = !reasons.length && !decisions.length;
+  return { available, reasons, decisions, rows, costs: available && input.use ? costs : [] };
+}
+
+export type Health = {
+  hp: number;
+  maximum: number;
+  constitution: number;
+  temporary?: number;
+  nonlethal?: number;
+  stable?: boolean;
+};
+export type DefenseEffect =
+  | { instance: string; kind: "protection"; energy: string; remaining: number }
+  | { instance: string; kind: "resistance"; energy: string; amount: number }
+  | { instance: string; kind: "reduction"; bypass: string; amount: number };
+export type Injury = {
+  amount: number;
+  energy?: string;
+  nonlethal?: boolean;
+  properties?: readonly string[];
+};
+export function condition({ hp, nonlethal = 0, constitution, stable }: Health) {
+  if (hp <= -constitution) return "dead";
+  if (hp < 0) return stable ? "stable" : "dying";
+  if (nonlethal > hp) return "unconscious";
+  if (hp === 0) return "disabled";
+  return hp === nonlethal ? "staggered" : "conscious";
+}
+
+// Protection from Energy absorbs first. Resistance and DR each use
+// the best applicable source. Temporary HP are lost before ordinary HP.
+export function damage(health: Health, effects: readonly DefenseEffect[], hit: Injury) {
+  if (!Number.isSafeInteger(hit.amount) || hit.amount < 0) throw Error("Invalid damage");
+  let amount = hit.amount;
+  const absorbed: { instance: string; amount: number }[] = [];
+  const expired: string[] = [];
+  const absorb = (instance: string, maximum: number) => {
+    const taken = Math.min(amount, maximum);
+    if (taken) absorbed.push({ instance, amount: taken });
+    amount -= taken;
+    return taken;
+  };
+  const ordered = [...effects].sort((a,b) => a.instance < b.instance ? -1 : a.instance > b.instance ? 1 : 0);
+  const ward = ordered.filter(e => e.kind === "protection" && e.energy === hit.energy)
+    .sort((a,b) => (b.kind === "protection" ? b.remaining : 0) - (a.kind === "protection" ? a.remaining : 0))[0];
+  const after = effects.flatMap((effect): DefenseEffect[] => {
+    if (effect !== ward || effect.kind !== "protection") return [effect];
+    const remaining = effect.remaining - absorb(effect.instance, effect.remaining);
+    if (remaining) return [{ ...effect, remaining }];
+    expired.push(effect.instance);
+    return [];
+  });
+  const best = ordered.filter(e => e.kind === "resistance" ? e.energy === hit.energy :
+    e.kind === "reduction" && !hit.energy && !hit.properties?.includes(e.bypass))
+    .sort((a,b) => ("amount" in b ? b.amount : 0) - ("amount" in a ? a.amount : 0))[0];
+  if (best && "amount" in best) absorb(best.instance, best.amount);
+  const next = { ...health };
+  if (hit.nonlethal) {
+    const total = (health.nonlethal ?? 0) + amount;
+    next.nonlethal = Math.min(health.maximum, total);
+    amount = total - next.nonlethal;
+  }
+  if (next.temporary) next.temporary -= absorb("temporary", next.temporary);
+  next.hp -= amount;
+  if (amount) next.stable = false;
+  return { health: next, condition: condition(next), effects: after, expired, absorbed };
+}
+
+export function recover(health: Health, action: "stabilize" | "failedCheck" | number) {
+  const next = { ...health };
+  if (condition(health) !== "dead") {
+    if (typeof action === "number") {
+      if (!Number.isSafeInteger(action) || action < 0) throw Error("Invalid healing");
+      next.hp = Math.min(health.maximum, health.hp + action);
+      next.nonlethal = Math.max(0, (health.nonlethal ?? 0) - action);
+      if (action > 0) next.stable = true;
+    } else if (condition(health) === "dying") {
+      if (action === "stabilize") next.stable = true;
+      else next.hp--;
+    }
+  }
+  return { health: next, condition: condition(next) };
+}

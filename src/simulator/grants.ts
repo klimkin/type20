@@ -60,9 +60,10 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
       if (pending.has(owner)) return;
       pending.set(owner, entry);
       if (entry.fields?.pIsOn === 0) return;
-      for (const grant of rule.grants) {
-        if (grant.condition !== undefined) {
+      for (const [index, grant] of rule.grants.entries()) {
+        if (grant.condition !== undefined && grant.condition !== "fieldval:pIsOn <> 0") {
           try {
+            if (!classes && grant.condition.includes("hero#Classes.")) throw Error("Missing class membership");
             if (!granted(grant.condition, tags)) continue;
           } catch (error) {
             invalid(String(error));
@@ -71,8 +72,9 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
         }
         const unique = records.get(grant.id)?.component === "Feat";
         const selected = feats.get(grant.id);
-        const child = unique && !(classic && selected !== undefined)
-          ? selected ?? grant.id : owner + "/" + grant.id;
+        const repeated = rule.grants.some((other, i) => i !== index && other.id === grant.id);
+        const child = unique && !classic
+          ? selected ?? grant.id : owner + "/" + grant.id + (repeated ? "/" + (index + 1) : "");
         const grants = parents.get(child) ?? new Set<string>();
         grants.add(owner);
         parents.set(child, grants);

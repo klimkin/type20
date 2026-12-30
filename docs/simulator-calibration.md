@@ -58,3 +58,11 @@ This probe has no uniqueness restriction. The default follows the Core
 Rulebook feat stacking rule. Use Hero Lab compatibility to reproduce the
 two distinct picks. The PC was discarded, the probe removed and the
 original game data reloaded successfully.
+
+### Two independent grants
+
+A third new unsaved blank PC on December 29 used the same versions and
+settings. Will started at +0. Selecting AAA Parent and AAA Other showed
+two green copies of AAA Child and Will +4. Selecting AAA Child manually
+as well showed three copies and Will +6. Classic warned about overspending
+feat slots. The temporary PC was discarded without saving.

@@ -18,6 +18,7 @@ export const barrier = adjustment({
 });
 const child = feat({ id: "fT20Child", name: "AAA Child", effects: [add(checks.will, 2)] });
 export const grants = catalog({ name: "Training", records: [
+  feat({ id: "fT20Other", name: "AAA Other", grants: ["fT20Child"] }),
   child, feat({ id: "fT20Parent", name: "AAA Parent", grants: ["fT20Child"] }),
 ] });
 export const outputName = "CompanionProbe";

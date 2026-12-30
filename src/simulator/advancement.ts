@@ -30,7 +30,7 @@ export type Level = {
   ranks?: readonly string[];
   choices?: Readonly<Record<string, readonly string[]>>;
 };
-export type Build = {
+export type Build = Pick<Character, "concentration" | "weapons" | "knownTags" | "creatureTypes"> & {
   scores: Record<Attribute, number>;
   levels: readonly Level[];
   favored?: string;
@@ -63,7 +63,7 @@ export function requirements(rule: Definition, options: Options) {
   return reasons;
 }
 
-export function advance(build: Build, catalog: Progression, records: Map<string, Definition>) {
+export function advance(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[] = []) {
   const scores = { ...build.scores };
   const saves = { svFort: 0, svRef: 0, svWill: 0 };
   const classes: Record<string, number> = Object.create(null);
@@ -145,10 +145,16 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     const schools = specializations.get(id) ?? [];
     specializations.set(id, schools);
     const context = hero();
-    const graph = expand(records, entries, [], classes);
-    for (const item of graph.active) if (records.get(item.id)?.component === "Feat") context.feats.add(item.id);
+    function refresh() {
+      const graph = expand(records, [...supplied, ...entries], [], classes);
+      for (const item of graph.active) if (records.get(item.id)?.component === "Feat") context.feats.add(item.id);
+    }
+    refresh();
+    const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });
     const accepted: Record<string, number> = Object.create(null);
-    for (const [field, selected] of Object.entries(pick.choices ?? {})) {
+    const selections = Object.entries(pick.choices ?? {}).sort(([a],[b]) =>
+      a === "feat" ? -1 : b === "feat" ? 1 : a < b ? -1 : 1);
+    for (const [field, selected] of selections) {
       const allowed = budget[field] ?? 0;
       for (const [slot, selectedId] of selected.entries()) {
         if (slot >= allowed) {
@@ -173,14 +179,15 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
             issue(field, selectedId, "Feat is not eligible for this bonus slot");
             continue;
           }
-          const reasons = requirements(rule, { hero: context, level, classes, bab, scores, ranks,
+          const reasons = requirements(rule, { hero: context, level, classes, bab, scores, ranks: knownRanks,
+            creatureTypes: build.creatureTypes ?? [], knownTags: build.knownTags ?? [],
             races: build.races ?? [], modifiers: Object.fromEntries(Object.entries(scores).map(([k,v]) => [k,modifier(v)])) });
           if (reasons.length) {
             for (const reason of reasons) issue(field, selectedId, reason);
             continue;
           }
           entries.push({ id: selectedId });
-          context.feats.add(selectedId);
+          refresh();
         }
         accepted[field] = (accepted[field] ?? 0) + 1;
         (choices[field] ??= []).push(selectedId);
@@ -210,7 +217,8 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const level = history.length;
   const hp = dice.length === build.levels.length
     ? dice.reduce((sum, roll) => sum + Math.max(1, roll + modifier(scores.aCON)), favoredHP) : undefined;
-  const character: Character = { scores, level, bab, saves, skills, classes, speed: build.speed,
+  const { levels: _levels, favored: _favored, ...facts } = build;
+  const character: Character = { ...facts, scores, level, bab, saves, skills, classes, speed: build.speed,
     initiative: 0, races: build.races ?? [] };
   return { character, entries, history, classes, hitDice: level, bab, attacks: attacks(bab), saves,
     ...(hp !== undefined && { hp }), ranks: totalRanks, features, choices, outstanding, issues };

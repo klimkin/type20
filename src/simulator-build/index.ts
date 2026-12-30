@@ -11,6 +11,23 @@ function fields(nodes: Element[]) {
   }));
 }
 
+// Capture possible writes as well as executed writes. A failed predicate
+// can skip a whole branch, or the evaluator can reject a later phase.
+function destinations(events: Definition["events"], procedures: ReadonlyMap<string,string>) {
+  const targets = new Set<string>();
+  const seen = new Set<string>();
+  function scan(body: string) {
+    for (const match of body.matchAll(/^\s*(?:hero\.child(?:found)?\[(\w+)\]\.field\[\w+\]\.value|herofield\[(\w+)\]\.value|#skill(?:bonus|innate)\[(\w+)\])\s*[-+*/]?=|#apply(?:bonus|penalty)\[\w+,\s*hero\.child(?:found)?\[(\w+)\]/gm))
+      targets.add((match[1] ?? match[2] ?? match[3] ?? match[4])!);
+    for (const [,id] of body.matchAll(/^\s*call (\w+)/gm)) if (id && !seen.has(id)) {
+      seen.add(id);
+      scan(procedures.get(id) ?? "");
+    }
+  }
+  for (const { body } of events) scan(body);
+  return [...targets];
+}
+
 // Each document has its own procedure namespace. Unselected records with
 // unsupported schedules must not prevent an unrelated rule from running.
 export function prepare(revision: string, ...xml: string[]): RulePackage {
@@ -22,7 +39,7 @@ export function prepare(revision: string, ...xml: string[]): RulePackage {
     const id = thing.attr("id");
     const rule: Definition = {
       id, document, name: thing.attributes.name ?? id, component: thing.attributes.compset ?? "",
-      defaults: { id: thing.attributes.replaces ?? id }, events: [], grants: [], tags: [], requirements: [],
+      defaults: { id: thing.attributes.replaces ?? id }, events: [], targets: [], grants: [], tags: [], requirements: [],
     };
     try {
       Object.assign(rule.defaults, fields(thing.all("fieldval")));
@@ -37,13 +54,16 @@ export function prepare(revision: string, ...xml: string[]): RulePackage {
         tags: grant.all("autotag").map(tag => tag.attr("group") + "." + tag.attr("tag")),
         fields: fields(grant.all("assignval")),
       }));
+      const children = thing.all("child").flatMap(node => node.all("bootstrap").map(row => row.attr("thing")));
+      if (children.length) rule.children = children;
       rule.events = evaluations(thing);
+      rule.targets = destinations(rule.events, doc.procedures);
     } catch (error) {
       rule.error = String(error);
     }
     definitions.push(rule);
   }
-  return { version: 1, revision, definitions, procedures: documents.map(doc => [...doc.procedures]),
+  return { version: 2, revision, definitions, procedures: documents.map(doc => [...doc.procedures]),
     tags: declaredTags(things) };
 }
 

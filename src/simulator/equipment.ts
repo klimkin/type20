@@ -1,0 +1,134 @@
+import type { Change, Character } from "./pathfinder";
+import type { Hero } from "./expressions";
+
+export type Defense = {
+  kind: "light" | "medium" | "heavy" | "shield";
+  bonus: number;
+  maxDex?: number;
+  checkPenalty: number;
+  failure: number;
+  proficient: boolean;
+  freeHand?: boolean;
+};
+export type WeaponProfile = {
+  dice: number;
+  sides: number;
+  critical: number;
+  grip: "light" | "one" | "two";
+  proficient: boolean;
+  ranged?: boolean;
+  strength?: "none" | "penalty" | "full";
+  ammunition?: string;
+  enhancement?: number;
+};
+export type Item = {
+  instance: string;
+  id: string;
+  weight: number;
+  quantity?: number;
+  location: "equipped" | "stowed" | "dropped" | "consumed";
+  defense?: Defense;
+  weapon?: WeaponProfile;
+  rule?: string;
+};
+export type Equipment = {
+  items: readonly Item[];
+  size: "small" | "medium" | "large";
+  armorTraining?: number;
+  unimpeded?: boolean;
+};
+
+export function equipped(item: Item) {
+  return item.location === "equipped" && (item.quantity ?? 1) > 0;
+}
+
+// Core Rulebook, Carrying Capacity, bipedal creatures.
+function limit(strength: number) {
+  const heavy = [0,10,20,30,40,50,60,70,80,90,100,115,130,150,175,200,230,260,300,350];
+  if (strength < 1 || !Number.isSafeInteger(strength)) return 0;
+  const steps = Math.max(0, Math.floor((strength - 10) / 10));
+  return heavy[strength - 10 * steps]! * 4 ** steps;
+}
+
+export function protection(base: Character, equipment: Equipment, hero: Hero, changes: Change[],
+  scores: Record<string, number>, modifiers: Record<string, number>) {
+  const { items, size, armorTraining = 0 } = equipment;
+  const problems: string[] = [];
+  const ids = new Set<string>();
+  const worn = new Set<string>();
+  let weight = 0, failure = 0, check = 0, attack = 0, hands = 0;
+  let maxDex: number | undefined, capSource = "load";
+  let slows = false, evasion = true;
+  const change = (id: string, instance: string, field: string, target: string, amount: number) => {
+    if (amount) changes.push({ id, name: id, instance, timing: "Equipment", field, target, amount });
+  };
+  const cap = (amount: number, instance: string) => {
+    if (maxDex === undefined || maxDex > amount) {
+      maxDex = amount;
+      capSource = instance;
+    }
+  };
+  for (const item of items) {
+    const { id, instance, quantity = 1, defense } = item;
+    if (!Number.isSafeInteger(quantity) || quantity < 0 || !Number.isFinite(item.weight) || item.weight < 0 ||
+      ids.has(instance)) problems.push("Invalid or duplicate item: " + instance);
+    ids.add(instance);
+    if (item.location !== "dropped" && item.location !== "consumed") weight += quantity * item.weight;
+    if (!equipped(item)) continue;
+    if (item.weapon) hands += item.weapon.grip === "two" ? 2 : 1;
+    if (!defense) continue;
+    const { kind, bonus } = defense;
+    const shield = kind === "shield";
+    const slot = shield ? "shield" : "armor";
+    if (worn.has(slot)) problems.push("Already wearing " + slot);
+    worn.add(slot);
+    if (shield && !defense.freeHand) hands++;
+    const training = shield ? 0 : armorTraining;
+    const penalty = Math.min(0, defense.checkPenalty + training);
+    if (defense.maxDex !== undefined) cap(defense.maxDex + training, instance);
+    if (kind === "medium" || kind === "heavy") {
+      evasion = false;
+      if (training < (kind === "medium" ? 1 : 2)) slows = true;
+    }
+    check += penalty;
+    failure += defense.failure;
+    if (!defense.proficient) {
+      attack += penalty;
+      change(id, instance, "Penalty", "Attack", penalty);
+    }
+    const field = shield ? "tACShield" : "tACArmor";
+    const ac = hero.bonuses.ArmorClass ??= {};
+    ac[field] = Math.max(ac[field] ?? 0, bonus);
+    change(id, instance, field, "ArmorClass", bonus);
+  }
+  if (hands > 2) problems.push("Not enough hands");
+  const sizeBonus = { small: 1, medium: 0, large: -1 }[size];
+  const capacity = limit(scores.aSTR!) * ({ small: 0.75, medium: 1, large: 2 }[size]);
+  const load = base.scores?.aSTR === undefined ? "unknown" : weight > capacity ? "overloaded"
+    : weight > Math.floor(capacity * 2 / 3) ? "heavy" : weight > Math.floor(capacity / 3) ? "medium" : "light";
+  if (load === "unknown" || load === "overloaded") problems.push("Load is " + load);
+  if (load === "medium" || load === "heavy") {
+    evasion = false;
+    slows = true;
+    check = Math.min(check, load === "medium" ? -3 : -6);
+    cap(load === "medium" ? 3 : 1, "load");
+  }
+  const dex = modifiers.aDEX!;
+  const lost = Math.min(dex, maxDex ?? dex) - dex;
+  const speed = hero.sheet.tSpeed!;
+  const reduction = slows && !equipment.unimpeded ? Math.ceil(speed * 2 / 15) * 5 - speed : 0;
+  change("Size", "size", "Bonus", "ArmorClass", sizeBonus);
+  change("Size", "size", "Bonus", "Attack", sizeBonus);
+  change("Maximum Dexterity", capSource, "Penalty", "dexCap", lost);
+  change("Encumbrance", "load", "Penalty", "Speed", reduction);
+  hero.sheet.ArmorClass! += sizeBonus;
+  hero.sheet.Attack! += attack + sizeBonus;
+  hero.sheet.Speed! += reduction;
+  for (const [id, skill] of Object.entries(base.skills ?? {})) {
+    if (skill.ability !== "aDEX" && skill.ability !== "aSTR") continue;
+    hero.sheet[id]! += check;
+    change("Armor check penalty", "load", "Penalty", id, check);
+  }
+  return { weight, load, ...(load !== "unknown" && { capacity }), checkPenalty: check, attackPenalty: attack,
+    failure, hands, sizeBonus, ...(maxDex !== undefined && { maxDex, capSource }), lost, evasion, problems };
+}

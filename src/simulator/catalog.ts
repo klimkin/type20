@@ -19,13 +19,15 @@ export type Definition = {
   tags: string[];
   requirements: { message: string; script: string }[];
   grants: { id: string; tags: string[]; fields: Fields; condition?: string }[];
+  children?: string[];
+  targets: string[];
   events: Evaluation[];
   document: number;
   error?: string;
 };
 
 export type RulePackage = {
-  version: 1;
+  version: 2;
   revision: string;
   progression?: import("./advancement").Progression;
   definitions: Definition[];

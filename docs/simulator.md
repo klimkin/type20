@@ -20,7 +20,7 @@ await Bun.write("rules.json", JSON.stringify(buildCatalog("example-1", gift)));
 ```
 
 The builder compiles rules and parses XML. Bundle the resulting JSON alongside
-the application. Version 1 contains defaults, grant links, scheduled script
+the application. Rebuild version 1 packages before use. Version 2 contains defaults, grant links, scheduled script
 bodies, procedures and known tags. Only load trusted, locally built packages.
 The runtime prepares selected scripts on first use and reuses them across
 evaluations. It never evaluates JavaScript from a catalog.
@@ -119,6 +119,50 @@ restrictions. The casting class comes from the preparation. A selected
 and granted copy of the same feat count once by default. The optional
 request setting `compatibility: "heroLab"` reproduces the two picks in
 the [nonunique feat trial](simulator-calibration.md#generated-armor-shield-speed-and-grants).
+
+## Equipment, attacks and recovery
+
+Supply `equipment` with the size of a biped and an array of item instances.
+Include weights in pounds and mark each item equipped, stowed, dropped or
+consumed. Armor penalties are signed, failure is a percentage and weapon
+dice use the supplied size. Supply proficiency, training and unusual traits
+explicitly when evaluating a character without its build. The optional
+`rule` field activates a compiled equipment definition when worn.
+
+```ts
+import { createSimulator, type RulePackage, type Request } from "type20/simulator";
+
+function longsword(rules: RulePackage) {
+  const engine = createSimulator(rules);
+  const request: Request = {
+    character: { bab: 7, scores: { aSTR: 18, aDEX: 16 }, speed: 30 },
+    entries: [],
+    equipment: { size: "medium", items: [
+      { id: "longsword", instance: "blade", location: "equipped", weight: 4,
+        weapon: { dice: 1, sides: 8, critical: 2, grip: "one", proficient: true } },
+    ] },
+  };
+  return engine.attack(request, { weapon: "blade", mode: "full" }).rows;
+}
+```
+
+Read `gear` for load, defenses, penalties and conflicts. `defenses` lists
+rogue features separately. Trapfinding applies to trap searches and Disable
+Device. Decide whether the target qualifies for precision damage before
+confirming a hit. Supply confirmed critical status separately. An attack
+proposes ammunition use only with `use: true`. The caller owns all rolls.
+See the Core [equipment](https://legacy.aonprd.com/coreRulebook/equipment.html),
+[encumbrance](https://legacy.aonprd.com/coreRulebook/additionalRules.html)
+and [combat](https://legacy.aonprd.com/coreRulebook/combat.html) rules.
+
+Use `damage(health, effects, hit)` for a single packet with one energy
+or physical type. The result names absorbed amounts and depleted wards.
+Pass healing points or a stabilization outcome to `recover`. Use
+`engine.rest(request)` for pools marked with rest recovery. A pool ID
+can back several controls. All changes remain proposals. To replay a
+saved Harrowing, supply its original Notes in the entry's fields. The
+simulator runs the compiled tracker scripts in loading mode, preserving
+the original drawing and its spent counters.
 
 ## Legacy verification adapter
 
