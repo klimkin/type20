@@ -1,6 +1,6 @@
 import type { Book, Caster, Spell, SpellItem } from "./magic";
 
-type Source = SpellItem | { kind:"book"; id:string; spell:string; deciphered:boolean };
+type Source = SpellItem | { kind:"book"; id:string; spell:string; deciphered?:boolean };
 type Copy = {
   reasons:string[]; retryDays?:number; studyMinutes?:number; dc?:number; specialtyBonus?:number;
   writeMinutes?:number; pages?:number; gp?:number; proposed?:{ book:Book; removeFromScroll?:string };
@@ -10,7 +10,7 @@ type Copy = {
 // physical page count. A proposal never mutates either volume.
 export function library(caster: Caster, lookup: (id:string) => Spell | undefined, school:string | undefined,
   grants: readonly { level:number; count:number | undefined; highest:number; intelligence:number | undefined }[],
-  cantrips: readonly string[], requirements: string[]) {
+  cantrips: readonly string[], requirements: string[], unavailable: (id:string) => string[]) {
   const books = caster.books ?? [];
   const find = (id:string) => {
     const matches = books.filter(b => b.id === id);
@@ -70,18 +70,26 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
     const spell = lookup(source.spell);
     const n = spell?.levels.Wizard;
     const reasons:string[] = [];
+    let duplicate = false;
     if (source.kind === "book") {
       const from = find(source.id);
-      if (!from?.accessible || !source.deciphered || !from.spells.includes(source.spell))
+      if (!from?.accessible || (from.borrowed && !source.deciphered) || !from.spells.includes(source.spell))
         reasons.push("Deciphered accessible source book required");
+      else duplicate = !from.borrowed;
     } else if (source.kind !== "scroll" || !source.deciphered || source.tradition !== "Wizard" ||
       !Number.isSafeInteger(source.charges) || source.charges < 1) reasons.push("Deciphered arcane scroll required");
     const book = write(bookId,[source.spell],reasons);
     if (!book || n === undefined) return { reasons };
+    const writing = writingCost(n);
+    if (duplicate) return { reasons,pages:writing.pages,gp:writing.gp/2,writeMinutes:writing.writeMinutes/2,
+      proposed:{ book } };
     const check = { studyMinutes:60,dc:15 + n,specialtyBonus:spell?.school === school ? 2 : 0 };
     if (!learned) return { reasons,...check,retryDays:7 };
-    return { reasons,...check,writeMinutes:n ? 60*n : 30,pages:Math.max(1,n),gp:n ? 10*n*n : 5,
+    return { reasons,...check,...writing,
       proposed:{ book,...(source.kind === "scroll" && { removeFromScroll:source.id }) } };
+  }
+  function writingCost(n:number) {
+    return { writeMinutes:n ? 60*n : 30,pages:Math.max(1,n),gp:n ? 10*n*n : 5 };
   }
   function borrow(bookId:string,id:string,deciphered:boolean,passed:boolean) {
     const book = find(bookId);
@@ -90,18 +98,23 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
     if (caster.class !== "Wizard" || n === undefined || !book?.accessible || !book.borrowed || !book.spells.includes(id) ||
       !books.some(b => !b.borrowed && b.spells.includes(id))) reasons.push("Known spell in a borrowed book required");
     if (!deciphered) reasons.push("Decipher the writing first");
-    if (!passed) reasons.push("Borrowed spell check required");
-    return { reasons,...(n !== undefined && { decipherDC:20+n,dc:15+n }),available:!reasons.length };
+    const failed = !passed && !reasons.length;
+    if (failed) reasons.push("Borrowed spell check failed");
+    return { reasons,...(n !== undefined && { decipherDC:20+n,dc:15+n }),available:!reasons.length,
+      ...(failed && { retry:"nextDay" as const }) };
   }
-  function replace(bookId:string, preparation:string) {
+  function replace(bookId:string, preparation:string): {
+    reasons:string[]; pages?:number; writeMinutes?:number; gp?:number; proposed?:Caster;
+  } {
     const picks = caster.preparations.filter(p => p.id === preparation);
     const pick = picks[0];
     const n = pick && lookup(pick.spell)?.levels.Wizard;
     const reasons:string[] = [];
     if (!pick || picks.length !== 1 || pick.spent || n === undefined)
       return { reasons:["Unspent wizard preparation required"] };
+    reasons.push(...unavailable(preparation));
     const book = write(bookId,[pick.spell],reasons);
-    return { reasons,writeMinutes:n ? 60*n : 30,gp:n ? 10*n*n : 5,...(book && { proposed:{ ...caster,
+    return { reasons,...writingCost(n),...(book && { proposed:{ ...caster,
       books:books.map(b => b.id === bookId ? book : b),
       preparations:caster.preparations.map(p => p === pick ? { ...p,spent:true } : p) } }) };
   }

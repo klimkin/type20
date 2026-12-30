@@ -1,19 +1,22 @@
 import { expect, test } from "bun:test";
 import { createSimulator, type Caster, type Preparation } from "type20/simulator";
-import { catalog, metamagicFeat } from "type20/pf1";
-import { coreSpells } from "type20/simulator/core";
+import { catalog, classes, metamagicFeat } from "type20/pf1";
+import { coreProgression,coreSpells } from "type20/simulator/core";
 import { buildRulesPackage } from "type20/simulator/build";
 
 const feats = catalog({ name:"Modifiers",records:[
   metamagicFeat({id:"fRange",name:"Range",modifier:{id:"mmRange",label:"Range",slotIncrease:1,excludePersonal:true}}),
   metamagicFeat({id:"fHigh",name:"Heighten one",modifier:{id:"mmHigh",label:"High",slotIncrease:1}}),
   metamagicFeat({id:"fLong",name:"Extend",modifier:{id:"mmLong",label:"Long",slotIncrease:1}}),
+  metamagicFeat({id:"fOnly",name:"Only",modifier:{id:"mmOnly",label:"Only",slotIncrease:1,
+    castingClass:classes.wizard,excludeDurations:["instantaneous"]}}),
 ] });
-const api = createSimulator(buildRulesPackage({ revision:"books",metamagicEffects:{mmHigh:"heighten",mmLong:"extend"},
+const api = createSimulator(buildRulesPackage({ revision:"books",progression:coreProgression,
+  metamagicEffects:{mmHigh:"heighten",mmLong:"extend"},
   spells:{ ...coreSpells,shield:{school:"abjuration",levels:{Wizard:1},tags:["sRange.Personal"]},
     jump:{school:"transmutation",levels:{Wizard:1}},grease:{school:"conjuration",levels:{Wizard:1}},
     alarm:{school:"abjuration",levels:{Wizard:1}},blur:{school:"illusion",levels:{Wizard:2}} } },feats));
-const pc = {character:{scores:{aINT:12},classes:{Wizard:3}},entries:[{id:"fRange"},{id:"fHigh"},{id:"fLong"}]};
+const pc = {character:{scores:{aINT:12},classes:{Wizard:3}},entries:[{id:"fRange"},{id:"fHigh"},{id:"fLong"},{id:"fOnly"}]};
 const book = { id:"first",spells:[],pages:100,accessible:true };
 const wizard: Caster = { id:"mage",class:"Wizard",school:"universalist",preparations:[],books:[book] };
 const mage = api.spells(pc,wizard);
@@ -36,6 +39,20 @@ test("starting Intelligence, cantrips and earned levels constrain free selection
   expect(book.spells).toEqual([]);
 });
 
+// Core Rulebook, Wizard. A level must allow each spell when the choice is earned.
+test("learning observes historical Intelligence, current overrides and previously claimed spells", () => {
+  const build = {scores:{aSTR:10,aDEX:10,aCON:10,aINT:11,aWIS:10,aCHA:10},speed:30,
+    levels:Array.from({length:5},(_,i) => ({class:"Wizard",roll:3,...(i===3 && {increase:"aINT" as const})}))};
+  const request = {build,entries:[]};
+  const student = api.spells(request,{ ...wizard,capacityScores:{aINT:16} });
+  expect(student.learn(book.id,{3:batch[3]}).proposed).toBeUndefined();
+  expect(student.learn(book.id,{5:["haste","blur"]}).reasons).toEqual([]);
+  expect(api.spells(request,wizard).learn(book.id,{5:["haste","blur"]}).proposed).toBeUndefined();
+  expect(mage.learn(book.id,{1:["light","alarm","shield","jump"]}).reasons).toContain("light is ineligible at wizard level 1");
+  const lost = api.spells(pc,{ ...wizard,learned:{1:batch[1]} });
+  expect(lost.learn(book.id,{2:["alarm","obscuringMist"]}).reasons).toContain("Already learned alarm");
+});
+
 // Core Rulebook, Arcane Magical Writings, Borrowed Spellbooks, Replacing and Copying Spellbooks.
 test("book study preserves the original, borrowing needs a known spell, replacement spends it", () => {
   const loan = { ...book,id:"loan",borrowed:true,spells:[ward.spell,"blur"] };
@@ -48,6 +65,14 @@ test("book study preserves the original, borrowing needs a known spell, replacem
   expect(copied.proposed!.removeFromScroll).toBeUndefined();
   expect(reader.copy(book.id,{...source,deciphered:false},true).proposed).toBeUndefined();
   expect(loan.spells).toEqual([ward.spell,"blur"]);
+  expect(reader.copy(loan.id,source,true).proposed).toBeUndefined();
+  expect(reader.copy(book.id,{...source,spell:"jump"},true).proposed).toBeUndefined();
+  const absent = api.spells(pc,{ ...wizard,books:[book,lost,{...loan,accessible:false}] });
+  expect(absent.copy(book.id,source,true).proposed).toBeUndefined();
+  expect(absent.borrow(loan.id,ward.spell,true,true).available).toBe(false);
+  expect(reader.borrow(loan.id,ward.spell,false,true).available).toBe(false);
+  expect(reader.borrow(loan.id,ward.spell,true,false).retry).toBe("nextDay");
+  expect(reader.borrow(loan.id,"jump",true,true).available).toBe(false);
   expect(reader.borrow(loan.id,"blur",true,true).available).toBe(false);
   expect(reader.borrow(loan.id,ward.spell,true,true)).toMatchObject({available:true,dc:16,decipherDC:21});
   expect(reader.prepare([ward],later).proposed).toBeUndefined();
@@ -55,6 +80,56 @@ test("book study preserves the original, borrowing needs a known spell, replacem
   const ready = reader.prepare([borrowed],later).proposed!;
   expect(api.spells(pc,ready).replace(book.id,"ward")).toMatchObject({ gp:10,writeMinutes:60,
     proposed:{ preparations:[{spent:true}],books:[{...book,spells:[ward.spell]},loan,lost] } });
+});
+
+// Core Rulebook, Replacing and Copying Spellbooks. Duplicating a known volume halves time and cost.
+test("owned copies require no check, replacement requires a valid free preparation", () => {
+  const spells = ["haste"];
+  const source = {id:"known",kind:"book" as const,spell:"haste"};
+  const volume = {...book,id:source.id,spells};
+  const books = [book,volume];
+  const reader = api.spells(pc,{ ...wizard,books });
+  const copy = reader.copy(book.id,source,false);
+  expect(copy).toMatchObject({ writeMinutes:90,gp:45,pages:3,proposed:{ book:{ spells } } });
+  expect(copy.dc).toBeUndefined();
+  const specialist = api.spells(pc,{ ...wizard,school:"transmutation",opposition:["evocation","illusion"],
+    books:[book,{...volume,borrowed:true}] });
+  expect(specialist.copy(book.id,{...source,deciphered:true},true).specialtyBonus).toBe(2);
+  for (const preparations of [[{...ward,spent:true}],[{...ward,spell:"haste",slots:["3:1"]}],
+      [ward,{...ward,id:"also",spent:true}]]) {
+    expect(api.spells(pc,{ ...wizard,preparations }).replace(book.id,ward.id).proposed).toBeUndefined();
+  }
+  const high = { ...pc,character:{ classes:{Wizard:8},scores:{aINT:16} } };
+  const eye = { ...wizard,actor:"pc",preparations:[{ ...ward,spell:"arcaneEye",slots:["4:1"] }] };
+  const pending = api.spells(high,eye).cast({ instance:"eye",targets:["pc"],via:{kind:"prepared",id:"ward"} }).pending!;
+  const busy = api.spells({ ...high,timeline:{pending,effects:[],target:"pc"} },eye);
+  expect(busy.replace(book.id,"ward").proposed).toBeUndefined();
+  expect(busy.prepare([],later).proposed).toBeUndefined();
+});
+
+// docs/metamagic.md. This trial excludes instantaneous and non-wizard spells.
+test("caster, range, duration, duplication, bond and ability constraints survive compilation", () => {
+  const user = { ...pc,character:{ scores:{ aINT:16,aWIS:16 },classes:{ Wizard:5,Cleric:5 } } };
+  const use = (spell:string,...metamagic:string[]) => ({ ...ward,spell,slots:["3:1"],metamagic });
+  const issues = (pick:Preparation) => api.spells(user,{ ...wizard,extend:true,preparations:[pick] }).preparationIssues;
+  expect(issues(use(ward.spell,"mmOnly"))).toEqual([]);
+  expect(issues(use("scorchingRay","mmOnly"))[0]!.reasons).toContain("Cannot modify instantaneous spells.");
+  expect(issues(use("jump","mmOnly"))[0]!.reasons).toContain("Missing spell metadata: sDuration");
+  expect(issues(use("readMagic","mmRange"))[0]!.reasons).toContain("Cannot modify a personal spell.");
+  expect(issues(use(ward.spell,"mmRange","mmRange"))[0]!.reasons).toContain("Duplicate metamagic");
+  expect(issues({...use(ward.spell,"mmLong"),extend:true})[0]!.reasons).toContain("Duplicate Extend");
+  expect(issues(use("scorchingRay","mmLong"))[0]!.reasons).toContain("Cannot extend spell");
+  const priest: Caster = {id:"priest",class:"Cleric",alignment:["good"],preparations:[use(ward.spell,"mmOnly")]};
+  expect(api.spells(user,priest).preparationIssues[0]!.reasons).toContain("Prepare this spell as a wizard.");
+  const convert = api.spells(user,{...priest,preparations:[use(ward.spell,"mmHigh")]})
+    .cast({instance:"cure",via:{kind:"prepared",id:"ward",convert:"cureLightWounds"}});
+  expect(convert).toMatchObject({ available:true,metamagic:[],effectiveLevel:1 });
+  const weak = {character:{...pc.character,scores:{aINT:11}},entries:pc.entries};
+  expect(api.spells(weak,{...wizard,preparations:[{...use(ward.spell,"mmHigh"),slots:["2:1"]}]})
+    .preparationIssues[0]!.reasons).toContain("Casting score too low");
+  const bond = api.spells(user,{...wizard,bond:"object",books:[{...book,spells:[ward.spell]}]});
+  expect(bond.cast({ instance:"bond",targets:["pc"],via:{kind:"bond",spell:ward.spell,metamagic:["mmHigh"]} }).available).toBe(false);
+  expect(() => buildRulesPackage({ revision:"bad",metamagicEffects:{missing:"extend"} })).toThrow(/Missing metamagic/);
 });
 
 // docs/metamagic.md, Range restriction above and Core Rulebook, Extend Spell and Heighten Spell.

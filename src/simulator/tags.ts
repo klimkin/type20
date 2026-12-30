@@ -30,7 +30,7 @@ const native = {
   RaceGroup: ["Elf", "Troll"],
   Save: ["Fortitude", "Reflex", "Will"],
   SpecialTab: ["GRWondrous", "GRRing"],
-  SpellType: ["cHelpClr", "cHelpDrd"],
+  SpellType: ["cHelpClr", "cHelpDrd", "cHelpWiz"],
   User: ["Activation"],
   component: ["BaseArmor", "BaseComp", "BaseNatWep", "BaseRace", "BaseSkill", "BaseWep", "SelectHelp"],
   gType: ["Wonder", "Ring"],

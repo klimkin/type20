@@ -342,6 +342,9 @@ await Bun.write("core.json", JSON.stringify(catalog));
 Use `learn(bookId, { 1: firstChoices, 2: laterChoices })` for one or
 more earned levels. The proposal includes the starting cantrips, tracks
 claimed levels in `learned` and lists outstanding levels separately.
+With a build, earlier levels use the Intelligence recorded at that step.
+The current level uses lasting capacity including any explicit override.
+First-level selections use starting Intelligence.
 Supply enough spell definitions for the choices. The sample list alone
 does not cover every starting selection.
 
@@ -356,7 +359,10 @@ See [Arcane Magical Writings](https://legacy.aonprd.com/coreRulebook/magic.html)
 
 Use the modifier IDs in `preparation.metamagic`. The simulator checks
 compiled prerequisites against the character, casting class and spell
-`tags`, adds slot increases and returns the selected IDs. For mechanical
+`tags`, adds slot increases and returns the selected IDs. Supply range
+and duration tags on custom spells, such as `sRange.Touch` and
+`sDuration.Minute`. Missing metadata blocks a modifier that needs it.
+For mechanical
 changes, map the IDs to `extend` or a fixed increase of `heighten` in
 `metamagicEffects`. Other modifiers affect eligibility and slot cost only.
 The legacy Extend flag remains available. Check `occupancy` for open,
@@ -406,7 +412,10 @@ Set `startingIntelligence` to override either with a historical score.
 | Operation | Result and caller decisions |
 | --- | --- |
 | `mage.free` | Initial choices and later additions, plus eligible cantrips in this package. |
-| `mage.copy(bookId, scroll, learned)` | Supply a deciphered scroll and the check outcome. Success proposes a book change and scroll removal. Failure reports the retry interval. |
+| `mage.learn(bookId, byLevel)` | Validate free selections and propose an updated caster. |
+| `mage.copy(bookId, source, learned)` | Study a deciphered scroll or borrowed book. Only the scroll loses its spell. Duplicating an owned volume halves cost and time and skips study. |
+| `mage.borrow(bookId, spellId, deciphered, passed)` | Check borrowed access and Spellcraft DCs. A failed preparation check permits another try the next day. |
+| `mage.replace(bookId, preparationId)` | Write a legal, unspent preparation to a book. A pending cast reserves its own preparation. |
 | `mage.prepare(picks, study)` | Daily study checks rest or prayer time and reserves recently cast preparations. Provide their IDs in `recent`, including an empty array for none. Unspent preparations stay until replaced in their slots or listed by ID in `abandon`. Later sessions fill only open slots. |
 | `mage.cast(input)` | Check `available`, `reasons` and `decisions` first. Use `via.kind` of `prepared`, `bond`, `item` or `roll`. A roll query spends nothing. Supply a separate hit outcome per ray. |
 | `priest.channel(kind)` | Healing and damage share the channel pool. Converting a prepared spell costs only the preparation. |

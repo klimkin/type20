@@ -458,10 +458,14 @@ export function createSimulator(catalog: RulePackage) {
   function metamagic(request: Request, id: string, caster: string, tags: string[] = []) {
     return modifierFor(evaluate(request).entries,id,caster,tags);
   }
-  function modifierFor(entries: ReturnType<typeof evaluate>["entries"], id:string, caster:string, tags:readonly string[]) {
+  function modifierFor(entries: ReturnType<typeof evaluate>["entries"], id:string, caster:string, tags:readonly string[], checkFacts = false) {
     const power = records.get(id);
     if (!power || power.component !== "Metamagic") return { reasons: ["Missing metamagic definition"] };
     const reasons = requirements(power, { tags:[...tags], carrierTags: ["SpellType." + caster] });
+    if (checkFacts) for (const group of ["sRange.","sDuration."]) {
+      if (power.requirements.some(rule => rule.script.includes("tagis[" + group)) &&
+        !tags.some(tag => tag.startsWith(group))) reasons.push("Missing spell metadata: " + group.slice(0,-1));
+    }
     for (const tag of power.tags) if (tag.startsWith("MMPrereq.")) {
       const required = tag.slice("MMPrereq.".length);
       if (!Object.values(entries).some(pick => pick.id === required)) reasons.push("Requires " + required);
@@ -533,7 +537,7 @@ export function createSimulator(catalog: RulePackage) {
     const resistance = result.resistanceChecks[caster.class];
     const cl = caster.casterLevel ?? character.casterLevels?.[caster.class] ?? level;
     return casting(catalog.spells, { ...source, casterLevel: cl }, { level, score, charisma,
-      metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags),
+      metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags,true),
       intelligence:result.advancement?.history.filter(step => step.class === "Wizard").map(step => step.intelligence) ?? [],
       limits:result.limits, restricted:!!result.restricted,
       ...(request.timeline && { timeline: request.timeline }),

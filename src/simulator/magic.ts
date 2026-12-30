@@ -205,7 +205,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     return reasons;
   }
   function prepare(picks: readonly Preparation[], study: Study) {
-    const reasons: string[] = [];
+    const reasons: string[] = [...facts.limits];
+    if (timeline?.pending?.costs.some(c => c.source === caster.id)) reasons.push("Resolve pending cast before preparation");
     const fresh = study.mode === "daily";
     if (!Number.isFinite(study.minutes) || study.minutes < 0) reasons.push("Invalid study duration");
     if (!picks.length && study.mode === "later") reasons.push("No spells selected");
@@ -272,9 +273,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       const pick = caster.preparations.find(p => p.id === via.id);
       if (!pick || pick.spent) reasons.push("Preparation missing or expended");
       else {
-        reasons.push(...validate(pick,false));
-        if (caster.preparations.some(other => other !== pick &&
-          (other.id === pick.id || other.slots.some(slot => pick.slots.includes(slot))))) reasons.push("Conflicting preparations");
+        reasons.push(...unavailable(pick.id));
         id = pick.spell;
         occupied = pick.slots;
         const definition = lookup(id);
@@ -433,12 +432,18 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   } : undefined;
   const learning = !free ? [] : Array.from({ length:level },(_,i) => ({
     level:i+1, count:i ? 2 : free.firstLevel, highest:progression[i]!.length - 1,
-    intelligence:i ? facts.intelligence?.[i] ?? facts.capacity : facts.initial,
+    intelligence:i ? (i === level - 1 ? facts.capacity : facts.intelligence?.[i] ?? facts.capacity) : facts.initial,
   }));
-  const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements());
-  const preparationIssues = caster.preparations.flatMap(pick => {
+  function unavailable(id:string) {
+    const reasons = [...preparationIssues.find(issue => issue.preparation === id)?.reasons ?? []];
+    if (timeline?.pending?.costs.some(c => c.source === caster.id && c.kind === "slot" && c.id === id))
+      reasons.push("Preparation reserved for pending cast");
+    return reasons;
+  }
+  const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable);
+  const preparationIssues = caster.preparations.flatMap((pick,index) => {
     const reasons = validate(pick,false);
-    if (caster.preparations.some(other => other !== pick &&
+    if (caster.preparations.some((other,i) => i !== index &&
       (other.id === pick.id || other.slots.some(slot => pick.slots.includes(slot))))) reasons.push("Conflicting preparations");
     return reasons.length ? [{ preparation:pick.id,reasons }] : [];
   });
