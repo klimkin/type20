@@ -2,6 +2,13 @@ import { damage, recover, type Health } from "./combat";
 import { modifier } from "./advancement";
 import type { Effect } from "./time";
 import type { Spell } from "./magic";
+import { equipped, type Equipment } from "./equipment";
+
+// A wielder can release one hand from a two-handed grip for casting.
+// Two separate weapons or a weapon and a shield still occupy both hands.
+export function castingHands(hands:number, equipment?:Equipment) {
+  return hands - Number(equipment?.items.some(item => equipped(item) && item.weapon?.grip === "two") ?? false);
+}
 
 export type Components = {
   verbal?:boolean;
@@ -34,10 +41,8 @@ export function deliver(charge:HeldCharge, target:string, hit:boolean) {
 export type CastCheck = {purpose:string; dc:number; modifier?:number; passed?:boolean};
 export function castingChecks(input:CastingInput, parts:Components | undefined, failure:number,
   concentration:number | undefined, effective:number, reasons:string[], decisions:string[], checks:CastCheck[],
-  somatic:boolean | undefined, hands:number | undefined) {
+  somatic:boolean | undefined) {
   const supplied = input.components;
-  if (parts?.verbal && supplied?.speech === false) reasons.push("Verbal component required");
-  if (parts?.somatic && !(supplied?.freeHand ?? ((hands ?? 0) < 2))) reasons.push("Free hand required");
   if (parts?.material && supplied?.pouch === false) reasons.push("Material component required");
   if (parts?.focus && supplied?.focus === false) reasons.push("Required focus: " + parts.focus);
   if (parts?.divineFocus && supplied?.divineFocus === false) reasons.push("Divine focus required");
@@ -141,9 +146,12 @@ export function recipients(area:ChannelArea, category:string, heal:boolean, dice
     reasons.push("Invalid channel roll");
   if (reasons.length) return [];
   return eligible.filter(t => !excluded.includes(t.id)).map(t => {
+    if (t.kind === "undead" && t.health && t.health.hp <= 0)
+      return {id:t.id,amount:0,health:t.health,condition:"destroyed"};
     if (amount === undefined || (!heal && t.saved === undefined)) return {id:t.id};
     const applied = !heal && t.saved ? Math.floor(amount / 2) : amount;
     const result = t.health && (heal ? recover(t.health,applied) : damage(t.health,[],{amount:applied,energy:"channel"}));
-    return {id:t.id,amount:applied,...(result && {health:result.health,condition:result.condition})};
+    return {id:t.id,amount:applied,...(result && {health:result.health,
+      condition:t.kind === "undead" && result.health.hp <= 0 ? "destroyed" : result.condition})};
   });
 }

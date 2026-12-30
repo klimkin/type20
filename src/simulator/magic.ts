@@ -41,6 +41,7 @@ export type Caster = {
   actor?: string;
   startingIntelligence?: number;
   learned?: Readonly<Record<number,readonly string[]>>;
+  learningOverrides?: Readonly<Record<number,number>>;
   capacityScores?: { aINT?: number; aWIS?: number; aCHA?: number };
   casterLevel?: number;
   preparations: readonly Preparation[];
@@ -88,6 +89,7 @@ export type Cast = CastingInput & {
 };
 type Slot = { id: string; level: number; type: "normal" | "domain" | "school" };
 type CastingFacts = {
+  currentWizard?:boolean;
   familiarStats?:ReturnType<typeof import("./class-actions").familiarStats>;
   failure?:number;
   hands?:number;
@@ -355,8 +357,9 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const spell = lookup(id);
     const reading = via.kind === "item" && facts.activation && via.item.kind === "scroll" && !via.item.deciphered;
     const quick = transforms.has("quicken");
-    const action = quick ? "swift" : spell?.castingTicks || reading ? "fullRound" : "standard";
-    if (via.kind !== "roll") reasons.push(...blocked(action));
+    const action = input.counter ? "readied" : quick ? "swift" : spell?.castingTicks || reading ? "fullRound" : "standard";
+    if (action === "readied") reasons.push(...facts.limits,...occupiedByCast(timeline ?? {effects:[]},actor));
+    else if (via.kind !== "roll") reasons.push(...blocked(action));
     if (!instance) reasons.push("Missing cast instance");
     const occupiedLevel = slots.find(slot => slot.id === occupied[0])?.level;
     if ((via.kind === "bond" || via.kind === "prepared") && concentration === undefined)
@@ -383,7 +386,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (via.kind === "roll" && (response || input.hold || input.defensive)) reasons.push("Roll previews cannot resolve actions");
     if (input.hold && (!spell?.tags?.includes("sRange.Touch") || spell.communalUnit || spell.castingTicks ||
         targets.length || input.split || via.kind === "item")) reasons.push("Single undelivered touch spell required");
-    const common = { id, source:caster.id, casterLevel, ...(spell?.tags?.includes("sDuration.Dismiss") && {dismissible:true}),
+    const owner = actor || caster.id;
+    const common = { id, source:owner, casterLevel, ...(spell?.tags?.includes("sDuration.Dismiss") && {dismissible:true}),
       ...(spell?.rule && { rule: spell.rule }),
       ...(spell?.restriction && { restriction: spell.restriction }) };
     if (!reading && !response && !input.hold && via.kind !== "roll" && spell && (duration || spell.concentration)) {
@@ -409,6 +413,19 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (hits && hits.length !== count) reasons.push("Expected one result per ray");
     const rays = Array.from({ length: count }, (_,index) => ({ index, attack: "rangedTouch",
       dice: hits?.[index] === false ? 0 : ray!.dice, sides: ray!.sides, energy: ray!.energy }));
+    const arcane = via.kind === "item" ? via.item.tradition === "Wizard" : wizard;
+    const raw = arcane ? spell?.components : spell?.divineComponents ?? spell?.components;
+    const parts = raw && { ...raw, ...(transforms.has("still") && {somatic:false}),
+      ...(transforms.has("silent") && {verbal:false}) };
+    const device = via.kind === "item";
+    const wand = device && via.item.kind === "wand";
+    // Spell completion uses the final words and gestures. Spell trigger
+    // uses one spoken word. Check both before proposing an activation roll.
+    if (!reading && via.kind !== "roll") {
+      if ((wand || parts?.verbal) && input.components?.speech === false) reasons.push("Verbal component required");
+      if (!wand && parts?.somatic && !(input.components?.freeHand ?? ((facts.hands ?? 0) < 2)))
+        reasons.push("Free hand required");
+    }
     if (via.kind === "item" && facts.activation && !reasons.length) {
       const item = via.item;
       const { modifier, rolls } = facts.activation;
@@ -432,12 +449,6 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       }
       check("activate",item.kind === "wand" ? 20 : 20 + casterLevel);
     }
-    const arcane = via.kind === "item" ? via.item.tradition === "Wizard" : wizard;
-    const raw = arcane ? spell?.components : spell?.divineComponents ?? spell?.components;
-    const parts = raw && { ...raw, ...(transforms.has("still") && {somatic:false}),
-      ...(transforms.has("silent") && {verbal:false}) };
-    const device = via.kind === "item";
-    const wand = device && via.item.kind === "wand";
     const effective = (baseLevel ?? 0) + heighten;
     if (response && (targets.length || input.split || hits)) reasons.push("Choose a response or ordinary targets");
     if (spell?.dispel && !response && via.kind !== "roll") decisions.push("Choose a spell to dispel or counter");
@@ -448,12 +459,12 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     // Identification precedes the attempt. The dispel check follows a
     // successful casting, so armor failure never asks for a dispel roll.
     if (response && spell && !reasons.length && !decisions.length)
-      validateResponse(input,spell,id,caster.id,reasons,decisions,checks);
+      validateResponse(input,spell,id,owner,reasons,decisions,checks);
     const failed = via.kind !== "roll" && !wand && !reading && !reasons.length && !decisions.length ?
       castingChecks(input,device ? undefined : parts,failure,concentration,effective,reasons,decisions,checks,
-        parts && !!parts.somatic,facts.hands) : undefined;
+        parts && !!parts.somatic) : undefined;
     const resolved = response && spell && !failed && !reasons.length && !decisions.length
-      ? resolveResponse(input,spell,casterLevel,caster.id,decisions,checks) : undefined;
+      ? resolveResponse(input,spell,casterLevel,owner,decisions,checks) : undefined;
     const attempted = !reasons.length && !decisions.length;
     const available = attempted && !failed;
     if (failed) reasons.push("Failed " + failed);
@@ -504,16 +515,22 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     ...(facts.initial !== undefined && { firstLevel: 3 + Math.max(0,modifier(facts.initial)) }), later: (level - 1) * 2,
     cantrips: Object.keys(list).filter(id => list[id]!.levels.Wizard === 0 && !opposition(list[id]!)).sort(),
   } : undefined;
-  const learning = !free ? [] : Array.from({ length:level },(_,i) => ({
-    level:i+1, count:i ? 2 : free.firstLevel, highest:progression[i]!.length - 1,
-    intelligence:i ? facts.intelligence?.[i] ?? facts.capacity : facts.initial,
-  }));
+  const overrides = new Map<number,number>();
+  const learning = !free ? [] : Array.from({ length:level },(_,i) => {
+    const step = i+1;
+    const override = caster.capacityScores?.aINT;
+    if (i && override !== undefined && (!facts.intelligence?.length || (facts.currentWizard && step === level)))
+      overrides.set(step,override);
+    const recorded = caster.learned?.[step] && caster.learningOverrides?.[step];
+    return { level:step, count:i ? 2 : free.firstLevel, highest:progression[i]!.length - 1,
+      intelligence:i ? recorded ?? overrides.get(step) ?? facts.intelligence?.[i] ?? facts.capacity : facts.initial };
+  });
   function unavailable(id:string) {
     const reasons = [...preparationIssues.find(issue => issue.preparation === id)?.reasons ?? []];
     if (reserved.has(id)) reasons.push("Preparation reserved for pending cast");
     return reasons;
   }
-  const volumes = library(saved,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable,reservedItem,
+  const volumes = library(saved,lookup,school,learning,overrides,free?.cantrips ?? [],schoolRequirements(),unavailable,reservedItem,
     [...facts.limits,...(busy ? ["Resolve pending cast before spellbook work"] : [])]);
   const preparationIssues = caster.preparations.flatMap((pick,index) => {
     const reasons = validate(pick,false);

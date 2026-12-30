@@ -440,7 +440,12 @@ claimed levels in `learned` and lists outstanding levels separately.
 With a build, earlier levels use the Intelligence recorded at that step.
 An explicit capacity override applies to learning only when the current
 character level is a wizard level. Without history, use lasting capacity.
-First-level selections use starting Intelligence. Learning records a
+First-level selections use starting Intelligence. When an explicit Intelligence
+override applies to a later selection, the proposal stores it under that wizard
+level in `learningOverrides`. Keep it with its claim even after equipment
+changes. Ordinary level scores still follow the revised build. An automatic
+starting cantrip cannot take a free pick later, even after losing the book.
+Learning records a
 level choice. Incapacitation and pending casts block preparation, copying,
 borrowing and replacement for the actor, while leaving level choices open.
 Supply enough spell definitions for the choices. The sample list alone
@@ -571,14 +576,18 @@ divine version differs. The bundled spells include both versions where
 needed. Ordinary speech, a pouch, an unpriced focus and a divine focus
 are assumed available unless the caller passes `false` for `speech`,
 `pouch`, `focus` or `divineFocus` in the cast's `components`. Equipped
-hands supply the default for `freeHand`. Confirm priced components with
+hands supply the default for `freeHand`. A wielder can release one hand
+from a two-handed grip. Override the default when that is impossible.
+Confirm priced components with
 `materialGP` and `focusGP` on the cast. Only the material is consumed.
 
 For [defensive casting](https://legacy.aonprd.com/coreRulebook/magic.html),
 set `defensive` and supply the d20 in `concentrationRoll`. The DC uses
 the effective spell level. A somatic arcane spell or scroll checks the
 armor and shield percentage against `failureRoll` (d100). Supply component
-metadata for custom spells in armor. Wands bypass the armor check.
+metadata for custom spells in armor. Under the [activation rules](https://legacy.aonprd.com/coreRuleBook/magicItems.html),
+scrolls use the final words and gestures and wands require speech.
+Wands bypass the armor check. Neither requires new materials or foci.
 Inspect `checks` and `decisions` for the next roll. An unanswered check
 proposes no cost. **A failed casting can spend resources.** If `failed`
 is present, apply the proposed costs even though `available` is false.
@@ -592,7 +601,8 @@ the instance identified by `releaseHeld`. Supply saves and damage for
 instantaneous touches separately.
 
 For a readied counterspell, pass `counter` with the incoming spell ID,
-level, range and readiness flags. Supply the Spellcraft outcome in
+level, range and readiness flags. The `readied` action consumes no second
+standard action. Supply the Spellcraft outcome in
 `identified` when requested. Matching spells and declared `counters`
 can cancel that casting. [Dispel Magic](https://legacy.aonprd.com/coreRulebook/spells/dispelMagic.html)
 instead uses the opposing `casterLevel` and a d20 `roll`. For a targeted
@@ -600,8 +610,10 @@ dispel, pass `dispel: { effect, roll }` with the selected spell effect.
 Check `countered` or remove only the instances in `dispelled`. Use
 `elapse` at zero ticks to restore any suppressed effects after removal.
 For voluntary dismissal use `dismiss(state, instance, source)`. The
-caller checks range and spends the action. Supply unique caster IDs
-across actors and add source and caster level to older effects when
+caller checks range and spends the action. Effects use the caster's
+`actor` or the timeline target for ownership across classes and items.
+Without either, the source falls back to the caster or device ID. Supply
+stable actor IDs and add source and caster level to older effects when
 known. The engine handles single spell targets. The GM resolves other
 uses such as suppressing an item.
 
@@ -622,7 +634,9 @@ uses such as suppressing an item.
   kind. For [Selective Channeling](https://legacy.aonprd.com/coreRulebook/feats.html)
   set `selectiveChannel` on the caster and list excluded IDs in `exclude`.
   Supply the rolled `amount`, individual `saved` flags for damage and
-  target health to preview healing or damage.
+  target health to preview healing or damage. Under the
+  [undead traits](https://legacy.aonprd.com/advancedraceguide/raceBuilder/racialQualities.html),
+  a creature destroyed at zero HP cannot benefit from later channeling.
 - A [wizard familiar](https://legacy.aonprd.com/coreRulebook/classes/wizard.html)
   has `familiarStats` beside the existing benefit. Supply the creature's
   `familiar.base` for natural armor, melee, ranks and saves. The master

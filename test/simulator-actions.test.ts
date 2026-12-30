@@ -1,18 +1,18 @@
 import {expect,test} from "bun:test";
-import { createSimulator, deliver, dismiss, type Cast, type Caster, type Request, type Level } from "type20/simulator";
+import { createSimulator, deliver, dismiss, elapse, interrupt, type Cast, type Caster, type Request, type Level } from "type20/simulator";
 import { buildRulesPackage } from "type20/simulator/build";
 import { coreProgression, coreSpells } from "type20/simulator/core";
-import {catalog,feat,hasFeat,prerequisite,metamagicFeat} from "type20/pf1";
+import {any,catalog,feat,hasFeat,prerequisite,metamagicFeat} from "type20/pf1";
 
 const old = feat({id:"fOld",name:"Old"});
 const spells = { ...coreSpells,
   costly:{school:"abjuration",levels:{Wizard:1},components:{somatic:true,materialGP:25,focusGP:50}} };
 const api = createSimulator(buildRulesPackage({revision:"actions",spells,
-  metamagicEffects:{mmStill:"still",mmSilent:"silent",mmFast:"quicken"},
+  metamagicEffects:{mmStill:"still",mmSilent:"silent",mmFast:"quicken",mmHigh:"heighten"},
   progression:{...coreProgression,featCategories:{combatFeat:["fOld","fNew","fNeeds"]}}},
   catalog({name:"Training",records:[old,feat({id:"fNew",name:"New"}),
     feat({id:"fNeeds",name:"Needs",requirements:[prerequisite("Requires Old",hasFeat(old))]}),
-    ...["Still","Silent","Fast"].map(name => metamagicFeat({id:"f"+name,name,
+    ...["Still","Silent","Fast","High"].map(name => metamagicFeat({id:"f"+name,name,
       modifier:{id:"mm"+name,label:name,slotIncrease:name === "Fast" ? 4 : 1}}))]})));
 const scores = {aSTR:10,aDEX:10,aCON:10,aINT:18,aWIS:16,aCHA:14};
 const pc:Request = {character:{scores,classes:{Wizard:9,Cleric:3}},entries:[]};
@@ -69,6 +69,27 @@ test("prepared modifiers remove individual requirements and use the swift action
   expect(modify("Still",2)({...ward,components:{freeHand:false}}).available).toBe(true);
   expect(modify("Silent",2)({...ward,components:{speech:false},failureRoll:36}).available).toBe(true);
   expect(modify("Fast",5)({...ward,failureRoll:36})).toMatchObject({available:true,action:"swift"});
+  // Heighten to level two sets DC 19 even in a third-level slot.
+  expect(modify("High",3)({...ward,defensive:true}).checks).toMatchObject([{dc:19}]);
+});
+
+// Core Magic, Casting Time. The simulator reserves the 25 gp material
+// and slot until the caller completes or interrupts this two-round spell.
+test("long casting reserves materials with the preparation", () => {
+  const rules = buildRulesPackage({revision:"long",spells:{ritual:{...spells.costly,castingTicks:2}}});
+  const cast = createSimulator(rules).spells(pc,{id:"w",class:"Wizard",
+    preparations:[{id:"test",spell:"ritual",slots:["1:1"]}]}).cast;
+  const input = {instance:"ritual",via,components:{materialGP:25,focusGP:50}};
+  const costs:import("type20/simulator").Cost[] = [
+    {source:"w",kind:"slot",id:"test"},{source:"w",kind:"material",amount:25,id:"ritual"}];
+  const started = cast(input);
+  expect(started.costs).toEqual([]);
+  expect(started.pending?.costs).toEqual(costs);
+  const state = {effects:[],pending:started.pending!};
+  expect(elapse(state,2).costs).toEqual(costs);
+  expect(interrupt(state,"spend").costs).toEqual(costs);
+  expect(interrupt(state,"release").costs).toEqual([]);
+  expect(cast({...input,defensive:true,concentrationRoll:1})).toMatchObject({available:false,costs});
 });
 
 // Core Combat, Holding the Charge. Obscuring Mist has a dismissible duration.
@@ -111,7 +132,16 @@ test("channel applies one burst to the requested recipients", () => {
     {...self,id:"enemy",kind:"undead" as const,distance:10,saved:true}]};
   expect(priest.channel("heal",{...area,exclude:["ally"]}).targets).toMatchObject([{id:"c",amount:7,health:{hp:10}}]);
   expect(priest.channel("heal",{...area,includeSelf:false}).targets).toMatchObject([{id:"ally"}]);
-  expect(priest.channel("damage",area).targets).toMatchObject([{id:"enemy",amount:3}]);
+  // Undead traits: destruction at zero or fewer hit points.
+  expect(priest.channel("damage",area).targets).toMatchObject([{id:"enemy",amount:3,condition:"destroyed"}]);
+  const enemy = {...self,id:"enemy",kind:"undead" as const,saved:false};
+  expect(priest.channel("damage",{...area,includeSelf:false,targets:[enemy]}).targets)
+    .toMatchObject([{amount:7,condition:"destroyed",health:{hp:-4}}]);
+  const negative = api.spells(pc,{...cleric,polarity:"negative"});
+  expect(negative.channel("heal",{...area,includeSelf:false,targets:[{...enemy,health:{...enemy.health,hp:-4}}]})
+    .targets).toMatchObject([{amount:0,condition:"destroyed",health:{hp:-4}}]);
+  expect(negative.channel("damage",{...area,targets:[{...self,saved:false}]}).targets)
+    .toMatchObject([{amount:7,condition:"dying",health:{hp:-4}}]);
   expect(priest.channel("heal",{...area,holySymbol:false}).costs).toEqual([]);
   expect(api.spells(pc,{...cleric,selectiveChannel:false}).channel("heal",{...area,exclude:["ally"]}).costs).toEqual([]);
 });
@@ -126,6 +156,13 @@ test("familiar abilities use wizard levels while combat statistics use the whole
       base:{dice:1,naturalArmor:1,sizeAttack:2,strength:6,dexterity:16,constitution:10,wisdom:12,ranks:{skClimb:1}}}});
   expect(stats.familiarStats).toMatchObject({effectiveDice:14,intelligence:11,spellResistance:16,scry:false,
     hp:24,melee:11,naturalArmor:7,saves:{svFort:6,svRef:7,svWill:11},ranks:{skClimb:1,skStealth:5}});
+  for (const level of [1,2,3,10,11,13,20]) {
+    const request = {entries:[],character:{scores,classes:{Wizard:level}}};
+    const familiar = api.spells(request,{id:"w",class:"Wizard",bond:"familiar",preparations:[]}).familiarStats!;
+    expect(familiar.deliverTouch).toBe(level >= 3);
+    expect(familiar.scry).toBe(level >= 13);
+    expect(familiar.spellResistance).toBe(level >= 11 ? level+5 : undefined);
+  }
 });
 
 // Core Fighter, Bonus Feats. Exchange at fighter level four, never trade a prerequisite.
@@ -153,4 +190,76 @@ test("master strike requires sneak damage and leaves the save and choice to the 
   expect(saved.result).toBeUndefined();
   expect(api.masterStrike(rogue,{...input,saved:false,immune:true}).resolved).toBe(false);
   expect(api.masterStrike(rogue,{...input,saved:false,sneakDamage:false}).resolved).toBe(false);
+});
+
+// Core Combat, Ready. The standard action was spent when readying.
+test("a readied counter spends only the spell and still respects incapacitation and pending casts", () => {
+  const timeline = {target:"pc",effects:[],used:{standard:true}};
+  const request = {...pc,timeline};
+  const counter = {spell:"slow",level:3,inRange:true,readied:true,identified:true};
+  const respond = (state:Request) => use("haste",3,state)({instance:"a",via,counter});
+  expect(respond(request)).toMatchObject({available:true,action:"readied",costs:[{kind:"slot"}]});
+  const pending = {instance:"eye",actor:"pc",remaining:1,effects:[],costs:[]};
+  expect(respond({...pc,timeline:{...timeline,pending}}).costs).toEqual([]);
+  expect(respond({...request,health:{hp:-1,maximum:10,constitution:10}}).costs).toEqual([]);
+});
+
+// Core Magic Items, spell trigger and spell completion. Wands require
+// speech. Scrolls still require gestures and can fail in arcane armor.
+test("devices check activation components and the actor owns the resulting spell", () => {
+  const character = {scores,classes:{Wizard:9,Cleric:5},skills:{skUseMagic:{base:3,ranks:9,ability:"aCHA" as const}}};
+  const user = {entries:[],character,timeline:{target:"hero",effects:[]}};
+  const wand = {id:"wand",kind:"wand",spell:"obscuringMist",casterLevel:1,charges:5,tradition:"Wizard"} as const;
+  const scroll = {...wand,id:"scroll",kind:"scroll",deciphered:true} as const;
+  const attempt = {instance:"mist",targets:["here"],rolls:{activate:20}};
+  const mage = api.spells(user,{id:"w",class:"Wizard",preparations:[]});
+  const activate = api.activate(user,wand,attempt);
+  for (const result of [activate,mage.cast({...attempt,via:{kind:"item",item:wand}})]) {
+    expect(result.effects[0]?.source).toBe("hero");
+    expect(dismiss(result,"mist","hero").proposed?.effects).toEqual([]);
+    expect(dismiss(result,"mist","wand").proposed).toBeUndefined();
+    const priest = api.spells(user,{...cleric,preparations:[{id:"test",spell:"dispelMagic",slots:["3:1"]}]});
+    expect(priest.cast({instance:"d",via,dispel:{effect:result.effects[0]!}}).dispelled).toEqual(["mist"]);
+  }
+  for (const item of [wand,scroll]) {
+    const silent = {...attempt,components:{speech:false}};
+    expect(api.activate(user,item,silent).costs).toEqual([]);
+    expect(mage.cast({...silent,via:{kind:"item",item}}).costs).toEqual([]);
+    const occupied = {...attempt,components:{freeHand:false}};
+    expect(api.activate(user,item,occupied).available).toBe(item.kind === "wand");
+    expect(mage.cast({...occupied,via:{kind:"item",item}}).available).toBe(item.kind === "wand");
+  }
+  const armored = {...user,equipment:armor.equipment!};
+  expect(api.activate(armored,wand,attempt).available).toBe(true);
+  expect(api.activate(armored,scroll,attempt).costs).toEqual([]);
+  expect(api.activate(armored,scroll,{...attempt,failureRoll:35})).toMatchObject({
+    failed:"arcane spell failure",costs:[{kind:"scroll"}],effects:[]});
+});
+
+// Paizo Core FAQ, releasing and re-grasping a two-handed weapon.
+test("a caster may briefly let go of a staff but needs a free hand between two weapons", () => {
+  const weapon = {dice:1,sides:6,critical:2,grip:"two" as const,proficient:true};
+  const staff = {id:"staff",instance:"staff",location:"equipped" as const,weight:4,weapon};
+  const sword = {...staff,id:"sword",weapon:{...weapon,grip:"one" as const}};
+  const cast = (items:NonNullable<Request["equipment"]>["items"]) =>
+    use("protectionFromEvil",1,{...pc,equipment:{size:"medium",items}});
+  expect(cast([staff])(ward).available).toBe(true);
+  expect(cast([staff])({...ward,components:{freeHand:false}}).available).toBe(false);
+  expect(cast([sword,{...sword,instance:"off"}])(ward).available).toBe(false);
+});
+
+// Core Fighter, Bonus Feats. Either was already satisfied by Other before Old was learned.
+test("the retained alternative satisfies a disjunctive prerequisite after exchange", () => {
+  const other = feat({id:"fOther",name:"Other"});
+  const either = feat({id:"fEither",name:"Either",
+    requirements:[prerequisite("Old or Other",any(hasFeat(old),hasFeat(other)))]});
+  const rules = buildRulesPackage({revision:"exchange",progression:{...coreProgression,
+    featCategories:{combatFeat:["fOld","fNew","fEither"]}}},catalog({name:"Choice",records:[
+    other,either,old,feat({id:"fNew",name:"New"})]}));
+  const levels = [{class:"Fighter",choices:{feat:["fOther"],combatFeat:["fEither"]}},
+    {class:"Fighter",choices:{combatFeat:["fOld"]}},{class:"Fighter"},
+    {class:"Fighter",replaceCombatFeat:{from:"fOld",to:"fNew"}}];
+  const result = createSimulator(rules).evaluate({entries:[],build:{scores,speed:30,levels}}).advancement!;
+  expect(result.issues).toEqual([]);
+  expect(result.choices.combatFeat).toEqual(["fEither","fNew"]);
 });

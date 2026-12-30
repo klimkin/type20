@@ -300,8 +300,16 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
           .filter(key => !retained.has(key)));
         const candidate = hero();
         for (const key of context.feats) if (!lost.has(key)) candidate.feats.add(key);
-        const needed = [...candidate.feats].some(key => records.get(key)?.requirements.some(test =>
-          [...lost].some(feat => test.script.includes("#hasfeat[" + feat + "]"))));
+        // Re-evaluate each retained prerequisite. An alternative that
+        // still holds makes the exchange legal.
+        const needed = [...candidate.feats].some(key => records.get(key)?.requirements.some(test => {
+          try {
+            return valid(test.script,{}, {...prerequisiteFacts,hero:context}) &&
+              !valid(test.script,{}, {...prerequisiteFacts,hero:candidate});
+          } catch {
+            return true;
+          }
+        }));
         const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate});
         if (needed) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
@@ -412,7 +420,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     const entry = entries.find(e => e.instance === undefined && e.id === id);
     if (!entry || !records.get(id)?.tags.includes("User.Activation") || typeof on !== "boolean")
       issues.push({level,field:"featSwitches",id,message:"Expected a learned toggle feat and a Boolean switch"});
-    else entry.fields = {abilActive:Number(on)};
+    else if (on) entry.fields = {abilActive:1};
   }
   const initiative = catalog.initiativeFeature;
   const bonus = initiative && features[initiative.name] && !catalog.featureRules?.[initiative.name]

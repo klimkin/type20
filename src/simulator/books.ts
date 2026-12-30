@@ -10,6 +10,7 @@ type Copy = {
 // physical page count. A proposal never mutates either volume.
 export function library(caster: Caster, lookup: (id:string) => Spell | undefined, school:string | undefined,
   grants: readonly { level:number; count:number | undefined; highest:number; intelligence:number | undefined }[],
+  overrides:ReadonlyMap<number,number>,
   cantrips: readonly string[], requirements: string[], unavailable: (id:string) => string[],
   reservedItem: (item:SpellItem) => boolean, limits: readonly string[]) {
   const books = caster.books ?? [];
@@ -51,18 +52,19 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
   }
   // Book contents can also come from copying. Only the explicit free
   // selections are evidence of a claim against a particular class level.
-  const claimed = new Set<string>();
+  const claimed = new Set(cantrips);
   const learningIssues = Object.entries(caster.learned ?? {}).flatMap(([level,ids]) => {
     const reasons = eligibility(level,ids);
     for (const id of ids) {
       if (claimed.has(id)) reasons.push("Already learned " + id);
       claimed.add(id);
     }
-    return reasons.map(message => ({level,message}));
+    return reasons.length ? [{level,message:reasons.join(". ")}] : [];
   });
   function learn(bookId:string, byLevel:Readonly<Record<number,readonly string[]>>) {
     const reasons = [...requirements];
     const learned = { ...caster.learned };
+    const learningOverrides = {...caster.learningOverrides};
     const added:string[] = [];
     const owned = new Set(books.filter(book => !book.borrowed).flatMap(book => book.spells));
     for (const ids of Object.values(learned)) for (const id of ids) owned.add(id);
@@ -74,10 +76,13 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
         continue;
       }
       const spells = byLevel[level]!;
+      const override = overrides.get(level);
+      if (override !== undefined) learningOverrides[level] = override;
+      else delete learningOverrides[level];
       reasons.push(...eligibility(key,spells));
       if (level === 1) for (const id of cantrips) if (!owned.has(id)) added.push(id);
       for (const id of spells) {
-        if (owned.has(id)) reasons.push("Already learned " + id);
+        if (owned.has(id) || cantrips.includes(id)) reasons.push("Already learned " + id);
         added.push(id);
         owned.add(id);
       }
@@ -86,6 +91,7 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
     const book = write(bookId,added,reasons);
     const outstanding = grants.filter(g => !(book ? learned : caster.learned)?.[g.level]);
     return { reasons,outstanding,...(book && { proposed:{ ...caster,learned,
+      ...(caster.learningOverrides || Object.keys(learningOverrides).length ? {learningOverrides} : {}),
       books:books.map(b => b.id === bookId ? book : b) } }) };
   }
   function copy(bookId:string, source:Source, learned:boolean): Copy {

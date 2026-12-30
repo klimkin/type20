@@ -78,3 +78,53 @@ test("learned switches attach to the accepted feat only", () => {
       .issues.map(i => i.field)).toEqual(["race","featSwitches"]);
   }
 });
+
+// Core Wizard, Spells Gained at a New Level. A level 2 spell needs
+// Intelligence 12 at the time of the choice. A later level cannot revoke it.
+test("only explicitly overridden learning scores persist with the claim", () => {
+  const low = {...build(3),scores:{...scores,aINT:11}};
+  const pc = {build:low,entries:[]};
+  const saved = api.spells(pc,{...wizard,capacityScores:{aINT:14}})
+    .learn("source",{3:["scorchingRay","obscuringMist"]}).proposed!;
+  expect(saved.learningOverrides).toEqual({3:14});
+  const caster:Caster = JSON.parse(JSON.stringify({...saved,capacityScores:undefined}));
+  for (const career of ["Wizard","Warrior"]) {
+    const next = {...low,levels:[...low.levels,{class:career,roll:4}]};
+    expect(api.preview({...pc,casters:[caster]},next).conflicts.filter(c => c.field === "learned/3")).toEqual([]);
+    expect(api.spells({build:next,entries:[]},caster).learning[2]!.intelligence).toBe(14);
+  }
+});
+
+// Core Wizard, Spellbooks. Starting cantrips exclude opposition schools.
+test("automatic cantrips cannot be claimed again even after book loss", () => {
+  const picks = {2:["light","obscuringMist"]};
+  const pc = {build:build(2),entries:[]};
+  expect(api.spells(pc,wizard).learn("source",picks).reasons).toContain("Already learned light");
+  expect(api.spells(pc,{...wizard,learned:picks}).learningIssues).toEqual([{level:"2",message:"Already learned light"}]);
+  const specialist = {...wizard,school:"divination",opposition:["evocation","illusion"]};
+  const saved = api.spells(pc,specialist).learn("source",picks).proposed!;
+  expect(saved.learned).toEqual(picks);
+  expect(api.spells(pc,saved).learningIssues).toEqual([]);
+});
+
+// Simulator save contract. Derived build choices belong to the build.
+test("preparation keeps derived school, bond and domains out of the saved caster", () => {
+  const study = {mode:"later",minutes:60,quiet:true} as const;
+  const choices = {school:["universalist"],bond:["object"]};
+  const mage = api.spells({entries:[],build:{...build(1),levels:[{class:"Wizard",choices}]}},wizard);
+  expect(mage.prepare([ward],study).proposed).toEqual({...wizard,preparations:[ward]});
+  const cleric:Caster = {id:"c",class:"Cleric",preparations:[]};
+  const priest = api.spells({entries:[],build:{...build(1),
+    levels:[{class:"Cleric",choices:{domain:["air","knowledge"]}}]}},cleric);
+  expect(priest.prepare([ward],study).proposed).toEqual({...cleric,preparations:[ward]});
+});
+
+// Guard is off by default. The switch must not change worn-feat sharing when off.
+test("explicitly switching off a learned feat is equivalent to its default", () => {
+  const pc:Build = {...build(1),levels:[{class:"Warrior",choices:{feat:["fGuard"]}}]};
+  const request = {entries:[],equipment:{size:"medium",items:[
+    {id:"ring",instance:"ring",location:"equipped",weight:1,rule:"fGuard"}]}} as const;
+  const off = api.evaluate({...request,build:{...pc,featSwitches:{fGuard:false}}});
+  expect(off.diagnostics).toEqual(api.evaluate({...request,build:pc}).diagnostics);
+  expect(off.totals.svWill!.value).toBe(3);
+});
