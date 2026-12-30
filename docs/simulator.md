@@ -53,6 +53,22 @@ function example(json: string) {
 }
 ```
 
+For a play decision set `requireComplete: true` on the request. Supply
+`equipment: { size: "medium", items: [] }` for an unequipped Medium hero.
+Supply current `health` or explicitly set `healthUnrestricted: true` to
+ignore health restrictions. Supplied health always takes precedence.
+Incomplete play context blocks checks, spending, casting and rest, and
+withholds equipment-dependent totals, including imports.
+
+The default allows scoped previews such as the Will example above.
+Inspect `context.missing` before using a proposal. The context identifies
+the equipment source (`request` before `character`) and whether health is
+`supplied` or `unrestricted`. Both can be `unknown` or `unresolved`.
+An equipment-dependent calculation made without a loadout carries
+`equipmentOmitted: true`. The same context accompanies check, attack,
+control, master strike, rest, spellcasting and activation results.
+Callers who accept a preview take responsibility for omitted restrictions.
+
 Keep definition IDs stable. Use distinct instance IDs for repeated copies.
 Each run creates fresh picks. The result reports additive fields separately
 from totals. Inspect each total's status before using its value. The sources
@@ -62,6 +78,11 @@ numeric terms in `base` and the applied amounts in `sources` to check a
 calculated total. Each attack row also exposes `attackTerms` and
 `damageTerms` before critical multiplication. Attack and Damage are general
 modifiers. Supply the pre-effect concentration value for a single caster.
+Inspect `resolution.sharedRules` for the instance chosen for a redundant
+item rule and `resolution.importAliases` for equivalent import sources.
+Each maps an alias to the selected instance. Physical armor and charges
+keep their own IDs. An attack row's `bonusSource`, when present, identifies
+the local weapon pick used, preferring the instance over the definition.
 
 Treat `fields` and `entries` as script data. Use `totals` for final values.
 If a rule reads a skill or save total that is unresolved or differs
@@ -340,7 +361,9 @@ the same starting access and can supply prerequisites for each other.
 
 Before accepting a build, check both `advancement.issues` and sheet
 `diagnostics` (in a preview, `issues` and `conflicts`). A dated rule
-can collide with a previously learned feat or an undated entry.
+can collide with a learned feat, including one chosen at that level,
+or an undated entry. Current equipment and active timeline rules without
+an acquisition level occupy their instances on the final step only.
 The permanent pass checks those occupied IDs without applying any
 temporary bonuses. A failed pass sets `advancement.scoreStatus` and the
 affected history steps to `unresolved`. Each step lists `unresolvedScores`.
@@ -353,7 +376,9 @@ scores alone. Unknown Intelligence withholds rank awards, the cumulative
 budget and open rank choices. `unresolvedRanks` lists affected skill
 selections. The original build retains them for replay. Unknown
 Constitution withholds HP. A missing resource maximum cannot authorize
-spending. Check `capacityStatus` before interpreting empty spell slot
+spending. Such pools appear in `unresolvedPools` with their expenditure
+and recovery schedule. A valid reset clears spending even if the
+maximum is unknown. Check `capacityStatus` before interpreting empty spell slot
 lists. An unresolved Wizard step cannot use today's Intelligence to
 justify an earlier spell choice. Explicit capacity and historical
 overrides still describe only their designated scores and levels.
@@ -368,6 +393,8 @@ displaces the last ring supplying its prerequisite. A feat first
 chosen after the exchange relies on the ring at its own level and
 cannot retroactively invalidate the earlier trade.
 An explicit feat remains learned even when a ring supplies its active copy.
+Its former instance ID becomes available. To recover its ownership the
+simulator removes only that feat's covering item and keeps other hosts.
 Replay the build without the ring to check which choices depend on it.
 This exemption applies only to equipment rules.
 
@@ -392,9 +419,9 @@ and [reconciliation examples](../test/simulator-reconciliation.test.ts).
 ### Resolve a turn
 
 With a supplied character, the Fighter progression provides bravery and
-armor mastery. `evasion` is a boolean availability check. It stays false
-when the load is unknown. The optional talent `improvedEvasion` can
-be unknown when the talent choice or load is missing. Only offer either
+armor mastery. Missing equipment or an unknown load can leave `evasion`
+and `improvedEvasion` undefined. Improved evasion also depends on the
+talent choice. Only offer either
 defense when its value is true. Medium or heavy armor rules out both.
 
 Use `evaluate(request).checks.skUseMagic` for eligibility and the
@@ -422,17 +449,24 @@ eligibility. A miss spends ammunition but contributes no damage.
 `hits` contains the connected strikes. Each row gives the threat threshold,
 confirmation modifier, damage types, defense, cover bonus and miss chance.
 Use the original request-wide flags for a shared outcome. The caller
-determines hits, confirmation and position.
+determines hits, confirmation and position. Weapon and ray proposals
+without hit outcomes mark potential damage with `damagePreview: true`.
 
 A weapon can declare a category and groups. Omit `proficient` to use the
 union of the class proficiency lists and additional `proficiencies`
 (category, defense kind, tower shield or exact item ID). Explicit flags
-override this. Match the IDs in your own progression, including specific
+override this. Without training data or an explicit flag, the preview
+shows nonproficient penalties and lists the affected equipped items in
+`context.unknownProficiencies`. Complete play requires confirmation.
+An explicit empty list declares no additional proficiencies.
+Match the IDs in your own progression, including specific
 weapons. Fighter training applies the strongest selected group. Use
 `slot` on worn items and `equipment.slots` for capacity overrides.
 Two rings and one of each other named slot fit by default.
 
-`advancement.hp` describes the build. Use the evaluated `health` for
+`advancement.hp` describes the build. The sheet's `maximumHP` can be
+known without current `health`. Missing health remains absent through
+rest and no healing amount is reported. Use the evaluated `health` for
 play. Maximum HP reflects current Constitution, with at least one HP
 per die. Existing damage survives reevaluation and expiry. Supply level
 or classes and current health for a character without a build.
@@ -445,6 +479,14 @@ See the [live calibration](simulator-calibration.md) and
 [regression cases](../test/simulator-play.test.ts).
 
 ## Prepare, cast and advance effects
+
+Inspect `casterLevelSource` and `capacitySource` on the spellcasting
+result to distinguish explicit caster overrides from character facts,
+class levels and advancement. A cast lists ordinary component assumptions
+in `unconfirmed`. Complete play requires a component definition and asks
+for missing confirmations such as speech, a pouch or a focus before
+proposing any cost. Use an empty component definition for a spell
+known to require none.
 
 At build time, `buildRulesPackage` accepts a spell list, power tables and
 character progression alongside the compiled rules. An optional spell

@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
-import { against, choose, hasFeat, hero, insight, pickOf, racialAbility, skillBonus, skills } from "type20/pf1";
+import { against, choose, hasFeat, hero, insight, pickOf, racialAbility, skillBonus, skillRanks, skills } from "type20/pf1";
 import { abilityScore, add, adjustment, atLeast, catalog, checks, enhancement, feat, prerequisite, when } from "type20/pf1";
 import { createSimulator, type Build, type Caster, type Request } from "type20/simulator";
-import { coreProgression, coreSpells, corePools } from "type20/simulator/core";
+import { coreProgression, coreSpells, corePools, corePowers } from "type20/simulator/core";
 import { buildRulesPackage } from "type20/simulator/build";
 
 const mind = adjustment({ id:"pMind",name:"Mind",effects:[add(abilityScore("INT"),enhancement(4))] });
@@ -183,6 +183,97 @@ test("unknown lasting Intelligence reaches choices, pools, spell history and ind
   expect(fixed.advancement!.ranks).toBe(18);
   expect(fixed.advancement!.choices.feat).toEqual(["fAim"]);
   expect(fixed.resources[0]!.maximum).toBe(6);
+});
+
+// Simulator contract. Active instance IDs must be unique. A daily reset
+// clears expenditure independently of the Intelligence-based limit.
+test("sheet collisions reach the latest level and unknown ranks cannot assert lack of training", () => {
+  const plain = feat({id:"fPlain",name:"Plain"});
+  const engine = createSimulator(buildRulesPackage({revision:"collisions",progression:coreProgression,spells:coreSpells,
+    pools:[{id:"mind",base:2,ability:"aINT",recovery:"daily",controls:[]}]},mind,drill,
+    catalog({name:"Selections",records:[plain]})));
+  const step = {class:"Wizard",roll:4};
+  const build = {scores:{...scores,aINT:14},speed:30,levels:[step,step,step]};
+  const entry = {id:"pMind",instance:"fPlain",permanentFromLevel:2};
+  const base = {build,entries:[entry],spent:{mind:1}};
+  const effect = {instance:"fPlain",id:"effect",rule:"pDrill",targets:["hero"]};
+  const pick = {...step,choices:{feat:["fPlain"]}};
+  const cases:Request[] = [
+    {...base,timeline:{target:"hero",effects:[effect]}},
+    {...base,equipment:{size:"medium",items:[{instance:"fPlain",id:"ring",rule:"pDrill",location:"equipped",weight:0}]}},
+    {...base,build:{...build,levels:[step,step,pick]}},
+    {...base,build:{...build,levels:[step,step,pick,step]}},
+  ];
+  for (const input of cases) for (const compatibility of ["heroLab","pathfinder"] as const) {
+    const request = {...input,compatibility};
+    const result = engine.evaluate(request);
+    expect(result.advancement!.history[2]!.unresolvedScores).toEqual(["aINT"]);
+    expect(result.advancement!.ranks).toBeUndefined();
+    expect(result.scores.aINT).toBeUndefined();
+    expect(engine.spells(request,mage).capacityStatus).toBe("unresolved");
+    expect(result.unresolvedPools).toEqual([{id:"mind",spent:1,recovery:"daily"}]);
+    expect(result.diagnostics.filter(d => d.field === "pool").map(d => d.message)).toEqual(["Unresolved resource maximum"]);
+  }
+  const requested = ["skKnowArc","skSpellcr"];
+  const input = {...base,build:{...build,levels:[{...step,ranks:requested},step,{...step,ranks:[...requested,"skFake"]}]},
+    entries:[entry,{id:"pDrill",instance:"fPlain"}]};
+  const result = engine.evaluate(input);
+  expect(result.advancement!.unresolvedRanks).toEqual(requested);
+  expect(result.advancement!.issues.some(i => i.id === "skFake" && i.message === "Unknown skill ability")).toBe(true);
+  for (const id of requested) expect(engine.check(input,id,{dc:20}).reasons).toEqual(["Unresolved check modifier"]);
+  expect(engine.rest(input).next!.spent!.mind).toBe(1);
+  const next = engine.rest(input,{newDay:true}).next!;
+  expect(next.spent!.mind).toBe(0);
+  expect(engine.evaluate({...next,entries:[entry]}).resources[0]).toMatchObject({spent:0,maximum:6});
+});
+
+// Core Cleric, Hit Points, Channel Energy and Air Domain. Unknown
+// Constitution, Wisdom and Charisma cannot supply their dependent limits.
+test("lost ability sources withhold HP and cleric capacities independently of caster level", () => {
+  const spell = adjustment({id:"pThree",name:"Three",effects:[add(abilityScore("CON"),2),
+    add(abilityScore("WIS"),2),add(abilityScore("CHA"),2)]});
+  const engine = createSimulator(buildRulesPackage({revision:"cleric",progression:coreProgression,
+    spells:coreSpells,powers:corePowers},spell,drill));
+  const cleric:Caster = {class:"Cleric",id:"cleric",preparations:[],domains:["air"],polarity:"positive",
+    channelSpent:1,domainSpent:{air:1}};
+  const build = {speed:30,scores,levels:[{class:"Cleric"}]};
+  const request = {build,casters:[cleric],health:{hp:5,maximum:8,constitution:10},entries:[
+    {id:"pThree",permanentFromLevel:1,instance:"x"},{id:"pDrill",instance:"x"}]};
+  const result = engine.evaluate(request);
+  expect(result.advancement!.hp).toBeUndefined();
+  expect(result.maximumHP).toBeUndefined();
+  expect(result.context.health).toBe("unresolved");
+  const magic = engine.spells(request,cleric);
+  expect(magic.casterLevelSource).toBe("class");
+  expect(magic.capacitySource).toBe("unresolved");
+  expect(magic.channel("heal").maximum).toBeUndefined();
+  expect(magic.domainPower("air").maximum).toBeUndefined();
+  const conflicts = engine.preview(request,build).conflicts.map(c => c.field);
+  for (const field of ["slots","channel","air"]) expect(conflicts).toContain(field);
+  const override = engine.spells(request,{...cleric,casterLevel:2,capacityScores:{aWIS:14}});
+  expect(override.casterLevelSource).toBe("caster");
+  expect(override.capacitySource).toBe("caster");
+  expect(override.domainPower("air").costs).toEqual([]);
+});
+
+// Core Fighter, Bonus Feats. Unallocated increases and skill ranks
+// may still qualify a supplied feat when its rank budget is unknown.
+test("a failed Intelligence adjustment cannot authorize a prerequisite exchange", () => {
+  const old = feat({id:"fOld",name:"Old"}), swap = feat({id:"fSwap",name:"Swap"});
+  const needs = prerequisite("Requires Old",hasFeat(old));
+  const strong = feat({id:"fStrong",name:"Strong",requirements:[needs,prerequisite("STR 13",atLeast(abilityScore("STR"),13))]});
+  const climb = feat({id:"fClimb",name:"Climb",requirements:[needs,prerequisite("Climb",atLeast(skillRanks(skills.climb),1))]});
+  const engine = createSimulator(buildRulesPackage({revision:"exchange",
+    progression:{...coreProgression,featCategories:{combatFeat:["fOld","fSwap"]}}},mind,drill,
+    catalog({name:"Selections",records:[old,swap,strong,climb]})));
+  const step = {class:"Fighter",roll:5};
+  const levels = [{...step,choices:{combatFeat:["fOld"]}},step,step,{...step,replaceCombatFeat:{from:"fOld",to:"fSwap"}}];
+  for (const id of ["fStrong","fClimb"]) for (const instance of ["x","y"]) {
+    const result = engine.evaluate({build:{scores,speed:30,levels},entries:[{id},
+      {id:"pMind",instance:"x",permanentFromLevel:2},{id:"pDrill",instance,permanentFromLevel:2}]});
+    expect(result.advancement!.choices.combatFeat).toEqual(["fOld"]);
+    expect(result.advancement!.issues.some(i => i.field === "replaceCombatFeat")).toBe(true);
+  }
 });
 
 // Drill's text above. Only the first write depends on Strength.
@@ -514,7 +605,8 @@ test("class levels supply automatic defenses but improved evasion requires a cho
   expect(api.evaluate({build:{...build,levels},entries:[],equipment}).defenses).toMatchObject({bravery:5,armorMastery:5});
   const rogue = Array.from({length:10},(_,i) => ({class:"Rogue",roll:4,
     ...(i===9 && {choices:{rogueTalent:["improvedEvasion"]}})}));
-  expect(api.evaluate({build:{...build,levels:rogue},entries:[]}).defenses.improvedEvasion).toBe(true);
+  expect(api.evaluate({build:{...build,levels:rogue},entries:[]}).defenses.improvedEvasion).toBeUndefined();
+  expect(api.evaluate({build:{...build,levels:rogue},entries:[],equipment}).defenses.improvedEvasion).toBe(true);
   expect(api.evaluate({character:{scores,classes:{Rogue:10}},entries:[]}).defenses.improvedEvasion).toBeUndefined();
   const plate = {...armor,defense:{...armor.defense,kind:"heavy" as const}};
   for (const stats of [scores,{aDEX:10}]) {

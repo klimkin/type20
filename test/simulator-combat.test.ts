@@ -21,6 +21,24 @@ const sword: Item = { id: "longsword", instance: "blade", weight: 4, location: "
   weapon: { grip: "one", critical: 2, dice: 1, sides: 8, proficient: true } };
 const request = (...items: Item[]): Request => ({ character, entries: [], equipment: { size: "medium", items } });
 
+// Simulator completeness contract. Core Combat, Weapon Proficiency.
+test("a loadout with unknown training or duplicate IDs cannot authorize a complete attack", () => {
+  const hit = {weapon:"blade",mode:"single"} as const;
+  const strict = {requireComplete:true,healthUnrestricted:true} as const;
+  const unspecified:Item = {...sword,weapon:{grip:"one",critical:2,dice:1,sides:8}};
+  const incomplete = {...request(unspecified),...strict};
+  expect(engine.evaluate(incomplete).context.unknownProficiencies).toEqual(["blade"]);
+  for (const invalid of [incomplete,{...request(sword,sword),...strict}]) {
+    expect(engine.attack(invalid,hit).available).toBe(false);
+    expect(engine.evaluate(invalid).totals.Attack!.status).toBe("unresolved");
+  }
+  const equipment = {size:"medium" as const,items:[unspecified]};
+  const explicit = {...strict,entries:[],character:{...character,equipment,proficiencies:[]}};
+  expect(engine.attack(explicit,hit)).toMatchObject({available:true,damagePreview:true,context:{equipment:"character"}});
+  expect(engine.attack(explicit,{...hit,outcomes:[{hit:false}]}).damagePreview).toBe(false);
+  expect(engine.attack(explicit,hit).rows[0]!.attackTerms.proficiency).toBe(-4);
+});
+
 // Core Rulebook, Armor and Shields (Speed) and Fighter (Armor Training).
 test("armor slows a 20-foot speed to 15 and fighter training lifts each limit separately", () => {
   const api = createSimulator({ ...buildCatalog("training",probes), progression: coreProgression });
@@ -52,6 +70,7 @@ test("the highest enhancement applies once to each attack and damage roll", () =
     expect(result.available).toBe(true);
     expect(result.rows.map(r => [r.attack,r.bonus])).toEqual(value === 3 ? [[14,7],[9,7]] : [[13,6],[8,6]]);
     const row = result.rows[0]!;
+    expect(row.bonusSource).toBe("blade");
     for (const sources of Object.values(row.enhancementSources)) {
       expect(sources.filter(s => s.applied)).toHaveLength(1);
       expect(sources.find(s => s.applied)!.amount).toBe(Math.max(2,value));
@@ -299,15 +318,15 @@ test("a failed Strength rule prevents attacks and invalidates load and maneuver 
     character: { ...character, classes: { Rogue: 2 }, scores: { aSTR: 10, aDEX: 16, aWIS: 10 },
       skills: { skStealth: { base: 0, ability: "aDEX" } } }, entries: [{ id: "pPower" }] } as Request;
   const result = api.evaluate(input);
-  expect(result.defenses.evasion).toBe(false);
+  expect(result.defenses.evasion).toBeUndefined();
   expect(result.gear!.checkPenalty).toBeUndefined();
   for (const failed of [true,false]) {
     const light = api.evaluate({ character: { classes: { Rogue: 2 }, scores: failed ? { aSTR: 10 } : {} },
       entries: failed ? input.entries : [], equipment: { size: "medium", items: [
         { id: "pack", instance: "pack", location: "stowed", weight: 30 },
       ] } });
-    expect(light.gear!.evasion).toBe(false);
-    expect(light.defenses.evasion).toBe(false);
+    expect(light.gear!.evasion).toBeUndefined();
+    expect(light.defenses.evasion).toBeUndefined();
   }
   for (const id of ["ac","touch","speed","skStealth","cmb","cmd"]) expect(result.totals[id]!.status).toBe("unresolved");
   expect(api.attack(input,{ weapon: "blade", mode: "single" }).available).toBe(false);

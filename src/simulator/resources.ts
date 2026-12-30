@@ -19,6 +19,7 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
   lasting: Character["scores"], features: Record<string,number>, entries: readonly Entry[], usable: ReadonlySet<string>, diagnostics: Diagnostic[]) {
   const active = new Set([...entries.map(key),...usable]);
   const resources: Resource[] = [...request.resources ?? []];
+  const unresolvedPools: Omit<Resource,"maximum">[] = [];
   const controls: Control[] = [...request.controls ?? []];
   const total = character.level ?? Object.values(character.classes ?? {}).reduce((a,b) => a+b,0);
   for (const rule of rules) {
@@ -26,13 +27,15 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
     if ((rule.class && !level) || (rule.feature && !features[rule.feature])) continue;
     const score = rule.ability && lasting?.[rule.ability];
     const id = rule.id;
+    const state = {id,spent:request.spent?.[id] ?? 0,...(rule.recovery && {recovery:rule.recovery})};
     if (rule.ability && score === undefined || rule.perLevel && !level) {
+      unresolvedPools.push(state);
       diagnostics.push({ id, instance:id, field:"pool", message:"Unresolved resource maximum" });
-      continue;
+    } else {
+      const maximum = Math.max(0,(rule.base ?? 0) + (rule.perLevel ?? 0) * (level ?? 0) +
+        (score === undefined ? 0 : modifier(score)));
+      resources.push({ ...state, maximum });
     }
-    const maximum = Math.max(0,(rule.base ?? 0) + (rule.perLevel ?? 0) * (level ?? 0) +
-      (score === undefined ? 0 : modifier(score)));
-    resources.push({ id, maximum, spent:request.spent?.[id] ?? 0, ...(rule.recovery && { recovery:rule.recovery }) });
     if (rule.feature && !rule.controls.length) {
       const instance = "feature/" + rule.feature;
       active.add(instance);
@@ -50,10 +53,17 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
       controls.push({ instance:item.instance,pool:item.instance,cost });
     }
   }
-  for (const id of Object.keys(request.spent ?? {})) if (!resources.some(pool => pool.id === id))
+  const all = [...resources,...unresolvedPools];
+  for (const id of Object.keys(request.spent ?? {})) if (!all.some(pool => pool.id === id))
     diagnostics.push({ id, instance:id, field:"pool", message:"Spent resource no longer available" });
   const pools = new Map<string, Resource>();
   const invalid = new Set<string>();
+  for (const {id,spent} of unresolvedPools) {
+    if (!Number.isSafeInteger(spent) || spent < 0 || all.filter(p => p.id === id).length > 1) {
+      invalid.add(id);
+      diagnostics.push({id,instance:id,field:"pool",message:"Invalid or duplicate pool"});
+    }
+  }
   for (const pool of resources) {
     const { id, maximum, spent } = pool;
     if (pools.has(id) || !Number.isSafeInteger(maximum) || !Number.isSafeInteger(spent) || spent < 0 || spent > maximum) {
@@ -74,5 +84,5 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
     if (!reasons.length && remaining !== undefined && remaining < cost) reasons.push("Insufficient uses");
     return { ...control, remaining, reasons, available: !reasons.length };
   });
-  return { resources,actions };
+  return { resources,actions,unresolvedPools, recoverable:all.filter(p => !invalid.has(p.id)) };
 }

@@ -189,15 +189,18 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   // with that exchange refused so subsequent choices see the old feat.
   // Each retry settles one of at most five fighter exchanges.
   const refused = new Set<number>();
+  const scoreConflicts = new Map<number,Entry[]>();
   for (;;) {
-    const result = replay(build,catalog,records,supplied,lasting,worn,refused,classic);
+    const result = replay(build,catalog,records,supplied,lasting,worn,refused,classic,scoreConflicts);
+    if (result === undefined) continue;
     if (typeof result !== "number") return result;
     refused.add(result);
+    scoreConflicts.clear();
   }
 }
 
 function replay(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[],
-  lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>, classic:boolean) {
+  lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>, classic:boolean, scoreConflicts:Map<number,Entry[]>) {
   const exchanges: Exchange[] = [];
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
@@ -283,10 +286,11 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     for (const skill of spec.skills) classSkills.add(skill);
     const present = supplied.filter(e => e.permanentFromLevel === undefined || e.permanentFromLevel <= level);
     const permanent = present.filter(e => e.permanentFromLevel !== undefined);
+    const occupied = new Set(entries.map(instanceKey));
     permanentScores = { ...scores };
     let scoreStatus:ScoreStatus = "calculated";
     if (lasting && permanent.length) {
-      const peers = [...present.filter(e => e.permanentFromLevel === undefined),...entries];
+      const peers = [...present.filter(e => e.permanentFromLevel === undefined),...entries,...scoreConflicts.get(level) ?? []];
       try {
         const adjusted = lasting({ ...build, scores, skills:skillTable(), saves, bab, classes, level }, permanent, peers);
         permanentScores = adjusted.scores;
@@ -333,7 +337,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       if (spent < allowance) outstanding.push({ level, field: "ranks", remaining: allowance - spent });
     } else {
       rankBudgetKnown = false;
-      for (const skill of pick.ranks ?? []) unresolvedRanks.add(skill);
+      for (const skill of pick.ranks ?? []) {
+        if (!skillAbility(catalog,skill)) issue("ranks",skill,"Unknown skill ability");
+        else unresolvedRanks.add(skill);
+      }
       for (let i=outstanding.length-1;i>=0;i--) if (outstanding[i]!.field === "ranks") outstanding.splice(i,1);
     }
 
@@ -458,11 +465,15 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       if (needed(prerequisiteFacts)) return true;
       const extra = outstanding.filter(c => c.field === "increase").length;
       const benefits = outstanding.filter(c => c.field === "benefit").length;
-      if (!rankBudgetKnown || currentInt === undefined || permanentScores.aINT === undefined) return false;
-      const highestInt = modifier(permanentScores.aINT+extra);
-      const gain = (base:number) => Math.max(1,base+highestInt) - Math.max(1,base+currentInt);
-      const bonus = history.reduce((sum,h) => sum + gain(catalog.classes[h.class]!.ranks),gain(spec.ranks));
-      const open = Math.max(0,totalRanks-spentRanks+benefits+bonus);
+      // Unknown capacity cannot rule out a dependency. The per-skill
+      // Hit Dice cap still bounds this hypothetical check.
+      let open = level;
+      if (rankBudgetKnown && currentInt !== undefined && permanentScores.aINT !== undefined) {
+        const highestInt = modifier(permanentScores.aINT+extra);
+        const gain = (base:number) => Math.max(1,base+highestInt) - Math.max(1,base+currentInt);
+        const bonus = history.reduce((sum,h) => sum + gain(catalog.classes[h.class]!.ranks),gain(spec.ranks));
+        open = Math.max(0,totalRanks-spentRanks+benefits+bonus);
+      }
       if (!extra && !open) return false;
       const scores = Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,v+extra]));
       return needed({...prerequisiteFacts,scores,
@@ -613,6 +624,19 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         break;
       }
       pending = deferred;
+    }
+    // A newly accepted choice can occupy a dated source's instance
+    // after its scores were used. Reserve each such key once and replay
+    // from the original inputs, including the choices at this level.
+    if (lasting && permanent.length) {
+      const reserved = scoreConflicts.get(level) ?? [];
+      for (const entry of reserved) occupied.add(instanceKey(entry));
+      const added = entries.filter(e => !occupied.has(instanceKey(e)) &&
+        permanent.some(p => instanceKey(p) === instanceKey(e)));
+      if (added.length) {
+        scoreConflicts.set(level,[...reserved,...added]);
+        return;
+      }
     }
     if (exchanges.length && present.length) {
       // Choices share starting access, but a trade must still preserve

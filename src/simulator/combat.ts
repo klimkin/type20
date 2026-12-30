@@ -40,7 +40,7 @@ export function strikes(context: Context, input: Strike) {
   const reasons = [...context.problems];
   const decisions: string[] = [];
   const rows: { instance: string; attack: number; dice: number; sides: number; bonus: number;
-    hit?: boolean; target?: string; threat: number; damageTypes: readonly string[]; criticalMultiplier: number;
+    hit?: boolean; target?: string; bonusSource?: string; threat: number; damageTypes: readonly string[]; criticalMultiplier: number;
     automaticallyConfirms: boolean; confirmation: number; defense: string; cover: number; missChance: number;
     enhancementSources: { attack: Contribution[]; damage: Contribution[] };
     precisionDice: number; precisionSides: number; multiplier: number; attackTerms: Record<string,number>; damageTerms: Record<string,number> }[] = [];
@@ -118,6 +118,7 @@ export function strikes(context: Context, input: Strike) {
       const eligible = input.outcomes ? outcome?.precisionEligible : input.precisionEligible;
       const attack = base + sum(attackTerms);
       rows.push({ instance: item.instance, attack, confirmation: attack, threat, criticalMultiplier,
+        ...(local && {bonusSource:key}),
         damageTypes: weapon.damageTypes ?? [], automaticallyConfirms: mastery,
         ...(outcome && { hit, ...(outcome.target && { target: outcome.target }) }),
         defense: input.touch ? "touch" : "ac", cover: input.cover ? { partial: 2, normal: 4, improved: 8 }[input.cover] : 0,

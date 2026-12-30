@@ -90,6 +90,7 @@ export type Cast = CastingInput & {
 };
 type Slot = { id: string; level: number; type: "normal" | "domain" | "school" };
 type CastingFacts = {
+  context: import("./index").PlayContext;
   baseIntelligence?:number | undefined;
   equipment?:Equipment | undefined;
   currentWizard?:boolean;
@@ -215,6 +216,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (score === undefined || capacity === undefined) reasons.push("Unresolved casting score");
     const occupied = pick.slots.map(id => slots.find(slot => slot.id === id));
     const first = occupied[0];
+    if (spell && capacity === undefined) return reasons;
     if (!spell || !first) return [...reasons,"Unknown spell or slot"];
     if (occupied.length !== (opposition(spell) ? 2 : 1) || new Set(pick.slots).size !== pick.slots.length ||
       occupied.some(slot => slot?.level !== first.level)) reasons.push("Incorrect slot count or level");
@@ -236,6 +238,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   }
   function prepare(picks: readonly Preparation[], study: Study) {
     const reasons: string[] = [...facts.limits];
+    if (capacity === undefined) reasons.push("Unresolved spell capacity");
     if (busy) reasons.push("Resolve pending cast before preparation");
     const count = picks.reduce((n,pick) => n + pick.slots.length,0);
     const minutes = Math.max(15, Math.ceil(60 * count / Math.max(1,slots.length)));
@@ -424,6 +427,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const wand = device && via.item.kind === "wand";
     // Spell completion uses the final words and gestures. Spell trigger
     // uses one spoken word. Check both before proposing an activation roll.
+    const unconfirmed:string[] = [];
     if (!reading && via.kind !== "roll") {
       if ((wand || parts?.verbal) && input.components?.speech === false) reasons.push("Verbal component required");
       if (wand && !input.components?.freeHand && (facts.hands ?? 0) >= 2 && !facts.equipment?.items.some(item =>
@@ -431,8 +435,20 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
         reasons.push("A hand must hold the wand");
       if (!wand && parts?.somatic && !(input.components?.freeHand ?? ((facts.hands ?? 0) < 2)))
         reasons.push("Free hand required");
+      if (!wand && !parts) {
+        unconfirmed.push("spell components");
+        if (facts.context.requireComplete) reasons.push("Missing spell component definition");
+      }
+      if ((wand || parts?.verbal) && input.components?.speech === undefined) unconfirmed.push("speech");
+      if (!device) {
+        if (parts?.material && input.components?.pouch === undefined) unconfirmed.push("component pouch");
+        if (parts?.focus && input.components?.focus === undefined) unconfirmed.push("focus");
+        if (parts?.divineFocus && input.components?.divineFocus === undefined) unconfirmed.push("divine focus");
+      }
+      if (facts.context.requireComplete && !reasons.length)
+        for (const component of unconfirmed) decisions.push("Confirm " + component);
     }
-    if (via.kind === "item" && facts.activation && !reasons.length) {
+    if (via.kind === "item" && facts.activation && !reasons.length && !decisions.length) {
       const item = via.item;
       const { modifier, rolls } = facts.activation;
       reasons.push(...facts.activation.reasons);
@@ -484,7 +500,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const decipher = checks[0]?.purpose === "decipher" ? { ticks:10, passed:checks[0].passed } : undefined;
     const lock = checks.some(check => check.purpose === "activate" && check.passed === false &&
       facts.activation?.rolls?.activate === 1);
-    return { available, reasons, decisions, checks, ...(decipher && { decipher }), ...(lock && { retryHours: 24 }), source: caster.id, spell: id, occupied, casterLevel,
+    return { context:facts.context, unconfirmed, damagePreview:!!ray && !hits,
+      available, reasons, decisions, checks, ...(decipher && { decipher }), ...(lock && { retryHours: 24 }), source: caster.id, spell: id, occupied, casterLevel,
       ...(via.kind === "item" ? { resistanceCheck: casterLevel } :
         facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck + casterLevel - cl }),
       ...(concentration !== undefined && { concentration }),
@@ -551,7 +568,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const pick = caster.preparations.find(p => p.slots.includes(slot.id));
     return { ...slot, state:!pick ? "open" : pick.spent ? "spent" : "prepared", preparation:pick?.id };
   });
-  return { source: caster.id, capacityStatus: capacity === undefined ? "unresolved" as const : "calculated" as const,
+  return { context:facts.context, source: caster.id, capacityStatus: capacity === undefined ? "unresolved" as const : "calculated" as const,
     daily, slots, occupancy, preparationIssues, ...(concentration !== undefined && { concentration }), casterLevel: cl,
     ...(facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck }), prepare, channel, ...volumes, cast,
     ...(free && { free }), domainPower, ...(familiar && { familiar }),

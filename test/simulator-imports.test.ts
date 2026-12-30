@@ -171,7 +171,9 @@ test("a feat alias never substitutes for another item's physical effects", () =>
     for (const items of [[item,shield],[shield,item]]) {
       const request = {character:pc,entries:[],equipment:{size:"medium" as const,items}};
       const ac = item === armor ? 13 : 10, climb = item === armor ? -1 : 0;
-      const totals = engine.evaluate(request).totals;
+      const {totals,resolution} = engine.evaluate(request);
+      const shared = instance === "a" ? {b:"a"} : {c:"b"};
+      expect(resolution).toEqual({sharedRules:shared,importAliases:shared});
       expect([totals.ac!.value,totals.skClimb!.value,totals.svWill!.value]).toEqual([ac+2,climb-2,2]);
       for (const complete of [false,true]) {
         const includes = complete ? ["b",instance] : ["b"];

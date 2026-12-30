@@ -31,6 +31,37 @@ function train(from:string,to:string,other?:string,last="Fighter") {
   return api.evaluate({build:{levels,scores,speed:30},entries:[]}).advancement!;
 }
 
+// Simulator input contract. Wizard 1 and Rogue 2 with Con 10 have
+// 6+4+4 maximum HP. Protection from Evil needs V, S and M for a wizard.
+test("omitted gear and health stay unknown and complete play requires confirmation", () => {
+  const request:Request = {build:{scores,speed:30,levels:[{class:"Wizard"},{class:"Rogue",roll:4},
+    {class:"Rogue",roll:4}]},entries:[]};
+  const preview = api.evaluate(request);
+  expect(preview.context.missing).toEqual(["equipment","health"]);
+  expect(preview.health).toBeUndefined();
+  expect(preview.maximumHP).toBe(14);
+  expect(preview.defenses.evasion).toBeUndefined();
+  expect(preview.totals.ac!.equipmentOmitted).toBe(true);
+  expect(api.rest(request).next!.health).toBeUndefined();
+  const equipment = {size:"medium" as const,items:[]};
+  const strict = {...request,requireComplete:true};
+  expect(api.evaluate(strict).totals.ac!.status).toBe("unresolved");
+  for (const incomplete of [strict,{...strict,equipment},{...strict,healthUnrestricted:true as const}]) {
+    expect(use("protectionFromEvil",1,incomplete)(ward)).toMatchObject({available:false,costs:[],effects:[]});
+    expect(api.check(incomplete,"skStealth",{die:12}).total).toBeUndefined();
+    expect(api.rest(incomplete).next).toBeUndefined();
+  }
+  const ready = {...strict,equipment,healthUnrestricted:true as const};
+  expect(api.evaluate(ready).defenses.evasion).toBe(true);
+  const cast = use("protectionFromEvil",1,ready);
+  expect(cast(ward)).toMatchObject({unconfirmed:["speech","component pouch"],available:false,costs:[]});
+  const attempt = {...ward,components:{speech:true,pouch:true}};
+  expect(cast(attempt)).toMatchObject({available:true,context:{missing:[],health:"unrestricted"}});
+  const hurt = {...ready,health:{hp:-2,maximum:14,constitution:10}};
+  expect(use("protectionFromEvil",1,hurt)(attempt).costs).toEqual([]);
+  expect(api.evaluate(hurt).context.health).toBe("supplied");
+});
+
 // Core Magic, Concentration and Components. Core Equipment, Arcane Spell Failure.
 // Wizard 9, Int 18 has +13. The ward needs DC 17 and the mail fails on 01–35.
 test("unanswered checks preserve the preparation and failed attempts lose it", () => {
