@@ -699,6 +699,15 @@ test("a ring cannot merge sibling grants or erase a supplied feat hidden by shar
       const entries = [{id:"fOther",instance:"fOld",permanentFromLevel:prefix.length === 1 ? 2 : 5}];
       const result = api.evaluate({entries,build:{levels,scores,speed:30},equipment:{size:"medium",items}});
       expect(result.advancement!.choices.combatFeat).toEqual(["fKit","fPickO"]);
+      // If Extra stays at its default ID, Old must try the remaining
+      // ring. Conflicts still appear separately on the active sheet.
+      const spare = {...items[1]!,rule:"fOld"};
+      const first = items[0]!;
+      for (const rings of [[first,spare],[spare,first],[spare]]) {
+        const inputs = rings.length === 1 ? [...entries,{id:"fOld",instance:"fExtra",permanentFromLevel:1}] : entries;
+        const retry = api.evaluate({entries:inputs,build:{levels,scores,speed:30},equipment:{size:"medium",items:rings}});
+        expect(retry.advancement!.choices.combatFeat).toEqual(["fKit","fPickO"]);
+      }
     }
     const supplied = [{id:"fOld",instance:"fExtra"},{id:"fKit",instance:"kit"}];
     for (const id of ["fKit","fExtra"])
@@ -706,6 +715,15 @@ test("a ring cannot merge sibling grants or erase a supplied feat hidden by shar
     // The feat DSL guards effects with FtDisable. The simulator's
     // pIsOn switch also suppresses grants. Sharing preserves both cases.
     const trade = [take("fNew"),step,step,{...step,replaceCombatFeat:{from:"fNew",to:"fOld"}}];
+    // A hidden Pack cannot acquire a grant that the other entry blocks.
+    for (const id of ["fOld","fPack","fPick"]) {
+      const levels = [take(id)];
+      const entries = [{id:"fPack",instance:"p",tags:["Helper.FtDisable"]},{id:"fOther",instance:"fOld"}];
+      const baseline = api.evaluate({entries,build:{levels,scores,speed:30}}).advancement!;
+      const worn = run(levels,"fPack","ring",entries);
+      expect(worn.issues).toEqual(baseline.issues);
+      expect(worn.choices.combatFeat).toEqual(id === "fPick" ? undefined : [id]);
+    }
     for (const levels of [[take("fOld")],trade]) {
       for (const state of [{tags:["Helper.FtDisable"]},{fields:{pIsOn:0}}]) {
         const entries = [{id:"fPack",instance:"p",...state}];

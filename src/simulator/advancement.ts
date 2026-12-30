@@ -119,6 +119,21 @@ function reviseRanks(awards: RankAward[][], changes: number[], level: number, ou
 type Lasting = (base: Character, effects: Entry[]) => Record<string,number>;
 type Exchange = {level:number; original:Entry; replacement:Entry; lost:Set<string>};
 
+// A ring can host a permanently owned grant. Follow the grant edges
+// from the given roots, keeping only the feats that survived expansion.
+function ownedFeats(records:Map<string,Definition>, graph:ReturnType<typeof expand>, roots:Entry[]) {
+  const permanent = new Set(roots.map(instanceKey));
+  const children = new Map<string,string[]>();
+  for (const [child,parents] of Object.entries(graph.grants)) for (const parent of parents) {
+    const list = children.get(parent) ?? [];
+    list.push(child);
+    children.set(parent,list);
+  }
+  for (const key of permanent) for (const child of children.get(key) ?? []) permanent.add(child);
+  return graph.active.filter(e => permanent.has(instanceKey(e)) && records.get(e.id)?.component === "Feat")
+    .map(e => e.id);
+}
+
 // Check the same compiled conditions on either side of the trade. A
 // supplied feat has no recorded qualification and must first be eligible.
 function dependsOnExchange(rule:Definition, facts:Options, before:Set<string>, after:Set<string>, selected=false) {
@@ -351,20 +366,22 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       // there. Each retry removes at least one conflicting assignment.
       let placement = reserved;
       if (!classic && reserved.some(item => item.parent)) {
-        const instances = new Map<string,string>();
-        for (const item of share(present.filter(available))) {
-          if (records.get(item.id)?.component === "Feat" && !instances.has(item.id))
-            instances.set(item.id,instanceKey(item));
-        }
-        while (instances.size) {
+        const evicted = new Set<string>();
+        for (;;) {
+          const instances = new Map<string,string>();
+          for (const item of share(present.filter(e => available(e) && !evicted.has(instanceKey(e))))) {
+            if (records.get(item.id)?.component === "Feat" && !instances.has(item.id))
+              instances.set(item.id,instanceKey(item));
+          }
+          if (!instances.size) break;
           const projectedGraph = expand(records,projected,[],classes,new Set(),false,true,instances);
           const hosts = new Map([...instances].map(([feat,key]) => [key,feat]));
-          const count = instances.size;
+          const count = evicted.size;
           for (const item of projectedGraph.attempted) {
             const host = hosts.get(instanceKey(item));
-            if (host && host !== item.id) instances.delete(host);
+            if (host && host !== item.id) evicted.add(instanceKey(item));
           }
-          if (instances.size === count) {
+          if (evicted.size === count) {
             placement = projectedGraph.active;
             break;
           }
@@ -376,26 +393,15 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       // conflict with a supplied child ID, or vice versa. Prefer an
       // independent feat to an item granting a duplicate of that feat.
       const shared = share(eligible);
-      // Sharing can hide a switched-off entry on the sheet. Its owner
-      // still learned the feat and remains subject to its prerequisites.
       const group = expand(records,shared,[],classes,new Set(),classic,false);
-      // Follow actual grant edges from permanent owners, even if a ring
-      // hosts the child. Re-expanding without the ring changes its ID.
-      const permanent = new Set(shared.filter(e => !worn.has(e)).map(instanceKey));
-      const children = new Map<string,string[]>();
-      for (const [child,parents] of Object.entries(group.grants)) for (const parent of parents) {
-        const list = children.get(parent) ?? [];
-        list.push(child);
-        children.set(parent,list);
-      }
-      for (const key of permanent) for (const child of children.get(key) ?? []) permanent.add(child);
-      const supplied = group.active.filter(e => permanent.has(instanceKey(e)) &&
-        records.get(e.id)?.component === "Feat").map(e => e.id);
-      // A hidden copy keeps exactly the grants it had without the item,
-      // without claiming any instance in the visible graph.
-      for (const item of eligible) if (!worn.has(item) && !shared.includes(item)) {
-        for (const entry of expand(records,[item],[],classes,new Set(),classic,false).active)
-          if (records.get(entry.id)?.component === "Feat") supplied.push(entry.id);
+      const supplied = ownedFeats(records,group,shared.filter(e => !worn.has(e)));
+      // A disabled copy hidden by a ring retains only what it would
+      // have earned alongside the other permanent entries without gear.
+      const permanent = eligible.filter(e => !worn.has(e));
+      const hidden = permanent.filter(e => !shared.includes(e));
+      if (hidden.length) {
+        const unassisted = expand(records,permanent,[],classes,new Set(),classic,false);
+        supplied.push(...ownedFeats(records,unassisted,hidden));
       }
       const owned = new Set([...suppliedHistory,...supplied]);
       for (const item of selected) if (records.get(item.id)?.component === "Feat") owned.add(item.id);
