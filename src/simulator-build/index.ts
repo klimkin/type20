@@ -1,7 +1,7 @@
 import { compile, type Input } from "../herolab";
 import type { Definition, RulePackage } from "../simulator/catalog";
 import { evaluations } from "../simulator/schedule";
-import { declaredTags } from "../simulator/tags";
+import { checkSpellTags, declaredTags } from "../simulator/tags";
 import { parseXml, type Element } from "./xml";
 
 function fields(nodes: Element[]) {
@@ -100,6 +100,7 @@ export function buildRulesPackage(tables: Pick<RulePackage, "revision" | "progre
         throw Error("Invalid control for " + pool.id);
   }
   for (const [id, spell] of Object.entries(tables.spells ?? {})) {
+    checkSpellTags(spell.tags ?? []);
     if (spell.rule && !ids.has(spell.rule)) throw Error(id + " requires " + spell.rule);
     for (const value of [...Object.values(spell.levels), ...Object.values(spell.domains ?? {})])
       if (!Number.isInteger(value) || value < 0 || value > 9) throw Error("Invalid spell level: " + id);

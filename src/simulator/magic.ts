@@ -1,6 +1,6 @@
 import { library } from "./books";
 import { modifier } from "./advancement";
-import { guidance, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
+import { guidance, occupied as occupiedByCast, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
 
 export type Tradition = "Wizard" | "Cleric";
 type Alignment = "good" | "evil" | "lawful" | "chaotic";
@@ -115,7 +115,9 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   if (!Number.isInteger(level) || level < (facts.activation ? 0 : 1) || level > progression.length) throw Error("Invalid casting class level");
   const cl = caster.casterLevel ?? level;
   const timeline = facts.timeline;
-  const turn = guidance(timeline ?? { effects:[] },caster.actor ?? timeline?.target ?? "",
+  const actor = caster.actor ?? timeline?.target ?? "";
+  const busy = !!timeline && occupiedByCast(timeline,actor).length > 0;
+  const turn = guidance(timeline ?? { effects:[] },actor,
     !caster.actor || caster.actor === timeline?.target ? timeline?.used : undefined,facts.restricted);
   const blocked = (action: "standard" | "fullRound") =>
     [...facts.limits,...turn?.find(row => row.action === action)?.reasons ?? []];
@@ -206,7 +208,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   }
   function prepare(picks: readonly Preparation[], study: Study) {
     const reasons: string[] = [...facts.limits];
-    if (timeline?.pending?.costs.some(c => c.source === caster.id)) reasons.push("Resolve pending cast before preparation");
+    if (busy) reasons.push("Resolve pending cast before preparation");
     const fresh = study.mode === "daily";
     if (!Number.isFinite(study.minutes) || study.minutes < 0) reasons.push("Invalid study duration");
     if (!picks.length && study.mode === "later") reasons.push("No spells selected");
@@ -432,15 +434,16 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   } : undefined;
   const learning = !free ? [] : Array.from({ length:level },(_,i) => ({
     level:i+1, count:i ? 2 : free.firstLevel, highest:progression[i]!.length - 1,
-    intelligence:i ? (i === level - 1 ? facts.capacity : facts.intelligence?.[i] ?? facts.capacity) : facts.initial,
+    intelligence:i ? facts.intelligence?.[i] ?? facts.capacity : facts.initial,
   }));
   function unavailable(id:string) {
     const reasons = [...preparationIssues.find(issue => issue.preparation === id)?.reasons ?? []];
-    if (timeline?.pending?.costs.some(c => c.source === caster.id && c.kind === "slot" && c.id === id))
+    if (busy && timeline?.pending?.costs.some(c => c.source === caster.id && c.kind === "slot" && c.id === id))
       reasons.push("Preparation reserved for pending cast");
     return reasons;
   }
-  const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable);
+  const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable,
+    [...facts.limits,...(busy ? ["Resolve pending cast before spellbook work"] : [])]);
   const preparationIssues = caster.preparations.flatMap((pick,index) => {
     const reasons = validate(pick,false);
     if (caster.preparations.some((other,i) => i !== index &&

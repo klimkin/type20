@@ -108,3 +108,28 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
   return { active: [...active.values()], attempted, blocked,
     grants: Object.fromEntries([...sources].map(([id, parents]) => [id, [...parents].sort()])) };
 }
+
+// A physical item can confer a feat the character already has. Preserve
+// each item's charge account and any real instance collisions. Prefer an
+// explicit feat pick, then a stable item ID independent of inventory order.
+export function shareWornFeats(records: Map<string,Definition>, roots: Entry[], worn: Set<Entry>,
+  aliases?: Map<string,string>) {
+  if (!worn.size) return roots;
+  const owners = new Map<string,Entry>();
+  const instances = new Set<string>();
+  const collisions = new Set<string>();
+  for (const entry of roots) {
+    const instance = key(entry);
+    if (instances.has(instance)) collisions.add(instance);
+    instances.add(instance);
+    if (records.get(entry.id)?.component !== "Feat") continue;
+    const other = owners.get(entry.id);
+    if (!other || (worn.has(other) && (!worn.has(entry) || instance < key(other)))) owners.set(entry.id,entry);
+  }
+  return roots.filter(entry => {
+    const owner = owners.get(entry.id);
+    if (!owner || owner === entry || !worn.has(entry) || collisions.has(key(entry))) return true;
+    aliases?.set(key(entry),key(owner));
+    return false;
+  });
+}

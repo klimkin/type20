@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { choose, hasFeat, hero, insight, pickOf, skillBonus, skills } from "type20/pf1";
+import { program as p } from "type20/core";
+import { against, choose, hasFeat, hero, insight, pickOf, skillBonus, skills } from "type20/pf1";
 import { abilityScore, add, adjustment, atLeast, catalog, checks, enhancement, feat, prerequisite, when } from "type20/pf1";
 import { createSimulator, type Build, type Caster, type Request } from "type20/simulator";
 import { coreProgression, coreSpells, corePools } from "type20/simulator/core";
@@ -156,6 +157,11 @@ test("Forewarned has a single initiative source even with a compiled replacement
     const result = sheet.totals.Initiative!;
     expect(result.sources.filter(s => s.instance === "feature/forewarned")).toHaveLength(1);
     expect(result.value).toBe(replacement ? 5 : 6);
+    for (const includes of [[],["feature/forewarned"]]) {
+      const imported = { Initiative:{value:result.value!,includes:["pFast",...includes]} };
+      const replay = engine.evaluate({build:wizard,entries:[{id:"pFast"}],imported});
+      expect(replay.totals.Initiative!.status).toBe(includes.length ? "imported" : "unresolved");
+    }
   }
 });
 
@@ -170,4 +176,59 @@ test("shared pool formulas validate their controls and preserve saved expenditur
   expect(engine.resolve(request,"pDrill").change).toMatchObject({ before:2,after:3 });
   expect(() => make([pool,pool])).toThrow(/duplicate pool/);
   expect(() => make([{...pool,controls:[{rule:"missing",cost:1}]}])).toThrow(/Invalid control/);
+});
+
+// Pack grants a situational Knowledge bonus. Each ring has its own daily charge.
+test("shared feat effects preserve physical charges and situational skill notes", () => {
+  const pack = feat({id:"fPack",name:"Pack",effects:[against("dragons",add(checks.knowledge,insight(2)))]});
+  const engine = createSimulator(buildRulesPackage({revision:"rings",progression:coreProgression},
+    catalog({name:"Test",records:[pack]})));
+  const items = ["a","b"].map(instance => ({instance,location:"equipped" as const,rule:"fPack",id:"ring",weight:0,
+    charges:{maximum:1,cost:1,recovery:"daily" as const}}));
+  for (const feat of [[],["fPack"]]) for (const order of [items,[...items].reverse()]) {
+    const request = {build:{...build,levels:[{class:"Warrior",choices:{feat}}]},entries:[],
+      equipment:{size:"medium" as const,items:order},spent:{a:1,b:0}};
+    const result = engine.evaluate(request);
+    expect(result.diagnostics.some(d => d.message === "Duplicate feat")).toBe(false);
+    expect(result.entries[feat[0] ?? "a"]?.id).toBe("fPack");
+    expect(engine.resolve(request,"a").reasons).toEqual(["Insufficient uses"]);
+    expect(engine.resolve(request,"b").change).toMatchObject({pool:"b",before:0,after:1});
+    expect(engine.rest(request).next!.spent!.a).toBe(1);
+    expect(engine.rest(request,{newDay:true,interrupted:true}).next!.spent!.a).toBe(0);
+    expect(engine.check(request,"skKnowLoc",{dc:10}).notes.map(n => n.target)).toEqual(["AllKnow"]);
+    expect(engine.check(request,"skPercep").notes).toEqual([]);
+    const hurt = {...request,health:{hp:-3,maximum:8,constitution:10}};
+    expect(engine.evaluate(hurt).checks.skPercep!.available).toBe(false);
+    expect(engine.check(hurt,"skPercep").reasons).toEqual(["Cannot act while dying"]);
+  }
+  const classic = engine.evaluate({character:{scores},entries:[],compatibility:"heroLab",equipment:{size:"medium",items}});
+  expect(classic.entries.a?.id).toBe("fPack");
+  expect(classic.entries.b?.id).toBe("fPack");
+});
+
+// Core Rulebook, Fighter bravery and armor mastery, Rogue advanced talents.
+test("class levels supply automatic defenses but improved evasion requires a choice", () => {
+  const armor = {id:"mail",instance:"mail",location:"equipped" as const,weight:0,
+    defense:{kind:"light" as const,bonus:3,checkPenalty:0,failure:0}};
+  const equipment = {size:"medium" as const,items:[armor]};
+  const supplied = api.evaluate({character:{scores,classes:{Fighter:19}},entries:[],equipment});
+  expect(supplied.defenses).toMatchObject({bravery:5,armorMastery:5});
+  const levels = Array.from({length:19},() => ({class:"Fighter",roll:4}));
+  expect(api.evaluate({build:{...build,levels},entries:[],equipment}).defenses).toMatchObject({bravery:5,armorMastery:5});
+  const rogue = Array.from({length:10},(_,i) => ({class:"Rogue",roll:4,
+    ...(i===9 && {choices:{rogueTalent:["improvedEvasion"]}})}));
+  expect(api.evaluate({build:{...build,levels:rogue},entries:[]}).defenses.improvedEvasion).toBe(true);
+  expect(api.evaluate({character:{scores,classes:{Rogue:10}},entries:[]}).defenses.improvedEvasion).toBeUndefined();
+});
+
+// Each iteration in this program tests one independent stop condition before the write.
+test("range and pick iterations retain only their own guard", () => {
+  const ix = p.local("ix");
+  const body = [p.stopIf(p.lt(1,0)),p.bonus("resistance",p.child("svWill"),1)];
+  const loop = feat({id:"fLoop",name:"Loop",programs:[
+    p.on("display",[p.declare(ix),p.range(ix,1,2,body),p.forEachPick("BaseAttr",body)]),
+  ]});
+  const engine = createSimulator(buildRulesPackage({revision:"loop"},catalog({name:"Test",records:[loop]})));
+  const sheet = engine.evaluate({character:{scores,saves:{svWill:0}},entries:[{id:"fLoop"}]});
+  expect(sheet.totals.svWill!.sources.map(s => s.conditions?.length)).toEqual([1,1,1,1,1,1,1,1]);
 });

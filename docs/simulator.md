@@ -67,7 +67,8 @@ the same uncertainty. Each affected entry gets a `livename` diagnostic
 for each unreliable check. Other contributions remain in effect.
 
 For an imported AC that already includes an active ward, supply
-`imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs.
+`imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs,
+including `feature/forewarned` for Initiative if that bonus is present.
 When that ward ends, the total becomes unresolved and retains 18 as
 `lastKnown`. Supply the underlying facts before using a recalculated value.
 For imported skills supply the linked ability on the skill or include
@@ -236,6 +237,9 @@ instance, timing, expression and Boolean result. Contributions carry
 the enclosing decisions at the write. A disabled adjustment can have
 a true stop test with no bonus. This trace covers control flow only.
 
+For prerequisites, explicit entries and their feat grants are starting
+facts unless dated. Use the timeline for temporary grants. Current
+equipment only participates in history with a stated start level.
 For builds, set `permanentFromLevel` on an entry or equipped rule to its
 first qualifying character level. Advancement replays these rules at
 each eligible level. Intelligence can raise earlier rank budgets without
@@ -248,7 +252,9 @@ rate per class or character level, and an optional lasting ability modifier.
 Controls specify source rule IDs and costs. An empty list on a feature
 gives a unit cost at `feature/<name>`. The sample `corePools` covers
 [Prescience and Foretell](https://legacy.aonprd.com/advancedplayersguide/coreClasses/wizard.html).
-An equipped item can specify `charges` with maximum, cost and recovery.
+An equipped item can specify `charges` with maximum, cost and recovery
+(`daily` or `rest`). Worn items that grant the same feat share one
+effect in Pathfinder mode. Each still has its own charges.
 Store expenditures under `request.spent` keyed by pool ID or item instance.
 
 Include `casters` for `preview(request, build, equipment?)` to compare
@@ -268,6 +274,10 @@ Resolve pending casts first. See [Combat](https://legacy.aonprd.com/coreRulebook
 and [reconciliation examples](../test/simulator-reconciliation.test.ts).
 
 ### Resolve a turn
+
+With a supplied character, the Fighter progression provides bravery and
+armor mastery. An eligible rogue's improved evasion is unknown without
+a build that records the talent choices.
 
 Use `evaluate(request).checks.skUseMagic` for eligibility and the
 modifier. Zero ranks can leave a positive modifier but prevent a roll.
@@ -343,8 +353,11 @@ Use `learn(bookId, { 1: firstChoices, 2: laterChoices })` for one or
 more earned levels. The proposal includes the starting cantrips, tracks
 claimed levels in `learned` and lists outstanding levels separately.
 With a build, earlier levels use the Intelligence recorded at that step.
-The current level uses lasting capacity including any explicit override.
-First-level selections use starting Intelligence.
+An explicit capacity override applies to learning only when the current
+character level is a wizard level. Without history, use lasting capacity.
+First-level selections use starting Intelligence. Learning records a
+level choice. Incapacitation and pending casts block preparation, copying,
+borrowing and replacement for the actor, while leaving level choices open.
 Supply enough spell definitions for the choices. The sample list alone
 does not cover every starting selection.
 
@@ -362,8 +375,8 @@ compiled prerequisites against the character, casting class and spell
 `tags`, adds slot increases and returns the selected IDs. Supply range
 and duration tags on custom spells, such as `sRange.Touch` and
 `sDuration.Minute`. Missing metadata blocks a modifier that needs it.
-For mechanical
-changes, map the IDs to `extend` or a fixed increase of `heighten` in
+Use exact tag spelling. For mechanical changes, map the IDs to
+`extend` or a fixed increase of `heighten` in
 `metamagicEffects`. Other modifiers affect eligibility and slot cost only.
 The legacy Extend flag remains available. Check `occupancy` for open,
 prepared and spent slots and `preparationIssues` after a build change.

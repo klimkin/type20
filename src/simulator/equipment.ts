@@ -37,7 +37,7 @@ export type Item = {
   rule?: string;
   permanentFromLevel?: number;
   slot?: string;
-  charges?: { maximum: number; cost: number; recovery?: "rest" };
+  charges?: { maximum: number; cost: number; recovery?: import("./index").Resource["recovery"] };
 };
 export type Equipment = {
   items: readonly Item[];

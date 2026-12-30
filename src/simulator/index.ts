@@ -1,3 +1,4 @@
+import { checkSpellTags } from "./tags";
 import { tagFilter } from "./script";
 import { resourcesFor } from "./resources";
 export type { PoolRule } from "./resources";
@@ -11,7 +12,7 @@ import { equipped, takesCheckPenalty, withProficiencies, type Equipment } from "
 export type { Defense, Equipment, Item, WeaponProfile } from "./equipment";
 import { advance, matches, modifier, requirements, skillAbility, type Build, type Attribute } from "./advancement";
 export type { Build, Level, Progression, Attribute } from "./advancement";
-import { expand, key } from "./grants";
+import { expand, key, shareWornFeats } from "./grants";
 import type { RulePackage } from "./catalog";
 import { cmdBonusFields, explain, evaluator, RuleFailure, type Contribution, type Character, type Entry } from "./pathfinder";
 
@@ -122,10 +123,13 @@ export function createSimulator(catalog: RulePackage) {
     for (const item of (request.equipment ?? request.character?.equipment)?.items ?? []) if (item.rule && equipped(item))
       supplied.push({ id:item.rule, instance:item.instance, fields:{ gIsEquip:1 },
         ...(item.permanentFromLevel !== undefined && { permanentFromLevel:item.permanentFromLevel }) });
+    const worn = new Set(supplied.slice(request.entries.length));
+    const sharedFeats = (roots:Entry[], aliases?:Map<string,string>) => request.compatibility === "heroLab" ?
+      roots : shareWornFeats(records,roots,worn,aliases);
     const history = supplied.filter((e,i) => i < request.entries.length || e.permanentFromLevel !== undefined);
     const advancement = build && advance(build, catalog.progression!, records, history, (base,permanent) => {
       const issues: Diagnostic[] = [];
-      const graph = expand(records,permanent,issues,base.classes);
+      const graph = expand(records,sharedFeats(permanent),issues,base.classes);
       if (issues.length) throw Error(issues[0]!.message);
       return run(base,...graph.active).scores;
     });
@@ -139,11 +143,13 @@ export function createSimulator(catalog: RulePackage) {
     const character: Character = { ...base, casterLevels, ...(equipment && {
       equipment: { ...equipment, armorTraining: advancement?.features.armorTraining ?? equipment.armorTraining ?? 0 },
     }), ...((advancement?.features.uncannyDodge || (base.classes?.Rogue ?? 0) >= 4) && { uncannyDodge: true }) };
-    const entries = [...supplied.filter(e => !build || e.permanentFromLevel === undefined ||
+    const roots = [...supplied.filter(e => !build || e.permanentFromLevel === undefined ||
       e.permanentFromLevel <= build.levels.length), ...advancement?.entries ?? []];
     const timeline = request.timeline;
     for (const effect of timeline?.effects ?? []) if (effect.rule && effect.targets.includes(timeline!.target))
-      entries.push({ id: effect.rule, instance: effect.instance });
+      roots.push({ id: effect.rule, instance: effect.instance });
+    const aliases = new Map<string,string>();
+    const entries = sharedFeats(roots,aliases);
     const diagnostics: Diagnostic[] = [];
     const failed = new Set<string>();
     const unknown = new Map<string, Entry>();
@@ -281,7 +287,7 @@ export function createSimulator(catalog: RulePackage) {
     }
     for (const [field, saved] of Object.entries(imported ?? {})) {
       const sources = totals[field]?.sources ?? [];
-      const expired = saved.includes.filter(id => !sources.some(s => s.instance === id && s.timing === "Equipment") &&
+      const expired = saved.includes.filter(id => !sources.some(s => s.instance === id && (s.timing === "Equipment" || s.timing === "Class")) &&
         !equipment?.items.some(item => item.instance === id && equipped(item)) && !active.some(entry => {
         if (key(entry) !== id) return false;
         const fields = result.entries[id]!;
@@ -313,7 +319,7 @@ export function createSimulator(catalog: RulePackage) {
       }
     }
     const { actions,resources } = resourcesFor(request,catalog.pools ?? [],character,
-      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,diagnostics);
+      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,aliases,diagnostics);
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
@@ -327,10 +333,14 @@ export function createSimulator(catalog: RulePackage) {
       delete modifiers[id];
     }
     const rogue = character.classes?.Rogue ?? 0;
+    const fighter = character.classes?.Fighter ?? 0;
+    const featureCount = (id:string) => advancement ? advancement.features[id] ?? 0 : !fighter ? 0 :
+      catalog.progression?.classes.Fighter?.features[id]?.filter(at => at <= fighter).length;
+    const mastery = featureCount("armorMastery");
     const defenses = {
-      bravery: advancement?.features.bravery ?? 0,
-      armorMastery: advancement?.features.armorMastery && equipment?.items.some(i => i.defense && equipped(i)) ? 5 : 0,
-      improvedEvasion: !!advancement?.features.improvedEvasion && (gear?.evasion ?? true),
+      bravery: featureCount("bravery"),
+      armorMastery: mastery === undefined ? undefined : mastery && equipment?.items.some(i => i.defense && equipped(i)) ? 5 : 0,
+      improvedEvasion: !advancement && rogue >= 10 ? undefined : !!advancement?.features.improvedEvasion && (gear?.evasion ?? true),
       trapfinding: rogue ? Math.max(1, Math.floor(rogue / 2)) : 0,
       trapSense: Math.floor(rogue / 3),
       evasion: rogue >= 2 && (gear?.evasion ?? true),
@@ -368,7 +378,7 @@ export function createSimulator(catalog: RulePackage) {
     const limits = current && !health ? ["Unresolved health"] : incapacitated(health);
     const restricted = health && ["staggered","disabled"].includes(condition(health));
     const turn = timeline ? guidance(timeline,timeline.target,timeline.used,!!restricted) : undefined;
-    if (limits.length) for (const action of [...actions,...turn ?? []]) {
+    if (limits.length) for (const action of [...actions,...turn ?? [],...Object.values(checks)]) {
       action.reasons.push(...limits);
       action.available = false;
     }
@@ -384,7 +394,7 @@ export function createSimulator(catalog: RulePackage) {
   function check(request: Request, skill: string, input: SkillAttempt = {}) {
     const result = evaluate(request);
     const row = Object.hasOwn(result.checks,skill) ? result.checks[skill] : undefined;
-    const reasons = [...row?.reasons ?? ["Unknown skill"],...result.limits];
+    const reasons = [...row?.reasons ?? ["Unknown skill",...result.limits]];
     const { die,dc,take } = input;
     if (row?.maximumDC && !input.library && (dc === undefined || dc > row.maximumDC))
       reasons.push("Untrained Knowledge requires DC 10 or lower or a library");
@@ -400,9 +410,10 @@ export function createSimulator(catalog: RulePackage) {
     const modifier = row?.modifier === undefined ? undefined : row.modifier + tools + trap;
     const roll = take ?? die;
     const total = !reasons.length && modifier !== undefined && roll !== undefined ? modifier + roll : undefined;
+    const applicable = targets(result.advancement?.character ?? request.character!,skill);
     return { available:!reasons.length,reasons,modifier,tools,trap,total,
       ...(total !== undefined && dc !== undefined && { passed:total >= dc }),
-      notes:result.notes.filter(note => note.target === skill || note.target === "AllSkills") };
+      notes:result.notes.filter(note => applicable.includes(note.target)) };
   }
   function resolve(request: Request, instance: string, operation: "spend" | "restore" = "spend") {
     const { actions,resources,limits } = evaluate(request);
@@ -461,6 +472,8 @@ export function createSimulator(catalog: RulePackage) {
   function modifierFor(entries: ReturnType<typeof evaluate>["entries"], id:string, caster:string, tags:readonly string[], checkFacts = false) {
     const power = records.get(id);
     if (!power || power.component !== "Metamagic") return { reasons: ["Missing metamagic definition"] };
+    try { checkSpellTags(tags); }
+    catch (error) { return { reasons:[String(error)],slotIncrease:Number(power.defaults.mmLevel) }; }
     const reasons = requirements(power, { tags:[...tags], carrierTags: ["SpellType." + caster] });
     if (checkFacts) for (const group of ["sRange.","sDuration."]) {
       if (power.requirements.some(rule => rule.script.includes("tagis[" + group)) &&
@@ -538,7 +551,8 @@ export function createSimulator(catalog: RulePackage) {
     const cl = caster.casterLevel ?? character.casterLevels?.[caster.class] ?? level;
     return casting(catalog.spells, { ...source, casterLevel: cl }, { level, score, charisma,
       metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags,true),
-      intelligence:result.advancement?.history.filter(step => step.class === "Wizard").map(step => step.intelligence) ?? [],
+      intelligence:result.advancement?.history.filter(step => step.class === "Wizard").map(step =>
+        step.level === result.level ? caster.capacityScores?.aINT ?? step.intelligence : step.intelligence) ?? [],
       limits:result.limits, restricted:!!result.restricted,
       ...(request.timeline && { timeline: request.timeline }),
       ...(resistance?.value !== undefined && { resistanceCheck: resistance.value + cl - (character.casterLevels?.[caster.class] ?? level) }),

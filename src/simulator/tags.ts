@@ -36,7 +36,7 @@ const native = {
   gType: ["Wonder", "Ring"],
   sLevel: ["3"],
   sDuration: ["Instant", "Permanent", "Concent", "Round", "Minute", "Hour", "PerLevel"],
-  sRange: ["Personal", "Touch"],
+  sRange: ["Personal", "Touch", "Close", "Medium", "Long", "Feet", "Fixed", "Unlimited"],
   sSchool: ["Abjur", "Conjur", "Divination", "Enchant", "Evocation", "Illusion", "Necromancy", "Transmutat", "Universal"],
   thingid: ["mNatural", "wUnarmed", "fClothCold", "xClimb", "xFly", "xSwim", "xBurrow"],
   wCategory: ["Melee", "Range"],
@@ -70,4 +70,10 @@ export function checkTag(name: string, known: readonly string[] = []) {
     if (Object.hasOwn(native, group) || known.some(t => t.startsWith(group + "."))) return;
   }
   throw Error("Unknown simulation tag: " + name);
+}
+
+// Spell metadata is concrete. Wildcards only make sense in a query.
+export function checkSpellTags(tags: readonly string[]) {
+  for (const tag of tags) if (/^s(range|duration)(\.|$)/i.test(tag) && !supported.has(tag) && !/^sRange\.\d+$/.test(tag))
+    throw Error("Unknown spell tag: " + tag);
 }

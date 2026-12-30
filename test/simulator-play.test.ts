@@ -75,6 +75,8 @@ test("noncasters need training and an actual successful roll for the chosen devi
   expect(api.activate(trained,wand,{ ...target, rolls:{ activate:7 } }).costs[0]?.kind).toBe("wand");
   const scroll = { ...wand, kind:"scroll" as const };
   expect(api.activate(trained,scroll,target).checks[0]?.dc).toBe(26);
+  const communal = { ...scroll,spell:"communalDarkvision",casterLevel:5 };
+  expect(api.activate(trained,communal,{instance:"read",rolls:{decipher:20}}).decipher).toEqual({ticks:10,passed:true});
   const use = { ...target, rolls:{ decipher:13, activate:8 } };
   expect(api.activate(trained,scroll,use)).toMatchObject({ decipher:{ ticks:10,passed:true }, costs:[], available:false });
   expect(api.activate(trained,{ ...scroll,deciphered:true },use).costs[0]?.kind).toBe("scroll");
@@ -172,6 +174,8 @@ test("later talents unlock at selection and mastery applies to the chosen weapon
   expect(rogue("fastStealth").history[3]!.unlocks).toContain("fastStealth");
   expect(rogue("bleedingAttack").issues[0]?.message).toContain("duplicate");
   expect(rogue("slipperyMind").issues[0]?.message).toContain("prerequisites");
+  for (const id of ["finesseRogue","weaponTraining"])
+    expect(rogue(id).issues[0]?.message).toBe("Missing rule for granted feat");
   const mastery = { ...build,levels:Array.from({length:20},(_,i) => ({ class:"Fighter",roll:5,
     ...(i === 19 && { choices:{ weaponMastery:["wGreatsword"] } }) })) };
   const great: Item = { ...sword,id:"wGreatsword",weapon:{ ...sword.weapon!,grip:"two",dice:2,sides:6 } };
@@ -193,6 +197,9 @@ test("situational checks distinguish a trap search, available tools and safe ret
   const novice = { character:{ skills:{ skKnowLoc:{base:2,ranks:0} } },entries:[] };
   expect(api.check(novice,"skKnowLoc",{ dc:11 }).available).toBe(false);
   expect(api.check(novice,"skKnowLoc",{ dc:10,die:8 }).passed).toBe(true);
+  expect(api.check(novice,"skKnowLoc",{ dc:11,library:true,die:9 }).passed).toBe(true);
+  const noviceTrap = { character:{skills:{skDisable:{base:2,ranks:1}}},entries:[] };
+  expect(api.check(noviceTrap,"skDisable",{magicTrap:true}).reasons).toEqual(["Trapfinding required"]);
 });
 
 // Companion plan, shared daily uses. The example token costs two of five charges per activation.

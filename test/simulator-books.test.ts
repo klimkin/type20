@@ -44,6 +44,11 @@ test("learning observes historical Intelligence, current overrides and previousl
   const build = {scores:{aSTR:10,aDEX:10,aCON:10,aINT:11,aWIS:10,aCHA:10},speed:30,
     levels:Array.from({length:5},(_,i) => ({class:"Wizard",roll:3,...(i===3 && {increase:"aINT" as const})}))};
   const request = {build,entries:[]};
+  const laterFighter = { ...build,levels:[...build.levels.slice(0,3),{class:"Fighter",roll:5,increase:"aINT" as const}] };
+  for (const caster of [wizard,{ ...wizard,capacityScores:{aINT:16} }]) {
+    const after = api.spells({build:laterFighter,entries:[]},caster);
+    expect(after.learn(book.id,{3:batch[3]}).proposed).toBeUndefined();
+  }
   const student = api.spells(request,{ ...wizard,capacityScores:{aINT:16} });
   expect(student.learn(book.id,{3:batch[3]}).proposed).toBeUndefined();
   expect(student.learn(book.id,{5:["haste","blur"]}).reasons).toEqual([]);
@@ -104,13 +109,36 @@ test("owned copies require no check, replacement requires a valid free preparati
   const pending = api.spells(high,eye).cast({ instance:"eye",targets:["pc"],via:{kind:"prepared",id:"ward"} }).pending!;
   const busy = api.spells({ ...high,timeline:{pending,effects:[],target:"pc"} },eye);
   expect(busy.replace(book.id,"ward").proposed).toBeUndefined();
-  expect(busy.prepare([],later).proposed).toBeUndefined();
+  const picks = [{ ...ward,id:"fresh" }];
+  const loaded = {...eye,books:[{ ...book,spells:[ward.spell] }]};
+  const user = { ...high,character:{classes:{ Wizard:8,Cleric:1 },scores:{aINT:16,aWIS:14}} };
+  const priest: Caster = { id:"priest",class:"Cleric",actor:"pc",preparations:[] };
+  // Core Rulebook, Casting Time. The actor is occupied even if the spell came from a scroll.
+  for (const costs of [pending.costs,[{ kind:"scroll" as const,source:"item",id:"item" }]]) {
+    const request = {...user,timeline:{target:"pc",effects:[],pending:{...pending,costs}}};
+    for (const caster of [loaded,priest]) {
+      const here = api.spells(request,caster).prepare(picks,later);
+      expect(here.reasons).toEqual(["Resolve pending cast before preparation"]);
+      expect(here.proposed).toBeUndefined();
+      expect(api.spells(request,{...caster,actor:"ally"}).prepare(picks,later).reasons).toEqual([]);
+    }
+  }
+  // Core Rulebook, Dying. Character creation choices remain independent of turn actions.
+  const hurt = api.spells({ ...user,health:{hp:-3,maximum:30,constitution:10} },{...eye,books:[book,volume]});
+  expect(hurt.prepare([{ ...ward,id:"ray",spell:"haste",slots:["3:1"] }],later).reasons).toEqual(["Cannot act while dying"]);
+  expect(hurt.copy(book.id,source,true).proposed).toBeUndefined();
+  expect(hurt.replace(book.id,"ward").proposed).toBeUndefined();
 });
 
 // docs/metamagic.md. This trial excludes instantaneous and non-wizard spells.
 test("caster, range, duration, duplication, bond and ability constraints survive compilation", () => {
   const user = { ...pc,character:{ scores:{ aINT:16,aWIS:16 },classes:{ Wizard:5,Cleric:5 } } };
   const use = (spell:string,...metamagic:string[]) => ({ ...ward,spell,slots:["3:1"],metamagic });
+  for (const tag of ["sRange.personal","sDuration.instant","sRange.?"]) {
+    const spells = { ...coreSpells,trial:{ ...coreSpells.readMagic!,tags:[tag] } };
+    expect(() => buildRulesPackage({ revision:"tags",spells })).toThrow(/Unknown spell tag/);
+    expect(api.metamagic(user,"mmRange","cHelpWiz",[tag]).reasons.join()).toContain("Unknown spell tag");
+  }
   const issues = (pick:Preparation) => api.spells(user,{ ...wizard,extend:true,preparations:[pick] }).preparationIssues;
   expect(issues(use(ward.spell,"mmOnly"))).toEqual([]);
   expect(issues(use("scorchingRay","mmOnly"))[0]!.reasons).toContain("Cannot modify instantaneous spells.");

@@ -10,7 +10,7 @@ type Copy = {
 // physical page count. A proposal never mutates either volume.
 export function library(caster: Caster, lookup: (id:string) => Spell | undefined, school:string | undefined,
   grants: readonly { level:number; count:number | undefined; highest:number; intelligence:number | undefined }[],
-  cantrips: readonly string[], requirements: string[], unavailable: (id:string) => string[]) {
+  cantrips: readonly string[], requirements: string[], unavailable: (id:string) => string[], limits: readonly string[]) {
   const books = caster.books ?? [];
   const find = (id:string) => {
     const matches = books.filter(b => b.id === id);
@@ -69,7 +69,7 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
   function copy(bookId:string, source:Source, learned:boolean): Copy {
     const spell = lookup(source.spell);
     const n = spell?.levels.Wizard;
-    const reasons:string[] = [];
+    const reasons = [...limits];
     let duplicate = false;
     if (source.kind === "book") {
       const from = find(source.id);
@@ -94,7 +94,7 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
   function borrow(bookId:string,id:string,deciphered:boolean,passed:boolean) {
     const book = find(bookId);
     const n = lookup(id)?.levels.Wizard;
-    const reasons:string[] = [];
+    const reasons = [...limits];
     if (caster.class !== "Wizard" || n === undefined || !book?.accessible || !book.borrowed || !book.spells.includes(id) ||
       !books.some(b => !b.borrowed && b.spells.includes(id))) reasons.push("Known spell in a borrowed book required");
     if (!deciphered) reasons.push("Decipher the writing first");
@@ -109,7 +109,7 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
     const picks = caster.preparations.filter(p => p.id === preparation);
     const pick = picks[0];
     const n = pick && lookup(pick.spell)?.levels.Wizard;
-    const reasons:string[] = [];
+    const reasons = [...limits];
     if (!pick || picks.length !== 1 || pick.spent || n === undefined)
       return { reasons:["Unspent wizard preparation required"] };
     reasons.push(...unavailable(preparation));
