@@ -9,7 +9,7 @@ type Loop = { source: string };
 type Destination = { target: string; loop?: Loop };
 type Line = { reads: Set<Destination>; writes: Set<Destination>; guards: Set<Destination>; loop?: Loop };
 export type TitlePlan = Map<string, Map<number, Line>>;
-type Input = { from: Input[]; check?: Line; guard?: Line };
+type Input = { from: Input[]; control?: Input[]; check?: Line; guard?: Line };
 type Variables = Map<string, Input>;
 
 export function titlePlan(events: readonly { body: string }[], procedures: ReadonlyMap<string,string>) {
@@ -20,6 +20,7 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
   const privateLocals = new Map<string, Variables>();
   const stack = new Set<string>();
   const titles = new Map<Destination, Input>();
+  const collectionsBySource = new Map<string, Map<number, Loop>>();
 
   // Give a loop its own input nodes. The last value on one pass feeds the
   // next pass, without changing what an earlier script read before the loop.
@@ -44,6 +45,8 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
     const lines = scriptLines(source);
     const trace = plan.get(source) ?? new Map<number, Line>();
     plan.set(source, trace);
+    const sites = collectionsBySource.get(source) ?? new Map<number, Loop>();
+    collectionsBySource.set(source,sites);
     const guards = [outer];
     const loops: Input[] = [];
     const collections = [collection];
@@ -59,14 +62,20 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
         if (line === "nexteach") collections.pop();
         continue;
       }
-      const input: Input = { from: [guards.at(-1)!, ...exits] };
+      const control = [guards.at(-1)!, ...exits];
+      const input: Input = { from: [...control], control };
       const guarded = conditional || guards.length > 1 || exits.length > 0;
       if (/^(while |for |foreach )/.test(line)) {
         iterations.push(new Map());
         loops.push(input);
       }
       const current = collections.at(-1);
-      if (line.startsWith("foreach ")) collections.push({ source: raw });
+      if (line.startsWith("foreach ")) {
+        // A procedure can run more than once. Its compiled statements
+        // and lexical loop identities are shared by all invocations.
+        if (!sites.has(i)) sites.set(i, { source: raw });
+        collections.push(sites.get(i)!);
+      }
       function record() {
         let info = trace.get(i);
         if (!info) trace.set(i, info = { reads: new Set(), writes: new Set(), guards: new Set(),
@@ -85,7 +94,10 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
       if (line.startsWith("elseif")) guards[guards.length - 1] = input;
       if (/^done(if\b|$)/.test(line)) {
         exits.push(input);
-        for (const loop of loops) loop.from.push(input);
+        for (const loop of loops) {
+          loop.from.push(input);
+          loop.control!.push(input);
+        }
       }
       const name = /^var (\w+) as /.exec(line)?.[1];
       if (name && !locals.has(name)) locals.set(name, { from: [] });
@@ -108,10 +120,9 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
       const store = target.includes("[") ? fields : locals;
       const previous = slot(store,target);
       const title = target.endsWith("field[livename].text");
-      // Every title write is tracked separately by its actual owner.
-      // Two loops using eachpick need not visit any of the same picks.
-      if (!title && (set[2] !== "=" || guarded)) input.from.push(previous);
-      store.set(target, input);
+      // A later read can see the combined value. Only the new contribution
+      // belongs to this write, since eachpick can name different recipients.
+      store.set(target, set[2] !== "=" || guarded ? { from: [input, previous] } : input);
       if (title) {
         const loop = /^(eachpick|focus)\./.test(target) && collections.at(-1);
         const destination = { target, ...(loop && { loop }) };
@@ -145,8 +156,18 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
       if (visited.has(value)) continue;
       visited.add(value);
       value.check?.reads.add(target);
-      if (affected.has(value)) value.guard?.guards.add(target);
       pending.push(...value.from);
+    }
+    // Only control flow can skip this assignment. A check used to compute
+    // its value need not reach every pick in the surrounding collection.
+    visited.clear();
+    pending.push(input);
+    while (pending.length) {
+      const value = pending.pop()!;
+      if (visited.has(value)) continue;
+      visited.add(value);
+      if (affected.has(value)) value.guard?.guards.add(target);
+      if (value.control) pending.push(...value.control);
     }
   }
   return plan;

@@ -207,3 +207,60 @@ test("conditional annotations keep earlier, outer and excluded picks distinct", 
     if (id === "pTwo") expect(result.entries.other!.livename).toBe("Fixed");
   }
 });
+
+// A title read back after an append or optional replacement can still
+// contain the original check. Only the actual readers inherit that value.
+test("copying a title preserves earlier checks through appends and conditional edits", () => {
+  const pair = p.tagged("thingid","ioPair");
+  const item = wondrousItem({ id: "ioPair", name: "Pair", slot: "neck", cost: 1, effects: [] });
+  const copy = p.forEachPick("BaseEquip",[p.append(p.textField("livename",p.each),live)],pair);
+  const rule = (id: string, edit: p.Effect) =>
+    display(id,p.on("display",[p.set(live,p.format("",total)),edit,copy]));
+  const api = createSimulator(buildCatalog("copies",catalog({ name: "Gear", records: [item] }),[
+    rule("pAppend",p.append(live,"!")),
+    rule("pEdit",p.when(p.absent(p.numberField("pIsOn")),[p.set(live,"Fixed")])),
+  ]));
+  for (const id of ["pAppend","pEdit"]) for (const value of [4,7]) {
+    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair"] },
+      imported: imported(value), entries: [{ id: "ioPair", instance: "left" },
+        { id: "ioPair", instance: "right", fields: { livename: "Named" } },{ id, instance: "writer" }] });
+    const text = id === "pAppend" ? "4!" : "4";
+    expect(result.entries.left!.livename).toBe(value === 4 ? text : undefined);
+    expect(result.entries.right!.livename).toBe(value === 4 ? "Named" + text : undefined);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
+      .toEqual(value === 4 ? [] : ["left","right","writer"]);
+  }
+});
+
+// A check can change the text written to equipped gear, but cannot
+// override the independent equipment requirement on another instance.
+test("value guards and repeated calls respect the destination's own equipment guard", () => {
+  const item = wondrousItem({ id: "ioPair", name: "Pair", slot: "neck", cost: 1, effects: [] });
+  const on = (...effects: p.Effect[]) => p.on("display",effects);
+  const n = p.local("n"), ready = p.atLeast(total,5), name = p.textField("livename",p.each);
+  const worn = (action: p.Effect) => p.forEachPick("BaseEquip",[
+    p.when(p.present(p.numberField("gIsEquip",p.each)),[action]),
+  ], p.tagged("thingid","ioPair"));
+  const mark = worn(p.when(ready,[p.append(name,"Ready")]));
+  const proc = p.procedure("ptMark",{},() => [mark]);
+  const api = createSimulator(buildCatalog("values",[
+    dataFile("Procs",[compileProcedure(proc.definition)]),
+    catalog({ name: "Gear", records: [item] }),
+    display("pVar",on(p.declare(n),p.set(n,0),p.when(ready,[p.set(n,1)]),worn(p.append(name,p.format("",n))))),
+    display("pState",on(p.when(ready,[p.set(p.state.text(),"Ready")])),on(worn(p.append(name,p.state.text())))),
+    display("pOnce",on(proc.invoke())),display("pAgain",on(proc.invoke(),proc.invoke())),
+    display("pEvents",on(mark),on(mark)),
+  ]));
+  for (const id of ["pVar","pState","pOnce","pAgain","pEvents"]) for (const base of [0,3]) {
+    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair"],
+      skills: { skStealth: { base, ability: "aDEX" } } }, imported: imported(9), entries: [
+      { id: "ioPair", instance: "left", fields: { gIsEquip: 1 } },
+      { id: "ioPair", instance: "right", fields: { livename: "Named" } },
+      { id, fields: { abText: "" } },
+    ] });
+    expect(result.blocked).toEqual([]);
+    expect(result.entries.left!.livename).toBeUndefined();
+    expect(result.entries.right!.livename).toBe("Named");
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance)).toEqual(["left"]);
+  }
+});
