@@ -66,9 +66,12 @@ pick is an active entry, the diagnostic belongs to that entry. Other
 contributions from the rule remain in effect. The simulator traces
 possible dependencies through local variables, successive loop iterations,
 procedure arguments, early exits and fields shared by one entry's scripts.
-The displayed pick is identified at the write. If a guard prevents the
-write, the simulator checks potential recipients instead. It can withhold
-a title conservatively when several paths or iterations share a field.
+The trace includes recipients at each write and those identifiable
+when a check-dependent condition runs. It can withhold titles
+conservatively across branches and iterations. Custom programs should
+select their recipient before testing the check. A target chosen only
+inside a skipped branch may be unknown. Use the structured totals for
+decisions even when a script supplies a display string.
 
 For an imported AC that already includes an active ward, supply
 `imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs.

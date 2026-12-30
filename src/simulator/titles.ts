@@ -5,10 +5,11 @@ export function scriptLines(source: string) {
   return source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
 }
 
-type Destination = { target: string; loop?: string };
-type Line = { reads: Set<Destination>; writes: Set<Destination> };
+type Loop = { source: string };
+type Destination = { target: string; loop?: Loop };
+type Line = { reads: Set<Destination>; writes: Set<Destination>; guards: Set<Destination>; loop?: Loop };
 export type TitlePlan = Map<string, Map<number, Line>>;
-type Input = { from: Input[]; check?: Line };
+type Input = { from: Input[]; check?: Line; guard?: Line };
 type Variables = Map<string, Input>;
 
 export function titlePlan(events: readonly { body: string }[], procedures: ReadonlyMap<string,string>) {
@@ -39,7 +40,7 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
     return value;
   }
 
-  function walk(source: string, locals: Variables, outer: Input, conditional = false, collection?: string) {
+  function walk(source: string, locals: Variables, outer: Input, conditional = false, collection?: Loop) {
     const lines = scriptLines(source);
     const trace = plan.get(source) ?? new Map<number, Line>();
     plan.set(source, trace);
@@ -64,13 +65,16 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
         iterations.push(new Map());
         loops.push(input);
       }
-      if (line.startsWith("foreach ")) collections.push(raw);
+      const current = collections.at(-1);
+      if (line.startsWith("foreach ")) collections.push({ source: raw });
       function record() {
         let info = trace.get(i);
-        if (!info) trace.set(i, info = { reads: new Set(), writes: new Set() });
+        if (!info) trace.set(i, info = { reads: new Set(), writes: new Set(), guards: new Set(),
+          ...(current && { loop: current }) });
         return info;
       }
       if (check.test(line)) input.check = record();
+      if (/^(?:if\b|elseif\b|while |foreach |doneif\b)/.test(line)) input.guard = record();
       const set = /^(\S+) ([+\-&]?=) (.*)$/.exec(line);
       const rhs = set ? set[3]! : line;
       for (const token of rhs.match(/(?:\w+(?:\[\w+\])?\.)*field\[\w+\]\.(?:text|value)|\b\w+\b/g) ?? []) {
@@ -103,9 +107,12 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
       const target = set[1]!;
       const store = target.includes("[") ? fields : locals;
       const previous = slot(store,target);
-      if (set[2] !== "=" || guarded) input.from.push(previous);
+      const title = target.endsWith("field[livename].text");
+      // Every title write is tracked separately by its actual owner.
+      // Two loops using eachpick need not visit any of the same picks.
+      if (!title && (set[2] !== "=" || guarded)) input.from.push(previous);
       store.set(target, input);
-      if (target.endsWith("field[livename].text")) {
+      if (title) {
         const loop = /^(eachpick|focus)\./.test(target) && collections.at(-1);
         const destination = { target, ...(loop && { loop }) };
         record().writes.add(destination);
@@ -117,7 +124,20 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
     privateLocals.clear();
     walk(event.body, new Map(), { from: [] });
   }
-  // Each input is visited once per display field, even for cyclic flows.
+  // A skipped title has no write to observe. Find the guards influenced
+  // by checks, so the interpreter can resolve recipients in that context.
+  const users = new Map<Input, Input[]>();
+  const affected = new Set<Input>();
+  const queue = [...titles.values()];
+  while (queue.length) {
+    const input = queue.pop()!;
+    if (users.has(input)) continue;
+    users.set(input, []);
+    if (input.check) affected.add(input);
+    queue.push(...input.from);
+  }
+  for (const input of users.keys()) for (const dependency of input.from) users.get(dependency)!.push(input);
+  for (const input of affected) for (const user of users.get(input)!) affected.add(user);
   for (const [target, input] of titles) {
     const pending = [input], visited = new Set<Input>();
     while (pending.length) {
@@ -125,6 +145,7 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
       if (visited.has(value)) continue;
       visited.add(value);
       value.check?.reads.add(target);
+      if (affected.has(value)) value.guard?.guards.add(target);
       pending.push(...value.from);
     }
   }

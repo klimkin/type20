@@ -161,3 +161,49 @@ test("a shared check reaches both recipients after changing loops or focus", () 
       .toEqual(value === 4 ? [] : ["left","right"]);
   }
 });
+
+// docs/simulator.md, a false guard can suppress a title. Observe it on
+// the affected iteration even if another instance received a write.
+test("conditional annotations keep earlier, outer and excluded picks distinct", () => {
+  const item = (id: string) => wondrousItem({ id, name: id, slot: "neck", cost: 1, effects: [] });
+  const pair = p.tagged("thingid","ioPair"), other = p.tagged("thingid","ioOther");
+  const each = p.textField("livename",p.each), focus = p.textField("livename",p.focus);
+  const n = p.local("n"), k = p.local("k");
+  const ready = p.atLeast(total,5);
+  const on = (...effects: p.Effect[]) => p.on("display",effects);
+  const rules = {
+    pPartial: on(p.declare(n),p.declare(k),p.set(n,0),p.forEachPick("BaseEquip",[
+      p.increase(n,1),p.set(k,0),p.when(p.eq(n,1),[p.set(k,1)]),p.when(ready,[p.set(k,1)]),
+      p.when(p.eq(k,1),[p.append(each,"*")]),
+    ],pair)),
+    pExit: on(p.forEachPick("BaseEquip",[p.append(each,"*"),p.stopIf(p.lt(total,5))],pair)),
+    pEquip: on(p.forEachPick("BaseEquip",[p.when(p.present(p.numberField("gIsEquip",p.each)),[
+      p.when(ready,[p.append(each,"Ready")]),
+    ])],pair)),
+    pTwo: on(p.forEachPick("BaseEquip",[p.append(each,p.format("",total))],pair),
+      p.forEachPick("BaseEquip",[p.append(each,"Fixed")],other)),
+    pInner: on(p.forEachPick("BaseEquip",[p.concentrate(p.each),p.forEachPick("BaseSkill",[
+      p.when(p.atLeast(p.numberField("skTotal",p.each),5),[p.append(focus,"Ready")]),
+    ],p.tagged("Helper","SkCatKnow"))],pair)),
+    pLate: on(p.declare(n),p.set(n,total),p.forEachPick("BaseEquip",[p.concentrate(p.each)],pair),
+      p.when(p.atLeast(n,5),[p.append(focus,"Ready")])),
+  };
+  const api = createSimulator(buildCatalog("guards",catalog({ name: "Gear", records: [item("ioPair"),item("ioOther")] }),
+    Object.entries(rules).map(([id,program]) => display(id,program))));
+  const supplied = { ...character, knownTags: ["thingid.ioPair","thingid.ioOther"],
+    skills: { ...character.skills, skKnowArca: { base: 4, knowledge: true } } };
+  for (const id of Object.keys(rules)) for (const value of [4,7]) {
+    const result = api.evaluate({ character: supplied, entries: [
+      { id: "ioPair", instance: "left", fields: { gIsEquip: 1 } },
+      { id: "ioPair", instance: "right", fields: { livename: "Named" } },
+      { id: "ioOther", instance: "other" },{ id },
+    ], imported: { ...imported(value), skKnowArca: { value, includes: [] } } });
+    expect(result.blocked).toEqual([]);
+    const affected = id === "pEquip" ? ["left"] : id === "pLate" ? ["right"] : ["left","right"];
+    const warnings = result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort();
+    expect(warnings).toEqual(value === 4 ? [] : affected);
+    if (value === 7) for (const instance of affected) expect(result.entries[instance]!.livename).toBeUndefined();
+    if (id === "pEquip") expect(result.entries.right!.livename).toBe("Named");
+    if (id === "pTwo") expect(result.entries.other!.livename).toBe("Fixed");
+  }
+});

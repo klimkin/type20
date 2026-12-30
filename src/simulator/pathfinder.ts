@@ -310,9 +310,9 @@ export function evaluator(catalog: RulePackage, explain = false) {
       catch (error) { throw new RuleFailure(entry, error); }
     }
     for (const event of events.sort(chronological)) event.run();
-    for (const trace of traces) for (const { checks, owners, candidates } of trace.values()) {
+    for (const trace of traces) for (const { checks, owners } of trace.values()) {
       if (!checks.size) continue;
-      for (const owner of owners.size ? owners : candidates) {
+      for (const owner of owners) {
         const reads = checkReads.get(owner) ?? new Set<string>();
         for (const id of checks) reads.add(id);
         checkReads.set(owner, reads);

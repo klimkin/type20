@@ -306,33 +306,34 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
     const line = reads?.get(cursor - 1);
     if (!line) return run;
     const outputs = [...line.writes].map(dest => ({ dest, owner: location(dest.target)[0] }));
-    const possible = [...line.reads].map(dest => ({
-      dest, owner: location(dest.target)[0], items: dest.loop && collection(dest.loop, use),
+    const guards = [...line.guards].map(dest => ({
+      dest, owner: location(dest.target)[0],
+      items: dest.loop && dest.loop !== line.loop && collection(dest.loop.source, use),
     }));
     return (f: Frame) => {
       const trace = f.titleTrace;
       if (!trace) return run(f);
       const binding = (dest: object) => {
         let row = trace.get(dest);
-        if (!row) trace.set(dest, row = { checks: new Set(), owners: new Set(), candidates: new Set() });
+        if (!row) trace.set(dest, row = { checks: new Set(), owners: new Set() });
         return row;
       };
       // Capture the actual pick at the assignment. A check can precede the
       // loop, be reused by later iterations or be read before focus changes.
       for (const { dest, owner } of outputs) binding(dest).owners.add(owner(f));
-      if (!possible.length) return run(f);
+      for (const { dest, owner, items } of guards) {
+        // An enclosing condition can skip a whole collection, whereas
+        // an inner condition applies only to the pick being visited.
+        const row = binding(dest);
+        try {
+          if (items && !(dest.target.startsWith("focus.") && f.focus)) {
+            for (const pick of items(f)) row.owners.add(pick.fields);
+          } else row.owners.add(owner(f));
+        } catch { /* The guard may protect a missing pick. */ }
+      }
+      if (!line.reads.size) return run(f);
       return run({ ...f, onTitleCheck(id) {
-        for (const { dest, owner, items } of possible) {
-          const row = binding(dest);
-          row.checks.add(id);
-          // For a false guard there may be no assignment. Keep possible
-          // recipients separately, without requiring a skipped pick to exist.
-          if (row.owners.size || row.candidates.size) continue;
-          try {
-            if (items) for (const pick of items(f)) row.candidates.add(pick.fields);
-            else row.candidates.add(owner(f));
-          } catch { continue; }
-        }
+        for (const dest of line.reads) binding(dest).checks.add(id);
       } });
     };
   }
@@ -390,7 +391,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
           }
         });
       } else if (line.startsWith("foreach ")) {
-        const items = collection(line, use), body = loop(line.startsWith("foreach pick ") ? "pick" : "thing","nexteach",editsAllowed);
+        const items = trace(collection(line, use)), body = loop(line.startsWith("foreach pick ") ? "pick" : "thing","nexteach",editsAllowed);
         steps.push(f => {
           for (const item of items(f)) {
             f.onVisit?.();
