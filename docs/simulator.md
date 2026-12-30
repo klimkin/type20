@@ -221,6 +221,47 @@ saved Harrowing, supply its original Notes in the entry's fields. The
 simulator runs the compiled tracker scripts in loading mode, preserving
 the original drawing and its spent counters.
 
+### Resolve a turn
+
+Use `evaluate(request).checks.skUseMagic` for eligibility and the
+modifier. Zero ranks can leave a positive modifier but prevent a roll.
+The progression’s `trainedOnly` patterns and individual skill overrides
+also work for other skills. For a noncaster, call
+`activate(request, item, { instance, targets, rolls })`. Supply d20s in
+`rolls.decipher`, `rolls.ability` and `rolls.activate` as requested.
+A failed natural 1 on activation returns a 24-hour restriction. Set
+`item.locked` while it lasts. Apply a returned cost only once.
+See [Use Magic Device](https://legacy.aonprd.com/coreRulebook/skills/useMagicDevice.html).
+Spell and item proposals respect the acting creature’s pending cast and turn.
+
+For a full attack, first inspect the rows. Then supply `outcomes` in
+row order with each hit, target, confirmed critical and precision
+eligibility. A miss spends ammunition but contributes no damage.
+`hits` contains the connected strikes. Each row gives the threat threshold,
+confirmation modifier, damage types, defense, cover bonus and miss chance.
+Use the original request-wide flags for a shared outcome. The caller
+determines hits, confirmation and position.
+
+A weapon can declare a category and groups. Omit `proficient` to use the
+union of the class proficiency lists and additional `proficiencies`
+(category, defense kind, tower shield or exact item ID). Explicit flags
+override this. Match the IDs in your own progression, including specific
+weapons. Fighter training applies the strongest selected group. Use
+`slot` on worn items and `equipment.slots` for capacity overrides.
+Two rings and one of each other named slot fit by default.
+
+`advancement.hp` describes the build. Use the evaluated `health` for
+play. Maximum HP reflects current Constitution, with at least one HP
+per die. Existing damage survives reevaluation and expiry. Supply level
+or classes and current health for a character without a build.
+
+`resistanceChecks` gives a total per caster. Wizard, Cleric and Druid
+default to their class levels. Set `character.casterLevels` for other
+or adjusted progressions. For imports use `resistance:Druid`, for example.
+The casting proposal includes the check for its own caster level.
+See the [live calibration](simulator-calibration.md) and
+[regression cases](../test/simulator-play.test.ts).
+
 ## Prepare, cast and advance effects
 
 At build time, `buildRulesPackage` accepts a spell list, power tables and

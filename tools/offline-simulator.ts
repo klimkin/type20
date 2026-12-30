@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { coreProgression, coreSpells } from "type20/simulator/core";
 import { buildRulesPackage } from "type20/simulator/build";
+import effects from "../diagnostics/companion-effects";
+import foretell from "../rules/foretell";
 import trials from "../diagnostics/bonus-totals";
 
 const browser = [
@@ -23,7 +25,7 @@ try {
   const archive = file("type20.tgz");
   await Bun.$`bun pm pack --ignore-scripts --filename ${archive}`.quiet();
   await Bun.$`tar -xf ${archive} -C ${pkg} --strip-components 1`;
-  const rules = buildRulesPackage({ revision: "offline", progression: coreProgression, spells: coreSpells }, trials);
+  const rules = buildRulesPackage({ revision: "offline", progression: coreProgression, spells: coreSpells }, trials, effects, foretell);
   await Bun.write(file("case.ts"), `
     import { createSimulator, damage, elapse, guidance } from "type20/simulator";
     const rules = ${JSON.stringify(rules)};
@@ -53,6 +55,32 @@ try {
       const { fields, totals } = result;
       return [fields.skStealth, totals.skStealth.value, fields.svWill, totals.svWill.value];
     });
+    // docs/simulator-calibration.md, A3. The final column is the Druid tab's resistance check.
+    const columns = ["ac","touch","flatFooted","speed","Attack","svRef","Initiative","concentration","resistance:Druid"];
+    const live = [
+      [10,10,10,30,0,0,0,1,1], [14,10,14,30,0,0,0,1,1],
+      [9,9,9,15,-1,-1,0,1,1], [13,9,13,15,-1,-1,0,1,1],
+      [10,10,10,30,2,2,2,1,3], [14,10,14,30,2,2,2,1,3],
+      [9,9,9,15,1,1,2,1,3], [13,9,13,15,1,1,2,1,3],
+    ];
+    const druid = { ...character, scores: { ...request.build.scores, aINT: 10 }, classes: { Druid: 1 }, concentration: 1 };
+    for (const mask of [0,1,2,3,4,5,6,7,0]) {
+      const entries = ["pT20Mage","pT20Slow","pT20FtlA"].flatMap((id,i) => mask & (1 << i) ? [{id}] : []);
+      const sample = { character: druid, entries };
+      const native = evaluate(sample);
+      const imported = Object.fromEntries(columns.map((field,i) => {
+        const { value, sources } = native.totals[field];
+        if (value !== live[mask][i]) throw Error("A3 row " + mask + " " + field + " got " + value);
+        return [field,{ value, includes: [...new Set(sources.map(s => s.instance))] }];
+      }));
+      const same = evaluate({ ...sample, imported });
+      const cleared = evaluate({ ...sample, entries: [], imported });
+      for (const field of columns) {
+        if (same.totals[field].status !== "imported" || same.totals[field].value !== imported[field].value ||
+          cleared.totals[field].status !== (imported[field].includes.length ? "unresolved" : "imported"))
+          throw Error("A3 import mismatch " + mask + " " + field);
+      }
+    }
     document.body.textContent = JSON.stringify(rows);
   `);
   const build = await Bun.build({ entrypoints: [file("case.ts")], target: "browser", format: "iife", metafile: true });
@@ -73,7 +101,7 @@ try {
   // docs/bonus-verification.md, Skill and save reads, all four live rows.
   if (run.exitCode !== 0 || body !== "[[2,2,2,2],[9,9,11,11],[9,14,11,15],[9,14,11,13]]")
     throw Error("Offline replay failed: " + body + " " + run.stderr.toString().slice(-500));
-  console.log("A1, advancement, C4 and D7 offline packaged browser replay passed", body);
+  console.log("A1, A3, advancement, C4 and D7 offline packaged browser replay passed", body);
 } finally {
   await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 }

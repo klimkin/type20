@@ -8,6 +8,9 @@ export type Attribute = keyof NonNullable<Character["scores"]>;
 type Save = keyof NonNullable<Character["saves"]>;
 type Schedule = Readonly<Record<string, readonly number[]>>;
 export type Progression = {
+  proficiencies?: Readonly<Record<string, readonly string[]>>;
+  trainedOnly?: readonly string[];
+  featureRules?: Readonly<Record<string,string>>;
   races?: Readonly<Record<string, { ranksPerLevel: number; bonusFeats: readonly number[] }>>;
   classes: Readonly<Record<string, {
     die: number;
@@ -31,7 +34,7 @@ export type Level = {
   ranks?: readonly string[];
   choices?: Readonly<Record<string, readonly string[]>>;
 };
-export type Build = Pick<Character, "concentration" | "weapons" | "knownTags" | "creatureTypes"> & {
+export type Build = Pick<Character, "concentration" | "weapons" | "proficiencies" | "knownTags" | "creatureTypes"> & {
   scores: Record<Attribute, number>;
   levels: readonly Level[];
   favored?: string;
@@ -48,7 +51,7 @@ export function attacks(bab: number) {
   return series;
 }
 
-function matches(list: readonly string[], id: string) {
+export function matches(list: readonly string[], id: string) {
   return list.some(pattern => pattern === id || (pattern.endsWith("*") && id.startsWith(pattern.slice(0,-1))));
 }
 
@@ -85,6 +88,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const history: { level: number; class: string; classLevel: number; die: number; roll?: number;
     intelligence: number; ranks: number; budget: Record<string, number>; unlocks: string[] }[] = [];
   const specializations = new Map<string, Schedule[]>();
+  const weaponTraining: Record<string,number> = {};
   const dice: number[] = [];
   let bab = 0, favoredHP = 0, totalRanks = 0;
   const abilities = Object.keys(catalog.skills) as Attribute[];
@@ -151,6 +155,8 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
       const available = at.filter(x => x === n).length;
       if (available) budget[field] = (budget[field] ?? 0) + available;
     }
+    if (budget.weaponTraining) for (const group of choices.weaponTraining ?? [])
+      weaponTraining[group] = weaponTraining[group]! + 1;
     const schools = specializations.get(id) ?? [];
     specializations.set(id, schools);
     const context = hero();
@@ -177,12 +183,19 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
           continue;
         }
         const options = catalog.options[field];
+        if (!options && field !== "feat" && !field.endsWith("Feat")) {
+          issue(field, selectedId, "Missing option definitions");
+          continue;
+        }
         if (options) {
           if (!Object.hasOwn(options, selectedId) || choices[field]?.includes(selectedId)) {
             issue(field, selectedId, "Unknown or duplicate option");
             continue;
           }
-          schools.push(options[selectedId]!);
+          if (field === "weaponTraining") weaponTraining[selectedId] = 1;
+          const schedule = options[selectedId]!;
+          schools.push(Object.fromEntries(Object.entries(schedule).map(([name,at]) =>
+            [name,at.map(unlock => unlock || n)])));
         }
         if (field === "feat" || field.endsWith("Feat")) {
           const rule = records.get(selectedId);
@@ -223,6 +236,11 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
       if (!at.includes(n)) continue;
       features[name] = (features[name] ?? 0) + 1;
       unlocks.push(name);
+      const rule = catalog.featureRules?.[name];
+      if (rule && features[name] === 1) {
+        if (!records.has(rule)) issue("feature",name,"Missing feature rule: " + rule);
+        else entries.push({ id: rule, instance: "feature/" + name });
+      }
     }
     history.push({ level, class: id, classLevel: n, die: spec.die, ...(roll !== undefined && { roll }),
       intelligence: scores.aINT, ranks: allowance, budget, unlocks });
@@ -239,8 +257,9 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const hp = dice.length === build.levels.length
     ? dice.reduce((sum, roll) => sum + Math.max(1, roll + modifier(scores.aCON)), favoredHP) : undefined;
   const { levels: _levels, favored: _favored, ...facts } = build;
-  const character: Character = { ...facts, scores, level, bab, saves, skills, classes, speed: build.speed,
+  const character: Character = { ...facts, scores, level, bab, saves, skills, classes, speed: build.speed, weaponTraining,
+    ...(choices.weaponMastery?.[0] && { weaponMastery: choices.weaponMastery[0] }),
     initiative: 0, races: build.races ?? [] };
   return { character, entries, history, classes, hitDice: level, bab, attacks: attacks(bab), saves,
-    ...(hp !== undefined && { hp }), ranks: totalRanks, features, choices, outstanding, issues };
+    ...(hp !== undefined && { hp }), favoredHP, ranks: totalRanks, features, choices, outstanding, issues };
 }

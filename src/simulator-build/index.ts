@@ -18,6 +18,7 @@ function destinations(events: string[], procedures: ReadonlyMap<string,string>) 
   const weaponFilters = new Set<string>();
   const seen = new Set<string>();
   function scan(body: string) {
+    if (body.includes("eachpick.field[cOverSplRs].value")) targets.add("cOverSplRs");
     for (const match of body.matchAll(/^\s*(?:hero\.child(?:found)?\[(\w+)\]\.field\[\w+\]\.value|herofield\[(\w+)\]\.value|#skill(?:bonus|innate)\[(\w+)\])\s*[-+*/]?=|#apply(?:bonus|penalty)\[\w+,\s*hero\.child(?:found)?\[(\w+)\]/gm))
       targets.add((match[1] ?? match[2] ?? match[3] ?? match[4])!);
     for (const [,kind,filter,actions] of body.matchAll(/foreach pick in hero from (BaseSkill|BaseWep|BaseAttr)([^\n]*)\n([\s\S]*?)nexteach/g)) {

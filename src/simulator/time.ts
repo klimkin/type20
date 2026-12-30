@@ -83,10 +83,14 @@ export function interrupt(state: Timeline, policy: "spend" | "release") {
 }
 
 export type Turn = { standard?: boolean; move?: boolean; swift?: boolean; fullRound?: boolean };
+export function occupied(state: Timeline, actor: string) {
+  const { pending } = state;
+  return pending && (!pending.actor || pending.actor === actor) ? ["Completing " + pending.instance] : [];
+}
 export function guidance(state: Timeline, target: string, used: Turn = {}) {
   const limits = state.effects.filter(e => e.targets.includes(target) && e.restriction === "staggered")
     .map(e => e.instance).sort();
-  const busy = state.pending && (!state.pending.actor || state.pending.actor === target) ? ["Completing " + state.pending.instance] : [];
+  const busy = occupied(state,target);
   const actions = ["standard","move","fullAttack","fullRound","swift"] as const;
   return actions.map(action => {
     const reasons = [...busy];

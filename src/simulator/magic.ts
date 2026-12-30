@@ -1,5 +1,5 @@
 import { modifier } from "./advancement";
-import type { Cost, Effect, Pending } from "./time";
+import { guidance, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
 
 export type Tradition = "Wizard" | "Cleric";
 type Alignment = "good" | "evil" | "lawful" | "chaotic";
@@ -66,6 +66,7 @@ export type SpellItem = {
   charges: number;
   tradition: Tradition;
   deciphered?: boolean;
+  locked?: boolean;
 };
 export type Cast = {
   instance: string;
@@ -84,6 +85,15 @@ type CastingFacts = {
   charisma: number | undefined;
   channelScore: number | undefined;
   concentrationBonus: number | undefined;
+  resistanceCheck?: number;
+  timeline?: Timeline & { target: string; used?: Turn };
+  activation?: DeviceChecks;
+};
+
+export type DeviceChecks = {
+  modifier: number | undefined;
+  reasons: string[];
+  rolls?: { decipher?: number; activate?: number; ability?: number };
 };
 
 // Core Rulebook Wizard and Cleric Spells per Day, excluding the separate
@@ -95,8 +105,12 @@ const opposed = { good: "evil", evil: "good", lawful: "chaotic", chaotic: "lawfu
 
 export function casting(list: SpellList, caster: Caster, facts: CastingFacts, powers?: Powers) {
   const { score, level } = facts;
-  if (!Number.isInteger(level) || level < 1 || level > progression.length) throw Error("Invalid casting class level");
+  if (!Number.isInteger(level) || level < (facts.activation ? 0 : 1) || level > progression.length) throw Error("Invalid casting class level");
   const cl = caster.casterLevel ?? level;
+  const timeline = facts.timeline;
+  const turn = timeline && guidance(timeline,caster.actor ?? timeline.target,
+    !caster.actor || caster.actor === timeline.target ? timeline.used : undefined);
+  const blocked = (action: "standard" | "fullRound") => turn?.find(row => row.action === action)?.reasons ?? [];
   const ability = score === undefined ? undefined : modifier(score);
   const capacity = facts.capacity === undefined ? undefined : modifier(facts.capacity);
   const concentration = ability === undefined || facts.concentrationBonus === undefined
@@ -215,7 +229,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   }
   const maximum = facts.channelScore === undefined || wizard ? undefined : 3 + modifier(facts.channelScore);
   function channel(kind: "damage" | "heal") {
-    const reasons: string[] = [];
+    const reasons = [...blocked("standard")];
     if (!polarity || maximum === undefined || facts.charisma === undefined || wizard) reasons.push("Cleric, polarity and Charisma required");
     const spent = caster.channelSpent ?? 0;
     if (!Number.isSafeInteger(spent) || spent < 0) reasons.push("Invalid channel spending");
@@ -233,6 +247,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const decisions: string[] = [];
     const costs: Cost[] = [];
     const effects: Effect[] = [];
+    const checks: { purpose: string; dc: number; modifier?: number; passed?: boolean }[] = [];
     let casterLevel = cl;
     let id = "", extend = false, domain = false;
     let occupied: readonly string[] = [];
@@ -269,7 +284,26 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       id = item.spell;
       casterLevel = item.casterLevel;
       if (!Number.isSafeInteger(item.charges) || item.charges < 1) reasons.push("Empty item");
-      if (item.kind === "scroll") {
+      if (facts.activation) {
+        const { modifier, rolls } = facts.activation;
+        if (item.locked) reasons.push("Use Magic Device retry unavailable for this item");
+        reasons.push(...facts.activation.reasons);
+        const n = lookup(id)?.levels[item.tradition];
+        function check(purpose: "decipher" | "activate" | "ability", dc: number) {
+          if (reasons.length || decisions.length) return;
+          const die = rolls?.[purpose];
+          const passed = die !== undefined && modifier !== undefined && die + modifier >= dc;
+          checks.push({ purpose, dc, ...(modifier !== undefined && { modifier }), ...(die !== undefined && { passed }) });
+          if (die === undefined) decisions.push("Roll Use Magic Device to " + purpose + " against DC " + dc);
+          else if (!Number.isInteger(die) || die < 1 || die > 20) reasons.push("Invalid d20 result");
+          else if (!passed) reasons.push("Use Magic Device failed: " + purpose);
+        }
+        if (item.kind === "scroll" && n !== undefined) {
+          if (!item.deciphered) check("decipher",25 + n);
+          if (score === undefined || score < 10 + n) check("ability",25 + n);
+        }
+        check("activate",item.kind === "wand" ? 20 : 20 + casterLevel);
+      } else if (item.kind === "scroll") {
         if (!item.deciphered || item.tradition !== caster.class) reasons.push("Wrong scroll tradition or undeciphered scroll");
         if (cl < casterLevel) {
           checkDC = casterLevel + 1;
@@ -283,6 +317,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       casterLevel = via.casterLevel;
     }
     const spell = lookup(id);
+    if (via.kind !== "roll") reasons.push(...blocked(spell?.castingTicks ? "fullRound" : "standard"));
     if (!instance) reasons.push("Missing cast instance");
     const occupiedLevel = slots.find(slot => slot.id === occupied[0])?.level;
     if ((via.kind === "bond" || via.kind === "prepared") && concentration === undefined)
@@ -296,7 +331,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       if (via.kind === "bond" && (opposition(spell) || baseLevel >= daily.length)) reasons.push("Bond cannot cast this spell");
       if (via.kind === "item" && casterLevel < 2 * baseLevel - 1) reasons.push("Invalid item caster level");
       if (via.kind === "item" && via.item.kind === "wand" && baseLevel > 4) reasons.push("Spell exceeds wand limit");
-      if (via.kind !== "roll" && !(via.kind === "item" && via.item.kind === "wand") && (score === undefined || score < 10 + baseLevel))
+      if (!facts.activation && via.kind !== "roll" && !(via.kind === "item" && via.item.kind === "wand") && (score === undefined || score < 10 + baseLevel))
         reasons.push("Casting score too low");
       if (!wizard && spell.alignment && alignment.includes(opposed[spell.alignment])) reasons.push("Opposed alignment");
     }
@@ -333,7 +368,11 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const pending: Pending | undefined = available && spell?.castingTicks && via.kind !== "roll"
       ? { ...(caster.actor && { actor: caster.actor }), instance, remaining: spell.castingTicks, costs, effects } : undefined;
     const dcAbility = via.kind === "item" && baseLevel !== undefined ? Math.floor(baseLevel / 2) : ability;
-    return { available, reasons, decisions, source: caster.id, spell: id, occupied, casterLevel,
+    const lock = checks.some(check => check.purpose === "activate" && check.passed === false &&
+      facts.activation?.rolls?.activate === 1);
+    return { available, reasons, decisions, checks, ...(lock && { retryHours: 24 }), source: caster.id, spell: id, occupied, casterLevel,
+      ...(via.kind === "item" ? { resistanceCheck: casterLevel } :
+        facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck + casterLevel - cl }),
       ...(concentration !== undefined && { concentration }),
       ...(occupiedLevel !== undefined && { occupiedLevel }),
       ...(baseLevel !== undefined && { baseLevel, effectiveLevel: baseLevel,
@@ -346,6 +385,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     reasons: string[]; costs: Cost[]; bonus?: number; maximum?: number; remaining?: number;
   } {
     const power = powers?.domains[domain];
+    if (blocked("standard").length) return { reasons: blocked("standard"), costs: [] };
     if (wizard || !caster.domains?.includes(domain) || !power || level < power.requiredLevel)
       return { reasons: ["Domain power unavailable"], costs: [] };
     if (capacity === undefined || ability === undefined) return { reasons: ["Unresolved Wisdom"], costs: [] };
@@ -364,6 +404,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     ...(facts.initial !== undefined && { firstLevel: 3 + Math.max(0,modifier(facts.initial)) }), later: (level - 1) * 2,
     cantrips: Object.keys(list).filter(id => list[id]!.levels.Wizard === 0 && !opposition(list[id]!)).sort(),
   } : undefined;
-  return { source: caster.id, daily, slots, ...(concentration !== undefined && { concentration }), casterLevel: cl, prepare, channel, copy, cast,
+  return { source: caster.id, daily, slots, ...(concentration !== undefined && { concentration }), casterLevel: cl,
+    ...(facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck }), prepare, channel, copy, cast,
     ...(free && { free }), domainPower, ...(familiar && { familiar }) };
 }

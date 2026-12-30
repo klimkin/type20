@@ -1,13 +1,13 @@
 import { tagFilter } from "./script";
-import { guidance, type Timeline, type Turn } from "./time";
-import { casting, type Caster } from "./magic";
+import { guidance, occupied, type Timeline, type Turn } from "./time";
+import { casting, type Caster, type Cast, type SpellItem, type DeviceChecks } from "./magic";
 export type { Book, Cast, Caster, Preparation, Powers, Spell, SpellItem, SpellList, Study, Tradition } from "./magic";
 export { applyEffects, elapse, guidance, interrupt, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
-import { strikes, type Strike } from "./combat";
+import { condition, strikes, type Strike, type Health } from "./combat";
 export { condition, damage, recover, type DefenseEffect, type Health, type Injury, type Strike } from "./combat";
-import { equipped, takesCheckPenalty, type Equipment } from "./equipment";
+import { equipped, takesCheckPenalty, withProficiencies, type Equipment } from "./equipment";
 export type { Defense, Equipment, Item, WeaponProfile } from "./equipment";
-import { advance, modifier, requirements, skillAbility, type Build, type Attribute } from "./advancement";
+import { advance, matches, modifier, requirements, skillAbility, type Build, type Attribute } from "./advancement";
 export type { Build, Level, Progression, Attribute } from "./advancement";
 import { expand, key } from "./grants";
 import type { RulePackage } from "./catalog";
@@ -20,6 +20,7 @@ export type Resource = { id: string; maximum: number; spent: number; recovery?: 
 export type Control = { instance: string; pool: string; cost: number };
 export type Request = ({ character: Character; build?: never } | { build: Build; character?: never }) & {
   equipment?: Equipment;
+  health?: Health;
   timeline?: Timeline & { target: string; used?: Turn };
   compatibility?: "pathfinder" | "heroLab";
   entries: readonly Entry[];
@@ -72,6 +73,7 @@ function missing(character: Character, field: string) {
 
 function baseTerms(character: Character, field: string) {
   const terms: Record<string, number> = {};
+  if (field.startsWith("resistance:")) terms.casterLevel = character.casterLevels![field.slice(11)]!;
   const skill = character.skills?.[field];
   if (["ac","touch","flatFooted","cmd"].includes(field)) terms.base = 10;
   if (field === "cmb" || field === "cmd") terms.bab = character.bab!;
@@ -102,8 +104,13 @@ export function createSimulator(catalog: RulePackage) {
     if (build && !catalog.progression) throw Error("Package has no advancement rules");
     const advancement = build && advance(build, catalog.progression!, records, request.entries);
     const base = advancement?.character ?? request.character!;
-    const equipment = request.equipment ?? base.equipment;
-    const character: Character = { ...base, ...(equipment && {
+    const loadout = request.equipment ?? base.equipment;
+    const training = Object.entries(base.classes ?? {}).flatMap(([id,n]) =>
+      n > 0 ? catalog.progression?.proficiencies?.[id] ?? [] : []);
+    const equipment = loadout && withProficiencies(loadout,[...training,...base.proficiencies ?? []]);
+    const casterLevels = { ...Object.fromEntries(Object.entries(base.classes ?? {})
+      .filter(([id,level]) => ["Wizard","Cleric","Druid"].includes(id) && level > 0)), ...base.casterLevels };
+    const character: Character = { ...base, casterLevels, ...(equipment && {
       equipment: { ...equipment, armorTraining: advancement?.features.armorTraining ?? equipment.armorTraining ?? 0 },
     }), ...((advancement?.features.uncannyDodge || (base.classes?.Rogue ?? 0) >= 4) && { uncannyDodge: true }) };
     const entries = [...request.entries, ...advancement?.entries ?? []];
@@ -204,6 +211,7 @@ export function createSimulator(catalog: RulePackage) {
       const linked = linkedAbility(character, field) ?? catalogSkill;
       const physicalSkill = !!(character.skills?.[field] || catalogSkill) && takesCheckPenalty(linked);
       const related = targets(character, field);
+      if (field.startsWith("resistance:")) related.push("cOverSplRs");
       if (physicalSkill) related.push("ArmorCheckPenalty");
       const sources = explain(relevant, related);
       if (field === "cmb" || field === "cmd") {
@@ -326,7 +334,27 @@ export function createSimulator(catalog: RulePackage) {
       attack: result.inherited.Attack.filter(c => c.field === "BonEnhance"),
       damage: result.inherited.Damage.filter(c => c.field === "BonEnhance"),
     };
-    return { enhancements,
+    const resistanceChecks = Object.fromEntries(Object.keys(casterLevels).map(id => [id,totals["resistance:" + id]]));
+    const checks = Object.fromEntries(Object.entries(totals).filter(([id]) => id.startsWith("sk")).map(([id,total]) => {
+      const skill = character.skills?.[id];
+      const trainedOnly = skill?.trainedOnly ?? matches(catalog.progression?.trainedOnly ?? ["skUseMagic"],id);
+      const ranks = skill?.ranks;
+      const reasons = total.value === undefined ? ["Unresolved check modifier"] : [];
+      if (trainedOnly && !(ranks && Number.isSafeInteger(ranks) && ranks > 0)) reasons.push("Training required");
+      return [id,{ modifier: total.value, trainedOnly, ranks, available: !reasons.length, reasons }];
+    }));
+    const constitution = scores.aCON;
+    const current = request.health;
+    const level = character.level ?? Object.values(character.classes ?? {}).reduce((a,b) => a+b,0);
+    const maximum = constitution === undefined ? undefined : advancement?.hp !== undefined
+      ? advancement.history.reduce((sum,step) => sum + Math.max(1,step.roll! + modifier(constitution)),advancement.favoredHP)
+      : !build && current && level ? current.maximum + level * (modifier(constitution) - modifier(current.constitution)) : undefined;
+    const health = maximum !== undefined && constitution !== undefined ?
+      { ...current, maximum, constitution, hp: maximum - (current ? current.maximum - current.hp : 0) } :
+      !build && !unknown.has("aCON") && (constitution === undefined || current?.constitution === constitution) ? current : undefined;
+    if (current && !health) diagnostics.push({ instance: "character", id: "aCON", field: "hp",
+      message: "Health requires resolved Constitution and complete Hit Dice" });
+    return { equipment, enhancements, checks, resistanceChecks, ...(health && { health, condition: condition(health) }),
       ...(turn && { turn }), defenses, ...(gear && { gear }), local, unresolved: [...unknown.keys()].sort(), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
       fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, notes, diagnostics, actions };
   }
@@ -357,14 +385,15 @@ export function createSimulator(catalog: RulePackage) {
     return { reasons, slotIncrease: Number(power.defaults.mmLevel) };
   }
   function attack(request: Request, input: Strike) {
-    const { advancement, totals, modifiers, gear, turn, local, enhancements, unresolved } = evaluate(request);
+    const { advancement, totals, modifiers, gear, turn, local, enhancements, unresolved, equipment } = evaluate(request);
     const character = advancement?.character ?? request.character!;
-    const equipment = request.equipment ?? character.equipment;
+    const limits = input.opportunity && request.timeline ? occupied(request.timeline,request.timeline.target)
+      : turn?.find(row => row.action === (input.mode === "single" ? "standard" : "fullAttack"))?.reasons;
     return strikes({ local, enhancements, unresolved, ...(equipment && { equipment }), totals, modifiers,
+      training: character.weaponTraining ?? {}, ...(character.weaponMastery && { mastery: character.weaponMastery }),
       ...(character.bab !== undefined && { bab: character.bab }),
       sneakAttack: advancement?.features.sneakAttack ?? character.sneakAttack ?? Math.ceil((character.classes?.Rogue ?? 0) / 2),
-      problems: [...gear?.problems ?? [], ...turn?.find(row =>
-        row.action === (input.mode === "single" ? "standard" : "fullAttack"))?.reasons ?? []] }, input);
+      problems: [...gear?.problems ?? [], ...limits ?? []] }, input);
   }
   function rest(request: Request) {
     const { diagnostics } = evaluate(request);
@@ -387,7 +416,11 @@ export function createSimulator(catalog: RulePackage) {
     const source = { ...(request.timeline && { actor: request.timeline.target }), ...caster, ...(school && { school }),
       ...(choices?.domain && { domains: choices.domain }) };
     if (bond === "familiar" || bond === "object") source.bond = bond;
-    return casting(catalog.spells, source, { level, score, charisma,
+    const resistance = result.resistanceChecks[caster.class];
+    const cl = caster.casterLevel ?? character.casterLevels?.[caster.class] ?? level;
+    return casting(catalog.spells, { ...source, casterLevel: cl }, { level, score, charisma,
+      ...(request.timeline && { timeline: request.timeline }),
+      ...(resistance?.value !== undefined && { resistanceCheck: resistance.value + cl - (character.casterLevels?.[caster.class] ?? level) }),
       capacity: caster.capacityScores?.[attribute] ?? character.scores?.[attribute],
       initial: caster.startingIntelligence ?? result.advancement?.history.find(step => step.class === "Wizard")?.intelligence
         ?? character.scores?.aINT,
@@ -395,5 +428,18 @@ export function createSimulator(catalog: RulePackage) {
       concentrationBonus: result.unresolved.includes("tConcCheck") ? undefined : result.fields.tConcCheck,
     }, catalog.powers);
   }
-  return { evaluate, resolve, preview, metamagic, attack, rest, spells };
+  function activate(request: Request, item: SpellItem, input: Omit<Cast,"via"> & { rolls?: DeviceChecks["rolls"] }) {
+    if (!catalog.spells) throw Error("Missing spell list");
+    const { checks, scores } = evaluate(request);
+    const skill = checks.skUseMagic;
+    const activation = { modifier: skill?.modifier, reasons: skill?.reasons ?? ["Missing Use Magic Device check"],
+      ...(input.rolls && { rolls: input.rolls }) };
+    return casting(catalog.spells,{ id: item.id, class: item.tradition, preparations: [],
+      ...(request.timeline && { actor: request.timeline.target }) }, {
+      level: 0, activation, score: scores[item.tradition === "Wizard" ? "aINT" : "aWIS"],
+      ...(request.timeline && { timeline: request.timeline }), capacity: undefined, charisma: undefined,
+      initial: undefined, channelScore: undefined, concentrationBonus: undefined,
+    }).cast({ ...input, via: { kind: "item", item } });
+  }
+  return { evaluate, resolve, preview, metamagic, attack, rest, spells, activate };
 }

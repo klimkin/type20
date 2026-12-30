@@ -165,3 +165,15 @@ The simulator test starts with an empty display field and checks the
 suffix alone. The simulator conservatively withholds both titles if
 the rule reads a superseded Stealth total, even though the second suffix
 is fixed. The PC was discarded without saving.
+
+## Constitution and trained skills
+
+On December 29, 2026, a fresh unsaved fighter 1 in Classic had all
+abilities at 10, a 10-point hit die and the default favored class hit
+point. In-Play showed 11/11 HP. Applying 3 lethal damage gave 8/11.
+The native Bear’s Endurance adjustment raised Constitution to 14 and
+HP to 10/13. Disabling it restored 8/11. The damage stayed at 3.
+
+Skills showed a dash for Use Magic Device at zero ranks. The skill
+did not appear in the summary. Adding one rank showed +1 in both
+places. The trial hero was removed without saving the portfolio.

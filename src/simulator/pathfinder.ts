@@ -7,7 +7,7 @@ import { chronological, point, program } from "./schedule";
 const attributes = ["aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA"] as const;
 type Attribute = typeof attributes[number];
 const saves = { svFort: "aCON", svRef: "aDEX", svWill: "aWIS" } as const;
-type Skill = { base: number; ability?: Attribute; knowledge?: boolean; ranks?: number };
+type Skill = { base: number; ability?: Attribute; knowledge?: boolean; ranks?: number; trainedOnly?: boolean };
 type Weapon = {
   attack: number;
   damage: number;
@@ -29,6 +29,10 @@ export type Character = Pick<Options, "races" | "creatureTypes" | "classes"> & {
   initiative?: number;
   speed?: number;
   concentration?: number;
+  casterLevels?: Readonly<Record<string,number>>;
+  weaponTraining?: Readonly<Record<string, number>>;
+  weaponMastery?: string;
+  proficiencies?: readonly string[];
 };
 export type Entry = {
   id: string;
@@ -103,6 +107,8 @@ function native(base: Character, changes: Change[]) {
   const picks = new Map<string, PickState>();
   const components = new Map<Fields, string>();
   const options: Options = { components, hero: h, scores, modifiers, notes: [], knownTags: base.knownTags ?? [] };
+  for (const [id,level] of Object.entries(base.casterLevels ?? {}))
+    h.casters.push({ fields: { id, cOverSplRs: level }, tags: [] });
   for (const key of [...attributes, ...Object.keys(saves), ...Object.keys(skills),
     "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed", "tSpeed", "tConcCheck"])
     h.sheet[key] = 0;
@@ -311,7 +317,9 @@ export function evaluator(catalog: RulePackage, explain = false) {
         };
         const onWrite = (owner: Fields, field: string, amount: number) => {
           if (!amount && !missing.size) return;
-          if (owner === h.sheet || owner === h.penalties) {
+          if (field === "cOverSplRs" && h.casters.some(pick => pick.fields === owner)) {
+            changes.push({ ...source, field: "Bonus", target: "resistance:" + owner.id, amount });
+          } else if (owner === h.sheet || owner === h.penalties) {
             changes.push({ ...source, field: owner === h.sheet ? "Bonus" : "Penalty", target: field, amount });
           } else if (field === "ModCirc") {
             const target = Object.keys(h.bonuses).find(id => h.bonuses[id] === owner);
@@ -341,6 +349,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
       catch (error) { throw new RuleFailure(entry, error); }
     }
     for (const event of events.sort(chronological)) event.run();
+    for (const { fields } of h.casters) totals["resistance:" + fields.id] = Number(fields.cOverSplRs);
     // One policy per rule instance, across all its scripts. A copied
     // title inherits the source's checks, including across cyclic copies.
     const checkReads = new Map<Fields, Set<string>>();

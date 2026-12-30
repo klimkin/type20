@@ -7,15 +7,20 @@ export type Defense = {
   maxDex?: number;
   checkPenalty: number;
   failure: number;
-  proficient: boolean;
+  proficient?: boolean;
+  tower?: boolean;
   freeHand?: boolean;
 };
 export type WeaponProfile = {
   dice: number;
   sides: number;
   critical: number;
+  threat?: number;
+  damageTypes?: readonly string[];
+  groups?: readonly string[];
   grip: "light" | "one" | "two";
-  proficient: boolean;
+  proficient?: boolean;
+  category?: "simple" | "martial" | "exotic";
   ranged?: boolean;
   strength?: "none" | "penalty" | "full";
   ammunition?: string;
@@ -30,16 +35,32 @@ export type Item = {
   defense?: Defense;
   weapon?: WeaponProfile;
   rule?: string;
+  slot?: string;
 };
 export type Equipment = {
   items: readonly Item[];
   size: "small" | "medium" | "large";
   armorTraining?: number;
   unimpeded?: boolean;
+  slots?: Readonly<Record<string, number>>;
 };
 
 export function equipped(item: Item) {
   return item.location === "equipped" && (item.quantity ?? 1) > 0;
+}
+
+export function withProficiencies(equipment: Equipment, training: readonly string[]) {
+  const known = new Set(training);
+  const items = equipment.items.map(item => {
+    const { weapon, defense } = item;
+    const specific = known.has(item.id);
+    if (weapon && weapon.proficient === undefined)
+      return { ...item, weapon: { ...weapon, proficient: specific || !!weapon.category && known.has(weapon.category) } };
+    if (defense && defense.proficient === undefined)
+      return { ...item, defense: { ...defense, proficient: specific || known.has(defense.tower ? "tower" : defense.kind) } };
+    return item;
+  });
+  return { ...equipment, items };
 }
 
 export function takesCheckPenalty(ability: string | undefined) {
@@ -60,6 +81,7 @@ export function protection(base: Character, equipment: Equipment, hero: Hero, ch
   const problems: string[] = [];
   const ids = new Set<string>();
   const worn = new Set<string>();
+  const slots: Record<string,string[]> = Object.create(null);
   let weight = 0, failure = 0, check = 0, attack = 0, hands = 0;
   let maxDex: number | undefined, capSource = "load";
   const penalties: { id: string; instance: string; amount: number }[] = [];
@@ -81,6 +103,12 @@ export function protection(base: Character, equipment: Equipment, hero: Hero, ch
     ids.add(instance);
     if (item.location !== "dropped" && item.location !== "consumed") weight += quantity * item.weight;
     if (!equipped(item)) continue;
+    if (item.slot) {
+      const limit = equipment.slots?.[item.slot] ?? (item.slot === "ring" ? 2 : 1);
+      const occupants = slots[item.slot] ??= [];
+      occupants.push(instance);
+      if (!Number.isSafeInteger(limit) || limit < occupants.length) problems.push("No free slot: " + item.slot);
+    }
     if (item.weapon) hands += item.weapon.grip === "two" ? 2 : 1;
     if (!defense) continue;
     const { kind, bonus } = defense;
@@ -140,6 +168,6 @@ export function protection(base: Character, equipment: Equipment, hero: Hero, ch
   for (const source of penalties) change(source.id, source.instance, "Penalty", "ArmorCheckPenalty", source.amount);
   for (const [id, skill] of Object.entries(base.skills ?? {}))
     if (takesCheckPenalty(skill.ability)) hero.sheet[id]! += check;
-  return { weight, load, ...(load !== "unknown" && { capacity }), checkPenalty: check, attackPenalty: attack,
+  return { weight, load, slots, ...(load !== "unknown" && { capacity }), checkPenalty: check, attackPenalty: attack,
     failure, hands, sizeBonus, ...(maxDex !== undefined && { maxDex, capSource }), lost, evasion, problems };
 }

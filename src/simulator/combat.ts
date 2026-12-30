@@ -12,6 +12,12 @@ export type Strike = {
   use?: boolean;
   critical?: boolean;
   precisionEligible?: boolean;
+  outcomes?: readonly { hit: boolean; critical?: boolean; precisionEligible?: boolean; target?: string }[];
+  flanking?: boolean;
+  cover?: "partial" | "normal" | "improved";
+  concealment?: "partial" | "total";
+  touch?: boolean;
+  opportunity?: boolean;
 };
 type Context = {
   equipment?: Equipment;
@@ -19,6 +25,8 @@ type Context = {
   modifiers: Record<string, number>;
   bab?: number;
   sneakAttack: number;
+  training: Readonly<Record<string,number>>;
+  mastery?: string;
   problems: string[];
   local: Record<string, { attack: number; damage: number }>;
   unresolved: string[];
@@ -32,6 +40,8 @@ export function strikes(context: Context, input: Strike) {
   const reasons = [...context.problems];
   const decisions: string[] = [];
   const rows: { instance: string; attack: number; dice: number; sides: number; bonus: number;
+    hit?: boolean; target?: string; threat: number; damageTypes: readonly string[]; criticalMultiplier: number;
+    automaticallyConfirms: boolean; confirmation: number; defense: string; cover: number; missChance: number;
     enhancementSources: { attack: Contribution[]; damage: Contribution[] };
     precisionDice: number; precisionSides: number; multiplier: number; attackTerms: Record<string,number>; damageTerms: Record<string,number> }[] = [];
   const costs: { instance: string; before: number; after: number }[] = [];
@@ -49,7 +59,10 @@ export function strikes(context: Context, input: Strike) {
     reasons.push("Equip a distinct off-hand weapon");
   if (bab === undefined || totals.Attack?.value === undefined || totals.Damage?.value === undefined)
     reasons.push("Missing attack base or modifiers");
-  if (sneakAttack && input.precisionEligible === undefined) decisions.push("Is the target eligible for precision damage?");
+  if (input.opportunity && (input.mode !== "single" || input.concealment === "total"))
+    reasons.push("Opportunity attacks require a single attack against a visible target");
+  if (!input.outcomes && sneakAttack && input.precisionEligible === undefined && !input.concealment)
+    decisions.push("Is the target eligible for precision damage?");
   function add(item: Item, off: boolean) {
     const weapon = item.weapon!;
     const key = Object.hasOwn(context.local, item.instance) ? item.instance : item.id;
@@ -85,19 +98,36 @@ export function strikes(context: Context, input: Strike) {
       return { weapon: (local?.[stat] ?? 0) - excess, general: totals[group]!.value! - general,
         enhancement: bonuses.reduce((sum, source) => sum + source.applied, 0) };
     }
-    const attackTerms = { ...terms("attack","Attack"), ability,
+    const training = Math.max(0,...(weapon.groups ?? []).map(id => context.training[id] ?? 0));
+    const mastery = context.mastery === item.id;
+    const attackTerms = { ...terms("attack","Attack"), ability, training, flanking: input.flanking && !ranged ? 2 : 0,
       twoWeapon: penalty, proficiency: weapon.proficient ? 0 : -4 };
     const scale = off ? 0.5 : twoHands && grip !== "light" ? 1.5 : 1;
     const damage = strength === "none" ? 0 : str! < 0 ? str! : strength === "penalty" ? 0 : Math.floor(str! * scale);
-    const damageTerms = { strength: damage, ...terms("damage","Damage") };
+    const damageTerms = { strength: damage, training, ...terms("damage","Damage") };
     const sum = (terms: Record<string,number>) => Object.values(terms).reduce((total,n) => total + n,0);
-    const multiplier = input.critical ? weapon.critical : 1;
+    const threat = weapon.threat ?? 20;
+    if (!Number.isInteger(threat) || threat < 2 || threat > 20 || !Number.isInteger(weapon.critical) || weapon.critical < 2)
+      reasons.push("Invalid critical profile");
+    const criticalMultiplier = weapon.critical + Number(mastery);
     const series = off || input.mode === "single" ? [bab!] : attacks(bab!);
-    for (const base of series) rows.push({ instance: item.instance, attack: base + sum(attackTerms),
-      attackTerms: { bab: base, ...attackTerms }, damageTerms, enhancementSources,
-      dice: multiplier * weapon.dice, sides: weapon.sides, multiplier,
-      bonus: multiplier * sum(damageTerms),
-      precisionDice: input.precisionEligible ? sneakAttack : 0, precisionSides: 6 });
+    for (const base of series) {
+      const outcome = input.outcomes?.[rows.length];
+      const hit = outcome?.hit !== false;
+      const multiplier = !hit ? 0 : (input.outcomes ? outcome?.critical : input.critical) ? criticalMultiplier : 1;
+      const eligible = input.outcomes ? outcome?.precisionEligible : input.precisionEligible;
+      if (input.outcomes && hit && !input.concealment && sneakAttack && eligible === undefined)
+        decisions.push("Precision eligibility for strike " + (rows.length + 1));
+      const attack = base + sum(attackTerms);
+      rows.push({ instance: item.instance, attack, confirmation: attack, threat, criticalMultiplier,
+        damageTypes: weapon.damageTypes ?? [], automaticallyConfirms: mastery,
+        ...(outcome && { hit, ...(outcome.target && { target: outcome.target }) }),
+        defense: input.touch ? "touch" : "ac", cover: input.cover ? { partial: 2, normal: 4, improved: 8 }[input.cover] : 0,
+        missChance: input.concealment === "total" ? 50 : input.concealment ? 20 : 0,
+        attackTerms: { bab: base, ...attackTerms }, damageTerms, enhancementSources,
+        dice: multiplier * weapon.dice, sides: weapon.sides, multiplier, bonus: multiplier * sum(damageTerms),
+        precisionDice: hit && !input.concealment && eligible ? sneakAttack : 0, precisionSides: 6 });
+    }
     if (weapon.ammunition) {
       const stack = items.find(i => i.id === weapon.ammunition && i.instance === input.ammunition &&
         i.location !== "dropped" && i.location !== "consumed");
@@ -111,9 +141,11 @@ export function strikes(context: Context, input: Strike) {
   if (!reasons.length) {
     add(primary!, false);
     if (dual) add(secondary!, true);
+    if (input.outcomes && (input.outcomes.length !== rows.length || rows.some(row => typeof row.hit !== "boolean")))
+      reasons.push("Expected one hit result per strike");
   }
   const available = !reasons.length && !decisions.length;
-  return { available, reasons, decisions, rows, costs: available && input.use ? costs : [] };
+  return { available, reasons, decisions, rows, hits: rows.filter(row => row.hit), costs: available && input.use ? costs : [] };
 }
 
 export type Health = {

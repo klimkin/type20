@@ -9,6 +9,14 @@ const odd = [1,3,5,7,9,11,13,15,17,19];
 const even = [2,4,6,8,10,12,14,16,18,20];
 
 export const coreProgression: Progression = {
+  proficiencies: {
+    Fighter: ["simple","martial","light","medium","heavy","shield","tower"],
+    Warrior: ["simple","martial","light","medium","heavy","shield","tower"],
+    Rogue: ["simple","light","wHandCrossbow","wRapier","wSap","wShortbow","wShortsword"],
+    Wizard: ["wClub","wDagger","wHeavyCrossbow","wLightCrossbow","wQuarterstaff"],
+    Cleric: ["simple","light","medium","shield"],
+  },
+  trainedOnly: ["skDisable","skHandleAn","skLinguist","skProf*","skSleight","skSpellcr","skUseMagic"],
   // Core Rulebook, Humans, Bonus Feat and Skilled.
   races: { rHuman: { ranksPerLevel: 1, bonusFeats: [1] } },
   classes: {
@@ -42,8 +50,13 @@ export const coreProgression: Progression = {
     },
   },
   options: {
+    weaponTraining: Object.fromEntries(["axes","bladesHeavy","bladesLight","bows","close","crossbows","double",
+      "flails","hammers","monk","natural","polearms","spears","thrown"].map(group => [group,{}])),
+    weaponMastery: { wLongsword: {}, wDagger: {}, wLongbow: {} },
+    rogueTalent: { fastStealth: { fastStealth: [0] }, trapSpotter: { trapSpotter: [0] } },
     bond: { object: {}, familiar: {} },
     school: {
+      foresight: { forewarned: [1], prescience: [1], foretell: [8] },
       universalist: { handOfTheApprentice: [1], metamagicMastery: [8] },
       evocation: { intenseSpells: [1], forceMissile: [1], elementalWall: [8] },
     },
