@@ -653,6 +653,14 @@ test("a wrapper can use a separate, freshly supplied input with the same name", 
   expect(() => compile(catalog({ name: "Read", procedures: [add.definition,twice.definition,reads.definition],
     records: [feat({ ...fixture, programs: [p.on("display",[first,reads.invoke()])] })] })))
     .toThrow(/amount.*AddOne.*Reads/);
+
+  // docs/simulator.md, Nested procedure calls. Even an unused outer
+  // parameter is returned to the caller. It is not a freshly supplied input.
+  const mid = p.procedure("Mid",{},() => [twice.invoke({ amount: 3 })]);
+  const outer = p.procedure("Outer",{ amount: "number" },() => [mid.invoke()]);
+  expect(() => compile(catalog({ name: "Unused", procedures: [outer.definition,mid.definition,twice.definition],
+    records: [feat({ ...fixture, programs: [p.on("display",[outer.invoke({ amount: 5 })])] })] })))
+    .toThrow("Procedures Outer and Mid share parameter amount");
 });
 
 // docs/catalogs.md, shared outputs require a single owner on both sides.
