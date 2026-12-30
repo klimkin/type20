@@ -164,6 +164,99 @@ saved Harrowing, supply its original Notes in the entry's fields. The
 simulator runs the compiled tracker scripts in loading mode, preserving
 the original drawing and its spent counters.
 
+## Prepare, cast and advance effects
+
+At build time, `buildRulesPackage` accepts a spell list, power tables and
+character progression alongside the compiled rules. An optional spell
+`rule` names an adjustment in the same package. For example, link Slow
+to the compiled speed, attack and AC changes in the [calibration rules](../diagnostics/companion-effects.ts)
+by supplying `{ ...coreSpells.slow!, rule: "pT20Slow" }` as the slow entry.
+The builder checks these references. The list in `type20/simulator/core`
+is a set of examples. Extend it with campaign content.
+
+```ts
+import { buildRulesPackage } from "type20/simulator/build";
+import { coreProgression, coreSpells, corePowers } from "type20/simulator/core";
+
+const catalog = buildRulesPackage({
+  revision: "core-1", progression: coreProgression, spells: coreSpells, powers: corePowers,
+});
+await Bun.write("core.json", JSON.stringify(catalog));
+```
+
+The browser receives that JSON. Keep a stable caster ID per class.
+Slot IDs are local to the caster. The first number gives the slot level.
+The suffix is a one-based index, `school` or `domain`. A single opposition
+preparation occupies two slots. Costs refer to the preparation ID so
+both slots are expended together.
+
+```ts
+import { createSimulator, type RulePackage } from "type20/simulator";
+
+function ward(rules: RulePackage) {
+  const engine = createSimulator(rules);
+  const request = { character: { classes: { Wizard: 3, Cleric: 1 },
+    scores: { aINT: 16, aWIS: 14, aCHA: 12 } }, entries: [] };
+  const mage = engine.spells(request, {
+    id: "arcane", class: "Wizard", school: "universalist",
+    preparations: [{ id: "ward", spell: "protectionFromEvil", slots: ["1:1"] }],
+  });
+  return mage.cast({ instance: "ward-7", via: { kind: "prepared", id: "ward" }, targets: ["ally"] });
+}
+```
+
+The result has caster level 3, concentration +6, DC 14, a duration of
+30 ticks and one proposed slot cost. An unprepared bonded spell still
+needs a spellbook entry. Supply an independent `Caster` for the cleric.
+The engine uses the class level unless you supply an adjusted caster level.
+The caller applies accepted costs to that caster or item once.
+
+| Operation | Result and caller decisions |
+| --- | --- |
+| `mage.free` | Initial choices and later additions, plus eligible cantrips in this package. |
+| `mage.copy(bookId, scroll, learned)` | Supply a deciphered scroll and the check outcome. Success proposes a book change and scroll removal. Failure reports the retry interval. |
+| `mage.prepare(picks, study)` | Daily study checks rest or prayer time and reserves recently cast preparations. Provide their IDs in `recent`, including an empty array for none. Later sessions fill only open slots. |
+| `mage.cast(input)` | Check `available`, `reasons` and `decisions` first. Use `via.kind` of `prepared`, `bond`, `item` or `roll`. A roll query spends nothing. Supply a separate hit outcome per ray. |
+| `priest.channel(kind)` | Healing and damage share the channel pool. Converting a prepared spell costs only the preparation. |
+| `priest.domainPower(domain)` | Uses the power table and its own spent count. |
+
+Study and scribing times are in minutes. For active spells and casting
+time, one tick is six seconds. Pass elapsed ticks to `elapse(state, ticks,
+release)`, with optional concentration IDs to release. A pending cast
+holds proposed costs until completion. If time remains, the new effect
+ages by only that remainder. Use `interrupt(state, "spend")` or
+`interrupt(state, "release")` for the GM's ruling on an interrupted cost.
+The engine owns no clock. No call rolls dice or changes its inputs.
+
+Use `applyEffects(existing, incoming)` to preview replacement on overlapping
+targets. The same spell on other targets retains its timer. A communal
+`split` maps target IDs to ticks in the spell's allowed increments.
+For one shared duration, pass the target IDs together. Set the request's
+`timeline` to the effects, target and any already-used turn actions to
+inspect `turn` guidance and apply linked rules. Inspection spends no time.
+Use fresh instance IDs and keep a single pending cast per timeline.
+
+The [Core magic rules](https://legacy.aonprd.com/coreRulebook/magic.html)
+cover learning, recent casting and preparation. The
+[scroll rules](https://legacy.aonprd.com/coreRulebook/magicItems/scrolls.html)
+describe activation checks. [Magic item save DCs](https://legacy.aonprd.com/coreRuleBook/magicItems.html)
+use the minimum ability for the spell level. [Communal Darkvision](https://legacy.aonprd.com/ultimateCombat/spells/darkvision.html)
+allocates time in whole hours. See [the spell examples](../test/simulator-magic.test.ts)
+and [replay tests](../verify/replay.test.ts) for the exact inputs. Spell
+descriptors provide durations, resources and roll instructions. Supply
+compiled adjustments for sheet changes. Target validity, saving throws,
+failed scroll mishaps, rest history and GM rulings come from the caller.
+
+## Verification map
+
+| Acceptance | Executable examples |
+| --- | --- |
+| A1–A4 | [Browser](../tools/offline-simulator.ts), [public replay](../verify/simulator.test.ts), [stacking](../test/simulator.test.ts), [imports](../test/simulator-imports.test.ts) |
+| B1–B5 | [Advancement](../test/simulator-advancement.test.ts), [dependencies](../test/simulator-dependencies.test.ts), [level tables](../verify/advancement.test.ts) |
+| C1–C5 | [Equipment, attacks, damage and resources](../test/simulator-combat.test.ts) |
+| D1–D8 | [Preparation, casting, items and durations](../test/simulator-magic.test.ts) |
+| E1–E2 | [Turn guidance and replay](../verify/replay.test.ts) |
+
 ## Legacy verification adapter
 
 For example, in a test under `verify/` you can check why Will shows +9

@@ -1,3 +1,7 @@
+import { guidance, type Timeline, type Turn } from "./time";
+import { casting, type Caster } from "./magic";
+export type { Book, Cast, Caster, Preparation, Powers, Spell, SpellItem, SpellList, Study, Tradition } from "./magic";
+export { applyEffects, elapse, guidance, interrupt, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
 import { strikes, type Strike } from "./combat";
 export { condition, damage, recover, type DefenseEffect, type Health, type Injury, type Strike } from "./combat";
 import { equipped, type Equipment } from "./equipment";
@@ -15,6 +19,7 @@ export type Resource = { id: string; maximum: number; spent: number; recovery?: 
 export type Control = { instance: string; pool: string; cost: number };
 export type Request = ({ character: Character; build?: never } | { build: Build; character?: never }) & {
   equipment?: Equipment;
+  timeline?: Timeline & { target: string; used?: Turn };
   compatibility?: "pathfinder" | "heroLab";
   entries: readonly Entry[];
   imported?: Readonly<Record<string, Imported>>;
@@ -98,6 +103,10 @@ export function createSimulator(catalog: RulePackage) {
       equipment: { ...equipment, armorTraining: advancement?.features.armorTraining ?? equipment.armorTraining ?? 0 },
     }), ...((advancement?.features.uncannyDodge || (base.classes?.Rogue ?? 0) >= 4) && { uncannyDodge: true }) };
     const entries = [...request.entries, ...advancement?.entries ?? []];
+    const timeline = request.timeline;
+    const turn = timeline ? guidance(timeline, timeline.target, timeline.used) : undefined;
+    for (const effect of timeline?.effects ?? []) if (effect.rule && effect.targets.includes(timeline!.target))
+      entries.push({ id: effect.rule, instance: effect.instance });
     for (const item of equipment?.items ?? []) if (item.rule && equipped(item))
       entries.push({ id: item.rule, instance: item.instance, fields: { gIsEquip: 1 } });
     const diagnostics: Diagnostic[] = [];
@@ -214,7 +223,7 @@ export function createSimulator(catalog: RulePackage) {
       uncannyDodge: !!character.uncannyDodge,
       improvedUncannyDodge: rogue >= 8,
     };
-    return { defenses, ...(result.gear && { gear: result.gear }), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
+    return { ...(turn && { turn }), defenses, ...(result.gear && { gear: result.gear }), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
       fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, notes, diagnostics, actions };
   }
   function resolve(request: Request, instance: string, operation: "spend" | "restore" = "spend") {
@@ -243,13 +252,14 @@ export function createSimulator(catalog: RulePackage) {
     return { reasons, slotIncrease: Number(power.defaults.mmLevel) };
   }
   function attack(request: Request, input: Strike) {
-    const { advancement, totals, modifiers, gear } = evaluate(request);
+    const { advancement, totals, modifiers, gear, turn } = evaluate(request);
     const character = advancement?.character ?? request.character!;
     const equipment = request.equipment ?? character.equipment;
     return strikes({ ...(equipment && { equipment }), totals, modifiers,
       ...(character.bab !== undefined && { bab: character.bab }),
       sneakAttack: advancement?.features.sneakAttack ?? character.sneakAttack ?? Math.ceil((character.classes?.Rogue ?? 0) / 2),
-      problems: gear?.problems ?? [] }, input);
+      problems: [...gear?.problems ?? [], ...turn?.find(row =>
+        row.action === (input.mode === "single" ? "standard" : "fullAttack"))?.reasons ?? []] }, input);
   }
   function rest(request: Request) {
     const { diagnostics } = evaluate(request);
@@ -258,5 +268,21 @@ export function createSimulator(catalog: RulePackage) {
       !invalid.some(issue => issue.id === pool.id)).map(pool => ({ pool: pool.id, before: pool.spent, after: 0 }));
     return { changes, diagnostics: invalid };
   }
-  return { evaluate, resolve, preview, metamagic, attack, rest };
+  function spells(request: Request, caster: Caster) {
+    const result = evaluate(request);
+    const character = result.advancement?.character ?? request.character!;
+    const level = character.classes?.[caster.class];
+    const score = result.scores[caster.class === "Wizard" ? "aINT" : "aWIS"];
+    if (!catalog.spells || !level || score === undefined) throw Error("Missing spell list, class level or casting score");
+    const charisma = result.scores.aCHA;
+    const choices = result.advancement?.choices;
+    const school = choices?.school?.[0];
+    const bond = choices?.bond?.[0];
+    const source = { ...caster, ...(school && { school }),
+      ...(choices?.domain && { domains: choices.domain }) };
+    if (bond === "familiar" || bond === "object") source.bond = bond;
+    return casting(catalog.spells, source, { level, score, ...(charisma !== undefined && { charisma }),
+      concentrationBonus: result.fields.tConcCheck ?? 0 }, catalog.powers);
+  }
+  return { evaluate, resolve, preview, metamagic, attack, rest, spells };
 }

@@ -58,3 +58,28 @@ export const coreProgression: Progression = {
     aCHA: ["skBluff", "skDiplo", "skDisguise", "skHandleAn", "skIntim", "skPerf*", "skUseMagic"],
   },
 };
+
+// Core and Ultimate Combat spell entries. Times use six-second ticks.
+// Use additional catalog records to extend these worked examples.
+export const coreSpells: import("./magic").SpellList = {
+  readMagic: { school: "divination", levels: { Wizard: 0, Cleric: 0 }, memory: true, ticksPerLevel: 100 },
+  light: { school: "evocation", levels: { Wizard: 0, Cleric: 0 }, ticksPerLevel: 100 },
+  protectionFromEvil: { school: "abjuration", levels: { Wizard: 1, Cleric: 1 }, alignment: "good",
+    ticksPerLevel: 10, domains: { good: 1 } },
+  cureLightWounds: { school: "conjuration", levels: { Cleric: 1 }, conversion: "positive" },
+  inflictLightWounds: { school: "necromancy", levels: { Cleric: 1 }, conversion: "negative" },
+  obscuringMist: { school: "conjuration", levels: { Wizard: 1, Cleric: 1 }, domains: { air: 1 }, ticksPerLevel: 10 },
+  scorchingRay: { school: "evocation", levels: { Wizard: 2 },
+    rays: { first: 3, every: 4, maximum: 3, dice: 4, sides: 6, energy: "fire" } },
+  arcaneEye: { school: "divination", levels: { Wizard: 4 }, ticksPerLevel: 10, castingTicks: 100 },
+  communalDarkvision: { school: "transmutation", levels: { Wizard: 3 }, ticksPerLevel: 600, communalUnit: 600 },
+  haste: { school: "transmutation", levels: { Wizard: 3 }, ticksPerLevel: 1, targetsPerLevel: 1 },
+  slow: { school: "transmutation", levels: { Wizard: 3 }, ticksPerLevel: 1, targetsPerLevel: 1,
+    restriction: "staggered" },
+};
+
+export const corePowers: import("./magic").Powers = {
+  familiars: { toad: { field: "hp", bonus: 3 }, cat: { field: "skStealth", bonus: 3 } },
+  domains: { air: { id: "lightningArc", requiredLevel: 1, daily: 3, range: 30, dice: 1, sides: 6,
+    energy: "electricity", attack: "rangedTouch" } },
+};

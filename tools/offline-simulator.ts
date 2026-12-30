@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildCatalog } from "type20/simulator/build";
+import { coreProgression, coreSpells } from "type20/simulator/core";
+import { buildRulesPackage } from "type20/simulator/build";
 import trials from "../diagnostics/bonus-totals";
 
 const browser = [
@@ -22,11 +23,24 @@ try {
   const archive = file("type20.tgz");
   await Bun.$`bun pm pack --ignore-scripts --filename ${archive}`.quiet();
   await Bun.$`tar -xf ${archive} -C ${pkg} --strip-components 1`;
-  const rules = buildCatalog("offline", trials);
+  const rules = buildRulesPackage({ revision: "offline", progression: coreProgression, spells: coreSpells }, trials);
   await Bun.write(file("case.ts"), `
-    import { createSimulator } from "type20/simulator";
+    import { createSimulator, damage, elapse, guidance } from "type20/simulator";
     const rules = ${JSON.stringify(rules)};
-    const { evaluate } = createSimulator(rules);
+    const { evaluate, spells } = createSimulator(rules);
+    const request = { build: { scores: { aSTR: 10, aDEX: 10, aCON: 10, aINT: 16, aWIS: 10, aCHA: 10 },
+      levels: Array.from({ length: 8 }, () => ({ class: "Wizard", roll: 3 })), speed: 30 }, entries: [] };
+    const mage = spells(request, { id: "mage", class: "Wizard", bond: "object", preparations: [],
+      books: [{ id: "book", pages: 100, accessible: true, spells: ["arcaneEye"] }] });
+    const start = mage.cast({ instance: "eye", via: { kind: "bond", spell: "arcaneEye" }, targets: ["pc"] });
+    const mid = elapse(start,40);
+    if (mid.costs.length || mid.pending.remaining !== 60 || guidance(mid,"pc").some(a => a.available))
+      throw Error("Pending cast replay failed");
+    const done = elapse(JSON.parse(JSON.stringify(mid)),90);
+    if (done.effects[0].remaining !== 50 || done.costs.length !== 1) throw Error("Duration replay failed");
+    const wound = damage({ hp: 40, maximum: 40, constitution: 12 },
+      [{ instance: "ward", kind: "protection", energy: "fire", remaining: 12 }], { amount: 17, energy: "fire" });
+    if (wound.health.hp !== 35 || wound.effects.length) throw Error("Ward replay failed");
     const character = { skills: { skStealth: { base: 0 } }, saves: { svWill: 0, svFort: 0, svRef: 0 },
       scores: { aWIS: 10, aCON: 10, aDEX: 10 }, speed: 30, initiative: 0, concentration: 0 };
     const entries = ${JSON.stringify(trials.map(({ id }) => ({ id })))};
@@ -59,7 +73,7 @@ try {
   // docs/bonus-verification.md, Skill and save reads, all four live rows.
   if (run.exitCode !== 0 || body !== "[[2,2,2,2],[9,9,11,11],[9,14,11,15],[9,14,11,13]]")
     throw Error("Offline replay failed: " + body + " " + run.stderr.toString().slice(-500));
-  console.log("A1 offline packaged browser replay passed", body);
+  console.log("A1, advancement, C4 and D7 offline packaged browser replay passed", body);
 } finally {
   await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 }

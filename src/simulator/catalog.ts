@@ -29,6 +29,8 @@ export type Definition = {
 export type RulePackage = {
   version: 2;
   revision: string;
+  powers?: import("./magic").Powers;
+  spells?: import("./magic").SpellList;
   progression?: import("./advancement").Progression;
   definitions: Definition[];
   procedures: [string, string][][];

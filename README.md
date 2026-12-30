@@ -30,6 +30,7 @@ is a separate step.
 - [Write and inspect your first rule](docs/first-rule.md)
 - [Understand how the DSL works](docs/dsl.md)
 - [Look up commands and outputs](docs/commands.md)
+- [Use the offline Pathfinder simulator](docs/simulator.md)
 - [Browse all documentation](docs/README.md)
 
 ## Development

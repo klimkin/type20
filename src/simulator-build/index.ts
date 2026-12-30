@@ -70,3 +70,21 @@ export function prepare(revision: string, ...xml: string[]): RulePackage {
 export function buildCatalog(revision: string, ...inputs: Input[]) {
   return prepare(revision, ...inputs.map(input => compile(input)));
 }
+
+// Attach the declarative character and casting tables to the compiled records.
+// A linked effect must name a definition in this same offline package.
+export function buildRulesPackage(tables: Pick<RulePackage, "revision" | "progression" | "spells" | "powers">,
+  ...inputs: Input[]): RulePackage {
+  const rules = buildCatalog(tables.revision, ...inputs);
+  const ids = new Set(rules.definitions.map(rule => rule.id));
+  for (const [id, spell] of Object.entries(tables.spells ?? {})) {
+    if (spell.rule && !ids.has(spell.rule)) throw Error(id + " requires " + spell.rule);
+    for (const value of [...Object.values(spell.levels), ...Object.values(spell.domains ?? {})])
+      if (!Number.isInteger(value) || value < 0 || value > 9) throw Error("Invalid spell level: " + id);
+    for (const value of [spell.ticksPerLevel,spell.castingTicks,spell.communalUnit,spell.targetsPerLevel,
+      spell.rays?.first,spell.rays?.maximum,spell.rays?.every,spell.rays?.dice,spell.rays?.sides])
+      if (value !== undefined && (!Number.isSafeInteger(value) || value < 1)) throw Error("Invalid spell scale: " + id);
+    if (spell.communalUnit && !spell.ticksPerLevel) throw Error("Missing communal duration: " + id);
+  }
+  return { ...tables, ...rules };
+}

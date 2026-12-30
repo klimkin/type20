@@ -1,0 +1,331 @@
+import { modifier } from "./advancement";
+import type { Cost, Effect, Pending } from "./time";
+
+export type Tradition = "Wizard" | "Cleric";
+type Alignment = "good" | "evil" | "lawful" | "chaotic";
+export type Spell = {
+  school: string;
+  levels: Partial<Record<Tradition, number>>;
+  domains?: Readonly<Record<string, number>>;
+  alignment?: Alignment;
+  memory?: boolean;
+  conversion?: "positive" | "negative";
+  ticksPerLevel?: number;
+  castingTicks?: number;
+  communalUnit?: number;
+  targetsPerLevel?: number;
+  concentration?: boolean;
+  rule?: string;
+  restriction?: Effect["restriction"];
+  rays?: { first: number; every: number; maximum: number; dice: number; sides: number; energy: string };
+};
+export type SpellList = Readonly<Record<string, Spell>>;
+export type Book = { id: string; pages: number; spells: readonly string[]; accessible: boolean };
+export type Preparation = { id: string; spell: string; slots: readonly string[]; extend?: boolean; spent?: boolean };
+export type Powers = {
+  familiars: Readonly<Record<string, { field: string; bonus: number }>>;
+  domains: Readonly<Record<string, { id: string; requiredLevel: number; daily: number; range: number;
+    dice: number; sides: number; energy: string; attack: string }>>;
+};
+export type Caster = {
+  id: string;
+  class: Tradition;
+  casterLevel?: number;
+  preparations: readonly Preparation[];
+  books?: readonly Book[];
+  school?: string;
+  opposition?: readonly string[];
+  bond?: "object" | "familiar";
+  familiar?: { kind: string; inReach: boolean; withinMile: boolean };
+  domainSpent?: Readonly<Record<string, number>>;
+  bondSpent?: boolean;
+  extend?: boolean;
+  domains?: readonly string[];
+  alignment?: readonly Alignment[];
+  deity?: readonly Alignment[];
+  polarity?: "positive" | "negative";
+  channelSpent?: number;
+};
+export type Study = {
+  mode: "daily" | "later";
+  minutes: number;
+  quiet: boolean;
+  recent?: readonly string[];
+  rest?: { minutes: number; interruptions: number; uninterrupted: number };
+  prayerTime?: boolean;
+};
+export type SpellItem = {
+  id: string;
+  kind: "scroll" | "wand";
+  spell: string;
+  casterLevel: number;
+  charges: number;
+  tradition: Tradition;
+  deciphered?: boolean;
+};
+export type Cast = {
+  instance: string;
+  via: { kind: "prepared"; id: string; convert?: string } | { kind: "bond"; spell: string; extend?: boolean }
+    | { kind: "item"; item: SpellItem; checkPassed?: boolean } | { kind: "roll"; spell: string; casterLevel: number };
+  targets?: readonly string[];
+  split?: Readonly<Record<string, number>>;
+  hits?: readonly boolean[];
+};
+type Slot = { id: string; level: number; type: "normal" | "domain" | "school" };
+type CastingFacts = { level: number; score: number; charisma?: number; concentrationBonus: number };
+
+// Core Rulebook Wizard and Cleric Spells per Day, excluding the separate
+// domain/school slot. Each character is a capacity, starting at level 0.
+const progression = ["31","42","421","432","4321","4332","44321","44332","444321","444332",
+  "4444321","4444332","44444321","44444332","444444321","444444332","4444444321","4444444332",
+  "4444444433","4444444444"];
+const opposed = { good: "evil", evil: "good", lawful: "chaotic", chaotic: "lawful" } as const;
+
+export function casting(list: SpellList, caster: Caster, facts: CastingFacts, powers?: Powers) {
+  const { score, level } = facts;
+  if (!Number.isInteger(level) || level < 1 || level > progression.length) throw Error("Invalid casting class level");
+  const cl = caster.casterLevel ?? level;
+  const ability = modifier(score);
+  const concentration = cl + ability + facts.concentrationBonus;
+  const wizard = caster.class === "Wizard";
+  const opposition = (spell: Spell) => wizard && !!caster.opposition?.includes(spell.school);
+  const books = caster.books ?? [];
+  const lookup = (id: string) => Object.hasOwn(list,id) ? list[id] : undefined;
+  const known = (id: string, accessible: boolean) =>
+    books.some(book => (!accessible || book.accessible) && book.spells.includes(id));
+  const alignment = [...caster.alignment ?? [], ...caster.deity ?? []];
+  const polarity = alignment.includes("good") ? "positive" : alignment.includes("evil") ? "negative" : caster.polarity;
+  const slots: Slot[] = [];
+  const daily = Array.from(progression[level - 1] ?? "", (digit, n) => {
+    const extra = n && ability >= n ? 1 + Math.floor((ability - n) / 4) : 0;
+    const capacity = Number(digit) + extra;
+    for (let k = 1; k <= capacity; k++) slots.push({ id: n + ":" + k, level: n, type: "normal" });
+    if (n && !wizard) slots.push({ id: n + ":domain", level: n, type: "domain" });
+    if (n && wizard && caster.school && caster.school !== "universalist")
+      slots.push({ id: n + ":school", level: n, type: "school" });
+    return capacity;
+  });
+  function domainLevel(spell: Spell) {
+    return caster.domains?.flatMap(id => spell.domains?.[id] ?? []) ?? [];
+  }
+  function validate(pick: Preparation, studying: boolean) {
+    const spell = lookup(pick.spell);
+    const reasons: string[] = [];
+    if (wizard && caster.school && caster.school !== "universalist" &&
+      (new Set(caster.opposition).size !== 2 || caster.opposition?.includes(caster.school)))
+      reasons.push("Choose two distinct opposition schools");
+    const occupied = pick.slots.map(id => slots.find(slot => slot.id === id));
+    const first = occupied[0];
+    if (!spell || !first) return ["Unknown spell or slot"];
+    if (occupied.length !== (opposition(spell) ? 2 : 1) || new Set(pick.slots).size !== pick.slots.length ||
+      occupied.some(slot => slot?.level !== first.level)) reasons.push("Incorrect slot count or level");
+    if (occupied.some(slot => slot?.type === "school" && spell.school !== caster.school))
+      reasons.push("Reserved for specialty school");
+    const base = first.type === "domain" ? domainLevel(spell).find(n => n + Number(!!pick.extend) === first.level)
+      : spell.levels[caster.class];
+    if (base === undefined || base + Number(!!pick.extend) > first.level) reasons.push("Spell ineligible for slot");
+    if (base !== undefined && score < 10 + base) reasons.push("Casting score too low");
+    if (wizard && studying && !spell.memory && !known(pick.spell,true)) reasons.push("Accessible spellbook required");
+    if (pick.extend && (!caster.extend || !spell.ticksPerLevel || spell.concentration)) reasons.push("Cannot extend spell");
+    if (!wizard && spell.alignment && alignment.includes(opposed[spell.alignment])) reasons.push("Opposed alignment");
+    return reasons;
+  }
+  function prepare(picks: readonly Preparation[], study: Study) {
+    const reasons: string[] = [];
+    const fresh = study.mode === "daily";
+    if (!Number.isFinite(study.minutes) || study.minutes < 0) reasons.push("Invalid study duration");
+    if (!picks.length && study.mode === "later") reasons.push("No spells selected");
+    if (!study.quiet) reasons.push("Quiet environment required");
+    if (fresh && wizard) {
+      const rest = study.rest;
+      if (!rest || rest.interruptions < 0 || rest.uninterrupted > rest.minutes || rest.minutes < 480 + 60 * rest.interruptions || rest.uninterrupted < 60)
+        reasons.push("Insufficient wizard rest");
+    }
+    if (fresh && !wizard && !study.prayerTime) reasons.push("Outside prayer time");
+    if (fresh && !study.recent) reasons.push("Supply preparations cast in the preceding eight hours");
+    if (fresh && study.recent?.some(id => !caster.preparations.some(pick => pick.id === id && pick.spent)))
+      reasons.push("Unknown recent cast");
+    const retained = caster.preparations.filter(pick => !fresh || study.recent?.includes(pick.id));
+    const occupied = new Set(retained.flatMap(pick => pick.slots));
+    const ids = new Set(retained.map(pick => pick.id));
+    const count = picks.reduce((n,pick) => n + pick.slots.length,0);
+    const minutes = Math.max(15, Math.ceil(60 * count / Math.max(1,slots.length)));
+    if (study.minutes < minutes) reasons.push("Insufficient preparation time");
+    for (const pick of picks) {
+      reasons.push(...validate(pick,true));
+      if (pick.spent || ids.has(pick.id) || pick.slots.some(id => occupied.has(id))) reasons.push("Preparation or slot unavailable");
+      ids.add(pick.id);
+      for (const id of pick.slots) occupied.add(id);
+    }
+    return { minutes, reasons, ...(!reasons.length && { proposed: { ...caster, preparations: [...retained,...picks] } }) };
+  }
+  function copy(bookId: string, scroll: SpellItem, learned: boolean): {
+    reasons: string[]; retryDays?: number; studyMinutes?: number; dc?: number; writeMinutes?: number;
+    pages?: number; gp?: number; proposed?: { book: Book; removeFromScroll: string };
+  } {
+    const book = books.find(b => b.id === bookId);
+    const spell = lookup(scroll.spell);
+    const n = spell?.levels.Wizard;
+    const reasons: string[] = [];
+    if (!wizard || n === undefined || scroll.kind !== "scroll" || !scroll.deciphered ||
+      scroll.tradition !== "Wizard" || !scroll.charges) reasons.push("Deciphered arcane scroll required");
+    if (!book?.accessible || book.spells.includes(scroll.spell)) reasons.push("Book unavailable or already contains spell");
+    const pages = Math.max(1,n ?? 0);
+    let used = 0;
+    for (const id of book?.spells ?? []) {
+      const size = lookup(id)?.levels.Wizard;
+      if (size === undefined) reasons.push("Unknown page count for " + id);
+      else used += Math.max(1,size);
+    }
+    if (book && used + pages > book.pages) reasons.push("Insufficient pages");
+    if (reasons.length || n === undefined || !book) return { reasons };
+    const check = { studyMinutes: 60, dc: 15 + n };
+    if (!learned) return { reasons, ...check, retryDays: 7 };
+    return { reasons, ...check, writeMinutes: n ? 60 * n : 30, pages, gp: n ? 10 * n * n : 5,
+      proposed: { book: { ...book, spells: [...book.spells,scroll.spell] }, removeFromScroll: scroll.id } };
+  }
+  const maximum = facts.charisma === undefined || wizard ? undefined : 3 + modifier(facts.charisma);
+  function channel(kind: "damage" | "heal") {
+    const reasons: string[] = [];
+    if (!polarity || maximum === undefined || wizard) reasons.push("Cleric, polarity and Charisma required");
+    const spent = caster.channelSpent ?? 0;
+    if (!Number.isSafeInteger(spent) || spent < 0) reasons.push("Invalid channel spending");
+    const remaining = (maximum ?? 0) - spent;
+    if (remaining <= 0) reasons.push("No channel uses remaining");
+    const living = (polarity === "positive") === (kind === "heal");
+    const costs: Cost[] = reasons.length ? [] : [{ source: caster.id, kind: "channel", id: "channel" }];
+    return { reasons, costs, maximum, remaining, polarity, target: living ? "living" : "undead",
+      dice: Math.ceil(level / 2), sides: 6, ...(kind === "damage" && facts.charisma !== undefined &&
+        { save: "Will", dc: 10 + Math.floor(level / 2) + modifier(facts.charisma) }) };
+  }
+  function cast(input: Cast) {
+    const { via, instance, hits } = input;
+    const reasons: string[] = [];
+    const decisions: string[] = [];
+    const costs: Cost[] = [];
+    const effects: Effect[] = [];
+    let casterLevel = cl;
+    let id = "", extend = false, domain = false;
+    let occupied: readonly string[] = [];
+    let checkDC: number | undefined;
+    if (via.kind === "prepared") {
+      const pick = caster.preparations.find(p => p.id === via.id);
+      if (!pick || pick.spent) reasons.push("Preparation missing or expended");
+      else {
+        reasons.push(...validate(pick,false));
+        if (caster.preparations.some(other => other !== pick &&
+          (other.id === pick.id || other.slots.some(slot => pick.slots.includes(slot))))) reasons.push("Conflicting preparations");
+        id = pick.spell;
+        occupied = pick.slots;
+        extend = !!pick.extend;
+        const slot = slots.find(s => s.id === pick.slots[0]);
+        domain = slot?.type === "domain";
+        if (via.convert !== undefined) {
+          const replacement = lookup(via.convert);
+          if (wizard || !polarity || !slot?.level || domain || replacement?.conversion !== polarity ||
+            (replacement.levels.Cleric ?? Infinity) > slot.level) reasons.push("Cannot convert this preparation");
+          id = via.convert;
+          extend = false;
+        }
+        if (slot?.level) costs.push({ source: caster.id, kind: "slot", id: pick.id });
+      }
+    } else if (via.kind === "bond") {
+      id = via.spell;
+      if (!wizard || caster.bond !== "object" || caster.bondSpent || !known(id,false) || via.extend)
+        reasons.push("Bond unavailable or spell ineligible");
+      costs.push({ source: caster.id, kind: "bond", id: "bond" });
+    } else if (via.kind === "item") {
+      const item = via.item;
+      id = item.spell;
+      casterLevel = item.casterLevel;
+      if (!Number.isSafeInteger(item.charges) || item.charges < 1) reasons.push("Empty item");
+      if (item.kind === "scroll") {
+        if (!item.deciphered || item.tradition !== caster.class) reasons.push("Wrong scroll tradition or undeciphered scroll");
+        if (cl < casterLevel) {
+          checkDC = casterLevel + 1;
+          if (via.checkPassed === undefined) decisions.push("Supply caster level check against DC " + checkDC);
+          else if (!via.checkPassed) reasons.push("Scroll check failed. Resolve mishap separately.");
+        }
+      }
+      costs.push({ kind: item.kind, id: item.id, source: caster.id });
+    } else {
+      id = via.spell;
+      casterLevel = via.casterLevel;
+    }
+    const spell = lookup(id);
+    if (!instance) reasons.push("Missing cast instance");
+    const occupiedLevel = slots.find(slot => slot.id === occupied[0])?.level;
+    const baseLevel = domain ? (occupiedLevel ?? 0) - Number(extend)
+      : spell?.levels[via.kind === "item" ? via.item.tradition : caster.class];
+    if (via.kind === "item" && spell?.levels[caster.class] === undefined) reasons.push("Spell not on class list");
+    if (!Number.isSafeInteger(casterLevel) || casterLevel < 1) reasons.push("Invalid caster level");
+    if (!spell || baseLevel === undefined) reasons.push("Spell unavailable to this class");
+    else {
+      if (via.kind === "bond" && (opposition(spell) || baseLevel >= daily.length)) reasons.push("Bond cannot cast this spell");
+      if (via.kind === "item" && casterLevel < 2 * baseLevel - 1) reasons.push("Invalid item caster level");
+      if (via.kind === "item" && via.item.kind === "wand" && baseLevel > 4) reasons.push("Spell exceeds wand limit");
+      if (via.kind !== "roll" && !(via.kind === "item" && via.item.kind === "wand") && score < 10 + baseLevel)
+        reasons.push("Casting score too low");
+      if (!wizard && spell.alignment && alignment.includes(opposed[spell.alignment])) reasons.push("Opposed alignment");
+    }
+    const duration = (spell?.ticksPerLevel ?? 0) * casterLevel * (extend ? 2 : 1);
+    const targets = [...input.targets ?? []].sort();
+    if (input.split && !spell?.communalUnit) reasons.push("Duration cannot be split");
+    if (spell?.communalUnit && targets.length) reasons.push("Supply recipients in the duration split");
+    const common = { id, ...(spell?.rule && { rule: spell.rule }),
+      ...(spell?.restriction && { restriction: spell.restriction }) };
+    if (via.kind !== "roll" && spell && (duration || spell.concentration)) {
+      if (spell.communalUnit) {
+        const split = Object.entries(input.split ?? {}).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
+        if (!split.length) decisions.push("Divide duration between targets");
+        if (split.some(([target,ticks]) => !target || !Number.isSafeInteger(ticks) || ticks <= 0 || ticks % spell.communalUnit!) ||
+          split.reduce((sum,[,ticks]) => sum + ticks,0) > duration) reasons.push("Invalid duration allocation");
+        for (const [target,remaining] of split)
+          effects.push({ ...common, instance: instance + "/" + target, targets: [target], remaining });
+      } else {
+        if (!targets.length) decisions.push("Choose a target");
+        if (targets.some(target => !target) || new Set(targets).size !== targets.length || targets.length > (spell.targetsPerLevel ? spell.targetsPerLevel * casterLevel : 1))
+          reasons.push("Invalid targets");
+        effects.push({ ...common, instance, targets, ...(duration && { remaining: duration }),
+          ...(spell.concentration && { concentration: instance }) });
+      }
+    }
+    const ray = spell?.rays;
+    const count = ray && casterLevel >= ray.first && Number.isSafeInteger(casterLevel)
+      ? Math.min(ray.maximum, 1 + Math.floor((casterLevel - ray.first) / ray.every)) : 0;
+    if (ray && !count) reasons.push("Caster level too low for ray");
+    if (hits && hits.length !== count) reasons.push("Expected one result per ray");
+    const rays = Array.from({ length: count }, (_,index) => ({ index, attack: "rangedTouch",
+      dice: hits?.[index] === false ? 0 : ray!.dice, sides: ray!.sides, energy: ray!.energy }));
+    const available = !reasons.length && !decisions.length;
+    const pending: Pending | undefined = available && spell?.castingTicks && via.kind !== "roll"
+      ? { instance, remaining: spell.castingTicks, costs, effects } : undefined;
+    return { available, reasons, decisions, source: caster.id, spell: id, occupied, casterLevel, concentration,
+      ...(occupiedLevel !== undefined && { occupiedLevel }),
+      ...(baseLevel !== undefined && { baseLevel, effectiveLevel: baseLevel, dc: 10 + baseLevel + (via.kind === "item" ? Math.floor(baseLevel / 2) : ability) }),
+      ...(checkDC && { checkDC }), duration, rays, ...(pending && { pending }),
+      costs: available && !pending ? costs : [], effects: available && !pending ? effects : [] };
+  }
+
+  function domainPower(domain: string) {
+    const power = powers?.domains[domain];
+    if (wizard || !caster.domains?.includes(domain) || !power || level < power.requiredLevel)
+      return { reasons: ["Domain power unavailable"], costs: [] };
+    const maximum = power.daily + ability;
+    const spent = caster.domainSpent?.[domain] ?? 0;
+    if (!Number.isSafeInteger(spent) || spent < 0) return { reasons: ["Invalid domain spending"], costs: [] };
+    const remaining = maximum - spent;
+    const reasons = remaining > 0 ? [] : ["Domain uses exhausted"];
+    const costs: Cost[] = reasons.length ? [] : [{ source: caster.id, kind: "domain", id: domain }];
+    return { ...power, bonus: Math.floor(level / 2), maximum, remaining, reasons, costs };
+  }
+  const companion = wizard && caster.bond === "familiar" ? caster.familiar : undefined;
+  const familiar = companion && { alertness: companion.inReach,
+    ...(companion.withinMile && { benefit: powers?.familiars[companion.kind] }) };
+  const free = wizard ? {
+    firstLevel: 3 + Math.max(0,ability), later: (level - 1) * 2,
+    cantrips: Object.keys(list).filter(id => list[id]!.levels.Wizard === 0 && !opposition(list[id]!)).sort(),
+  } : undefined;
+  return { source: caster.id, daily, slots, concentration, casterLevel: cl, prepare, channel, copy, cast,
+    ...(free && { free }), domainPower, ...(familiar && { familiar }) };
+}
