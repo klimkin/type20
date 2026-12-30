@@ -305,10 +305,14 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
     const line = plan.get(cursor - 1);
     if (!line) return run;
     const outputs = [...line.writes].map(dest => ({ dest, owner: location(dest.target)[0] }));
-    const guards = [...line.guards].map(dest => ({
-      dest, owner: location(dest.target)[0],
-      items: dest.loop && dest.loop !== line.loop && collection(dest.loop.source, use),
-    }));
+    const guards = [...line.guards].map(dest => {
+      // If the skipped code would set focus, its source loop supplies the
+      // recipient. Otherwise use the focus already in the running frame.
+      const future = dest.focus && dest.focus.at > line.at ? dest.focus.loop : undefined;
+      const loop = future ?? dest.loop;
+      return { dest, owner: location(dest.target)[0], current: future && future === line.loop,
+        items: loop && loop !== line.loop && collection(loop.source, use) };
+    });
     return (f: Frame) => {
       const trace = f.titleTrace;
       if (!trace) return run(f);
@@ -325,13 +329,13 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
       };
       // Capture the actual pick at the assignment. A check can precede the
       // loop, be reused by later iterations or be read before focus changes.
-      for (const { dest, owner, items } of guards) {
+      for (const { dest, owner, current, items } of guards) {
         // An enclosing condition can skip a whole collection, whereas
         // an inner condition applies only to the pick being visited.
         try {
-          if (items && !(dest.target.startsWith("focus.") && f.focus)) {
+          if (items) {
             for (const pick of items(f)) record(dest, pick.fields);
-          } else record(dest, owner(f));
+          } else record(dest, current ? required(f.item, dest.target).fields : owner(f));
         } catch { /* The guard may protect a missing pick. */ }
       }
       const result = !line.reads.size ? run(f) : run({ ...f, onTitleCheck(id) {

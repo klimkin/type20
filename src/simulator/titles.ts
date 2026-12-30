@@ -6,8 +6,9 @@ export function scriptLines(source: string) {
 }
 
 type Loop = { source: string };
-type Destination = { target: string; replace: boolean; loop?: Loop };
-type Line = { reads: Set<Destination>; writes: Set<Destination>; guards: Set<Destination>; loop?: Loop; call?: TitlePlan };
+type Focus = { loop: Loop; at: number };
+type Destination = { target: string; replace: boolean; loop?: Loop; focus?: Focus };
+type Line = { at: number; reads: Set<Destination>; writes: Set<Destination>; guards: Set<Destination>; loop?: Loop; call?: TitlePlan };
 export type TitlePlan = Map<number, Line>;
 type Input = { from: Input[]; control?: Input[]; check?: Line; guard?: Line };
 type Variables = Map<string, Input>;
@@ -57,7 +58,8 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
       for (const [name, prior] of saved) store.set(name,{ from: [prior, store.get(name)!] });
   }
 
-  function walk(source: string, locals: Variables, outer: Input, collection?: Loop): TitlePlan {
+  let sequence = 0;
+  function walk(source: string, locals: Variables, outer: Input, collection?: Loop, focus?: Focus): TitlePlan {
     const lines = scriptLines(source);
     // Call sites may pass different arguments and operate on different
     // recipients, even when their procedure text is identical.
@@ -65,12 +67,15 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
     const guards = [outer];
     const loops: Input[] = [];
     const collections = [collection];
+    const enclosing: (Focus | undefined)[] = [];
     const exits: Input[] = [];
     const depth = scopes.length;
     for (const [i, raw] of lines.entries()) {
+      const at = sequence++;
       const line = raw.replace(/"[^"]*"/g, "");
       if (/^(endif|loop|next|nexteach)$/.test(line)) {
         guards.pop();
+        focus = enclosing.pop();
         join();
         if (line !== "endif" && loops.pop()) {
           for (const [store, start] of iterations.pop()!)
@@ -78,6 +83,13 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
         }
         if (line === "nexteach") collections.pop();
         continue;
+      }
+      // An elseif tests the path that skipped the previous assignment.
+      // Restore that path before resolving the condition's operands.
+      if (/^else(if)?\b/.test(line)) {
+        focus = enclosing.at(-1);
+        join();
+        scopes.push(new Map());
       }
       const control = [guards.at(-1)!, ...exits];
       const input: Input = { from: [...control], control };
@@ -87,9 +99,11 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
       }
       const current = collections.at(-1);
       if (line.startsWith("foreach ")) collections.push({ source: raw });
+      if (line.endsWith(".setfocus") || line === "call foctoclass")
+        focus = line === "perform eachpick.setfocus" && current ? { loop: current, at } : undefined;
       function record() {
         let info = trace.get(i);
-        if (!info) trace.set(i, info = { reads: new Set(), writes: new Set(), guards: new Set(),
+        if (!info) trace.set(i, info = { at, reads: new Set(), writes: new Set(), guards: new Set(),
           ...(current && { loop: current }) });
         return info;
       }
@@ -103,13 +117,10 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
       }
       if (/^(if\b|while |for |foreach )/.test(line)) {
         guards.push(input);
+        enclosing.push(focus);
         scopes.push(new Map());
       }
-      if (line.startsWith("else")) {
-        join();
-        scopes.push(new Map());
-      }
-      if (line.startsWith("elseif")) guards[guards.length - 1] = input;
+      if (/^elseif\b/.test(line)) guards[guards.length - 1] = input;
       if (/^done(if\b|$)/.test(line)) {
         // An early return preserves the current outputs for the caller.
         // It cannot affect reads on a path that continued past it.
@@ -131,7 +142,7 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
           const shared = [...body.matchAll(/^\s*var (\w+) as /gm)].map(m => m[1]!).filter(id => locals.has(id));
           for (const id of shared) callee.set(id, slot(locals,id));
           stack.add(call);
-          record().call = walk(body, callee, input, collections.at(-1));
+          record().call = walk(body, callee, input, collections.at(-1), focus);
           stack.delete(call);
           for (const id of shared) assign(locals, id, callee.get(id)!);
         }
@@ -141,8 +152,9 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
       if (target.endsWith("field[livename].text")) {
         // Resolve copies by the identity of the pick at runtime. Eachpick,
         // focus and a menu can all refer to the same display field.
-        const loop = /^(eachpick|focus)\./.test(target) && collections.at(-1);
-        const destination = { target, replace: set[2] === "=", ...(loop && { loop }) };
+        const destination = { target, replace: set[2] === "=",
+          ...(target.startsWith("eachpick.") && current && { loop: current }),
+          ...(target.startsWith("focus.") && focus && { focus }) };
         record().writes.add(destination);
         titles.set(destination, input);
       } else {

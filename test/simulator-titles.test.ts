@@ -185,6 +185,11 @@ test("conditional annotations keep earlier, outer and excluded picks distinct", 
     pInner: on(p.forEachPick("BaseEquip",[p.concentrate(p.each),p.forEachPick("BaseSkill",[
       p.when(p.atLeast(p.numberField("skTotal",p.each),5),[p.append(focus,"Ready")]),
     ],p.tagged("Helper","SkCatKnow"))],pair)),
+    pNested: on(p.when(ready,[p.forEachPick("BaseEquip",[p.concentrate(p.each),p.forEachPick("BaseSkill",[
+      p.append(focus,"Ready"),
+    ],p.tagged("Helper","SkCatKnow"))],pair)])),
+    pCurrent: on(p.forEachPick("BaseEquip",[p.concentrate(p.each)],other),
+      p.forEachPick("BaseEquip",[p.when(ready,[p.concentrate(p.each),p.append(focus,"Ready")])],pair)),
     pLate: on(p.declare(n),p.set(n,total),p.forEachPick("BaseEquip",[p.concentrate(p.each)],pair),
       p.when(p.atLeast(n,5),[p.append(focus,"Ready")])),
   };
@@ -317,8 +322,9 @@ test("disjoint loops and procedure arguments keep fixed titles independent", () 
     display("pThird",on(left,right(p.append(each,"Fixed")),right(suffix))),
     display("pCalls",on(note.bind,first,second)),
     display("pGuard",on(note.bind,p.when(p.atLeast(total,5),[first]),second)),
+    display("pReverse",on(note.bind,second,p.when(p.atLeast(total,5),[first]))),
   ]));
-  const labels = { pFixed: "Fixed!", pLocal: "FixedFixed", pThird: "Fixed!", pCalls: "Fixed", pGuard: "Fixed" };
+  const labels = { pFixed: "Fixed!", pLocal: "FixedFixed", pThird: "Fixed!", pCalls: "Fixed", pGuard: "Fixed", pReverse: "Fixed" };
   for (const [id,label] of Object.entries(labels)) for (const value of [4,7]) {
     const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair","thingid.ioOther"] },
       imported: imported(value), entries: [{ id: "ioPair", instance: "left" },{ id: "ioPair", instance: "right" },
@@ -327,5 +333,31 @@ test("disjoint loops and procedure arguments keep fixed titles independent", () 
     expect(result.entries.other!.livename).toBe(label);
     expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
       .toEqual(value === 4 ? [] : ["left","right"]);
+  }
+});
+
+// docs/simulator.md, imported totals and display fields. Only a skipped
+// first branch can lead to the second test, so the original value matters.
+test("elseif reads the check from before the skipped assignment", () => {
+  const n = p.local("n"), off = p.absent(p.numberField("pIsOn"));
+  const chooseLabel = (value: p.Field<number>) => p.cases([
+    [off,[p.set(value,0)]], [p.atLeast(value,5),[p.set(live,"High")]],
+  ],[p.set(live,"Low")]);
+  const proc = p.procedure("ptPick",{ num: "number" },({ num }) => [chooseLabel(num)]);
+  const api = createSimulator(buildCatalog("branches",[
+    dataFile("Procedures",[compileProcedure(proc.definition)]),
+    display("pInline",p.on("display",[p.declare(n),p.set(n,total),chooseLabel(n)])),
+    display("pProc",p.on("display",[proc.bind,p.set(proc.parameters.num,total),proc.invoke()])),
+    display("pSkip",p.on("display",[p.declare(n),p.set(n,total),
+      p.cases([[off,[p.set(n,0)]],[p.atLeast(n,5),[p.set(live,"High")]]])])),
+  ]));
+  const ids = ["pInline","pProc","pSkip"];
+  for (const value of [4,7]) {
+    const result = api.evaluate({ character, entries: ids.map(id => ({ id })), imported: imported(value) });
+    expect(result.blocked).toEqual([]);
+    for (const id of ids)
+      expect(result.entries[id]!.livename).toBe(value === 4 && id !== "pSkip" ? "Low" : undefined);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
+      .toEqual(value === 4 ? [] : ids);
   }
 });
