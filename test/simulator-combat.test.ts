@@ -150,6 +150,38 @@ test("C2 weapon use separates grip, off hand, ranged attacks and ammunition", ()
   expect(engine.attack(ranged, { ...shots, use: true }).costs).toEqual([{ instance: "quiver", before: 5, after: 3 }]);
 });
 
+// Core Combat, Damage and Attacks of Opportunity. One melee strike uses
+// 1.5 times the Strength bonus when the longsword is held in both hands.
+test("two hands change single-strike damage without granting iterative attacks", () => {
+  const held: Item = { ...sword,weapon:{ ...sword.weapon!,grip:"two" } };
+  for (const opportunity of [false,true]) {
+    const strike = { weapon:"blade",mode:"single" as const,opportunity };
+    const result = engine.attack(request(held),strike);
+    expect(result.available).toBe(true);
+    expect(result.rows).toMatchObject([{ attack:11,bonus:6 }]);
+    expect(engine.attack(request(held,shield),strike).available).toBe(false);
+  }
+});
+
+// Core Equipment, Ammunition, and Rogue, Sneak Attack. Only a possible
+// attack or a reported hit needs a precision eligibility decision.
+test("a rejected attack asks no precision questions even when validation fails after a roll", () => {
+  const bow: Item = { ...sword,weapon:{ ...sword.weapon!,ranged:true,ammunition:"arrow" } };
+  const rogue: Request = { character:{ ...character,sneakAttack:2 },entries:[],
+    equipment:{ size:"medium",items:[bow] } };
+  const strike = { weapon:"blade",mode:"single" } as const;
+  for (const attack of [strike,{ ...strike,outcomes:[{hit:true}] }]) {
+    const rejected = engine.attack(rogue,attack);
+    expect(rejected.reasons).toContain("Insufficient ammunition");
+    expect(rejected.decisions).toEqual([]);
+  }
+  const equipped = { ...rogue,equipment:{ size:"medium" as const,items:[sword] } };
+  const full = { ...strike,mode:"full" as const };
+  expect(engine.attack(equipped,{ ...full,outcomes:[{hit:true}] }).decisions).toEqual([]);
+  expect(engine.attack(equipped,{ ...full,outcomes:[{hit:false},{hit:true}] }).decisions)
+    .toEqual(["Precision eligibility for strike 2"]);
+});
+
 // Core Combat, Threatened Squares, Making an Attack of Opportunity and Flanking.
 // BAB +7, Dex +3 with the bow. Only the melee attack gets the +2 for flanking.
 test("a ranged attack cannot threaten or flank, even with ammunition ready", () => {

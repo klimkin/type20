@@ -229,6 +229,9 @@ Device. Decide whether the target qualifies for precision damage before
 confirming a hit. Supply confirmed critical status separately. An attack
 proposes ammunition use only with `use: true`. The caller owns all rolls.
 For an attack of opportunity, set `opportunity: true` and `mode: "single"`.
+For a single blow with a longsword held in both hands, set the equipped
+item's `weapon.grip` to `"two"` and keep `mode: "single"`. The
+`"twoHanded"` attack mode requests a full attack with that grip.
 The caller determines reach and provocation. The Core simulator requires
 a melee attack without cover or total concealment. Set `weapon.ranged`
 for a ranged use, including a thrown weapon. Ranged attacks get no

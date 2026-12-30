@@ -63,8 +63,6 @@ export function strikes(context: Context, input: Strike) {
     reasons.push("Opportunity attacks require a single attack without cover or total concealment");
   if (input.opportunity && primary?.weapon?.ranged)
     reasons.push("Opportunity attacks require a melee weapon");
-  if (!reasons.length && !input.outcomes && sneakAttack && input.precisionEligible === undefined && !input.concealment)
-    decisions.push("Is the target eligible for precision damage?");
   function add(item: Item, off: boolean) {
     const weapon = item.weapon!;
     const key = Object.hasOwn(context.local, item.instance) ? item.instance : item.id;
@@ -118,8 +116,6 @@ export function strikes(context: Context, input: Strike) {
       const hit = outcome?.hit !== false;
       const multiplier = !hit ? 0 : (input.outcomes ? outcome?.critical : input.critical) ? criticalMultiplier : 1;
       const eligible = input.outcomes ? outcome?.precisionEligible : input.precisionEligible;
-      if (input.outcomes && hit && !input.concealment && sneakAttack && eligible === undefined)
-        decisions.push("Precision eligibility for strike " + (rows.length + 1));
       const attack = base + sum(attackTerms);
       rows.push({ instance: item.instance, attack, confirmation: attack, threat, criticalMultiplier,
         damageTypes: weapon.damageTypes ?? [], automaticallyConfirms: mastery,
@@ -145,6 +141,13 @@ export function strikes(context: Context, input: Strike) {
     if (dual) add(secondary!, true);
     if (input.outcomes && (input.outcomes.length !== rows.length || rows.some(row => typeof row.hit !== "boolean")))
       reasons.push("Expected one hit result per strike");
+  }
+  if (!reasons.length && sneakAttack && !input.concealment) {
+    if (input.outcomes) {
+      for (const [index,outcome] of input.outcomes.entries())
+        if (outcome.hit && outcome.precisionEligible === undefined)
+          decisions.push("Precision eligibility for strike " + (index + 1));
+    } else if (input.precisionEligible === undefined) decisions.push("Is the target eligible for precision damage?");
   }
   const available = !reasons.length && !decisions.length;
   return { available, reasons, decisions, rows, hits: rows.filter(row => row.hit), costs: available && input.use ? costs : [] };
