@@ -155,6 +155,11 @@ function longsword(rules: RulePackage) {
 The equipment sources `size` and `load` identify inherent size modifiers
 and encumbrance. Reserve those IDs and include them in an imported value
 when applicable. Worn armor penalties use the item's own instance ID.
+For Strength and Dexterity skills, include the source of the effective
+penalty. For example, use `["load"]` when a heavy load imposes a worse
+penalty than worn armor. An ID in `includes` asserts the same contribution
+as at import. If its amount changes, remove the ID from that list so
+the engine flags the stale total. IDs alone carry no historical amounts.
 Weapon-specific script bonuses bind to `character.weapons` by item
 instance first, then definition ID. The attack proposal uses only the
 local adjustment from that pick, adding general modifiers once.

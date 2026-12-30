@@ -38,9 +38,13 @@ test("A4 changes to a linked score invalidate imports and explain the modifier",
 // Import contract. Both bonuses above require an enabled source.
 test("A4 inactive picks expire an included bonus", () => {
   for (const [id, field] of [["ioRing","gIsEquip"], ["aGuard","abilActive"]] as const) {
-    const entries = [{ id, fields: { [field]: 0 } }];
-    const imported = { svWill: { value: 2, includes: [id] } };
-    expect(evaluate({ character, entries, imported }).totals.svWill).toMatchObject({ status: "unresolved", lastKnown: 2 });
+    for (const instance of [id,"source"]) {
+      const entries = [{ id, instance, fields: { [field]: 0 } }];
+      const imported = { svWill: { value: 2, includes: [instance] } };
+      const result = evaluate({ character, entries, imported });
+      expect(result.totals.svWill).toMatchObject({ status: "unresolved", lastKnown: 2 });
+      expect(result.diagnostics.find(d => d.field === "svWill")).toMatchObject({ instance, id });
+    }
   }
 });
 

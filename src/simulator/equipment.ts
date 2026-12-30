@@ -42,6 +42,10 @@ export function equipped(item: Item) {
   return item.location === "equipped" && (item.quantity ?? 1) > 0;
 }
 
+export function takesCheckPenalty(ability: string | undefined) {
+  return ability === "aDEX" || ability === "aSTR";
+}
+
 // Core Rulebook, Carrying Capacity, bipedal creatures.
 function limit(strength: number) {
   const heavy = [0,10,20,30,40,50,60,70,80,90,100,115,130,150,175,200,230,260,300,350];
@@ -111,8 +115,8 @@ export function protection(base: Character, equipment: Equipment, hero: Hero, ch
   const load = base.scores?.aSTR === undefined ? "unknown" : weight > capacity ? "overloaded"
     : weight > Math.floor(capacity * 2 / 3) ? "heavy" : weight > Math.floor(capacity / 3) ? "medium" : "light";
   if (load === "unknown" || load === "overloaded") problems.push("Load is " + load);
+  if (load !== "light") evasion = false;
   if (load === "medium" || load === "heavy") {
-    evasion = false;
     slower ??= { id: "Encumbrance", instance: "load" };
     const loadPenalty = load === "medium" ? -3 : -6;
     if (loadPenalty < check) {
@@ -132,11 +136,10 @@ export function protection(base: Character, equipment: Equipment, hero: Hero, ch
   hero.sheet.ArmorClass! += sizeBonus;
   hero.sheet.Attack! += attack + sizeBonus;
   hero.sheet.Speed! += reduction;
-  for (const [id, skill] of Object.entries(base.skills ?? {})) {
-    if (skill.ability !== "aDEX" && skill.ability !== "aSTR") continue;
-    hero.sheet[id]! += check;
-    for (const source of penalties) change(source.id, source.instance, "Penalty", id, source.amount);
-  }
+  // Record the group once, even if all affected skills are imported.
+  for (const source of penalties) change(source.id, source.instance, "Penalty", "ArmorCheckPenalty", source.amount);
+  for (const [id, skill] of Object.entries(base.skills ?? {}))
+    if (takesCheckPenalty(skill.ability)) hero.sheet[id]! += check;
   return { weight, load, ...(load !== "unknown" && { capacity }), checkPenalty: check, attackPenalty: attack,
     failure, hands, sizeBonus, ...(maxDex !== undefined && { maxDex, capSource }), lost, evasion, problems };
 }

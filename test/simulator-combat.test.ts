@@ -2,6 +2,7 @@ import { atLeast, forEach, hero, when, where, add, adjustment, abilityModifier, 
 import { expect, test } from "bun:test";
 import { createSimulator, damage, recover, type Character, type Item, type Request } from "type20/simulator";
 import { buildCatalog } from "type20/simulator/build";
+import { coreProgression } from "type20/simulator/core";
 import probes from "../diagnostics/companion-effects";
 import harrowing from "../rules/harrowing";
 
@@ -121,7 +122,7 @@ test("a failed Strength rule prevents attacks and invalidates load and maneuver 
   const rule = adjustment({ id: "pPower", name: "Power", effects: [
     add(abilityScore("STR"),4), add(checks.will,abilityModifier("CHA")),
   ] });
-  const api = createSimulator(buildCatalog("load",rule));
+  const api = createSimulator({ ...buildCatalog("load",rule), progression: coreProgression });
   const input: Request = { ...request(sword, { id: "pack", instance: "pack", location: "stowed", weight: 36 }),
     character: { ...character, classes: { Rogue: 2 }, scores: { aSTR: 10, aDEX: 16, aWIS: 10 },
       skills: { skStealth: { base: 0, ability: "aDEX" } } }, entries: [{ id: "pPower" }] } as Request;
@@ -141,6 +142,35 @@ test("a failed Strength rule prevents attacks and invalidates load and maneuver 
   const imported = { cmb: { value: 7, includes: [] }, cmd: { value: 20, includes: [] } };
   const restored = api.evaluate({ ...input, imported });
   for (const id of ["cmb","cmd"]) expect(restored.totals[id]!.status).toBe("unresolved");
+  const saved = { value: 4, includes: [] };
+  const only = api.evaluate({ entries: input.entries, character: { scores: { aSTR: 10, aDEX: 10 } },
+    equipment: { size: "medium", items: [sword] }, imported: { skStealth: saved, skPercep: saved } });
+  expect(only.totals.skStealth).toMatchObject({ status: "unresolved", lastKnown: 4 });
+  expect(only.totals.skPercep!.status).toBe("imported");
+});
+
+// Core Rulebook, Armor Check Penalty, Encumbrance Effects and Rogue Evasion.
+test("imports track the effective armor or load penalty without requiring a native skill", () => {
+  const api = createSimulator({ ...buildCatalog("penalties",probes), progression: coreProgression });
+  const rogue = { scores: { aSTR: 10, aDEX: 10 }, classes: { Rogue: 2 } };
+  const pack = (weight: number): Item => ({ id: "pack", instance: "pack", location: "stowed", weight });
+  const gear = (item: Item) => ({ size: "medium" as const, items: [item] });
+  for (const [item,source] of [[armor,"mail"],[pack(40),"load"],[pack(90),"load"]] as const) {
+    for (const supplied of [rogue,{ ...rogue, skills: { skStealth: { base: 0 }, skClimb: { base: 0 } } }]) {
+      for (const includes of [[],[source]]) {
+        const saved = { value: 4, includes };
+        const result = api.evaluate({ character: supplied, equipment: gear(item), entries: [],
+          imported: { skStealth: saved, skClimb: saved, skPercep: { value: 4, includes: [] } } });
+        for (const field of ["skStealth","skClimb"])
+          expect(result.totals[field]).toMatchObject(includes.length
+            ? { status: "imported", value: 4 } : { status: "unresolved", lastKnown: 4 });
+        expect(result.totals.skPercep!.status).toBe("imported");
+      }
+    }
+  }
+  const overloaded = api.evaluate({ character: rogue, equipment: gear(pack(500)), entries: [] });
+  expect(overloaded.gear).toMatchObject({ load: "overloaded", evasion: false });
+  expect(overloaded.defenses.evasion).toBe(false);
 });
 
 // Core Rulebook, Armor and Shields, initiative as a Dexterity check, and encumbrance.
@@ -207,6 +237,9 @@ test("failed weapon loops and fixed references cover instance and definition IDs
   expect(api.evaluate(distinct).weapons.wDagger).toBeUndefined();
   expect(api.evaluate(distinct).weapons.blade).toBeDefined();
   expect(api.attack(distinct,{ weapon: "blade", mode: "single" }).available).toBe(true);
+  const both = api.evaluate({ ...distinct, character: { ...character, weapons: { blade: pick } },
+    entries: [{ id: "pAll" }, { id: "pFixed" }], imported: { blade: { value: 7, includes: [] } } });
+  expect(both.diagnostics.find(d => d.field === "blade")!.id).toBe("pAll");
   for (const id of ["pAll","pSlash","pFixed"]) for (const key of ["blade","wDagger"]) {
     const input: Request = { character: { ...character, weapons: {
       [key]: { ...pick, tags: ["wType.S"] }, wClub: { ...pick, tags: ["wType.B"] },

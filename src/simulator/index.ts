@@ -5,7 +5,7 @@ export type { Book, Cast, Caster, Preparation, Powers, Spell, SpellItem, SpellLi
 export { applyEffects, elapse, guidance, interrupt, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
 import { strikes, type Strike } from "./combat";
 export { condition, damage, recover, type DefenseEffect, type Health, type Injury, type Strike } from "./combat";
-import { equipped, type Equipment } from "./equipment";
+import { equipped, takesCheckPenalty, type Equipment } from "./equipment";
 export type { Defense, Equipment, Item, WeaponProfile } from "./equipment";
 import { advance, modifier, requirements, skillAbility, type Build, type Attribute } from "./advancement";
 export type { Build, Level, Progression, Attribute } from "./advancement";
@@ -162,7 +162,9 @@ export function createSimulator(catalog: RulePackage) {
       const single = rule.component === "Feat" && request.compatibility !== "heroLab";
       const survivor = active.find(e => e.id === entry.id && (single || key(e) === key(entry)));
       if (survivor) {
-        for (const target of entry.menus ?? []) if (!survivor.menus?.includes(target)) unknown.set(target, entry);
+        entry.menus?.forEach((target, slot) => {
+          if (survivor.menus?.[slot] !== target) unknown.set(target, entry);
+        });
         continue;
       }
       for (const filter of rule.weaponFilters ?? []) {
@@ -214,7 +216,12 @@ export function createSimulator(catalog: RulePackage) {
           (c.amount < 0 || ["ModCirc","tACDeflect","BonInsight","BonLuck","BonMorale","BonProfane","BonSacred"].includes(c.field))))
         : field === "touch"
         ? changes.filter(c => c.field !== "tACArmor" && c.field !== "tACShield") : changes;
+      const catalogSkill = catalog.progression && Object.hasOwn(imported ?? {}, field)
+        ? skillAbility(catalog.progression, field) : undefined;
+      const linked = linkedAbility(character, field) ?? catalogSkill;
+      const physicalSkill = !!(character.skills?.[field] || catalogSkill) && takesCheckPenalty(linked);
       const related = targets(character, field);
+      if (physicalSkill) related.push("ArmorCheckPenalty");
       const sources = explain(relevant, related);
       if (field === "cmb" || field === "cmd") {
         const size = sources.findIndex(s => s.timing === "Equipment" && s.instance === "size");
@@ -222,8 +229,6 @@ export function createSimulator(catalog: RulePackage) {
         if (gear?.sizeBonus) sources.push({ id: "Size", instance: "size", timing: "Equipment",
           name: "Maneuver size modifier", field: "Bonus", target: field, amount: -gear.sizeBonus, applied: -gear.sizeBonus });
       }
-      const linked = linkedAbility(character, field) ?? (catalog.progression && Object.hasOwn(imported ?? {}, field)
-        ? skillAbility(catalog.progression, field) : undefined);
       const dependencies = [linked, ...(field === "cmd" ? ["aSTR" as const] : [])];
       for (const ability of dependencies) if (ability) {
         related.push(ability);
@@ -236,7 +241,7 @@ export function createSimulator(catalog: RulePackage) {
         }
       }
       const loadDependent = gear && (["ac","touch","speed"].includes(field) ||
-        (character.uncannyDodge && field === "flatFooted") || ((character.skills?.[field] || field.startsWith("sk")) && ["aSTR","aDEX"].includes(linked ?? "")));
+        (character.uncannyDodge && field === "flatFooted") || physicalSkill);
       if (loadDependent) related.push("aSTR");
       const affected = related.find(id => unknown.has(id));
       if (affected) unavailable.set(field, unknown.get(affected)!);
