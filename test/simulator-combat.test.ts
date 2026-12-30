@@ -39,6 +39,28 @@ test("a loadout with unknown training or duplicate IDs cannot authorize a comple
   expect(engine.attack(explicit,hit).rows[0]!.attackTerms.proficiency).toBe(-4);
 });
 
+// An unavailable rule has no known set of writes. Complete play must
+// not present a native or imported roll as safe (simulator contract).
+test("unknown rules and invalid item numbers cannot authorize attacks", () => {
+  const api = createSimulator({...buildCatalog("missing",probes),progression:coreProgression});
+  const build = {scores:{...character.scores!,aSTR:18,aDEX:16,aCON:10,aWIS:10,aINT:10,aCHA:10},
+    speed:30,levels:[{class:"Wizard"}]};
+  const equipment = {size:"medium" as const,items:[sword]};
+  for (const entry of [{id:"pAbsent"},{id:"pAbsent",permanentFromLevel:1}]) {
+    const input = {build,equipment,entries:[entry],requireComplete:true,healthUnrestricted:true as const,
+      imported:{Damage:{value:3,includes:[]}}};
+    const result = api.evaluate(input);
+    for (const id of ["Attack","Damage","speed","resistance:Wizard"]) expect(result.totals[id]!.status).toBe("unresolved");
+    expect(result.totals.Damage!.lastKnown).toBe(3);
+    expect(api.attack(input,{mode:"single",weapon:"blade"}).available).toBe(false);
+  }
+  for (const value of [JSON.parse("null"),NaN,Infinity]) {
+    for (const field of ["bonus","checkPenalty","failure","maxDex"])
+      expect(() => engine.evaluate(request({...armor,defense:{...armor.defense!,[field]:value}}))).toThrow("Invalid numeric fact");
+    expect(() => engine.evaluate(request({...sword,weapon:{...sword.weapon!,enhancement:value}}))).toThrow("Invalid numeric fact");
+  }
+});
+
 // Core Rulebook, Armor and Shields (Speed) and Fighter (Armor Training).
 test("armor slows a 20-foot speed to 15 and fighter training lifts each limit separately", () => {
   const api = createSimulator({ ...buildCatalog("training",probes), progression: coreProgression });

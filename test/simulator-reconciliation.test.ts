@@ -241,6 +241,51 @@ test("a circular choice is rejected without keeping its instance reserved", () =
   expect(result.scores.aINT).toBe(14);
 });
 
+// Instance ownership contract. Only Aim displaces the Intelligence
+// required by both feats. A Fighter exchange can free a source or
+// displace one. Previously earned ranks survive an uncertain award.
+test("colliding choices are reconciled individually using the final owners at each level", () => {
+  const other = feat({id:"fOther",name:"Other",requirements:[prerequisite("INT 13",atLeast(abilityScore("INT"),13))]});
+  const climb = feat({id:"fClimb",name:"Climb",requirements:[prerequisite("Climb",atLeast(skillRanks(skills.climb),1))]});
+  const strong = feat({id:"fStrong",name:"Strong",requirements:[prerequisite("STR 13",atLeast(abilityScore("STR"),13))]});
+  const might = adjustment({id:"pMight",name:"Might",effects:[add(abilityScore("STR"),4)]});
+  const progression = {...coreProgression,featCategories:{wizardFeat:["fOther","fAim","fStrong"],combatFeat:["fAim","fOld","fSwap"]}};
+  const engine = createSimulator(buildRulesPackage({revision:"choices",progression},mind,drill,might,
+    catalog({name:"Training",records:[aim,other,climb,strong,feat({id:"fOld",name:"Old"}),feat({id:"fSwap",name:"Swap"})]})));
+  const step = {class:"Wizard",roll:4};
+  const run = (levels:Build["levels"],instance:string,extra:Request["entries"]=[]) =>
+    engine.evaluate({build:{levels,scores,speed:30},entries:[{id:"pMind",instance,permanentFromLevel:2},...extra]});
+  for (const reverse of [false,true]) {
+    const pair = (id:string) => [step,step,step,step,{...step,choices:{
+      feat:[reverse ? id : "fAim"],wizardFeat:[reverse ? "fAim" : id]}}];
+    const result = run(pair("fOther"),"fAim",[{id:"pDrill",instance:"fOther",permanentFromLevel:2}]).advancement!;
+    expect(Object.values(result.choices).flat()).toEqual(["fOther"]);
+    expect(result.issues).toMatchObject([{level:5,id:"fAim"}]);
+    expect(result.ranks).toBe(20);
+    // Mutual displacement uses stable ID order. Aim reserves its ID
+    // first, so Strong cannot use the displaced Strength adjustment.
+    const mutual = run(pair("fStrong"),"fStrong",[{id:"pMight",instance:"fAim",permanentFromLevel:2}]);
+    expect(Object.values(mutual.advancement!.choices).flat()).toEqual(["fAim"]);
+  }
+  const trained = {...step,ranks:["skClimb"]};
+  const earned = run([trained,trained,{...trained,choices:{feat:["fClimb"]}}],"fClimb").advancement!;
+  expect(earned.choices.feat).toEqual(["fClimb"]);
+  expect(earned.unresolvedRanks).toEqual(["skClimb"]);
+  const fighter = {class:"Fighter",roll:4};
+  const swap = (to:string) => [{...fighter,choices:{combatFeat:["fOld"]}},fighter,fighter,
+    {...fighter,replaceCombatFeat:{from:"fOld",to}}];
+  for (const levels of [swap("fSwap"),[...swap("fSwap"),fighter]]) {
+    const result = run(levels,"fOld");
+    expect(result.advancement!.history[3]!.intelligence).toBe(14);
+    expect(result.advancement!.ranks).toBeUndefined();
+    expect(result.scores.aINT).toBe(14);
+  }
+  const circular = run(swap("fAim"),"fAim").advancement!;
+  expect(circular.issues).toMatchObject([{level:4,field:"replaceCombatFeat",id:"fAim"}]);
+  expect(circular.choices.combatFeat).toEqual(["fOld"]);
+  expect(circular.ranks).toBe(16);
+});
+
 // Core Wizard, Familiar Basics. The familiar uses the greater rank
 // count. Neither an unresolved comparison nor a missing dated rule
 // supplies an upper bound (simulator unknown-information contract).
@@ -276,6 +321,14 @@ test("invalid numeric inputs cannot become script defaults, imports or capacitie
     expect(() => api.evaluate({build,entries,imported:{svWill:{value,includes:[]}}})).toThrow("Invalid numeric fact: svWill");
     expect(() => api.evaluate({build,entries,health:{hp:value,maximum:10,constitution:10}})).toThrow("Invalid numeric fact: hp");
     expect(() => api.spells({build:wizard,entries},{...mage,capacityScores:{aINT:value}})).toThrow("Invalid numeric fact: aINT");
+    expect(() => api.resolve({build:wizard,entries,spent:{foretell:value}},"feature/foretell")).toThrow("Invalid numeric fact: foretell");
+    for (const facts of [{channelSpent:value},{domainSpent:{air:value}},{learningOverrides:{2:value}},
+      {familiar:{kind:"cat",inReach:true,withinMile:true,base:{dice:1,naturalArmor:0,sizeAttack:1,
+        constitution:value,dexterity:14,strength:5,wisdom:12}}}])
+      expect(() => api.spells({build:wizard,entries},{...mage,...facts})).toThrow("Invalid numeric fact");
+    for (const character of [{saves:{svRef:value}},{classes:{Wizard:value}},{speed:value},{concentration:value},
+      {skills:{skClimb:{base:0,ranks:value}}},{weapons:{blade:{attack:value,damage:0,attackAbility:null,damageAbility:null}}}])
+      expect(() => api.evaluate({character,entries})).toThrow("Invalid numeric fact");
   }
   expect(api.evaluate({character:{},entries}).scores.aINT).toBeUndefined();
 });

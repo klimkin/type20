@@ -440,7 +440,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
         if (facts.context.requireComplete) reasons.push("Missing spell component definition");
       }
       if ((wand || parts?.verbal) && input.components?.speech === undefined) unconfirmed.push("speech");
-      if ((wand || parts?.somatic) && facts.hands === undefined && input.components?.freeHand === undefined)
+      if (facts.hands === undefined && (wand ? !input.components?.freeHand :
+        parts?.somatic && input.components?.freeHand === undefined))
         unconfirmed.push("free hand");
       if (!device) {
         if (parts?.material && input.components?.pouch === undefined) unconfirmed.push("component pouch");

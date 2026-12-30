@@ -62,6 +62,7 @@ export type { Contribution };
 export type Total = {
   status: "calculated" | "imported" | "unresolved";
   equipmentOmitted?: true;
+  omittedRules?: string[];
   value?: number;
   lastKnown?: number;
   base?: Record<string, number>;
@@ -77,13 +78,36 @@ function needsOwnId(source: Contribution) {
 function checkNumber(field:string,value:unknown) {
   if (!Number.isFinite(value)) throw Error("Invalid numeric fact: " + field);
 }
+function checkTable(table:Readonly<Record<string,number>> | undefined) {
+  for (const [id,value] of Object.entries(table ?? {})) checkNumber(id,value);
+}
 function validateFacts(request:Request) {
   const {build,character,health} = request;
   const facts = build ?? character!;
   for (const id of attributes)
     if (build || Object.hasOwn(facts.scores ?? {},id)) checkNumber(id,facts.scores?.[id]);
-  for (const table of [character?.saves,character?.classes,character?.casterLevels,character?.weaponTraining])
-    for (const [id,value] of Object.entries(table ?? {})) checkNumber(id,value);
+  for (const table of [character?.saves,character?.classes,character?.casterLevels,character?.weaponTraining,request.spent])
+    checkTable(table);
+  for (const weapon of Object.values(facts.weapons ?? {})) {
+    checkNumber("attack",weapon.attack);
+    checkNumber("damage",weapon.damage);
+  }
+  const equipment = request.equipment ?? character?.equipment;
+  checkTable(equipment?.slots);
+  if (equipment?.armorTraining !== undefined) checkNumber("armorTraining",equipment.armorTraining);
+  for (const item of equipment?.items ?? []) {
+    const {weapon,defense} = item;
+    if (defense) {
+      for (const id of ["bonus","failure","checkPenalty"] as const) checkNumber(id,defense[id]);
+      if (defense.maxDex !== undefined) checkNumber("maxDex",defense.maxDex);
+    }
+    if (weapon) {
+      for (const id of ["dice","sides","critical"] as const) checkNumber(id,weapon[id]);
+      for (const id of ["threat","enhancement"] as const) if (weapon[id] !== undefined) checkNumber(id,weapon[id]);
+    }
+    if (item.quantity !== undefined) checkNumber("quantity",item.quantity);
+    checkNumber("weight",item.weight);
+  }
   for (const [id,saved] of Object.entries(request.imported ?? {})) checkNumber(id,saved.value);
   for (const [id,skill] of Object.entries(character?.skills ?? {})) {
     checkNumber(id,skill.base);
@@ -164,11 +188,12 @@ export function createSimulator(catalog: RulePackage) {
   const vocabulary = spellVocabulary(catalog.spellTags);
   const records = new Map(catalog.definitions.map(rule => [rule.id, rule]));
   function resolveRules(character:Character, entries:Entry[], classic:boolean, diagnostics:Diagnostic[],
-    failed = new Set<string>(), unresolvedScores:readonly Attribute[] = []) {
+    failed = new Set<string>(), unresolvedScores:readonly Attribute[] = [], strict = false) {
     const equipment = character.equipment;
     const unknown = new Map<string, Entry>();
     for (const id of unresolvedScores) unknown.set(id,{id,instance:"advancement"});
     const attempted = new Set<Entry>();
+    let missingRule:Entry | undefined;
     let graph, result;
     for (;;) {
       const errors: Diagnostic[] = [];
@@ -187,7 +212,13 @@ export function createSimulator(catalog: RulePackage) {
       const { active } = graph;
       for (const entry of attempted) {
         const rule = records.get(entry.id);
-        if (!rule) continue;
+        if (!rule) {
+          if (strict || entry.permanentFromLevel !== undefined || unresolvedScores.length === attributes.length) {
+            missingRule ??= entry;
+            for (const id of attributes) unknown.set(id,entry);
+          }
+          continue;
+        }
         const single = rule.component === "Feat" && !classic;
         const survivor = active.find(e => e.id === entry.id && (single || key(e) === key(entry)));
         if (survivor) {
@@ -223,7 +254,7 @@ export function createSimulator(catalog: RulePackage) {
       }
       if (retry) continue;
       diagnostics.push(...errors);
-      return { graph, result, unknown, attempted };
+      return { graph, result, unknown, attempted, missingRule };
     }
   }
   function evaluate(request: Request) {
@@ -286,8 +317,11 @@ export function createSimulator(catalog: RulePackage) {
     const aliases = new Map<string,string>();
     const controls = new Map<string,string>();
     const entries = classic ? roots : shareWornFeats(records,roots,worn,{ controls,imports:aliases,diagnostics });
-    const { graph,result,unknown } = resolveRules(character,entries,classic,diagnostics,
-      new Set(),advancement?.history.at(-1)?.unresolvedScores);
+    const { graph,result,unknown,missingRule,attempted } = resolveRules(character,entries,classic,diagnostics,
+      new Set(),advancement?.history.at(-1)?.unresolvedScores,request.requireComplete);
+    const omittedRules = [...new Set([...attempted].filter(entry => !records.has(entry.id)).map(key))].sort();
+    if (missingRule) for (const id of [...Object.keys(result.totals),...Object.keys(imported ?? {}),"tConcCheck"])
+      unknown.set(id,missingRule);
     for (const [id,skill] of Object.entries(character.skills ?? {})) if (skill.ranksUnresolved)
       unknown.set(id,{id:"ranks",instance:"advancement"});
     const { active } = graph;
@@ -373,7 +407,7 @@ export function createSimulator(catalog: RulePackage) {
       // need not be physical fields (e.g. a cloak affecting Will).
       const usesGear = !equipment || physicalSkill ||
         ["ac","touch","flatFooted","speed","Attack","Initiative","cmb","cmd"].includes(field);
-      const affected = related.find(id => unknown.has(id));
+      const affected = missingRule ? field : related.find(id => unknown.has(id));
       if (affected) unavailable.set(field, unknown.get(affected)!);
       else if (usesGear && requireGear) unavailable.set(field,{id:"equipment"});
       const required = affected ?? missing(character, field) ??
@@ -421,6 +455,8 @@ export function createSimulator(catalog: RulePackage) {
       for (const [instance,id] of causes)
         diagnostics.push({ instance, id, field, message: "Effect changed. Recalculation requires the original breakdown." });
     }
+    if (omittedRules.length) for (const total of Object.values(totals))
+      if (total.status !== "unresolved") total.omittedRules = omittedRules;
     for (const entry of active) {
       const instance = key(entry);
       const fields = result.entries[instance]!;
@@ -455,7 +491,7 @@ export function createSimulator(catalog: RulePackage) {
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
-      if (required || requireGear || unknown.has(id) || unknown.has("Attack") || unknown.has("Damage")) {
+      if (required || requireGear || missingRule || unknown.has(id) || unknown.has("Attack") || unknown.has("Damage")) {
         delete weapons[id];
         diagnostics.push({ instance: id, id, field: "weapon", message: "Unresolved weapon input: " + (required ?? id) });
       }
@@ -518,6 +554,7 @@ export function createSimulator(catalog: RulePackage) {
     };
     if (context.equipment === "unknown" || context.equipment === "unresolved") context.missing.push("equipment");
     if (context.health === "unknown" || context.health === "unresolved") context.missing.push("health");
+    if (omittedRules.length) context.missing.push("rule definition");
     const limits = current && !health ? ["Unresolved health"] : incapacitated(health);
     if (context.requireComplete) for (const field of context.missing)
       if (!limits.includes("Unresolved " + field)) limits.push("Unresolved " + field);
@@ -718,8 +755,14 @@ export function createSimulator(catalog: RulePackage) {
   function spells(request: Request, caster: Caster) {
     if (caster.casterLevel !== undefined) checkNumber("casterLevel",caster.casterLevel);
     if (caster.startingIntelligence !== undefined) checkNumber("startingIntelligence",caster.startingIntelligence);
-    for (const table of [caster.capacityScores,caster.learningOverrides])
-      for (const [id,value] of Object.entries(table ?? {})) checkNumber(id,value);
+    if (caster.channelSpent !== undefined) checkNumber("channelSpent",caster.channelSpent);
+    for (const table of [caster.capacityScores,caster.learningOverrides,caster.domainSpent]) checkTable(table);
+    const familiar = caster.familiar?.base;
+    if (familiar) {
+      for (const id of ["dice","naturalArmor","sizeAttack","strength","dexterity","constitution","wisdom"] as const)
+        checkNumber(id,familiar[id]);
+      checkTable(familiar.ranks);
+    }
     const result = evaluate(request);
     const character = result.advancement?.character ?? request.character!;
     const level = character.classes?.[caster.class];

@@ -259,6 +259,12 @@ test("devices check activation components and the actor owns the resulting spell
   const attempt = {instance:"mist",targets:["here"],rolls:{activate:20}};
   const mage = api.spells(user,{id:"w",class:"Wizard",preparations:[]});
   const activate = api.activate(user,wand,attempt);
+  // A trigger needs no free hand for gestures. Without a loadout the
+  // preview still needs confirmation that a hand can hold the wand.
+  for (const freeHand of [false,true]) {
+    const preview = api.activate(user,wand,{...attempt,components:{freeHand,speech:true}});
+    expect(preview.unconfirmed).toEqual(freeHand ? [] : ["free hand"]);
+  }
   for (const result of [activate,mage.cast({...attempt,via:{kind:"item",item:wand}})]) {
     expect(result.effects[0]?.source).toBe("hero");
     expect(dismiss(result,"mist","hero").proposed?.effects).toEqual([]);

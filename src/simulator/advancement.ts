@@ -66,12 +66,30 @@ export function skillAbility(catalog: Progression, id: string) {
   return (Object.keys(catalog.skills) as Attribute[]).find(key => matches(catalog.skills[key]!, id));
 }
 
-export function requirements(rule: Definition, options: Options) {
+export function requirements(rule: Definition, options: Options, earned?:Readonly<Record<string,number>>) {
   const reasons: string[] = [];
   for (const test of rule.requirements) {
     try {
       if (!valid(test.script, {}, options)) reasons.push(test.message);
     } catch (error) {
+      // An additional uncertain rank cannot undo an earlier purchase.
+      // For a single unknown skill, prove the condition with the same
+      // script at every count from the known floor to the Hit Dice cap.
+      if (earned && options.level && options.ranks) {
+        const unknown = new Set([...test.script.matchAll(/#skillranks\[(\w+)\]/g)]
+          .map(m => m[1]!).filter(id => options.ranks![id] === undefined));
+        if (unknown.size === 1) {
+          const id = [...unknown][0]!;
+          let count = earned[id] ?? 0;
+          try {
+            for (;count <= options.level;count++) {
+              const ranks = new Proxy(options.ranks,{get:(values,k:string) => k === id ? count : values[k]});
+              if (!valid(test.script,{}, {...options,ranks})) break;
+            }
+            if (count > options.level) continue;
+          } catch { /* Another missing input still prevents qualification. */ }
+        }
+      }
       reasons.push(test.message + " (" + String(error) + ")");
     }
   }
@@ -119,7 +137,7 @@ function reviseRanks(awards: RankAward[][], changes: number[], level: number, ou
 type Scores = Partial<Build["scores"]>;
 type Lasting = (base: Character, effects: Entry[], peers:Entry[]) => { scores:Scores; errors:string[] };
 type ScoreStatus = "calculated" | "unresolved";
-type ScoreConflict = {reserved:Entry[]; rejected:Set<string>};
+type ScoreConflict = {reserved:Entry[]; rejected:Set<string>; released?:string};
 type Exchange = {level:number; original:Entry; replacement:Entry; lost:Set<string>};
 
 // A ring can host a permanently owned grant. Follow the grant edges
@@ -288,12 +306,13 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     const present = supplied.filter(e => e.permanentFromLevel === undefined || e.permanentFromLevel <= level);
     const permanent = present.filter(e => e.permanentFromLevel !== undefined);
     const occupied = new Set(entries.map(instanceKey));
-    const conflict = scoreConflicts.get(level) ?? {reserved:[],rejected:new Set<string>()};
+    const conflict:ScoreConflict = scoreConflicts.get(level) ?? {reserved:[],rejected:new Set<string>()};
     const circular = "Choice would block a permanent source needed to qualify";
     permanentScores = { ...scores };
     let scoreStatus:ScoreStatus = "calculated";
     if (lasting && permanent.length) {
-      const peers = [...present.filter(e => e.permanentFromLevel === undefined),...entries,...conflict.reserved];
+      const peers = [...present.filter(e => e.permanentFromLevel === undefined),
+        ...entries.filter(e => instanceKey(e) !== conflict.released),...conflict.reserved];
       try {
         const adjusted = lasting({ ...build, scores, skills:skillTable(), saves, bab, classes, level }, permanent, peers);
         permanentScores = adjusted.scores;
@@ -531,7 +550,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         });
         const needed = refused.has(level) || reliesOnOld(candidate.feats) ||
           explicit().some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
-        const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate});
+        const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate},ranks);
         if (retained.owned.has(to)) reject("Replacement must be an eligible new combat feat");
         else if (needed) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
@@ -613,7 +632,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
             issue(field, selectedId, "Feat is not eligible for this bonus slot");
             continue;
           }
-          const reasons = requirements(rule, { ...prerequisiteFacts, hero:context });
+          const reasons = requirements(rule, { ...prerequisiteFacts, hero:context },ranks);
           if (reasons.length) {
             deferred.push(choice);
             for (const message of reasons) unmet.push({ level, field, id: selectedId, message });
@@ -638,20 +657,34 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     // from the original inputs, including the choices at this level.
     if (lasting && permanent.length) {
       const {reserved,rejected} = conflict;
+      const exchange = exchanges.at(-1);
+      if (exchange?.level === level) {
+        const freed = instanceKey(exchange.original);
+        if (!conflict.released && permanent.some(e => instanceKey(e) === freed)) {
+          scoreConflicts.set(level,{...conflict,released:freed});
+          return;
+        }
+      } else if (conflict.released) {
+        // Re-evaluating the freed source invalidated the trade itself.
+        return level;
+      }
       // A feat cannot qualify using the very instance it displaces.
       // Drop that choice and release its reservation before awarding
       // ranks. Generated feature instances are not selectable feats.
-      const absent = reserved.filter(e => e.instance === undefined && !entries.some(p => instanceKey(p) === e.id));
-      if (absent.length) {
-        for (const entry of absent) rejected.add(entry.id);
-        conflict.reserved = reserved.filter(e => !absent.includes(e));
+      const last = reserved.at(-1);
+      if (last && !last.instance && reserved.some(e => !e.instance && !entries.some(p => instanceKey(p) === e.id))) {
+        rejected.add(last.id);
+        reserved.pop();
         return;
       }
       for (const entry of reserved) occupied.add(instanceKey(entry));
+      // Reserve one at a time. Try generated features first, then feat
+      // IDs in stable order, so one circular choice cannot reject peers.
       const added = entries.filter(e => !occupied.has(instanceKey(e)) &&
-        permanent.some(p => instanceKey(p) === instanceKey(e)));
-      if (added.length) {
-        scoreConflicts.set(level,{reserved:[...reserved,...added],rejected});
+        permanent.some(p => instanceKey(p) === instanceKey(e)))
+        .sort((a,b) => Number(!!b.instance)-Number(!!a.instance) || (a.id < b.id ? -1 : 1))[0];
+      if (added) {
+        scoreConflicts.set(level,{...conflict,reserved:[...reserved,added]});
         return;
       }
     }

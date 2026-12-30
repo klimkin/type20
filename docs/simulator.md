@@ -11,6 +11,9 @@ Omit unknown optional character facts. Builds need all six base
 abilities. The simulator rejects invalid numeric facts such as a JSON
 `null` ability, a nonfinite imported total or a nonnumeric capacity
 override before applying any defaults.
+This includes expenditure counters, equipment statistics, familiar
+attributes and saved learning overrides. Supply zero explicitly for a
+known zero or omit an optional counter that has never been used.
 
 The [Pathfinder simulator](../src/simulator/index.ts) runs supported rules on
 a supplied character. The public API and the [test adapter](../test/simulation/pathfinder.ts)
@@ -112,6 +115,13 @@ dependency from an opaque skill ID. Missing definitions, cyclic grants
 and unsupported conditional grants produce diagnostics. The affected
 instance is blocked. The caller supplies manual
 decisions about targets and situations.
+
+An absent definition leaves its possible contributions unknown. Complete
+play withholds all totals, including imports, and lists the missing
+definition in the diagnostics. A scoped preview can still show results
+from independent rules when an undated definition is absent. Those
+totals list the missing instances in `omittedRules`. An unknown
+permanent definition prevents even that preview.
 
 To propose a cost, include `resources: [{ id: "daily", maximum: 3, spent: 1 }]`
 and `controls: [{ instance: "gift-1", pool: "daily", cost: 1 }]` in the
@@ -374,6 +384,13 @@ an acquisition level occupy their instances on the final step only.
 If a feat can qualify only by using the bonus of the very instance
 it would displace, the simulator rejects the choice and releases its
 reservation before calculating ranks. Give the bonus a separate ID.
+The simulator checks conflicting choices individually. For two mutually
+exclusive reservations, the earlier feat ID in lexical order takes
+priority. A successful exchange releases the original instance at the
+exchange level. It cannot repair uncertainty at earlier levels.
+For a prerequisite involving one uncertain skill, the simulator accepts
+it only if the compiled condition holds for every possible rank count
+from the previously earned minimum through the Hit Dice limit.
 The permanent pass checks those occupied IDs without applying any
 temporary bonuses. A failed pass sets `advancement.scoreStatus` and the
 affected history steps to `unresolved`. Each step lists `unresolvedScores`.
@@ -699,7 +716,9 @@ scrolls use the final words and gestures and wands require speech.
 bypass the armor check and must fit in a hand. Use `freeHand: true`
 when a hand is available despite the equipment defaults. A wand already
 held as a weapon uses its own item instance. The hand holding the wand need
-not be free for gestures. Neither device requires new materials or foci.
+not be free for gestures. Without a loadout, `freeHand: false` rules out
+gestures but leaves possession of the wand unconfirmed. Neither device
+requires new materials or foci.
 Inspect `checks` and `decisions` for the next roll. An unanswered check
 proposes no cost. **A failed casting can spend resources.** If `failed`
 is present, apply the proposed costs even though `available` is false.
