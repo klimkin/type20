@@ -265,8 +265,11 @@ Only equivalent picks share imported contributions, including their grants.
 An armor bonus or check penalty from the same physical item remains
 independent of its feat. Use `item.rule` for passive effects. To supply a
 toggle, omit `item.rule` and provide a separate entry with a distinct
-instance ID and `fields: { gIsEquip: 1, abilActive: 1 }`. Update that
-entry with the equipment and switch state. Include its own ID in imports.
+instance ID while equipped. Set `gIsEquip: 1` and use `abilActive` for
+the switch (1 on, 0 off). Remove the entry when the item comes off.
+A feat checks its own switch and can ignore `gIsEquip`. Include the
+entry's ID for its effects and each physical item's ID for its own
+armor bonus or penalty, even if those items share a feat.
 A dated item can satisfy a prerequisite without preventing the character
 from learning the same feat independently.
 Store expenditures under `request.spent` keyed by pool ID or item instance.
@@ -415,7 +418,9 @@ item ID within its kind across actors. Supply charges before pending costs
 are applied. Preview the build with its actor as `timeline.target`.
 Include the caster so a lost preparation or bonded object is reported
 as a conflict. Previews skip other actors' casters and pending costs.
-A pending cast with no actor still blocks every actor.
+A pending cast with no actor still blocks every actor. For previewing
+its costs, the caster's actor identifies whose build to check. A missing
+caster still produces a conflict.
 
 ```ts
 import { createSimulator, type RulePackage } from "type20/simulator";

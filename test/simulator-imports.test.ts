@@ -156,6 +156,49 @@ test("a worn rule's own switch and its physical armor are independent", () => {
   }
 });
 
+// Core Rulebook, Armor. Armor and shield bonuses stack, as do their
+// check penalties. Their single shared feat grants Will +2 only once.
+test("a feat alias never substitutes for another item's physical effects", () => {
+  const engine = createSimulator(buildCatalog("ward",catalog({name:"Ward",records:[
+    feat({id:"fWill",name:"Will",effects:[add(checks.will,2)]}),
+  ]})));
+  const base = {instance:"b",location:"equipped" as const,rule:"fWill",weight:1};
+  const armor = {...base,id:"armor",defense:{kind:"light" as const,bonus:3,checkPenalty:-1,failure:0,proficient:true}};
+  const ring = {...base,id:"ring"};
+  const pc = {...character,scores:{...character.scores,aSTR:10},skills:{skClimb:{base:0,ability:"aSTR" as const}}};
+  for (const instance of ["a","c"]) for (const item of [armor,ring]) {
+    const shield = {...base,id:"shield",instance,defense:{kind:"shield" as const,bonus:2,checkPenalty:-2,failure:0,proficient:true}};
+    for (const items of [[item,shield],[shield,item]]) {
+      const request = {character:pc,entries:[],equipment:{size:"medium" as const,items}};
+      const ac = item === armor ? 13 : 10, climb = item === armor ? -1 : 0;
+      const totals = engine.evaluate(request).totals;
+      expect([totals.ac!.value,totals.skClimb!.value,totals.svWill!.value]).toEqual([ac+2,climb-2,2]);
+      for (const complete of [false,true]) {
+        const includes = complete ? ["b",instance] : ["b"];
+        const imported = {ac:{value:complete ? ac+2 : ac,includes},skClimb:{value:complete ? climb-2 : climb,includes},
+          svWill:{value:2,includes:["b"]}};
+        const result = engine.evaluate({...request,imported}).totals;
+        expect(result.svWill!.status).toBe("imported");
+        for (const field of ["skClimb","ac"]) expect(result[field]!.status).toBe(complete ? "imported" : "unresolved");
+      }
+    }
+  }
+});
+
+// The separate toggle entry in docs/simulator.md grants +2 only while on and worn.
+test("remove an item toggle entry when unequipping it", () => {
+  const power = {name:"Guard",toggle:true as const,effects:[add(checks.will,2)]};
+  const engine = createSimulator(buildCatalog("toggle",catalog({name:"Guard",records:[
+    feat({...power,id:"fGuard"}),wondrousItem({...power,id:"ioGuard",cost:2,slot:"neck"}),
+  ]})));
+  const imported = {svWill:{value:2,includes:["effect"]}};
+  for (const id of ["fGuard","ioGuard"]) for (const worn of [false,true]) for (const abilActive of [0,1]) {
+    const entries = worn ? [{id,instance:"effect",fields:{gIsEquip:1,abilActive}}] : [];
+    expect(engine.evaluate({character,entries}).totals.svWill!.value).toBe(worn && abilActive ? 2 : 0);
+    expect(engine.evaluate({character,entries,imported}).totals.svWill!.status).toBe(worn && abilActive ? "imported" : "unresolved");
+  }
+});
+
 // A missing menu choice belongs to the explicit pick. The charged item
 // needs only its own rule and grants. The independent class feat needs CHA.
 test("validating a charge ignores failures in unrelated class mechanics", () => {
@@ -173,6 +216,10 @@ test("validating a charge ignores failures in unrelated class mechanics", () => 
       equipment:{size:"medium" as const,items:[item]}};
     expect(engine.evaluate(request).diagnostics.some(d => d.id === "fBase" && d.field === "evaluation")).toBe(true);
     expect(engine.resolve(request,"a").change?.after).toBe(rule === "fMenu" ? 1 : undefined);
+    if (rule === "fMenu") {
+      const entries = [{id:rule,instance:"same",menus:["skMissing"]},{id:"fBad",instance:"same"}];
+      expect(engine.resolve({...request,entries},"a").reasons).toContain("Unavailable source");
+    }
   }
 });
 

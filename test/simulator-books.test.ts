@@ -174,6 +174,21 @@ test("a pending bond follows its wizard and a pending charge follows the item", 
   expect(problems([{...owner,actor:"pc"}],"familiar","ally")).toEqual([]);
   expect(problems([],"familiar","ally")).toEqual([]);
   expect(problems([{...owner,actor:"ally"}],"object").map(c => c.field)).toEqual(["bond"]);
+  // Legacy saves omit the pending actor. Preview checks the caster's
+  // build when known, and reports missing casters (docs/simulator.md).
+  const mine = {...owner,actor:"pc"};
+  const theirs = {...owner,actor:"ally",id:"other",preparations:[ward]};
+  expect(api.preview({...user,casters:[mine,theirs]},build("object")).casters.map(c => c.id))
+    .toEqual([mine.id,theirs.id]);
+  const legacy = {instance:"use",remaining:1,effects:[],
+    costs:[{kind:"slot" as const,source:theirs.id,id:ward.id}]};
+  const slots = (casters:Caster[],target = "pc") =>
+    api.preview({...user,casters,timeline:{pending:legacy,target,effects:[]}},build("object"))
+      .conflicts.filter(c => c.id === theirs.id && c.message.includes("original preparation"));
+  expect(slots([mine,theirs])).toEqual([]);
+  expect(slots([mine])).toHaveLength(1);
+  expect(slots([mine,{...theirs,preparations:[]}],"ally")).toHaveLength(1);
+  expect(slots([mine,theirs],"ally")).toEqual([]);
   for (const kind of ["scroll","wand"] as const) {
     const item = {id:"device",kind,spell:"arcaneEye",tradition:"Wizard" as const,casterLevel:7,charges:1,deciphered:true};
     const use = {...target,via:{kind:"item" as const,item}};

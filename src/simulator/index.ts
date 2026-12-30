@@ -53,6 +53,10 @@ export type Total = {
   sources: Contribution[];
 };
 
+function needsOwnId(source: Contribution) {
+  return source.timing === "Equipment" || source.timing === "Class";
+}
+
 function targets(character: Character, field: string): string[] {
   if (field === "Attack") return ["Attack","weaponAttack"];
   if (field === "flatFooted" && character.uncannyDodge) return targets(character, "ac");
@@ -291,7 +295,7 @@ export function createSimulator(catalog: RulePackage) {
     for (const [field, saved] of Object.entries(imported ?? {})) {
       const sources = totals[field]?.sources ?? [];
       const expired = saved.includes.filter(id => {
-        if (sources.some(s => s.instance === id && (s.timing === "Equipment" || s.timing === "Class"))) return false;
+        if (sources.some(s => s.instance === id && needsOwnId(s))) return false;
         if (controls.has(id) && !aliases.has(id)) return true;
         if (equipment?.items.some(item => item.instance === id && !item.rule && equipped(item))) return false;
         const owner = aliases.get(id) ?? id;
@@ -302,10 +306,12 @@ export function createSimulator(catalog: RulePackage) {
         const activation = definition.tags.includes("User.Activation");
         return fields.pIsOn === 0 || fields.gIsEquip === 0 || (activation && fields.abilActive === 0);
       });
-      // The same instance can supply physical armor and a shared feat.
+      // An alias covers only the shared rule. Each physical source needs
+      // its own ID even when the same item also owns the shared feat.
       const included = new Set(saved.includes);
-      for (const id of saved.includes) if (aliases.has(id)) included.add(aliases.get(id)!);
-      const added = sources.filter(source => !included.has(source.instance));
+      const shared = new Set(saved.includes.map(id => aliases.get(id)));
+      const added = sources.filter(source => !included.has(source.instance) &&
+        (needsOwnId(source) || !shared.has(source.instance)));
       const uncertain = unavailable.get(field);
       if (!expired.length && !added.length && !uncertain && !overloaded.has(field)) {
         totals[field] = { status: "imported", value: saved.value, sources: [] };
@@ -494,6 +500,9 @@ export function createSimulator(catalog: RulePackage) {
     const pending = request.timeline?.pending;
     if (pending && (!pending.actor || pending.actor === target)) for (const cost of pending.costs) {
       const caster = local.find(c => c.id === cost.source);
+      // For older casts without an actor, only the caster can identify
+      // a different owner. A missing caster still needs reconciliation.
+      if (!pending.actor && !caster && request.casters?.some(c => c.id === cost.source)) continue;
       if (cost.kind === "slot" && (!caster || !caster.preparations.some(p => p.id === cost.id && !p.spent)))
         conflicts.push({ id:cost.source, field:cost.id, message:"Pending cast needs its original preparation" });
       if (cost.kind === "bond" && (caster?.class !== "Wizard" || caster.bondSpent ||
