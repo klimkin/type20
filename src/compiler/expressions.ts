@@ -223,11 +223,13 @@ export class Scope {
     const previous = this.parameters.get(id);
     if (previous && previous.name !== name) {
       const owners = [...new Set([...previous.owners.values(),owner])].join(" and ");
-      const error = new Error(`Parameters ${previous.name} and ${name} in ${owners} differ only in case. Rename one parameter or call the procedures in separate scripts.`);
+      const advice = this.procedure && previous.owners.has(this.procedure.toLowerCase())
+        ? "Rename one parameter." : "Rename one parameter or call the procedures in separate scripts.";
+      const error = new Error(`Parameters ${previous.name} and ${name} in ${owners} differ only in case. ${advice}`);
       if (!this.procedure) throw error;
       // Defer to shared-input diagnostics unless the script references
       // the conflicting spelling before we finish rendering it.
-      if (!this.spellingErrors.has(name)) this.spellingErrors.set(name,error);
+      this.spellingErrors.set(name,error);
     }
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);

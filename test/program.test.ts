@@ -537,6 +537,15 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   const unused = p.callable("Unused",{ AMOUNT: "number" });
   expect(() => build(first,second,p.set(p.state.value(),unused.parameters.AMOUNT)))
     .toThrow("Unbound procedure parameter: AMOUNT");
+
+  const third = p.callable("Third",{ Amount: "number" });
+  expect(() => build(first,second,third.invoke({ Amount: 1 }),p.set(p.state.value(),third.parameters.Amount)))
+    .toThrow(/amount and Amount in ProcA and ProcB and Third differ only in case/);
+  // The outer procedure owns one spelling. Its call cannot be split
+  // across scripts, so only renaming is applicable (docs/catalogs.md).
+  const outer = p.procedure("Outer",{ amount: "number" },() => [second,read]);
+  expect(() => compile(catalog({ name: "Outer", procedures: [outer.definition], records: [feat(fixture)] })))
+    .toThrow(/amount and Amount in Outer and ProcB differ only in case\. Rename one parameter\.$/);
 });
 
 // docs/simulator-calibration.md, Weapon timing and procedure spelling.
