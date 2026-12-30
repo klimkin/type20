@@ -126,12 +126,17 @@ and the [fighter](https://legacy.aonprd.com/coreRulebook/classes/fighter.html),
 [warrior](https://legacy.aonprd.com/coreRulebook/nPCClasses.html) tables.
 The package lists example schools, domains and bonds. Extend `options`
 with allowed choices and power schedules, and `featCategories` with the
-feat IDs allowed in each bonus slot. Unlisted options produce issues. Extend the sample lists for your
-catalog. A concrete weapon in the build also qualifies for mastery.
+feat IDs allowed in each bonus slot. Unlisted options produce issues.
+A concrete weapon in the build also qualifies for mastery.
 A zero in an option schedule means the level of selection.
 Use `optionRequirements` for minimum class level, feature or Intelligence,
-and `featureRules` to grant compiled definitions under `feature/<name>`. Only a feat with a compiled definition can fill a
-feat slot. Its prerequisites run at the chosen level.
+and `featureRules` to grant compiled definitions under `feature/<name>`.
+Use `optionSlots` for a choice that grants a slot, such as Combat Trick.
+Only a feat with a compiled definition can fill a feat slot. Its
+prerequisites run at the chosen level. Current gear only enters
+advancement when it has a permanent start level. The sample uses the
+untyped initiative bonus in [Forewarned](https://aonprd.com/SchoolDisplay.aspx?ItemName=Divination).
+A compiled rule for that feature takes precedence.
 
 For a [Core human](https://legacy.aonprd.com/coreRulebook/races.html),
 set `build.races` to `["rHuman"]` and include the chosen racial ability
@@ -256,7 +261,9 @@ preparations, damage and timeline unless a new loadout was supplied.
 expiry, natural healing, rest refresh and a new request. Interruptions
 prevent nightly healing and refresh. Nonlethal damage heals hourly.
 Use 24 hours for complete bed rest. Only an explicit new day resets
-channel, bond and domain uses. Preparation remains separate.
+channel, bond, domain and `daily` pool uses. Pools marked `rest`
+reset after a completed night. Pass `release` with the concentration
+IDs the resting actor gives up. Preparation remains separate.
 Resolve pending casts first. See [Combat](https://legacy.aonprd.com/coreRulebook/combat.html)
 and [reconciliation examples](../test/simulator-reconciliation.test.ts).
 
@@ -265,11 +272,18 @@ and [reconciliation examples](../test/simulator-reconciliation.test.ts).
 Use `evaluate(request).checks.skUseMagic` for eligibility and the
 modifier. Zero ranks can leave a positive modifier but prevent a roll.
 The progression’s `trainedOnly` patterns and individual skill overrides
-also work for other skills. For a noncaster, call
+also work for other skills. Call `check(request, skillId, options)`
+for a roll or a situational modifier. Supply a die or a safe take-10
+or take-20 attempt. Taking 20 also requires time and harmless retries.
+Specify tools for Disable Device, `locateTrap` for a Perception search,
+and DC or library access for untrained Knowledge. The result includes
+notes and the trap and tool adjustments. See [Using Skills](https://legacy.aonprd.com/coreRulebook/usingSkills.html).
+
+For a noncaster, call
 `activate(request, item, { instance, targets, rolls })`. Supply d20s in
 `rolls.decipher`, `rolls.ability` and `rolls.activate` as requested.
-Deciphering takes a separate minute. On
-success, resubmit with `deciphered: true`. A failed natural 1 on activation returns a 24-hour restriction. Set
+Deciphering takes a separate minute. On success, resubmit with
+`deciphered: true`. A failed natural 1 on activation returns a 24-hour restriction. Set
 `item.locked` while it lasts. Apply a returned cost only once.
 See [Use Magic Device](https://legacy.aonprd.com/coreRulebook/skills/useMagicDevice.html).
 Spell and item proposals respect the acting creature’s pending cast and turn.

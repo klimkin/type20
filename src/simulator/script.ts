@@ -16,6 +16,18 @@ function pick(frame: Frame, owner: string): PickState {
 
 type Statement = (frame: Frame) => void | "done" | "valid";
 
+// A nested statement inherits the caller's guards. Stop tests within it
+// must not accumulate on the next iteration or an unrelated caller.
+function scoped(run: Statement): Statement {
+  return frame => {
+    const path = frame.decisions?.path;
+    if (!path) return run(frame);
+    const depth = path.length;
+    try { return run(frame); }
+    finally { path.length = depth; }
+  };
+}
+
 export function tagFilter(source: string, use: TagUse) {
   const tokens = source.match(/!?\w+\.\w+|[()&|]|\S/g) ?? [];
   let index = 0;
@@ -365,20 +377,14 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
         let fallback: Statement | undefined;
         if (lines[cursor] === "else") { cursor++; fallback = block(undefined,editsAllowed); }
         if (lines[cursor++] !== "endif") throw Error("Missing endif for " + line);
-        steps.push(f => {
-          const path = f.decisions?.path;
-          const depth = path?.length;
-          try {
-            for (const {source,test,body} of branches) {
-              const result = !!test(f);
-              f.decisions?.report({ kind:"branch", expression:source, result });
-              if (result) return body(f);
-            }
-            return fallback?.(f);
-          } finally {
-            if (path) path.length = depth!;
+        steps.push(scoped(f => {
+          for (const {source,test,body} of branches) {
+            const result = !!test(f);
+            f.decisions?.report({ kind:"branch", expression:source, result });
+            if (result) return body(f);
           }
-        });
+          return fallback?.(f);
+        }));
       } else if (line.startsWith("while ")) {
         const test = expression(line.slice(6), use), body = loop("while","loop",editsAllowed);
         steps.push(f => {
@@ -399,7 +405,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
       } else if (line.startsWith("foreach ")) {
         const outer = current;
         const items = current = collection(line, use);
-        const body = loop(line.startsWith("foreach pick ") ? "pick" : "thing","nexteach",editsAllowed);
+        const body = scoped(loop(line.startsWith("foreach pick ") ? "pick" : "thing","nexteach",editsAllowed));
         current = outer;
         steps.push(f => {
           for (const item of items(f)) {
@@ -414,7 +420,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
       } else if (line.startsWith("for ")) {
         const match = /^for (\w+) = (\d+) to (\d+)$/.exec(line);
         if (!match) throw Error("Unsupported loop: " + line);
-        const [,key,start,end] = match, body = loop("range","next",editsAllowed);
+        const [,key,start,end] = match, body = scoped(loop("range","next",editsAllowed));
         steps.push(f => {
           for (let i = Number(start); i <= Number(end); i++) {
             f.locals[key!] = i;
@@ -428,13 +434,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
           else f.focus = "$class";
         });
       } else if (line.startsWith("call ")) {
-        const call = resolve(line.slice(5));
-        steps.push(f => {
-          const depth = f.decisions?.path.length;
-          const result = call(f);
-          if (f.decisions) f.decisions.path.length = depth!;
-          return result;
-        });
+        steps.push(scoped(resolve(line.slice(5))));
       } else steps.push(statement(line, use));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { choose, hasFeat, hero, insight, pickOf, skillBonus, skills } from "type20/pf1";
 import { abilityScore, add, adjustment, atLeast, catalog, checks, enhancement, feat, prerequisite, when } from "type20/pf1";
 import { createSimulator, type Build, type Caster, type Request } from "type20/simulator";
 import { coreProgression, coreSpells, corePools } from "type20/simulator/core";
@@ -51,7 +52,7 @@ test("specialty slots, scaled uses and spending survive previews without resetti
   expect(api.spells(pc,mage).preparationIssues).toEqual([]);
   expect(api.spells(pc,{...mage,opposition:["divination","illusion"]}).preparationIssues).toHaveLength(1);
   expect(api.resolve(pc,"feature/foretell").change).toMatchObject({ before:5,after:6 });
-  expect(api.evaluate(pc).resources).toContainEqual({ id:"prescience",maximum:6,spent:0,recovery:"rest" });
+  expect(api.evaluate(pc).resources).toContainEqual({ id:"prescience",maximum:6,spent:0,recovery:"daily" });
   const changed = api.preview(pc,{ ...wizard,levels:wizard.levels.slice(0,5) });
   expect(changed.conflicts.some(x => x.field === "eye")).toBe(true);
   expect(changed.conflicts.some(x => x.field === "pool")).toBe(true);
@@ -73,4 +74,100 @@ test("a night combines healing with expiry and pool refresh while retaining prep
   expect(api.rest(request,{ hours:24 }).healed).toBe(16);
   expect(api.rest(request,{ interrupted:true })).toMatchObject({ healed:0,changes:[] });
   expect(request.health!.hp).toBe(14);
+});
+
+// Permanent Intelligence bonuses apply retroactively. The second effect
+// in each trial is allowed to target an unranked skill (Core, Skills).
+test("lasting score replay has the same unranked skills and menu picks as the sheet", () => {
+  const pick = choose(hero.skills);
+  const fixed = adjustment({ id:"pFixed",name:"Fixed",effects:[
+    add(abilityScore("INT"),enhancement(4)),add(skillBonus(pickOf(skills.stealth)),2),
+  ] });
+  const chosen = feat({ id:"fMenu",name:"Menu",inputs:[pick],effects:[
+    add(abilityScore("INT"),enhancement(4)),add(skillBonus(pick),2),
+  ] });
+  const engine = createSimulator(buildRulesPackage({ revision:"lasting",progression:coreProgression },
+    fixed,catalog({ name:"Training",records:[chosen,aim] })));
+  for (const entry of [{ id:"pFixed" },{ id:"fMenu",menus:["skStealth"] }]) {
+    const sheet = engine.evaluate({ build,entries:[{ ...entry,permanentFromLevel:1 }] });
+    expect(sheet.advancement).toMatchObject({ permanentScores:{ aINT:14 },ranks:8,issues:[] });
+    expect(sheet.totals.skStealth!.value).toBe(2);
+  }
+});
+
+// Core Rogue, Combat Trick and Advanced Talents (Feat). Next requires Base.
+test("talents supply slots and current gear cannot rewrite feat history", () => {
+  const first = feat({ id:"fBase",name:"Base" });
+  const next = feat({ id:"fNext",name:"Next",requirements:[prerequisite("Need Base",hasFeat(first))] });
+  const engine = createSimulator(buildRulesPackage({revision:"feats",progression:{...coreProgression,
+    featCategories:{ combatFeat:["fBase"] }}},catalog({ name:"Training",records:[
+      first,next,feat({ id:"fPack",name:"Pack",grants:["fBase"] }),
+    ] })));
+  const item = { id:"amulet",instance:"worn",rule:"fPack",weight:0,location:"equipped" } as const;
+  for (const items of [[],[item]]) for (const id of ["fBase","fNext"]) {
+    const gear = { build:{ ...build,levels:[{ class:"Warrior",choices:{ feat:[id] } }] },
+      equipment:{ size:"medium" as const,items },entries:[] };
+    expect(engine.evaluate(gear).advancement!.issues.length).toBe(id === "fBase" ? 0 : 1);
+  }
+  const levels = Array.from({length:10},(_,i) => ({class:"Rogue",roll:4,
+    ...(i === 1 && { choices:{combatFeat:["fBase"],rogueTalent:["combatTrick"]} }),
+    ...(i === 9 && { choices:{feat:["fNext"],rogueTalent:["feat"]} }) }));
+  const trained = engine.evaluate({build:{ ...build,levels },entries:[]}).advancement!;
+  expect(trained.issues).toEqual([]);
+  expect(trained.choices.combatFeat).toEqual(["fBase"]);
+  expect(trained.choices.feat).toEqual(["fNext"]);
+});
+
+// Companion control contract. Restoring corrects a receipt, spending is an action.
+test("unresolved health blocks actions and failed sources cannot spend charges", () => {
+  const request = { build:{...wizard,levels:[...wizard.levels,{class:"Wizard"}]},spent:{foretell:2},
+    entries:[],health:{hp:-3,maximum:34,constitution:10},timeline:{target:"pc",effects:[]} };
+  expect(api.evaluate(request).turn!.every(a => !a.available)).toBe(true);
+  expect(api.resolve(request,"feature/foretell").change).toBeUndefined();
+  expect(api.resolve(request,"feature/foretell","restore").change).toMatchObject({before:2,after:1});
+  const spell = api.spells(request,mage).cast({ instance:"eye",via:{kind:"prepared",id:"eye"},targets:["pc"] });
+  expect(spell.reasons).toContain("Unresolved health");
+  const item = { id:"token",rule:"pAbsent",location:"equipped",instance:"token",weight:0,
+    charges:{maximum:2,cost:1} } as const;
+  expect(api.resolve({build,entries:[],equipment:{size:"medium",items:[item]}},"token").change).toBeUndefined();
+});
+
+// Foretell and Prescience have daily limits. The caller identifies whose concentration ends.
+test("only advancing the day resets daily uses, and rest honors concentration release", () => {
+  const request = { build:wizard,entries:[],spent:{foretell:2},timeline:{target:"pc",effects:[
+    {id:"watch",instance:"a",targets:["pc"],concentration:"mine"},
+    {id:"watch",instance:"b",targets:["ally"],concentration:"theirs"},
+  ]} };
+  const result = api.rest(request,{release:["mine"]});
+  expect(result.expired).toEqual(["a"]);
+  expect(result.next!.spent).toEqual({foretell:2});
+  expect(api.rest(request,{newDay:true}).next!.spent).toEqual({foretell:0});
+});
+
+// Core Rulebook, Divination School. Forewarned grants half the wizard level,
+// with no bonus type specified. A feature rule replaces the sample calculation.
+test("Forewarned has a single initiative source even with a compiled replacement", () => {
+  const extra = adjustment({ id:"pFast",name:"Quick",effects:[add(checks.initiative,insight(2))] });
+  const other = adjustment({ id:"pQuick",name:"Quick",effects:[add(checks.initiative,insight(5))] });
+  for (const replacement of [false,true]) {
+    const progression = { ...coreProgression,...(replacement && {featureRules:{forewarned:"pQuick"}}) };
+    const engine = createSimulator(buildRulesPackage({ revision:"initiative",progression },extra,other));
+    const sheet = engine.evaluate({ build:wizard,entries:[{id:"pFast"}] });
+    const result = sheet.totals.Initiative!;
+    expect(result.sources.filter(s => s.instance === "feature/forewarned")).toHaveLength(1);
+    expect(result.value).toBe(replacement ? 5 : 6);
+  }
+});
+
+// Test catalog terms. Mind and Drill draw two and one uses from the same three-use pool.
+test("shared pool formulas validate their controls and preserve saved expenditures", () => {
+  const pool = { id:"training",base:1,perLevel:1,controls:[{rule:"pMind",cost:2},{rule:"pDrill",cost:1}] };
+  const make = (pools: typeof pool[]) =>
+    createSimulator(buildRulesPackage({ revision:"training",progression:coreProgression,pools },mind,drill));
+  const engine = make([pool]);
+  const request = { build,entries:[{id:"pMind"},{id:"pDrill"}],spent:{training:2} };
+  expect(engine.resolve(request,"pMind").change).toBeUndefined();
+  expect(engine.resolve(request,"pDrill").change).toMatchObject({ before:2,after:3 });
+  expect(() => make([pool,pool])).toThrow(/duplicate pool/);
+  expect(() => make([{...pool,controls:[{rule:"missing",cost:1}]}])).toThrow(/Invalid control/);
 });

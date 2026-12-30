@@ -18,8 +18,19 @@ import { cmdBonusFields, explain, evaluator, RuleFailure, type Contribution, typ
 export type { RulePackage, Character, Entry };
 export type Diagnostic = { instance: string; id: string; field: string; message: string };
 export type Imported = { value: number; includes: readonly string[] };
-export type Resource = { id: string; maximum: number; spent: number; recovery?: "rest" };
+export type Resource = { id: string; maximum: number; spent: number; recovery?: "rest" | "daily" };
 export type Control = { instance: string; pool: string; cost: number };
+export type SkillAttempt = {
+  die?: number;
+  dc?: number;
+  take?: 10 | 20;
+  safe?: boolean;
+  repeatableWithoutPenalty?: boolean;
+  library?: boolean;
+  tools?: "improvised" | "ordinary" | "masterwork";
+  locateTrap?: boolean;
+  magicTrap?: boolean;
+};
 export type Request = ({ character: Character; build?: never } | { build: Build; character?: never }) & {
   equipment?: Equipment;
   health?: Health;
@@ -111,7 +122,8 @@ export function createSimulator(catalog: RulePackage) {
     for (const item of (request.equipment ?? request.character?.equipment)?.items ?? []) if (item.rule && equipped(item))
       supplied.push({ id:item.rule, instance:item.instance, fields:{ gIsEquip:1 },
         ...(item.permanentFromLevel !== undefined && { permanentFromLevel:item.permanentFromLevel }) });
-    const advancement = build && advance(build, catalog.progression!, records, supplied, (base,permanent) => {
+    const history = supplied.filter((e,i) => i < request.entries.length || e.permanentFromLevel !== undefined);
+    const advancement = build && advance(build, catalog.progression!, records, history, (base,permanent) => {
       const issues: Diagnostic[] = [];
       const graph = expand(records,permanent,issues,base.classes);
       if (issues.length) throw Error(issues[0]!.message);
@@ -316,6 +328,9 @@ export function createSimulator(catalog: RulePackage) {
     }
     const rogue = character.classes?.Rogue ?? 0;
     const defenses = {
+      bravery: advancement?.features.bravery ?? 0,
+      armorMastery: advancement?.features.armorMastery && equipment?.items.some(i => i.defense && equipped(i)) ? 5 : 0,
+      improvedEvasion: !!advancement?.features.improvedEvasion && (gear?.evasion ?? true),
       trapfinding: rogue ? Math.max(1, Math.floor(rogue / 2)) : 0,
       trapSense: Math.floor(rogue / 3),
       evasion: rogue >= 2 && (gear?.evasion ?? true),
@@ -333,7 +348,9 @@ export function createSimulator(catalog: RulePackage) {
       const ranks = skill?.ranks;
       const reasons = total.value === undefined ? ["Unresolved check modifier"] : [];
       if (trainedOnly && !(ranks && Number.isSafeInteger(ranks) && ranks > 0)) reasons.push("Training required");
-      return [id,{ modifier: total.value, trainedOnly, ranks, available: !reasons.length, reasons }];
+      const knowledge = skill?.knowledge ?? id.startsWith("skKnow");
+      return [id,{ modifier: total.value, trainedOnly, ranks, available: !reasons.length, reasons,
+        ...(knowledge && !ranks && { maximumDC:10 }) }];
     }));
     const constitution = scores.aCON;
     const current = request.health;
@@ -348,7 +365,7 @@ export function createSimulator(catalog: RulePackage) {
       !build && !unknown.has("aCON") && (constitution === undefined || current?.constitution === constitution) ? current : undefined;
     if (current && !health) diagnostics.push({ instance: "character", id: "aCON", field: "hp",
       message: "Health requires resolved Constitution and complete Hit Dice" });
-    const limits = incapacitated(health);
+    const limits = current && !health ? ["Unresolved health"] : incapacitated(health);
     const restricted = health && ["staggered","disabled"].includes(condition(health));
     const turn = timeline ? guidance(timeline,timeline.target,timeline.used,!!restricted) : undefined;
     if (limits.length) for (const action of [...actions,...turn ?? []]) {
@@ -359,16 +376,39 @@ export function createSimulator(catalog: RulePackage) {
       const lasting = advancement?.permanentScores[id as Attribute] ?? base;
       return [id,{ base, lasting, score:scores[id], modifier:modifiers[id], sources:explain(changes,[id]) }];
     }));
-    return { abilities, equipment, restricted, enhancements, checks, resistanceChecks, ...(health && { health, condition: condition(health) }),
+    return { limits, abilities, equipment, restricted, enhancements, checks, resistanceChecks, ...(health && { health, condition: condition(health) }),
       ...(turn && { turn }), defenses, ...(gear && { gear }), local, unresolved: [...unknown.keys()].sort(), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
       fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, conditions: result.conditions,
       notes, diagnostics, actions, resources, level };
   }
+  function check(request: Request, skill: string, input: SkillAttempt = {}) {
+    const result = evaluate(request);
+    const row = Object.hasOwn(result.checks,skill) ? result.checks[skill] : undefined;
+    const reasons = [...row?.reasons ?? ["Unknown skill"],...result.limits];
+    const { die,dc,take } = input;
+    if (row?.maximumDC && !input.library && (dc === undefined || dc > row.maximumDC))
+      reasons.push("Untrained Knowledge requires DC 10 or lower or a library");
+    if (take && (die !== undefined || !input.safe || skill === "skUseMagic"))
+      reasons.push("Cannot take " + take);
+    if (take === 20 && (!input.repeatableWithoutPenalty || skill.startsWith("skKnow")))
+      reasons.push("Taking 20 requires time and harmless retries");
+    if (die !== undefined && (!Number.isInteger(die) || die < 1 || die > 20)) reasons.push("Invalid d20 result");
+    const trapfinding = result.defenses.trapfinding;
+    if (skill === "skDisable" && input.magicTrap && !trapfinding) reasons.push("Trapfinding required");
+    const tools = skill === "skDisable" && input.tools ? { ordinary:0,masterwork:2,improvised:-2 }[input.tools] : 0;
+    const trap = skill === "skDisable" || skill === "skPercep" && input.locateTrap ? trapfinding : 0;
+    const modifier = row?.modifier === undefined ? undefined : row.modifier + tools + trap;
+    const roll = take ?? die;
+    const total = !reasons.length && modifier !== undefined && roll !== undefined ? modifier + roll : undefined;
+    return { available:!reasons.length,reasons,modifier,tools,trap,total,
+      ...(total !== undefined && dc !== undefined && { passed:total >= dc }),
+      notes:result.notes.filter(note => note.target === skill || note.target === "AllSkills") };
+  }
   function resolve(request: Request, instance: string, operation: "spend" | "restore" = "spend") {
-    const { actions,resources } = evaluate(request);
+    const { actions,resources,limits } = evaluate(request);
     const action = actions.find(control => control.instance === instance);
     if (!action) return { reasons: ["Unknown control"] };
-    const reasons = action.reasons.filter(reason => operation !== "restore" || reason !== "Insufficient uses");
+    const reasons = action.reasons.filter(reason => operation !== "restore" || (reason !== "Insufficient uses" && !limits.includes(reason)));
     if (reasons.length) return { reasons };
     const pool = resources.find(resource => resource.id === action.pool)!;
     const after = pool.spent + (operation === "spend" ? action.cost : -action.cost);
@@ -430,7 +470,7 @@ export function createSimulator(catalog: RulePackage) {
     return { reasons, slotIncrease: Number(power.defaults.mmLevel), ...(effect && { effect }) };
   }
   function attack(request: Request, input: Strike) {
-    const { advancement, totals, modifiers, gear, turn, local, enhancements, unresolved, equipment, health,restricted } = evaluate(request);
+    const { advancement, totals, modifiers, gear, turn, local, enhancements, unresolved, equipment, limits:healthLimits,restricted } = evaluate(request);
     const character = advancement?.character ?? request.character!;
     const limits = input.opportunity && request.timeline ? occupied(request.timeline,request.timeline.target)
       : turn?.find(row => row.action === (input.mode === "single" ? "standard" : "fullAttack"))?.reasons;
@@ -438,10 +478,10 @@ export function createSimulator(catalog: RulePackage) {
       training: character.weaponTraining ?? {}, ...(character.weaponMastery && { mastery: character.weaponMastery }),
       ...(character.bab !== undefined && { bab: character.bab }),
       sneakAttack: advancement?.features.sneakAttack ?? character.sneakAttack ?? Math.ceil((character.classes?.Rogue ?? 0) / 2),
-      problems: [...new Set([...gear?.problems ?? [], ...limits ?? [], ...incapacitated(health),
+      problems: [...new Set([...gear?.problems ?? [], ...limits ?? [], ...healthLimits,
         ...restricted && input.mode !== "single" ? ["Cannot make a full attack"] : []])] }, input);
   }
-  function rest(request: Request, options: { hours?: number; interrupted?: boolean; newDay?: boolean } = {}) {
+  function rest(request: Request, options: { hours?: number; interrupted?: boolean; newDay?: boolean; release?: readonly string[] } = {}) {
     const { diagnostics,resources,level,health } = evaluate(request);
     const invalid = diagnostics.filter(d => d.field === "pool");
     const hours = options.hours ?? 8;
@@ -450,11 +490,11 @@ export function createSimulator(catalog: RulePackage) {
     if (request.health && (!health || !level)) reasons.push("Missing health or level");
     if (health && ["dying","dead"].includes(condition(health))) reasons.push("Cannot rest while dying or dead");
     const complete = !options.interrupted && hours >= 8 && !reasons.length;
-    const changes = resources.filter(pool => complete && pool.recovery === "rest" && pool.spent &&
+    const changes = resources.filter(pool => ((complete && pool.recovery === "rest") || (options.newDay && pool.recovery === "daily")) && pool.spent &&
       !invalid.some(issue => issue.id === pool.id)).map(pool => ({ pool: pool.id, before: pool.spent, after: 0 }));
-    if (reasons.length) return { changes, diagnostics:invalid, reasons };
+    if (reasons.length) return { changes:[], diagnostics:invalid, reasons };
     const ticks = hours * 600;
-    const elapsed = elapse(request.timeline ?? { effects:[] },ticks);
+    const elapsed = elapse(request.timeline ?? { effects:[] },ticks,options.release);
     const next: Request = { ...request,
       ...(request.timeline && { timeline:{ target:request.timeline.target,effects:elapsed.effects } }),
       ...(request.resources && { resources:request.resources.map(pool =>
@@ -495,7 +535,7 @@ export function createSimulator(catalog: RulePackage) {
     return casting(catalog.spells, { ...source, casterLevel: cl }, { level, score, charisma,
       metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags),
       intelligence:result.advancement?.history.filter(step => step.class === "Wizard").map(step => step.intelligence) ?? [],
-      limits:incapacitated(result.health), restricted:!!result.restricted,
+      limits:result.limits, restricted:!!result.restricted,
       ...(request.timeline && { timeline: request.timeline }),
       ...(resistance?.value !== undefined && { resistanceCheck: resistance.value + cl - (character.casterLevels?.[caster.class] ?? level) }),
       capacity: caster.capacityScores?.[attribute] ?? result.advancement?.permanentScores[attribute] ?? character.scores?.[attribute],
@@ -507,17 +547,17 @@ export function createSimulator(catalog: RulePackage) {
   }
   function activate(request: Request, item: SpellItem, input: Omit<Cast,"via"> & { rolls?: DeviceChecks["rolls"] }) {
     if (!catalog.spells) throw Error("Missing spell list");
-    const { checks, scores, health,restricted } = evaluate(request);
+    const { checks, scores, limits,restricted } = evaluate(request);
     const skill = checks.skUseMagic;
     const activation = { modifier: skill?.modifier, reasons: skill?.reasons ?? ["Missing Use Magic Device check"],
       ...(input.rolls && { rolls: input.rolls }) };
     return casting(catalog.spells,{ id: item.id, class: item.tradition, preparations: [],
       ...(request.timeline && { actor: request.timeline.target }) }, {
-      level: 0, activation, limits:incapacitated(health), restricted:!!restricted,
+      level: 0, activation, limits, restricted:!!restricted,
       score: scores[item.tradition === "Wizard" ? "aINT" : "aWIS"],
       ...(request.timeline && { timeline: request.timeline }), capacity: undefined, charisma: undefined,
       initial: undefined, channelScore: undefined, concentrationBonus: undefined,
     }).cast({ ...input, via: { kind: "item", item } });
   }
-  return { evaluate, resolve, preview, metamagic, attack, rest, spells, activate };
+  return { evaluate, check, resolve, preview, metamagic, attack, rest, spells, activate };
 }

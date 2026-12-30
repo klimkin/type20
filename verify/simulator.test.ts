@@ -138,3 +138,17 @@ test("A3 native spell adjustments and Type20 Foretell on the unsaved druid", () 
   }
   expect(evaluate({ character, entries: [] }).totals.ac!.value).toBe(10);
 });
+
+// Core Rulebook, Combat, Critical Hits, and Rogue, Sneak Attack. Rolls are supplied by the caller.
+property("C2 each hit owns its critical multiplier and its separate precision dice",
+  fc.array(fc.record({ hit:fc.boolean(),critical:fc.boolean(),precisionEligible:fc.boolean() }),
+    { minLength:2,maxLength:2 }), outcomes => {
+    const character = { bab:7,scores:{ aSTR:18,aDEX:10 },sneakAttack:2 };
+    const equipment = { size:"medium",items:[{ id:"wLongsword",instance:"sword",weight:4,location:"equipped",
+      weapon:{ grip:"one",critical:2,dice:1,sides:8,proficient:true } }] } as const;
+    const result = blades.attack({ character,equipment,entries:[] },{ weapon:"sword",mode:"full",outcomes });
+    expect(result.available).toBe(true);
+    expect(result.hits.length).toBe(outcomes.filter(o => o.hit).length);
+    expect(result.rows.map(row => [row.dice,row.bonus,row.precisionDice])).toEqual(outcomes.map(o =>
+      !o.hit ? [0,0,0] : [o.critical ? 2 : 1,o.critical ? 8 : 4,o.precisionEligible ? 2 : 0]));
+  });

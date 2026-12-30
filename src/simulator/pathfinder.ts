@@ -27,6 +27,7 @@ export type Character = Pick<Options, "races" | "creatureTypes" | "classes"> & {
   level?: number;
   bab?: number;
   initiative?: number;
+  initiativeFeature?: { id:string; amount:number };
   speed?: number;
   concentration?: number;
   casterLevels?: Readonly<Record<string,number>>;
@@ -113,6 +114,11 @@ function native(base: Character, changes: Change[]) {
   for (const key of [...attributes, ...Object.keys(saves), ...Object.keys(skills),
     "AllSkills", "AllKnow", "svAll", "Attack", "Damage", "Initiative", "tACDodge", "ArmorClass", "mNatural", "Speed", "tSpeed", "tConcCheck"])
     h.sheet[key] = 0;
+  if (base.initiativeFeature) {
+    const { id,amount } = base.initiativeFeature;
+    h.sheet.Initiative = amount;
+    changes.push({ id,instance:"feature/" + id,name:id,timing:"Class",field:"Bonus",target:"Initiative",amount });
+  }
   for (const id of Object.keys(skills)) {
     // A chosen pick and a fixed skill point at the same field.
     const fields: Fields = {

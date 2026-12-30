@@ -345,7 +345,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (spell?.communalUnit && targets.length) reasons.push("Supply recipients in the duration split");
     const common = { id, ...(spell?.rule && { rule: spell.rule }),
       ...(spell?.restriction && { restriction: spell.restriction }) };
-    if (via.kind !== "roll" && spell && (duration || spell.concentration)) {
+    if (!reading && via.kind !== "roll" && spell && (duration || spell.concentration)) {
       if (spell.communalUnit) {
         const split = Object.entries(input.split ?? {}).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
         if (!split.length) decisions.push("Divide duration between targets");

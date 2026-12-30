@@ -531,7 +531,8 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   expect(() => build(first,second,read)).toThrow(error);
   for (const id of ["ProcA","PROCA"]) {
     const variant = p.callable(id,{ Amount: "number" }).invoke({ Amount: 2 });
-    const advice = id === "ProcA" ? /declared by ProcA\.$/ : /declared by ProcA\/PROCA\.$/;
+    const advice = id === "ProcA" ? /differ only in case\. Use the spelling declared by ProcA\.$/
+      : /differ only in case\. Use the spelling declared by ProcA\/PROCA\.$/;
     for (const body of [[first,variant],[first,variant,second],[lowerCall(),first,variant]]) {
       expect(() => build(...body)).toThrow(advice);
       expect(() => generate(p.on("display",body))).toThrow(advice);

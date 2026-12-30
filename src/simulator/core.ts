@@ -49,8 +49,11 @@ export const coreProgression: Progression = {
       choices: { domain: [1,1] },
     },
   },
+  initiativeFeature:{ name:"forewarned",class:"Wizard",divisor:2,minimum:1 },
+  optionSlots:{ rogueTalent:{ combatTrick:"combatFeat",feat:"feat" } },
   optionRequirements: {
     rogueTalent:{
+      finesseRogue:{ requiresRule:true },weaponTraining:{ requiresRule:true },
       minorMagic:{ intelligence:10 }, majorMagic:{ intelligence:11,feature:"minorMagic" },
       cripplingStrike:{ level:10 }, defensiveRoll:{ level:10 }, dispellingAttack:{ level:10,feature:"majorMagic" },
       improvedEvasion:{ level:10 }, opportunist:{ level:10 }, skillMastery:{ level:10 },
@@ -113,6 +116,6 @@ export const corePowers: import("./magic").Powers = {
 // Advanced Player's Guide, Foresight. Power activation and the recipient
 // adjustments in rules/foretell.ts have independent owners.
 export const corePools: readonly import("./resources").PoolRule[] = [
-  { id:"prescience", class:"Wizard", feature:"prescience", base:3, ability:"aINT", recovery:"rest", controls:[] },
-  { id:"foretell", class:"Wizard", feature:"foretell", perLevel:1, recovery:"rest", controls:[] },
+  { id:"prescience", class:"Wizard", feature:"prescience", base:3, ability:"aINT", recovery:"daily", controls:[] },
+  { id:"foretell", class:"Wizard", feature:"foretell", perLevel:1, recovery:"daily", controls:[] },
 ];

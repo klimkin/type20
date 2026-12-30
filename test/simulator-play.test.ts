@@ -179,3 +179,31 @@ test("later talents unlock at selection and mastery applies to the chosen weapon
     { weapon:"blade",mode:"single",critical:true });
   expect(result.rows[0]).toMatchObject({ automaticallyConfirms:true, multiplier:3,dice:6 });
 });
+
+// Core Rulebook, Rogue Trapfinding, Thieves' Tools, Use Magic Device and Taking 10 or 20.
+test("situational checks distinguish a trap search, available tools and safe retries", () => {
+  const rogue = { ...pc,build:{ ...build,levels:levels.map((l,i) => i === 5 ? { ...l,ranks:["skDisable","skUseMagic"] } : l) } };
+  const safe = { safe:true,take:10 as const };
+  expect(api.check(rogue,"skDisable",{ ...safe,tools:"masterwork",magicTrap:true,dc:19 }))
+    .toMatchObject({ total:19,tools:2,trap:1,passed:true });
+  expect(api.check(rogue,"skDisable",{ ...safe,tools:"improvised" }).total).toBe(15);
+  expect(api.check(rogue,"skUseMagic",safe).available).toBe(false);
+  expect(api.check(rogue,"skPercep",{ take:20,safe:true }).available).toBe(false);
+  expect(api.check(rogue,"skPercep",{ locateTrap:true,take:20,safe:true,repeatableWithoutPenalty:true }).total).toBe(21);
+  const novice = { character:{ skills:{ skKnowLoc:{base:2,ranks:0} } },entries:[] };
+  expect(api.check(novice,"skKnowLoc",{ dc:11 }).available).toBe(false);
+  expect(api.check(novice,"skKnowLoc",{ dc:10,die:8 }).passed).toBe(true);
+});
+
+// Companion plan, shared daily uses. The example token costs two of five charges per activation.
+test("item controls, rest and slot overrides use physical instances", () => {
+  const token: Item = { id:"token",instance:"one",slot:"ring",location:"equipped",weight:0,
+    charges:{ maximum:5,cost:2,recovery:"rest" } };
+  const equipped = { ...pc,equipment:{ size:"medium" as const,items:[token] },spent:{one:3} };
+  expect(api.resolve(equipped,"one").change).toMatchObject({ before:3,after:5 });
+  expect(api.rest(equipped).next!.spent).toEqual({one:0});
+  expect(api.preview(equipped,build,{ ...equipped.equipment,slots:{ring:0} }).conflicts)
+    .toContainEqual({id:"equipment",field:"loadout",message:"No free slot: ring"});
+  expect(api.resolve({ ...equipped,spent:{one:4} },"one").change).toBeUndefined();
+  expect(api.resolve({ ...equipped,spent:{one:4} },"one","restore").change?.after).toBe(2);
+});

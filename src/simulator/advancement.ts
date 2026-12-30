@@ -10,9 +10,11 @@ type Schedule = Readonly<Record<string, readonly number[]>>;
 export type Progression = {
   proficiencies?: Readonly<Record<string, readonly string[]>>;
   trainedOnly?: readonly string[];
+  initiativeFeature?: { name:string; class:string; divisor:number; minimum:number };
+  optionSlots?: Readonly<Record<string,Readonly<Record<string,string>>>>;
   featureRules?: Readonly<Record<string,string>>;
   optionRequirements?: Readonly<Record<string, Readonly<Record<string,{
-    level?: number; feature?: string; intelligence?: number;
+    level?: number; feature?: string; intelligence?: number; requiresRule?: boolean;
   }>>>>;
   races?: Readonly<Record<string, { ranksPerLevel: number; bonusFeats: readonly number[] }>>;
   classes: Readonly<Record<string, {
@@ -101,6 +103,17 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   let bab = 0, favoredHP = 0, totalRanks = 0;
   const abilities = Object.keys(catalog.skills) as Attribute[];
   const trained = (id: string) => matches([...classSkills], id);
+  function skillTable() {
+    const skills: NonNullable<Character["skills"]> = {};
+    for (const [id, count] of Object.entries(ranks)) {
+      const ability = skillAbility(catalog, id);
+      skills[id] = { base: trained(id) ? 3 : 0, ranks: count, ...(ability && { ability }), knowledge: id.startsWith("skKnow") };
+    }
+    for (const ability of abilities) for (const id of catalog.skills[ability]!) {
+      if (!id.endsWith("*")) skills[id] ??= { base: 0, ranks: 0, ability, knowledge: id.startsWith("skKnow") };
+    }
+    return skills;
+  }
   if (build.levels.length > 20) throw Error("Core advancement ends at 20");
   for (const [index, pick] of build.levels.entries()) {
     const level = index + 1;
@@ -136,8 +149,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     const permanent = present.filter(e => e.permanentFromLevel !== undefined);
     permanentScores = { ...scores };
     if (lasting && permanent.length) {
-      const skills = Object.fromEntries(Object.entries(ranks).map(([id,count]) =>
-        [id,{ base: trained(id) ? 3 : 0, ranks: count }]));
+      const skills = skillTable();
       try {
         const adjusted = lasting({ ...build, scores, skills, saves, bab, classes, level }, permanent);
         for (const key of Object.keys(scores) as Attribute[]) permanentScores[key] = adjusted[key]!;
@@ -202,8 +214,10 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     refresh();
     const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });
     const accepted: Record<string, number> = Object.create(null);
+    // A talent can open a feat slot at this same level.
+    const order = (field:string) => field === "feat" ? 1 : field.endsWith("Feat") ? 2 : 0;
     const selections = Object.entries(pick.choices ?? {}).sort(([a],[b]) =>
-      a === "feat" ? -1 : b === "feat" ? 1 : a < b ? -1 : 1);
+      order(a)-order(b) || (a < b ? -1 : 1));
     // Re-test prerequisites after each pass that unlocked a feat. This
     // lets either the general or bonus slot supply the prerequisite.
     let pending = selections.flatMap(([field, ids]) => ids.map((selectedId,slot) => ({ field, selectedId, slot })));
@@ -229,12 +243,18 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
             continue;
           }
           const needs = catalog.optionRequirements?.[field]?.[selectedId];
+          if (needs?.requiresRule && !catalog.featureRules?.[selectedId]) {
+            issue(field,selectedId,"Missing rule for granted feat");
+            continue;
+          }
           if (needs && ((needs.level ?? 1) > n || (needs.feature && !features[needs.feature]) ||
             permanentScores.aINT < (needs.intelligence ?? 0))) {
             issue(field,selectedId,"Option prerequisites not met");
             continue;
           }
           if (field === "weaponTraining") weaponTraining[selectedId] = 1;
+          const extra = catalog.optionSlots?.[field]?.[selectedId];
+          if (extra) budget[extra] = (budget[extra] ?? 0) + 1;
           const schedule = options[selectedId] ?? {};
           const selected = Object.fromEntries(Object.entries(schedule).map(([name,at]) =>
             [name,at.map(atLevel => atLevel || n)]));
@@ -279,21 +299,18 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     history.push({ level, class: id, classLevel: n, die: spec.die, ...(roll !== undefined && { roll }),
       intelligence: permanentScores.aINT, ranks: allowance, budget, unlocks });
   }
-  const skills: NonNullable<Character["skills"]> = {};
-  for (const [id, count] of Object.entries(ranks)) {
-    const ability = skillAbility(catalog, id);
-    skills[id] = { base: trained(id) ? 3 : 0, ranks: count, ...(ability && { ability }), knowledge: id.startsWith("skKnow") };
-  }
-  for (const ability of abilities) for (const id of catalog.skills[ability]!) {
-    if (!id.endsWith("*")) skills[id] ??= { base: 0, ranks: 0, ability, knowledge: id.startsWith("skKnow") };
-  }
+  const skills = skillTable();
   const level = history.length;
   const hp = dice.length === build.levels.length
     ? dice.reduce((sum, roll) => sum + Math.max(1, roll + modifier(permanentScores.aCON)), favoredHP) : undefined;
   const { levels: _levels, favored: _favored, ...facts } = build;
+  const initiative = catalog.initiativeFeature;
+  const bonus = initiative && features[initiative.name] && !catalog.featureRules?.[initiative.name]
+    ? { id:initiative.name,amount:Math.max(initiative.minimum, Math.floor((classes[initiative.class] ?? 0) / initiative.divisor)) }
+    : undefined;
   const character: Character = { ...facts, scores, level, bab, saves, skills, classes, speed: build.speed, weaponTraining,
     ...(choices.weaponMastery?.[0] && { weaponMastery: choices.weaponMastery[0] }),
-    initiative: features.forewarned ? Math.max(1,Math.floor((classes.Wizard ?? 0) / 2)) : 0, races: build.races ?? [] };
+    initiative:0, ...(bonus && { initiativeFeature:bonus }), races: build.races ?? [] };
   return { character, entries, permanentScores, history, classes, hitDice: level, bab, attacks: attacks(bab), saves,
     ...(hp !== undefined && { hp }), favoredHP, ranks: totalRanks, features, choices, outstanding, issues };
 }

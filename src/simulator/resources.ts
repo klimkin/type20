@@ -11,7 +11,7 @@ export type PoolRule = {
   base?: number;
   perLevel?: number;
   ability?: Attribute;
-  recovery?: "rest";
+  recovery?: "rest" | "daily";
   controls: readonly { rule: string; cost: number }[];
 };
 
@@ -46,7 +46,7 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
     const { maximum, cost, recovery } = item.charges;
     resources.push({ id:item.instance,maximum,spent:request.spent?.[item.instance] ?? 0,...(recovery && { recovery }) });
     if (item.location === "equipped" && (item.quantity ?? 1) > 0) {
-      active.add(item.instance);
+      if (!item.rule) active.add(item.instance);
       controls.push({ instance:item.instance,pool:item.instance,cost });
     }
   }
