@@ -117,6 +117,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   const timeline = facts.timeline;
   const actor = caster.actor ?? timeline?.target ?? "";
   const busy = !!timeline && occupiedByCast(timeline,actor).length > 0;
+  // A different actor can act, but cannot reuse this caster's reserved slot.
+  const reserved = new Set(timeline?.pending?.costs.filter(c => c.source === caster.id && c.kind === "slot").map(c => c.id));
   const turn = guidance(timeline ?? { effects:[] },actor,
     !caster.actor || caster.actor === timeline?.target ? timeline?.used : undefined,facts.restricted);
   const blocked = (action: "standard" | "fullRound") =>
@@ -209,6 +211,9 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   function prepare(picks: readonly Preparation[], study: Study) {
     const reasons: string[] = [...facts.limits];
     if (busy) reasons.push("Resolve pending cast before preparation");
+    const count = picks.reduce((n,pick) => n + pick.slots.length,0);
+    const minutes = Math.max(15, Math.ceil(60 * count / Math.max(1,slots.length)));
+    if (reasons.length) return { minutes,reasons };
     const fresh = study.mode === "daily";
     if (!Number.isFinite(study.minutes) || study.minutes < 0) reasons.push("Invalid study duration");
     if (!picks.length && study.mode === "later") reasons.push("No spells selected");
@@ -233,8 +238,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     });
     const occupied = new Set(retained.flatMap(pick => pick.slots));
     const ids = new Set(retained.map(pick => pick.id));
-    const count = picks.reduce((n,pick) => n + pick.slots.length,0);
-    const minutes = Math.max(15, Math.ceil(60 * count / Math.max(1,slots.length)));
+    for (const id of reserved) if (!retained.some(p => p.id === id && !p.spent))
+      reasons.push("Preparation reserved for pending cast");
     if (study.minutes < minutes) reasons.push("Insufficient preparation time");
     for (const pick of picks) {
       reasons.push(...validate(pick,true));
@@ -438,8 +443,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   }));
   function unavailable(id:string) {
     const reasons = [...preparationIssues.find(issue => issue.preparation === id)?.reasons ?? []];
-    if (busy && timeline?.pending?.costs.some(c => c.source === caster.id && c.kind === "slot" && c.id === id))
-      reasons.push("Preparation reserved for pending cast");
+    if (reserved.has(id)) reasons.push("Preparation reserved for pending cast");
     return reasons;
   }
   const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable,

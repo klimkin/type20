@@ -255,6 +255,11 @@ gives a unit cost at `feature/<name>`. The sample `corePools` covers
 An equipped item can specify `charges` with maximum, cost and recovery
 (`daily` or `rest`). Worn items that grant the same feat share one
 effect in Pathfinder mode. Each still has its own charges.
+Explicit controls and imports can refer to either worn instance while
+both are present. Removing a named source invalidates the import.
+Different menu choices or customized picks trigger duplicate diagnostics.
+A dated item can satisfy a prerequisite without preventing the character
+from learning the same feat independently.
 Store expenditures under `request.spent` keyed by pool ID or item instance.
 
 Include `casters` for `preview(request, build, equipment?)` to compare
@@ -375,7 +380,12 @@ compiled prerequisites against the character, casting class and spell
 `tags`, adds slot increases and returns the selected IDs. Supply range
 and duration tags on custom spells, such as `sRange.Touch` and
 `sDuration.Minute`. Missing metadata blocks a modifier that needs it.
-Use exact tag spelling. For mechanical changes, map the IDs to
+Use exact tag spelling. Declare additional range and duration facts
+in the package's `spellTags` array, for example `["sRange.Miles"]`.
+Both the direct modifier query and preparation check required metadata.
+The qualifiers `PerLevel` and `Dismiss` alone leave the duration unknown.
+See [Obscuring Mist](simulator-calibration.md#obscuring-mist-metadata).
+For mechanical changes, map the IDs to
 `extend` or a fixed increase of `heighten` in
 `metamagicEffects`. Other modifiers affect eligibility and slot cost only.
 The legacy Extend flag remains available. Check `occupancy` for open,
@@ -386,7 +396,9 @@ The browser receives that JSON. Keep a stable caster ID per class.
 Slot IDs are local to the caster. The first number gives the slot level.
 The suffix is a one-based index, `school` or `domain`. A single opposition
 preparation occupies two slots. Costs refer to the preparation ID so
-both slots are expended together.
+both slots are expended together. Keep caster IDs unique on a shared
+timeline. Changing the target leaves a pending cast's original preparation
+reserved until the cast completes or is interrupted.
 
 ```ts
 import { createSimulator, type RulePackage } from "type20/simulator";

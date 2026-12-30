@@ -1,4 +1,4 @@
-import { checkSpellTags } from "./tags";
+import { checkSpellTags, hasSpellFact, spellVocabulary } from "./tags";
 import { tagFilter } from "./script";
 import { resourcesFor } from "./resources";
 export type { PoolRule } from "./resources";
@@ -115,6 +115,7 @@ function baseTerms(character: Character, field: string) {
 // fresh character without that instance rather than returning partial writes.
 export function createSimulator(catalog: RulePackage) {
   const run = evaluator(catalog, true);
+  const vocabulary = spellVocabulary(catalog.spellTags);
   const records = new Map(catalog.definitions.map(rule => [rule.id, rule]));
   function evaluate(request: Request) {
     const { imported, build } = request;
@@ -132,7 +133,7 @@ export function createSimulator(catalog: RulePackage) {
       const graph = expand(records,sharedFeats(permanent),issues,base.classes);
       if (issues.length) throw Error(issues[0]!.message);
       return run(base,...graph.active).scores;
-    });
+    },worn);
     const base = advancement?.character ?? request.character!;
     const loadout = request.equipment ?? base.equipment;
     const training = Object.entries(base.classes ?? {}).flatMap(([id,n]) =>
@@ -295,7 +296,8 @@ export function createSimulator(catalog: RulePackage) {
         const activation = definition.events.some(event => event.body.includes("field[abilActive]"));
         return fields.pIsOn !== 0 && fields.gIsEquip !== 0 && (!activation || fields.abilActive !== 0);
       }));
-      const added = sources.filter(source => !saved.includes.includes(source.instance));
+      const included = new Set(saved.includes.map(id => aliases.get(id) ?? id));
+      const added = sources.filter(source => !included.has(source.instance));
       const uncertain = unavailable.get(field);
       if (!expired.length && !added.length && !uncertain && !overloaded.has(field)) {
         totals[field] = { status: "imported", value: saved.value, sources: [] };
@@ -340,7 +342,8 @@ export function createSimulator(catalog: RulePackage) {
     const defenses = {
       bravery: featureCount("bravery"),
       armorMastery: mastery === undefined ? undefined : mastery && equipment?.items.some(i => i.defense && equipped(i)) ? 5 : 0,
-      improvedEvasion: !advancement && rogue >= 10 ? undefined : !!advancement?.features.improvedEvasion && (gear?.evasion ?? true),
+      improvedEvasion: gear?.evasion === false ? false : !advancement && rogue >= 10 ? undefined :
+        !!advancement?.features.improvedEvasion,
       trapfinding: rogue ? Math.max(1, Math.floor(rogue / 2)) : 0,
       trapSense: Math.floor(rogue / 3),
       evasion: rogue >= 2 && (gear?.evasion ?? true),
@@ -469,15 +472,15 @@ export function createSimulator(catalog: RulePackage) {
   function metamagic(request: Request, id: string, caster: string, tags: string[] = []) {
     return modifierFor(evaluate(request).entries,id,caster,tags);
   }
-  function modifierFor(entries: ReturnType<typeof evaluate>["entries"], id:string, caster:string, tags:readonly string[], checkFacts = false) {
+  function modifierFor(entries: ReturnType<typeof evaluate>["entries"], id:string, caster:string, tags:readonly string[]) {
     const power = records.get(id);
     if (!power || power.component !== "Metamagic") return { reasons: ["Missing metamagic definition"] };
-    try { checkSpellTags(tags); }
+    try { checkSpellTags(tags,vocabulary); }
     catch (error) { return { reasons:[String(error)],slotIncrease:Number(power.defaults.mmLevel) }; }
     const reasons = requirements(power, { tags:[...tags], carrierTags: ["SpellType." + caster] });
-    if (checkFacts) for (const group of ["sRange.","sDuration."]) {
+    for (const group of ["sRange.","sDuration."]) {
       if (power.requirements.some(rule => rule.script.includes("tagis[" + group)) &&
-        !tags.some(tag => tag.startsWith(group))) reasons.push("Missing spell metadata: " + group.slice(0,-1));
+        !hasSpellFact(tags,group)) reasons.push("Missing spell metadata: " + group.slice(0,-1));
     }
     for (const tag of power.tags) if (tag.startsWith("MMPrereq.")) {
       const required = tag.slice("MMPrereq.".length);
@@ -550,7 +553,7 @@ export function createSimulator(catalog: RulePackage) {
     const resistance = result.resistanceChecks[caster.class];
     const cl = caster.casterLevel ?? character.casterLevels?.[caster.class] ?? level;
     return casting(catalog.spells, { ...source, casterLevel: cl }, { level, score, charisma,
-      metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags,true),
+      metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags),
       intelligence:result.advancement?.history.filter(step => step.class === "Wizard").map(step =>
         step.level === result.level ? caster.capacityScores?.aINT ?? step.intelligence : step.intelligence) ?? [],
       limits:result.limits, restricted:!!result.restricted,

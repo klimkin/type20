@@ -110,6 +110,16 @@ test("talents supply slots and current gear cannot rewrite feat history", () => 
       equipment:{ size:"medium" as const,items },entries:[] };
     expect(engine.evaluate(gear).advancement!.issues.length).toBe(id === "fBase" ? 0 : 1);
   }
+  // The ring can supply a prerequisite without preventing independent acquisition.
+  for (const rule of ["fPack","fBase"]) for (const permanentFromLevel of [1,3]) {
+    const equipment = {size:"medium" as const,items:[{...item,rule,permanentFromLevel}]};
+    const train = (first:string,last:string) => engine.evaluate({equipment,entries:[],build:{...build,levels:[
+      {class:"Warrior",choices:{feat:[first]}},{class:"Warrior",roll:4},{class:"Warrior",roll:4,choices:{feat:[last]}},
+    ]}}).advancement!;
+    expect(train("fBase","fNext").issues).toEqual([]);
+    expect(train("fNext","fBase").issues.length).toBe(permanentFromLevel === 1 ? 0 : 1);
+    expect(train("fBase","fBase").issues).toHaveLength(1);
+  }
   const levels = Array.from({length:10},(_,i) => ({class:"Rogue",roll:4,
     ...(i === 1 && { choices:{combatFeat:["fBase"],rogueTalent:["combatTrick"]} }),
     ...(i === 9 && { choices:{feat:["fNext"],rogueTalent:["feat"]} }) }));
@@ -206,6 +216,32 @@ test("shared feat effects preserve physical charges and situational skill notes"
   expect(classic.entries.b?.id).toBe("fPack");
 });
 
+// Companion import contract. Only equivalent, active copies can share the ring's +2 bonus.
+test("worn feat aliases apply to imports and custom controls, never to different choices", () => {
+  const choice = choose(hero.skills);
+  const engine = createSimulator(buildRulesPackage({revision:"aliases"},catalog({name:"Rings",records:[
+    feat({id:"fRing",name:"Ring",effects:[add(checks.will,insight(2))]}),
+    feat({id:"fMenu",name:"Menu",inputs:[choice],effects:[add(skillBonus(choice),3)]}),
+  ]})));
+  const ring = (instance:string,rule="fRing") => ({instance,rule,id:"ring",location:"equipped" as const,weight:0});
+  const character = {scores,saves:{svWill:0},skills:{skStealth:{base:0}}};
+  const imported = {svWill:{value:2,includes:["b"]}};
+  for (const items of [[ring("b"),ring("a")],[ring("b"),ring("c")],[ring("b")]]) {
+    const request = {character,entries:items.length === 1 ? [{id:"fRing"}] : [],imported,
+      equipment:{size:"medium" as const,items},resources:[{id:"staff",maximum:3,spent:0}],
+      controls:[{instance:"b",pool:"staff",cost:1}]};
+    expect(engine.evaluate(request).totals.svWill!.status).toBe("imported");
+    expect(engine.resolve(request,"b").change?.after).toBe(1);
+  }
+  const equipment = {size:"medium" as const,items:[ring("a")]};
+  expect(engine.evaluate({character,entries:[],equipment,imported}).totals.svWill!.status).toBe("unresolved");
+  const disabled = {id:"fRing",tags:["Helper.FtDisable"]};
+  expect(engine.evaluate({character,entries:[disabled],equipment}).totals.svWill!.value).toBe(2);
+  const selected = engine.evaluate({character,entries:[{id:"fMenu",menus:["skStealth"]}],
+    equipment:{size:"medium",items:[ring("a","fMenu")]}});
+  expect(selected.diagnostics.some(d => d.message === "Duplicate feat")).toBe(true);
+});
+
 // Core Rulebook, Fighter bravery and armor mastery, Rogue advanced talents.
 test("class levels supply automatic defenses but improved evasion requires a choice", () => {
   const armor = {id:"mail",instance:"mail",location:"equipped" as const,weight:0,
@@ -219,6 +255,9 @@ test("class levels supply automatic defenses but improved evasion requires a cho
     ...(i===9 && {choices:{rogueTalent:["improvedEvasion"]}})}));
   expect(api.evaluate({build:{...build,levels:rogue},entries:[]}).defenses.improvedEvasion).toBe(true);
   expect(api.evaluate({character:{scores,classes:{Rogue:10}},entries:[]}).defenses.improvedEvasion).toBeUndefined();
+  const plate = {...armor,defense:{...armor.defense,kind:"heavy" as const}};
+  expect(api.evaluate({character:{scores,classes:{Rogue:10}},entries:[],
+    equipment:{size:"medium",items:[plate]}}).defenses.improvedEvasion).toBe(false);
 });
 
 // Each iteration in this program tests one independent stop condition before the write.

@@ -130,6 +130,41 @@ test("owned copies require no check, replacement requires a valid free preparati
   expect(hurt.replace(book.id,"ward").proposed).toBeUndefined();
 });
 
+// Core Rulebook, Casting Time. The slot belongs to the caster even when viewing another actor.
+test("switching the timeline target never releases a committed preparation", () => {
+  const caster = {...wizard,preparations:[ward]};
+  const pending = {actor:"pc",instance:"use",remaining:1,effects:[],
+    costs:[{kind:"slot" as const,source:caster.id,id:ward.id}]};
+  const user = {...pc,timeline:{pending,target:"ally",effects:[]}};
+  const ready = api.spells(user,caster);
+  const attempt = {instance:"cast",targets:["pc"],via:{kind:"prepared" as const,id:ward.id}};
+  expect(ready.cast(attempt).reasons).toContain("Preparation reserved for pending cast");
+  expect(ready.cast(attempt).costs).toEqual([]);
+  expect(ready.replace(book.id,ward.id).proposed).toBeUndefined();
+  expect(ready.prepare([],{mode:"daily",minutes:60,quiet:true,recent:[],abandon:[ward.id],
+    rest:{minutes:480,interruptions:0,uninterrupted:480}}).reasons).toContain("Preparation reserved for pending cast");
+  const ally = api.spells(user,{...caster,id:"other"});
+  expect(ally.cast(attempt).available).toBe(true);
+  expect(ally.replace(book.id,ward.id).reasons).toEqual([]);
+});
+
+// docs/simulator.md, Books. Learning is a build choice, studying needs an available actor.
+test("book work respects incapacitation and pending casts without duplicating reasons", () => {
+  const loan = {...book,id:"loan",borrowed:true,spells:[ward.spell,"blur"]};
+  const books = [book,loan,{...book,id:"lost",accessible:false,spells:[ward.spell]}];
+  const pick = {...ward,borrowed:{book:loan.id,deciphered:true,passed:true}};
+  const pending = {actor:"pc",instance:"eye",remaining:1,effects:[],costs:[]};
+  for (const state of [{timeline:{pending,target:"pc",effects:[]}}, {health:{hp:-3,maximum:12,constitution:10}}]) {
+    const reader = api.spells({...pc,...state},{...wizard,books});
+    expect(reader.prepare([pick],later).reasons).toEqual([
+      state.timeline ? "Resolve pending cast before preparation" : "Cannot act while dying",
+    ]);
+    expect(reader.borrow(loan.id,ward.spell,true,true).available).toBe(false);
+    expect(reader.copy(book.id,{kind:"book",id:loan.id,spell:"blur",deciphered:true},true).proposed).toBeUndefined();
+    expect(reader.learn(book.id,{2:["jump","grease"]}).reasons).toEqual([]);
+  }
+});
+
 // docs/metamagic.md. This trial excludes instantaneous and non-wizard spells.
 test("caster, range, duration, duplication, bond and ability constraints survive compilation", () => {
   const user = { ...pc,character:{ scores:{ aINT:16,aWIS:16 },classes:{ Wizard:5,Cleric:5 } } };
@@ -158,6 +193,35 @@ test("caster, range, duration, duplication, bond and ability constraints survive
   const bond = api.spells(user,{...wizard,bond:"object",books:[{...book,spells:[ward.spell]}]});
   expect(bond.cast({ instance:"bond",targets:["pc"],via:{kind:"bond",spell:ward.spell,metamagic:["mmHigh"]} }).available).toBe(false);
   expect(() => buildRulesPackage({ revision:"bad",metamagicEffects:{missing:"extend"} })).toThrow(/Missing metamagic/);
+});
+
+// docs/simulator-calibration.md, Obscuring Mist metadata. Only Minute gives a unit of time.
+test("duration qualifiers cannot stand in for a missing duration", () => {
+  const { tags } = coreSpells.obscuringMist!;
+  expect(tags).toContain("sDuration.Dismiss");
+  expect(tags).toContain("sRange.Feet");
+  const pick = { ...ward,spell:"obscuringMist",slots:["2:1"],metamagic:["mmOnly"] };
+  const student = { ...wizard,preparations:[pick] };
+  expect(api.spells(pc,student).preparationIssues).toEqual([]);
+  for (const tag of ["sDuration.PerLevel","sDuration.Dismiss"]) {
+    const spells = { obscuringMist:{...coreSpells.obscuringMist!,tags:[tag]} };
+    const trial = createSimulator(buildRulesPackage({revision:"qualifiers",spells},feats));
+    const result = trial.spells({...pc,entries:[{id:"fOnly"}]},student);
+    expect(result.preparationIssues[0]!.reasons).toEqual(["Missing spell metadata: sDuration"]);
+    expect(api.metamagic(pc,"mmOnly","cHelpWiz",[tag]).reasons).toEqual(["Missing spell metadata: sDuration"]);
+  }
+  expect(api.metamagic(pc,"mmRange","cHelpWiz").reasons).toEqual(["Missing spell metadata: sRange"]);
+});
+
+// docs/simulator.md, package declarations can add an exact range without hiding a misspelling.
+test("custom spell metadata survives a package round trip", () => {
+  const spells = { ...coreSpells,trial:{...coreSpells.light!,tags:["sRange.Miles"]} };
+  const rules = buildRulesPackage({revision:"tags",spells,spellTags:["sRange.Miles"]},feats);
+  const trial = createSimulator(JSON.parse(JSON.stringify(rules)));
+  expect(trial.metamagic(pc,"mmRange","cHelpWiz",spells.trial.tags).reasons).toEqual([]);
+  expect(trial.metamagic(pc,"mmRange","cHelpWiz",["sRange.miles"]).reasons.join()).toContain("Unknown spell tag");
+  for (const tag of ["sRange.personal","sRange.?","sDuration.instant","sRange.miles"])
+    expect(() => buildRulesPackage({revision:"tags",spellTags:["sRange.Miles",tag]})).toThrow(/Invalid spell tag/);
 });
 
 // docs/metamagic.md, Range restriction above and Core Rulebook, Extend Spell and Heighten Spell.

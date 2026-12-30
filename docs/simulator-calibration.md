@@ -191,3 +191,15 @@ Condition raised those to +13/+8 and +13. The sword still displayed
 Classic has no simulator hit-input dialog. Supply precision eligibility
 separately when testing the displayed attack numbers. The trial hero
 was removed without saving the portfolio.
+
+## Obscuring Mist metadata
+
+On December 29, 2026, an unsaved reference copy of Obscuring Mist in
+Classic's Pathfinder editor showed range text **20 ft.** and zero of
+34 range tags selected. Its duration tags were `Minute`, `PerLevel`
+and `Dismiss`. The editor copy was closed without saving.
+
+The sample spell uses `sRange.Feet` to represent the printed range
+for eligibility checks. This is a simulator classification. A duration
+qualifier such as `Dismiss` or `PerLevel` alone cannot tell the caller
+whether a spell is instantaneous or lasts for rounds.

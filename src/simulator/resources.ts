@@ -18,6 +18,7 @@ export type PoolRule = {
 export function resourcesFor(request: Request, rules: readonly PoolRule[], character: Character,
   lasting: Character["scores"], features: Record<string,number>, entries: readonly Entry[], aliases: ReadonlyMap<string,string>, diagnostics: Diagnostic[]) {
   const active = new Set(entries.map(key));
+  for (const [alias,owner] of aliases) if (active.has(owner)) active.add(alias);
   const resources: Resource[] = [...request.resources ?? []];
   const controls: Control[] = [...request.controls ?? []];
   const total = character.level ?? Object.values(character.classes ?? {}).reduce((a,b) => a+b,0);
@@ -46,8 +47,7 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
     const { maximum, cost, recovery } = item.charges;
     resources.push({ id:item.instance,maximum,spent:request.spent?.[item.instance] ?? 0,...(recovery && { recovery }) });
     if (item.location === "equipped" && (item.quantity ?? 1) > 0) {
-      const owner = aliases.get(item.instance);
-      if (!item.rule || (owner !== undefined && active.has(owner))) active.add(item.instance);
+      if (!item.rule) active.add(item.instance);
       controls.push({ instance:item.instance,pool:item.instance,cost });
     }
   }

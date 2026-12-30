@@ -77,7 +77,7 @@ export function requirements(rule: Definition, options: Options) {
 }
 
 export function advance(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[] = [],
-  lasting?: (base: Character, effects: Entry[]) => Record<string,number>) {
+  lasting?: (base: Character, effects: Entry[]) => Record<string,number>, worn = new Set<Entry>()) {
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
     throw Error("Invalid permanent start level: " + entry.id);
@@ -207,9 +207,15 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     };
     for (const schedule of [spec.features,...schools]) unlock(schedule);
     const context = hero();
+    // An equipped source can satisfy a prerequisite without using up
+    // the option to learn that feat independently of the item.
+    const learned = new Set<string>();
     function refresh() {
       const graph = expand(records, [...present, ...entries], [], classes);
       for (const item of graph.active) if (records.get(item.id)?.component === "Feat") context.feats.add(item.id);
+      const own = present.some(e => worn.has(e)) ?
+        expand(records, [...present.filter(e => !worn.has(e)), ...entries], [], classes) : graph;
+      for (const item of own.active) if (records.get(item.id)?.component === "Feat") learned.add(item.id);
     }
     refresh();
     const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });
@@ -264,7 +270,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
         }
         if (field === "feat" || field.endsWith("Feat")) {
           const rule = records.get(selectedId);
-          if (!rule || rule.component !== "Feat" || rule.tags.includes("Helper.Helper") || context.feats.has(selectedId)) {
+          if (!rule || rule.component !== "Feat" || rule.tags.includes("Helper.Helper") || learned.has(selectedId)) {
             issue(field, selectedId, "Missing, automatic or duplicate feat");
             continue;
           }

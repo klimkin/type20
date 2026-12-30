@@ -33,6 +33,7 @@ export type RulePackage = {
   powers?: import("./magic").Powers;
   pools?: readonly import("./resources").PoolRule[];
   spells?: import("./magic").SpellList;
+  spellTags?: readonly string[];
   metamagicEffects?: Readonly<Record<string,"extend" | "heighten">>;
   progression?: import("./advancement").Progression;
   definitions: Definition[];

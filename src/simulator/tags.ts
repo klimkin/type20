@@ -35,7 +35,7 @@ const native = {
   component: ["BaseArmor", "BaseComp", "BaseNatWep", "BaseRace", "BaseSkill", "BaseWep", "SelectHelp"],
   gType: ["Wonder", "Ring"],
   sLevel: ["3"],
-  sDuration: ["Instant", "Permanent", "Concent", "Round", "Minute", "Hour", "PerLevel"],
+  sDuration: ["Instant", "Permanent", "Concent", "Round", "Minute", "Hour", "PerLevel", "Dismiss"],
   sRange: ["Personal", "Touch", "Close", "Medium", "Long", "Feet", "Fixed", "Unlimited"],
   sSchool: ["Abjur", "Conjur", "Divination", "Enchant", "Evocation", "Illusion", "Necromancy", "Transmutat", "Universal"],
   thingid: ["mNatural", "wUnarmed", "fClothCold", "xClimb", "xFly", "xSwim", "xBurrow"],
@@ -72,8 +72,25 @@ export function checkTag(name: string, known: readonly string[] = []) {
   throw Error("Unknown simulation tag: " + name);
 }
 
+// Extra spell facts can extend the sample, never rename built-in tags.
+export function spellVocabulary(extra: readonly string[] = []) {
+  const names = new Map<string,string>();
+  for (const tag of supported) if (/^s(Range|Duration)\./.test(tag)) names.set(tag.toLowerCase(),tag);
+  for (const tag of extra) {
+    const existing = names.get(tag.toLowerCase());
+    if (!/^s(Range|Duration)\.\w+$/.test(tag) || (existing && existing !== tag))
+      throw Error("Invalid spell tag declaration: " + tag);
+    names.set(tag.toLowerCase(),tag);
+  }
+  return new Set(names.values());
+}
+
 // Spell metadata is concrete. Wildcards only make sense in a query.
-export function checkSpellTags(tags: readonly string[]) {
-  for (const tag of tags) if (/^s(range|duration)(\.|$)/i.test(tag) && !supported.has(tag) && !/^sRange\.\d+$/.test(tag))
+export function checkSpellTags(tags: readonly string[], vocabulary: ReadonlySet<string>) {
+  for (const tag of tags) if (/^s(range|duration)(\.|$)/i.test(tag) && !vocabulary.has(tag) && !/^sRange\.\d+$/.test(tag))
     throw Error("Unknown spell tag: " + tag);
+}
+
+export function hasSpellFact(tags: readonly string[], group: string) {
+  return tags.some(tag => tag.startsWith(group) && tag !== "sDuration.PerLevel" && tag !== "sDuration.Dismiss");
 }

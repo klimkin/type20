@@ -118,17 +118,23 @@ export function shareWornFeats(records: Map<string,Definition>, roots: Entry[], 
   const owners = new Map<string,Entry>();
   const instances = new Set<string>();
   const collisions = new Set<string>();
+  const disabled = (entry:Entry) => entry.tags?.includes("Helper.FtDisable") || entry.fields?.pIsOn === 0;
   for (const entry of roots) {
     const instance = key(entry);
     if (instances.has(instance)) collisions.add(instance);
     instances.add(instance);
-    if (records.get(entry.id)?.component !== "Feat") continue;
+    if (records.get(entry.id)?.component !== "Feat" || disabled(entry)) continue;
     const other = owners.get(entry.id);
     if (!other || (worn.has(other) && (!worn.has(entry) || instance < key(other)))) owners.set(entry.id,entry);
   }
   return roots.filter(entry => {
     const owner = owners.get(entry.id);
-    if (!owner || owner === entry || !worn.has(entry) || collisions.has(key(entry))) return true;
+    if (!owner || owner === entry || collisions.has(key(entry))) return true;
+    if (worn.has(owner) && disabled(entry)) return false;
+    if (!worn.has(entry)) return true;
+    // A selected skill, custom fields or tags can change the effect.
+    // Keep non-equivalent picks for the ordinary duplicate diagnostic.
+    if (!worn.has(owner) && (owner.menus?.length || owner.tags?.length || Object.keys(owner.fields ?? {}).length)) return true;
     aliases?.set(key(entry),key(owner));
     return false;
   });

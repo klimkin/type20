@@ -102,7 +102,7 @@ export const coreSpells: import("./magic").SpellList = {
     school: "conjuration", levels: { Cleric: 1 }, conversion: "positive" },
   inflictLightWounds: { tags:["sRange.Touch","sDuration.Instant"],
     school: "necromancy", levels: { Cleric: 1 }, conversion: "negative" },
-  obscuringMist: { tags:["sRange.Feet","sDuration.Minute","sDuration.PerLevel"],
+  obscuringMist: { tags:["sRange.Feet","sDuration.Minute","sDuration.PerLevel","sDuration.Dismiss"],
     school: "conjuration", levels: { Wizard: 1, Cleric: 1 }, domains: { air: 1 }, ticksPerLevel: 10 },
   scorchingRay: { tags:["sRange.Close","sDuration.Instant"],
     school: "evocation", levels: { Wizard: 2 },
