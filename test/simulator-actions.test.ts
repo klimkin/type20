@@ -347,3 +347,45 @@ test("both feat predicates, class and skill thresholds and automatic grants repl
   expect(chain.choices.combatFeat).toEqual(["fOld","fEarlier"]);
   expect(chain.issues).toMatchObject([{level:8,field:"replaceCombatFeat"}]);
 });
+
+// Core Fighter, Bonus Feats. An explicit feat has no recorded qualifying
+// level. Losing its prerequisite must not become legal by moving the
+// exchange ahead of the BAB, ability increase or skill ranks it needs.
+test("fighter exchanges account for supplied feats throughout the proposed build", () => {
+  const needsOld = prerequisite("Requires Old",hasFeat(old));
+  const six = atLeast(baseAttack,6);
+  const records = [old,feat({id:"fNew",name:"New"}),
+    feat({id:"fSeparate",name:"Separate",requirements:[needsOld,prerequisite("BAB 6",six)]}),
+    feat({id:"fCombined",name:"Combined",requirements:[prerequisite("Both",all(hasRecord(old),six))]}),
+    feat({id:"fStrong",name:"Strong",requirements:[needsOld,prerequisite("Strength 13",atLeast(abilityScore("STR"),13))]}),
+    feat({id:"fSkill",name:"Skill",requirements:[needsOld,prerequisite("Climb",atLeast(skillRanks(skills.climb),1))]}),
+    feat({id:"fGrant",name:"Granted",requirements:[needsOld]}),
+    feat({id:"fLater",name:"Later",requirements:[needsOld]})];
+  const progression = {...coreProgression,featureRules:{bravery:"fGrant"},featCategories:{combatFeat:["fOld","fNew"]}};
+  const engine = createSimulator(buildRulesPackage({revision:"future",progression},catalog({name:"Training",records})));
+  const first = {class:"Fighter",choices:{combatFeat:["fOld"]}};
+  const step = {class:"Fighter",roll:5};
+  const exchange = {...step,increase:"aDEX",replaceCombatFeat:{from:"fOld",to:"fNew"}} as const;
+  const four = [first,step,step,exchange];
+  const eight = [...four,step,step,step,{...step,increase:"aSTR"}] satisfies Level[];
+  const run = (levels:Level[],id?:string) => engine.evaluate({entries:id ? [{id}] : [],
+    build:{scores:{...scores,aSTR:12,aINT:10},speed:30,levels}}).advancement!;
+  for (const id of ["fSeparate","fCombined","fStrong"]) {
+    expect(run(four,id).choices.combatFeat).toEqual(["fNew"]);
+    const result = run(eight,id);
+    expect(result.choices.combatFeat).toEqual(["fOld"]);
+    expect(result.issues).toMatchObject([{level:4,field:"replaceCombatFeat"}]);
+  }
+  // Replay also restores the old feat before resolving a later choice.
+  expect(run([...four,{...step,choices:{feat:["fLater"]}},step],"fCombined").choices.feat).toEqual(["fLater"]);
+  expect(run(four,"fSkill").choices.combatFeat).toEqual(["fOld"]);
+  const spent = four.map(pick => ({...pick,ranks:["skSwim","skPercep"]}));
+  expect(run(spent,"fSkill").choices.combatFeat).toEqual(["fNew"]);
+  expect(run([...four,step,step,step,step],"fStrong").choices.combatFeat).toEqual(["fOld"]);
+  // Bravery's automatic grant alone needs no prerequisite. The two
+  // duplicate setups still have an independent explicit or learned copy.
+  expect(run(four).choices.combatFeat).toEqual(["fNew"]);
+  expect(run(four,"fGrant").choices.combatFeat).toEqual(["fOld"]);
+  const picked = {...first,choices:{...first.choices,feat:["fGrant"]}};
+  expect(run([picked,step,step,exchange]).choices.combatFeat).toEqual(["fOld"]);
+});

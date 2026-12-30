@@ -639,8 +639,18 @@ uses such as suppressing an item.
   levels 4, 8, 12, 16 and 20 allow one `replaceCombatFeat: { from, to }`
   on that level. The engine checks the prior fighter slot, eligible
   combat feats and prerequisites at the time each retained feat was learned.
-  Automatic grants bypass selection requirements. For an explicit feat
-  without an acquisition step, the engine checks current eligibility.
+  An automatic grant alone bypasses selection requirements. If the same
+  feat was also selected or supplied explicitly, that copy still counts
+  when checking prerequisites. Resolve any duplicate on the sheet.
+  For a supplied feat without a recorded acquisition step, the engine
+  checks eligibility at the exchange and each subsequent level of the
+  proposed build. For example, if the feat needs the old feat and BAB +6,
+  a level 4 exchange can be legal in a four-level build and rejected
+  when previewing level 6. Later choices then see the original feat.
+  For incomplete builds it also checks each score and skill at its upper
+  bound with open increases and ranks. These bounds can overstate what
+  can be spent across several requirements. Complete those choices and
+  replay to get a definite answer.
   An unresolved requirement naming the traded feat can block the exchange.
   Supply the ordinary level choices separately.
 - [Rogue](https://legacy.aonprd.com/coreRulebook/classes/rogue.html)
