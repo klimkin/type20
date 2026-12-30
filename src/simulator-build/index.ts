@@ -102,6 +102,10 @@ export function buildRulesPackage(tables: Pick<RulePackage, "revision" | "progre
   const vocabulary = spellVocabulary(tables.spellTags);
   for (const [id, spell] of Object.entries(tables.spells ?? {})) {
     checkSpellTags(spell.tags ?? [],vocabulary);
+    for (const parts of [spell.components,spell.divineComponents]) {
+      for (const gp of [parts?.materialGP,parts?.focusGP])
+        if (gp !== undefined && (!Number.isFinite(gp) || gp <= 0)) throw Error("Invalid component value: " + id);
+    }
     if (spell.rule && !ids.has(spell.rule)) throw Error(id + " requires " + spell.rule);
     for (const value of [...Object.values(spell.levels), ...Object.values(spell.domains ?? {})])
       if (!Number.isInteger(value) || value < 0 || value > 9) throw Error("Invalid spell level: " + id);

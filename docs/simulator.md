@@ -466,7 +466,7 @@ Both the direct modifier query and preparation check required metadata.
 The qualifiers `PerLevel` and `Dismiss` alone leave the duration unknown.
 See [Obscuring Mist](simulator-calibration.md#obscuring-mist-metadata).
 For mechanical changes, map the IDs to
-`extend` or a fixed increase of `heighten` in
+`extend`, `still`, `silent`, `quicken` or a fixed increase of `heighten` in
 `metamagicEffects`. Other modifiers affect eligibility and slot cost only.
 The legacy Extend flag remains available. Check `occupancy` for open,
 prepared and spent slots and `preparationIssues` after a build change.
@@ -532,7 +532,7 @@ Set `startingIntelligence` to override either with a historical score.
 | `mage.replace(bookId, preparationId)` | Write a legal, unspent preparation to a book. A pending cast reserves its own preparation. |
 | `mage.prepare(picks, study)` | Daily study checks rest or prayer time and reserves recently cast preparations. Provide their IDs in `recent`, including an empty array for none. Unspent preparations stay until replaced in their slots or listed by ID in `abandon`. Later sessions fill only open slots. |
 | `mage.cast(input)` | Check `available`, `reasons` and `decisions` first. Use `via.kind` of `prepared`, `bond`, `item` or `roll`. A roll query spends nothing. Supply a separate hit outcome per ray. |
-| `priest.channel(kind)` | Healing and damage share the channel pool. Converting a prepared spell costs only the preparation. |
+| `priest.channel(kind, area)` | Healing and damage share the channel pool. Converting a prepared spell costs only the preparation. |
 | `priest.domainPower(domain)` | Uses the power table and its own spent count. |
 
 Study and scribing times are in minutes. For active spells and casting
@@ -563,6 +563,73 @@ and [replay tests](../verify/replay.test.ts) for the exact inputs. Spell
 descriptors provide durations, resources and roll instructions. Supply
 compiled adjustments for sheet changes. Target validity, saving throws,
 failed scroll mishaps, rest history and GM rulings come from the caller.
+
+### Casting checks and costs
+
+Declare `components` on the spell and use `divineComponents` when the
+divine version differs. The bundled spells include both versions where
+needed. Ordinary speech, a pouch, an unpriced focus and a divine focus
+are assumed available unless the caller passes `false` for `speech`,
+`pouch`, `focus` or `divineFocus` in the cast's `components`. Equipped
+hands supply the default for `freeHand`. Confirm priced components with
+`materialGP` and `focusGP` on the cast. Only the material is consumed.
+
+For [defensive casting](https://legacy.aonprd.com/coreRulebook/magic.html),
+set `defensive` and supply the d20 in `concentrationRoll`. The DC uses
+the effective spell level. A somatic arcane spell or scroll checks the
+armor and shield percentage against `failureRoll` (d100). Supply component
+metadata for custom spells in armor. Wands bypass the armor check.
+Inspect `checks` and `decisions` for the next roll. An unanswered check
+proposes no cost. **A failed casting can spend resources.** If `failed`
+is present, apply the proposed costs even though `available` is false.
+A failed casting creates no effects. Use `action` for the turn cost.
+
+For a [held touch](https://legacy.aonprd.com/coreRulebook/combat.html),
+cast with `hold: true` and omit targets. Save `held` and call
+`deliver(held, target, hit)` for each attempt. A miss preserves the
+charge. Pass the previous charge in `held` on a new spell and discard
+the instance identified by `releaseHeld`. Supply saves and damage for
+instantaneous touches separately.
+
+For a readied counterspell, pass `counter` with the incoming spell ID,
+level, range and readiness flags. Supply the Spellcraft outcome in
+`identified` when requested. Matching spells and declared `counters`
+can cancel that casting. [Dispel Magic](https://legacy.aonprd.com/coreRulebook/spells/dispelMagic.html)
+instead uses the opposing `casterLevel` and a d20 `roll`. For a targeted
+dispel, pass `dispel: { effect, roll }` with the selected spell effect.
+Check `countered` or remove only the instances in `dispelled`. Use
+`elapse` at zero ticks to restore any suppressed effects after removal.
+For voluntary dismissal use `dismiss(state, instance, source)`. The
+caller checks range and spends the action. Supply unique caster IDs
+across actors and add source and caster level to older effects when
+known. The engine handles single spell targets. The GM resolves other
+uses such as suppressing an item.
+
+### Class actions
+
+- [Fighter](https://legacy.aonprd.com/coreRulebook/classes/fighter.html)
+  levels 4, 8, 12, 16 and 20 allow one `replaceCombatFeat: { from, to }`
+  on that level. The engine checks the prior fighter slot, eligible
+  combat feats and feat prerequisites before committing either change.
+  Supply the ordinary level choices separately.
+- [Rogue](https://legacy.aonprd.com/coreRulebook/classes/rogue.html)
+  level 20 unlocks `engine.masterStrike(request, input)`. Supply the
+  rogue and target IDs, confirmed sneak damage, immunity and chosen
+  result. Record the returned immunity after either save outcome.
+- [Cleric](https://legacy.aonprd.com/coreRulebook/classes/cleric.html)
+  channeling accepts an optional area with self ID, self inclusion, holy
+  symbol availability and targets with distance in feet and creature
+  kind. For [Selective Channeling](https://legacy.aonprd.com/coreRulebook/feats.html)
+  set `selectiveChannel` on the caster and list excluded IDs in `exclude`.
+  Supply the rolled `amount`, individual `saved` flags for damage and
+  target health to preview healing or damage.
+- A [wizard familiar](https://legacy.aonprd.com/coreRulebook/classes/wizard.html)
+  has `familiarStats` beside the existing benefit. Supply the creature's
+  `familiar.base` for natural armor, melee, ranks and saves. The master
+  supplies maximum HP, Hit Dice, base attack and base saves. Apply
+  creature-specific exceptions separately.
+
+See the [action examples](../test/simulator-actions.test.ts) for complete inputs.
 
 ## Verification map
 

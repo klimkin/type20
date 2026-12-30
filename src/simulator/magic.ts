@@ -1,10 +1,16 @@
 import { library } from "./books";
+import { castingChecks, recipients, resolveResponse, validateResponse, type CastCheck, type CastingInput, type ChannelArea,
+  type Components, type HeldCharge } from "./casting-actions";
 import { modifier } from "./advancement";
 import { guidance, occupied as occupiedByCast, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
 
 export type Tradition = "Wizard" | "Cleric";
 type Alignment = "good" | "evil" | "lawful" | "chaotic";
 export type Spell = {
+  components?: Components;
+  divineComponents?: Components;
+  counters?: readonly string[];
+  dispel?: boolean;
   school: string;
   tags?: readonly string[];
   levels: Partial<Record<Tradition, number>>;
@@ -42,7 +48,7 @@ export type Caster = {
   school?: string;
   opposition?: readonly string[];
   bond?: "object" | "familiar";
-  familiar?: { kind: string; inReach: boolean; withinMile: boolean };
+  familiar?: { kind: string; inReach: boolean; withinMile: boolean; base?:import("./class-actions").FamiliarBase };
   domainSpent?: Readonly<Record<string, number>>;
   bondSpent?: boolean;
   extend?: boolean;
@@ -51,6 +57,7 @@ export type Caster = {
   deity?: readonly Alignment[];
   polarity?: "positive" | "negative";
   channelSpent?: number;
+  selectiveChannel?: boolean;
 };
 export type Study = {
   mode: "daily" | "later";
@@ -71,7 +78,7 @@ export type SpellItem = {
   deciphered?: boolean;
   locked?: boolean;
 };
-export type Cast = {
+export type Cast = CastingInput & {
   instance: string;
   via: { kind: "prepared"; id: string; convert?: string } | { kind: "bond"; spell: string; extend?: boolean; metamagic?: readonly string[] }
     | { kind: "item"; item: SpellItem; checkPassed?: boolean } | { kind: "roll"; spell: string; casterLevel: number };
@@ -81,6 +88,9 @@ export type Cast = {
 };
 type Slot = { id: string; level: number; type: "normal" | "domain" | "school" };
 type CastingFacts = {
+  familiarStats?:ReturnType<typeof import("./class-actions").familiarStats>;
+  failure?:number;
+  hands?:number;
   limits: string[];
   intelligence?: number[];
   metamagic?: (id:string,tags:readonly string[]) => { reasons:string[]; slotIncrease?:number; effect?:string };
@@ -126,7 +136,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     committed.filter(c => c.kind === item.kind && c.id === item.id).length >= item.charges;
   const turn = guidance(timeline ?? { effects:[] },actor,
     !caster.actor || caster.actor === timeline?.target ? timeline?.used : undefined,facts.restricted);
-  const blocked = (action: "standard" | "fullRound") =>
+  const blocked = (action: "standard" | "fullRound" | "swift") =>
     [...facts.limits,...turn?.find(row => row.action === action)?.reasons ?? []];
   const ability = score === undefined ? undefined : modifier(score);
   const capacity = facts.capacity === undefined ? undefined : modifier(facts.capacity);
@@ -169,6 +179,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const reasons:string[] = [];
     if (new Set(ids).size !== ids.length) reasons.push("Duplicate metamagic");
     let extend = !!pick.extend;
+    const transforms = new Set<string>();
     let increase = Number(extend), heighten = 0;
     if (extend && !caster.extend) reasons.push("Cannot extend spell");
     for (const id of ids) {
@@ -178,6 +189,10 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
         continue;
       }
       reasons.push(...result.reasons);
+      if (result.effect && result.effect !== "heighten") {
+        if (transforms.has(result.effect)) reasons.push("Duplicate metamagic effect");
+        transforms.add(result.effect);
+      }
       increase += result.slotIncrease;
       if (result.effect === "heighten") heighten += result.slotIncrease;
       if (result.effect === "extend") {
@@ -186,7 +201,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       }
     }
     if (extend && (!spell.ticksPerLevel || spell.concentration)) reasons.push("Cannot extend spell");
-    return { reasons,extend,increase,heighten };
+    if (transforms.has("quicken") && (spell.castingTicks ?? 0) > 1) reasons.push("Casting time exceeds one round");
+    return { reasons,extend,increase,heighten,transforms };
   }
   function validate(pick: Preparation, studying: boolean) {
     const spell = lookup(pick.spell);
@@ -255,7 +271,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     return { minutes, reasons, ...(!reasons.length && { proposed: { ...saved, preparations: [...retained,...picks] } }) };
   }
   const maximum = facts.channelScore === undefined || wizard ? undefined : 3 + modifier(facts.channelScore);
-  function channel(kind: "damage" | "heal") {
+  function channel(kind: "damage" | "heal", area?:ChannelArea) {
     const reasons = [...blocked("standard")];
     if (!polarity || maximum === undefined || facts.charisma === undefined || wizard) reasons.push("Cleric, polarity and Charisma required");
     const spent = caster.channelSpent ?? 0;
@@ -263,8 +279,10 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const remaining = (maximum ?? 0) - spent;
     if (remaining <= 0) reasons.push("No channel uses remaining");
     const living = (polarity === "positive") === (kind === "heal");
+    const targets = area && recipients(area,living ? "living" : "undead",kind === "heal",Math.ceil(level / 2),
+      !!caster.selectiveChannel,facts.charisma,reasons);
     const costs: Cost[] = reasons.length ? [] : [{ source: caster.id, kind: "channel", id: "channel" }];
-    return { reasons, costs, maximum, remaining, polarity, target: living ? "living" : "undead",
+    return { reasons, costs, maximum, remaining, polarity, target: living ? "living" : "undead", ...(targets && {targets}),
       dice: Math.ceil(level / 2), sides: 6, ...(kind === "damage" && facts.charisma !== undefined &&
         { save: "Will", dc: 10 + Math.floor(level / 2) + modifier(facts.charisma) }) };
   }
@@ -274,7 +292,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const decisions: string[] = [];
     const costs: Cost[] = [];
     const effects: Effect[] = [];
-    const checks: { purpose: string; dc: number; modifier?: number; passed?: boolean }[] = [];
+    const checks:CastCheck[] = [];
+    let transforms = new Set<string>();
     let casterLevel = cl;
     let id = "", extend = false, domain = false;
     let increase = 0, heighten = 0;
@@ -290,7 +309,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
         occupied = pick.slots;
         const definition = lookup(id);
         if (definition && via.convert === undefined) {
-          ({ extend,increase,heighten } = modifiers(pick,definition));
+          ({ extend,increase,heighten,transforms } = modifiers(pick,definition));
           applied = pick.metamagic ?? [];
         }
         const slot = slots.find(s => s.id === pick.slots[0]);
@@ -335,7 +354,9 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     }
     const spell = lookup(id);
     const reading = via.kind === "item" && facts.activation && via.item.kind === "scroll" && !via.item.deciphered;
-    if (via.kind !== "roll") reasons.push(...blocked(spell?.castingTicks || reading ? "fullRound" : "standard"));
+    const quick = transforms.has("quicken");
+    const action = quick ? "swift" : spell?.castingTicks || reading ? "fullRound" : "standard";
+    if (via.kind !== "roll") reasons.push(...blocked(action));
     if (!instance) reasons.push("Missing cast instance");
     const occupiedLevel = slots.find(slot => slot.id === occupied[0])?.level;
     if ((via.kind === "bond" || via.kind === "prepared") && concentration === undefined)
@@ -349,7 +370,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       if (via.kind === "bond" && (opposition(spell) || baseLevel >= daily.length)) reasons.push("Bond cannot cast this spell");
       if (via.kind === "item" && casterLevel < 2 * baseLevel - 1) reasons.push("Invalid item caster level");
       if (via.kind === "item" && via.item.kind === "wand" && baseLevel > 4) reasons.push("Spell exceeds wand limit");
-      if (!facts.activation && via.kind !== "roll" && !(via.kind === "item" && via.item.kind === "wand") && (score === undefined || score < 10 + baseLevel))
+      if (!facts.activation && via.kind !== "roll" && !(via.kind === "item" && via.item.kind === "wand") && (score === undefined || score < 10 + baseLevel + heighten))
         reasons.push("Casting score too low");
       if (!wizard && spell.alignment && alignment.includes(opposed[spell.alignment])) reasons.push("Opposed alignment");
     }
@@ -357,9 +378,15 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const targets = [...input.targets ?? []].sort();
     if (input.split && !spell?.communalUnit) reasons.push("Duration cannot be split");
     if (spell?.communalUnit && targets.length) reasons.push("Supply recipients in the duration split");
-    const common = { id, ...(spell?.rule && { rule: spell.rule }),
+    const response = !!(input.counter || input.dispel);
+    if (input.held?.actor && actor && input.held.actor !== actor) reasons.push("Charge held by another actor");
+    if (via.kind === "roll" && (response || input.hold || input.defensive)) reasons.push("Roll previews cannot resolve actions");
+    if (input.hold && (!spell?.tags?.includes("sRange.Touch") || spell.communalUnit || spell.castingTicks ||
+        targets.length || input.split || via.kind === "item")) reasons.push("Single undelivered touch spell required");
+    const common = { id, source:caster.id, casterLevel, ...(spell?.tags?.includes("sDuration.Dismiss") && {dismissible:true}),
+      ...(spell?.rule && { rule: spell.rule }),
       ...(spell?.restriction && { restriction: spell.restriction }) };
-    if (!reading && via.kind !== "roll" && spell && (duration || spell.concentration)) {
+    if (!reading && !response && !input.hold && via.kind !== "roll" && spell && (duration || spell.concentration)) {
       if (spell.communalUnit) {
         const split = Object.entries(input.split ?? {}).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0);
         if (!split.length) decisions.push("Divide duration between targets");
@@ -405,8 +432,36 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       }
       check("activate",item.kind === "wand" ? 20 : 20 + casterLevel);
     }
-    const available = !reasons.length && !decisions.length;
-    const pending: Pending | undefined = available && spell?.castingTicks && via.kind !== "roll"
+    const arcane = via.kind === "item" ? via.item.tradition === "Wizard" : wizard;
+    const raw = arcane ? spell?.components : spell?.divineComponents ?? spell?.components;
+    const parts = raw && { ...raw, ...(transforms.has("still") && {somatic:false}),
+      ...(transforms.has("silent") && {verbal:false}) };
+    const device = via.kind === "item";
+    const wand = device && via.item.kind === "wand";
+    const effective = (baseLevel ?? 0) + heighten;
+    if (response && (targets.length || input.split || hits)) reasons.push("Choose a response or ordinary targets");
+    if (spell?.dispel && !response && via.kind !== "roll") decisions.push("Choose a spell to dispel or counter");
+    if (response && spell?.castingTicks && !quick) reasons.push("Immediate response required");
+    if (input.counter && device) reasons.push("A magic item cannot counterspell");
+    if (input.defensive && (wand || quick)) reasons.push("Defensive casting unnecessary");
+    const failure = arcane && !wand ? facts.failure ?? 0 : 0;
+    // Identification precedes the attempt. The dispel check follows a
+    // successful casting, so armor failure never asks for a dispel roll.
+    if (response && spell && !reasons.length && !decisions.length)
+      validateResponse(input,spell,id,caster.id,reasons,decisions,checks);
+    const failed = via.kind !== "roll" && !wand && !reading && !reasons.length && !decisions.length ?
+      castingChecks(input,device ? undefined : parts,failure,concentration,effective,reasons,decisions,checks,
+        parts && !!parts.somatic,facts.hands) : undefined;
+    const resolved = response && spell && !failed && !reasons.length && !decisions.length
+      ? resolveResponse(input,spell,casterLevel,caster.id,decisions,checks) : undefined;
+    const attempted = !reasons.length && !decisions.length;
+    const available = attempted && !failed;
+    if (failed) reasons.push("Failed " + failed);
+    if (attempted && !device && parts?.materialGP) costs.push({kind:"material",source:caster.id,id,amount:parts.materialGP});
+    const held: HeldCharge | undefined = available && input.hold ? {instance,spell:id,source:caster.id,
+      ...(actor && {actor}),...((duration || spell?.concentration) && {effect:{...common,instance,
+        ...(duration && {remaining:duration}),...(spell?.concentration && {concentration:instance})}})} : undefined;
+    const pending: Pending | undefined = available && !quick && spell?.castingTicks && via.kind !== "roll"
       ? { ...(caster.actor && { actor: caster.actor }), instance, remaining: spell.castingTicks, costs, effects } : undefined;
     const dcAbility = via.kind === "item" && baseLevel !== undefined ? Math.floor(baseLevel / 2) : ability;
     const decipher = checks[0]?.purpose === "decipher" ? { ticks:10, passed:checks[0].passed } : undefined;
@@ -419,8 +474,12 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       ...(occupiedLevel !== undefined && { occupiedLevel }),
       ...(baseLevel !== undefined && { baseLevel, effectiveLevel: baseLevel + heighten, metamagic:applied,
         ...(dcAbility !== undefined && { dc: 10 + baseLevel + heighten + dcAbility }) }),
-      ...(checkDC && { checkDC }), duration, rays, ...(pending && { pending }),
-      costs: available && !pending ? costs : [], effects: available && !pending ? effects : [] };
+      ...(checkDC && { checkDC }), duration, rays:available && !response ? rays : [], ...(pending && { pending }),
+      ...(attempted && via.kind !== "roll" && !device && input.held && {releaseHeld:input.held.instance}),
+      action, ...(failed && {failed}), ...(held && {held}), ...(!device && parts && {components:parts}),
+      ...(available && input.counter && {countered:resolved}),
+      ...(available && input.dispel && {dispelled:resolved ? [input.dispel.effect.instance] : []}),
+      costs: attempted && !pending ? costs : [], effects: available && !pending ? effects : [] };
   }
 
   function domainPower(domain: string): Partial<Powers["domains"][string]> & {
@@ -468,5 +527,6 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   });
   return { source: caster.id, daily, slots, occupancy, preparationIssues, ...(concentration !== undefined && { concentration }), casterLevel: cl,
     ...(facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck }), prepare, channel, ...volumes, cast,
-    ...(free && { free }), domainPower, ...(familiar && { familiar }) };
+    ...(free && { free }), domainPower, ...(familiar && { familiar }),
+    ...(facts.familiarStats && {familiarStats:facts.familiarStats}) };
 }

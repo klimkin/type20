@@ -1,7 +1,11 @@
 import { checkSpellTags, hasSpellFact, spellVocabulary } from "./tags";
+import { familiarStats, strike, type MasterStrike } from "./class-actions";
+export type { FamiliarBase, MasterStrike } from "./class-actions";
+export { dismiss } from "./time";
 import { tagFilter } from "./script";
 import { resourcesFor } from "./resources";
 export type { PoolRule } from "./resources";
+export { deliver, type HeldCharge, type CastingInput, type Components, type ChannelArea } from "./casting-actions";
 import { elapse, guidance, occupied, type Timeline, type Turn } from "./time";
 import { casting, type Caster, type Cast, type SpellItem, type DeviceChecks } from "./magic";
 export type { Book, Cast, Caster, Preparation, Powers, Spell, SpellItem, SpellList, Study, Tradition } from "./magic";
@@ -584,6 +588,11 @@ export function createSimulator(catalog: RulePackage) {
     return { changes, diagnostics:invalid, reasons, ticks, healed, nonlethal, expired:elapsed.expired,
       next, proposed:evaluate(next) };
   }
+  function masterStrike(request:Request, input:MasterStrike) {
+    const result = evaluate(request);
+    const character = result.advancement?.character ?? request.character!;
+    return strike(character.classes?.Rogue ?? 0,result.scores.aINT,result.limits,input);
+  }
   function spells(request: Request, caster: Caster) {
     const result = evaluate(request);
     const character = result.advancement?.character ?? request.character!;
@@ -601,6 +610,9 @@ export function createSimulator(catalog: RulePackage) {
     const resistance = result.resistanceChecks[caster.class];
     const cl = caster.casterLevel ?? character.casterLevels?.[caster.class] ?? level;
     return casting(catalog.spells, { ...source, casterLevel: cl }, { level, score, charisma,
+      ...(source.bond === "familiar" && caster.class === "Wizard" &&
+        { familiarStats:familiarStats(level,character,result.level,result.health?.maximum,caster.familiar?.base) }),
+      ...(result.gear && {failure:result.gear.failure,hands:result.gear.hands}),
       metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags),
       intelligence:result.advancement?.history.filter(step => step.class === "Wizard").map(step =>
         step.level === result.level ? caster.capacityScores?.aINT ?? step.intelligence : step.intelligence) ?? [],
@@ -616,17 +628,18 @@ export function createSimulator(catalog: RulePackage) {
   }
   function activate(request: Request, item: SpellItem, input: Omit<Cast,"via"> & { rolls?: DeviceChecks["rolls"] }) {
     if (!catalog.spells) throw Error("Missing spell list");
-    const { checks, scores, limits,restricted } = evaluate(request);
+    const { checks, scores, limits,restricted,gear } = evaluate(request);
     const skill = checks.skUseMagic;
     const activation = { modifier: skill?.modifier, reasons: skill?.reasons ?? ["Missing Use Magic Device check"],
       ...(input.rolls && { rolls: input.rolls }) };
     return casting(catalog.spells,{ id: item.id, class: item.tradition, preparations: [],
       ...(request.timeline && { actor: request.timeline.target }) }, {
       level: 0, activation, limits, restricted:!!restricted,
+      ...(gear && {failure:gear.failure,hands:gear.hands}),
       score: scores[item.tradition === "Wizard" ? "aINT" : "aWIS"],
       ...(request.timeline && { timeline: request.timeline }), capacity: undefined, charisma: undefined,
       initial: undefined, channelScore: undefined, concentrationBonus: undefined,
     }).cast({ ...input, via: { kind: "item", item } });
   }
-  return { evaluate, check, resolve, preview, metamagic, attack, rest, spells, activate };
+  return { evaluate, check, resolve, preview, metamagic, attack, rest, spells, activate, masterStrike };
 }

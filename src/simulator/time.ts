@@ -1,6 +1,9 @@
 // Durations only. The caller supplies elapsed six-second ticks, stable
 // application IDs and target IDs. Inspection never advances the session.
 export type Effect = {
+  dismissible?:boolean;
+  source?: string;
+  casterLevel?: number;
   instance: string;
   id: string;
   targets: readonly string[];
@@ -10,7 +13,8 @@ export type Effect = {
   rule?: string;
   restriction?: "staggered";
 };
-export type Cost = { kind: "slot" | "bond" | "wand" | "scroll" | "channel" | "domain"; source: string; id: string };
+export type Cost = { kind: "slot" | "bond" | "wand" | "scroll" | "channel" | "domain"; source: string; id: string }
+  | { kind:"material"; source:string; id:string; amount:number };
 export type Pending = {
   actor?: string;
   instance: string;
@@ -19,6 +23,14 @@ export type Pending = {
   effects: readonly Effect[];
 };
 export type Timeline = { effects: readonly Effect[]; pending?: Pending };
+
+export function dismiss(state:Timeline, instance:string, source:string) {
+  const effect = state.effects.find(e => e.instance === instance);
+  if (!effect?.dismissible || !source || source !== effect.source)
+    return {reasons:["Only the caster can dismiss a dismissible spell"]};
+  const effects = state.effects.filter(e => e !== effect);
+  return {reasons:[],action:"standard",proposed:{...state,effects:elapse({effects},0).effects}};
+}
 
 export function applyEffects(existing: readonly Effect[], incoming: readonly Effect[]) {
   const kept = existing.map(effect => {

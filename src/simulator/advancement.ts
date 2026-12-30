@@ -33,6 +33,7 @@ export type Progression = {
 
 export type Level = {
   class: string;
+  replaceCombatFeat?: { from:string; to:string };
   roll?: number;
   benefit?: "hp" | "rank";
   increase?: Attribute;
@@ -140,6 +141,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   // A later instance conflict cannot revoke an already earned feat.
   // Replaying a revised build starts with a fresh history.
   const learned = new Set<string>();
+  const fighterBonuses = new Set<string>();
   const history: { level: number; class: string; classLevel: number; die: number; roll?: number;
     intelligence: number; ranks: number; budget: Record<string, number>; unlocks: string[] }[] = [];
   const specializations = new Map<string, Schedule[]>();
@@ -276,6 +278,44 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     }
     refresh();
     const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });
+    const prerequisiteFacts = { level, classes, bab, scores:permanentScores, ranks:knownRanks,
+      creatureTypes:build.creatureTypes ?? [], knownTags:build.knownTags ?? [], races:build.races ?? [],
+      modifiers:Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,modifier(v)])) };
+    // Core Fighter, Bonus Feats. Validate the exchange before consuming
+    // the old choice. A Combat Trick never supplies a fighter bonus slot.
+    if (pick.replaceCombatFeat) {
+      const {from,to} = pick.replaceCombatFeat;
+      const reject = (reason:string) => issue("replaceCombatFeat",to,reason);
+      const rule = records.get(to);
+      if (id !== "Fighter" || n % 4 || !fighterBonuses.has(from))
+        reject("A prior fighter bonus feat is required at fighter level 4, 8, 12, 16 or 20");
+      else if (!rule || rule.component !== "Feat" || rule.tags.includes("Helper.Helper") ||
+        learned.has(to) || !catalog.featCategories?.combatFeat?.includes(to))
+        reject("Replacement must be an eligible new combat feat");
+      else {
+        const old = entries.find(entry => entry.id === from && !entry.instance)!;
+        const remaining = entries.filter(entry => entry !== old);
+        const retained = new Set(expand(records,remaining,[],classes).active.map(entry => entry.id));
+        const lost = new Set(expand(records,entries,[],classes).active.map(entry => entry.id)
+          .filter(key => !retained.has(key)));
+        const candidate = hero();
+        for (const key of context.feats) if (!lost.has(key)) candidate.feats.add(key);
+        const needed = [...candidate.feats].some(key => records.get(key)?.requirements.some(test =>
+          [...lost].some(feat => test.script.includes("#hasfeat[" + feat + "]"))));
+        const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate});
+        if (needed) reject("Cannot replace a prerequisite feat");
+        else if (reasons.length) reasons.forEach(reject);
+        else {
+          entries[entries.indexOf(old)] = {id:to};
+          choices.combatFeat![choices.combatFeat!.indexOf(from)] = to;
+          fighterBonuses.delete(from);
+          fighterBonuses.add(to);
+          for (const key of lost) learned.delete(key);
+          context.feats.clear();
+          refresh();
+        }
+      }
+    }
     const accepted: Record<string, number> = Object.create(null);
     // A talent can open a feat slot at this same level.
     const order = (field:string) => field === "feat" ? 1 : field.endsWith("Feat") ? 2 : 0;
@@ -335,15 +375,14 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
             issue(field, selectedId, "Feat is not eligible for this bonus slot");
             continue;
           }
-          const reasons = requirements(rule, { hero: context, level, classes, bab, scores:permanentScores, ranks: knownRanks,
-            creatureTypes: build.creatureTypes ?? [], knownTags: build.knownTags ?? [],
-            races: build.races ?? [], modifiers: Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,modifier(v)])) });
+          const reasons = requirements(rule, { ...prerequisiteFacts, hero:context });
           if (reasons.length) {
             deferred.push(choice);
             for (const message of reasons) unmet.push({ level, field, id: selectedId, message });
             continue;
           }
           entries.push({ id: selectedId });
+          if (id === "Fighter" && field === "combatFeat") fighterBonuses.add(selectedId);
           refresh();
         }
         accepted[field] = (accepted[field] ?? 0) + 1;

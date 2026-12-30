@@ -34,7 +34,7 @@ export type RulePackage = {
   pools?: readonly import("./resources").PoolRule[];
   spells?: import("./magic").SpellList;
   spellTags?: readonly string[];
-  metamagicEffects?: Readonly<Record<string,"extend" | "heighten">>;
+  metamagicEffects?: Readonly<Record<string,"extend" | "heighten" | "still" | "silent" | "quicken">>;
   progression?: import("./advancement").Progression;
   definitions: Definition[];
   procedures: [string, string][][];
