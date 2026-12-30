@@ -108,6 +108,8 @@ test("rank losses follow each Hit Die back to the level that awarded the ranks",
   const fourth = {...warrior,increase:"aSTR" as const};
   expect(open([spent,spent,spent,fourth,warrior],["","","pRise","","pDrain"])).toEqual([10,[4,2],[5,2]]);
   const levels = [warrior,warrior,warrior,fourth];
+  // One loss reverses both increases for the first Hit Die.
+  expect(open(levels,["","pUp","pUp","pDrain"])).toEqual([8,[1,2],[2,2],[3,2],[4,2]]);
   expect(open(levels,["","pUp","pUp","pDown"])).toEqual([12,[1,2],[2,4],[3,3],[4,3]]);
   expect(open([...levels,warrior],["","pUp","pUp","pDown","pDown"])).toEqual([10,[1,2],[2,2],[3,2],[4,2],[5,2]]);
 });

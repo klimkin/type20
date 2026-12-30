@@ -123,9 +123,10 @@ the supplied entries and pool usage. Discard the result to cancel.
 the allowance at that step. After a lasting Intelligence change, use
 `outstanding` for the remaining choices. The simulator recalculates
 earlier Hit Dice with the [one-rank minimum](https://legacy.aonprd.com/coreRulebook/gettingStarted.html).
-Increases become available at the level of the change. A decrease first
-reduces open choices at the affected levels, then the newest remaining
-choices. The simulator keeps earlier skill selections and flags spending
+Increases become available at the level of the change. For each Hit Die,
+a decrease reverses its newest awards first. The simulator reduces open
+choices at the levels that granted those awards, then uses the newest
+remaining open choices. It keeps earlier skill selections and flags spending
 above the revised budget for the caller to resolve. See
 [permanent bonuses and ability drain](https://legacy.aonprd.com/coreRulebook/glossary.html).
 
