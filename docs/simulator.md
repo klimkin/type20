@@ -60,8 +60,11 @@ For an imported AC that already includes an active ward, supply
 `imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs.
 When that ward ends, the total becomes unresolved and retains 18 as
 `lastKnown`. Supply the underlying facts before using a recalculated value.
-Missing definitions, cyclic grants and unsupported conditional grants produce
-diagnostics. The affected instance is blocked. The caller supplies manual
+For imported skills supply the linked ability on the skill or include
+the progression table. Without either, the engine cannot infer the
+dependency from an opaque skill ID. Missing definitions, cyclic grants
+and unsupported conditional grants produce diagnostics. The affected
+instance is blocked. The caller supplies manual
 decisions about targets and situations.
 
 To propose a cost, include `resources: [{ id: "daily", maximum: 3, spent: 1 }]`

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { prepare } from "type20/simulator/build";
 import { compile } from "type20/herolab";
-import { abilityScore, forEach, hero, knowledge, where, abilityModifier, add, adjustment, any, atLeast, below, catalog, characterLevel, checks,
+import { choose, abilityScore, forEach, hero, knowledge, where, abilityModifier, add, adjustment, any, atLeast, below, catalog, characterLevel, checks,
   classes, classFeat, components, feat, hasFeat, luck, pickOf, prerequisite, record, skillBonus, skillRanks,
   skills, when } from "type20/pf1";
 import { createSimulator, type Build } from "type20/simulator";
@@ -149,5 +149,47 @@ test("a conflicting instance ID invalidates both definitions in either order", (
     const result = api.evaluate({ character, entries: ids.map(id => ({ id, instance: "same" })) });
     expect(result.totals.svWill!.status).toBe("unresolved");
     expect(result.totals.svRef!.status).toBe("unresolved");
+    const saved = api.evaluate({ character, entries: ids.map(id => ({ id, instance: "same" })),
+      imported: { svRef: { value: 2, includes: [] } } });
+    expect(saved.diagnostics.find(d => d.field === "svRef")!.id).toBe("pBody");
+  }
+});
+
+// A rejected copy cannot erase a working grant or claim that its own
+// distinct skill choice was applied. This includes imports without a breakdown.
+test("rejected duplicates retain covered grants and flag only uncovered menu targets", () => {
+  const skill = choose(hero.skills);
+  const api = createSimulator(buildCatalog("duplicate",catalog({ name: "Group", records: [
+    feat({ id: "fPick", name: "Pick", inputs: [skill], effects: [add(skillBonus(skill),3)] }),
+    feat({ id: "fGrant", name: "Grant", grants: ["pKid"] }),
+  ] }),adjustment({ id: "pKid", name: "Kid", effects: [add(checks.will,2)] })));
+  const supplied = { ...character, skills: { skStealth: { base: 0 }, skClimb: { base: 0 } } };
+  const entries = [{ id: "fPick", instance: "a", menus: ["skStealth"] },{ id: "fPick", instance: "b", menus: ["skClimb"] },
+    { id: "fGrant", instance: "first" },{ id: "fGrant", instance: "second" }];
+  const result = api.evaluate({ character: supplied, entries });
+  expect(result.totals.skStealth!.value).toBe(3);
+  expect(result.totals.skClimb!.status).toBe("unresolved");
+  expect(result.totals.svWill!.value).toBe(2);
+  const replay = api.evaluate({ character: supplied, entries, imported: {
+    skClimb: { value: 3, includes: [] }, svWill: { value: 2, includes: ["first/pKid"] },
+  } });
+  expect(replay.totals.skClimb!.status).toBe("unresolved");
+  expect(replay.totals.svWill!.status).toBe("imported");
+});
+
+// Core Rulebook, Skills, Stealth uses Dexterity. Only the imported total
+// exists so the progression provides the link, never the missing ranks.
+test("a catalog skill link invalidates a stale import even without a native pick", () => {
+  const api = createSimulator({ ...buildCatalog("import",[
+    adjustment({ id: "pDex", name: "Dex", effects: [add(abilityScore("DEX"),4)] }),
+    adjustment({ id: "pFail", name: "Fail", effects: [add(abilityScore("DEX"),characterLevel)] }),
+  ]), progression: coreProgression });
+  for (const id of ["pDex","pFail"]) {
+    const imported = { skStealth: { value: 4, includes: [] }, skClimb: { value: 2, includes: [] } };
+    const result = api.evaluate({ character, entries: [{ id }], imported });
+    expect(result.totals.skStealth).toMatchObject({ status: "unresolved", lastKnown: 4 });
+    expect(result.totals.skClimb!.status).toBe("imported");
+    const partial = { ...character, skills: { skStealth: { base: 0 } } };
+    expect(api.evaluate({ character: partial, entries: [{ id }], imported }).totals.skStealth!.status).toBe("unresolved");
   }
 });

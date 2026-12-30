@@ -51,6 +51,10 @@ function matches(list: readonly string[], id: string) {
   return list.some(pattern => pattern === id || (pattern.endsWith("*") && id.startsWith(pattern.slice(0,-1))));
 }
 
+export function skillAbility(catalog: Progression, id: string) {
+  return (Object.keys(catalog.skills) as Attribute[]).find(key => matches(catalog.skills[key]!, id));
+}
+
 export function requirements(rule: Definition, options: Options) {
   const reasons: string[] = [];
   for (const test of rule.requirements) {
@@ -124,7 +128,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     if (requested.length > allowance) issue("ranks", id, "Skill rank budget exceeded");
     let spent = 0;
     for (const skill of requested) {
-      if (!abilities.some(key => matches(catalog.skills[key]!, skill))) {
+      if (!skillAbility(catalog, skill)) {
         issue("ranks", skill, "Unknown skill ability");
         continue;
       }
@@ -220,7 +224,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   }
   const skills: NonNullable<Character["skills"]> = {};
   for (const [id, count] of Object.entries(ranks)) {
-    const ability = abilities.find(key => matches(catalog.skills[key]!, id));
+    const ability = skillAbility(catalog, id);
     skills[id] = { base: trained(id) ? 3 : 0, ranks: count, ...(ability && { ability }), knowledge: id.startsWith("skKnow") };
   }
   for (const ability of abilities) for (const id of catalog.skills[ability]!) {

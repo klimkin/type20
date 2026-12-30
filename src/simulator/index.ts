@@ -7,7 +7,7 @@ import { strikes, type Strike } from "./combat";
 export { condition, damage, recover, type DefenseEffect, type Health, type Injury, type Strike } from "./combat";
 import { equipped, type Equipment } from "./equipment";
 export type { Defense, Equipment, Item, WeaponProfile } from "./equipment";
-import { advance, modifier, requirements, type Build, type Attribute } from "./advancement";
+import { advance, modifier, requirements, skillAbility, type Build, type Attribute } from "./advancement";
 export type { Build, Level, Progression, Attribute } from "./advancement";
 import { expand, key } from "./grants";
 import type { RulePackage } from "./catalog";
@@ -160,7 +160,11 @@ export function createSimulator(catalog: RulePackage) {
       const rule = records.get(entry.id);
       if (!rule) continue;
       const single = rule.component === "Feat" && request.compatibility !== "heroLab";
-      if (active.some(e => e.id === entry.id && (single || key(e) === key(entry)))) continue;
+      const survivor = active.find(e => e.id === entry.id && (single || key(e) === key(entry)));
+      if (survivor) {
+        for (const target of entry.menus ?? []) if (!survivor.menus?.includes(target)) unknown.set(target, entry);
+        continue;
+      }
       for (const filter of rule.weaponFilters ?? []) {
         let matches;
         try { matches = filter ? tagFilter(filter, name => name) : undefined; }
@@ -177,7 +181,14 @@ export function createSimulator(catalog: RulePackage) {
       for (const target of [...rule.targets, ...entry.menus ?? []]) unknown.set(target, entry);
     }
     const { hero, changes, notes, scores, modifiers, weapons, local } = result;
-    const unavailable = new Map<string,string>();
+    // A missing definition-keyed pick can refer to a weapon supplied
+    // under its instance instead. Two actual picks are independent.
+    for (const item of equipment?.items ?? []) {
+      const failure = unknown.get(item.id);
+      if (item.weapon && failure && !Object.hasOwn(local,item.id) && Object.hasOwn(local,item.instance))
+        unknown.set(item.instance, unknown.get(item.instance) ?? failure);
+    }
+    const unavailable = new Map<string,Entry>();
     type Gear = NonNullable<typeof result.gear>;
     const gear: Omit<Gear,"checkPenalty" | "lost"> & Partial<Pick<Gear,"checkPenalty" | "lost">> | undefined =
       result.gear && { ...result.gear };
@@ -211,7 +222,9 @@ export function createSimulator(catalog: RulePackage) {
         if (gear?.sizeBonus) sources.push({ id: "Size", instance: "size", timing: "Equipment",
           name: "Maneuver size modifier", field: "Bonus", target: field, amount: -gear.sizeBonus, applied: -gear.sizeBonus });
       }
-      const dependencies = [linkedAbility(character, field), ...(field === "cmd" ? ["aSTR" as const] : [])];
+      const linked = linkedAbility(character, field) ?? (catalog.progression && Object.hasOwn(imported ?? {}, field)
+        ? skillAbility(catalog.progression, field) : undefined);
+      const dependencies = [linked, ...(field === "cmd" ? ["aSTR" as const] : [])];
       for (const ability of dependencies) if (ability) {
         related.push(ability);
         let score = character.scores?.[ability];
@@ -223,10 +236,10 @@ export function createSimulator(catalog: RulePackage) {
         }
       }
       const loadDependent = gear && (["ac","touch","speed"].includes(field) ||
-        (character.uncannyDodge && field === "flatFooted") || ["aSTR","aDEX"].includes(character.skills?.[field]?.ability ?? ""));
+        (character.uncannyDodge && field === "flatFooted") || ((character.skills?.[field] || field.startsWith("sk")) && ["aSTR","aDEX"].includes(linked ?? "")));
       if (loadDependent) related.push("aSTR");
       const affected = related.find(id => unknown.has(id));
-      if (affected) unavailable.set(field, key(unknown.get(affected)!));
+      if (affected) unavailable.set(field, unknown.get(affected)!);
       const required = affected ?? missing(character, field) ??
         (loadDependent && gear.load === "unknown" ? "aSTR" : undefined);
       if (required && !Object.hasOwn(imported ?? {}, field)) {
@@ -255,9 +268,11 @@ export function createSimulator(catalog: RulePackage) {
         continue;
       }
       totals[field] = { status: "unresolved", lastKnown: saved.value, sources: [] };
-      for (const instance of new Set([...expired, ...added.map(source => source.instance), ...uncertain ? [uncertain] : []]))
-        diagnostics.push({ instance, id: entries.find(entry => key(entry) === instance)?.id ?? instance,
-          field, message: "Effect changed. Recalculation requires the original breakdown." });
+      const causes = new Map(expired.map(instance => [instance, entries.find(e => key(e) === instance)?.id ?? instance]));
+      for (const source of added) causes.set(source.instance, source.id);
+      if (uncertain) causes.set(key(uncertain), uncertain.id);
+      for (const [instance,id] of causes)
+        diagnostics.push({ instance, id, field, message: "Effect changed. Recalculation requires the original breakdown." });
     }
     const pools = new Map<string, Resource>();
     const invalid = new Set<string>();
@@ -284,8 +299,7 @@ export function createSimulator(catalog: RulePackage) {
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
-      const alias = equipment?.items.some(item => item.weapon && item.instance === id && unknown.has(item.id));
-      if (required || alias || unknown.has(id) || unknown.has("Attack") || unknown.has("Damage")) {
+      if (required || unknown.has(id) || unknown.has("Attack") || unknown.has("Damage")) {
         delete weapons[id];
         diagnostics.push({ instance: id, id, field: "weapon", message: "Unresolved weapon input: " + (required ?? id) });
       }
@@ -298,7 +312,7 @@ export function createSimulator(catalog: RulePackage) {
     const defenses = {
       trapfinding: rogue ? Math.max(1, Math.floor(rogue / 2)) : 0,
       trapSense: Math.floor(rogue / 3),
-      evasion: rogue >= 2 && (result.gear?.evasion ?? true),
+      evasion: rogue >= 2 && (gear?.evasion ?? true),
       uncannyDodge: !!character.uncannyDodge,
       improvedUncannyDodge: rogue >= 8,
     };

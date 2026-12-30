@@ -21,6 +21,7 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
   const sources = new Map<string, Set<string>>();
   const blocked = new Set(excluded);
   const feats = new Map<string, string>();
+  const duplicates = new Set<Entry>();
   // Preserve every path before validation, including siblings of a bad
   // reference and distinct definitions that collide on the same key.
   const attempted = new Set<Entry>();
@@ -34,6 +35,7 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
       const previous = feats.get(root.id);
       if (!classic && previous !== undefined && previous !== instance) {
         blocked.add(instance);
+        duplicates.add(root);
         diagnostics.push({ id: root.id, instance, field: "instance", message: "Duplicate feat" });
       } else feats.set(root.id, instance);
     }
@@ -45,6 +47,12 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
   }
   for (const root of candidates) {
     const instance = key(root);
+    // A rejected duplicate never grants a second copy of its subtree.
+    // Keep the root so distinct menu choices can still be diagnosed.
+    if (duplicates.has(root)) {
+      attempted.add(root);
+      continue;
+    }
     const pending = new Map<string, Entry>();
     const parents = new Map<string, Set<string>>();
     function visit(entry: Entry, path: readonly string[]) {

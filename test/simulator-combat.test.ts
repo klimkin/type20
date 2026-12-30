@@ -128,6 +128,14 @@ test("a failed Strength rule prevents attacks and invalidates load and maneuver 
   const result = api.evaluate(input);
   expect(result.defenses.evasion).toBe(false);
   expect(result.gear!.checkPenalty).toBeUndefined();
+  for (const failed of [true,false]) {
+    const light = api.evaluate({ character: { classes: { Rogue: 2 }, scores: failed ? { aSTR: 10 } : {} },
+      entries: failed ? input.entries : [], equipment: { size: "medium", items: [
+        { id: "pack", instance: "pack", location: "stowed", weight: 30 },
+      ] } });
+    expect(light.gear!.evasion).toBe(false);
+    expect(light.defenses.evasion).toBe(false);
+  }
   for (const id of ["ac","touch","speed","skStealth","cmb","cmd"]) expect(result.totals[id]!.status).toBe("unresolved");
   expect(api.attack(input,{ weapon: "blade", mode: "single" }).available).toBe(false);
   const imported = { cmb: { value: 7, includes: [] }, cmd: { value: 20, includes: [] } };
@@ -193,6 +201,12 @@ test("failed weapon loops and fixed references cover instance and definition IDs
     adjustment({ id: "pFixed", name: "Fixed", effects: [when(check,add(weaponBonus(pickOf(weapons.dagger)),2))] }),
   ]));
   const pick = { attack: 7, damage: 0, attackAbility: "aSTR" as const, damageAbility: "aSTR" as const };
+  const distinct: Request = { character: { ...character, weapons: {
+    blade: { ...pick, tags: ["wType.P"] }, wDagger: { ...pick, tags: ["wType.S"] },
+  } }, equipment: { size: "medium", items: [{ ...sword, id: "wDagger" }] }, entries: [{ id: "pSlash" }] };
+  expect(api.evaluate(distinct).weapons.wDagger).toBeUndefined();
+  expect(api.evaluate(distinct).weapons.blade).toBeDefined();
+  expect(api.attack(distinct,{ weapon: "blade", mode: "single" }).available).toBe(true);
   for (const id of ["pAll","pSlash","pFixed"]) for (const key of ["blade","wDagger"]) {
     const input: Request = { character: { ...character, weapons: {
       [key]: { ...pick, tags: ["wType.S"] }, wClub: { ...pick, tags: ["wType.B"] },
