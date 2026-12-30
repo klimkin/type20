@@ -259,6 +259,8 @@ Explicit controls and imports can refer to either worn instance while
 both are present. Removing a named source invalidates the import.
 Different menu choices or customized picks trigger duplicate diagnostics.
 That warning preserves the explicit choice and each item's charge control.
+If the choice fails, a charge requires the item's own rule to work.
+An imported total naming the suppressed effect needs recalculation.
 Only equivalent picks share imported contributions, including their grants.
 A dated item can satisfy a prerequisite without preventing the character
 from learning the same feat independently.
@@ -283,8 +285,10 @@ and [reconciliation examples](../test/simulator-reconciliation.test.ts).
 ### Resolve a turn
 
 With a supplied character, the Fighter progression provides bravery and
-armor mastery. An eligible rogue's improved evasion is unknown without
-a build that records the talent choices.
+armor mastery. `evasion` is a boolean availability check. It stays false
+when the load is unknown. The optional talent `improvedEvasion` can
+be unknown when the talent choice or load is missing. Only offer either
+defense when its value is true. Medium or heavy armor rules out both.
 
 Use `evaluate(request).checks.skUseMagic` for eligibility and the
 modifier. Zero ranks can leave a positive modifier but prevent a roll.
@@ -402,7 +406,9 @@ both slots are expended together. Keep caster IDs unique on a shared
 timeline. Changing the target leaves a pending cast's original preparation
 reserved until the cast completes or is interrupted. Bond uses follow
 the caster ID. A pending scroll or wand charge follows the physical
-item ID across actors. Supply charges before pending costs are applied.
+item ID within its kind across actors. Supply charges before pending costs
+are applied. Include the caster in previews so that a lost preparation
+or bonded object is reported as a conflict.
 
 ```ts
 import { createSimulator, type RulePackage } from "type20/simulator";

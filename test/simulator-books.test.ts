@@ -161,6 +161,14 @@ test("a pending bond follows its wizard and a pending charge follows the item", 
   const ally = {...user,timeline:{target:"ally",effects:[],pending}};
   expect(api.spells(ally,owner).cast(bond).reasons).toEqual(["Bond reserved for pending cast"]);
   expect(api.spells(ally,{...owner,id:"other"}).cast(bond).available).toBe(true);
+  const build = (bond:string) => ({speed:30,scores:{aINT:18,aDEX:10,aCON:10,aSTR:10,aCHA:10,aWIS:10},
+    levels:Array.from({length:8},(_,i) => ({class:"Wizard",roll:4,...(!i && {choices:{bond:[bond]}})}))});
+  const problems = (casters:Caster[],choice:string) => api.preview({...ally,casters},build(choice))
+    .conflicts.filter(c => c.id === owner.id);
+  expect(problems([owner],"object")).toEqual([]);
+  expect(problems([owner],"familiar").map(c => c.field)).toEqual(["bond"]);
+  expect(problems([],"object").map(c => c.field)).toEqual(["bond"]);
+  expect(problems([{...owner,bondSpent:true}],"object").map(c => c.field)).toEqual(["bond"]);
   for (const kind of ["scroll","wand"] as const) {
     const item = {id:"device",kind,spell:"arcaneEye",tradition:"Wizard" as const,casterLevel:7,charges:1,deciphered:true};
     const use = {...target,via:{kind:"item" as const,item}};
@@ -169,6 +177,8 @@ test("a pending bond follows its wizard and a pending charge follows the item", 
     const other = api.spells(view,{...wizard,id:"other"});
     expect(other.cast(use)).toMatchObject({available:false,costs:[],reasons:["Item reserved for pending cast"]});
     expect(api.activate(view,item,target).reasons).toContain("Item reserved for pending cast");
+    const otherKind = kind === "wand" ? "scroll" : "wand";
+    expect(other.cast({...use,via:{kind:"item",item:{...item,kind:otherKind}}}).available).toBe(true);
     for (const change of [{charges:2},{id:"different"}])
       expect(other.cast({...use,via:{kind:"item",item:{...item,...change}}}).available).toBe(true);
     if (kind === "scroll") expect(other.copy(book.id,item,true).reasons).toEqual(["Item reserved for pending cast"]);

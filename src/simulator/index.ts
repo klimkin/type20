@@ -290,14 +290,18 @@ export function createSimulator(catalog: RulePackage) {
     }
     for (const [field, saved] of Object.entries(imported ?? {})) {
       const sources = totals[field]?.sources ?? [];
-      const expired = saved.includes.filter(id => !sources.some(s => s.instance === id && (s.timing === "Equipment" || s.timing === "Class")) &&
-        !equipment?.items.some(item => item.instance === id && equipped(item)) && !active.some(entry => {
-        if (key(entry) !== (aliases.get(id) ?? id)) return false;
-        const fields = result.entries[key(entry)]!;
+      const expired = saved.includes.filter(id => {
+        if (controls.has(id) && !aliases.has(id)) return true;
+        if (sources.some(s => s.instance === id && (s.timing === "Equipment" || s.timing === "Class"))) return false;
+        if (equipment?.items.some(item => item.instance === id && !item.rule && equipped(item))) return false;
+        const owner = aliases.get(id) ?? id;
+        const entry = active.find(e => key(e) === owner);
+        if (!entry) return true;
+        const fields = result.entries[owner]!;
         const definition = records.get(entry.id)!;
         const activation = definition.events.some(event => event.body.includes("field[abilActive]"));
-        return fields.pIsOn !== 0 && fields.gIsEquip !== 0 && (!activation || fields.abilActive !== 0);
-      }));
+        return fields.pIsOn === 0 || fields.gIsEquip === 0 || (activation && fields.abilActive === 0);
+      });
       const included = new Set(saved.includes.map(id => aliases.get(id) ?? id));
       const added = sources.filter(source => !included.has(source.instance));
       const uncertain = unavailable.get(field);
@@ -322,8 +326,26 @@ export function createSimulator(catalog: RulePackage) {
           message: "Cannot determine the title because the native total is unavailable or differs for " + field });
       }
     }
+    // A bad menu selection belongs to the explicit pick. Validate the
+    // physical item's own rule without applying a second copy to the sheet.
+    const usable = new Set<string>();
+    for (const item of worn) {
+      const owner = controls.get(key(item));
+      if (owner === undefined) continue;
+      if (active.some(e => key(e) === owner)) usable.add(key(item));
+      else if (failed.has(owner) && !aliases.has(key(item))) {
+        const trial = expand(records,[item],[],character.classes);
+        if (trial.blocked.has(key(item))) continue;
+        try {
+          run(character,...trial.active);
+          usable.add(key(item));
+        } catch (error) {
+          if (!(error instanceof RuleFailure)) throw error;
+        }
+      }
+    }
     const { actions,resources } = resourcesFor(request,catalog.pools ?? [],character,
-      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,controls,diagnostics);
+      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,usable,diagnostics);
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
@@ -469,6 +491,9 @@ export function createSimulator(catalog: RulePackage) {
       const caster = request.casters?.find(c => c.id === cost.source);
       if (cost.kind === "slot" && (!caster || !caster.preparations.some(p => p.id === cost.id && !p.spent)))
         conflicts.push({ id:cost.source, field:cost.id, message:"Pending cast needs its original preparation" });
+      if (cost.kind === "bond" && (caster?.class !== "Wizard" || caster.bondSpent ||
+        (proposed.advancement!.choices.bond?.[0] ?? caster.bond) !== "object"))
+        conflicts.push({ id:cost.source,field:cost.id,message:"Pending cast needs its original bonded object" });
     }
     return { before, proposed, conflicts, totals, resources, casters, next,
       issues: proposed.advancement!.issues, outstanding: proposed.advancement!.outstanding };

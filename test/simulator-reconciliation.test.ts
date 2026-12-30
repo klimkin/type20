@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
-import { against, choose, hasFeat, hero, insight, pickOf, skillBonus, skills } from "type20/pf1";
+import { against, choose, hasFeat, hero, insight, pickOf, racialAbility, skillBonus, skills } from "type20/pf1";
 import { abilityScore, add, adjustment, atLeast, catalog, checks, enhancement, feat, prerequisite, when } from "type20/pf1";
 import { createSimulator, type Build, type Caster, type Request } from "type20/simulator";
 import { coreProgression, coreSpells, corePools } from "type20/simulator/core";
@@ -264,6 +264,52 @@ test("worn feat aliases apply to imports and custom controls, never to different
   }
 });
 
+// Companion import and payment contract. A physical charge does not prove the
+// item supplied the bonus when the character already has a different selection.
+test("only equivalent worn picks can support saved totals", () => {
+  const choice = choose(hero.skills);
+  const engine = createSimulator(buildRulesPackage({revision:"custom"},catalog({name:"Rings",records:[
+    feat({id:"fRing",name:"Ring",effects:[add(checks.will,2)]}),
+    feat({id:"fMenu",name:"Menu",inputs:[choice],effects:[add(skillBonus(choice),3)]}),
+  ]})));
+  const character = {scores,saves:{svWill:0},skills:{skStealth:{base:0},skClimb:{base:0}}};
+  const ring = {id:"ring",instance:"a",weight:0,location:"equipped" as const,charges:{maximum:1,cost:1}};
+  const saved = {value:3,includes:["a"]};
+  const request = {character,imported:{skClimb:saved},equipment:{size:"medium" as const,items:[{...ring,rule:"fMenu"}]}};
+  for (const menus of [["skStealth"],["skMissing"]]) {
+    const user = {...request,entries:[{id:"fMenu",menus}]};
+    expect(engine.evaluate(user).totals.skClimb).toMatchObject({status:"unresolved",lastKnown:3});
+    expect(engine.resolve(user,"a").change?.after).toBe(1);
+  }
+  expect(engine.evaluate({...request,entries:[],equipment:{size:"medium",items:[ring]}}).totals.skClimb!.status)
+    .toBe("imported");
+  for (const extra of [{fields:{abilActive:1}},{fields:{gIsEquip:0}},{tags:["Helper.ShowSpec"]}]) {
+    const result = engine.evaluate({character,entries:[{id:"fRing",...extra}],imported:{svWill:saved},
+      equipment:{size:"medium",items:[{...ring,rule:"fRing"}]}});
+    expect(result.diagnostics.some(d => d.message === "Duplicate feat")).toBe(true);
+    expect(result.totals.svWill!.status).toBe("unresolved");
+  }
+});
+
+// Grant paths follow the two links in this catalog. A real entry with the
+// same path still has its own independent identity.
+test("nested worn grants share imports without overwriting actual picks", () => {
+  const engine = createSimulator(buildRulesPackage({revision:"child"},catalog({name:"Chain",records:[
+    feat({id:"fPack",name:"Grant",grants:["raFirst"]}),
+    racialAbility({id:"raFirst",name:"First",grants:["pSecond"]}),
+  ]}),adjustment({id:"pSecond",name:"Child",effects:[add(checks.will,2)]}),mind));
+  const items = ["a","b"].map(instance => ({id:"ring",instance,rule:"fPack",location:"equipped" as const,weight:0}));
+  const instance = "b/raFirst/pSecond";
+  const request = {character:{scores,saves:{svWill:0},skills:{skKnowArc:{base:0,ability:"aINT" as const}}},
+    equipment:{size:"medium" as const,items}};
+  const saved = {value:2,includes:[instance]};
+  expect(engine.evaluate({...request,entries:[],imported:{svWill:saved}}).totals.svWill!.status).toBe("imported");
+  const entries = [{id:"pMind",instance}];
+  const result = engine.evaluate({...request,entries,imported:{skKnowArc:saved,svWill:saved}});
+  expect(result.totals.skKnowArc!.status).toBe("imported");
+  expect(result.totals.svWill!.status).toBe("unresolved");
+});
+
 // Core Rulebook, Fighter bravery and armor mastery, Rogue advanced talents.
 test("class levels supply automatic defenses but improved evasion requires a choice", () => {
   const armor = {id:"mail",instance:"mail",location:"equipped" as const,weight:0,
@@ -282,6 +328,14 @@ test("class levels supply automatic defenses but improved evasion requires a cho
     const user = {character:{scores:stats,classes:{Rogue:10}},entries:[]};
     expect(api.evaluate({...user,equipment:{size:"medium",items:[plate]}}).defenses.improvedEvasion).toBe(false);
     expect(api.evaluate({...user,equipment:{size:"medium",items:[]}}).defenses.improvedEvasion).toBeUndefined();
+    const medium = {...armor,defense:{...armor.defense,kind:"medium" as const}};
+    expect(api.evaluate({...user,equipment:{size:"medium",items:[medium]}}).defenses.improvedEvasion).toBe(false);
+  }
+  const user = {character:{scores,classes:{Rogue:10}},entries:[]};
+  for (const weight of [1,500]) {
+    const stowed = {...plate,weight,location:"stowed" as const};
+    const result = api.evaluate({...user,equipment:{size:"medium",items:[stowed]}});
+    expect(result.defenses.improvedEvasion).toBe(weight === 1 ? undefined : false);
   }
 });
 
