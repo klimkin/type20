@@ -679,10 +679,18 @@ See the [action examples](../test/simulator-actions.test.ts) for complete inputs
 | Acceptance | Executable examples |
 | --- | --- |
 | A1–A4 | [Browser](../tools/offline-simulator.ts), [public replay](../verify/simulator.test.ts), [stacking](../test/simulator.test.ts), [imports](../test/simulator-imports.test.ts) |
-| B1–B5 | [Advancement](../test/simulator-advancement.test.ts), [dependencies](../test/simulator-dependencies.test.ts), [level tables](../verify/advancement.test.ts) |
+| B1–B5 | [Advancement](../test/simulator-advancement.test.ts), [dependencies](../test/simulator-dependencies.test.ts), [level tables](../verify/advancement.test.ts), [class actions and Fighter exchanges](../test/simulator-actions.test.ts) |
 | C1–C5 | [Equipment, attacks, damage and resources](../test/simulator-combat.test.ts) |
-| D1–D8 | [Preparation, casting, items and durations](../test/simulator-magic.test.ts) |
+| D1–D8 | [Preparation, casting, items and durations](../test/simulator-magic.test.ts), [learning history](../test/simulator-history.test.ts), [casting checks and responses](../test/simulator-actions.test.ts) |
 | E1–E2 | [Turn guidance and replay](../verify/replay.test.ts) |
+
+The [saved preparation test](../verify/simulator.test.ts) takes a Wizard 3
+through every combination of Wizard and Warrior level counts with at least
+one Wizard level and at most 20 total levels. It repeats each preview with
+no caster level override, an explicit 3 and an explicit 6. The active ward
+keeps its original duration. Only the new spell follows the revised caster
+level. Dropping below Wizard 3 flags the free picks and keeps both the
+claims and the book available for reconciliation.
 
 ## Legacy verification adapter
 

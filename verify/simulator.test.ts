@@ -6,8 +6,9 @@ import { property } from "./property";
 import foretell from "../rules/foretell";
 import { expect, test } from "bun:test";
 import { compile } from "type20/herolab";
-import { buildCatalog } from "type20/simulator/build";
-import { createSimulator } from "type20/simulator";
+import { buildCatalog, buildRulesPackage } from "type20/simulator/build";
+import { createSimulator, type Build, type Caster } from "type20/simulator";
+import { coreProgression, coreSpells } from "type20/simulator/core";
 import trials from "../diagnostics/bonus-totals";
 import { pathfinder } from "../test/simulation/pathfinder";
 
@@ -32,6 +33,46 @@ property("C2 a weapon uses the strongest enhancement for each roll in either rul
       bonus: 4 + Math.max(item, active ? 2 : 0, 5 - index) });
     expect(blades.attack({ character, equipment, entries: [...entries].reverse() }, hit)).toEqual(result);
   });
+
+// Core Wizard, Spellbooks and Magic, Caster Level. Protection from Evil
+// lasts one minute (10 ticks) per caster level. Intelligence 18 adds +4
+// to concentration. Warrior levels advance none of these wizard features.
+test("saved preparation follows wizard progression while an existing ward keeps its duration", () => {
+  const api = createSimulator(buildRulesPackage({revision:"history",progression:coreProgression,spells:coreSpells}));
+  const build = (wizard:number, warrior:number):Build => ({
+    speed:30,concentration:0,scores:{aSTR:10,aDEX:10,aCON:10,aINT:18,aWIS:10,aCHA:10},
+    levels:Array.from({length:wizard+warrior},(_,i) => i < wizard ? {class:"Wizard",roll:4} : {class:"Warrior",roll:5}),
+  });
+  const original = {entries:[],build:build(3,0)};
+  const ward = {id:"ward",spell:"protectionFromEvil",slots:["1:1"]};
+  const cast = {via:{kind:"prepared",id:ward.id},targets:["pc"]} as const;
+  const book = {id:"book",pages:100,accessible:true,spells:[ward.spell]};
+  // An explicit 3 must survive even though it equals the initial class level.
+  for (const override of [undefined,3,6]) {
+    const wizard:Caster = {id:"w",class:"Wizard",preparations:[],books:[book],
+      ...(override !== undefined && {casterLevel:override})};
+    const learned = api.spells(original,wizard).learn("book",{3:["scorchingRay","obscuringMist"]}).proposed!;
+    const study = api.spells(original,learned).prepare([ward],{mode:"daily",minutes:60,quiet:true,recent:[],
+      rest:{minutes:480,uninterrupted:480,interruptions:0}});
+    const saved:Caster = JSON.parse(JSON.stringify(study.proposed));
+    // The earlier ward came from a different copy. Only the new preparation is on hand.
+    const prior = {...ward,id:"prior",slots:["1:2"]};
+    const active = api.spells(original,{...saved,preparations:[prior]}).cast({
+      via:{kind:"prepared",id:prior.id},targets:["pc"],instance:"active"});
+    expect(active.available).toBe(true);
+    const request = {...original,casters:[saved],timeline:{target:"pc",effects:active.effects}};
+    for (let level=1; level<=20; level++) for (let other=0; other<=20-level; other++) {
+      const {next,conflicts} = api.preview(request,build(level,other));
+      const fresh = api.spells(next,next.casters![0]!).cast({...cast,instance:"fresh"});
+      const cl = override ?? level;
+      expect(fresh).toMatchObject({available:true,casterLevel:cl,resistanceCheck:cl,concentration:cl+4,duration:10*cl});
+      expect(next.timeline!.effects[0]!.remaining).toBe(10*(override ?? 3));
+      expect(conflicts.some(c => c.field === "learned/3")).toBe(level < 3);
+      expect(next.casters![0]!.learned?.[3]).toEqual(["scorchingRay","obscuringMist"]);
+      expect(next.casters![0]!.books![0]!.spells).toEqual([ward.spell,"scorchingRay","obscuringMist"]);
+    }
+  }
+},30000);
 
 // rules/foretell.ts keeps the wizard's daily budget separate from each recipient.
 test("A3 spending a round does not create an aura on the recipient", () => {
