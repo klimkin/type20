@@ -299,6 +299,13 @@ that point, check the sheet diagnostics before using a result.
   leaves previously earned feats and their valid grants in advancement
   history for later prerequisites and duplicate checks.
 
+Check `advancement.issues` for `field === "scores"` before accepting
+a build. If dated sources conflict during permanent score evaluation,
+the affected level falls back to base scores, even for unrelated ability
+bonuses. Rules can depend on each other's results. Treat rank budgets,
+HP and score-dependent choices as provisional until you correct the
+conflict and replay the build.
+
 An equipped item's `rule` with `permanentFromLevel` can satisfy a
 prerequisite without preventing independent acquisition of that feat.
 This exemption applies only to equipment rules.

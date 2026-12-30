@@ -151,6 +151,35 @@ test("earlier explicit feats and automatic class grants survive colliding source
   check(levels,[{id:"fPack",instance:"other",fields:{pIsOn:0},permanentFromLevel:2}],["fPack"]);
 });
 
+// Pack is automatic for rogues. Its grant First is an ordinary feat
+// a warrior can select. Second requires First, regardless of its source.
+test("a nested class grant reserves an ordinary feat even when gear also supplies it", () => {
+  const pack = feat({id:"fPack",name:"Pack",grants:["fFirst"]});
+  const api = createSimulator({...buildCatalog("training",catalog({name:"Training",records:[
+    first,second,feat({id:"fOther",name:"Other"}),...classFeat({id:"mPack",classes:[classes.rogue],feat:pack}),
+  ]})),progression:coreProgression});
+  function train(next:string, source:"class" | "both" | "neither") {
+    const career = source === "neither" ? "Warrior" : "Rogue";
+    const items = source === "both" ? [{id:"ring",instance:"ring",location:"equipped" as const,
+      weight:0,rule:"fFirst",permanentFromLevel:1}] : [];
+    const entries = source === "neither" ? [] :
+      [{id:"fOther",instance:"fFirst",permanentFromLevel:source === "both" ? 1 : 2}];
+    return api.evaluate({entries,equipment:{size:"medium",items},build:{scores,speed:30,levels:[
+      {class:"Warrior"},{class:career,roll:4},{class:career,roll:4,choices:{feat:[next]}},
+    ]}}).advancement!;
+  }
+  expect(train("fFirst","neither").choices.feat).toEqual(["fFirst"]);
+  expect(train("fSecond","neither").issues.map(i => i.message)).toEqual(["Requires First"]);
+  for (const source of ["class","both"] as const) {
+    const repeat = train("fFirst",source);
+    expect(repeat.choices.feat).toBeUndefined();
+    expect(repeat.issues).toContainEqual({level:3,field:"feat",id:"fFirst",message:"Missing, automatic or duplicate feat"});
+    const valid = train("fSecond",source);
+    expect(valid.choices.feat).toEqual(["fSecond"]);
+    expect(valid.issues.map(i => [i.level,i.field])).toEqual(source === "class" ? [[2,"scores"],[3,"scores"]] : []);
+  }
+});
+
 // docs/metamagic.md. Eligibility follows the spell carrier independently of class membership.
 test("B4 two sources grant one feat without consuming a slot", () => {
   for (const ids of [["Rogue","Cleric"], ["Cleric"], ["Rogue"], ["Fighter"]]) {

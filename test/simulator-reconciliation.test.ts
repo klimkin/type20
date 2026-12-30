@@ -34,6 +34,24 @@ test("lasting ability changes affect rank budgets and prerequisites at the chose
   }
 });
 
+// Permanent Intelligence bonuses, Core Warrior skill ranks and the
+// simulator's scores issue contract. Mind raises Int 10 to 14.
+test("invalid permanent sources flag affected levels until corrected and replayed", () => {
+  const valid = {id:"pMind",permanentFromLevel:1};
+  const levels = Array.from({length:3},() => ({class:"Warrior",roll:4}));
+  const run = (instance:string) => api.evaluate({build:{scores,speed:30,levels},entries:[
+    valid,{id:"pDrill",instance:"one",permanentFromLevel:2},{id:"fAim",instance,permanentFromLevel:2},
+  ]}).advancement!;
+  const invalid = run("one");
+  expect(invalid.issues.map(i => [i.level,i.field])).toEqual([[2,"scores"],[3,"scores"]]);
+  expect(invalid.issues.every(i => i.message.includes("Duplicate instance ID"))).toBe(true);
+  expect(invalid.history.map(h => h.intelligence)).toEqual([14,10,10]);
+  const fixed = run("two");
+  expect(fixed.issues).toEqual([]);
+  expect(fixed.history.map(h => h.intelligence)).toEqual([14,14,14]);
+  expect(fixed.ranks).toBe(12);
+});
+
 // Drill's text above. Only the first write depends on Strength.
 test("an automatic rule records false and true guards without attaching unrelated tests", () => {
   const run = (aSTR:number) => api.evaluate({ build:{...build,scores:{ ...scores,aSTR },
