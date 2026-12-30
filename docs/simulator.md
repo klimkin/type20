@@ -295,7 +295,9 @@ that point, check the sheet diagnostics before using a result.
   In `heroLab` compatibility mode both copies stay on the sheet.
 * Reusing the learned feat's ID as the instance ID (including by omitting
   `instance`) causes `Duplicate instance ID` in both modes. Both entries
-  are blocked and affected totals can become unresolved.
+  are blocked and affected totals can become unresolved. The collision
+  leaves previously earned feats and their valid grants in advancement
+  history for later prerequisites and duplicate checks.
 
 An equipped item's `rule` with `permanentFromLevel` can satisfy a
 prerequisite without preventing independent acquisition of that feat.

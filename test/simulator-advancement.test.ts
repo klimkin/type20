@@ -85,6 +85,30 @@ test("B3 preview identifies the dependent level without rerolling, spending or c
   expect(JSON.stringify(request)).toBe(snapshot);
 });
 
+// Core Rulebook, Feats. First can only be learned once. Second requires
+// First, including when Pack granted it at level one.
+test("a later sheet collision cannot erase a learned prerequisite or its grants", () => {
+  const pack = feat({id:"fPack",name:"Pack",grants:["fFirst"]});
+  const api = createSimulator({...buildCatalog("history",catalog({name:"Training",records:[first,second,pack]})),
+    progression:coreProgression});
+  for (const compatibility of ["pathfinder","heroLab"] as const) for (const id of ["fFirst","fPack"]) {
+    for (const permanentFromLevel of [2,3]) for (const name of [{},{instance:id}]) {
+      const entries = [{id,permanentFromLevel,...name}];
+      const train = (next:string) => api.evaluate({compatibility,entries,build:{scores,speed:30,levels:[
+        {class:"Warrior",choices:{feat:[id]}},{class:"Warrior",roll:4},{class:"Warrior",roll:4,choices:{feat:[next]}},
+      ]}});
+      const valid = train("fSecond");
+      expect(valid.diagnostics.some(d => d.message === "Duplicate instance ID")).toBe(true);
+      expect(valid.advancement!.issues).toEqual([]);
+      expect(valid.advancement!.choices.feat).toEqual([id,"fSecond"]);
+      const duplicate = train("fFirst").advancement!;
+      expect(duplicate.issues).toContainEqual({level:3,field:"feat",id:"fFirst",message:"Missing, automatic or duplicate feat"});
+      expect(duplicate.choices.feat).toEqual([id]);
+      expect(duplicate.outstanding).toContainEqual({level:3,field:"feat",remaining:1});
+    }
+  }
+});
+
 // docs/metamagic.md. Eligibility follows the spell carrier independently of class membership.
 test("B4 two sources grant one feat without consuming a slot", () => {
   for (const ids of [["Rogue","Cleric"], ["Cleric"], ["Rogue"], ["Fighter"]]) {

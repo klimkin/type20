@@ -1,6 +1,6 @@
 import type { Definition } from "./catalog";
 import type { Character, Entry } from "./pathfinder";
-import { expand } from "./grants";
+import { expand, key } from "./grants";
 import { hero, type Options } from "./expressions";
 import { valid } from "./script";
 
@@ -216,6 +216,15 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
       const own = present.some(e => worn.has(e)) ?
         expand(records, [...present.filter(e => !worn.has(e)), ...entries], [], classes) : graph;
       for (const item of own.active) if (records.get(item.id)?.component === "Feat") learned.add(item.id);
+      // A later sheet collision cannot erase earlier choices or their
+      // grants. Recover only facts valid in the build on its own.
+      if (present.length && entries.some(entry => graph.blocked.has(key(entry)) || own.blocked.has(key(entry)))) {
+        for (const item of expand(records,entries,[],classes).active) {
+          if (records.get(item.id)?.component !== "Feat") continue;
+          context.feats.add(item.id);
+          learned.add(item.id);
+        }
+      }
     }
     refresh();
     const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });
