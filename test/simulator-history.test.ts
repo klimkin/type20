@@ -52,6 +52,27 @@ test("preview checks missing levels, ability, duplicate claims and counts withou
   expect(api.spells(request,invalid).learningIssues.map(i => i.level)).toEqual(["2","3"]);
 });
 
+// Core Wizard, Spells and Spellbooks. Scorching Ray needs Int 12 at
+// Wizard 3. The character's fourth level raises Intelligence from 11 to 12.
+test("free spell choices follow the wizard level in a multiclass history", () => {
+  const picks = {3:["scorchingRay","obscuringMist"]};
+  const plan = (classes:string[]):Build => ({
+    ...build(7),scores:{...scores,aINT:11},
+    levels:classes.map((id,i) => ({class:id,roll:4,...(i === 3 && {increase:"aINT" as const})})),
+  });
+  const early = plan(["Wizard","Wizard","Wizard","Warrior","Warrior","Warrior","Warrior"]);
+  const late = plan(["Warrior","Warrior","Warrior","Warrior","Wizard","Wizard","Wizard"]);
+  const mixed = plan(["Wizard","Warrior","Wizard","Wizard","Warrior","Warrior","Warrior"]);
+  const initial = {entries:[],build:late};
+  const saved = api.spells(initial,wizard).learn("source",picks).proposed!;
+  expect(saved.learned).toEqual(picks);
+  for (const next of [late,mixed,early]) {
+    const preview = api.preview({...initial,casters:[saved]},next);
+    expect(preview.conflicts.filter(c => c.field === "learned/3")).toHaveLength(next === early ? 1 : 0);
+    expect(api.spells(preview.next,saved).learning[2]!.intelligence).toBe(next === early ? 11 : 12);
+  }
+});
+
 // Core Cleric, Spontaneous Casting. An orison in a higher slot is still an orison.
 test("only non-orison, non-domain preparations can be converted", () => {
   for (const [spell,slot,legal] of [["light","0:1",false],["light","1:1",false],
