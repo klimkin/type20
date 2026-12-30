@@ -173,7 +173,7 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
       const nested = scriptBindings.get(target);
       for (const [key, binding] of scriptBindings.get(entry) ?? []) {
         const other = nested?.get(key);
-        if (other && !canShare(binding,entry[2],target,other))
+        if (other?.name === binding.name && !canShare(binding,entry[2],target,other))
           throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${binding.name}. Rename one parameter.`);
       }
     }

@@ -642,9 +642,46 @@ test("a wrapper can use a separate, freshly supplied input with the same name", 
   }
   expect(() => build(false,first,second)).toThrow(/amount.*AddOne.*Mid/);
   expect(() => build(true,add.invoke(),second)).toThrow(/amount.*AddOne.*Mid/);
+  expect(() => build(true,first,second,add.invoke())).toThrow(/amount.*AddOne.*Mid/);
   expect(() => build(true,p.callable("Text",{ amount: "string" }).invoke({ amount: "5" }),second))
     .toThrow(/amount.*Text.*Mid/);
   expect(() => build(true,first,second,p.set(p.state.value(),add.parameters.amount))).toThrow(/amount.*AddOne.*Mid/);
+
+  const reads = p.procedure("Reads",{},() => [
+    twice.bind,p.increase(p.state.value(),twice.parameters.amount),twice.invoke({ amount: 3 }),
+  ]);
+  expect(() => compile(catalog({ name: "Read", procedures: [add.definition,twice.definition,reads.definition],
+    records: [feat({ ...fixture, programs: [p.on("display",[first,reads.invoke()])] })] })))
+    .toThrow(/amount.*AddOne.*Reads/);
+});
+
+// docs/catalogs.md, shared outputs require a single owner on both sides.
+test("a second output owner in the wrapper makes a shared result ambiguous", () => {
+  const deep = p.procedure("Deep",{ amount: "number" },({ amount }) => [p.set(amount,77)]);
+  const first = p.procedure("First",{ amount: "number" },({ amount }) => [p.set(amount,5)]);
+  const mid = p.procedure("Mid",{},() => [deep.invoke({ amount: 0 }),first.invoke({ amount: 0 })]);
+  const body = [deep.invoke(),mid.invoke(),p.set(p.state.value(),deep.parameters.amount)];
+  expect(() => compile(catalog({ name: "Nested", procedures: [first.definition,deep.definition,mid.definition],
+    records: [feat({ ...fixture, programs: [p.on("display",body)] })] }))).toThrow(/amount.*Deep.*Mid/);
+});
+
+// docs/simulator-calibration.md, Weapon timing and procedure spelling.
+// Classic keeps amount and Amount in separate scripts independent.
+test("case differences between unrelated outputs are safe across a nested call", () => {
+  const first = p.procedure("First",{ amount: "number" },({ amount }) => [p.set(amount,5)]);
+  const upper = p.procedure("Upper",{ Amount: "number" },({ Amount }) => [p.set(Amount,77)]);
+  const mid = p.procedure("MidU",{},() => [upper.invoke()]);
+  const body = [first.invoke(),mid.invoke(),p.set(p.state.value(),first.parameters.amount)];
+  const wrap = p.procedure("Wrap",{},() => body);
+  for (const nested of [false,true]) {
+    const procedures = [first.definition,upper.definition,mid.definition];
+    if (nested) procedures.push(wrap.definition);
+    const doc = parseXml(compile(catalog({ name: "Nested", procedures,
+      records: [feat({ ...fixture, programs: [p.on("display",nested ? [wrap.invoke()] : body)] })] })));
+    const fields = { abValue: 0 };
+    script(doc.one("thing").one("eval").text,"Render",doc.procedures)(fields);
+    expect(fields.abValue).toBe(5);
+  }
 });
 
 // docs/catalogs.md reserves t20v names in every caller, including controls.
