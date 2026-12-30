@@ -103,7 +103,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const specializations = new Map<string, Schedule[]>();
   const weaponTraining: Record<string,number> = {};
   const dice: number[] = [];
-  let bab = 0, favoredHP = 0, totalRanks = 0;
+  let bab = 0, favoredHP = 0, totalRanks = 0, spentRanks = 0;
   const abilities = Object.keys(catalog.skills) as Attribute[];
   const trained = (id: string) => matches([...classSkills], id);
   function skillTable() {
@@ -160,16 +160,36 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
         issue("scores",id,"Cannot determine permanent scores: " + String(error));
       }
     }
-    // Permanent Intelligence increases also award ranks for previous Hit Dice.
+    // Apply the class minimum separately to each Hit Die. A decrease
+    // reduces the cumulative budget, never the player's chosen skills.
     const currentInt = modifier(permanentScores.aINT);
-    const retroactive = currentInt === priorInt ? 0 : history.reduce((sum, step) => {
-      const base = catalog.classes[step.class]!.ranks;
-      return sum + Math.max(1, base + currentInt) - Math.max(1, base + priorInt);
-    }, 0);
-    const allowance = Math.max(1, spec.ranks + currentInt) + racialRanks + retroactive + Number(favored && pick.benefit === "rank");
-    totalRanks += allowance;
+    const adjustment = (base:number) => Math.max(1,base + currentInt) - Math.max(1,base + priorInt);
+    const retroactive = currentInt === priorInt ? 0 :
+      history.reduce((sum,step) => sum + adjustment(catalog.classes[step.class]!.ranks),0);
+    const award = Math.max(1,spec.ranks + currentInt) + racialRanks + Number(favored && pick.benefit === "rank");
+    totalRanks += award + retroactive;
+    const available = totalRanks - spentRanks;
+    const allowance = Math.min(award + Math.max(0,retroactive), Math.max(0,available));
+    if (retroactive < 0) {
+      // Withdraw each earlier level's unspent increase first, then
+      // reduce the newest open choices if earlier ranks were spent.
+      let loss = -retroactive;
+      const open = outstanding.filter(choice => choice.field === "ranks");
+      for (const choice of open) {
+        const base = catalog.classes[history[choice.level - 1]!.class]!.ranks;
+        const removed = Math.min(choice.remaining,-adjustment(base));
+        choice.remaining -= removed;
+        loss -= removed;
+      }
+      for (const choice of open.reverse()) {
+        const removed = Math.min(choice.remaining,loss);
+        choice.remaining -= removed;
+        loss -= removed;
+        if (!choice.remaining) outstanding.splice(outstanding.indexOf(choice),1);
+      }
+    }
     const requested = pick.ranks ?? [];
-    if (requested.length > allowance) issue("ranks", id, "Skill rank budget exceeded");
+    if (available < 0 || requested.length > allowance) issue("ranks", id, "Skill rank budget exceeded");
     let spent = 0;
     for (const skill of requested) {
       if (!skillAbility(catalog, skill)) {
@@ -182,6 +202,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
         spent++;
       }
     }
+    spentRanks += spent;
     if (spent < allowance) outstanding.push({ level, field: "ranks", remaining: allowance - spent });
 
     const budget: Record<string, number> = Object.create(null);

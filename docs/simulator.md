@@ -119,6 +119,16 @@ unspent choices, and `issues` for choices the engine rejected. Resolve
 issues before confirming. Preview uses the proposed level order and keeps
 the supplied entries and pool usage. Discard the result to cancel.
 
+`advancement.ranks` is the current total budget. Each history row shows
+the allowance at that step. After a lasting Intelligence change, use
+`outstanding` for the remaining choices. The simulator recalculates
+earlier Hit Dice with the [one-rank minimum](https://legacy.aonprd.com/coreRulebook/gettingStarted.html).
+Increases become available at the level of the change. A decrease first
+reduces open choices at the affected levels, then the newest remaining
+choices. The simulator keeps earlier skill selections and flags spending
+above the revised budget for the caller to resolve. See
+[permanent bonuses and ability drain](https://legacy.aonprd.com/coreRulebook/glossary.html).
+
 The sample progression follows the [Core advancement table](https://legacy.aonprd.com/coreRulebook/classes.html)
 and the [fighter](https://legacy.aonprd.com/coreRulebook/classes/fighter.html),
 [rogue](https://legacy.aonprd.com/coreRulebook/classes/rogue.html),
@@ -299,8 +309,11 @@ that point, check the sheet diagnostics before using a result.
   leaves previously earned feats and their valid grants in advancement
   history for later prerequisites and duplicate checks.
 
-Check `advancement.issues` for `field === "scores"` before accepting
-a build. If dated sources conflict during permanent score evaluation,
+Before accepting a build, check both `advancement.issues` and sheet
+`diagnostics` (in a preview, `issues` and `conflicts`). A dated source
+can collide with a learned feat or an undated entry only on the sheet,
+leaving the advancement calculation without a `scores` issue.
+If dated sources conflict during permanent score evaluation,
 the affected level falls back to base scores, even for unrelated ability
 bonuses. Rules can depend on each other's results. Treat rank budgets,
 HP and score-dependent choices as provisional until you correct the

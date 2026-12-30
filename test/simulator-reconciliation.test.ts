@@ -52,6 +52,65 @@ test("invalid permanent sources flag affected levels until corrected and replaye
   expect(fixed.ranks).toBe(12);
 });
 
+// Core Rulebook, Intelligence, Ability Drain and Warrior. With Int 14
+// a warrior earns four ranks per level. At Int 10 the budget is two.
+test("lost Intelligence reduces open rank choices without deleting prior selections", () => {
+  const drain = adjustment({id:"pDrain",name:"Drain",effects:[add(abilityScore("INT"),-4)]});
+  const engine = createSimulator(buildRulesPackage({revision:"drain",progression:coreProgression},drain));
+  const picks = ["skClimb","skSwim","skRide","skStealth"];
+  for (const level of [3,5]) for (const count of [0,2,3,4]) {
+    const levels = Array.from({length:level},(_,i) => ({class:"Warrior",roll:4,
+      ranks:i + 1 === level ? [] : picks.slice(0,count)}));
+    const entries = [{id:"pDrain",permanentFromLevel:level}];
+    const result = engine.evaluate({build:{scores:{...scores,aINT:14},speed:30,levels},entries}).advancement!;
+    const spent = count * (level - 1);
+    expect(result.ranks).toBe(2 * level);
+    expect(result.issues.filter(i => i.field === "ranks")).toHaveLength(spent > result.ranks ? 1 : 0);
+    expect(result.history.at(-1)!.ranks).toBe(Math.max(0,Math.min(2,result.ranks - spent)));
+    for (const id of picks.slice(0,count)) expect(result.character.skills![id]!.ranks).toBe(level-1);
+    const open = result.outstanding.filter(i => i.field === "ranks");
+    expect(open.reduce((sum,i) => sum + i.remaining,0)).toBe(Math.max(0,result.ranks - spent));
+    expect(open.every(i => i.remaining > 0)).toBe(true);
+    if (!count) expect(open.map(i => i.remaining)).toEqual(Array(level).fill(2));
+  }
+  const replay = (counts:number[]) => engine.evaluate({entries:[{id:"pDrain",permanentFromLevel:5}],
+    build:{scores:{...scores,aINT:14},speed:30,levels:counts.map(n =>
+      ({class:"Warrior",roll:4,ranks:picks.slice(0,n)}))}}).advancement!;
+  // Five ranks spent, five open. The remaining reduction comes out of
+  // the most recent open choice (simulator rank reconciliation contract).
+  const mixed = replay([0,0,3,2,0]);
+  expect(mixed.outstanding.filter(i => i.field === "ranks").map(i => [i.level,i.remaining]))
+    .toEqual([[1,2],[2,1],[5,2]]);
+  // Sixteen prior selections consume all capacity through level eight.
+  const debt = replay([4,4,4,4,0,0,0,0,0]);
+  expect(debt.issues.filter(i => i.field === "ranks").map(i => i.level)).toEqual([5,6,7]);
+  expect(debt.outstanding.filter(i => i.field === "ranks")).toEqual([{level:9,field:"ranks",remaining:2}]);
+});
+
+// Simulator contract. Only dated sources affect lasting scores, while
+// all active instances must have unique IDs on the sheet.
+test("preview distinguishes a failed score calculation from a sheet-only collision", () => {
+  for (const level of [3,5]) {
+    const levels = Array.from({length:level},() => ({class:"Warrior",roll:4}));
+    const entries = [{id:"pMind",permanentFromLevel:1},{id:"pDrill",instance:"one",permanentFromLevel:level},
+      {id:"fAim",instance:"one",permanentFromLevel:level}];
+    const result = api.evaluate({build:{scores,speed:30,levels},entries}).advancement!;
+    expect(result.issues.map(i => [i.level,i.field])).toEqual([[level,"scores"]]);
+    expect(result.history.at(-1)!.ranks).toBe(2);
+    expect(result.ranks).toBe(2 * level);
+  }
+  for (const learned of [true,false]) {
+    const levels = [{class:"Warrior",...(learned && {choices:{feat:["fAim"]}})},{class:"Warrior",roll:4}];
+    const build = {scores:{...scores,aINT:14},speed:30,levels};
+    const entries = [{id:"pMind",permanentFromLevel:2,instance:"fAim"},...learned ? [] : [{id:"fAim"}]];
+    const preview = api.preview({build,entries},build);
+    expect(preview.issues).toEqual([]);
+    expect(preview.proposed.advancement!.permanentScores.aINT).toBe(18);
+    expect(preview.proposed.scores.aINT).toBeUndefined();
+    expect(preview.conflicts.some(c => c.id === "fAim" && c.message === "Duplicate instance ID")).toBe(true);
+  }
+});
+
 // Drill's text above. Only the first write depends on Strength.
 test("an automatic rule records false and true guards without attaching unrelated tests", () => {
   const run = (aSTR:number) => api.evaluate({ build:{...build,scores:{ ...scores,aSTR },
