@@ -135,6 +135,10 @@ function declarations(body: string) {
   return Array.from(body.matchAll(/^[ \t]*var[ \t]+(\w+)[ \t]+as[ \t]+(?:number|string)\s*$/gim), match => match[1]!);
 }
 
+function commonOwner(a: ReadonlyMap<string,string>, b: ReadonlyMap<string,string>) {
+  return [...a.keys()].some(owner => b.has(owner));
+}
+
 // Resolve across the whole output, including procedures defined in other
 // catalogs. A call into a separately installed file has no body to inspect.
 export function checkProcedureCalls(entries: readonly DataEntry[]) {
@@ -157,7 +161,7 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
       const nested = scriptBindings.get(target);
       for (const [key, binding] of scriptBindings.get(entry) ?? []) {
         const other = nested?.get(key);
-        if (other && ![...binding.owners.keys()].some(owner => other.owners.has(owner)))
+        if (other && !commonOwner(binding.owners,other.owners))
           throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${binding.name}. Rename one parameter.`);
       }
     }
@@ -188,11 +192,14 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
           const binding = caller?.get(key);
           if (caller && locals.includes(name) && !binding)
             throw Error(`Private local ${name} would be shared with procedure ${id}. Rename the local.`);
-          // A nested call may bind names outside the public signature.
-          // Raw data files expose only the declarations themselves.
-          if (callee && !callee.get(key)?.owners.has(id.toLowerCase())) continue;
-          if (binding?.name === name && !binding.owners.has(id.toLowerCase()))
+          // Classic exchanges all matching variables, including those a
+          // procedure declares solely to call another procedure.
+          const other = callee?.get(key);
+          if (binding?.name === name && !(other
+            ? commonOwner(binding.owners,other.owners) : binding.owners.has(id.toLowerCase())))
             throw Error(`Parameter ${name} of ${[...binding.owners.values()].join(" and ")} would be shared with ${id}. Rename it or use separate scripts.`);
+          // Only public parameters participate in spelling checks.
+          if (callee && !other?.owners.has(id.toLowerCase())) continue;
           if (locals.includes(name)) continue;
           const argument = caller ? binding?.owners.has(id.toLowerCase()) && binding.name
             : locals.find(local => local.toLowerCase() === key);

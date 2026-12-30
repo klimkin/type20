@@ -588,6 +588,63 @@ test("omitted outputs cannot overwrite another result or capture a temporary", (
   }
 });
 
+// docs/simulator.md, Nested procedure calls. Matching variables also
+// exchange values across the intermediate procedure's call boundary.
+test("an intermediate call cannot capture a different procedure's result", () => {
+  const first = p.procedure("First",{ result: "number" },({ result }) => [p.set(result,5)]);
+  const deep = p.procedure("Deep",{ result: "number" },({ result }) => [p.set(result,77)]);
+  const mid = p.procedure("Mid",{},() => [deep.invoke()]);
+  const defs = catalog({ name: "Procedures", procedures: [first.definition,mid.definition,deep.definition],
+    records: [feat(fixture)] });
+  const actions = [first.invoke(),mid.invoke(),p.set(p.state.value(),first.parameters.result)] as const;
+  const button = adjustment({ id: "pButton", name: "Button", effects: [],
+    editor: { prefix: "Btn", title: "Buttons", width: 200, height: 35,
+      content: [p.place({ id: "press", kind: "button", label: "Press", actions },5,5,80)] } });
+  const display = (...body: p.Effect[]) => adjustment({ id: "pDisplay", name: "Display",
+    programs: [p.on("display",body)] });
+  for (const caller of [button,display(...actions)])
+    expect(() => compile([caller,defs])).toThrow(/result.*First.*Mid/);
+
+  // docs/catalogs.md, repeated calls can reuse the same procedure's parameters.
+  const shared = display(deep.invoke(),mid.invoke(),p.set(p.state.value(),deep.parameters.result));
+  expect(() => compile([shared,defs])).not.toThrow();
+});
+
+// docs/catalogs.md reserves t20v names in every caller, including controls.
+test("buttons, labels and positions isolate their calculated expressions", () => {
+  const proc = p.procedure("Calc",{ result: "number" },({ result }) => [p.set(result,77)]);
+  const defs = catalog({ name: "Definitions", procedures: [proc.definition], records: [feat(fixture)] });
+  const temp = p.local("temp");
+  const actions = [p.declare(temp),p.set(temp,p.select(p.gt(p.state.value(),1),2,3)),
+    p.callable("Calc",{}).invoke(),p.increase(temp,1)] as const;
+  const controls = adjustment({ id: "pControls", name: "Controls", effects: [],
+    editor: { prefix: "Ctr", title: "Controls", width: 200, height: 35, content: [
+      ...actions,
+      p.place({ id: "press", kind: "button", label: "Press", actions },5,5,80),
+      p.place({ id: "info", kind: "label", body: actions },90,5,80),
+    ] } });
+  const doc = parseXml(compile([controls,defs]));
+  for (const tag of ["trigger","labeltext","position"]) {
+    const caller = [...doc.walk()].find(node => node.tag === tag && node.text.includes("call Calc"));
+    expect(caller?.text).toContain("var t20v1 as number");
+  }
+});
+
+// docs/simulator.md, Nested procedure calls. Only the explicit exit
+// condition in this range should stop its three iterations.
+test("an omitted output named exited cannot stop the caller's loop", () => {
+  const proc = p.procedure("Exits",{ exited: "number" },({ exited }) => [p.set(exited,1)]);
+  const ix = p.local("ix"), value = p.state.value();
+  const program = p.on("display",[p.declare(ix),p.set(value,0),p.range(ix,1,3,[
+    p.callable("Exits",{}).invoke(),p.when(p.gt(ix,3),[p.exitLoop]),p.increase(value,1),
+  ])]);
+  const doc = parseXml(compile(catalog({ name: "Loop", procedures: [proc.definition],
+    records: [feat({ ...fixture, programs: [program] })] })));
+  const fields = { abValue: 0 };
+  script(doc.one("thing").one("eval").text,"Render",doc.procedures)(fields);
+  expect(fields.abValue).toBe(3);
+});
+
 // docs/catalogs.md, nested calls. Only a procedure's own parameters
 // form its signature. The inner callable's variable belongs to its call.
 test("a nested call's bindings are not the outer signature", () => {
