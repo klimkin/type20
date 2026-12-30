@@ -1,6 +1,6 @@
 import type { Definition } from "./catalog";
 import type { Character, Entry } from "./pathfinder";
-import { expand, key } from "./grants";
+import { expand } from "./grants";
 import { hero, type Options } from "./expressions";
 import { valid } from "./script";
 
@@ -95,6 +95,9 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const outstanding: Choice[] = [];
   const issues: Issue[] = [];
   const entries: Entry[] = [];
+  // A later instance conflict cannot revoke an already earned feat.
+  // Replaying a revised build starts with a fresh history.
+  const learned = new Set<string>();
   const history: { level: number; class: string; classLevel: number; die: number; roll?: number;
     intelligence: number; ranks: number; budget: Record<string, number>; unlocks: string[] }[] = [];
   const specializations = new Map<string, Schedule[]>();
@@ -209,22 +212,20 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     const context = hero();
     // An equipped source can satisfy a prerequisite without using up
     // the option to learn that feat independently of the item.
-    const learned = new Set<string>();
     function refresh() {
       const graph = expand(records, [...present, ...entries], [], classes);
       for (const item of graph.active) if (records.get(item.id)?.component === "Feat") context.feats.add(item.id);
       const own = present.some(e => worn.has(e)) ?
         expand(records, [...present.filter(e => !worn.has(e)), ...entries], [], classes) : graph;
       for (const item of own.active) if (records.get(item.id)?.component === "Feat") learned.add(item.id);
-      // A later sheet collision cannot erase earlier choices or their
-      // grants. Recover only facts valid in the build on its own.
-      if (present.length && entries.some(entry => graph.blocked.has(key(entry)) || own.blocked.has(key(entry)))) {
+      // A conflict can also block an automatic class grant at the
+      // level it first becomes available. Check the build in isolation.
+      if (present.length && (graph.blocked.size || own.blocked.size)) {
         for (const item of expand(records,entries,[],classes).active) {
-          if (records.get(item.id)?.component !== "Feat") continue;
-          context.feats.add(item.id);
-          learned.add(item.id);
+          if (records.get(item.id)?.component === "Feat") learned.add(item.id);
         }
       }
+      for (const feat of learned) context.feats.add(feat);
     }
     refresh();
     const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });

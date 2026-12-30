@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { catalog, classes, classFeat, feat, hasFeat, metamagicFeat, prerequisite } from "type20/pf1";
-import { createSimulator, type Build, type Level } from "type20/simulator";
+import { createSimulator, type Build, type Entry, type Level } from "type20/simulator";
 import { coreProgression } from "type20/simulator/core";
 import { buildCatalog } from "type20/simulator/build";
 
@@ -107,6 +107,48 @@ test("a later sheet collision cannot erase a learned prerequisite or its grants"
       expect(duplicate.outstanding).toContainEqual({level:3,field:"feat",remaining:1});
     }
   }
+});
+
+// Second requires First. Class Training and Pack each grant First.
+// The Core feat rules prohibit selecting an already acquired feat twice.
+test("earlier explicit feats and automatic class grants survive colliding sources", () => {
+  const other = feat({id:"fOther",name:"Other"});
+  const pack = feat({id:"fPack",name:"Pack",grants:["fFirst"]});
+  const training = classFeat({id:"mFirst",classes:[classes.rogue],feat:first});
+  const make = (automatic:boolean) => createSimulator({...buildCatalog("training",catalog({name:"Training",
+    records:[other,pack,second,...(automatic ? training : [first])]})),progression:coreProgression});
+  const plain = make(false), automatic = make(true);
+  const conflict = {id:"fOther",instance:"fFirst",permanentFromLevel:2};
+  const mechanics = {id:"mFirst",permanentFromLevel:2};
+  function check(classes:string[], entries:Entry[], initial:string[] = [], rule?:string) {
+    const api = classes.includes("Rogue") ? automatic : plain;
+    const items = rule ? [{id:"ring",instance:"fFirst",location:"equipped" as const,weight:0,rule,permanentFromLevel:2}] : [];
+    function learn(next:string) {
+      const levels = classes.map((id,i) => ({class:id,roll:4,choices:{feat:i === 0 ? initial : i === 2 ? [next] : []}}));
+      return api.evaluate({entries,equipment:{size:"medium",items},build:{scores,speed:30,levels}}).advancement!;
+    }
+    const valid = learn("fSecond");
+    expect(valid.choices.feat).toEqual([...initial,"fSecond"]);
+    expect(valid.issues.filter(i => i.field === "feat")).toEqual([]);
+    const repeat = learn("fFirst");
+    expect(repeat.choices.feat ?? []).toEqual(initial);
+    expect(repeat.issues).toContainEqual({level:3,field:"feat",id:"fFirst",message:"Missing, automatic or duplicate feat"});
+  }
+  for (const levels of [["Rogue","Rogue","Rogue"],["Warrior","Rogue","Rogue"]]) {
+    check(levels,[conflict]);
+    check(levels,[mechanics]);
+    check(levels,[mechanics],["fOther"]);
+    check(levels,[mechanics,{id:"fOther",permanentFromLevel:2}],["fOther"]);
+    check(levels,[],[],"fOther");
+  }
+  const levels = ["Warrior","Warrior","Warrior"];
+  for (const id of ["fFirst","fPack"]) {
+    check(levels,[{id,permanentFromLevel:1},{id,permanentFromLevel:2}]);
+    check(levels,[conflict],[id]);
+    check(levels,[],[id],"fOther");
+  }
+  check(levels,[{id:"fFirst",permanentFromLevel:1}],[],"fFirst");
+  check(levels,[{id:"fPack",instance:"other",fields:{pIsOn:0},permanentFromLevel:2}],["fPack"]);
 });
 
 // docs/metamagic.md. Eligibility follows the spell carrier independently of class membership.
