@@ -186,7 +186,8 @@ export class Scope {
     const repeated = [...owners].filter(([id]) =>
       [first,other].every(spelling => this.declarations.some(d => d.name === spelling && d.owner.toLowerCase() === id)));
     const signatures = repeated.map(([id]) => [...new Set(this.declarations
-      .filter(d => d.owner.toLowerCase() === id).map(d => d.owner))].join("/"));
+      .filter(d => d.owner.toLowerCase() === id && (d.name === first || d.name === other))
+      .map(d => d.owner))].join("/"));
     const enclosing = this.procedure && owners.has(this.procedure.toLowerCase());
     const advice = repeated.length ? "Use the spelling declared by " + signatures.join(" and ") + "." +
       (enclosing && owners.size > 1 ? " Rename one parameter." : "") : enclosing

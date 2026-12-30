@@ -531,7 +531,7 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   expect(() => build(first,second,read)).toThrow(error);
   for (const id of ["ProcA","PROCA"]) {
     const variant = p.callable(id,{ Amount: "number" }).invoke({ Amount: 2 });
-    const advice = /differ only in case\. Use the spelling declared by ProcA(?:\/PROCA)?\.$/;
+    const advice = id === "ProcA" ? /declared by ProcA\.$/ : /declared by ProcA\/PROCA\.$/;
     for (const body of [[first,variant],[first,variant,second],[lowerCall(),first,variant]]) {
       expect(() => build(...body)).toThrow(advice);
       expect(() => generate(p.on("display",body))).toThrow(advice);
@@ -548,6 +548,10 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   const otherA = p.callable("ProcA",{ Amount:"number" }).invoke({ Amount:1 });
   const otherB = p.callable("ProcB",{ amount:"number" }).invoke({ amount:1 });
   expect(() => build(first,otherA,second,otherB)).toThrow(/declared by ProcA and ProcB\.$/);
+  expect(() => build(first,p.callable("PROCA",{ units:"number" }).invoke(),otherA)).toThrow(/declared by ProcA\.$/);
+  const same = p.procedure("Outer",{ amount:"number" },() => [p.callable("Outer",{ Amount:"number" }).invoke()]);
+  expect(() => compile(catalog({ name:"Trial",procedures:[same.definition],records:[feat(fixture)] })))
+    .toThrow(/declared by Outer\.$/);
   expect(() => build(p.callable("PROCA",{ Amount:"number" }).invoke(),first)).toThrow(/declared by PROCA\/ProcA\.$/);
   for (const pair of [[second,otherB],[otherB,second]]) {
     const nested = p.procedure("Outer",{ amount:"number" },() => pair);
