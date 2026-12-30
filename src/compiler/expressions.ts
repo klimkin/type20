@@ -37,6 +37,9 @@ export function guardLoop(flag: string, body: string) {
 // Preserve the bindings on each script. Both private locals and
 // shared arguments appear as "var" in the emitted text.
 export const scriptBindings = new WeakMap<object, Scope["parameters"]>();
+export type ParameterBinding = {
+  name: string; kind: string; owners: Map<string,string>; assignments: number; referenced: boolean;
+};
 
 export class Scope {
   remember<const T extends readonly unknown[]>(script: T): T {
@@ -134,7 +137,7 @@ export class Scope {
   private names = new Set(reserved);
   // Reserve names case-insensitively, but Classic only shares exact spellings.
   parameterSpellingError?: Error;
-  readonly parameters = new Map<string,{ name: string; kind: string; owners: Map<string,string>; assignments: number }>();
+  readonly parameters = new Map<string,ParameterBinding>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
     const id = path.toLowerCase();
@@ -171,6 +174,7 @@ export class Scope {
   bound(name: string,kind: string) {
     const binding = this.parameters.get(name.toLowerCase());
     if (binding?.kind !== kind || binding.name !== name) throw Error("Unbound procedure parameter: "+name);
+    binding.referenced = true;
     return name;
   }
   allocate(v: Local<number | string>) {
@@ -219,7 +223,7 @@ export class Scope {
     }
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);
-    const binding = previous ?? { name, kind, owners: new Map<string,string>(), assignments: 0 };
+    const binding = previous ?? { name, kind, owners: new Map<string,string>(), assignments: 0, referenced: false };
     const ownerId = owner.toLowerCase();
     if (!binding.owners.has(ownerId)) binding.owners.set(ownerId,owner);
     if (supplied) binding.assignments++;

@@ -600,14 +600,51 @@ test("an intermediate call cannot capture a different procedure's result", () =>
   const button = adjustment({ id: "pButton", name: "Button", effects: [],
     editor: { prefix: "Btn", title: "Buttons", width: 200, height: 35,
       content: [p.place({ id: "press", kind: "button", label: "Press", actions },5,5,80)] } });
+  const label = adjustment({ id: "pLabel", name: "Label", effects: [],
+    editor: { prefix: "Lbl", title: "Label", width: 200, height: 35,
+      content: [p.place({ id: "info", kind: "label", body: actions },5,5,80)] } });
+  const position = adjustment({ id: "pPosition", name: "Position", effects: [],
+    editor: { prefix: "Pos", title: "Position", width: 200, height: 35,
+      content: [...actions,p.place({ id: "title", kind: "caption", text: "Test" },5,5,80)] } });
   const display = (...body: p.Effect[]) => adjustment({ id: "pDisplay", name: "Display",
     programs: [p.on("display",body)] });
-  for (const caller of [button,display(...actions)])
+  for (const caller of [button,label,position,display(...actions),
+    display(deep.invoke(),...actions),display(...actions,deep.invoke()),
+    // docs/catalogs.md, output ownership applies to the whole script.
+    display(actions[0],actions[2],actions[1]),display(actions[1],actions[0],actions[2])])
     expect(() => compile([caller,defs])).toThrow(/result.*First.*Mid/);
 
   // docs/catalogs.md, repeated calls can reuse the same procedure's parameters.
   const shared = display(deep.invoke(),mid.invoke(),p.set(p.state.value(),deep.parameters.result));
-  expect(() => compile([shared,defs])).not.toThrow();
+  const doc = parseXml(compile([shared,defs]));
+  const fields = { pIsOn: 1, abValue: 0 };
+  script(doc.one("thing",{ id: "pDisplay" }).one("eval").text,"Render",doc.procedures)(fields);
+  expect(fields.abValue).toBe(77);
+});
+
+// docs/simulator.md, Nested procedure calls. The observed sibling sum
+// is still 5 + 2 * 3 when one fresh input is passed through a wrapper.
+test("a wrapper can use a separate, freshly supplied input with the same name", () => {
+  const add = p.procedure("AddOne",{ amount: "number" },({ amount }) => [p.increase(p.state.value(),amount)]);
+  const twice = p.procedure("AddDouble",{ amount: "number" },({ amount }) =>
+    [p.increase(p.state.value(),p.multiply(amount,2))]);
+  const first = add.invoke({ amount: 5 });
+  function build(supply: boolean,...body: p.Effect[]) {
+    const mid = p.procedure("Mid",{},() => [twice.invoke(supply ? { amount: 3 } : {})]);
+    return compile(catalog({ name: "Wrapper", procedures: [add.definition,twice.definition,mid.definition],
+      records: [feat({ ...fixture, programs: [p.on("display",body)] })] }));
+  }
+  const second = p.callable("Mid",{}).invoke();
+  for (const body of [[first,second],[second,first]]) {
+    const doc = parseXml(build(true,...body)), fields = { abValue: 0 };
+    script(doc.one("thing").one("eval").text,"Render",doc.procedures)(fields);
+    expect(fields.abValue).toBe(11);
+  }
+  expect(() => build(false,first,second)).toThrow(/amount.*AddOne.*Mid/);
+  expect(() => build(true,add.invoke(),second)).toThrow(/amount.*AddOne.*Mid/);
+  expect(() => build(true,p.callable("Text",{ amount: "string" }).invoke({ amount: "5" }),second))
+    .toThrow(/amount.*Text.*Mid/);
+  expect(() => build(true,first,second,p.set(p.state.value(),add.parameters.amount))).toThrow(/amount.*AddOne.*Mid/);
 });
 
 // docs/catalogs.md reserves t20v names in every caller, including controls.

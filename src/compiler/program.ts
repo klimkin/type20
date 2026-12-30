@@ -1,6 +1,6 @@
 import { type NonEmpty, integerInRange, checkShape, describeInput } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
-import { Scope, scriptBindings, nestedNamespace, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
+import { Scope, scriptBindings, nestedNamespace, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection, type ParameterBinding } from "./expressions";
 import { renderEffects, renderScript, type Procedure, type Effects } from "./effects";
 
 // Raw IDs accepted by Classic, in evaluation order (docs/simulator.md).
@@ -135,8 +135,20 @@ function declarations(body: string) {
   return Array.from(body.matchAll(/^[ \t]*var[ \t]+(\w+)[ \t]+as[ \t]+(?:number|string)\s*$/gim), match => match[1]!);
 }
 
-function commonOwner(a: ReadonlyMap<string,string>, b: ReadonlyMap<string,string>) {
-  return [...a.keys()].some(owner => b.has(owner));
+function freshInput(binding: ParameterBinding, code: string) {
+  return !binding.referenced && binding.assignments > 0 &&
+    binding.assignments === procedureCalls(code).filter(call => binding.owners.has(call.toLowerCase())).length;
+}
+
+// Through a wrapper, one common owner does not imply every result is
+// shared intentionally. Accept one repeated owner or independent inputs.
+function canShare(binding: ParameterBinding, code: string, target: ProcedureEntry, other?: ParameterBinding) {
+  const id = target[1].id.toLowerCase();
+  if (!other || other.owners.has(id)) return binding.owners.has(id);
+  if (binding.kind !== other.kind) return false;
+  if (binding.owners.size === 1 && other.owners.size === 1 && other.owners.has([...binding.owners.keys()][0]!))
+    return true;
+  return freshInput(binding,code) && freshInput(other,target[2]);
 }
 
 // Resolve across the whole output, including procedures defined in other
@@ -161,7 +173,7 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
       const nested = scriptBindings.get(target);
       for (const [key, binding] of scriptBindings.get(entry) ?? []) {
         const other = nested?.get(key);
-        if (other && !commonOwner(binding.owners,other.owners))
+        if (other && !canShare(binding,entry[2],target,other))
           throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${binding.name}. Rename one parameter.`);
       }
     }
@@ -195,8 +207,7 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
           // Classic exchanges all matching variables, including those a
           // procedure declares solely to call another procedure.
           const other = callee?.get(key);
-          if (binding?.name === name && !(other
-            ? commonOwner(binding.owners,other.owners) : binding.owners.has(id.toLowerCase())))
+          if (binding?.name === name && !canShare(binding,child,target,other))
             throw Error(`Parameter ${name} of ${[...binding.owners.values()].join(" and ")} would be shared with ${id}. Rename it or use separate scripts.`);
           // Only public parameters participate in spelling checks.
           if (callee && !other?.owners.has(id.toLowerCase())) continue;

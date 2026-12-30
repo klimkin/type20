@@ -348,10 +348,20 @@ it calls. Hero Lab shares matching variables even if a call omits the
 argument. Pass the outer value explicitly under the inner parameter's
 name. Two procedures called by the same outer procedure can share an
 input name such as `amount` if its type matches and every call supplies
-a value. Both calls use one variable, so copy any result you need
-before the next call, including calls through another procedure.
-Repeated calls to the same procedure can reuse
+a value. Direct calls use one variable, so copy any result you need
+before the next call. Repeated calls to the same procedure can reuse
 its parameters.
+
+An intermediate procedure can also declare a variable for its own call.
+For example, a script calls `First` and `Mid`, and `Mid` calls `Deep`.
+If `First` and `Deep` both use `amount`, both callers must supply it
+on every call, use the same type and never access it via `parameters`.
+Give outputs distinct names or use separate scripts. The compiler checks
+the whole script, so copying an output earlier or changing the call order
+does not lift this restriction. If both callers use only `Deep` for that
+variable, they can reuse its result. These checks also apply to buttons,
+labels and editor positioning.
+
 Direct and indirect recursion are refused. The compiler checks call
 cycles across catalogs in one output file. It cannot inspect procedures
 defined only in other installed files.
