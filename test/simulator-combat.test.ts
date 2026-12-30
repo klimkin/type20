@@ -78,6 +78,9 @@ test("an enhancement competes only on rolls that inherited it", () => {
     const input = { character: { ...character, weapons: { blade: pick } },
       entries: [{ id: "pT20Late", fields: { pAdjust } }], equipment: { size: "medium", items: [item] } } as const;
     const result = api.evaluate(input);
+    if (pAdjust === 0 || pAdjust === 4) expect(result.totals.cmb!.value).toBe(pAdjust === 4 ? 15 : 11);
+    // Both calls now match the declaration. The second passes 3,
+    // inferred from the successful exact-name call with 5 in Classic.
     expect(result.entries.pT20Late!.livename).toBe("Timing 5/3");
     const hits = api.attack(input,{ weapon: "blade", mode: "full" });
     expect(hits.rows.map(r => [r.attack,r.bonus])).toEqual([[attack,bonus],[attack - 5,bonus]]);

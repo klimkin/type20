@@ -1,6 +1,6 @@
 import { type NonEmpty, integerInRange, checkShape, describeInput } from "./identity";
 import type { ThingPart,DataEntry } from "./document";
-import { Scope, nestedNamespace, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
+import { Scope, scriptBindings, nestedNamespace, UninitializedProcedureLocal, read, key, checkTest, absent, compareText, present, type Test, type Text, type Target, type Selection } from "./expressions";
 import { renderEffects, type Procedure, type Effects } from "./effects";
 
 // Raw IDs accepted by Classic, in evaluation order (docs/simulator.md).
@@ -106,7 +106,7 @@ export function compilePrograms(programs: readonly Program[]): ThingPart[] {
       const body = (rule.options.leadingNewline ? "\n" : "")+renderEffects(effects,s);
       const script: Evaluation = ["eval",timing,body];
       evaluationBodies.set(script,effects);
-      return script;
+      return s.remember(script);
     }
     const { message } = rule;
     if (typeof message !== "string" || !message.trim())
@@ -129,7 +129,10 @@ export function compilePrograms(programs: readonly Program[]): ThingPart[] {
 }
 
 type ProcedureEntry = Extract<DataEntry,readonly ["procedure",...unknown[]]>;
-const procedureParameters = new WeakMap<ProcedureEntry, Scope["parameters"]>();
+
+function declarations(body: string) {
+  return Array.from(body.matchAll(/^[ \t]*var[ \t]+(\w+)[ \t]+as[ \t]+(?:number|string)\s*$/gim), match => match[1]!);
+}
 
 // Resolve across the whole output, including procedures defined in other
 // catalogs. A call into a separately installed file has no body to inspect.
@@ -150,8 +153,8 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
       visit(target);
       // Even a parameter omitted from a callable's signature can leak
       // through matching declarations in two adjacent procedure bodies.
-      const nested = procedureParameters.get(target);
-      for (const [key, binding] of procedureParameters.get(entry) ?? []) {
+      const nested = scriptBindings.get(target);
+      for (const [key, binding] of scriptBindings.get(entry) ?? []) {
         const other = nested?.get(key);
         if (other && ![...binding.owners.keys()].some(owner => other.owners.has(owner)))
           throw Error(`Procedures ${entry[1].id} and ${target[1].id} share parameter ${binding.name}. Rename one parameter.`);
@@ -172,12 +175,21 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
         if (!target) continue;
         const id = target[1].id;
         if (id !== call) throw Error(`Procedure ${call} must be called as ${id}.`);
-        const parameters = procedureParameters.get(target);
-        if (!parameters?.size) continue;
-        for (const [,name] of child.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)) {
-          const param = parameters.get(name!.toLowerCase());
-          if (param?.owners.has(id.toLowerCase()) && param.name !== name)
-            throw Error(`Procedure ${id} expects parameter ${param.name}, received ${name}.`);
+        const caller = scriptBindings.get(node);
+        const callee = scriptBindings.get(target);
+        const locals = declarations(child);
+        for (const name of declarations(target[2])) {
+          const key = name.toLowerCase();
+          if (caller && locals.includes(name) && !caller.has(key))
+            throw Error(`Private local ${name} would be shared with procedure ${id}. Rename the local.`);
+          // A nested call may bind names outside the public signature.
+          // Raw data files expose only the declarations themselves.
+          if (callee && !callee.get(key)?.owners.has(id.toLowerCase())) continue;
+          const binding = caller?.get(key);
+          const argument = caller ? binding?.owners.has(id.toLowerCase()) && binding.name
+            : locals.find(local => local.toLowerCase() === key);
+          if (argument && argument !== name)
+            throw Error(`Procedure ${id} expects parameter ${name}, received ${argument}.`);
         }
       }
     }
@@ -221,8 +233,7 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
     code = renderEffects(p.body, new Scope(kind, id, namespace));
   }
   const entry: ProcedureEntry = ["procedure",{ id,...(p.context === "label" ? { scripttype: "label" } : { context: "pick" }) },code];
-  procedureParameters.set(entry,scope.parameters);
-  return entry;
+  return scope.remember(entry);
 }
 
 export function compileSharedEvaluation(id: string, script: Evaluation) {

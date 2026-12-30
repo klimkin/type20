@@ -7,7 +7,7 @@ import { expect, test } from "bun:test";
 import { program as p } from "type20/core";
 import { adjustment, counter, title, signed, catalog, feat, monster, wondrousItem, whileEquipped } from "type20/pf1";
 import { bonusItems } from "type20/bonus-items";
-import { compile, companion } from "type20/herolab";
+import { compile, companion, dataFile } from "type20/herolab";
 import { pathfinder } from "./simulation/pathfinder";
 
 // docs/native-name-verification.md, Macro parsing trial. These fields
@@ -472,6 +472,81 @@ test("Classic requires an exact procedure ID and shares only exact variable name
   }
   expect(() => compile([defs,caller(exact)])).not.toThrow();
   expect(() => compile(caller(exact,mismatchedInput))).toThrow(/amount.*AMOUNT/);
+});
+
+// docs/simulator-calibration.md, Weapon timing and procedure spelling.
+// Classic shares matching names even when the caller omits a parameter.
+test("a private local cannot be overwritten by an omitted output parameter", () => {
+  const price = p.procedure("Price",{ units: "number", cost: "number" },({ units,cost }) => [
+    p.set(cost,p.multiply(units,100)),
+  ]);
+  const call = p.callable("Price",{ units: "number" }).invoke({ units: 5 });
+  function build(hint: string) {
+    const saved = p.local(hint);
+    return compile(catalog({ name: "Price", procedures: [price.definition], records: [feat({ ...fixture,
+      programs: [p.on("display",[p.declare(saved),p.set(saved,7),call,p.set(p.state.value(),saved)])],
+    })] }));
+  }
+  expect(() => build("cost")).toThrow(/Private local cost.*Price/);
+  for (const hint of ["Cost","other"]) {
+    const doc = parseXml(build(hint)), fields = { abValue: 0 };
+    script(doc.one("thing").one("eval").text,"Render",doc.procedures)(fields);
+    expect(fields.abValue).toBe(7);
+  }
+});
+
+// docs/catalogs.md, parameter spelling. The scope reserves one spelling
+// per script, even when the called procedures are installed separately.
+test("two procedures with different spellings can be called from separate scripts", () => {
+  const a = p.procedure("ProcA",{ amount: "number" },({ amount }) => [p.set(p.state.value(),amount)]);
+  const b = p.procedure("ProcB",{ Amount: "number" },({ Amount }) => [p.set(p.state.value(),Amount)]);
+  const first = a.invoke({ amount: 5 }), second = b.invoke({ Amount: 3 });
+  const build = (programs: p.Program[], procedures: p.Procedure[]) => compile(catalog({ name: "Spelling",
+    procedures, records: [feat({ ...fixture, programs })] }));
+  const error = /amount.*Amount.*ProcA.*ProcB.*separate scripts/;
+  expect(() => build([p.on("display",[first,second])],[a.definition,b.definition])).toThrow(error);
+  const nested = p.procedure("Nested",{},() => [first,second]);
+  expect(() => build([], [nested.definition])).toThrow(error);
+  expect(() => generate(p.on("display",[a.bind,p.set(p.state.value(),b.parameters.Amount)]))).toThrow(/Unbound.*Amount/);
+  const doc = parseXml(build([p.on("summary",[first]),p.on("display",[second])],[a.definition,b.definition]));
+  const fields = { abValue: 0 };
+  for (const [i,body] of doc.one("thing").all("eval").entries()) {
+    script(body.text,"Render",doc.procedures)(fields);
+    expect(fields.abValue).toBe(i === 0 ? 5 : 3);
+  }
+});
+
+// docs/simulator-calibration.md, Weapon timing and procedure spelling.
+test("buttons and standalone data files obey the same call contract", () => {
+  const calc = p.procedure("Calc",{ amount: "number" },({ amount }) => [p.set(p.state.value(),amount)]);
+  const defs = catalog({ name: "Definitions", procedures: [calc.definition], records: [feat(fixture)] });
+  const raw = dataFile("Imported",[["procedure",{ id: "Calc", context: "pick" },
+    parseXml(compile(defs)).procedures.get("Calc")!]]);
+  const button = (call: p.Effect) => adjustment({ id: "pButton", name: "Button", effects: [],
+    editor: { prefix: "Btn", title: "Buttons", width: 200, height: 35,
+      content: [p.place({ id: "press", kind: "button", label: "Press", actions: [call] },5,5,80)] } });
+  for (const def of [defs,raw]) {
+    expect(() => compile([button(calc.invoke({ amount: 3 })),def])).not.toThrow();
+    expect(() => compile([button(p.callable("CALC",{}).invoke()),def])).toThrow(/CALC.*Calc/);
+    const wrong = p.callable("Calc",{ AMOUNT: "number" }).invoke({ AMOUNT: 3 });
+    expect(() => compile([button(wrong),def])).toThrow(/amount.*AMOUNT/);
+  }
+});
+
+// docs/catalogs.md, nested calls. Only a procedure's own parameters
+// form its signature. The inner callable's variable belongs to its call.
+test("a nested call's bindings are not the outer signature", () => {
+  const inner = p.procedure("Inner",{ input: "number" },({ input }) => [p.set(p.state.value(),input)]);
+  const outer = p.procedure("Outer",{},() => [inner.invoke({ input: 2 })]);
+  const index = p.local("StepIx");
+  const doc = parseXml(compile(catalog({ name: "Nested", procedures: [inner.definition,outer.definition],
+    records: [feat({ ...fixture, programs: [p.on("display",[
+      p.declare(index),p.callable("Outer",{ Input: "number" }).invoke({ Input: 1 }),
+      p.range(index,1,2,[p.increase(p.state.value(),index)]),
+    ])] })] })));
+  const fields = { abValue: 0 };
+  script(doc.one("thing").one("eval").text,"Render",doc.procedures)(fields);
+  expect(fields.abValue).toBe(5);
 });
 
 // docs/catalogs.md, nested calls and shared inputs. Diagnostics should

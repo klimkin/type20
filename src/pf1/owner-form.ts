@@ -18,10 +18,10 @@ export function ownerEntity(prefix: string): Entity {
 
 export function renderEditor(editor: Editor, tables: readonly FixedTable[] = []) {
   const { prefix, title, width, height } = editor;
-  const { controls, position } = compileEditor(editor);
+  const { controls, position, positionScope } = compileEditor(editor);
   const [, { id: entity, form }] = ownerEntity(prefix);
   return formSections({ template: prefix + "Body", name: title, component: "InPlay", layout: prefix + "View",
-    panel: form, panelName: title, entity, width, height, portals: controls, position, tables });
+    panel: form, panelName: title, entity, width, height, portals: controls, position, positionScope, tables });
 }
 
 export function counterEditor(rule: Adjustment): DataEntry[] {

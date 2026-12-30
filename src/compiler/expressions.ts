@@ -34,7 +34,15 @@ export function guardLoop(flag: string, body: string) {
   return "if ("+flag+" = 0) then\n  "+body.replaceAll("\n","\n  ")+"\nendif";
 }
 
+// Preserve the bindings on each script. Both private locals and
+// shared arguments appear as "var" in the emitted text.
+export const scriptBindings = new WeakMap<object, Scope["parameters"]>();
+
 export class Scope {
+  remember<const T extends readonly unknown[]>(script: T): T {
+    scriptBindings.set(script,this.parameters);
+    return script;
+  }
   constructor(readonly script: ScriptKind = "eval", readonly procedure?: string,
     private readonly namespace = procedure ? privatePrefix : "") {}
   selectionReads?: Set<string>;
@@ -197,7 +205,8 @@ export class Scope {
       throw Error("Reserved procedure parameter name: " + name);
     const previous = this.parameters.get(id);
     if (previous && previous.name !== name) {
-      const error = new Error(`Use the same spelling for parameter ${previous.name} and ${name} in ${owner}.`);
+      const owners = [...new Set([...previous.owners.values(),owner])].join(" and ");
+      const error = new Error(`Parameters ${previous.name} and ${name} in ${owners} differ only in case. Rename one parameter or call the procedures in separate scripts.`);
       if (!this.procedure) throw error;
       // Keep more specific shared-input diagnostics for nested calls.
       this.parameterSpellingError ??= error;

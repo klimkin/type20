@@ -42,6 +42,11 @@ const controlShapes = {
   label: { ...common, body: "array", warning: "boolean?" },
 } satisfies { [K in Control["kind"]]: OptionShape<Extract<Control, { kind: K }>> };
 
+function controlScript<T extends "trigger" | "labeltext">(tag: T, body: Effects) {
+  const scope = new Scope(tag === "trigger" ? "trigger" : "label");
+  return scope.remember([tag,{},renderEffects(body,scope)]);
+}
+
 export function input(c: Control): Portal {
   if (!Object.hasOwn(controlShapes, c.kind)) throw Error("Unknown editor control: " + c.kind);
   const label = "Editor control " + c.id;
@@ -56,7 +61,7 @@ export function input(c: Control): Portal {
       if (c.confirm !== undefined && !c.confirm.trim()) throw Error(label + " — Expected confirmation text");
       if (!c.actions.length) throw Error("Empty button: "+id);
       return ["portal",{ id,style: c.large ? "actBig" : "actSmall" },["action",{ action: "trigger",buttontext: c.label,
-        ...(c.confirm && { confirm: c.confirm }) },["trigger",{},renderEffects(c.actions,new Scope("trigger"))]]];
+        ...(c.confirm && { confirm: c.confirm }) },controlScript("trigger",c.actions)]];
     case "toggle": return ["portal",{ id,style: "chkNormal" },["checkbox",{ field: key(c.bind.id),message: c.label }]];
     case "caption": return ["portal",{ id,style: c.title ? "lblTitle" : "lblNormal" },
       ["label",{ text: c.text,...(c.title && { istitle: "yes" }) }]];
@@ -74,7 +79,7 @@ export function input(c: Control): Portal {
         ...c.choices.map(choice => ["choice",choice] as const)]];
     case "counter": return ["portal",{ id,style: "incrSimple" },["incrementer",{ field: key(c.bind.id) }]];
     case "label": return ["portal",{ id,style: c.warning ? "lblWarning" : "lblNormal" },
-      ["label",{},["labeltext",{},renderEffects(c.body,new Scope("label"))]]];
+      ["label",{},controlScript("labeltext",c.body)]];
   }
 }
 
@@ -133,7 +138,7 @@ export type FixedTable = {
 export function formSections(spec: {
   template: string; name: string; component: string; layout: string;
   panel: string; panelName: string; entity: string; width: number; height: number;
-  portals: Portal[]; position: string; heading?: string;
+  portals: Portal[]; position: string; positionScope?: Scope; heading?: string;
   tables?: readonly FixedTable[];
 }): DataEntry[] {
   const { template, name, component, layout, panel, panelName, entity, width, height, portals, position, heading } = spec;
@@ -146,7 +151,8 @@ export function formSections(spec: {
     ...tables.map(({id,component,template,filter}) => ["portal",{id,style:"tblInvis"},
       ["table_fixed",{component,showtemplate:template,scrollable:"no"},
         ["list",{},read(filter,new Scope("position"))]]] as const),
-    ["template", { id: template, name, compset: key(component) }, ...portals, ["position", {}, position]],
+    ["template", { id: template, name, compset: key(component) }, ...portals,
+      (spec.positionScope ?? new Scope("position")).remember(["position", {}, position])],
     ["layout", { id: layout }, ...(heading ? [["portalref", { portal: heading }] as const] : []),
       ...tables.map(({id},i) => ["portalref",{portal:id,taborder:i+1}] as const),
       ["templateref", { template, dynamic: "yes" }],

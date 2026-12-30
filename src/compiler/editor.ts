@@ -39,6 +39,7 @@ export function compileEditor(editor: Editor) {
     return [input(part.control)];
   });
   if (!controls.length) throw Error("Empty editor");
+  const positionScope = new Scope("position");
   const position = renderEffects(content.map(part => {
     if (!("control" in part)) return part;
     const axes = ["left","top","width","visible"] as const;
@@ -46,8 +47,8 @@ export function compileEditor(editor: Editor) {
       const value = part[axis];
       return axis === "width" && value === "native" ? [] : [`portal[${part.control.id}].${axis} = ${read(value,s)}`];
     }).join("\n"));
-  }),new Scope("position"));
-  return { controls,position };
+  }),positionScope);
+  return { controls,position,positionScope };
 }
 
 type CounterField = { codec?: CounterCodec; field: Saved<string>; length: number; max: number };

@@ -42,6 +42,9 @@ these values before the separate fire die.
 
 These results agree with the installed Pathfinder timing table for
 AttDamMods. Damage inherits at PostAttr 15000 and attack at 21000.
+The Basics panel still showed CMB +15 at counter 4, up from +11
+at counter 0. The general attack bonus reached the maneuver even
+though it came too late for the sword.
 
 The first version of the probe declared `T20Case` and called `T20CASE`
 in evaluation 4. Quick Reload stopped with a missing procedure error.
