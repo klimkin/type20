@@ -440,6 +440,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
         if (facts.context.requireComplete) reasons.push("Missing spell component definition");
       }
       if ((wand || parts?.verbal) && input.components?.speech === undefined) unconfirmed.push("speech");
+      if ((wand || parts?.somatic) && facts.hands === undefined && input.components?.freeHand === undefined)
+        unconfirmed.push("free hand");
       if (!device) {
         if (parts?.material && input.components?.pouch === undefined) unconfirmed.push("component pouch");
         if (parts?.focus && input.components?.focus === undefined) unconfirmed.push("focus");
@@ -448,7 +450,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       if (facts.context.requireComplete && !reasons.length)
         for (const component of unconfirmed) decisions.push("Confirm " + component);
     }
-    if (via.kind === "item" && facts.activation && !reasons.length && !decisions.length) {
+    if (via.kind === "item" && facts.activation && !reasons.length) {
       const item = via.item;
       const { modifier, rolls } = facts.activation;
       reasons.push(...facts.activation.reasons);

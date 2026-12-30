@@ -19,7 +19,7 @@ import { advance, matches, modifier, requirements, skillAbility, type Build, typ
 export type { Build, Level, Progression, Attribute } from "./advancement";
 import { expand, grantAliases, key, shareWornFeats } from "./grants";
 import type { RulePackage } from "./catalog";
-import { cmdBonusFields, explain, evaluator, RuleFailure, type Contribution, type Character, type Entry } from "./pathfinder";
+import { attributes, cmdBonusFields, explain, evaluator, RuleFailure, type Contribution, type Character, type Entry } from "./pathfinder";
 
 export type { RulePackage, Character, Entry };
 export type Diagnostic = { instance: string; id: string; field: string; message: string };
@@ -70,6 +70,33 @@ export type Total = {
 
 function needsOwnId(source: Contribution) {
   return source.timing === "Equipment" || source.timing === "Class";
+}
+
+// JSON can carry null where TypeScript requires a number. Reject invalid
+// facts before native script defaults or arithmetic can turn them into 0.
+function checkNumber(field:string,value:unknown) {
+  if (!Number.isFinite(value)) throw Error("Invalid numeric fact: " + field);
+}
+function validateFacts(request:Request) {
+  const {build,character,health} = request;
+  const facts = build ?? character!;
+  for (const id of attributes)
+    if (build || Object.hasOwn(facts.scores ?? {},id)) checkNumber(id,facts.scores?.[id]);
+  for (const table of [character?.saves,character?.classes,character?.casterLevels,character?.weaponTraining])
+    for (const [id,value] of Object.entries(table ?? {})) checkNumber(id,value);
+  for (const [id,saved] of Object.entries(request.imported ?? {})) checkNumber(id,saved.value);
+  for (const [id,skill] of Object.entries(character?.skills ?? {})) {
+    checkNumber(id,skill.base);
+    if (skill.ranks !== undefined) checkNumber(id,skill.ranks);
+  }
+  if (health) {
+    for (const id of ["hp","maximum","constitution"] as const) checkNumber(id,health[id]);
+    for (const id of ["temporary","nonlethal"] as const) if (health[id] !== undefined) checkNumber(id,health[id]);
+  }
+  if (facts.speed !== undefined || build) checkNumber("speed",facts.speed);
+  if (facts.concentration !== undefined) checkNumber("concentration",facts.concentration);
+  for (const id of ["initiative","level","bab","sneakAttack"] as const)
+    if (character?.[id] !== undefined) checkNumber(id,character[id]);
 }
 
 function targets(character: Character, field: string): string[] {
@@ -137,9 +164,10 @@ export function createSimulator(catalog: RulePackage) {
   const vocabulary = spellVocabulary(catalog.spellTags);
   const records = new Map(catalog.definitions.map(rule => [rule.id, rule]));
   function resolveRules(character:Character, entries:Entry[], classic:boolean, diagnostics:Diagnostic[],
-    failed = new Set<string>()) {
+    failed = new Set<string>(), unresolvedScores:readonly Attribute[] = []) {
     const equipment = character.equipment;
     const unknown = new Map<string, Entry>();
+    for (const id of unresolvedScores) unknown.set(id,{id,instance:"advancement"});
     const attempted = new Set<Entry>();
     let graph, result;
     for (;;) {
@@ -199,6 +227,7 @@ export function createSimulator(catalog: RulePackage) {
     }
   }
   function evaluate(request: Request) {
+    validateFacts(request);
     const { imported, build } = request;
     if (build && !catalog.progression) throw Error("Package has no advancement rules");
     const supplied = [...request.entries];
@@ -233,12 +262,18 @@ export function createSimulator(catalog: RulePackage) {
     },worn,classic);
     const base = advancement?.character ?? request.character!;
     const loadout = request.equipment ?? base.equipment;
-    const training = Object.entries(base.classes ?? {}).flatMap(([id,n]) =>
-      n > 0 ? catalog.progression?.proficiencies?.[id] ?? [] : []);
+    const lists = Object.entries(base.classes ?? {}).filter(([,n]) => n > 0)
+      .map(([id]) => catalog.progression?.proficiencies?.[id]);
+    const training = lists.flatMap(list => list ?? []);
     const equipment = loadout && withProficiencies(loadout,[...training,...base.proficiencies ?? []]);
-    const unknownProficiencies = !loadout || training.length || base.proficiencies ? [] :
-      loadout.items.filter(i => equipped(i) && ((i.weapon && i.weapon.proficient === undefined) ||
-        (i.defense && i.defense.proficient === undefined))).map(i => i.instance);
+    // One confirmed proficiency is enough. A negative inference needs
+    // every class list, or an explicit list for a classless profile.
+    const completeTraining = lists.length ? lists.every(list => list !== undefined) : base.proficiencies !== undefined;
+    const unknownProficiencies = !loadout || completeTraining ? [] : loadout.items.filter((item,index) => {
+      const resolved = equipment!.items[index]!;
+      return equipped(item) && ((item.weapon && item.weapon.proficient === undefined && !resolved.weapon?.proficient) ||
+        (item.defense && item.defense.proficient === undefined && !resolved.defense?.proficient));
+    }).map(i => i.instance);
     const casterLevels = { ...Object.fromEntries(Object.entries(base.classes ?? {})
       .filter(([id,level]) => ["Wizard","Cleric","Druid"].includes(id) && level > 0)), ...base.casterLevels };
     const character: Character = { ...base, casterLevels, ...(equipment && {
@@ -251,7 +286,8 @@ export function createSimulator(catalog: RulePackage) {
     const aliases = new Map<string,string>();
     const controls = new Map<string,string>();
     const entries = classic ? roots : shareWornFeats(records,roots,worn,{ controls,imports:aliases,diagnostics });
-    const { graph,result,unknown } = resolveRules(character,entries,classic,diagnostics);
+    const { graph,result,unknown } = resolveRules(character,entries,classic,diagnostics,
+      new Set(),advancement?.history.at(-1)?.unresolvedScores);
     for (const [id,skill] of Object.entries(character.skills ?? {})) if (skill.ranksUnresolved)
       unknown.set(id,{id:"ranks",instance:"advancement"});
     const { active } = graph;
@@ -333,7 +369,10 @@ export function createSimulator(catalog: RulePackage) {
         overloaded.add(field);
       }
       if (loadDependent) related.push("aSTR");
-      const usesGear = physicalSkill || ["ac","touch","flatFooted","speed","Attack","Initiative","cmb","cmd"].includes(field);
+      // Missing gear also means missing item rules. Their destinations
+      // need not be physical fields (e.g. a cloak affecting Will).
+      const usesGear = !equipment || physicalSkill ||
+        ["ac","touch","flatFooted","speed","Attack","Initiative","cmb","cmd"].includes(field);
       const affected = related.find(id => unknown.has(id));
       if (affected) unavailable.set(field, unknown.get(affected)!);
       else if (usesGear && requireGear) unavailable.set(field,{id:"equipment"});
@@ -347,7 +386,7 @@ export function createSimulator(catalog: RulePackage) {
         totals[field] = { status: "unresolved", sources };
       } else if (!required && !overloaded.has(field) && value !== undefined)
         totals[field] = { status: "calculated", value, base: baseTerms(character, field), sources,
-          ...(usesGear && !equipment && {equipmentOmitted:true}) };
+          ...(!equipment && {equipmentOmitted:true}) };
       else totals[field] = { status: "unresolved", sources };
     }
     for (const [field, saved] of Object.entries(imported ?? {})) {
@@ -677,6 +716,10 @@ export function createSimulator(catalog: RulePackage) {
     return {context:result.context,...strike(character.classes?.Rogue ?? 0,result.scores.aINT,result.limits,input)};
   }
   function spells(request: Request, caster: Caster) {
+    if (caster.casterLevel !== undefined) checkNumber("casterLevel",caster.casterLevel);
+    if (caster.startingIntelligence !== undefined) checkNumber("startingIntelligence",caster.startingIntelligence);
+    for (const table of [caster.capacityScores,caster.learningOverrides])
+      for (const [id,value] of Object.entries(table ?? {})) checkNumber(id,value);
     const result = evaluate(request);
     const character = result.advancement?.character ?? request.character!;
     const level = character.classes?.[caster.class];

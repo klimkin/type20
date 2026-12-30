@@ -4,7 +4,7 @@ import { hero, required, type Decision, type Fields, type Options, type Menus, t
 import { chronological, point, program } from "./schedule";
 
 // Base numbers exclude the modifiers calculated here.
-const attributes = ["aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA"] as const;
+export const attributes = ["aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA"] as const;
 type Attribute = typeof attributes[number];
 const saves = { svFort: "aCON", svRef: "aDEX", svWill: "aWIS" } as const;
 type Skill = { base: number; ability?: Attribute; knowledge?: boolean; ranks?: number; ranksUnresolved?: boolean; trainedOnly?: boolean };

@@ -119,6 +119,7 @@ function reviseRanks(awards: RankAward[][], changes: number[], level: number, ou
 type Scores = Partial<Build["scores"]>;
 type Lasting = (base: Character, effects: Entry[], peers:Entry[]) => { scores:Scores; errors:string[] };
 type ScoreStatus = "calculated" | "unresolved";
+type ScoreConflict = {reserved:Entry[]; rejected:Set<string>};
 type Exchange = {level:number; original:Entry; replacement:Entry; lost:Set<string>};
 
 // A ring can host a permanently owned grant. Follow the grant edges
@@ -187,9 +188,9 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   lasting?: Lasting, worn = new Set<Entry>(), classic = false) {
   // A later level can reveal a dependency of a supplied feat. Replay
   // with that exchange refused so subsequent choices see the old feat.
-  // Each retry settles one of at most five fighter exchanges.
+  // Each retry settles a same-level ID or one of at most five exchanges.
   const refused = new Set<number>();
-  const scoreConflicts = new Map<number,Entry[]>();
+  const scoreConflicts = new Map<number,ScoreConflict>();
   for (;;) {
     const result = replay(build,catalog,records,supplied,lasting,worn,refused,classic,scoreConflicts);
     if (result === undefined) continue;
@@ -200,7 +201,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
 }
 
 function replay(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[],
-  lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>, classic:boolean, scoreConflicts:Map<number,Entry[]>) {
+  lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>, classic:boolean, scoreConflicts:Map<number,ScoreConflict>) {
   const exchanges: Exchange[] = [];
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
@@ -287,10 +288,12 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     const present = supplied.filter(e => e.permanentFromLevel === undefined || e.permanentFromLevel <= level);
     const permanent = present.filter(e => e.permanentFromLevel !== undefined);
     const occupied = new Set(entries.map(instanceKey));
+    const conflict = scoreConflicts.get(level) ?? {reserved:[],rejected:new Set<string>()};
+    const circular = "Choice would block a permanent source needed to qualify";
     permanentScores = { ...scores };
     let scoreStatus:ScoreStatus = "calculated";
     if (lasting && permanent.length) {
-      const peers = [...present.filter(e => e.permanentFromLevel === undefined),...entries,...scoreConflicts.get(level) ?? []];
+      const peers = [...present.filter(e => e.permanentFromLevel === undefined),...entries,...conflict.reserved];
       try {
         const adjusted = lasting({ ...build, scores, skills:skillTable(), saves, bab, classes, level }, permanent, peers);
         permanentScores = adjusted.scores;
@@ -500,7 +503,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       const {from,to} = pick.replaceCombatFeat;
       const reject = (reason:string) => issue("replaceCombatFeat",to,reason);
       const rule = records.get(to);
-      if (id !== "Fighter" || n % 4 || !fighterBonuses.has(from))
+      if (conflict.rejected.has(to)) reject(circular);
+      else if (id !== "Fighter" || n % 4 || !fighterBonuses.has(from))
         reject("A prior fighter bonus feat is required at fighter level 4, 8, 12, 16 or 20");
       else if (!rule || rule.component !== "Feat" || rule.tags.includes("Helper.Helper") ||
         learned.has(to) || !catalog.featCategories?.combatFeat?.includes(to))
@@ -597,6 +601,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         }
         if (field === "feat" || field.endsWith("Feat")) {
           const rule = records.get(selectedId);
+          if (conflict.rejected.has(selectedId)) {
+            issue(field,selectedId,circular);
+            continue;
+          }
           if (!rule || rule.component !== "Feat" || rule.tags.includes("Helper.Helper") || learned.has(selectedId)) {
             issue(field, selectedId, "Missing, automatic or duplicate feat");
             continue;
@@ -629,12 +637,21 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     // after its scores were used. Reserve each such key once and replay
     // from the original inputs, including the choices at this level.
     if (lasting && permanent.length) {
-      const reserved = scoreConflicts.get(level) ?? [];
+      const {reserved,rejected} = conflict;
+      // A feat cannot qualify using the very instance it displaces.
+      // Drop that choice and release its reservation before awarding
+      // ranks. Generated feature instances are not selectable feats.
+      const absent = reserved.filter(e => e.instance === undefined && !entries.some(p => instanceKey(p) === e.id));
+      if (absent.length) {
+        for (const entry of absent) rejected.add(entry.id);
+        conflict.reserved = reserved.filter(e => !absent.includes(e));
+        return;
+      }
       for (const entry of reserved) occupied.add(instanceKey(entry));
       const added = entries.filter(e => !occupied.has(instanceKey(e)) &&
         permanent.some(p => instanceKey(p) === instanceKey(e)));
       if (added.length) {
-        scoreConflicts.set(level,[...reserved,...added]);
+        scoreConflicts.set(level,{reserved:[...reserved,...added],rejected});
         return;
       }
     }

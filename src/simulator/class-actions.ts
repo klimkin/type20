@@ -21,10 +21,15 @@ export function familiarStats(level:number, master:Character, dice:number, hp:nu
     ...(master.bab !== undefined && {bab:master.bab}) };
   if (!base) return derived;
   const ranks = {...base.ranks};
-  for (const [id,skill] of Object.entries(master.skills ?? {}))
-    if (skill.ranks) ranks[id] = Math.max(ranks[id] ?? 0,skill.ranks);
+  const unresolvedRanks:string[] = [];
+  for (const [id,skill] of Object.entries(master.skills ?? {})) {
+    if (skill.ranksUnresolved) {
+      delete ranks[id];
+      unresolvedRanks.push(id);
+    } else if (skill.ranks) ranks[id] = Math.max(ranks[id] ?? 0,skill.ranks);
+  }
   const saves = master.saves;
-  return {...derived, ranks, effectiveDice:Math.max(base.dice,dice), naturalArmor:base.naturalArmor+step,
+  return {...derived, ranks, unresolvedRanks, effectiveDice:Math.max(base.dice,dice), naturalArmor:base.naturalArmor+step,
     ...(master.bab !== undefined && {melee:master.bab+base.sizeAttack+modifier(Math.max(base.strength,base.dexterity))}),
     saves:{
       ...(saves?.svFort !== undefined && {svFort:Math.max(2,saves.svFort)+modifier(base.constitution)}),

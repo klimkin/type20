@@ -7,6 +7,11 @@ Use a field only when its inputs are resolved. A saved value in
 writes can recover independent facts. It cannot establish that the
 missing contribution was zero.
 
+Omit unknown optional character facts. Builds need all six base
+abilities. The simulator rejects invalid numeric facts such as a JSON
+`null` ability, a nonfinite imported total or a nonnumeric capacity
+override before applying any defaults.
+
 The [Pathfinder simulator](../src/simulator/index.ts) runs supported rules on
 a supplied character. The public API and the [test adapter](../test/simulation/pathfinder.ts)
 share an evaluator. Neither requires a Hero Lab install.
@@ -57,14 +62,16 @@ For a play decision set `requireComplete: true` on the request. Supply
 `equipment: { size: "medium", items: [] }` for an unequipped Medium hero.
 Supply current `health` or explicitly set `healthUnrestricted: true` to
 ignore health restrictions. Supplied health always takes precedence.
-Incomplete play context blocks checks, spending, casting and rest, and
-withholds equipment-dependent totals, including imports.
+Incomplete play context blocks checks, spending, casting and rest.
+Without a loadout, complete play withholds all totals, including
+imports, because item rules can change any of them. With a supplied
+loadout, unresolved equipment blocks physical totals.
 
 The default allows scoped previews such as the Will example above.
 Inspect `context.missing` before using a proposal. The context identifies
 the equipment source (`request` before `character`) and whether health is
 `supplied` or `unrestricted`. Both can be `unknown` or `unresolved`.
-An equipment-dependent calculation made without a loadout carries
+A native total calculated without a loadout carries
 `equipmentOmitted: true`. The same context accompanies check, attack,
 control, master strike, rest, spellcasting and activation results.
 Callers who accept a preview take responsibility for omitted restrictions.
@@ -364,6 +371,9 @@ Before accepting a build, check both `advancement.issues` and sheet
 can collide with a learned feat, including one chosen at that level,
 or an undated entry. Current equipment and active timeline rules without
 an acquisition level occupy their instances on the final step only.
+If a feat can qualify only by using the bonus of the very instance
+it would displace, the simulator rejects the choice and releases its
+reservation before calculating ranks. Give the bonus a separate ID.
 The permanent pass checks those occupied IDs without applying any
 temporary bonuses. A failed pass sets `advancement.scoreStatus` and the
 affected history steps to `unresolved`. Each step lists `unresolvedScores`.
@@ -374,7 +384,11 @@ Missing scores are absent from `permanentScores` and the corresponding
 ability's `lasting` field. Dependent prerequisites cannot pass on base
 scores alone. Unknown Intelligence withholds rank awards, the cumulative
 budget and open rank choices. `unresolvedRanks` lists affected skill
-selections. The original build retains them for replay. Unknown
+selections. A familiar with base statistics also lists unresolved rank
+comparisons and omits those skills from its rank totals. The original
+build retains the selections for replay. A missing permanent definition
+has no known set of writes. The affected step withholds all six scores,
+including on the current sheet if it affects the final step. Unknown
 Constitution withholds HP. A missing resource maximum cannot authorize
 spending. Such pools appear in `unresolvedPools` with their expenditure
 and recovery schedule. A valid reset clears spending even if the
@@ -458,7 +472,9 @@ union of the class proficiency lists and additional `proficiencies`
 override this. Without training data or an explicit flag, the preview
 shows nonproficient penalties and lists the affected equipped items in
 `context.unknownProficiencies`. Complete play requires confirmation.
-An explicit empty list declares no additional proficiencies.
+One known list can establish proficiency. To infer nonproficiency,
+the simulator needs a list for every class with levels, or an explicit
+list (possibly empty) if no classes were supplied.
 Match the IDs in your own progression, including specific
 weapons. Fighter training applies the strongest selected group. Use
 `slot` on worn items and `equipment.slots` for capacity overrides.
@@ -486,7 +502,8 @@ class levels and advancement. A cast lists ordinary component assumptions
 in `unconfirmed`. Complete play requires a component definition and asks
 for missing confirmations such as speech, a pouch or a focus before
 proposing any cost. Use an empty component definition for a spell
-known to require none.
+known to require none. A preview without gear also flags an assumed
+free hand for gestures or holding a wand.
 
 At build time, `buildRulesPackage` accepts a spell list, power tables and
 character progression alongside the compiled rules. An optional spell

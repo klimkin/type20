@@ -16,6 +16,39 @@ const pc: Request = { build, entries:[], equipment:{ size:"medium", items:[sword
 const wand: SpellItem = { id:"wand", spell:"protectionFromEvil", kind:"wand", tradition:"Wizard", casterLevel:1, charges:2 };
 const target = { instance:"ward", targets:["pc"] };
 
+// Core Wizard weapon list and simulator completeness contract. A
+// missing class table cannot disprove proficiency in a martial weapon.
+test("a known proficiency suffices but a missing multiclass list cannot imply a penalty", () => {
+  const character = {scores,bab:3,classes:{Wizard:1,Barbarian:3}};
+  const request = {character,entries:[],requireComplete:true,healthUnrestricted:true} as const;
+  const attack = (id:string,proficiencies?:string[]) => api.attack({...request,
+    character:{...character,...(proficiencies && {proficiencies})},
+    equipment:{size:"medium",items:[{...sword,id}]}},{weapon:"blade",mode:"single"});
+  expect(attack("wLongsword")).toMatchObject({available:false,context:{unknownProficiencies:["blade"]}});
+  expect(attack("wLongsword",["martial"]).available).toBe(true);
+  expect(attack("wDagger").available).toBe(true);
+});
+
+// Core Use Magic Device is trained only. Target and component choices
+// cannot hide an independent training requirement or trigger a roll.
+test("device eligibility remains visible with outstanding decisions", () => {
+  const character = {scores,skills:{skUseMagic:{base:0,ranks:0,ability:"aCHA" as const}}};
+  for (const kind of ["wand","scroll"] as const) {
+    const item = {...wand,kind,deciphered:true};
+    const request = {character,entries:[]};
+    const preview = api.activate(request,item,{instance:"a"});
+    expect(preview.unconfirmed).toContain("free hand");
+    const strict = api.activate({...request,equipment:{size:"medium",items:[]},requireComplete:true,
+      healthUnrestricted:true},item,{instance:"a",rolls:{activate:20}});
+    for (const result of [preview,strict]) {
+      expect(result.reasons).toContain("Training required");
+      expect(result.decisions).toContain("Choose a target");
+      expect(result.checks).toEqual([]);
+      expect(result.costs).toEqual([]);
+    }
+  }
+});
+
 // Core Rulebook, Magic, Casting Time and Arcane Eye. The ongoing cast occupies its actor.
 test("the pending actor cannot spend another slot or activate an item", () => {
   const wizard: Caster = { id:"arcane", class:"Wizard", actor:"pc", school:"universalist", preparations:[

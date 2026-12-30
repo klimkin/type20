@@ -42,10 +42,21 @@ test("omitted gear and health stay unknown and complete play requires confirmati
   expect(preview.maximumHP).toBe(14);
   expect(preview.defenses.evasion).toBeUndefined();
   expect(preview.totals.ac!.equipmentOmitted).toBe(true);
+  expect(use("protectionFromEvil",1,request)(ward).unconfirmed).toContain("free hand");
   expect(api.rest(request).next!.health).toBeUndefined();
   const equipment = {size:"medium" as const,items:[]};
   const strict = {...request,requireComplete:true};
   expect(api.evaluate(strict).totals.ac!.status).toBe("unresolved");
+  // An unknown loadout can also change saves, damage or mental skills
+  // through an item rule, including on a saved snapshot.
+  for (const id of ["svWill","Damage","skSpellcr"]) {
+    expect(preview.totals[id]!.equipmentOmitted).toBe(true);
+    expect(api.evaluate(strict).totals[id]!.status).toBe("unresolved");
+    const imported = {[id]:{value:5,includes:[]}};
+    expect(api.evaluate({...request,imported}).totals[id]!.status).toBe("imported");
+    expect(api.evaluate({...strict,imported}).totals[id]).toMatchObject({status:"unresolved",lastKnown:5});
+    expect(api.evaluate({...strict,equipment,imported}).totals[id]!.status).toBe("imported");
+  }
   for (const incomplete of [strict,{...strict,equipment},{...strict,healthUnrestricted:true as const}]) {
     expect(use("protectionFromEvil",1,incomplete)(ward)).toMatchObject({available:false,costs:[],effects:[]});
     expect(api.check(incomplete,"skStealth",{die:12}).total).toBeUndefined();

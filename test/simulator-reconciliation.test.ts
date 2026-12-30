@@ -227,6 +227,59 @@ test("sheet collisions reach the latest level and unknown ranks cannot assert la
   expect(engine.evaluate({...next,entries:[entry]}).resources[0]).toMatchObject({spent:0,maximum:6});
 });
 
+// Aim requires INT 13. It cannot qualify by displacing Mind, the
+// source of the required bonus. Core Wizard with Int 14 gets 4 ranks
+// per level including the retroactive increase for the first Hit Die.
+test("a circular choice is rejected without keeping its instance reserved", () => {
+  const levels = Array.from({length:5},(_,i) => ({class:"Wizard",roll:4,...(i===2 && {choices:{feat:["fAim"]}})}));
+  const input = {build:{scores,speed:30,levels},entries:[{id:"pMind",instance:"fAim",permanentFromLevel:2}]};
+  const result = api.evaluate(input);
+  expect(result.advancement!.issues).toMatchObject([{level:3,field:"feat",id:"fAim"}]);
+  expect(result.advancement!.choices.feat).toBeUndefined();
+  expect(result.advancement!.history.map(h => h.intelligence)).toEqual([10,14,14,14,14]);
+  expect(result.advancement!.ranks).toBe(20);
+  expect(result.scores.aINT).toBe(14);
+});
+
+// Core Wizard, Familiar Basics. The familiar uses the greater rank
+// count. Neither an unresolved comparison nor a missing dated rule
+// supplies an upper bound (simulator unknown-information contract).
+test("unresolved ranks reach familiars and missing permanent rules cannot restore raw scores", () => {
+  const reader = adjustment({id:"pClimb",name:"Climb",effects:[
+    when(atLeast(skillRanks(skills.climb),1),add(checks.will,2))]});
+  const engine = createSimulator(buildRulesPackage({revision:"familiar",progression:coreProgression,
+    spells:coreSpells},mind,drill,reader));
+  const level = {class:"Wizard",roll:4,ranks:["skClimb"]};
+  const build = {scores:{...scores,aINT:16},levels:[level,level],speed:30};
+  const caster:Caster = {id:"w",class:"Wizard",bond:"familiar",preparations:[],
+    familiar:{kind:"cat",inReach:true,withinMile:true,base:{dice:1,naturalArmor:0,sizeAttack:2,
+      strength:3,dexterity:15,constitution:10,wisdom:12,ranks:{skClimb:1,skStealth:2}}}};
+  const conflict = [{id:"pMind",permanentFromLevel:2,instance:"x"},{id:"pDrill",instance:"x"}];
+  for (const entries of [conflict,[{id:"pMissing",permanentFromLevel:2}]]) {
+    const request = {build,entries:[...entries,{id:"pClimb"}]};
+    const result = engine.evaluate(request);
+    expect(result.scores.aINT).toBeUndefined();
+    expect(result.totals.svWill!.status).toBe("unresolved");
+    const stats = engine.spells(request,caster).familiarStats!;
+    expect(stats).toMatchObject({unresolvedRanks:["skClimb"],ranks:{skStealth:2}});
+    expect(stats).not.toHaveProperty("ranks.skClimb");
+  }
+  expect(engine.spells({build,entries:[]},caster).familiarStats).toMatchObject({ranks:{skClimb:2,skStealth:2}});
+});
+
+// Simulator input contract. JSON null and nonfinite values are invalid
+// numbers. An omitted character ability remains supported.
+test("invalid numeric inputs cannot become script defaults, imports or capacities", () => {
+  const entries = [{id:"pMind"}];
+  for (const value of [JSON.parse("null"),NaN,Infinity]) {
+    expect(() => api.evaluate({character:{scores:{aINT:value}},entries})).toThrow("Invalid numeric fact: aINT");
+    expect(() => api.evaluate({build,entries,imported:{svWill:{value,includes:[]}}})).toThrow("Invalid numeric fact: svWill");
+    expect(() => api.evaluate({build,entries,health:{hp:value,maximum:10,constitution:10}})).toThrow("Invalid numeric fact: hp");
+    expect(() => api.spells({build:wizard,entries},{...mage,capacityScores:{aINT:value}})).toThrow("Invalid numeric fact: aINT");
+  }
+  expect(api.evaluate({character:{},entries}).scores.aINT).toBeUndefined();
+});
+
 // Core Cleric, Hit Points, Channel Energy and Air Domain. Unknown
 // Constitution, Wisdom and Charisma cannot supply their dependent limits.
 test("lost ability sources withhold HP and cleric capacities independently of caster level", () => {
