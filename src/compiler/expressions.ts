@@ -136,7 +136,7 @@ export class Scope {
   // Classic reserves these words even in local declarations (docs/simulator.md).
   private names = new Set(reserved);
   // Reserve names case-insensitively, but Classic only shares exact spellings.
-  private readonly spellingErrors = new Map<string,Error>();
+  private readonly declarations: { name: string; first: string; owner: string }[] = [];
   readonly parameters = new Map<string,ParameterBinding>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
@@ -172,8 +172,15 @@ export class Scope {
     return name;
   }
   checkParameterSpelling(name?: string) {
-    const error = name === undefined ? this.spellingErrors.values().next().value : this.spellingErrors.get(name);
-    if (error) throw error;
+    const conflict = this.declarations.find(d => d.first !== d.name && (name === undefined || d.name === name));
+    if (!conflict) return;
+    // The binding merges all case variants. Report only the owners of
+    // this pair, including calls made after the first conflict.
+    const { first, name: other } = conflict;
+    const owners = new Set(this.declarations.filter(d => d.name === first || d.name === other).map(d => d.owner));
+    const advice = this.procedure && owners.has(this.procedure)
+      ? "Rename one parameter." : "Rename one parameter or call the procedures in separate scripts.";
+    throw Error(`Parameters ${first} and ${other} in ${[...owners].join(" and ")} differ only in case. ${advice}`);
   }
   bound(name: string,kind: string) {
     const binding = this.parameters.get(name.toLowerCase());
@@ -221,16 +228,9 @@ export class Scope {
         (id.startsWith(nestedPrefix) && /^[0-9a-f]{4}[0-9a-z]{1,2}$/.test(id.slice(nestedPrefix.length))))
       throw Error("Reserved procedure parameter name: " + name);
     const previous = this.parameters.get(id);
-    if (previous && previous.name !== name) {
-      const owners = [...new Set([...previous.owners.values(),owner])].join(" and ");
-      const advice = this.procedure && previous.owners.has(this.procedure.toLowerCase())
-        ? "Rename one parameter." : "Rename one parameter or call the procedures in separate scripts.";
-      const error = new Error(`Parameters ${previous.name} and ${name} in ${owners} differ only in case. ${advice}`);
-      if (!this.procedure) throw error;
-      // Defer to shared-input diagnostics unless the script references
-      // the conflicting spelling before we finish rendering it.
-      this.spellingErrors.set(name,error);
-    }
+    this.declarations.push({ name, first: previous?.name ?? name, owner });
+    // Procedures defer spelling errors to allow more specific shared-input diagnostics.
+    if (!this.procedure && previous && previous.name !== name) this.checkParameterSpelling(name);
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);
     const binding = previous ?? { name, kind, owners: new Map<string,string>(), assignments: 0, referenced: false };
