@@ -529,6 +529,13 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   const error = /amount and Amount in ProcA and ProcB differ only in case.*separate scripts/;
   expect(() => build(first,b.invoke())).toThrow(error);
   expect(() => build(first,second,read)).toThrow(error);
+  for (const id of ["ProcA","PROCA"]) {
+    const variant = p.callable(id,{ Amount: "number" }).invoke({ Amount: 2 });
+    expect(() => build(first,variant)).toThrow(/in ProcA differ only in case\. Use the spelling declared by the procedure\.$/);
+  }
+  const clash = p.callable("Text",{ amount: "string" }).invoke({ amount: "x" });
+  expect(() => build(first,second,clash)).toThrow(/in ProcA and ProcB and Text differ only in case/);
+  expect(() => generate(p.on("display",[first,second,clash]))).toThrow(error);
   expect(() => build(first,second,p.set(b.parameters.Amount,4))).toThrow(error);
   expect(() => build(second,first,p.set(p.state.value(),a.parameters.amount)))
     .toThrow(/Amount and amount in ProcB and ProcA differ only in case/);
