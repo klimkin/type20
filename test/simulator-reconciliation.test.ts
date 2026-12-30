@@ -87,6 +87,31 @@ test("lost Intelligence reduces open rank choices without deleting prior selecti
   expect(debt.outstanding.filter(i => i.field === "ranks")).toEqual([{level:9,field:"ranks",remaining:2}]);
 });
 
+// Core Rogue and Warrior ranks, Intelligence minimum, Skilled and favored
+// class benefits. Retroactive awards open at the increase (docs/simulator.md).
+test("rank losses follow each Hit Die back to the level that awarded the ranks", () => {
+  const change = (id:string,amount:number) => adjustment({id,name:id,effects:[add(abilityScore("INT"),amount)]});
+  const engine = createSimulator(buildRulesPackage({revision:"awards",progression:coreProgression},
+    change("pLoss",-6),change("pDrain",-4),change("pRise",4),change("pUp",2),change("pDown",-2)));
+  const warrior = {class:"Warrior",roll:4};
+  const open = (levels:Build["levels"],effects:string[],human = false) => {
+    const build = {levels,scores,speed:30,...(human && {races:["rHuman"],favored:"Warrior"})};
+    const entries = effects.flatMap((id,i) => id ? [{id,instance:"step"+i,permanentFromLevel:i+1}] : []);
+    const result = engine.evaluate({build,entries}).advancement!;
+    expect(result.issues).toEqual([]);
+    return [result.ranks,...result.outstanding.filter(i => i.field === "ranks").map(i => [i.level,i.remaining])];
+  };
+  expect(open([{class:"Rogue"},warrior,warrior],["","","pLoss"])).toEqual([7,[1,5],[2,1],[3,1]]);
+  const favored = {...warrior,benefit:"rank" as const};
+  expect(open([favored,favored,favored],["","","pLoss"],true)).toEqual([9,[1,3],[2,3],[3,3]]);
+  const spent = {...warrior,ranks:["skClimb","skSwim"]};
+  const fourth = {...warrior,increase:"aSTR" as const};
+  expect(open([spent,spent,spent,fourth,warrior],["","","pRise","","pDrain"])).toEqual([10,[4,2],[5,2]]);
+  const levels = [warrior,warrior,warrior,fourth];
+  expect(open(levels,["","pUp","pUp","pDown"])).toEqual([12,[1,2],[2,4],[3,3],[4,3]]);
+  expect(open([...levels,warrior],["","pUp","pUp","pDown","pDown"])).toEqual([10,[1,2],[2,2],[3,2],[4,2],[5,2]]);
+});
+
 // Simulator contract. Only dated sources affect lasting scores, while
 // all active instances must have unique IDs on the sheet.
 test("preview distinguishes a failed score calculation from a sheet-only collision", () => {

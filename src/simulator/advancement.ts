@@ -76,6 +76,44 @@ export function requirements(rule: Definition, options: Options) {
   return reasons;
 }
 
+// Each Hit Die can earn extra ranks at a later level. Keep those
+// increases separate so a subsequent loss reverses the right awards.
+type RankAward = { level: number; count: number };
+function reviseRanks(awards: RankAward[][], changes: number[], level: number, outstanding: Choice[]) {
+  const lost = new Map<number,number>();
+  for (const [index,change] of changes.entries()) {
+    const die = awards[index]!;
+    if (change > 0) die.push({level,count:change});
+    let loss = -change;
+    while (loss > 0) {
+      const latest = die[die.length - 1]!;
+      const removed = Math.min(loss,latest.count);
+      lost.set(latest.level,(lost.get(latest.level) ?? 0) + removed);
+      latest.count -= removed;
+      if (!latest.count) die.pop();
+      loss -= removed;
+    }
+  }
+  const delta = changes.reduce((sum,n) => sum + n,0);
+  if (delta >= 0) return delta;
+  // Preserve actual skill selections. Where the withdrawn award has
+  // already been spent, use the newest remaining open choices first.
+  let loss = -delta;
+  const open = outstanding.filter(choice => choice.field === "ranks");
+  for (const choice of open) {
+    const removed = Math.min(choice.remaining,lost.get(choice.level) ?? 0);
+    choice.remaining -= removed;
+    loss -= removed;
+  }
+  for (const choice of open.reverse()) {
+    const removed = Math.min(choice.remaining,loss);
+    choice.remaining -= removed;
+    loss -= removed;
+    if (!choice.remaining) outstanding.splice(outstanding.indexOf(choice),1);
+  }
+  return delta;
+}
+
 export function advance(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[] = [],
   lasting?: (base: Character, effects: Entry[]) => Record<string,number>, worn = new Set<Entry>()) {
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
@@ -95,6 +133,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const outstanding: Choice[] = [];
   const issues: Issue[] = [];
   const entries: Entry[] = [];
+  const awards: RankAward[][] = [];
   // A later instance conflict cannot revoke an already earned feat.
   // Replaying a revised build starts with a fresh history.
   const learned = new Set<string>();
@@ -164,30 +203,14 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     // reduces the cumulative budget, never the player's chosen skills.
     const currentInt = modifier(permanentScores.aINT);
     const adjustment = (base:number) => Math.max(1,base + currentInt) - Math.max(1,base + priorInt);
-    const retroactive = currentInt === priorInt ? 0 :
-      history.reduce((sum,step) => sum + adjustment(catalog.classes[step.class]!.ranks),0);
-    const award = Math.max(1,spec.ranks + currentInt) + racialRanks + Number(favored && pick.benefit === "rank");
+    const retroactive = currentInt === priorInt ? 0 : reviseRanks(awards,
+      history.map(step => adjustment(catalog.classes[step.class]!.ranks)),level,outstanding);
+    const count = Math.max(1,spec.ranks + currentInt);
+    awards.push([{level,count}]);
+    const award = count + racialRanks + Number(favored && pick.benefit === "rank");
     totalRanks += award + retroactive;
     const available = totalRanks - spentRanks;
     const allowance = Math.min(award + Math.max(0,retroactive), Math.max(0,available));
-    if (retroactive < 0) {
-      // Withdraw each earlier level's unspent increase first, then
-      // reduce the newest open choices if earlier ranks were spent.
-      let loss = -retroactive;
-      const open = outstanding.filter(choice => choice.field === "ranks");
-      for (const choice of open) {
-        const base = catalog.classes[history[choice.level - 1]!.class]!.ranks;
-        const removed = Math.min(choice.remaining,-adjustment(base));
-        choice.remaining -= removed;
-        loss -= removed;
-      }
-      for (const choice of open.reverse()) {
-        const removed = Math.min(choice.remaining,loss);
-        choice.remaining -= removed;
-        loss -= removed;
-        if (!choice.remaining) outstanding.splice(outstanding.indexOf(choice),1);
-      }
-    }
     const requested = pick.ranks ?? [];
     if (available < 0 || requested.length > allowance) issue("ranks", id, "Skill rank budget exceeded");
     let spent = 0;
