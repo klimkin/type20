@@ -31,10 +31,11 @@ export function evaluations(thing: Element): Evaluation[] {
 }
 
 export function program(events: Evaluation[], procedures: ReadonlyMap<string,string>,
-  component: string | undefined, names: string[], index = 0) {
-  const titles = titlePlan([...events].sort(chronological), procedures);
-  return events.map(({ body, ...time }) => {
-    const run = script(body, time.label, procedures, titles);
+  component: string | undefined, names: string[], index = 0, explain = false) {
+  const titles = explain ? titlePlan([...events].sort(chronological), procedures) : undefined;
+  return events.map(event => {
+    const { body, ...time } = event;
+    const run = script(body, time.label, procedures, titles?.get(event));
     const evaluate = (fields: Fields, options: Options = {}) => run(fields, {
       ...options, ...(component && { component }),
       knownTags: options.knownTags ? [...names, ...options.knownTags] : names,

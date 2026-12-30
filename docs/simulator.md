@@ -66,6 +66,8 @@ pick is an active entry, the diagnostic belongs to that entry. Other
 contributions from the rule remain in effect. The simulator traces
 possible dependencies through local variables, successive loop iterations,
 procedure arguments, early exits and fields shared by one entry's scripts.
+Copies follow the actual pick through menu choices, focus changes and
+reads of `livename`. Separate procedure calls can label different picks.
 The trace includes recipients at each write and those identifiable
 when a check-dependent condition runs. It can withhold titles
 conservatively across branches and iterations. Custom programs should

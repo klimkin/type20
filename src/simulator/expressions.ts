@@ -3,6 +3,7 @@ import type { TagUse } from "./tags";
 // Evaluate the emitted subset as typed operations, without executing source text.
 export type Value = number | string;
 export type Fields = Record<string, Value>;
+export type TitleBinding = { checks: Set<string>; copies: Set<TitleBinding> };
 export type PickState = { fields: Fields; tags: string[] };
 export type Hero = {
   tags: string[];
@@ -71,7 +72,8 @@ export type Options = Menus & {
   bonuses?: { field: string; target: string; amount: number }[];
   onAbility?: (id: string) => void;
   onTitleCheck?: (id: string) => void;
-  titleTrace?: Map<object, { checks: Set<string>; owners: Set<Fields> }>;
+  onTitleCopy?: (owner: Fields) => void;
+  titleTrace?: { bindings: Map<object, TitleBinding>; written: Map<Fields, Set<TitleBinding>> };
   onWrite?: (owner: Fields, field: string, delta: number) => void;
   notes?: { target: string; text: string; source: string }[];
   extraDamage?: { target: string; text: string; type: string }[];
@@ -324,7 +326,11 @@ function reference(token: string, use: TagUse): Expression {
     return f => Number(!!selected(f, token, chosenTag[1]!)?.tags.includes(tag));
   }
   const chosenName = /^(?:root\.)?field\[(pChosen2?|usrChosen[1234])\]\.chosen\.livename$/.exec(token);
-  if (chosenName) return f => required(selected(f, token, chosenName[1]!)?.fields.livename, token);
+  if (chosenName) return f => {
+    const fields = required(selected(f, token, chosenName[1]!)?.fields, token);
+    f.onTitleCopy?.(fields);
+    return required(fields.livename, token);
+  };
   const focused = /^focus\.tagis\[(\w+\.\w+)\]$/.exec(token);
   if (focused) {
     const tag = use(focused[1]!);
@@ -379,6 +385,11 @@ function reference(token: string, use: TagUse): Expression {
     };
   }
   const [owner,key] = location(token);
+  if (key === "livename") return f => {
+    const fields = owner(f);
+    f.onTitleCopy?.(fields);
+    return required(fields[key],token);
+  };
   if (key === "skTotal" || key === "svTotal") return f => {
     const fields = owner(f);
     if (typeof fields.id === "string") f.onTitleCheck?.(fields.id);

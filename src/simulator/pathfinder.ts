@@ -1,6 +1,6 @@
 import { protection, type Equipment } from "./equipment";
 import type { Definition, RulePackage } from "./catalog";
-import { hero, required, type Fields, type Options, type Menus, type PickState } from "./expressions";
+import { hero, required, type Fields, type TitleBinding, type Options, type Menus, type PickState } from "./expressions";
 import { chronological, point, program } from "./schedule";
 
 // Base numbers exclude the modifiers calculated here.
@@ -209,7 +209,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
   return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
     const checkReads = new Map<Fields, Set<string>>();
-    const traces: NonNullable<Options["titleTrace"]>[] = [];
+    const written = new Map<Fields, Set<TitleBinding>>();
     const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } = native(base, changes);
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
@@ -268,9 +268,8 @@ export function evaluator(catalog: RulePackage, explain = false) {
       if (!adjustment && first) bind("usrChosen1", first);
       if (second) bind(adjustment ? "pChosen2" : "usrChosen2", second);
       selections[key] = { menus, menuTags, ...(chosen && { chosen }) };
-      const titleTrace: NonNullable<Options["titleTrace"]> = new Map();
-      if (explain) traces.push(titleTrace);
-      if (!programs.has(id)) programs.set(id, program(thing.events, procedures[thing.document]!, component, catalog.tags));
+      const titleTrace = { bindings: new Map<object, TitleBinding>(), written };
+      if (!programs.has(id)) programs.set(id, program(thing.events, procedures[thing.document]!, component, catalog.tags, 0, explain));
       for (const job of programs.get(id)!) events.push({ ...job, run() {
         const source = { id, instance: key, name, timing: job.label };
         const bonuses: NonNullable<Options["bonuses"]> = [];
@@ -310,13 +309,18 @@ export function evaluator(catalog: RulePackage, explain = false) {
       catch (error) { throw new RuleFailure(entry, error); }
     }
     for (const event of events.sort(chronological)) event.run();
-    for (const trace of traces) for (const { checks, owners } of trace.values()) {
-      if (!checks.size) continue;
-      for (const owner of owners) {
-        const reads = checkReads.get(owner) ?? new Set<string>();
-        for (const id of checks) reads.add(id);
-        checkReads.set(owner, reads);
+    // Follow copies after all scripts have run. A loop can read back its
+    // own title, so visit each binding at most once per recipient.
+    for (const [owner, writes] of written) {
+      const reads = new Set<string>(), seen = new Set<TitleBinding>(), pending = [...writes];
+      while (pending.length) {
+        const row = pending.pop()!;
+        if (seen.has(row)) continue;
+        seen.add(row);
+        for (const id of row.checks) reads.add(id);
+        pending.push(...row.copies);
       }
+      if (reads.size) checkReads.set(owner, reads);
     }
     return { gear: gear(), local, changes, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
   };

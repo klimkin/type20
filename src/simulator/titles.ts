@@ -6,21 +6,20 @@ export function scriptLines(source: string) {
 }
 
 type Loop = { source: string };
-type Destination = { target: string; loop?: Loop };
-type Line = { reads: Set<Destination>; writes: Set<Destination>; guards: Set<Destination>; loop?: Loop };
-export type TitlePlan = Map<string, Map<number, Line>>;
+type Destination = { target: string; replace: boolean; loop?: Loop };
+type Line = { reads: Set<Destination>; writes: Set<Destination>; guards: Set<Destination>; loop?: Loop; call?: TitlePlan };
+export type TitlePlan = Map<number, Line>;
 type Input = { from: Input[]; control?: Input[]; check?: Line; guard?: Line };
 type Variables = Map<string, Input>;
 
-export function titlePlan(events: readonly { body: string }[], procedures: ReadonlyMap<string,string>) {
-  const plan: TitlePlan = new Map();
-  const check = /\[(skTotal|svTotal)\]/;
+export function titlePlan<T extends { body: string }>(events: readonly T[], procedures: ReadonlyMap<string,string>) {
+  const plan = new Map<T, TitlePlan>();
+  const check = /\[(skTotal|svTotal|livename)\]|\.chosen\.livename\b/;
   if (!events.some(e => check.test(e.body)) && ![...procedures.values()].some(body => check.test(body))) return plan;
   const fields: Variables = new Map();
   const privateLocals = new Map<string, Variables>();
   const stack = new Set<string>();
   const titles = new Map<Destination, Input>();
-  const collectionsBySource = new Map<string, Map<number, Loop>>();
 
   // Give a loop its own input nodes. The last value on one pass feeds the
   // next pass, without changing what an earlier script read before the loop.
@@ -41,20 +40,38 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
     return value;
   }
 
-  function walk(source: string, locals: Variables, outer: Input, conditional = false, collection?: Loop) {
+  // Inside a branch or iteration an assignment replaces the old value.
+  // Keep the skipped path only at the join, including procedure outputs.
+  const scopes: Map<Variables, Variables>[] = [];
+  function assign(store: Variables, name: string, value: Input) {
+    const previous = slot(store,name);
+    for (const scope of scopes) {
+      let saved = scope.get(store);
+      if (!saved) scope.set(store, saved = new Map());
+      if (!saved.has(name)) saved.set(name, previous);
+    }
+    store.set(name,value);
+  }
+  function join() {
+    for (const [store, saved] of scopes.pop()!)
+      for (const [name, prior] of saved) store.set(name,{ from: [prior, store.get(name)!] });
+  }
+
+  function walk(source: string, locals: Variables, outer: Input, collection?: Loop): TitlePlan {
     const lines = scriptLines(source);
-    const trace = plan.get(source) ?? new Map<number, Line>();
-    plan.set(source, trace);
-    const sites = collectionsBySource.get(source) ?? new Map<number, Loop>();
-    collectionsBySource.set(source,sites);
+    // Call sites may pass different arguments and operate on different
+    // recipients, even when their procedure text is identical.
+    const trace: TitlePlan = new Map();
     const guards = [outer];
     const loops: Input[] = [];
     const collections = [collection];
     const exits: Input[] = [];
+    const depth = scopes.length;
     for (const [i, raw] of lines.entries()) {
       const line = raw.replace(/"[^"]*"/g, "");
       if (/^(endif|loop|next|nexteach)$/.test(line)) {
         guards.pop();
+        join();
         if (line !== "endif" && loops.pop()) {
           for (const [store, start] of iterations.pop()!)
             for (const [name, join] of start) join.from.push(store.get(name)!);
@@ -64,35 +81,39 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
       }
       const control = [guards.at(-1)!, ...exits];
       const input: Input = { from: [...control], control };
-      const guarded = conditional || guards.length > 1 || exits.length > 0;
       if (/^(while |for |foreach )/.test(line)) {
         iterations.push(new Map());
         loops.push(input);
       }
       const current = collections.at(-1);
-      if (line.startsWith("foreach ")) {
-        // A procedure can run more than once. Its compiled statements
-        // and lexical loop identities are shared by all invocations.
-        if (!sites.has(i)) sites.set(i, { source: raw });
-        collections.push(sites.get(i)!);
-      }
+      if (line.startsWith("foreach ")) collections.push({ source: raw });
       function record() {
         let info = trace.get(i);
         if (!info) trace.set(i, info = { reads: new Set(), writes: new Set(), guards: new Set(),
           ...(current && { loop: current }) });
         return info;
       }
-      if (check.test(line)) input.check = record();
       if (/^(?:if\b|elseif\b|while |foreach |doneif\b)/.test(line)) input.guard = record();
       const set = /^(\S+) ([+\-&]?=) (.*)$/.exec(line);
       const rhs = set ? set[3]! : line;
+      if (check.test(rhs)) input.check = record();
       for (const token of rhs.match(/(?:\w+(?:\[\w+\])?\.)*field\[\w+\]\.(?:text|value)|\b\w+\b/g) ?? []) {
         const store = token.includes("[") ? fields : locals;
         if (store === fields || store.has(token)) input.from.push(slot(store,token));
       }
-      if (/^(if\b|while |for |foreach )/.test(line)) guards.push(input);
+      if (/^(if\b|while |for |foreach )/.test(line)) {
+        guards.push(input);
+        scopes.push(new Map());
+      }
+      if (line.startsWith("else")) {
+        join();
+        scopes.push(new Map());
+      }
       if (line.startsWith("elseif")) guards[guards.length - 1] = input;
       if (/^done(if\b|$)/.test(line)) {
+        // An early return preserves the current outputs for the caller.
+        // It cannot affect reads on a path that continued past it.
+        scopes.splice(depth, 0, new Map());
         exits.push(input);
         for (const loop of loops) {
           loop.from.push(input);
@@ -110,30 +131,32 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
           const shared = [...body.matchAll(/^\s*var (\w+) as /gm)].map(m => m[1]!).filter(id => locals.has(id));
           for (const id of shared) callee.set(id, slot(locals,id));
           stack.add(call);
-          walk(body, callee, input, guarded, collections.at(-1));
+          record().call = walk(body, callee, input, collections.at(-1));
           stack.delete(call);
-          for (const id of shared) locals.set(id, callee.get(id)!);
+          for (const id of shared) assign(locals, id, callee.get(id)!);
         }
       }
       if (!set) continue;
       const target = set[1]!;
-      const store = target.includes("[") ? fields : locals;
-      const previous = slot(store,target);
-      const title = target.endsWith("field[livename].text");
-      // A later read can see the combined value. Only the new contribution
-      // belongs to this write, since eachpick can name different recipients.
-      store.set(target, set[2] !== "=" || guarded ? { from: [input, previous] } : input);
-      if (title) {
+      if (target.endsWith("field[livename].text")) {
+        // Resolve copies by the identity of the pick at runtime. Eachpick,
+        // focus and a menu can all refer to the same display field.
         const loop = /^(eachpick|focus)\./.test(target) && collections.at(-1);
-        const destination = { target, ...(loop && { loop }) };
+        const destination = { target, replace: set[2] === "=", ...(loop && { loop }) };
         record().writes.add(destination);
         titles.set(destination, input);
+      } else {
+        const store = target.includes("[") ? fields : locals;
+        const previous = slot(store,target);
+        assign(store, target, set[2] !== "=" ? { from: [input, previous] } : input);
       }
     }
+    while (scopes.length > depth) join();
+    return trace;
   }
   for (const event of events) {
     privateLocals.clear();
-    walk(event.body, new Map(), { from: [] });
+    plan.set(event, walk(event.body, new Map(), { from: [] }));
   }
   // A skipped title has no write to observe. Find the guards influenced
   // by checks, so the interpreter can resolve recipients in that context.

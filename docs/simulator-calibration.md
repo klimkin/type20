@@ -91,3 +91,21 @@ dependent values unresolved pending the caller's decision about lifting,
 dragging or dropping gear. The [Core carrying rules](https://legacy.aonprd.com/coreRulebook/additionalRules.html)
 distinguish these actions. The Classic display above is recorded for
 comparison. The compatibility option currently covers feat multiplicity.
+
+## Repeated procedure calls on different items
+
+On December 29, 2026, Classic 8.9h with Pathfinder 14.19 loaded a
+temporary Type20 build of the `pGuard` case in
+[the title tests](../test/simulator-titles.test.ts). A new unsaved PC
+with no levels carried one each of AAA ioOther and AAA ioPair, both
+unequipped. With the adjustment enabled, the Gear summary showed
+AAA ioOtherFixed at Stealth +0, +4, +6 and +7. AAA ioPair had no suffix
+at +0 and +4, then showed AAA ioPair6 and AAA ioPair7. Classic flagged
+the excess skill ranks used to vary the check.
+
+Both loops call the same procedure on the focused item. Only the first
+uses the Stealth total and runs at +5 or higher. The second passes
+`Fixed` independently. Classic displays the item name plus the suffix.
+The simulator test starts with an empty display field and checks the
+suffix alone. An imported total that crosses the threshold creates
+uncertainty only for ioPair. The PC was discarded without saving.

@@ -299,11 +299,10 @@ const protectedFields = new Set([
   "abilactive","abilact2","actuser","gisequip","trkuser","usrindex",
 ]);
 
-function parse(source: string, resolve: (id: string) => Statement, use: TagUse, plan: TitlePlan, procedureId?: string, trigger = false): Statement {
+function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statement, use: TagUse, plan: TitlePlan, procedureId?: string, trigger = false): Statement {
   const lines = scriptLines(source);
-  const reads = plan.get(source);
   function trace<T>(run: (f: Frame) => T) {
-    const line = reads?.get(cursor - 1);
+    const line = plan.get(cursor - 1);
     if (!line) return run;
     const outputs = [...line.writes].map(dest => ({ dest, owner: location(dest.target)[0] }));
     const guards = [...line.guards].map(dest => ({
@@ -314,27 +313,39 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
       const trace = f.titleTrace;
       if (!trace) return run(f);
       const binding = (dest: object) => {
-        let row = trace.get(dest);
-        if (!row) trace.set(dest, row = { checks: new Set(), owners: new Set() });
+        let row = trace.bindings.get(dest);
+        if (!row) trace.bindings.set(dest, row = { checks: new Set(), copies: new Set() });
         return row;
+      };
+      const record = (dest: object, fields: Fields) => {
+        const row = binding(dest);
+        let writes = trace.written.get(fields);
+        if (!writes) trace.written.set(fields, writes = new Set());
+        writes.add(row);
       };
       // Capture the actual pick at the assignment. A check can precede the
       // loop, be reused by later iterations or be read before focus changes.
-      for (const { dest, owner } of outputs) binding(dest).owners.add(owner(f));
       for (const { dest, owner, items } of guards) {
         // An enclosing condition can skip a whole collection, whereas
         // an inner condition applies only to the pick being visited.
-        const row = binding(dest);
         try {
           if (items && !(dest.target.startsWith("focus.") && f.focus)) {
-            for (const pick of items(f)) row.owners.add(pick.fields);
-          } else row.owners.add(owner(f));
+            for (const pick of items(f)) record(dest, pick.fields);
+          } else record(dest, owner(f));
         } catch { /* The guard may protect a missing pick. */ }
       }
-      if (!line.reads.size) return run(f);
-      return run({ ...f, onTitleCheck(id) {
+      const result = !line.reads.size ? run(f) : run({ ...f, onTitleCheck(id) {
         for (const dest of line.reads) binding(dest).checks.add(id);
+      }, onTitleCopy(fields) {
+        for (const prior of trace.written.get(fields) ?? [])
+          for (const dest of line.reads) binding(dest).copies.add(prior);
       } });
+      for (const { dest, owner } of outputs) {
+        const fields = owner(f);
+        if (dest.replace) trace.written.delete(fields);
+        record(dest, fields);
+      }
+      return result;
     };
   }
   let cursor = 0;
@@ -419,7 +430,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
           else f.focus = "$class";
         });
       } else if (line.startsWith("call ")) {
-        steps.push(resolve(line.slice(5)));
+        steps.push(resolve(line.slice(5), plan.get(cursor - 1)?.call));
       } else steps.push(trace(statement(line, use)));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
@@ -441,13 +452,13 @@ function compileScript(source: string, procedures: ReadonlyMap<string, string>, 
   const names = new Set<string>();
   const use: TagUse = name => { names.add(name); return name; };
   const parsed = new Map<string, Statement | null>();
-  function resolve(id: string): Statement {
+  function resolve(id: string, site?: TitlePlan): Statement {
     const cached = parsed.get(id);
     if (cached === null) throw Error("Recursive procedure call " + id);
-    if (cached) return cached;
+    if (cached && !site) return cached;
     const text = required(procedures.get(id), "call " + id);
     parsed.set(id, null);
-    const run = procedure(id, text, parse(text, resolve, use, plan, id));
+    const run = procedure(id, text, parse(text, resolve, use, site ?? new Map(), id));
     parsed.set(id, run);
     return run;
   }

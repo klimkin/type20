@@ -208,6 +208,7 @@ test("conditional annotations keep earlier, outer and excluded picks distinct", 
   }
 });
 
+// docs/simulator.md, imported totals and display fields.
 // A title read back after an append or optional replacement can still
 // contain the original check. Only the actual readers inherit that value.
 test("copying a title preserves earlier checks through appends and conditional edits", () => {
@@ -232,6 +233,7 @@ test("copying a title preserves earlier checks through appends and conditional e
   }
 });
 
+// docs/simulator.md, annotations belong to their recipients.
 // A check can change the text written to equipped gear, but cannot
 // override the independent equipment requirement on another instance.
 test("value guards and repeated calls respect the destination's own equipment guard", () => {
@@ -262,5 +264,68 @@ test("value guards and repeated calls respect the destination's own equipment gu
     expect(result.entries.left!.livename).toBeUndefined();
     expect(result.entries.right!.livename).toBe("Named");
     expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance)).toEqual(["left"]);
+  }
+});
+
+// docs/simulator.md, imported totals and display fields. Reading a title
+// through a different reference to the same pick still copies its check.
+test("menu display names and focused picks carry checks back to the reader", () => {
+  const item = wondrousItem({ id: "ioPair", name: "Pair", slot: "neck", cost: 1, effects: [] });
+  const chosen = p.selection("pChosen").chosen, s = p.local("s","string");
+  const api = createSimulator(buildCatalog("references",catalog({ name: "Gear", records: [item] }),[
+    adjustment({ id: "pMenu", name: "Menu", inputs: [choose(hero.weapons)], effects: [], programs: [
+      p.on("display",[p.append(p.textField("livename",chosen),p.format("",total)),p.set(live,p.displayName(chosen))]),
+    ] }),
+    display("pFocus",p.on("display",[p.declare(s),p.forEachPick("BaseEquip",[
+      p.append(p.textField("livename",p.each),p.format("",total)),p.concentrate(p.each),
+      p.set(s,p.textField("livename",p.focus)),
+    ],p.tagged("thingid","ioPair")),p.set(live,s)])),
+  ]));
+  for (const value of [4,7]) {
+    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair"] },
+      imported: imported(value), entries: [{ id: "ioPair" },{ id: "pFocus" },{ id: "pMenu", menus: ["blade"] }] });
+    expect(result.blocked).toEqual([]);
+    const ids = ["ioPair","pFocus","pMenu"];
+    // The supplied weapon's initial display name is its instance ID.
+    for (const id of ids) expect(result.entries[id]!.livename).toBe(value === 4 ? id === "pMenu" ? "blade4" : "4" : undefined);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
+      .toEqual(value === 4 ? [] : ids);
+  }
+});
+
+// docs/simulator.md, annotations belong to their recipients. Neither a
+// loop variable nor a procedure name identifies a particular piece of gear.
+// See docs/simulator-calibration.md, Repeated procedure calls on different items.
+test("disjoint loops and procedure arguments keep fixed titles independent", () => {
+  const item = (id: string) => wondrousItem({ id, name: id, slot: "neck", cost: 1, effects: [] });
+  const pair = p.tagged("thingid","ioPair"), other = p.tagged("thingid","ioOther");
+  const each = p.textField("livename",p.each), s = p.local("s","string");
+  const on = (...effects: p.Effect[]) => p.on("display",effects);
+  const left = p.forEachPick("BaseEquip",[p.append(each,p.format("",total))],pair);
+  const right = (...body: p.Effect[]) => p.forEachPick("BaseEquip",body,other);
+  const note = p.procedure("ptNote",{ msg: "string" },({ msg }) => [p.append(p.textField("livename",p.focus),msg)]);
+  const first = p.forEachPick("BaseEquip",[
+    p.concentrate(p.each),p.set(note.parameters.msg,p.format("",total)),note.invoke(),
+  ],pair);
+  const second = right(p.concentrate(p.each),p.set(note.parameters.msg,"Fixed"),note.invoke());
+  const fixed = p.set(each,"Fixed"), suffix = p.set(each,p.format(each,"!"));
+  const api = createSimulator(buildCatalog("separate",[
+    dataFile("Procedures",[compileProcedure(note.definition)]),
+    catalog({ name: "Gear", records: [item("ioPair"),item("ioOther")] }),
+    display("pFixed",on(left,right(fixed,suffix))),
+    display("pLocal",on(p.declare(s),left,right(fixed,p.set(s,each),p.append(each,s)))),
+    display("pThird",on(left,right(p.append(each,"Fixed")),right(suffix))),
+    display("pCalls",on(note.bind,first,second)),
+    display("pGuard",on(note.bind,p.when(p.atLeast(total,5),[first]),second)),
+  ]));
+  const labels = { pFixed: "Fixed!", pLocal: "FixedFixed", pThird: "Fixed!", pCalls: "Fixed", pGuard: "Fixed" };
+  for (const [id,label] of Object.entries(labels)) for (const value of [4,7]) {
+    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair","thingid.ioOther"] },
+      imported: imported(value), entries: [{ id: "ioPair", instance: "left" },{ id: "ioPair", instance: "right" },
+        { id: "ioOther", instance: "other" },{ id }] });
+    expect(result.blocked).toEqual([]);
+    expect(result.entries.other!.livename).toBe(label);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
+      .toEqual(value === 4 ? [] : ["left","right"]);
   }
 });
