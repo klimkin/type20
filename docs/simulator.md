@@ -278,14 +278,20 @@ Use the shared entry's ID for its effects in imports. Include each
 physical item's ID for its own armor bonus or penalty.
 
 This example assumes a supplied character. Duplicate explicit feat
-entries trigger a diagnostic and only the first switch counts. In a
-level-by-level build, an undated explicit entry counts as a starting
-feat and can invalidate a later choice of that feat. Keep a learned
-feat in its level choice. A separate item switch for that same learned
-feat is unsupported.
+entries trigger a diagnostic and only the first switch counts.
 
-A dated item can satisfy a prerequisite without preventing the character
-from learning the same feat independently.
+In a level-by-level build, a toggle feat learned through a level choice
+defaults to off. The build API has no switch input for that choice.
+Adding a second entry for the feat is unsupported. An explicit entry
+counts as learned from `permanentFromLevel` (from the start if undated)
+and blocks a choice of the same feat at or after that level. If the
+entry starts later, the earlier choice stands but the active sheet
+reports a duplicate.
+
+An equipped item's `rule` with `permanentFromLevel` can satisfy a
+prerequisite without preventing independent acquisition of that feat.
+This exemption applies only to equipment rules.
+
 Store expenditures under `request.spent` keyed by pool ID or item instance.
 
 Include `casters` for `preview(request, build, equipment?)` to compare

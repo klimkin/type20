@@ -96,6 +96,32 @@ test("lasting score replay has the same unranked skills and menu picks as the sh
   }
 });
 
+// Core Rulebook, Warrior 3 has Will +1. Guard grants +2 while active.
+// Explicit entries count toward feat history (docs/simulator.md).
+test("a learned toggle starts off and explicit entries count from their start level", () => {
+  const engine = createSimulator(buildRulesPackage({revision:"guard",progression:coreProgression},
+    catalog({name:"Training",records:[feat({id:"fGuard",name:"Guard",toggle:true,effects:[add(checks.will,2)]})]})));
+  const entry = {id:"fGuard",instance:"guard",fields:{gIsEquip:1,abilActive:1}};
+  function sheet(level:number,entries:Request["entries"]) {
+    const levels = [1,2,3].map(n => ({class:"Warrior",roll:4,...(level === n && {choices:{feat:["fGuard"]}})}));
+    return engine.evaluate({build:{scores,speed:30,levels},entries});
+  }
+  const learned = sheet(1,[]);
+  expect(learned.advancement!.issues).toEqual([]);
+  expect(learned.entries.fGuard!.abilActive).toBe(0);
+  expect(learned.totals.svWill!.value).toBe(1);
+  const supplied = sheet(0,[entry]);
+  expect(supplied.advancement!.issues).toEqual([]);
+  expect(supplied.totals.svWill!.value).toBe(3);
+  for (const pick of [entry,{...entry,permanentFromLevel:2},{...entry,permanentFromLevel:3}]) {
+    const result = sheet(3,[pick]);
+    expect(result.advancement!.issues).toContainEqual({level:3,field:"feat",id:"fGuard",message:"Missing, automatic or duplicate feat"});
+  }
+  const later = sheet(1,[{...entry,permanentFromLevel:2}]);
+  expect(later.advancement!.issues).toEqual([]);
+  expect(later.diagnostics.some(d => d.id === "fGuard" && d.message === "Duplicate feat")).toBe(true);
+});
+
 // Core Rogue, Combat Trick and Advanced Talents (Feat). Next requires Base.
 test("talents supply slots and current gear cannot rewrite feat history", () => {
   const first = feat({ id:"fBase",name:"Base" });
