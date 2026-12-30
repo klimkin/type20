@@ -6,10 +6,10 @@ export function scriptLines(source: string) {
 }
 
 type Destination = { target: string; loop?: string };
-export type TitlePlan = Map<string, Map<number, Set<Destination>>>;
-type Read = Set<Destination>;
-type Inputs = Set<Read>;
-type Variables = Map<string, Inputs>;
+type Line = { reads: Set<Destination>; writes: Set<Destination> };
+export type TitlePlan = Map<string, Map<number, Line>>;
+type Input = { from: Input[]; check?: Line };
+type Variables = Map<string, Input>;
 
 export function titlePlan(events: readonly { body: string }[], procedures: ReadonlyMap<string,string>) {
   const plan: TitlePlan = new Map();
@@ -18,47 +18,83 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
   const fields: Variables = new Map();
   const privateLocals = new Map<string, Variables>();
   const stack = new Set<string>();
-  function walk(source: string, locals: Variables, outer: Inputs) {
+  const titles = new Map<Destination, Input>();
+
+  // Give a loop its own input nodes. The last value on one pass feeds the
+  // next pass, without changing what an earlier script read before the loop.
+  const iterations: Map<Variables, Variables>[] = [];
+  function slot(store: Variables, name: string) {
+    let value: Input = store.get(name) ?? { from: [] };
+    // Bind lazily so a field or procedure local first encountered inside
+    // the loop also has a path back from the following iteration.
+    for (const iteration of iterations) {
+      let start = iteration.get(store);
+      if (!start) iteration.set(store, start = new Map());
+      if (!start.has(name)) {
+        value = { from: [value] };
+        start.set(name, value);
+      }
+    }
+    store.set(name, value);
+    return value;
+  }
+
+  function walk(source: string, locals: Variables, outer: Input, conditional = false, collection?: string) {
     const lines = scriptLines(source);
-    const reads = plan.get(source) ?? new Map<number, Read>();
-    plan.set(source, reads);
-    const guards: Inputs[] = [outer];
-    const collections: string[] = [];
-    const exits: Inputs = new Set();
+    const trace = plan.get(source) ?? new Map<number, Line>();
+    plan.set(source, trace);
+    const guards = [outer];
+    const loops: Input[] = [];
+    const collections = [collection];
+    const exits: Input[] = [];
     for (const [i, raw] of lines.entries()) {
       const line = raw.replace(/"[^"]*"/g, "");
       if (/^(endif|loop|next|nexteach)$/.test(line)) {
         guards.pop();
+        if (line !== "endif" && loops.pop()) {
+          for (const [store, start] of iterations.pop()!)
+            for (const [name, join] of start) join.from.push(store.get(name)!);
+        }
         if (line === "nexteach") collections.pop();
         continue;
       }
-      if (line.startsWith("foreach ")) collections.push(raw);
-      const inputs: Inputs = new Set([...guards.at(-1)!, ...exits]);
-      if (check.test(line)) {
-        const destinations = reads.get(i) ?? new Set<Destination>();
-        reads.set(i, destinations);
-        inputs.add(destinations);
+      const input: Input = { from: [guards.at(-1)!, ...exits] };
+      const guarded = conditional || guards.length > 1 || exits.length > 0;
+      if (/^(while |for |foreach )/.test(line)) {
+        iterations.push(new Map());
+        loops.push(input);
       }
+      if (line.startsWith("foreach ")) collections.push(raw);
+      function record() {
+        let info = trace.get(i);
+        if (!info) trace.set(i, info = { reads: new Set(), writes: new Set() });
+        return info;
+      }
+      if (check.test(line)) input.check = record();
       const set = /^(\S+) ([+\-&]?=) (.*)$/.exec(line);
       const rhs = set ? set[3]! : line;
-      for (const token of rhs.match(/(?:\w+(?:\[\w+\])?\.)*field\[\w+\]\.(?:text|value)|\b\w+\b/g) ?? [])
-        for (const read of locals.get(token) ?? fields.get(token) ?? []) inputs.add(read);
-      if (/^(if\b|while |for |foreach )/.test(line)) guards.push(inputs);
-      if (line.startsWith("elseif")) guards[guards.length - 1] = inputs;
-      // An early exit controls only the remaining steps of this invocation.
-      if (/^done(if\b|$)/.test(line)) for (const read of inputs) exits.add(read);
+      for (const token of rhs.match(/(?:\w+(?:\[\w+\])?\.)*field\[\w+\]\.(?:text|value)|\b\w+\b/g) ?? []) {
+        const store = token.includes("[") ? fields : locals;
+        if (store === fields || store.has(token)) input.from.push(slot(store,token));
+      }
+      if (/^(if\b|while |for |foreach )/.test(line)) guards.push(input);
+      if (line.startsWith("elseif")) guards[guards.length - 1] = input;
+      if (/^done(if\b|$)/.test(line)) {
+        exits.push(input);
+        for (const loop of loops) loop.from.push(input);
+      }
       const name = /^var (\w+) as /.exec(line)?.[1];
-      if (name && !locals.has(name)) locals.set(name, new Set());
+      if (name && !locals.has(name)) locals.set(name, { from: [] });
       const call = /^call (\w+)$/.exec(line)?.[1];
       if (call && !stack.has(call)) {
         const body = procedures.get(call);
         if (body) {
-          const callee = privateLocals.get(call) ?? new Map<string, Inputs>();
+          const callee = privateLocals.get(call) ?? new Map<string, Input>();
           privateLocals.set(call, callee);
           const shared = [...body.matchAll(/^\s*var (\w+) as /gm)].map(m => m[1]!).filter(id => locals.has(id));
-          for (const id of shared) callee.set(id, new Set(locals.get(id)));
+          for (const id of shared) callee.set(id, slot(locals,id));
           stack.add(call);
-          walk(body, callee, inputs);
+          walk(body, callee, input, guarded, collections.at(-1));
           stack.delete(call);
           for (const id of shared) locals.set(id, callee.get(id)!);
         }
@@ -66,19 +102,31 @@ export function titlePlan(events: readonly { body: string }[], procedures: Reado
       if (!set) continue;
       const target = set[1]!;
       const store = target.includes("[") ? fields : locals;
-      if (set[2] !== "=" || guards.length > 1 || exits.size)
-        for (const read of store.get(target) ?? []) inputs.add(read);
-      store.set(target, inputs);
+      const previous = slot(store,target);
+      if (set[2] !== "=" || guarded) input.from.push(previous);
+      store.set(target, input);
       if (target.endsWith("field[livename].text")) {
-        const loop = target.startsWith("eachpick.") && collections.at(-1);
+        const loop = /^(eachpick|focus)\./.test(target) && collections.at(-1);
         const destination = { target, ...(loop && { loop }) };
-        for (const read of inputs) read.add(destination);
+        record().writes.add(destination);
+        titles.set(destination, input);
       }
     }
   }
   for (const event of events) {
     privateLocals.clear();
-    walk(event.body, new Map(), new Set());
+    walk(event.body, new Map(), { from: [] });
+  }
+  // Each input is visited once per display field, even for cyclic flows.
+  for (const [target, input] of titles) {
+    const pending = [input], visited = new Set<Input>();
+    while (pending.length) {
+      const value = pending.pop()!;
+      if (visited.has(value)) continue;
+      visited.add(value);
+      value.check?.reads.add(target);
+      pending.push(...value.from);
+    }
   }
   return plan;
 }

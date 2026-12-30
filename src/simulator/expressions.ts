@@ -70,7 +70,8 @@ export type Options = Menus & {
   trace?: string[];
   bonuses?: { field: string; target: string; amount: number }[];
   onAbility?: (id: string) => void;
-  onTitleCheck?: (id: string, owner?: Fields) => void;
+  onTitleCheck?: (id: string) => void;
+  titleTrace?: Map<object, { checks: Set<string>; owners: Set<Fields>; candidates: Set<Fields> }>;
   onWrite?: (owner: Fields, field: string, delta: number) => void;
   notes?: { target: string; text: string; source: string }[];
   extraDamage?: { target: string; text: string; type: string }[];

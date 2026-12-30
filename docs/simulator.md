@@ -64,9 +64,11 @@ includes a condition that evaluated to false. A check used only to
 annotate another pick leaves the writer's title intact. If the annotated
 pick is an active entry, the diagnostic belongs to that entry. Other
 contributions from the rule remain in effect. The simulator traces
-possible dependencies through local variables, procedure arguments,
-early exits and fields shared by one entry's scripts. It can withhold
-a title conservatively when multiple paths write the same field.
+possible dependencies through local variables, successive loop iterations,
+procedure arguments, early exits and fields shared by one entry's scripts.
+The displayed pick is identified at the write. If a guard prevents the
+write, the simulator checks potential recipients instead. It can withhold
+a title conservatively when several paths or iterations share a field.
 
 For an imported AC that already includes an active ward, supply
 `imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs.

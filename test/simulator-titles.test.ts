@@ -98,3 +98,66 @@ test("each equipment annotation reports its own instance", () => {
       .toEqual(value === 4 ? [] : ["left","right"]);
   }
 });
+
+// A previous iteration can supply text or decide whether another pass
+// occurs. A skipped assignment cannot replace a value from an earlier step.
+test("loop-carried reads and skipped assignments preserve title dependencies", () => {
+  const i = p.local("i"), n = p.local("n"), label = p.local("label","string");
+  const value = p.format("",total), enabled = p.present(p.numberField("pIsOn"));
+  const fixed = p.procedure("ptFix",{ outText: "string" },({ outText }) => [p.set(outText,"Fixed")]);
+  const early = p.procedure("ptEarly",{ outText: "string" },({ outText }) => [
+    p.set(outText,value),p.stopIf(enabled),p.set(outText,"Fixed"),
+  ]);
+  const on = (...effects: p.Effect[]) => p.on("display",effects);
+  const api = createSimulator(buildCatalog("loops",[
+    dataFile("Procedures",[compileProcedure(fixed.definition),compileProcedure(early.definition)]),
+    display("pStop",on(p.declare(i),p.range(i,1,3,[p.append(live,"*"),p.stopIf(p.lt(total,5))]))),
+    display("pLocal",on(p.declare(i),p.declare(label),p.range(i,1,2,[p.append(live,label),p.set(label,value)]))),
+    display("pFlag",on(p.declare(n),p.set(n,0),p.repeatWhile(p.lt(n,3),[
+      p.append(live,"*"),p.increase(n,1),p.when(p.lt(total,5),[p.exitLoop]),
+    ]))),
+    display("pSkip",on(fixed.bind,p.set(fixed.parameters.outText,value),
+      p.when(p.absent(p.numberField("pIsOn")),[fixed.invoke()]),p.set(live,fixed.parameters.outText))),
+    display("pEarly",on(early.bind,p.set(early.parameters.outText,""),early.invoke(),p.set(live,early.parameters.outText))),
+    display("pAcross",on(store),on(p.stopIf(enabled),p.set(p.state.text(),"Fixed")),on(show)),
+  ]));
+  const expected = { pStop: "*", pLocal: "4", pFlag: "*", pSkip: "4", pEarly: "4", pAcross: "4" };
+  const ids = Object.keys(expected).sort();
+  for (const number of [4,7]) {
+    const result = api.evaluate({ character, entries: ids.map(id => ({ id })), imported: imported(number) });
+    expect(result.blocked).toEqual([]);
+    for (const [id, text] of Object.entries(expected))
+      expect(result.entries[id]!.livename).toBe(number === 4 ? text : undefined);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
+      .toEqual(number === 4 ? [] : ids);
+  }
+});
+
+// docs/simulator.md, annotations belong to their recipients. The current
+// pick at the read can differ from either recipient at the writes.
+test("a shared check reaches both recipients after changing loops or focus", () => {
+  const item = wondrousItem({ id: "ioPair", name: "Pair", slot: "neck", cost: 1, effects: [] });
+  const pair = p.tagged("thingid","ioPair"), each = p.textField("livename",p.each);
+  const n = p.local("n"), s = p.local("s","string");
+  const api = createSimulator(buildCatalog("targets",catalog({ name: "Gear", records: [item] }),[
+    display("pSum",p.on("display",[p.declare(n),p.set(n,0),
+      p.forEachPick("BaseSkill",[p.increase(n,p.numberField("skTotal",p.each))],p.tagged("Helper","SkCatKnow")),
+      p.forEachPick("BaseEquip",[p.append(each,p.format("",n))],pair)])),
+    display("pOnce",p.on("display",[p.declare(s),p.declare(n),p.set(n,0),
+      p.forEachPick("BaseEquip",[p.when(p.eq(n,0),[p.set(s,p.format("",total))]),p.increase(n,1),p.append(each,s)],pair)])),
+    display("pFocus",p.on("display",[p.declare(s),p.set(s,p.format("",total)),
+      p.forEachPick("BaseEquip",[p.concentrate(p.each),p.append(p.textField("livename",p.focus),s)],pair)])),
+  ]));
+  const supplied = { ...character, knownTags: ["thingid.ioPair"],
+    skills: { ...character.skills, skKnowArca: { base: 4, knowledge: true } } };
+  for (const id of ["pSum","pOnce","pFocus"]) for (const value of [4,7]) {
+    const entries = [{ id: "ioPair", instance: "left" },{ id: "ioPair", instance: "right" },{ id }];
+    const result = api.evaluate({ character: supplied, entries,
+      imported: { ...imported(value), skKnowArca: { value, includes: [] } } });
+    expect(result.blocked).toEqual([]);
+    for (const instance of ["left","right"])
+      expect(result.entries[instance]!.livename).toBe(value === 4 ? "4" : undefined);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
+      .toEqual(value === 4 ? [] : ["left","right"]);
+  }
+});

@@ -209,12 +209,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
   return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
     const checkReads = new Map<Fields, Set<string>>();
-    const onTitleCheck = (id: string, owner?: Fields) => {
-      if (!owner) return;
-      const reads = checkReads.get(owner) ?? new Set<string>();
-      reads.add(id);
-      checkReads.set(owner, reads);
-    };
+    const traces: NonNullable<Options["titleTrace"]>[] = [];
     const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } = native(base, changes);
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
@@ -273,6 +268,8 @@ export function evaluator(catalog: RulePackage, explain = false) {
       if (!adjustment && first) bind("usrChosen1", first);
       if (second) bind(adjustment ? "pChosen2" : "usrChosen2", second);
       selections[key] = { menus, menuTags, ...(chosen && { chosen }) };
+      const titleTrace: NonNullable<Options["titleTrace"]> = new Map();
+      if (explain) traces.push(titleTrace);
       if (!programs.has(id)) programs.set(id, program(thing.events, procedures[thing.document]!, component, catalog.tags));
       for (const job of programs.get(id)!) events.push({ ...job, run() {
         const source = { id, instance: key, name, timing: job.label };
@@ -296,7 +293,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
         try {
           job.evaluate(fields, {
             ...options, ...tracker, tags, ...selections[key],
-            ...(explain && { bonuses, onWrite, onAbility, onTitleCheck }),
+            ...(explain && { bonuses, onWrite, onAbility, titleTrace }),
             ...(entry.parent && { parent: required(instances[entry.parent], entry.parent),
               parentComponent: components.get(instances[entry.parent]!)!, parentMenus: required(selections[entry.parent], entry.parent) }),
           });
@@ -313,6 +310,14 @@ export function evaluator(catalog: RulePackage, explain = false) {
       catch (error) { throw new RuleFailure(entry, error); }
     }
     for (const event of events.sort(chronological)) event.run();
+    for (const trace of traces) for (const { checks, owners, candidates } of trace.values()) {
+      if (!checks.size) continue;
+      for (const owner of owners.size ? owners : candidates) {
+        const reads = checkReads.get(owner) ?? new Set<string>();
+        for (const id of checks) reads.add(id);
+        checkReads.set(owner, reads);
+      }
+    }
     return { gear: gear(), local, changes, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
   };
 }
