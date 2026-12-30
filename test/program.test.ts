@@ -810,7 +810,14 @@ test("parameter errors preserve procedure and parameter spelling across case-ins
   expect(() => build(both("bonusAmount").definition))
     .toThrow("Procedure AddBoth must supply bonusAmount on every call to AddOne and AddDouble.");
   expect(() => build(both("BONUSAMOUNT").definition))
-    .toThrow(/bonusAmount and BONUSAMOUNT in AddOne and AddDouble.*differ only in case/);
+    .toThrow(/bonusAmount and BONUSAMOUNT in AddOne and AddDouble differ only in case/);
+  const mixed = p.callable("Label",{ BonusAmount: "string" }).invoke({ BonusAmount: "one" });
+  const calls = [addOne.invoke({ bonusAmount: 1 }),mixed];
+  const spelling = /bonusAmount and BonusAmount in AddOne and Label differ only in case/;
+  expect(() => generate(p.on("display",calls))).toThrow(spelling);
+  expect(() => build(p.procedure("Show",{},() => calls).definition)).toThrow(spelling);
+  expect(() => build(p.procedure("Show",{ bonusAmount: "number" },() => [mixed]).definition))
+    .toThrow(/bonusAmount and BonusAmount in Show and Label differ only in case\. Rename one parameter\.$/);
 });
 
 // docs/simulator.md, Nested procedure calls. Hero Lab shares matching

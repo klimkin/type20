@@ -177,10 +177,14 @@ export class Scope {
     // A lookup can fail partway through rendering. Report the owners of
     // this pair declared up to that point, excluding other case variants.
     const { first, name: other } = conflict;
-    const owners = new Set(this.declarations.filter(d => d.name === first || d.name === other).map(d => d.owner));
-    const advice = this.procedure && owners.has(this.procedure)
+    const owners = new Map<string,string>();
+    for (const d of this.declarations) {
+      const id = d.owner.toLowerCase();
+      if ((d.name === first || d.name === other) && !owners.has(id)) owners.set(id,d.owner);
+    }
+    const advice = this.procedure && owners.has(this.procedure.toLowerCase())
       ? "Rename one parameter." : "Rename one parameter or call the procedures in separate scripts.";
-    throw Error(`Parameters ${first} and ${other} in ${[...owners].join(" and ")} differ only in case. ${advice}`);
+    throw Error(`Parameters ${first} and ${other} in ${[...owners.values()].join(" and ")} differ only in case. ${advice}`);
   }
   bound(name: string,kind: string) {
     const binding = this.parameters.get(name.toLowerCase());
@@ -231,7 +235,8 @@ export class Scope {
     this.declarations.push({ name, first: previous?.name ?? name, owner });
     // A procedure can collect more declarations until a conflicting
     // reference or the end of its body. Scripts stop at the first clash.
-    if (!this.procedure && previous && previous.name !== name) this.checkParameterSpelling(name);
+    if (previous && previous.name !== name && (!this.procedure || previous.kind !== kind))
+      this.checkParameterSpelling(name);
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);
     const binding = previous ?? { name, kind, owners: new Map<string,string>(), assignments: 0, referenced: false };
