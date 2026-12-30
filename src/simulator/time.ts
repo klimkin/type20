@@ -5,12 +5,14 @@ export type Effect = {
   id: string;
   targets: readonly string[];
   remaining?: number;
+  suppressed?: readonly { target: string; by: readonly string[] }[];
   concentration?: string;
   rule?: string;
   restriction?: "staggered";
 };
 export type Cost = { kind: "slot" | "bond" | "wand" | "scroll" | "channel" | "domain"; source: string; id: string };
 export type Pending = {
+  actor: string;
   instance: string;
   remaining: number;
   costs: readonly Cost[];
@@ -19,26 +21,47 @@ export type Pending = {
 export type Timeline = { effects: readonly Effect[]; pending?: Pending };
 
 export function applyEffects(existing: readonly Effect[], incoming: readonly Effect[]) {
-  const kept: Effect[] = [];
-  for (const effect of existing) {
-    const targets = effect.targets.filter(target => !incoming.some(next =>
-      next.id === effect.id && next.targets.includes(target)));
-    if (targets.length) kept.push({ ...effect, targets });
-  }
-  return [...kept, ...incoming].sort((a,b) => a.instance < b.instance ? -1 : a.instance > b.instance ? 1 : 0);
+  const kept = existing.map(effect => {
+    const targets: string[] = [];
+    const suppressed: { target: string; by: string[] }[] = [];
+    const hidden = effect.suppressed ?? [];
+    for (const target of [...effect.targets, ...hidden.map(row => row.target)]) {
+      const by = [...hidden.find(row => row.target === target)?.by ?? []];
+      for (const next of incoming) if (next.id === effect.id && next.targets.includes(target)) by.push(next.instance);
+      if (by.length) suppressed.push({ target, by });
+      else targets.push(target);
+    }
+    return { ...effect, targets, ...(suppressed.length && { suppressed }) };
+  });
+  const all = [...kept,...incoming];
+  if (new Set(all.map(e => e.instance)).size !== all.length) throw Error("Duplicate effect instance");
+  return all.sort((a,b) => a.instance < b.instance ? -1 : a.instance > b.instance ? 1 : 0);
 }
 
 export function elapse(state: Timeline, ticks: number, release: readonly string[] = []) {
   if (!Number.isSafeInteger(ticks) || ticks < 0) throw Error("Invalid elapsed time");
   const expired: string[] = [];
   function age(effects: readonly Effect[], elapsed: number) {
-    return effects.flatMap(effect => {
+    const live = effects.flatMap(effect => {
       if ((effect.concentration && release.includes(effect.concentration)) ||
           (effect.remaining !== undefined && effect.remaining <= elapsed)) {
         expired.push(effect.instance);
         return [];
       }
       return [effect.remaining === undefined ? effect : { ...effect, remaining: effect.remaining - elapsed }];
+    });
+    const ids = new Set(live.map(e => e.instance));
+    return live.map(effect => {
+      if (!effect.suppressed) return effect;
+      const { suppressed, ...visible } = effect;
+      const targets = [...effect.targets];
+      const hidden = suppressed.flatMap(row => {
+        const by = row.by.filter(id => ids.has(id));
+        if (by.length) return [{ ...row, by }];
+        targets.push(row.target);
+        return [];
+      });
+      return { ...visible, targets: targets.sort(), ...(hidden.length && { suppressed: hidden }) };
     });
   }
   const { pending } = state;
@@ -63,7 +86,7 @@ export type Turn = { standard?: boolean; move?: boolean; swift?: boolean; fullRo
 export function guidance(state: Timeline, target: string, used: Turn = {}) {
   const limits = state.effects.filter(e => e.targets.includes(target) && e.restriction === "staggered")
     .map(e => e.instance).sort();
-  const busy = state.pending ? ["Completing " + state.pending.instance] : [];
+  const busy = state.pending?.actor === target ? ["Completing " + state.pending.instance] : [];
   const actions = ["standard","move","fullAttack","fullRound","swift"] as const;
   return actions.map(action => {
     const reasons = [...busy];

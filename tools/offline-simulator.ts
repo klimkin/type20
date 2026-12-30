@@ -30,7 +30,7 @@ try {
     const { evaluate, spells } = createSimulator(rules);
     const request = { build: { scores: { aSTR: 10, aDEX: 10, aCON: 10, aINT: 16, aWIS: 10, aCHA: 10 },
       levels: Array.from({ length: 8 }, () => ({ class: "Wizard", roll: 3 })), speed: 30 }, entries: [] };
-    const mage = spells(request, { id: "mage", class: "Wizard", bond: "object", preparations: [],
+    const mage = spells(request, { id: "mage", actor: "pc", class: "Wizard", bond: "object", preparations: [],
       books: [{ id: "book", pages: 100, accessible: true, spells: ["arcaneEye"] }] });
     const start = mage.cast({ instance: "eye", via: { kind: "bond", spell: "arcaneEye" }, targets: ["pc"] });
     const mid = elapse(start,40);

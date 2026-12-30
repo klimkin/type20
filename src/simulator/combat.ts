@@ -19,6 +19,8 @@ type Context = {
   bab?: number;
   sneakAttack: number;
   problems: string[];
+  local: Record<string, { attack: number; damage: number }>;
+  unresolved: string[];
 };
 
 // Core Rulebook, Combat, Full Attack and Two-Weapon Fighting. A row is
@@ -28,7 +30,7 @@ export function strikes(context: Context, input: Strike) {
   const reasons = [...context.problems];
   const decisions: string[] = [];
   const rows: { instance: string; attack: number; dice: number; sides: number; bonus: number;
-    precisionDice: number; precisionSides: number; multiplier: number }[] = [];
+    precisionDice: number; precisionSides: number; multiplier: number; attackTerms: Record<string,number>; damageTerms: Record<string,number> }[] = [];
   const costs: { instance: string; before: number; after: number }[] = [];
   const items = equipment?.items ?? [];
   const held = items.filter(equipped);
@@ -47,6 +49,12 @@ export function strikes(context: Context, input: Strike) {
   if (sneakAttack && input.precisionEligible === undefined) decisions.push("Is the target eligible for precision damage?");
   function add(item: Item, off: boolean) {
     const weapon = item.weapon!;
+    const key = Object.hasOwn(context.local, item.instance) ? item.instance : item.id;
+    if (context.unresolved.includes(key)) {
+      reasons.push("Unresolved weapon bonus: " + key);
+      return;
+    }
+    const local = context.local[key];
     const { enhancement = 0, grip, ranged, strength = ranged ? "none" : "full" } = weapon;
     const ability = ranged ? modifiers.aDEX : modifiers.aSTR;
     const str = modifiers.aSTR;
@@ -56,19 +64,23 @@ export function strikes(context: Context, input: Strike) {
     }
     const penalty = dual ? (off ? -10 : -6) + (secondary?.weapon?.grip === "light" ? 2 : 0)
       + (input.twoWeaponFighting ? off ? 6 : 2 : 0) : 0;
-    const attack = ability + enhancement + totals.Attack!.value! + penalty - (weapon.proficient ? 0 : 4);
+    const attackTerms = { weapon: local?.attack ?? 0, ability, enhancement, general: totals.Attack!.value!,
+      twoWeapon: penalty, proficiency: weapon.proficient ? 0 : -4 };
     const scale = off ? 0.5 : twoHands && grip !== "light" ? 1.5 : 1;
     const damage = strength === "none" ? 0 : str! < 0 ? str! : strength === "penalty" ? 0 : Math.floor(str! * scale);
+    const damageTerms = { strength: damage, weapon: local?.damage ?? 0, enhancement, general: totals.Damage!.value! };
+    const sum = (terms: Record<string,number>) => Object.values(terms).reduce((total,n) => total + n,0);
     const multiplier = input.critical ? weapon.critical : 1;
     const series = off || input.mode === "single" ? [bab!] : attacks(bab!);
-    for (const base of series) rows.push({ instance: item.instance, attack: base + attack,
+    for (const base of series) rows.push({ instance: item.instance, attack: base + sum(attackTerms),
+      attackTerms: { bab: base, ...attackTerms }, damageTerms,
       dice: multiplier * weapon.dice, sides: weapon.sides, multiplier,
-      bonus: multiplier * (damage + enhancement + totals.Damage!.value!),
+      bonus: multiplier * sum(damageTerms),
       precisionDice: input.precisionEligible ? sneakAttack : 0, precisionSides: 6 });
     if (weapon.ammunition) {
       const stack = items.find(i => i.id === weapon.ammunition && i.instance === input.ammunition &&
         i.location !== "dropped" && i.location !== "consumed");
-      const quantity = stack?.quantity ?? 0;
+      const quantity = stack?.quantity ?? 1;
       const cost = costs.find(c => c.instance === stack?.instance);
       if (!stack || (cost?.after ?? quantity) < series.length) reasons.push("Insufficient ammunition");
       else if (cost) cost.after -= series.length;
@@ -101,12 +113,13 @@ export type Injury = {
   nonlethal?: boolean;
   properties?: readonly string[];
 };
-export function condition({ hp, nonlethal = 0, constitution, stable }: Health) {
+export function condition({ hp, temporary = 0, nonlethal = 0, constitution, stable }: Health) {
   if (hp <= -constitution) return "dead";
   if (hp < 0) return stable ? "stable" : "dying";
-  if (nonlethal > hp) return "unconscious";
-  if (hp === 0) return "disabled";
-  return hp === nonlethal ? "staggered" : "conscious";
+  const current = hp + temporary;
+  if (nonlethal > current) return "unconscious";
+  if (current === 0) return "disabled";
+  return current === nonlethal ? "staggered" : "conscious";
 }
 
 // Protection from Energy absorbs first. Resistance and DR each use

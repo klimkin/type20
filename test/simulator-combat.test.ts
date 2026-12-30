@@ -1,3 +1,4 @@
+import { add, adjustment, abilityModifier, abilityScore, checks, pickOf, weaponBonus, weapons } from "type20/pf1";
 import { expect, test } from "bun:test";
 import { createSimulator, damage, recover, type Character, type Item, type Request } from "type20/simulator";
 import { buildCatalog } from "type20/simulator/build";
@@ -112,4 +113,67 @@ test("C5 spend through either source and restore through the other", () => {
   expect(engine.evaluate(input).actions.map(a => a.remaining)).toEqual([1,1]);
   expect(engine.rest(used).changes).toEqual([{ pool: "day", before: 1, after: 0 }]);
   expect(engine.evaluate(used).gear!.weight).toBe(0);
+});
+
+// Public import contract. Strength determines carrying capacity, attack,
+// damage and both maneuver values. Never substitute the pre-effect score.
+test("a failed Strength rule prevents attacks and invalidates load and maneuver results", () => {
+  const rule = adjustment({ id: "pPower", name: "Power", effects: [
+    add(abilityScore("STR"),4), add(checks.will,abilityModifier("CHA")),
+  ] });
+  const api = createSimulator(buildCatalog("load",rule));
+  const input: Request = { ...request(sword, { id: "pack", instance: "pack", location: "stowed", weight: 36 }),
+    character: { ...character, scores: { aSTR: 10, aDEX: 16, aWIS: 10 },
+      skills: { skStealth: { base: 0, ability: "aDEX" } } }, entries: [{ id: "pPower" }] } as Request;
+  const result = api.evaluate(input);
+  for (const id of ["ac","touch","speed","skStealth","cmb","cmd"]) expect(result.totals[id]!.status).toBe("unresolved");
+  expect(api.attack(input,{ weapon: "blade", mode: "single" }).available).toBe(false);
+  const imported = { cmb: { value: 7, includes: [] }, cmd: { value: 20, includes: [] } };
+  const restored = api.evaluate({ ...input, imported });
+  for (const id of ["cmb","cmd"]) expect(restored.totals[id]!.status).toBe("unresolved");
+});
+
+// Core Rulebook, Armor and Shields, initiative as a Dexterity check, and encumbrance.
+test("armor and size have stable import IDs and nonproficiency explains initiative", () => {
+  const small = { size: "small", items: [armor] } as const;
+  const saved = { ac: { value: 17, includes: ["size","mail"] }, speed: { value: 20, includes: ["mail"] },
+    skClimb: { value: 1, includes: ["mail"] }, Attack: { value: 1, includes: ["size"] } };
+  const kept = engine.evaluate({ character, equipment: small, imported: saved, entries: [] });
+  expect(kept.gear!.capacity).toBe(225);
+  for (const id of Object.keys(saved)) expect(kept.totals[id]!.status).toBe("imported");
+  const bare = engine.evaluate({ character, equipment: { ...small, items: [{ ...armor, location: "stowed" }] },
+    imported: saved, entries: [] });
+  for (const id of ["ac","skClimb","speed"]) expect(bare.totals[id]!.status).toBe("unresolved");
+  const exposed = engine.evaluate(request(shield));
+  expect(exposed.totals.Initiative).toMatchObject({ value: 1, sources: [{ instance: "guard", applied: -2 }] });
+  expect(engine.evaluate({ ...request(shield), imported: { Initiative: { value: 3, includes: [] } } })
+    .totals.Initiative!.status).toBe("unresolved");
+  const trained = engine.evaluate({ character, entries: [], equipment: { size: "large", armorTraining: 1, items: [armor] } });
+  expect(trained.gear).toMatchObject({ capacity: 600, maxDex: 3, checkPenalty: -2 });
+  expect([trained.totals.ac!.value,trained.totals.speed!.value,trained.totals.cmd!.value]).toEqual([16,30,25]);
+});
+
+// docs/simulator.md, Weapon calibration. A fixed pick adds to both attack and damage.
+test("item IDs bind to local weapon bonuses and single ammunition defaults to one", () => {
+  const rule = adjustment({ id: "pBlade", name: "Blade", effects: [add(weaponBonus(pickOf(weapons.dagger)),1)] });
+  const api = createSimulator(buildCatalog("weapons",rule));
+  const dagger = { ...sword, id: "wDagger" };
+  const input: Request = { character: { ...character, weapons: {
+    wDagger: { attack: 7, damage: 0, attackAbility: "aSTR", damageAbility: "aSTR" },
+  } }, equipment: { size: "medium", items: [dagger] }, entries: [{ id: rule.id }] };
+  const hit = api.attack(input,{ weapon: "blade", mode: "single" });
+  expect(hit.rows[0]).toMatchObject({ attack: 12, bonus: 5 });
+  const bow = { ...sword, weapon: { ...sword.weapon!, ranged: true, ammunition: "arrow" } };
+  const stack: Item = { id: "arrow", instance: "last", weight: 0.1, location: "stowed" };
+  expect(engine.attack(request(bow,stack), { weapon: "blade", mode: "single", ammunition: "last", use: true }).costs)
+    .toEqual([{ instance: "last", before: 1, after: 0 }]);
+});
+
+// Core Rulebook, Injury and Death, Temporary Hit Points and Nonlethal Damage.
+// Temporary HP add to current HP. Nonlethal damage is tracked separately.
+test("nonlethal thresholds, overflow and stabilization by healing", () => {
+  const health = { hp: 4, maximum: 20, constitution: 12 };
+  expect(damage({ ...health, temporary: 10 }, [], { amount: 5, nonlethal: true }).condition).toBe("conscious");
+  expect(damage(health,[],{ amount: 23, nonlethal: true }).health).toMatchObject({ hp: 1, nonlethal: 20 });
+  expect(recover({ ...health, hp: -5 },2).condition).toBe("stable");
 });

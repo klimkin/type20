@@ -31,6 +31,7 @@ export type Total = {
   status: "calculated" | "imported" | "unresolved";
   value?: number;
   lastKnown?: number;
+  base?: Record<string, number>;
   sources: Contribution[];
 };
 
@@ -88,6 +89,28 @@ function missing(character: Character, field: string) {
   if (field === "concentration" && character.concentration === undefined) return "concentration";
 }
 
+function baseTerms(character: Character, field: string) {
+  const terms: Record<string, number> = {};
+  const skill = character.skills?.[field];
+  if (["ac","touch","flatFooted","cmd"].includes(field)) terms.base = 10;
+  if (field === "cmb" || field === "cmd") terms.bab = character.bab!;
+  if (field === "cmd") terms.aSTR = modifier(character.scores!.aSTR!);
+  if (field === "speed") terms.speed = character.speed!;
+  if (field === "Initiative") terms.initiative = character.initiative!;
+  if (field === "concentration") terms.concentration = character.concentration!;
+  if (field.startsWith("sv")) terms.save = character.saves![field as keyof typeof character.saves]!;
+  if (skill) {
+    terms.skill = skill.base;
+    terms.ranks = skill.ranks ?? 0;
+  }
+  const ability = linkedAbility(character, field);
+  if (ability && character.scores?.[ability] !== undefined) {
+    const initial = modifier(character.scores[ability]);
+    terms[ability] = field === "flatFooted" && !character.uncannyDodge ? Math.min(0, initial) : initial;
+  }
+  return terms;
+}
+
 // A failed script may already have written to the sheet. Replay from a
 // fresh character without that instance rather than returning partial writes.
 export function createSimulator(catalog: RulePackage) {
@@ -112,7 +135,7 @@ export function createSimulator(catalog: RulePackage) {
     const diagnostics: Diagnostic[] = [];
     const failed = new Set<string>();
     const unknown = new Map<string, string>();
-    const attempted = new Map<string, Entry>();
+    const attempted = new Map(entries.map(entry => [key(entry), entry]));
     let graph, result;
     for (;;) {
       const errors: Diagnostic[] = [];
@@ -133,11 +156,19 @@ export function createSimulator(catalog: RulePackage) {
     const { active } = graph;
     for (const [instance, entry] of attempted) {
       if (active.some(e => key(e) === instance)) continue;
-      const rule = records.get(entry.id)!;
+      const rule = records.get(entry.id);
+      if (!rule) continue;
       for (const target of [...rule.targets, ...entry.menus ?? []]) unknown.set(target, instance);
     }
-    const { hero, changes, notes, scores, modifiers, weapons } = result;
-    for (const message of result.gear?.problems ?? [])
+    const { hero, changes, notes, scores, modifiers, weapons, local } = result;
+    const unavailable = new Map<string,string>();
+    const gear = result.gear;
+    if (gear && unknown.has("aSTR")) {
+      gear.load = "unknown";
+      delete gear.capacity;
+      gear.problems.push("Unresolved Strength for load");
+    }
+    for (const message of gear?.problems ?? [])
       diagnostics.push({ instance: "equipment", id: "equipment", field: "loadout", message });
     const totals: Record<string, Total> = {};
     for (const [field, value] of Object.entries(result.totals)) {
@@ -148,6 +179,12 @@ export function createSimulator(catalog: RulePackage) {
         ? changes.filter(c => c.field !== "tACArmor" && c.field !== "tACShield") : changes;
       const related = targets(character, field);
       const sources = explain(relevant, related);
+      if (field === "cmb" || field === "cmd") {
+        const size = sources.findIndex(s => s.timing === "Equipment" && s.instance === "size");
+        if (size >= 0) sources.splice(size,1);
+        if (gear?.sizeBonus) sources.push({ id: "Size", instance: "size", timing: "Equipment",
+          name: "Maneuver size modifier", field: "Bonus", target: field, amount: -gear.sizeBonus, applied: -gear.sizeBonus });
+      }
       const dependencies = [linkedAbility(character, field), ...(field === "cmd" ? ["aSTR" as const] : [])];
       for (const ability of dependencies) if (ability) {
         related.push(ability);
@@ -159,20 +196,26 @@ export function createSimulator(catalog: RulePackage) {
           score = next;
         }
       }
-      const uncertainLoad = result.gear?.load === "unknown" &&
-        (["ac","touch","speed"].includes(field) || ["aSTR","aDEX"].includes(character.skills?.[field]?.ability ?? ""));
-      const required = missing(character, field) ?? (uncertainLoad ? "aSTR" : undefined) ?? related.find(id => unknown.has(id));
+      const loadDependent = gear && (["ac","touch","speed"].includes(field) ||
+        (character.uncannyDodge && field === "flatFooted") || ["aSTR","aDEX"].includes(character.skills?.[field]?.ability ?? ""));
+      if (loadDependent) related.push("aSTR");
+      const affected = related.find(id => unknown.has(id));
+      if (affected) unavailable.set(field, unknown.get(affected)!);
+      const required = affected ?? missing(character, field) ??
+        (loadDependent && gear.load === "unknown" ? "aSTR" : undefined);
       if (required && !Object.hasOwn(imported ?? {}, field)) {
         const source = unknown.get(required);
         diagnostics.push(source ? { instance: source, id: attempted.get(source)!.id, field,
           message: "Unavailable contribution from " + source } :
           { instance: "character", id: required, field, message: "Missing base fact: " + required });
         totals[field] = { status: "unresolved", sources };
-      } else totals[field] = { status: "calculated", value, sources };
+      } else if (!required) totals[field] = { status: "calculated", value, base: baseTerms(character, field), sources };
+      else totals[field] = { status: "unresolved", sources };
     }
     for (const [field, saved] of Object.entries(imported ?? {})) {
       const sources = totals[field]?.sources ?? [];
-      const expired = saved.includes.filter(id => !equipment?.items.some(item => item.instance === id && equipped(item)) && !active.some(entry => {
+      const expired = saved.includes.filter(id => !sources.some(s => s.instance === id && s.timing === "Equipment") &&
+        !equipment?.items.some(item => item.instance === id && equipped(item)) && !active.some(entry => {
         if (key(entry) !== id) return false;
         const fields = result.entries[id]!;
         const definition = records.get(entry.id)!;
@@ -180,13 +223,13 @@ export function createSimulator(catalog: RulePackage) {
         return fields.pIsOn !== 0 && fields.gIsEquip !== 0 && (!activation || fields.abilActive !== 0);
       }));
       const added = sources.filter(source => !saved.includes.includes(source.instance));
-      const uncertain = [...targets(character, field), linkedAbility(character, field)].some(id => id && unknown.has(id));
+      const uncertain = unavailable.get(field);
       if (!expired.length && !added.length && !uncertain) {
         totals[field] = { status: "imported", value: saved.value, sources: [] };
         continue;
       }
       totals[field] = { status: "unresolved", lastKnown: saved.value, sources: [] };
-      for (const instance of new Set([...expired, ...added.map(source => source.instance)]))
+      for (const instance of new Set([...expired, ...added.map(source => source.instance), ...uncertain ? [uncertain] : []]))
         diagnostics.push({ instance, id: entries.find(entry => key(entry) === instance)?.id ?? instance,
           field, message: "Effect changed. Recalculation requires the original breakdown." });
     }
@@ -209,9 +252,18 @@ export function createSimulator(catalog: RulePackage) {
       if (!resource || invalid.has(pool)) reasons.push("Missing or invalid pool");
       if (!Number.isSafeInteger(cost) || cost < 1) reasons.push("Invalid cost");
       if (controls.filter(other => other.instance === instance).length > 1) reasons.push("Ambiguous control");
-      return { ...control, remaining, reasons, available: !reasons.length && remaining >= cost };
+      if (!reasons.length && remaining < cost) reasons.push("Insufficient uses");
+      return { ...control, remaining, reasons, available: !reasons.length };
     });
-    for (const id of Object.keys(scores)) if (!Object.hasOwn(character.scores ?? {}, id)) {
+    for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
+      const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
+        ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
+      if (required || unknown.has(id) || unknown.has("Attack") || unknown.has("Damage")) {
+        delete weapons[id];
+        diagnostics.push({ instance: id, id, field: "weapon", message: "Unresolved weapon input: " + (required ?? id) });
+      }
+    }
+    for (const id of Object.keys(scores)) if (!Object.hasOwn(character.scores ?? {}, id) || unknown.has(id)) {
       delete scores[id];
       delete modifiers[id];
     }
@@ -223,13 +275,14 @@ export function createSimulator(catalog: RulePackage) {
       uncannyDodge: !!character.uncannyDodge,
       improvedUncannyDodge: rogue >= 8,
     };
-    return { ...(turn && { turn }), defenses, ...(result.gear && { gear: result.gear }), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
+    return { ...(turn && { turn }), defenses, ...(gear && { gear }), local, unresolved: [...unknown.keys()].sort(), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
       fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, notes, diagnostics, actions };
   }
   function resolve(request: Request, instance: string, operation: "spend" | "restore" = "spend") {
     const action = evaluate(request).actions.find(control => control.instance === instance);
     if (!action) return { reasons: ["Unknown control"] };
-    if (action.reasons.length) return { reasons: action.reasons };
+    const reasons = action.reasons.filter(reason => operation !== "restore" || reason !== "Insufficient uses");
+    if (reasons.length) return { reasons };
     const pool = request.resources!.find(resource => resource.id === action.pool)!;
     const after = pool.spent + (operation === "spend" ? action.cost : -action.cost);
     if (after < 0 || after > pool.maximum) return { reasons: ["Outside pool limits"] };
@@ -252,10 +305,10 @@ export function createSimulator(catalog: RulePackage) {
     return { reasons, slotIncrease: Number(power.defaults.mmLevel) };
   }
   function attack(request: Request, input: Strike) {
-    const { advancement, totals, modifiers, gear, turn } = evaluate(request);
+    const { advancement, totals, modifiers, gear, turn, local, unresolved } = evaluate(request);
     const character = advancement?.character ?? request.character!;
     const equipment = request.equipment ?? character.equipment;
-    return strikes({ ...(equipment && { equipment }), totals, modifiers,
+    return strikes({ local, unresolved, ...(equipment && { equipment }), totals, modifiers,
       ...(character.bab !== undefined && { bab: character.bab }),
       sneakAttack: advancement?.features.sneakAttack ?? character.sneakAttack ?? Math.ceil((character.classes?.Rogue ?? 0) / 2),
       problems: [...gear?.problems ?? [], ...turn?.find(row =>
@@ -272,8 +325,9 @@ export function createSimulator(catalog: RulePackage) {
     const result = evaluate(request);
     const character = result.advancement?.character ?? request.character!;
     const level = character.classes?.[caster.class];
-    const score = result.scores[caster.class === "Wizard" ? "aINT" : "aWIS"];
-    if (!catalog.spells || !level || score === undefined) throw Error("Missing spell list, class level or casting score");
+    const attribute = caster.class === "Wizard" ? "aINT" : "aWIS";
+    const score = result.scores[attribute];
+    if (!catalog.spells || !level) throw Error("Missing spell list or casting class level");
     const charisma = result.scores.aCHA;
     const choices = result.advancement?.choices;
     const school = choices?.school?.[0];
@@ -281,8 +335,12 @@ export function createSimulator(catalog: RulePackage) {
     const source = { ...caster, ...(school && { school }),
       ...(choices?.domain && { domains: choices.domain }) };
     if (bond === "familiar" || bond === "object") source.bond = bond;
-    return casting(catalog.spells, source, { level, score, ...(charisma !== undefined && { charisma }),
-      concentrationBonus: result.fields.tConcCheck ?? 0 }, catalog.powers);
+    return casting(catalog.spells, source, { level, score, charisma,
+      capacity: caster.capacityScores?.[attribute] ?? character.scores?.[attribute],
+      initial: request.build?.scores.aINT ?? caster.startingIntelligence ?? character.scores?.aINT,
+      channelScore: caster.capacityScores?.aCHA ?? character.scores?.aCHA,
+      concentrationBonus: result.unresolved.includes("tConcCheck") ? undefined : result.fields.tConcCheck,
+    }, catalog.powers);
   }
   return { evaluate, resolve, preview, metamagic, attack, rest, spells };
 }

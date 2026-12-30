@@ -1,3 +1,4 @@
+import { abilityScore, add, adjustment, characterLevel, enhancement } from "type20/pf1";
 import { expect, test } from "bun:test";
 import { applyEffects, createSimulator, elapse, interrupt, type Caster, type Preparation, type SpellItem } from "type20/simulator";
 import { buildCatalog, buildRulesPackage } from "type20/simulator/build";
@@ -199,4 +200,69 @@ test("validate linked adjustments and spell scaling at build time", () => {
   const spec = { revision: "bad" };
   expect(() => buildRulesPackage({ ...spec, spells: { slow: { ...coreSpells.slow!, rule: "missing" } } })).toThrow("missing");
   expect(() => buildRulesPackage({ ...spec, spells: { haste: { ...coreSpells.haste!, ticksPerLevel: 0 } } })).toThrow("scale");
+});
+
+// Core Rulebook, Prepared Spell Retention. An unused preparation remains
+// even without access to the book. Only daily study permits abandonment.
+test("daily study keeps unused spells unless explicitly replaced or abandoned", () => {
+  const empty = caster({ ...wizard, books: [], preparations: [protection, { id: "mist", spell: "obscuringMist",
+    slots: ["1:2"], spent: true }] });
+  const memory = { id: "read", spell: "readMagic", slots: ["0:1"] };
+  expect(empty.prepare([memory],day).proposed!.preparations).toEqual([protection,memory]);
+  expect(empty.prepare([],{ ...day, abandon: ["ward"] }).proposed!.preparations).toEqual([]);
+  expect(empty.prepare([memory],{ ...later, abandon: ["ward"] }).proposed).toBeUndefined();
+  const domain = { ...cleric.preparations[1]!, slots: ["2:domain"] };
+  // Core Rulebook, Spell Slots. A higher slot does not raise the spell level.
+  const higher = caster({ ...cleric, preparations: [domain] },3);
+  expect(higher.cast({ ...prepared, via: { kind: "prepared", id: domain.id } }))
+    .toMatchObject({ available: true, baseLevel: 1, occupiedLevel: 2, dc: 13 });
+});
+
+// Core Rulebook, Glossary, Temporary and Permanent Bonuses. The current
+// modifier affects checks and DCs. The daily capacity uses lasting scores.
+test("temporary ability effects change DCs but only lasting bonuses add daily capacity", () => {
+  const boost = adjustment({ id: "pFocus", name: "Focus", effects: [
+    add(abilityScore("INT"), enhancement(4)), add(abilityScore("WIS"), enhancement(4)),
+    add(abilityScore("CHA"), enhancement(4)),
+  ] });
+  const api = createSimulator(buildRulesPackage({ revision: "boost", spells: coreSpells, powers: corePowers },boost));
+  const input = { character: { ...hero, classes: { Wizard: 5, Cleric: 3 } }, entries: [{ id: boost.id }] };
+  const mage = api.spells(input,wizard), priest = api.spells(input,cleric);
+  expect(mage.daily).toEqual([4,4,3,2]);
+  expect(mage.cast(prepared)).toMatchObject({ dc: 16, concentration: 10 });
+  expect(priest.channel("damage")).toMatchObject({ maximum: 5, dc: 15 });
+  expect(priest.domainPower("air").maximum).toBe(5);
+  const capacityScores = { aINT: 20, aWIS: 18, aCHA: 18 };
+  expect(api.spells(input,{ ...wizard, capacityScores }).daily).toEqual([4,5,3,2]);
+  expect(api.spells(input,{ ...cleric, capacityScores }).channel("damage")).toMatchObject({ maximum: 7, dc: 15 });
+  expect(api.spells(input,{ ...cleric, capacityScores }).domainPower("air").maximum).toBe(7);
+});
+
+// Missing facts must never approve a cast or a channel based on a dropped effect.
+test("unknown casting scores block only dependent actions", () => {
+  const boost = adjustment({ id: "pLevels", name: "Levels", effects: [
+    add(abilityScore("INT"), characterLevel), add(abilityScore("CHA"), characterLevel),
+  ] });
+  const api = createSimulator(buildRulesPackage({ revision: "boost", spells: coreSpells },boost));
+  const input = { character: hero, entries: [{ id: boost.id }] };
+  const result = api.spells(input,wizard).cast(prepared);
+  expect(result.available).toBe(false);
+  expect(result.dc).toBeUndefined();
+  expect(result.costs).toEqual([]);
+  const divine = api.spells(input,cleric);
+  expect(divine.channel("damage").costs).toEqual([]);
+  expect(divine.cast(prepared).available).toBe(true);
+});
+
+// Core Rulebook, Wizard, Spellbooks and Arcane Bond. Initial selections
+// use starting Intelligence and the object respects opposition schools.
+test("initial wizard choices precede ability increases, and a specialist must choose opposition", () => {
+  const api = createSimulator(buildRulesPackage({ revision: "level", spells: coreSpells, progression: coreProgression }));
+  const levels = Array.from({ length: 8 },(_,i) => ({ class: "Wizard", roll: 3,
+    ...((i === 3 || i === 7) && { increase: "aINT" as const }) }));
+  const build = { scores: { ...hero.scores, aDEX: 10, aCON: 10, aSTR: 10 }, speed: 30, levels };
+  const mage = api.spells({ build, entries: [] }, { ...wizard, school: "evocation" });
+  expect(mage.free!.firstLevel).toBe(6);
+  expect(mage.cast({ instance: "spell", via: { kind: "bond", spell: "arcaneEye" }, targets: ["pc"] }).reasons)
+    .toContain("Choose two distinct opposition schools");
 });

@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { abilityModifier, add, adjustment, any, atLeast, below, catalog, characterLevel, checks,
+import { prepare } from "type20/simulator/build";
+import { compile } from "type20/herolab";
+import { forEach, hero, knowledge, where, abilityModifier, add, adjustment, any, atLeast, below, catalog, characterLevel, checks,
   classes, classFeat, components, feat, hasFeat, luck, pickOf, prerequisite, record, skillBonus, skillRanks,
   skills, when } from "type20/pf1";
 import { createSimulator, type Build } from "type20/simulator";
@@ -62,6 +64,10 @@ test("feat grants participate in prerequisites, regardless of object key order",
     expect(a.advancement!.issues).toEqual([]);
     expect(choose({ combatFeat: ["fNext"], feat: [id] })).toEqual(a);
   }
+  const reverse = choose({ combatFeat: ["fOne"], feat: ["fNext"] });
+  expect(reverse.advancement!.issues).toEqual([]);
+  expect(choose({ feat: ["fNext"], combatFeat: ["fOne"] })).toEqual(reverse);
+  expect(choose({ feat: ["fNext"] }).advancement!.issues).toHaveLength(1);
   expect(choose({ feat: ["fRank"] }).advancement!.issues).toEqual([]);
   expect(choose({ feat: ["fGrant"], combatFeat: ["fOne"] }).advancement!.issues).toHaveLength(1);
   const entries = [{ id: "fOne" }];
@@ -78,4 +84,22 @@ test("Classic mode counts each nonunique grant even without a manual selection",
     expect(evaluate({ character, entries, compatibility: "heroLab" }).totals.svWill!.value).toBe(count * 2);
     expect(evaluate({ character, entries }).totals.svWill!.value).toBe(2);
   }
+});
+
+// Replay contract. A blocked rule's possible outputs stay unavailable.
+test("skipped loops, invalid schedules and missing grants keep lost targets unresolved", () => {
+  const check = adjustment({ id: "pScholar", name: "Scholar", effects: [
+    when(atLeast(abilityModifier("CHA"),1),forEach(where(hero.skills,knowledge),s => [add(skillBonus(s),2)])),
+  ] });
+  const blocked = catalog({ name: "Missing", records: [
+    feat({ id: "fProblem", name: "Problem", effects: [add(checks.reflex,3)], grants: ["fUnknown"] }),
+  ] });
+  const schedule = compile(adjustment({ id: "pEarly", name: "Early", effects: [add(checks.will,2)] }))
+    .replace("</eval>", "<before name=\"unsupported\"/></eval>");
+  const simulator = createSimulator(prepare("lost",schedule,compile(check),compile(blocked)));
+  const result = simulator.evaluate({ character: { ...character, skills: {
+    skKnowArca: { base: 0, knowledge: true }, skClimb: { base: 0 },
+  } }, entries: ["pScholar","fProblem","pEarly"].map(id => ({ id })) });
+  for (const id of ["skKnowArca","svRef","svWill"]) expect(result.totals[id]!.status).toBe("unresolved");
+  expect(result.totals.skClimb!.value).toBe(0);
 });

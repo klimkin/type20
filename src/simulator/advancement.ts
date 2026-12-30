@@ -154,9 +154,15 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     const accepted: Record<string, number> = Object.create(null);
     const selections = Object.entries(pick.choices ?? {}).sort(([a],[b]) =>
       a === "feat" ? -1 : b === "feat" ? 1 : a < b ? -1 : 1);
-    for (const [field, selected] of selections) {
-      const allowed = budget[field] ?? 0;
-      for (const [slot, selectedId] of selected.entries()) {
+    // Re-test prerequisites after each pass that unlocked a feat. This
+    // lets either the general or bonus slot supply the prerequisite.
+    let pending = selections.flatMap(([field, ids]) => ids.map((selectedId,slot) => ({ field, selectedId, slot })));
+    while (pending.length) {
+      const deferred: typeof pending = [];
+      const unmet: Issue[] = [];
+      for (const choice of pending) {
+        const { field, selectedId, slot } = choice;
+        const allowed = budget[field] ?? 0;
         if (slot >= allowed) {
           issue(field, selectedId, "No choice available at this level");
           continue;
@@ -183,7 +189,8 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
             creatureTypes: build.creatureTypes ?? [], knownTags: build.knownTags ?? [],
             races: build.races ?? [], modifiers: Object.fromEntries(Object.entries(scores).map(([k,v]) => [k,modifier(v)])) });
           if (reasons.length) {
-            for (const reason of reasons) issue(field, selectedId, reason);
+            deferred.push(choice);
+            for (const message of reasons) unmet.push({ level, field, id: selectedId, message });
             continue;
           }
           entries.push({ id: selectedId });
@@ -192,6 +199,11 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
         accepted[field] = (accepted[field] ?? 0) + 1;
         (choices[field] ??= []).push(selectedId);
       }
+      if (deferred.length === pending.length) {
+        issues.push(...unmet);
+        break;
+      }
+      pending = deferred;
     }
     for (const [field, slots] of Object.entries(budget)) {
       const remaining = slots - (accepted[field] ?? 0);

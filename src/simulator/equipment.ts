@@ -58,7 +58,9 @@ export function protection(base: Character, equipment: Equipment, hero: Hero, ch
   const worn = new Set<string>();
   let weight = 0, failure = 0, check = 0, attack = 0, hands = 0;
   let maxDex: number | undefined, capSource = "load";
-  let slows = false, evasion = true;
+  const penalties: { id: string; instance: string; amount: number }[] = [];
+  let slower: { id: string; instance: string } | undefined;
+  let evasion = true;
   const change = (id: string, instance: string, field: string, target: string, amount: number) => {
     if (amount) changes.push({ id, name: id, instance, timing: "Equipment", field, target, amount });
   };
@@ -88,13 +90,15 @@ export function protection(base: Character, equipment: Equipment, hero: Hero, ch
     if (defense.maxDex !== undefined) cap(defense.maxDex + training, instance);
     if (kind === "medium" || kind === "heavy") {
       evasion = false;
-      if (training < (kind === "medium" ? 1 : 2)) slows = true;
+      if (training < (kind === "medium" ? 1 : 2)) slower = item;
     }
     check += penalty;
+    if (penalty) penalties.push({ id, instance, amount: penalty });
     failure += defense.failure;
     if (!defense.proficient) {
       attack += penalty;
       change(id, instance, "Penalty", "Attack", penalty);
+      change(id, instance, "Penalty", "Initiative", penalty);
     }
     const field = shield ? "tACShield" : "tACArmor";
     const ac = hero.bonuses.ArmorClass ??= {};
@@ -109,25 +113,29 @@ export function protection(base: Character, equipment: Equipment, hero: Hero, ch
   if (load === "unknown" || load === "overloaded") problems.push("Load is " + load);
   if (load === "medium" || load === "heavy") {
     evasion = false;
-    slows = true;
-    check = Math.min(check, load === "medium" ? -3 : -6);
+    slower ??= { id: "Encumbrance", instance: "load" };
+    const loadPenalty = load === "medium" ? -3 : -6;
+    if (loadPenalty < check) {
+      check = loadPenalty;
+      penalties.splice(0, penalties.length, { id: "Encumbrance", instance: "load", amount: check });
+    }
     cap(load === "medium" ? 3 : 1, "load");
   }
   const dex = modifiers.aDEX!;
   const lost = Math.min(dex, maxDex ?? dex) - dex;
   const speed = hero.sheet.tSpeed!;
-  const reduction = slows && !equipment.unimpeded ? Math.ceil(speed * 2 / 15) * 5 - speed : 0;
+  const reduction = slower && !equipment.unimpeded ? Math.ceil(speed * 2 / 15) * 5 - speed : 0;
   change("Size", "size", "Bonus", "ArmorClass", sizeBonus);
   change("Size", "size", "Bonus", "Attack", sizeBonus);
   change("Maximum Dexterity", capSource, "Penalty", "dexCap", lost);
-  change("Encumbrance", "load", "Penalty", "Speed", reduction);
+  if (slower) change(slower.id, slower.instance, "Penalty", "Speed", reduction);
   hero.sheet.ArmorClass! += sizeBonus;
   hero.sheet.Attack! += attack + sizeBonus;
   hero.sheet.Speed! += reduction;
   for (const [id, skill] of Object.entries(base.skills ?? {})) {
     if (skill.ability !== "aDEX" && skill.ability !== "aSTR") continue;
     hero.sheet[id]! += check;
-    change("Armor check penalty", "load", "Penalty", id, check);
+    for (const source of penalties) change(source.id, source.instance, "Penalty", id, source.amount);
   }
   return { weight, load, ...(load !== "unknown" && { capacity }), checkPenalty: check, attackPenalty: attack,
     failure, hands, sizeBonus, ...(maxDex !== undefined && { maxDex, capSource }), lost, evasion, problems };

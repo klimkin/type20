@@ -49,8 +49,11 @@ function example(json: string) {
 Keep definition IDs stable. Use distinct instance IDs for repeated copies.
 Each run creates fresh picks. The result reports additive fields separately
 from totals. Inspect each total's status before using its value. The sources
-list records changes made by scripts, including timing, instance, applied
-amount and the winner of a stacking conflict. Attack and Damage are general
+list records changes made by scripts and equipment, including timing,
+instance, applied amount and the winner of a stacking conflict. Add the
+numeric terms in `base` and the applied amounts in `sources` to check a
+calculated total. Each attack row also exposes `attackTerms` and
+`damageTerms` before critical multiplication. Attack and Damage are general
 modifiers. Supply the pre-effect concentration value for a single caster.
 
 For an imported AC that already includes an active ward, supply
@@ -146,6 +149,13 @@ function longsword(rules: RulePackage) {
 }
 ```
 
+The equipment sources `size` and `load` identify inherent size modifiers
+and encumbrance. Reserve those IDs and include them in an imported value
+when applicable. Worn armor penalties use the item's own instance ID.
+Weapon-specific script bonuses bind to `character.weapons` by item
+instance first, then definition ID. The attack proposal uses only the
+local adjustment from that pick, adding general modifiers once.
+
 Read `gear` for load, defenses, penalties and conflicts. `defenses` lists
 rogue features separately. Trapfinding applies to trap searches and Disable
 Device. Decide whether the target qualifies for precision damage before
@@ -209,13 +219,25 @@ The result has caster level 3, concentration +6, DC 14, a duration of
 30 ticks and one proposed slot cost. An unprepared bonded spell still
 needs a spellbook entry. Supply an independent `Caster` for the cleric.
 The engine uses the class level unless you supply an adjusted caster level.
-The caller applies accepted costs to that caster or item once.
+The caller applies accepted costs to that caster or item once. Supply
+`actor` on the caster when multiple creatures share a timeline. Only
+that creature is occupied during a pending cast. For a single creature
+the actor defaults to the caster ID.
+
+The spell list uses the current evaluated ability for DCs and checks.
+By default, daily capacity uses the character's base scores after level
+increases. For lasting effects such as a headband worn for 24 hours, set
+`capacityScores` on the caster to the final lasting scores. The caller
+decides when the [permanent bonus](https://legacy.aonprd.com/coreRulebook/glossary.html)
+takes effect. Initial wizard spell choices use starting Intelligence
+from the build. With a supplied character, set `startingIntelligence`
+if it differs from the supplied base score.
 
 | Operation | Result and caller decisions |
 | --- | --- |
 | `mage.free` | Initial choices and later additions, plus eligible cantrips in this package. |
 | `mage.copy(bookId, scroll, learned)` | Supply a deciphered scroll and the check outcome. Success proposes a book change and scroll removal. Failure reports the retry interval. |
-| `mage.prepare(picks, study)` | Daily study checks rest or prayer time and reserves recently cast preparations. Provide their IDs in `recent`, including an empty array for none. Later sessions fill only open slots. |
+| `mage.prepare(picks, study)` | Daily study checks rest or prayer time and reserves recently cast preparations. Provide their IDs in `recent`, including an empty array for none. Unspent preparations stay until replaced in their slots or listed by ID in `abandon`. Later sessions fill only open slots. |
 | `mage.cast(input)` | Check `available`, `reasons` and `decisions` first. Use `via.kind` of `prepared`, `bond`, `item` or `roll`. A roll query spends nothing. Supply a separate hit outcome per ray. |
 | `priest.channel(kind)` | Healing and damage share the channel pool. Converting a prepared spell costs only the preparation. |
 | `priest.domainPower(domain)` | Uses the power table and its own spent count. |
@@ -229,7 +251,9 @@ ages by only that remainder. Use `interrupt(state, "spend")` or
 The engine owns no clock. No call rolls dice or changes its inputs.
 
 Use `applyEffects(existing, incoming)` to preview replacement on overlapping
-targets. The same spell on other targets retains its timer. A communal
+targets. An older casting keeps aging while suppressed on the overlapping
+targets. It resumes if the newer casting ends first. Other targets keep
+their timer throughout. A communal
 `split` maps target IDs to ticks in the spell's allowed increments.
 For one shared duration, pass the target IDs together. Set the request's
 `timeline` to the effects, target and any already-used turn actions to

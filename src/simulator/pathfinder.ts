@@ -75,6 +75,7 @@ function native(base: Character, changes: Change[]) {
   const modifiers: Record<string, number> = {};
   const totals: Record<string, number> = {};
   const attacks: Record<string, { attack: number; damage: number }> = {};
+  const local: Record<string, { attack: number; damage: number }> = Object.create(null);
   const picks = new Map<string, PickState>();
   const components = new Map<Fields, string>();
   const options: Options = { components, hero: h, scores, modifiers, notes: [], knownTags: base.knownTags ?? [] };
@@ -103,6 +104,7 @@ function native(base: Character, changes: Change[]) {
     components.set(pick.fields, "Weapon");
     picks.set(id, pick);
     h.weapons.push(pick);
+    local[id] = { attack: 0, damage: 0 };
     attacks[id] = { attack: weapon.attack, damage: weapon.damage };
   }
   h.sheet.tSpeed = base.speed ?? 30;
@@ -119,7 +121,8 @@ function native(base: Character, changes: Change[]) {
       const id = String(fields.id);
       const ability = weapons[id]![`${key}Ability`];
       const modifier = ability === null ? 0 : required(modifiers[ability], id + " " + key + " ability");
-      attacks[id]![key] += modifier + Number(fields.Bonus) + additive(global) + stacked(h.bonuses[id], h.bonuses[global]);
+      local[id]![key] = Number(fields.Bonus) + stacked(h.bonuses[id], h.bonuses[global]) - stacked(h.bonuses[global]);
+      attacks[id]![key] += modifier + local[id]![key] + delta(global);
     }
   }
   let natural = 0;
@@ -189,7 +192,7 @@ function native(base: Character, changes: Change[]) {
     at("PostAttr", 21000, () => inherit("attack")),
     at("Render", -1, finish),
   ];
-  return { h, options, components, scores, modifiers, totals, attacks, picks, events, checkTargets, gear: () => gear };
+  return { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear: () => gear };
 }
 
 // Decode only the records under test. Reuse parsed scripts across trials,
@@ -205,7 +208,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
   const procedures = catalog.procedures.map(entries => new Map(entries));
   return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
-    const { h, options, components, scores, modifiers, totals, attacks, picks, events, checkTargets, gear } = native(base, changes);
+    const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } = native(base, changes);
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
     const pick = (id: string) => required(picks.get(id), "pick " + id);
@@ -303,6 +306,6 @@ export function evaluator(catalog: RulePackage, explain = false) {
       catch (error) { throw new RuleFailure(entry, error); }
     }
     for (const event of events.sort(chronological)) event.run();
-    return { gear: gear(), changes, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+    return { gear: gear(), local, changes, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
   };
 }
