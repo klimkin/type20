@@ -500,9 +500,10 @@ test("a blocked ring and a previously earned copy have different effects on figh
   const chosen = feat({id:"fPick",name:"Chosen",requirements:[requires]});
   const both = feat({id:"fBoth",name:"Both",requirements:[requires,
     prerequisite("New",hasFeat(replacement)),prerequisite("BAB",atLeast(baseAttack,10))]});
-  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew","fPick"]}};
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew","fPick","fOther"]}};
   const engine = createSimulator(buildRulesPackage({revision:"collision",progression},
-    catalog({name:"Training",records:[old,replacement,chosen,both,feat({id:"fOther",name:"Other"})]})));
+    catalog({name:"Training",records:[old,replacement,chosen,both,feat({id:"fOther",name:"Other"}),
+      feat({id:"fPack",name:"Pack",grants:["fOld"]})]})));
   const step = {class:"Fighter",roll:5};
   const run = (pick:boolean,entries:Request["entries"],ring?:string) => {
     const levels = [{...step,choices:{combatFeat:["fOld"]}},
@@ -524,6 +525,22 @@ test("a blocked ring and a previously earned copy have different effects on figh
       ({id,instance:"independent",permanentFromLevel:start+i}));
     expect(run(false,[{id:"fPick"},...copies("fOld",2)]).choices.combatFeat).toEqual(["fNew"]);
     expect(run(false,[{id:"fBoth"},...copies("fNew",5)]).choices.combatFeat).toEqual(["fOld"]);
+  }
+  // Before level 2's choice the instance is free. Starting at level 3
+  // it already belongs to Other. A further collision cannot change that.
+  for (const selected of [true,false]) {
+    const levels = [{...step,choices:{combatFeat:["fOld"]}},{...step,choices:{combatFeat:["fOther"]}},
+      selected ? {...step,choices:{feat:["fPick"]}} : step,{...step,replaceCombatFeat:{from:"fOld",to:"fNew"}}];
+    const check = (entries:Request["entries"]) => engine.evaluate({build:{scores,speed:30,levels},
+      entries:selected ? entries : [{id:"fPick"},...entries]}).advancement!;
+    const copy = {id:"fOld",instance:"fOther",permanentFromLevel:3};
+    for (const entries of [[],[copy],[copy,{...copy,id:"fPack",permanentFromLevel:4}],[{...copy,id:"fPack"}]]) {
+      const rejected = check(entries);
+      expect(rejected.choices.combatFeat).toEqual(["fOld","fOther"]);
+      expect(rejected.issues.filter(i => i.field === "replaceCombatFeat")).toMatchObject([{level:4}]);
+    }
+    for (const valid of [{...copy,instance:"different"},{...copy,permanentFromLevel:2}])
+      expect(check([valid]).choices.combatFeat).toEqual(["fNew","fOther"]);
   }
 });
 

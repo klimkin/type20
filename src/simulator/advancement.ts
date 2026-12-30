@@ -1,6 +1,6 @@
 import type { Definition } from "./catalog";
 import type { Character, Entry } from "./pathfinder";
-import { expand } from "./grants";
+import { expand, key as instanceKey } from "./grants";
 import { hero, type Options } from "./expressions";
 import { valid } from "./script";
 
@@ -341,8 +341,9 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         }
       }
       for (const feat of learned) context.feats.add(feat);
+      return own;
     }
-    refresh();
+    const ownership = refresh();
     const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });
     const prerequisiteFacts = { level, classes, bab, scores:permanentScores, ranks:knownRanks,
       creatureTypes:build.creatureTypes ?? [], knownTags:build.knownTags ?? [], races:build.races ?? [],
@@ -372,9 +373,18 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     // also holds the same feat. Track its ownership separately by level.
     if (checksExchanges && present.length) {
       const external = present.filter(e => !worn.has(e));
-      const independent = expand(records,external,[],classes,new Set(),false,false);
+      // The same definition may occupy both a learned and supplied
+      // slot. A different definition with that instance blocks the
+      // supplied root and all of its grants from the start.
+      const blocked = new Set(ownership.blocked);
+      for (const root of external) {
+        const instance = instanceKey(root);
+        if (blocked.has(instance) && entries.some(e => instanceKey(e) === instance && e.id === root.id))
+          blocked.delete(instance);
+      }
+      const independent = expand(records,external,[],classes,blocked,false,false);
       for (const entry of independent.active)
-        if (context.feats.has(entry.id)) suppliedHistory.add(entry.id);
+        if (learned.has(entry.id)) suppliedHistory.add(entry.id);
     }
     function ownedFeats(roots:Entry[]) {
       const owned = new Set(suppliedHistory);
