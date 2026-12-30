@@ -586,6 +586,8 @@ test("equipment grants and newly freed entries use the post-exchange instance ID
     feat({id:"fPick",name:"Pick",requirements:[prerequisite("Old",hasFeat(old))]})];
   const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew","fOther","fPick","fKit"]}};
   const api = createSimulator(buildRulesPackage({revision:"grants",progression},catalog({name:"Sources",records})));
+  const bravery = (id:string) => createSimulator(buildRulesPackage({revision:"grant",
+    progression:{...progression,featureRules:{bravery:id}}},catalog({name:"Sources",records})));
   const step = {class:"Fighter",roll:5};
   const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
   const ring = (rule:string,instance:string) => ({size:"medium",items:[
@@ -605,6 +607,11 @@ test("equipment grants and newly freed entries use the post-exchange instance ID
   expect(run(pick,[{id:"fPack"}],ring("fOther","fOld"),"heroLab").choices.combatFeat).toEqual(["fPick"]);
   expect(run(pick,[{id:"fPack",instance:"off",fields:{pIsOn:0}}],pack).choices.combatFeat).toEqual(["fPick"]);
   expect(run(pick,[{id:"fPack"},{id:"fOther"}],ring("fOther","fOld")).choices.combatFeat).toEqual(["fPick"]);
+  // A chosen or class-granted copy also takes precedence over the ring.
+  const redundant = ring("fOther","fOld");
+  expect(run([take("fOther"),...pick],[{id:"fPack"}],redundant).choices.combatFeat).toEqual(["fOther","fPick"]);
+  expect(bravery("fOther").evaluate({entries:[{id:"fPack"}],equipment:redundant,
+    build:{scores,speed:30,levels:[step,...pick]}}).advancement!.choices.combatFeat).toEqual(["fPick"]);
   const swap = {...step,replaceCombatFeat:{from:"fOld",to:"fNew"}};
   const withPick = [take("fOld"),take("fPick"),step,swap];
   expect(run(withPick,occupied,pack).choices.combatFeat).toEqual(["fOld","fPick"]);
@@ -613,14 +620,36 @@ test("equipment grants and newly freed entries use the post-exchange instance ID
   expect(run(kit,[],ring("fOld","fExtra")).choices.combatFeat).toEqual(["fOld","fPick"]);
   expect(run(kit,[],ring("fOld","other")).choices.combatFeat).toEqual(["fKit","fPick"]);
   expect(run(kit,[],ring("fOld","fExtra"),"heroLab").choices.combatFeat).toEqual(["fKit","fPick"]);
+  // Kit attaches its grant to the existing instance, leaving fExtra free.
+  expect(run(kit,[{id:"fExtra",instance:"own"}],ring("fOld","fExtra")).choices.combatFeat).toEqual(["fKit","fPick"]);
+  expect(bravery("fExtra").evaluate({entries:[],equipment:ring("fOld","fExtra"),
+    build:{scores,speed:30,levels:kit}}).advancement!.choices.combatFeat).toEqual(["fKit","fPick"]);
   for (const [general,bonus] of [["fPick","fOther"],["fOther","fPick"]] as const) {
     const choices = {feat:[general],combatFeat:[bonus]};
     expect(run([{...step,choices}],[],ring("fOld","fOther")).choices).toEqual(choices);
   }
   const four = [take("fOld"),step,step,swap];
+  // Switching off a supplied feat changes its effect, never its history.
+  for (const off of [{fields:{pIsOn:0}},{tags:["Helper.FtDisable"]}]) {
+    const duplicate = run([take("fOld")],[{id:"fOld",instance:"off",...off}],ring("fOld","ring"));
+    expect(duplicate.issues).toMatchObject([{message:"Missing, automatic or duplicate feat"}]);
+    expect(run(four,[{id:"fPick",instance:"off",...off}],ring("fPick","ring")).choices.combatFeat).toEqual(["fOld"]);
+  }
   const displaced = [take("fOld"),step,step,{...swap,...take("fOther")}];
   const priorPick = [take("fOld"),take("fPick"),step,{...swap,...take("fOther")}];
   expect(run(priorPick,[],ring("fOld","fOther")).choices.combatFeat).toEqual(["fOld","fPick","fOther"]);
+  const replaceWithPick = [take("fOld"),step,step,{...step,replaceCombatFeat:{from:"fOld",to:"fPick"}}];
+  for (const levels of [withPick,replaceWithPick,four]) {
+    const entries = levels === four ? [{id:"fPick"}] : [];
+    const later = [...levels,{...step,choices:{feat:["fOther"]}}];
+    const same = [...levels.slice(0,3),{...levels[3]!,...take("fOther")}];
+    for (const steps of [later,same]) {
+      const result = run(steps,entries,ring("fOld","fOther"));
+      expect(result.issues).toMatchObject([{field:"replaceCombatFeat",level:4}]);
+    }
+    const dated = run([...levels,step],[...entries,{id:"fExtra",instance:"ring",permanentFromLevel:5}],ring("fOld","ring"));
+    expect(dated.issues.filter(i => i.field === "replaceCombatFeat")).toMatchObject([{level:4}]);
+  }
   for (const levels of [displaced,[...displaced,step]]) {
     const result = run(levels,[{id:"fPick"}],ring("fOld","fOther"));
     expect(result.choices.combatFeat).toEqual(["fOld","fOther"]);

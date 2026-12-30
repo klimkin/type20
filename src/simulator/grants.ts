@@ -15,7 +15,8 @@ export function granted(requirement: string, tags: readonly string[], known?: re
 export const key = (entry: Entry) => entry.instance ?? entry.id;
 
 export function expand(records: Map<string, Definition>, roots: readonly Entry[], diagnostics: Diagnostic[],
-  classes?: Readonly<Record<string, number>>, excluded = new Set<string>(), classic = false, includeMechanics = true) {
+  classes?: Readonly<Record<string, number>>, excluded = new Set<string>(), classic = false, includeMechanics = true,
+  externalFeats?: ReadonlyMap<string,string>) {
   const tags = Object.entries(classes ?? {}).filter(([, count]) => count > 0).map(([id]) => "Classes." + id);
   const active = new Map<string, Entry>();
   const sources = new Map<string, Set<string>>();
@@ -83,7 +84,9 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
           }
         }
         const unique = records.get(grant.id)?.component === "Feat";
-        const selected = feats.get(grant.id);
+        // Advancement expands owners separately to distinguish learned
+        // feats from item access. They still share the sheet's child IDs.
+        const selected = feats.get(grant.id) ?? externalFeats?.get(grant.id);
         const repeated = rule.grants.some((other, i) => i !== index && other.id === grant.id);
         const child = unique && !classic
           ? selected ?? grant.id : owner + "/" + grant.id + (repeated ? "/" + (index + 1) : "");

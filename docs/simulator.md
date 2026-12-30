@@ -326,8 +326,9 @@ or items blocks both sources. An ID occupied by a different level choice
 blocks the incoming source. Other sources still count, including grants
 of the same feat. If an exchange frees the ID, the newly available
 source can satisfy a prerequisite from that point on. Its own requirements
-also count immediately. The exchange reserves the new ID before checking
-which sources remain available. The ordinary feat slots at a level share
+also count immediately. The exchange reserves the replacement and its
+grant IDs. A grant attached to an existing feat uses that copy's instance.
+The ordinary feat slots at a level share
 the same starting access and can supply prerequisites for each other.
 
 Before accepting a build, check both `advancement.issues` and sheet
@@ -344,6 +345,10 @@ An equipped item's `rule` with `permanentFromLevel` can satisfy a
 prerequisite without preventing independent acquisition of that feat.
 If you exchange a Fighter bonus feat that a dated ring also grants,
 the ring can still satisfy prerequisites. You can learn the feat again.
+If another choice or dated entry displaces the ring and removes the last
+source of a required feat, replay flags the exchange that removed it.
+This also applies when the replacement itself needs that feat.
+An explicit feat remains learned even when a ring supplies its active copy.
 Replay the build without the ring to check which choices depend on it.
 This exemption applies only to equipment rules.
 
