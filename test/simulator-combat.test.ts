@@ -173,6 +173,55 @@ test("imports track the effective armor or load penalty without requiring a nati
   expect(overloaded.defenses.evasion).toBe(false);
 });
 
+// Core Rulebook, Carrying Capacity. Above the last table entry the caller
+// must distinguish carrying from lifting or dragging (docs/simulator.md).
+test("maximum load is inclusive and overload cannot silently restore unencumbered totals", () => {
+  const rogue = { scores: { aSTR: 10, aDEX: 18 }, speed: 30, classes: { Rogue: 2 },
+    skills: { skStealth: { base: 0, ability: "aDEX" as const }, skPercep: { base: 2 } } };
+  const fields = ["skStealth", "ac", "touch", "speed"];
+  for (const weight of [100,101,201]) {
+    const input = { character: rogue, entries: [], equipment: { size: "medium", items: [
+      { id: "pack", instance: "pack", location: "stowed", weight },
+    ] } } as const;
+    const result = engine.evaluate(input);
+    expect(result.gear!.capacity).toBe(100);
+    expect(result.totals.skPercep!.value).toBe(2);
+    if (weight === 100) expect(fields.map(id => result.totals[id]!.value)).toEqual([-2,11,11,20]);
+    else {
+      expect(result.gear!.checkPenalty).toBeUndefined();
+      expect(result.totals.flatFooted!.value).toBe(10);
+      const veteran = engine.evaluate({ ...input, character: { ...rogue, classes: { Rogue: 4 } } });
+      expect(veteran.totals.flatFooted!.status).toBe("unresolved");
+      for (const id of fields) {
+        expect(result.totals[id]!.status).toBe("unresolved");
+        expect(result.diagnostics.some(d => d.field === id && d.instance === "load")).toBe(true);
+      }
+    }
+    for (const includes of [[],["load"]]) {
+      const imported = Object.fromEntries(fields.map(id => [id,{ value: 0, includes }]));
+      const restored = engine.evaluate({ ...input, imported });
+      for (const id of fields) expect(restored.totals[id]).toMatchObject(weight === 100 && includes.length
+        ? { status: "imported", value: 0 } : { status: "unresolved", lastKnown: 0 });
+    }
+  }
+});
+
+// Core Rulebook, Armor Check Penalty and Encumbrance Effects. Add armor
+// and shield penalties, then use the worse of that sum and encumbrance.
+test("imported skill penalties track every contributing item or the overriding load", () => {
+  const api = createSimulator({ ...buildCatalog("combined",probes), progression: coreProgression });
+  const pack: Item = { id: "pack", instance: "pack", location: "stowed", weight: 60 };
+  const status = (extra: Item, includes: string[]) => api.evaluate({
+    character: { scores: { aSTR: 10, aDEX: 10 } }, entries: [],
+    equipment: { size: "medium", items: [armor, extra] }, imported: { skStealth: { value: 3, includes } },
+  }).totals.skStealth!.status;
+  expect(status(pack,["load"])).toBe("imported");
+  expect(status(pack,["mail"])).toBe("unresolved");
+  expect(status(shield,["mail"])).toBe("unresolved");
+  expect(status(shield,["guard"])).toBe("unresolved");
+  expect(status(shield,["mail","guard"])).toBe("imported");
+});
+
 // Core Rulebook, Armor and Shields, initiative as a Dexterity check, and encumbrance.
 test("armor and size have stable import IDs and nonproficiency explains initiative", () => {
   const small = { size: "small", items: [armor] } as const;

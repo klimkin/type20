@@ -182,19 +182,21 @@ test("rejected duplicates retain covered grants and flag only uncovered menu tar
 // Menu identity follows the input order, as in save-compatibility.test.ts.
 test("a rejected feat with swapped skill slots cannot reuse either contribution", () => {
   const first = choose(hero.skills), second = choose(hero.skills);
-  const pair = feat({ id: "fPair", name: "Pair", inputs: [first,second],
-    effects: [add(skillBonus(first),3),add(skillBonus(second),1)] });
-  const api = createSimulator(buildCatalog("swapped",catalog({ name: "Pairs", records: [pair] })));
+  const pairs = [3,2].map(amount => feat({ id: "fPair" + amount, name: "Pair " + amount, inputs: [first,second],
+    effects: [add(skillBonus(first),amount),add(skillBonus(second),4-amount)] }));
+  const api = createSimulator(buildCatalog("swapped",catalog({ name: "Pairs", records: pairs })));
   const supplied = { ...character, skills: { skStealth: { base: 0 }, skClimb: { base: 0 } } };
   const menus = ["skStealth","skClimb"];
-  const run = (other: string[]) => api.evaluate({ character: supplied, entries: [
-    { id: "fPair", instance: "a", menus }, { id: "fPair", instance: "b", menus: other },
+  const run = (other: string[], id = "fPair3") => api.evaluate({ character: supplied, entries: [
+    { id, instance: "a", menus }, { id, instance: "b", menus: other },
   ] });
   const same = run(menus);
   expect(same.totals.skStealth!.value).toBe(3);
   expect(same.totals.skClimb!.value).toBe(1);
-  const swapped = run([...menus].reverse());
-  for (const field of menus) expect(swapped.totals[field]!.status).toBe("unresolved");
+  for (const id of ["fPair3","fPair2"]) {
+    const swapped = run([...menus].reverse(),id);
+    for (const field of menus) expect(swapped.totals[field]!.status).toBe("unresolved");
+  }
 });
 
 // Core Rulebook, Skills, Stealth uses Dexterity. Only the imported total

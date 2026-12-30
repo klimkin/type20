@@ -125,6 +125,10 @@ restrictions. The casting class comes from the preparation. A selected
 and granted copy of the same feat count once by default. The optional
 request setting `compatibility: "heroLab"` reproduces the two picks in
 the [nonunique feat trial](simulator-calibration.md#generated-armor-shield-speed-and-grants).
+When the default rejects a duplicate feat, it compares choices by menu
+position. Swapping two skills flags both totals as unresolved, even if
+the current bonuses are equal. Slots can have different conditions.
+Keep the intended selection and remove the duplicate to resolve them.
 
 ## Equipment, attacks and recovery
 
@@ -165,7 +169,13 @@ instance first, then definition ID. The attack proposal uses only the
 local adjustment from that pick, adding general modifiers once.
 
 Read `gear` for load, defenses, penalties and conflicts. `defenses` lists
-rogue features separately. Trapfinding applies to trap searches and Disable
+rogue features separately. Above maximum carrying capacity, AC, touch,
+speed and physical skill totals remain unresolved. This also applies
+to flat-footed AC with uncanny dodge. Choose what to drop before using
+the carrying table again. Lifting and dragging are separate actions
+outside this loadout model.
+
+Trapfinding applies to trap searches and Disable
 Device. Decide whether the target qualifies for precision damage before
 confirming a hit. Supply confirmed critical status separately. An attack
 proposes ammunition use only with `use: true`. The caller owns all rolls.

@@ -194,15 +194,18 @@ export function createSimulator(catalog: RulePackage) {
     type Gear = NonNullable<typeof result.gear>;
     const gear: Omit<Gear,"checkPenalty" | "lost"> & Partial<Pick<Gear,"checkPenalty" | "lost">> | undefined =
       result.gear && { ...result.gear };
-    if (gear && (gear.load === "unknown" || unknown.has("aSTR"))) {
+    if (gear && unknown.has("aSTR")) {
+      gear.problems = gear.problems.filter(message => message !== "Load is " + gear.load);
+      gear.problems.push("Unresolved Strength for load");
       gear.load = "unknown";
+    }
+    if (gear && (gear.load === "unknown" || gear.load === "overloaded")) {
       gear.evasion = false;
-      delete gear.capacity;
+      if (gear.load === "unknown") delete gear.capacity;
       delete gear.maxDex;
       delete gear.capSource;
       delete gear.checkPenalty;
       delete gear.lost;
-      if (unknown.has("aSTR")) gear.problems.push("Unresolved Strength for load");
     }
     for (const message of gear?.problems ?? [])
       diagnostics.push({ instance: "equipment", id: "equipment", field: "loadout", message });
@@ -242,6 +245,16 @@ export function createSimulator(catalog: RulePackage) {
       }
       const loadDependent = gear && (["ac","touch","speed"].includes(field) ||
         (character.uncannyDodge && field === "flatFooted") || physicalSkill);
+      // An impossible carried load needs a decision about what to drop,
+      // lift or drag. No ordinary encumbrance row applies to this state.
+      if (loadDependent && gear.load === "overloaded") {
+        diagnostics.push({ instance: "load", id: "Encumbrance", field,
+          message: "Carried weight exceeds maximum load. Resolve the loadout first." });
+        const saved = imported?.[field];
+        totals[field] = saved ? { status: "unresolved", sources: [], lastKnown: saved.value }
+          : { status: "unresolved", sources };
+        continue;
+      }
       if (loadDependent) related.push("aSTR");
       const affected = related.find(id => unknown.has(id));
       if (affected) unavailable.set(field, unknown.get(affected)!);
@@ -257,6 +270,7 @@ export function createSimulator(catalog: RulePackage) {
       else totals[field] = { status: "unresolved", sources };
     }
     for (const [field, saved] of Object.entries(imported ?? {})) {
+      if (totals[field]?.lastKnown !== undefined) continue;
       const sources = totals[field]?.sources ?? [];
       const expired = saved.includes.filter(id => !sources.some(s => s.instance === id && s.timing === "Equipment") &&
         !equipment?.items.some(item => item.instance === id && equipped(item)) && !active.some(entry => {
