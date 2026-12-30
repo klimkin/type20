@@ -531,7 +531,7 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   expect(() => build(first,second,read)).toThrow(error);
   for (const id of ["ProcA","PROCA"]) {
     const variant = p.callable(id,{ Amount: "number" }).invoke({ Amount: 2 });
-    const advice = /differ only in case\. Use the spelling declared by ProcA\.$/;
+    const advice = /differ only in case\. Use the spelling declared by ProcA(?:\/PROCA)?\.$/;
     for (const body of [[first,variant],[first,variant,second],[lowerCall(),first,variant]]) {
       expect(() => build(...body)).toThrow(advice);
       expect(() => generate(p.on("display",body))).toThrow(advice);
@@ -540,7 +540,20 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   function lowerCall() { return p.callable("More",{ amount:"number" }).invoke({ amount:1 }); }
   const text = p.callable("Text",{ amount: "string" });
   const clash = text.invoke({ amount: "x" });
-  expect(() => build(first,second,p.set(p.state.name,text.parameters.amount))).toThrow(/Unbound procedure parameter: amount/);
+  const upperText = p.callable("Text",{ Amount:"string" });
+  for (const pair of [[first,second],[second,first]]) {
+    expect(() => build(...pair,p.set(p.state.name,text.parameters.amount))).toThrow(/Unbound procedure parameter: amount/);
+    expect(() => build(...pair,p.set(p.state.name,upperText.parameters.Amount))).toThrow(/Unbound procedure parameter: Amount/);
+  }
+  const otherA = p.callable("ProcA",{ Amount:"number" }).invoke({ Amount:1 });
+  const otherB = p.callable("ProcB",{ amount:"number" }).invoke({ amount:1 });
+  expect(() => build(first,otherA,second,otherB)).toThrow(/declared by ProcA and ProcB\.$/);
+  expect(() => build(p.callable("PROCA",{ Amount:"number" }).invoke(),first)).toThrow(/declared by PROCA\/ProcA\.$/);
+  for (const pair of [[second,otherB],[otherB,second]]) {
+    const nested = p.procedure("Outer",{ amount:"number" },() => pair);
+    expect(() => compile(catalog({ name:"Trial",procedures:[nested.definition],records:[feat(fixture)] })))
+      .toThrow(/declared by ProcB\. Rename one parameter\.$/);
+  }
   expect(() => build(first,second,clash)).toThrow(/in ProcA and ProcB and Text differ only in case/);
   expect(() => generate(p.on("display",[first,second,clash]))).toThrow(error);
   expect(() => build(first,second,p.set(b.parameters.Amount,4))).toThrow(error);

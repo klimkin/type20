@@ -136,7 +136,7 @@ export class Scope {
   // Classic reserves these words even in local declarations (docs/simulator.md).
   private names = new Set(reserved);
   // Reserve names case-insensitively, but Classic only shares exact spellings.
-  private readonly declarations: { name: string; first: string; owner: string }[] = [];
+  private readonly declarations: { name: string; first: string; owner: string; kind: string }[] = [];
   readonly parameters = new Map<string,ParameterBinding>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
@@ -185,15 +185,18 @@ export class Scope {
     }
     const repeated = [...owners].filter(([id]) =>
       [first,other].every(spelling => this.declarations.some(d => d.name === spelling && d.owner.toLowerCase() === id)));
-    const advice = repeated.length ? "Use the spelling declared by " + repeated.map(([,owner]) => owner).join(" and ") + "." :
-      this.procedure && owners.has(this.procedure.toLowerCase())
+    const signatures = repeated.map(([id]) => [...new Set(this.declarations
+      .filter(d => d.owner.toLowerCase() === id).map(d => d.owner))].join("/"));
+    const enclosing = this.procedure && owners.has(this.procedure.toLowerCase());
+    const advice = repeated.length ? "Use the spelling declared by " + signatures.join(" and ") + "." +
+      (enclosing && owners.size > 1 ? " Rename one parameter." : "") : enclosing
       ? "Rename one parameter." : "Rename one parameter or call the procedures in separate scripts.";
     throw Error(`Parameters ${first} and ${other} in ${[...owners.values()].join(" and ")} differ only in case. ${advice}`);
   }
   bound(name: string,kind: string) {
     const binding = this.parameters.get(name.toLowerCase());
     if (binding?.kind !== kind || binding.name !== name) {
-      this.checkParameterSpelling(name);
+      if (this.declarations.some(d => d.name === name && d.kind === kind)) this.checkParameterSpelling(name);
       throw Error("Unbound procedure parameter: "+name);
     }
     binding.referenced = true;
@@ -236,7 +239,7 @@ export class Scope {
         (id.startsWith(nestedPrefix) && /^[0-9a-f]{4}[0-9a-z]{1,2}$/.test(id.slice(nestedPrefix.length))))
       throw Error("Reserved procedure parameter name: " + name);
     const previous = this.parameters.get(id);
-    this.declarations.push({ name, first: previous?.name ?? name, owner });
+    this.declarations.push({ name, first: previous?.name ?? name, owner, kind });
     // A procedure can collect more declarations until a conflicting
     // reference, a type clash or the end of its body. Scripts stop at the first clash.
     if (previous && (previous.kind !== kind || (!this.procedure && previous.name !== name)))
