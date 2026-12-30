@@ -485,8 +485,13 @@ export function createSimulator(catalog: RulePackage) {
       const previous = (before.advancement?.classes ?? request.character?.classes)?.[caster.class];
       const old = previous && catalog.spells ? spells(request,caster) : undefined;
       const current = proposed.advancement!.classes[caster.class] && catalog.spells ? spells(next,caster) : undefined;
-      if (!current) conflicts.push({ id,field:"caster",message:"Casting progression unavailable" });
-      else {
+      if (!current) {
+        conflicts.push({ id,field:"caster",message:"Casting progression unavailable" });
+        for (const level of Object.keys(caster.learned ?? {}))
+          conflicts.push({id,field:"learned/"+level,message:"Wizard level no longer available"});
+      } else {
+        for (const {level,message} of current.learningIssues)
+          conflicts.push({id,field:"learned/"+level,message});
         for (const { preparation,reasons } of current.preparationIssues)
           for (const message of reasons) conflicts.push({ id,field:preparation,message });
         if ((caster.channelSpent ?? 0) > (current.channel("heal").maximum ?? 0))
@@ -607,7 +612,7 @@ export function createSimulator(catalog: RulePackage) {
         ?? character.scores?.aINT,
       channelScore: caster.capacityScores?.aCHA ?? result.advancement?.permanentScores.aCHA ?? character.scores?.aCHA,
       concentrationBonus: result.unresolved.includes("tConcCheck") ? undefined : result.fields.tConcCheck,
-    }, catalog.powers);
+    }, catalog.powers,caster);
   }
   function activate(request: Request, item: SpellItem, input: Omit<Cast,"via"> & { rolls?: DeviceChecks["rolls"] }) {
     if (!catalog.spells) throw Error("Missing spell list");

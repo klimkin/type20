@@ -35,6 +35,31 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
     if (pages > book.pages) reasons.push("Insufficient pages");
     if (!reasons.length) return { ...book,spells };
   }
+  function eligibility(key:string, spells:readonly string[]) {
+    const level = Number(key);
+    const grant = grants[level - 1];
+    if (!grant || String(level) !== key) return ["Wizard level unavailable: " + key];
+    const reasons:string[] = [];
+    if (spells.length !== grant.count) reasons.push("Wrong spell count at wizard level " + key);
+    for (const id of spells) {
+      const n = lookup(id)?.levels.Wizard;
+      if (n === undefined || (level === 1 && n !== 1) || n > grant.highest ||
+        grant.intelligence === undefined || grant.intelligence < 10 + n)
+        reasons.push(id + " is ineligible at wizard level " + key);
+    }
+    return reasons;
+  }
+  // Book contents can also come from copying. Only the explicit free
+  // selections are evidence of a claim against a particular class level.
+  const claimed = new Set<string>();
+  const learningIssues = Object.entries(caster.learned ?? {}).flatMap(([level,ids]) => {
+    const reasons = eligibility(level,ids);
+    for (const id of ids) {
+      if (claimed.has(id)) reasons.push("Already learned " + id);
+      claimed.add(id);
+    }
+    return reasons.map(message => ({level,message}));
+  });
   function learn(bookId:string, byLevel:Readonly<Record<number,readonly string[]>>) {
     const reasons = [...requirements];
     const learned = { ...caster.learned };
@@ -49,14 +74,10 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
         continue;
       }
       const spells = byLevel[level]!;
-      if (spells.length !== grant.count) reasons.push("Wrong spell count at wizard level " + key);
+      reasons.push(...eligibility(key,spells));
       if (level === 1) for (const id of cantrips) if (!owned.has(id)) added.push(id);
       for (const id of spells) {
-        const n = lookup(id)?.levels.Wizard;
         if (owned.has(id)) reasons.push("Already learned " + id);
-        if (n === undefined || (level === 1 && n !== 1) || n > grant.highest ||
-          grant.intelligence === undefined || grant.intelligence < 10 + n)
-          reasons.push(id + " is ineligible at wizard level " + key);
         added.push(id);
         owned.add(id);
       }
@@ -120,5 +141,5 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
       books:books.map(b => b.id === bookId ? book : b),
       preparations:caster.preparations.map(p => p === pick ? { ...p,spent:true } : p) } }) };
   }
-  return { learn,copy,borrow,replace,learning:grants };
+  return { learn,copy,borrow,replace,learning:grants,learningIssues };
 }

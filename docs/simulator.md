@@ -292,8 +292,10 @@ This example assumes a supplied character. Duplicate explicit feat
 entries trigger a diagnostic and only the first switch counts.
 
 In a level-by-level build, a toggle feat learned through a level choice
-defaults to off. The build API has no switch input for that choice.
-Adding a second entry for the feat is unsupported. An explicit entry
+defaults to off. Use `build.featSwitches: { fGuard: true }` to enable the
+learned copy. Remove the key or set it to false to switch off. Remove
+stale keys when changing choices. Invalid switches and races missing
+from the progression appear in advancement issues. An explicit entry
 counts as learned from `permanentFromLevel` (from the start if undated)
 and blocks a choice of the same feat at or after that level.
 
@@ -418,6 +420,18 @@ await Bun.write("core.json", JSON.stringify(catalog));
 ```
 
 ### Books, learning and modifiers
+
+Prepare, learn and replace proposals preserve caller overrides. Omit
+`casterLevel` to follow the current progression. Earlier saves may
+contain a derived value written as an override. Clear it only if the
+caster should follow progression. Existing effects retain their duration.
+
+Inspect `learningIssues` and preview conflicts under `learned/<level>`
+when changing a build. Reconcile invalid free selections before accepting
+the preview. The simulator leaves all books and claims intact because
+separate copies of a spell can have independent origins.
+Cleric conversion requires a non-domain preparation of a spell above
+level zero, even when an orison occupies a higher slot.
 
 `spells(request, caster).learning` lists free choices per wizard level.
 Use `learn(bookId, { 1: firstChoices, 2: laterChoices })` for one or

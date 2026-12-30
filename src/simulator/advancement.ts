@@ -42,6 +42,7 @@ export type Level = {
 export type Build = Pick<Character, "concentration" | "weapons" | "proficiencies" | "knownTags" | "creatureTypes"> & {
   scores: Record<Attribute, number>;
   levels: readonly Level[];
+  featSwitches?: Readonly<Record<string,boolean>>;
   favored?: string;
   speed: number;
   races?: readonly string[];
@@ -132,6 +133,8 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const classSkills = new Set<string>();
   const outstanding: Choice[] = [];
   const issues: Issue[] = [];
+  for (const id of new Set(build.races)) if (!Object.hasOwn(races,id))
+    issues.push({level:1,field:"race",id,message:"No race rules in this progression"});
   const entries: Entry[] = [];
   const awards: RankAward[][] = [];
   // A later instance conflict cannot revoke an already earned feat.
@@ -363,7 +366,15 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   const level = history.length;
   const hp = dice.length === build.levels.length
     ? dice.reduce((sum, roll) => sum + Math.max(1, roll + modifier(permanentScores.aCON)), favoredHP) : undefined;
-  const { levels: _levels, favored: _favored, ...facts } = build;
+  const { levels: _levels, favored: _favored, featSwitches, ...facts } = build;
+  // Switches are current play state. Keep them out of prerequisite
+  // replay and attach them only to accepted level choices.
+  for (const [id,on] of Object.entries(featSwitches ?? {})) {
+    const entry = entries.find(e => e.instance === undefined && e.id === id);
+    if (!entry || !records.get(id)?.tags.includes("User.Activation") || typeof on !== "boolean")
+      issues.push({level,field:"featSwitches",id,message:"Expected a learned toggle feat and a Boolean switch"});
+    else entry.fields = {abilActive:Number(on)};
+  }
   const initiative = catalog.initiativeFeature;
   const bonus = initiative && features[initiative.name] && !catalog.featureRules?.[initiative.name]
     ? { id:initiative.name,amount:Math.max(initiative.minimum, Math.floor((classes[initiative.class] ?? 0) / initiative.divisor)) }

@@ -110,7 +110,9 @@ const progression = ["31","42","421","432","4321","4332","44321","44332","444321
   "4444444433","4444444444"];
 const opposed = { good: "evil", evil: "good", lawful: "chaotic", chaotic: "lawful" } as const;
 
-export function casting(list: SpellList, caster: Caster, facts: CastingFacts, powers?: Powers) {
+// Only caller-owned facts belong in a save. The effective caster also
+// contains the current build's derived level, school, bond and actor.
+export function casting(list: SpellList, caster: Caster, facts: CastingFacts, powers?: Powers, saved = caster) {
   const { score, level } = facts;
   if (!Number.isInteger(level) || level < (facts.activation ? 0 : 1) || level > progression.length) throw Error("Invalid casting class level");
   const cl = caster.casterLevel ?? level;
@@ -250,7 +252,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       ids.add(pick.id);
       for (const id of pick.slots) occupied.add(id);
     }
-    return { minutes, reasons, ...(!reasons.length && { proposed: { ...caster, preparations: [...retained,...picks] } }) };
+    return { minutes, reasons, ...(!reasons.length && { proposed: { ...saved, preparations: [...retained,...picks] } }) };
   }
   const maximum = facts.channelScore === undefined || wizard ? undefined : 3 + modifier(facts.channelScore);
   function channel(kind: "damage" | "heal") {
@@ -295,7 +297,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
         domain = slot?.type === "domain";
         if (via.convert !== undefined) {
           const replacement = lookup(via.convert);
-          if (wizard || !polarity || !slot?.level || domain || replacement?.conversion !== polarity ||
+          if (wizard || !polarity || !slot?.level || !definition?.levels.Cleric || domain || replacement?.conversion !== polarity ||
             (replacement.levels.Cleric ?? Infinity) > slot.level) reasons.push("Cannot convert this preparation");
           id = via.convert;
           extend = false;
@@ -452,7 +454,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (reserved.has(id)) reasons.push("Preparation reserved for pending cast");
     return reasons;
   }
-  const volumes = library(caster,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable,reservedItem,
+  const volumes = library(saved,lookup,school,learning,free?.cantrips ?? [],schoolRequirements(),unavailable,reservedItem,
     [...facts.limits,...(busy ? ["Resolve pending cast before spellbook work"] : [])]);
   const preparationIssues = caster.preparations.flatMap((pick,index) => {
     const reasons = validate(pick,false);
