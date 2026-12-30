@@ -527,6 +527,7 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   }
   const read = p.set(p.state.value(),b.parameters.Amount);
   const error = /amount and Amount in ProcA and ProcB differ only in case.*separate scripts/;
+  expect(() => build(first,b.invoke())).toThrow(error);
   expect(() => build(first,second,read)).toThrow(error);
   expect(() => build(first,second,p.set(b.parameters.Amount,4))).toThrow(error);
   expect(() => build(second,first,p.set(p.state.value(),a.parameters.amount)))
@@ -542,6 +543,9 @@ test("reading or writing a nested result preserves the parameter spelling diagno
   expect(() => build(first,second,third.invoke({ Amount: 1 }),p.set(p.state.value(),third.parameters.Amount)))
     .toThrow(/amount and Amount in ProcA and ProcB and Third differ only in case/);
   const lower = p.callable("Lower",{ amount: "number" }).invoke({ amount: 2 });
+  // A failed reference stops compilation before any later declarations.
+  for (const later of [lower,third.invoke({ Amount: 1 })])
+    expect(() => build(first,second,read,later)).toThrow(error);
   for (const tail of [[],[read]])
     expect(() => build(first,second,lower,...tail))
       .toThrow(/amount and Amount in ProcA and ProcB and Lower differ only in case/);
@@ -554,9 +558,11 @@ test("reading or writing a nested result preserves the parameter spelling diagno
     .toThrow(error);
   // The outer procedure owns one spelling. Its call cannot be split
   // across scripts, so only renaming is applicable (docs/catalogs.md).
-  const outer = p.procedure("Outer",{ amount: "number" },() => [second,read]);
-  expect(() => compile(catalog({ name: "Outer", procedures: [outer.definition], records: [feat(fixture)] })))
-    .toThrow(/amount and Amount in Outer and ProcB differ only in case\. Rename one parameter\.$/);
+  for (const body of [[second],[second,read]]) {
+    const outer = p.procedure("Outer",{ amount: "number" },() => body);
+    expect(() => compile(catalog({ name: "Outer", procedures: [outer.definition], records: [feat(fixture)] })))
+      .toThrow(/amount and Amount in Outer and ProcB differ only in case\. Rename one parameter\.$/);
+  }
 });
 
 // docs/simulator-calibration.md, Weapon timing and procedure spelling.
@@ -797,11 +803,14 @@ test("parameter errors preserve procedure and parameter spelling across case-ins
     const outer = p.procedure("AddTwice", { bonusAmount: "number" }, () => [call]);
     expect(() => build(outer.definition)).toThrow("Procedures AddTwice and AddOne share parameter bonusAmount.");
   }
-  const both = p.procedure("AddBoth", {}, () => [
-    addOne.invoke({ bonusAmount: 5 }), p.callable("AddDouble", { BONUSAMOUNT: "number" }).invoke(),
+  const both = (name: string) => p.procedure("AddBoth", {}, () => [
+    addOne.invoke({ bonusAmount: 5 }), p.callable("AddDouble", { [name]: "number" }).invoke(),
     p.callable("ADDONE", { bonusAmount: "number" }).invoke({ bonusAmount: 3 }),
   ]);
-  expect(() => build(both.definition)).toThrow("Procedure AddBoth must supply bonusAmount on every call to AddOne and AddDouble.");
+  expect(() => build(both("bonusAmount").definition))
+    .toThrow("Procedure AddBoth must supply bonusAmount on every call to AddOne and AddDouble.");
+  expect(() => build(both("BONUSAMOUNT").definition))
+    .toThrow(/bonusAmount and BONUSAMOUNT in AddOne and AddDouble.*differ only in case/);
 });
 
 // docs/simulator.md, Nested procedure calls. Hero Lab shares matching
@@ -812,8 +821,9 @@ test("a nested call cannot silently replace its caller's output parameter", () =
     const outer = p.procedure("Outer", { result: "number" }, ({ result }) => [p.set(result, 5), call]);
     return compile(catalog({ name: "Trial", procedures: [outer.definition, inner.definition], records: [feat(fixture)] }));
   };
-  for (const call of [inner.invoke(), inner.invoke({ result: 3 }), p.callable("Inner", { RESULT: "number" }).invoke(),
-    p.callable("Inner", {}).invoke()]) {
+  expect(() => build(p.callable("Inner", { RESULT: "number" }).invoke()))
+    .toThrow(/result and RESULT in Outer and Inner differ only in case/);
+  for (const call of [inner.invoke(), inner.invoke({ result: 3 }), p.callable("Inner", {}).invoke()]) {
     expect(() => build(call)).toThrow(/Outer.*Inner.*result|Outer.*result.*Inner/i);
   }
 });

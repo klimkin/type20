@@ -174,8 +174,8 @@ export class Scope {
   checkParameterSpelling(name?: string) {
     const conflict = this.declarations.find(d => d.first !== d.name && (name === undefined || d.name === name));
     if (!conflict) return;
-    // The binding merges all case variants. Report only the owners of
-    // this pair, including calls made after the first conflict.
+    // A lookup can fail partway through rendering. Report the owners of
+    // this pair declared up to that point, excluding other case variants.
     const { first, name: other } = conflict;
     const owners = new Set(this.declarations.filter(d => d.name === first || d.name === other).map(d => d.owner));
     const advice = this.procedure && owners.has(this.procedure)
@@ -229,7 +229,8 @@ export class Scope {
       throw Error("Reserved procedure parameter name: " + name);
     const previous = this.parameters.get(id);
     this.declarations.push({ name, first: previous?.name ?? name, owner });
-    // Procedures defer spelling errors to allow more specific shared-input diagnostics.
+    // A procedure can collect more declarations until a conflicting
+    // reference or the end of its body. Scripts stop at the first clash.
     if (!this.procedure && previous && previous.name !== name) this.checkParameterSpelling(name);
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);

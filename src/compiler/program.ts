@@ -235,6 +235,8 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
   const kind = p.context === "label" ? "label" : "procedure";
   const scope = new Scope(kind, id, caller === "stub" ? "" : undefined);
   let code = renderEffects(p.body, scope);
+  // The sharing checks below assume one exact spelling per binding.
+  scope.checkParameterSpelling();
   const calls = procedureCalls(code);
   // A sibling input is safe only if every call supplies it. Include
   // calls made through a second, incomplete callable signature.
@@ -246,7 +248,6 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
     if (assignments !== users.length)
       throw Error(`Procedure ${id} must supply ${name} on every call to ${[...new Set(users)].join(" and ")}.`);
   }
-  scope.checkParameterSpelling();
   if (calls.length) {
     // Leaf procedures can reuse the same short names. A procedure
     // that calls another needs names disjoint from all its callees.
