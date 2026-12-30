@@ -1,9 +1,11 @@
 import { tagFilter } from "./script";
-import { guidance, occupied, type Timeline, type Turn } from "./time";
+import { resourcesFor } from "./resources";
+export type { PoolRule } from "./resources";
+import { elapse, guidance, occupied, type Timeline, type Turn } from "./time";
 import { casting, type Caster, type Cast, type SpellItem, type DeviceChecks } from "./magic";
 export type { Book, Cast, Caster, Preparation, Powers, Spell, SpellItem, SpellList, Study, Tradition } from "./magic";
 export { applyEffects, elapse, guidance, interrupt, type Cost, type Effect, type Pending, type Timeline, type Turn } from "./time";
-import { condition, strikes, type Strike, type Health } from "./combat";
+import { condition, incapacitated, strikes, type Strike, type Health } from "./combat";
 export { condition, damage, recover, type DefenseEffect, type Health, type Injury, type Strike } from "./combat";
 import { equipped, takesCheckPenalty, withProficiencies, type Equipment } from "./equipment";
 export type { Defense, Equipment, Item, WeaponProfile } from "./equipment";
@@ -26,6 +28,8 @@ export type Request = ({ character: Character; build?: never } | { build: Build;
   entries: readonly Entry[];
   imported?: Readonly<Record<string, Imported>>;
   resources?: readonly Resource[];
+  spent?: Readonly<Record<string,number>>;
+  casters?: readonly Caster[];
   controls?: readonly Control[];
 };
 export type { Contribution };
@@ -38,6 +42,7 @@ export type Total = {
 };
 
 function targets(character: Character, field: string): string[] {
+  if (field === "Attack") return ["Attack","weaponAttack"];
   if (field === "flatFooted" && character.uncannyDodge) return targets(character, "ac");
   if (field === "cmb") return ["Attack"];
   if (field === "cmd") return ["ArmorClass","tACDodge"];
@@ -100,9 +105,18 @@ export function createSimulator(catalog: RulePackage) {
   const run = evaluator(catalog, true);
   const records = new Map(catalog.definitions.map(rule => [rule.id, rule]));
   function evaluate(request: Request) {
-    const { imported, resources = [], controls = [], build } = request;
+    const { imported, build } = request;
     if (build && !catalog.progression) throw Error("Package has no advancement rules");
-    const advancement = build && advance(build, catalog.progression!, records, request.entries);
+    const supplied = [...request.entries];
+    for (const item of (request.equipment ?? request.character?.equipment)?.items ?? []) if (item.rule && equipped(item))
+      supplied.push({ id:item.rule, instance:item.instance, fields:{ gIsEquip:1 },
+        ...(item.permanentFromLevel !== undefined && { permanentFromLevel:item.permanentFromLevel }) });
+    const advancement = build && advance(build, catalog.progression!, records, supplied, (base,permanent) => {
+      const issues: Diagnostic[] = [];
+      const graph = expand(records,permanent,issues,base.classes);
+      if (issues.length) throw Error(issues[0]!.message);
+      return run(base,...graph.active).scores;
+    });
     const base = advancement?.character ?? request.character!;
     const loadout = request.equipment ?? base.equipment;
     const training = Object.entries(base.classes ?? {}).flatMap(([id,n]) =>
@@ -113,13 +127,11 @@ export function createSimulator(catalog: RulePackage) {
     const character: Character = { ...base, casterLevels, ...(equipment && {
       equipment: { ...equipment, armorTraining: advancement?.features.armorTraining ?? equipment.armorTraining ?? 0 },
     }), ...((advancement?.features.uncannyDodge || (base.classes?.Rogue ?? 0) >= 4) && { uncannyDodge: true }) };
-    const entries = [...request.entries, ...advancement?.entries ?? []];
+    const entries = [...supplied.filter(e => !build || e.permanentFromLevel === undefined ||
+      e.permanentFromLevel <= build.levels.length), ...advancement?.entries ?? []];
     const timeline = request.timeline;
-    const turn = timeline ? guidance(timeline, timeline.target, timeline.used) : undefined;
     for (const effect of timeline?.effects ?? []) if (effect.rule && effect.targets.includes(timeline!.target))
       entries.push({ id: effect.rule, instance: effect.instance });
-    for (const item of equipment?.items ?? []) if (item.rule && equipped(item))
-      entries.push({ id: item.rule, instance: item.instance, fields: { gIsEquip: 1 } });
     const diagnostics: Diagnostic[] = [];
     const failed = new Set<string>();
     const unknown = new Map<string, Entry>();
@@ -288,28 +300,8 @@ export function createSimulator(catalog: RulePackage) {
           message: "Cannot determine the title because the native total is unavailable or differs for " + field });
       }
     }
-    const pools = new Map<string, Resource>();
-    const invalid = new Set<string>();
-    for (const pool of resources) {
-      const { id, maximum, spent } = pool;
-      if (pools.has(id) || !Number.isSafeInteger(maximum) || !Number.isSafeInteger(spent) || spent < 0 || spent > maximum) {
-        invalid.add(id);
-        diagnostics.push({ id, instance: id, field: "pool", message: "Invalid or duplicate pool" });
-      }
-      pools.set(id, pool);
-    }
-    const actions = controls.map(control => {
-      const { instance, pool, cost } = control;
-      const resource = pools.get(pool);
-      const remaining = resource ? resource.maximum - resource.spent : 0;
-      const reasons: string[] = [];
-      if (graph.blocked.has(instance) || !Object.hasOwn(result.entries, instance)) reasons.push("Unavailable source");
-      if (!resource || invalid.has(pool)) reasons.push("Missing or invalid pool");
-      if (!Number.isSafeInteger(cost) || cost < 1) reasons.push("Invalid cost");
-      if (controls.filter(other => other.instance === instance).length > 1) reasons.push("Ambiguous control");
-      if (!reasons.length && remaining < cost) reasons.push("Insufficient uses");
-      return { ...control, remaining, reasons, available: !reasons.length };
-    });
+    const { actions,resources } = resourcesFor(request,catalog.pools ?? [],character,
+      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,diagnostics);
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
@@ -348,30 +340,80 @@ export function createSimulator(catalog: RulePackage) {
     const level = character.level ?? Object.values(character.classes ?? {}).reduce((a,b) => a+b,0);
     const maximum = constitution === undefined ? undefined : advancement?.hp !== undefined
       ? advancement.history.reduce((sum,step) => sum + Math.max(1,step.roll! + modifier(constitution)),advancement.favoredHP)
-      : !build && current && level ? current.maximum + level * (modifier(constitution) - modifier(current.constitution)) : undefined;
+      : !build && current && level && (current.constitution === constitution ||
+        (current.constitution >= 10 && constitution >= 10))
+        ? current.maximum + level * (modifier(constitution) - modifier(current.constitution)) : undefined;
     const health = maximum !== undefined && constitution !== undefined ?
       { ...current, maximum, constitution, hp: maximum - (current ? current.maximum - current.hp : 0) } :
       !build && !unknown.has("aCON") && (constitution === undefined || current?.constitution === constitution) ? current : undefined;
     if (current && !health) diagnostics.push({ instance: "character", id: "aCON", field: "hp",
       message: "Health requires resolved Constitution and complete Hit Dice" });
-    return { equipment, enhancements, checks, resistanceChecks, ...(health && { health, condition: condition(health) }),
+    const limits = incapacitated(health);
+    const restricted = health && ["staggered","disabled"].includes(condition(health));
+    const turn = timeline ? guidance(timeline,timeline.target,timeline.used,!!restricted) : undefined;
+    if (limits.length) for (const action of [...actions,...turn ?? []]) {
+      action.reasons.push(...limits);
+      action.available = false;
+    }
+    const abilities = Object.fromEntries(Object.entries(character.scores ?? {}).map(([id,base]) => {
+      const lasting = advancement?.permanentScores[id as Attribute] ?? base;
+      return [id,{ base, lasting, score:scores[id], modifier:modifiers[id], sources:explain(changes,[id]) }];
+    }));
+    return { abilities, equipment, restricted, enhancements, checks, resistanceChecks, ...(health && { health, condition: condition(health) }),
       ...(turn && { turn }), defenses, ...(gear && { gear }), local, unresolved: [...unknown.keys()].sort(), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
-      fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, notes, diagnostics, actions };
+      fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, conditions: result.conditions,
+      notes, diagnostics, actions, resources, level };
   }
   function resolve(request: Request, instance: string, operation: "spend" | "restore" = "spend") {
-    const action = evaluate(request).actions.find(control => control.instance === instance);
+    const { actions,resources } = evaluate(request);
+    const action = actions.find(control => control.instance === instance);
     if (!action) return { reasons: ["Unknown control"] };
     const reasons = action.reasons.filter(reason => operation !== "restore" || reason !== "Insufficient uses");
     if (reasons.length) return { reasons };
-    const pool = request.resources!.find(resource => resource.id === action.pool)!;
+    const pool = resources.find(resource => resource.id === action.pool)!;
     const after = pool.spent + (operation === "spend" ? action.cost : -action.cost);
     if (after < 0 || after > pool.maximum) return { reasons: ["Outside pool limits"] };
     return { reasons: [], change: { instance, pool: pool.id, before: pool.spent, after } };
   }
-  function preview(request: Request, build: Build) {
+  function preview(request: Request, build: Build, equipment = request.equipment ?? request.character?.equipment) {
     const { character: _original, ...facts } = request;
-    const proposed = evaluate({ ...facts, build });
-    return { proposed, issues: proposed.advancement!.issues, outstanding: proposed.advancement!.outstanding };
+    const before = evaluate(request);
+    const next = { ...facts, build, ...(equipment && { equipment }) };
+    const proposed = evaluate(next);
+    const conflicts = proposed.diagnostics.map(d => ({ id:d.instance, field:d.field, message:d.message }));
+    const totals = [...new Set([...Object.keys(before.totals),...Object.keys(proposed.totals)])].sort().flatMap(id => {
+      const a = before.totals[id], b = proposed.totals[id];
+      return a?.status === b?.status && a?.value === b?.value ? [] : [{ id, before:a, after:b }];
+    });
+    const resources = [...new Set([...before.resources,...proposed.resources].map(pool => pool.id))].sort().map(id => {
+      const a = before.resources.find(pool => pool.id === id), b = proposed.resources.find(pool => pool.id === id);
+      if (a?.spent && !b) conflicts.push({ id, field:"pool", message:"Spent pool would disappear" });
+      return { id, before:a, after:b };
+    });
+    const casters = (request.casters ?? []).map(caster => {
+      const id = caster.id;
+      const previous = (before.advancement?.classes ?? request.character?.classes)?.[caster.class];
+      const old = previous && catalog.spells ? spells(request,caster) : undefined;
+      const current = proposed.advancement!.classes[caster.class] && catalog.spells ? spells(next,caster) : undefined;
+      if (!current) conflicts.push({ id,field:"caster",message:"Casting progression unavailable" });
+      else {
+        for (const { preparation,reasons } of current.preparationIssues)
+          for (const message of reasons) conflicts.push({ id,field:preparation,message });
+        if ((caster.channelSpent ?? 0) > (current.channel("heal").maximum ?? 0))
+          conflicts.push({ id,field:"channel",message:"Channel expenditure exceeds capacity" });
+        for (const [domain,spent] of Object.entries(caster.domainSpent ?? {}))
+          if (spent > (current.domainPower(domain).maximum ?? 0))
+            conflicts.push({ id,field:domain,message:"Domain expenditure exceeds capacity" });
+      }
+      return { id, before:old?.slots ?? [], after:current?.slots ?? [], preparations:caster.preparations };
+    });
+    for (const cost of request.timeline?.pending?.costs ?? []) {
+      const caster = request.casters?.find(c => c.id === cost.source);
+      if (cost.kind === "slot" && (!caster || !caster.preparations.some(p => p.id === cost.id && !p.spent)))
+        conflicts.push({ id:cost.source, field:cost.id, message:"Pending cast needs its original preparation" });
+    }
+    return { before, proposed, conflicts, totals, resources, casters, next,
+      issues: proposed.advancement!.issues, outstanding: proposed.advancement!.outstanding };
   }
   function metamagic(request: Request, id: string, caster: string, tags: string[] = []) {
     const power = records.get(id);
@@ -385,7 +427,7 @@ export function createSimulator(catalog: RulePackage) {
     return { reasons, slotIncrease: Number(power.defaults.mmLevel) };
   }
   function attack(request: Request, input: Strike) {
-    const { advancement, totals, modifiers, gear, turn, local, enhancements, unresolved, equipment } = evaluate(request);
+    const { advancement, totals, modifiers, gear, turn, local, enhancements, unresolved, equipment, health,restricted } = evaluate(request);
     const character = advancement?.character ?? request.character!;
     const limits = input.opportunity && request.timeline ? occupied(request.timeline,request.timeline.target)
       : turn?.find(row => row.action === (input.mode === "single" ? "standard" : "fullAttack"))?.reasons;
@@ -393,14 +435,43 @@ export function createSimulator(catalog: RulePackage) {
       training: character.weaponTraining ?? {}, ...(character.weaponMastery && { mastery: character.weaponMastery }),
       ...(character.bab !== undefined && { bab: character.bab }),
       sneakAttack: advancement?.features.sneakAttack ?? character.sneakAttack ?? Math.ceil((character.classes?.Rogue ?? 0) / 2),
-      problems: [...gear?.problems ?? [], ...limits ?? []] }, input);
+      problems: [...new Set([...gear?.problems ?? [], ...limits ?? [], ...incapacitated(health),
+        ...restricted && input.mode !== "single" ? ["Cannot make a full attack"] : []])] }, input);
   }
-  function rest(request: Request) {
-    const { diagnostics } = evaluate(request);
+  function rest(request: Request, options: { hours?: number; interrupted?: boolean; newDay?: boolean } = {}) {
+    const { diagnostics,resources,level,health } = evaluate(request);
     const invalid = diagnostics.filter(d => d.field === "pool");
-    const changes = (request.resources ?? []).filter(pool => pool.recovery === "rest" && pool.spent &&
+    const hours = options.hours ?? 8;
+    if (!Number.isSafeInteger(hours) || hours < 1 || hours > 24) throw Error("Expected 1 to 24 hours");
+    const reasons = request.timeline?.pending ? ["Resolve or interrupt the pending cast first"] : [];
+    if (request.health && (!health || !level)) reasons.push("Missing health or level");
+    if (health && ["dying","dead"].includes(condition(health))) reasons.push("Cannot rest while dying or dead");
+    const complete = !options.interrupted && hours >= 8 && !reasons.length;
+    const changes = resources.filter(pool => complete && pool.recovery === "rest" && pool.spent &&
       !invalid.some(issue => issue.id === pool.id)).map(pool => ({ pool: pool.id, before: pool.spent, after: 0 }));
-    return { changes, diagnostics: invalid };
+    if (reasons.length) return { changes, diagnostics:invalid, reasons };
+    const ticks = hours * 600;
+    const elapsed = elapse(request.timeline ?? { effects:[] },ticks);
+    const next: Request = { ...request,
+      ...(request.timeline && { timeline:{ target:request.timeline.target,effects:elapsed.effects } }),
+      ...(request.resources && { resources:request.resources.map(pool =>
+        changes.some(c => c.pool === pool.id) ? { ...pool,spent:0 } : pool) }),
+      ...(request.spent && { spent:Object.fromEntries(Object.entries(request.spent)
+        .map(([id,n]) => [id,changes.some(c => c.pool === id) ? 0 : n])) }),
+      ...(request.casters && options.newDay && { casters:request.casters.map(caster =>
+        ({ ...caster,channelSpent:0,domainSpent:{},bondSpent:false })) }),
+    };
+    const after = evaluate(next);
+    if (health && !after.health) return { changes:[], diagnostics:after.diagnostics, reasons:["Cannot reconcile health after rest"] };
+    if (after.health && ["dead","dying"].includes(condition(after.health)))
+      return { changes:[], diagnostics:invalid, reasons:["Resolve health at effect expiry first"] };
+    const healed = complete && after.health ? Math.min(level * (hours === 24 ? 2 : 1),
+      Math.max(0,after.health.maximum - after.health.hp)) : 0;
+    const nonlethal = Math.min(after.health?.nonlethal ?? 0,level * hours);
+    if (after.health) next.health = { ...after.health,hp:after.health.hp + healed,
+      nonlethal:(after.health.nonlethal ?? 0) - nonlethal };
+    return { changes, diagnostics:invalid, reasons, ticks, healed, nonlethal, expired:elapsed.expired,
+      next, proposed:evaluate(next) };
   }
   function spells(request: Request, caster: Caster) {
     const result = evaluate(request);
@@ -419,24 +490,26 @@ export function createSimulator(catalog: RulePackage) {
     const resistance = result.resistanceChecks[caster.class];
     const cl = caster.casterLevel ?? character.casterLevels?.[caster.class] ?? level;
     return casting(catalog.spells, { ...source, casterLevel: cl }, { level, score, charisma,
+      limits:incapacitated(result.health), restricted:!!result.restricted,
       ...(request.timeline && { timeline: request.timeline }),
       ...(resistance?.value !== undefined && { resistanceCheck: resistance.value + cl - (character.casterLevels?.[caster.class] ?? level) }),
-      capacity: caster.capacityScores?.[attribute] ?? character.scores?.[attribute],
+      capacity: caster.capacityScores?.[attribute] ?? result.advancement?.permanentScores[attribute] ?? character.scores?.[attribute],
       initial: caster.startingIntelligence ?? result.advancement?.history.find(step => step.class === "Wizard")?.intelligence
         ?? character.scores?.aINT,
-      channelScore: caster.capacityScores?.aCHA ?? character.scores?.aCHA,
+      channelScore: caster.capacityScores?.aCHA ?? result.advancement?.permanentScores.aCHA ?? character.scores?.aCHA,
       concentrationBonus: result.unresolved.includes("tConcCheck") ? undefined : result.fields.tConcCheck,
     }, catalog.powers);
   }
   function activate(request: Request, item: SpellItem, input: Omit<Cast,"via"> & { rolls?: DeviceChecks["rolls"] }) {
     if (!catalog.spells) throw Error("Missing spell list");
-    const { checks, scores } = evaluate(request);
+    const { checks, scores, health,restricted } = evaluate(request);
     const skill = checks.skUseMagic;
     const activation = { modifier: skill?.modifier, reasons: skill?.reasons ?? ["Missing Use Magic Device check"],
       ...(input.rolls && { rolls: input.rolls }) };
     return casting(catalog.spells,{ id: item.id, class: item.tradition, preparations: [],
       ...(request.timeline && { actor: request.timeline.target }) }, {
-      level: 0, activation, score: scores[item.tradition === "Wizard" ? "aINT" : "aWIS"],
+      level: 0, activation, limits:incapacitated(health), restricted:!!restricted,
+      score: scores[item.tradition === "Wizard" ? "aINT" : "aWIS"],
       ...(request.timeline && { timeline: request.timeline }), capacity: undefined, charisma: undefined,
       initial: undefined, channelScore: undefined, concentrationBonus: undefined,
     }).cast({ ...input, via: { kind: "item", item } });

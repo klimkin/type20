@@ -126,8 +126,11 @@ and the [fighter](https://legacy.aonprd.com/coreRulebook/classes/fighter.html),
 [warrior](https://legacy.aonprd.com/coreRulebook/nPCClasses.html) tables.
 The package lists example schools, domains and bonds. Extend `options`
 with allowed choices and power schedules, and `featCategories` with the
-feat IDs allowed in each bonus slot. Unlisted talent and weapon groups
-are caller decisions. Only a feat with a compiled definition can fill a
+feat IDs allowed in each bonus slot. Unlisted options produce issues. Extend the sample lists for your
+catalog. A concrete weapon in the build also qualifies for mastery.
+A zero in an option schedule means the level of selection.
+Use `optionRequirements` for minimum class level, feature or Intelligence,
+and `featureRules` to grant compiled definitions under `feature/<name>`. Only a feat with a compiled definition can fill a
 feat slot. Its prerequisites run at the chosen level.
 
 For a [Core human](https://legacy.aonprd.com/coreRulebook/races.html),
@@ -221,6 +224,42 @@ saved Harrowing, supply its original Notes in the entry's fields. The
 simulator runs the compiled tracker scripts in loading mode, preserving
 the original drawing and its spent counters.
 
+### Explain changes and reconcile a day
+
+`conditions` records executed branch, while and early-exit tests with
+instance, timing, expression and Boolean result. Contributions carry
+the enclosing decisions at the write. A disabled adjustment can have
+a true stop test with no bonus. This trace covers control flow only.
+
+For builds, set `permanentFromLevel` on an entry or equipped rule to its
+first qualifying character level. Advancement replays these rules at
+each eligible level. Intelligence can raise earlier rank budgets without
+qualifying earlier feats. Compare base, lasting and current scores in
+`abilities`. The final evaluation runs all effects together once. Use a
+build for HP when a changed Constitution penalty may trigger per-die floors.
+
+A package can declare `pools`. Each maximum combines a base, an optional
+rate per class or character level, and an optional lasting ability modifier.
+Controls specify source rule IDs and costs. An empty list on a feature
+gives a unit cost at `feature/<name>`. The sample `corePools` covers
+[Prescience and Foretell](https://legacy.aonprd.com/advancedplayersguide/coreClasses/wizard.html).
+An equipped item can specify `charges` with maximum, cost and recovery.
+Store expenditures under `request.spent` keyed by pool ID or item instance.
+
+Include `casters` for `preview(request, build, equipment?)` to compare
+slot capacities and flag invalid preparations. Inspect `before`,
+`proposed`, changed totals, resources, conflicts, level issues and
+outstanding choices. The candidate `next` preserves spending, inventory,
+preparations, damage and timeline unless a new loadout was supplied.
+
+`rest(request, { hours: 8, newDay: true })` proposes elapsed time,
+expiry, natural healing, rest refresh and a new request. Interruptions
+prevent nightly healing and refresh. Nonlethal damage heals hourly.
+Use 24 hours for complete bed rest. Only an explicit new day resets
+channel, bond and domain uses. Preparation remains separate.
+Resolve pending casts first. See [Combat](https://legacy.aonprd.com/coreRulebook/combat.html)
+and [reconciliation examples](../test/simulator-reconciliation.test.ts).
+
 ### Resolve a turn
 
 Use `evaluate(request).checks.skUseMagic` for eligibility and the
@@ -229,7 +268,8 @@ The progression’s `trainedOnly` patterns and individual skill overrides
 also work for other skills. For a noncaster, call
 `activate(request, item, { instance, targets, rolls })`. Supply d20s in
 `rolls.decipher`, `rolls.ability` and `rolls.activate` as requested.
-A failed natural 1 on activation returns a 24-hour restriction. Set
+Deciphering takes a separate minute. On
+success, resubmit with `deciphered: true`. A failed natural 1 on activation returns a 24-hour restriction. Set
 `item.locked` while it lasts. Apply a returned cost only once.
 See [Use Magic Device](https://legacy.aonprd.com/coreRulebook/skills/useMagicDevice.html).
 Spell and item proposals respect the acting creature’s pending cast and turn.
@@ -314,7 +354,7 @@ either value a pending cast is unscoped and occupies the current creature.
 Use unscoped casts only with single-creature timelines.
 
 The spell list uses the current evaluated ability for DCs and checks.
-By default, daily capacity uses the character's base scores after level
+By default, daily capacity uses lasting scores after level
 increases. For lasting effects such as a headband worn for 24 hours, set
 `capacityScores` on the caster to the final lasting scores. The caller
 decides when the [permanent bonus](https://legacy.aonprd.com/coreRulebook/glossary.html)

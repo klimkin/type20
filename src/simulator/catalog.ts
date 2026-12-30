@@ -31,6 +31,7 @@ export type RulePackage = {
   version: 2;
   revision: string;
   powers?: import("./magic").Powers;
+  pools?: readonly import("./resources").PoolRule[];
   spells?: import("./magic").SpellList;
   progression?: import("./advancement").Progression;
   definitions: Definition[];

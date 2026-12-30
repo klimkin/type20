@@ -177,3 +177,17 @@ HP to 10/13. Disabling it restored 8/11. The damage stayed at 3.
 Skills showed a dash for Use Magic Device at zero ranks. The skill
 did not appear in the summary. Adding one rank showed +1 in both
 places. The trial hero was removed without saving the portfolio.
+
+## Tower shield and flanking
+
+On December 29, 2026, a new unsaved Fighter 5 / Rogue 3 had Strength
+18, Dexterity 14, other scores 10, no race or feats, and no weapon
+training choice. With full plate and a tower shield equipped, Abilities
+showed +11/+6 melee, CMB +11 and initiative +2. Weapons showed +9/+4
+for the longsword and +9 melee touch. Removing the shield restored
++11/+6 and +11. With the sword in one hand, enabling Flanking under
+Condition raised those to +13/+8 and +13. The sword still displayed
+1d8+4. The trial used the native armor and weapon as separate items.
+Classic has no simulator hit-input dialog. Supply precision eligibility
+separately when testing the displayed attack numbers. The trial hero
+was removed without saving the portfolio.

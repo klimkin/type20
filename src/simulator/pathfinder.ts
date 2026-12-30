@@ -1,6 +1,6 @@
 import { protection, type Equipment } from "./equipment";
 import type { Definition, RulePackage } from "./catalog";
-import { hero, required, type Fields, type Options, type Menus, type PickState } from "./expressions";
+import { hero, required, type Decision, type Fields, type Options, type Menus, type PickState } from "./expressions";
 import { chronological, point, program } from "./schedule";
 
 // Base numbers exclude the modifiers calculated here.
@@ -36,6 +36,7 @@ export type Character = Pick<Options, "races" | "creatureTypes" | "classes"> & {
 };
 export type Entry = {
   id: string;
+  permanentFromLevel?: number;
   instance?: string;
   fields?: Fields;
   tags?: string[];
@@ -62,7 +63,7 @@ export function stacked(...sources: (Record<string, number> | undefined)[]) {
 }
 
 export type Source = { id: string; instance: string; name: string; timing: string };
-export type Change = Source & { field: string; target: string; amount: number };
+export type Change = Source & { field: string; target: string; amount: number; conditions?: Decision[] };
 
 export type Contribution = Change & { applied: number; suppressedBy?: string; reason?: string };
 export const cmdBonusFields = ["ModCirc","tACDeflect","BonInsight","BonLuck","BonMorale","BonProfane","BonSacred"];
@@ -181,7 +182,7 @@ function native(base: Character, changes: Change[]) {
     totals.touch = common - (armor?.tACArmor ?? 0) - (armor?.tACShield ?? 0) + dex + delta("tACDodge");
     totals.flatFooted = base.uncannyDodge ? totals.ac : common + Math.min(0, dex) + natural;
     totals.speed = h.sheet.tSpeed! + delta("Speed");
-    totals.Initiative = (base.initiative ?? 0) + modifiers.aDEX! + delta("Initiative") + (gear?.attackPenalty ?? 0);
+    totals.Initiative = (base.initiative ?? 0) + modifiers.aDEX! + delta("Initiative") + (gear?.initiativePenalty ?? 0);
     if (gear && base.bab !== undefined && base.scores?.aSTR !== undefined) {
       totals.cmb = base.bab + modifiers.aSTR! - gear.sizeBonus + delta("Attack") - gear.sizeBonus;
       const defenses = Object.entries(armor ?? {}).reduce((sum,[type,n]) =>
@@ -192,7 +193,8 @@ function native(base: Character, changes: Change[]) {
     }
     if (gear) {
       totals.Attack! += gear.attackPenalty + gear.sizeBonus;
-      inherited.Attack.push(...changes.filter(c => c.target === "Attack" && c.timing === "Equipment"));
+      inherited.Attack.push(...changes.filter(c => (c.target === "Attack" || c.target === "weaponAttack") && c.timing === "Equipment"));
+      for (const weapon of Object.values(attacks)) weapon.attack += gear.attackPenalty + gear.sizeBonus;
     }
     totals.concentration = (base.concentration ?? 0) + delta("tConcCheck");
     options.checkTotal = (id, field) => {
@@ -244,6 +246,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
   const procedures = catalog.procedures.map(entries => new Map(entries));
   return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
+    const conditions: (Source & Decision)[] = [];
     const titles: { checks: Set<string>; reads: Set<Fields>; writes: Set<Fields> }[] = [];
     const { h, options, components, scores, modifiers, totals, attacks, local, inherited, picks, events, checkTargets, gear } =
       native(base, changes);
@@ -309,7 +312,14 @@ export function evaluator(catalog: RulePackage, explain = false) {
       if (!programs.has(id)) programs.set(id, program(thing.events, procedures[thing.document]!, component, catalog.tags));
       for (const job of programs.get(id)!) events.push({ ...job, run() {
         const source = { id, instance: key, name, timing: job.label };
-        const bonuses: NonNullable<Options["bonuses"]> = [];
+        const path: Decision[] = [];
+        const decisions = { path, report(decision: Decision) {
+          conditions.push({ ...source, ...decision });
+          path.push(decision);
+        } };
+        const bonuses: Change[] = [];
+        const onBonus: NonNullable<Options["onBonus"]> = bonus =>
+          bonuses.push({ ...source, ...bonus, ...(path.length && { conditions:[...path] }) });
         const missing = new Set<string>();
         const start = changes.length;
         const onAbility = (attribute: string) => {
@@ -317,6 +327,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
         };
         const onWrite = (owner: Fields, field: string, amount: number) => {
           if (!amount && !missing.size) return;
+          const before = changes.length;
           if (field === "cOverSplRs" && h.casters.some(pick => pick.fields === owner)) {
             changes.push({ ...source, field: "Bonus", target: "resistance:" + owner.id, amount });
           } else if (owner === h.sheet || owner === h.penalties) {
@@ -327,17 +338,18 @@ export function evaluator(catalog: RulePackage, explain = false) {
           } else if (field === "Bonus" && components.has(owner)) {
             changes.push({ ...source, field, target: String(owner.id), amount });
           }
+          if (path.length && changes.length > before) changes[before]!.conditions = [...path];
         };
         try {
           job.evaluate(fields, {
             ...options, ...tracker, tags, ...selections[key],
-            ...(explain && { bonuses, onWrite, onAbility,
+            ...(explain && { decisions, onBonus, onWrite, onAbility,
               onTitleCheck: id => checks.add(id), onTitleCopy: owner => reads.add(owner), onTitleTarget: owner => writes.add(owner) }),
             ...(entry.parent && { parent: required(instances[entry.parent], entry.parent),
               parentComponent: components.get(instances[entry.parent]!)!, parentMenus: required(selections[entry.parent], entry.parent) }),
           });
           if (explain) checkTargets();
-          for (const bonus of bonuses) changes.push({ ...source, ...bonus });
+          for (const bonus of bonuses) changes.push(bonus);
           if (missing.size) throw Error("Missing ability: " + [...missing].join(", "));
         } catch (error) {
           throw new RuleFailure(entry, error, changes.slice(start).map(change => change.target));
@@ -368,6 +380,6 @@ export function evaluator(catalog: RulePackage, explain = false) {
         }
       }
     }
-    return { gear: gear(), local, inherited, changes, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+    return { gear: gear(), local, inherited, changes, conditions, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
   };
 }

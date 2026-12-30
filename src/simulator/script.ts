@@ -163,7 +163,11 @@ function statement(line: string, use: TagUse): Statement {
   }
   if (line.startsWith("doneif ")) {
     const check = expression(line.slice(7), use);
-    return f => { if (check(f)) return "done"; };
+    return f => {
+      const result = !!check(f);
+      f.decisions?.report({ kind:"stop", expression:line.slice(7), result });
+      if (result) return "done";
+    };
   }
   if (line.startsWith("debug ")) {
     const message = expression(line.slice(6), use);
@@ -250,6 +254,7 @@ function statement(line: string, use: TagUse): Statement {
       const target = id(f);
       const amount = Number(value(f));
       f.bonuses?.push({field,target,amount});
+      f.onBonus?.({field,target,amount});
       const byType = f.hero.bonuses[target] ??= {};
       const stack = penalty ? Math.min : Math.max;
       byType[field] = stack(byType[field] ?? 0,amount);
@@ -348,12 +353,12 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
           throw Error((procedureId ? "Procedure " + procedureId : "Script") + " needs trustme to edit " + field);
       }
       if (line.startsWith("if ") || line.startsWith("if(")) {
-        const branches: { test: ReturnType<typeof expression>; body: Statement }[] = [];
+        const branches: { source: string; test: ReturnType<typeof expression>; body: Statement }[] = [];
         let condition = line;
         while (true) {
           const match = /^(?:else)?if\s*(\(.+\)) then$/.exec(condition);
           if (!match) throw Error("Unsupported condition: " + condition);
-          branches.push({ test: expression(match[1]!, use), body: block(undefined,editsAllowed) });
+          branches.push({ source:match[1]!, test: expression(match[1]!, use), body: block(undefined,editsAllowed) });
           if (!lines[cursor]?.startsWith("elseif")) break;
           condition = lines[cursor++]!;
         }
@@ -361,15 +366,33 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
         if (lines[cursor] === "else") { cursor++; fallback = block(undefined,editsAllowed); }
         if (lines[cursor++] !== "endif") throw Error("Missing endif for " + line);
         steps.push(f => {
-          for (const {test,body} of branches) if (test(f)) return body(f);
-          return fallback?.(f);
+          const path = f.decisions?.path;
+          const depth = path?.length;
+          try {
+            for (const {source,test,body} of branches) {
+              const result = !!test(f);
+              f.decisions?.report({ kind:"branch", expression:source, result });
+              if (result) return body(f);
+            }
+            return fallback?.(f);
+          } finally {
+            if (path) path.length = depth!;
+          }
         });
       } else if (line.startsWith("while ")) {
         const test = expression(line.slice(6), use), body = loop("while","loop",editsAllowed);
         steps.push(f => {
-          for (let i = 0; test(f); i++) {
+          for (let i = 0; ; i++) {
+            const depth = f.decisions?.path.length;
+            const pass = !!test(f);
+            f.decisions?.report({ kind:"while", expression:line.slice(6), result:pass });
+            if (!pass) {
+              if (f.decisions) f.decisions.path.length = depth!;
+              break;
+            }
             if (i >= 10000) throw Error("Runaway loop: " + line);
             const result = body(f);
+            if (f.decisions) f.decisions.path.length = depth!;
             if (result) return result;
           }
         });
@@ -405,7 +428,13 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
           else f.focus = "$class";
         });
       } else if (line.startsWith("call ")) {
-        steps.push(resolve(line.slice(5)));
+        const call = resolve(line.slice(5));
+        steps.push(f => {
+          const depth = f.decisions?.path.length;
+          const result = call(f);
+          if (f.decisions) f.decisions.path.length = depth!;
+          return result;
+        });
       } else steps.push(statement(line, use));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);

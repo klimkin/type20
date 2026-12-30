@@ -76,7 +76,8 @@ test("noncasters need training and an actual successful roll for the chosen devi
   const scroll = { ...wand, kind:"scroll" as const };
   expect(api.activate(trained,scroll,target).checks[0]?.dc).toBe(26);
   const use = { ...target, rolls:{ decipher:13, activate:8 } };
-  expect(api.activate(trained,scroll,use).costs[0]?.kind).toBe("scroll");
+  expect(api.activate(trained,scroll,use)).toMatchObject({ decipher:{ ticks:10,passed:true }, costs:[], available:false });
+  expect(api.activate(trained,{ ...scroll,deciphered:true },use).costs[0]?.kind).toBe("scroll");
   expect(api.activate(trained,{ ...scroll, charges:0 },use).costs).toEqual([]);
   expect(api.activate(trained,{ ...scroll, locked:true },use).costs).toEqual([]);
 });
@@ -105,4 +106,76 @@ test("spell resistance uses the individual caster level including explicit overr
   expect(resistanceChecks.Wizard?.value).toBe(5);
   const mage = api.spells(request,{ id:"w", class:"Wizard",casterLevel:4,preparations:[] });
   expect(mage.resistanceCheck).toBe(6);
+});
+
+// Core Rulebook, Combat (Cover, Disabled, Staggered and Dying).
+test("health and cover gate opportunities, ordinary actions and item checks", () => {
+  const attack = { weapon:"blade",mode:"single" as const,precisionEligible:false };
+  const timeline = { effects:[],target:"pc" };
+  for (const cover of ["normal","partial","improved"] as const) {
+    expect(api.attack(pc,{ ...attack, opportunity:true, cover }).available).toBe(false);
+    const normal = api.attack(pc,{ ...attack,cover,flanking:true,touch:true });
+    expect(normal.available).toBe(true);
+    expect(normal.rows[0]).toMatchObject({ attack:13, defense:"touch" });
+  }
+  const injured = (hp:number,nonlethal:number) => ({ ...pc, timeline,health:{ hp,maximum:38,constitution:10,nonlethal } });
+  for (const request of [injured(-3,0),injured(-10,0),injured(4,5)]) {
+    expect(api.evaluate(request).turn!.some(a => a.available)).toBe(false);
+    expect(api.attack(request,attack).available).toBe(false);
+    expect(api.activate(request,wand,target).reasons.join()).toContain("Cannot act");
+  }
+  for (const request of [injured(0,0),injured(3,3)]) {
+    expect(api.attack(request,{ ...attack,mode:"full" }).available).toBe(false);
+    expect(api.attack(request,attack).available).toBe(true);
+  }
+  const character = { scores:{ aCON:4 },level:5 };
+  const result = api.evaluate({ character,health:{ hp:10,maximum:10,constitution:10 },entries:[] });
+  expect(result.health).toBeUndefined();
+  expect(result.diagnostics.some(d => d.field === "hp")).toBe(true);
+});
+
+// Core Rulebook, Use Magic Device. A blocked action never consumes a roll.
+test("only attempted device use can lock the device", () => {
+  const character = { scores, skills:{ skUseMagic:{ base:3,ranks:1,ability:"aCHA" as const } } };
+  const attempt = { ...target,rolls:{ activate:1 } };
+  const user = { character,entries:[] };
+  const blocked = api.activate({ ...user,timeline:{ effects:[],target:"pc",used:{ standard:true } } },wand,attempt);
+  const invalid = api.activate(user,{ ...wand,spell:"scorchingRay" },attempt);
+  for (const result of [blocked,invalid]) {
+    expect(result.checks).toEqual([]);
+    expect(result.retryHours).toBeUndefined();
+    expect(result.costs).toEqual([]);
+  }
+  const divine = { ...wand,kind:"scroll" as const,tradition:"Cleric" as const,deciphered:true };
+  expect(api.activate(user,divine,target).checks[0]).toMatchObject({ purpose:"ability",dc:26 });
+});
+
+// Core Rulebook, Fighter and Equipment (tower shield, armor spikes).
+test("a combined weapon and armor gets both proficiencies, tower penalty applies only to attacks", () => {
+  const shield: Item = { id:"shield",instance:"screen",weight:5,location:"equipped",
+    defense:{ kind:"shield",tower:true,bonus:4,failure:50,checkPenalty:-10 } };
+  const spikes: Item = { ...sword,defense:{ kind:"heavy",bonus:6,failure:30,checkPenalty:-6 } };
+  const equipped = { ...pc,equipment:{ size:"medium" as const,items:[spikes,shield] } };
+  const result = api.evaluate(equipped);
+  expect(result.totals.Initiative!.value).toBe(2);
+  expect(result.totals.Attack!.value).toBe(-2);
+  expect(result.totals.cmb!.value).toBe(11);
+  expect(api.attack(equipped,{ weapon:"blade",mode:"single" }).rows[0]!.attack).toBe(9);
+});
+
+// Core Rulebook, Fighter Weapon Mastery and Rogue Talents.
+test("later talents unlock at selection and mastery applies to the chosen weapon only", () => {
+  const rogue = (talent:string) => api.evaluate({ entries:[],build:{ ...build,
+    levels:Array.from({length:4},(_,i) => ({ class:"Rogue",roll:3,
+      ...(i === 1 && { choices:{ rogueTalent:["bleedingAttack"] } }),
+      ...(i === 3 && { choices:{ rogueTalent:[talent] } }) })) } }).advancement!;
+  expect(rogue("fastStealth").history[3]!.unlocks).toContain("fastStealth");
+  expect(rogue("bleedingAttack").issues[0]?.message).toContain("duplicate");
+  expect(rogue("slipperyMind").issues[0]?.message).toContain("prerequisites");
+  const mastery = { ...build,levels:Array.from({length:20},(_,i) => ({ class:"Fighter",roll:5,
+    ...(i === 19 && { choices:{ weaponMastery:["wGreatsword"] } }) })) };
+  const great: Item = { ...sword,id:"wGreatsword",weapon:{ ...sword.weapon!,grip:"two",dice:2,sides:6 } };
+  const result = api.attack({ build:mastery,entries:[],equipment:{ size:"medium",items:[great] } },
+    { weapon:"blade",mode:"single",critical:true });
+  expect(result.rows[0]).toMatchObject({ automaticallyConfirms:true, multiplier:3,dice:6 });
 });

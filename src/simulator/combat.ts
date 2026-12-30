@@ -59,8 +59,8 @@ export function strikes(context: Context, input: Strike) {
     reasons.push("Equip a distinct off-hand weapon");
   if (bab === undefined || totals.Attack?.value === undefined || totals.Damage?.value === undefined)
     reasons.push("Missing attack base or modifiers");
-  if (input.opportunity && (input.mode !== "single" || input.concealment === "total"))
-    reasons.push("Opportunity attacks require a single attack against a visible target");
+  if (input.opportunity && (input.mode !== "single" || input.cover || input.concealment === "total"))
+    reasons.push("Opportunity attacks require a single attack without cover or total concealment");
   if (!input.outcomes && sneakAttack && input.precisionEligible === undefined && !input.concealment)
     decisions.push("Is the target eligible for precision damage?");
   function add(item: Item, off: boolean) {
@@ -173,6 +173,12 @@ export function condition({ hp, temporary = 0, nonlethal = 0, constitution, stab
   if (nonlethal > current) return "unconscious";
   if (current === 0) return "disabled";
   return current === nonlethal ? "staggered" : "conscious";
+}
+
+export function incapacitated(health?: Health) {
+  if (!health) return [];
+  const state = condition(health);
+  return ["dying","dead","stable","unconscious"].includes(state) ? ["Cannot act while " + state] : [];
 }
 
 // Protection from Energy absorbs first. Resistance and DR each use

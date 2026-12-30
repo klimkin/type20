@@ -30,7 +30,10 @@ export type Menus = {
   menus?: Record<string, Fields>;
   menuTags?: Record<string, string[]>;
 };
+export type Decision = { expression: string; kind: "branch" | "stop" | "while"; result: boolean };
 export type Options = Menus & {
+  decisions?: { path: Decision[]; report: (decision: Decision) => void };
+  onBonus?: (bonus: { field: string; target: string; amount: number }) => void;
   component?: string;
   parentComponent?: string;
   components?: ReadonlyMap<Fields, string>;

@@ -78,6 +78,8 @@ export type Cast = {
 };
 type Slot = { id: string; level: number; type: "normal" | "domain" | "school" };
 type CastingFacts = {
+  limits: string[];
+  restricted: boolean;
   level: number;
   score: number | undefined;
   capacity: number | undefined;
@@ -108,14 +110,16 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   if (!Number.isInteger(level) || level < (facts.activation ? 0 : 1) || level > progression.length) throw Error("Invalid casting class level");
   const cl = caster.casterLevel ?? level;
   const timeline = facts.timeline;
-  const turn = timeline && guidance(timeline,caster.actor ?? timeline.target,
-    !caster.actor || caster.actor === timeline.target ? timeline.used : undefined);
-  const blocked = (action: "standard" | "fullRound") => turn?.find(row => row.action === action)?.reasons ?? [];
+  const turn = guidance(timeline ?? { effects:[] },caster.actor ?? timeline?.target ?? "",
+    !caster.actor || caster.actor === timeline?.target ? timeline?.used : undefined,facts.restricted);
+  const blocked = (action: "standard" | "fullRound") =>
+    [...facts.limits,...turn?.find(row => row.action === action)?.reasons ?? []];
   const ability = score === undefined ? undefined : modifier(score);
   const capacity = facts.capacity === undefined ? undefined : modifier(facts.capacity);
   const concentration = ability === undefined || facts.concentrationBonus === undefined
     ? undefined : cl + ability + facts.concentrationBonus;
   const wizard = caster.class === "Wizard";
+  const school = caster.school === "foresight" ? "divination" : caster.school;
   const opposition = (spell: Spell) => wizard && !!caster.opposition?.includes(spell.school);
   const books = caster.books ?? [];
   const lookup = (id: string) => Object.hasOwn(list,id) ? list[id] : undefined;
@@ -141,7 +145,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   }
   function schoolRequirements() {
     if (wizard && caster.school && caster.school !== "universalist" &&
-      (new Set(caster.opposition).size !== 2 || caster.opposition?.includes(caster.school)))
+      (new Set(caster.opposition).size !== 2 || caster.opposition?.length !== 2 ||
+        caster.opposition.includes(school!) || caster.opposition.includes(caster.school)))
       return ["Choose two distinct opposition schools"];
     return [];
   }
@@ -154,7 +159,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (!spell || !first) return ["Unknown spell or slot"];
     if (occupied.length !== (opposition(spell) ? 2 : 1) || new Set(pick.slots).size !== pick.slots.length ||
       occupied.some(slot => slot?.level !== first.level)) reasons.push("Incorrect slot count or level");
-    if (occupied.some(slot => slot?.type === "school" && spell.school !== caster.school))
+    if (occupied.some(slot => slot?.type === "school" && spell.school !== school))
       reasons.push("Reserved for specialty school");
     const base = first.type === "domain" ? domainBase(spell, first.level, !!pick.extend)
       : spell.levels[caster.class];
@@ -285,24 +290,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       casterLevel = item.casterLevel;
       if (!Number.isSafeInteger(item.charges) || item.charges < 1) reasons.push("Empty item");
       if (facts.activation) {
-        const { modifier, rolls } = facts.activation;
         if (item.locked) reasons.push("Use Magic Device retry unavailable for this item");
-        reasons.push(...facts.activation.reasons);
-        const n = lookup(id)?.levels[item.tradition];
-        function check(purpose: "decipher" | "activate" | "ability", dc: number) {
-          if (reasons.length || decisions.length) return;
-          const die = rolls?.[purpose];
-          const passed = die !== undefined && modifier !== undefined && die + modifier >= dc;
-          checks.push({ purpose, dc, ...(modifier !== undefined && { modifier }), ...(die !== undefined && { passed }) });
-          if (die === undefined) decisions.push("Roll Use Magic Device to " + purpose + " against DC " + dc);
-          else if (!Number.isInteger(die) || die < 1 || die > 20) reasons.push("Invalid d20 result");
-          else if (!passed) reasons.push("Use Magic Device failed: " + purpose);
-        }
-        if (item.kind === "scroll" && n !== undefined) {
-          if (!item.deciphered) check("decipher",25 + n);
-          if (score === undefined || score < 10 + n) check("ability",25 + n);
-        }
-        check("activate",item.kind === "wand" ? 20 : 20 + casterLevel);
       } else if (item.kind === "scroll") {
         if (!item.deciphered || item.tradition !== caster.class) reasons.push("Wrong scroll tradition or undeciphered scroll");
         if (cl < casterLevel) {
@@ -317,7 +305,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
       casterLevel = via.casterLevel;
     }
     const spell = lookup(id);
-    if (via.kind !== "roll") reasons.push(...blocked(spell?.castingTicks ? "fullRound" : "standard"));
+    const reading = via.kind === "item" && facts.activation && via.item.kind === "scroll" && !via.item.deciphered;
+    if (via.kind !== "roll") reasons.push(...blocked(spell?.castingTicks || reading ? "fullRound" : "standard"));
     if (!instance) reasons.push("Missing cast instance");
     const occupiedLevel = slots.find(slot => slot.id === occupied[0])?.level;
     if ((via.kind === "bond" || via.kind === "prepared") && concentration === undefined)
@@ -364,13 +353,37 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (hits && hits.length !== count) reasons.push("Expected one result per ray");
     const rays = Array.from({ length: count }, (_,index) => ({ index, attack: "rangedTouch",
       dice: hits?.[index] === false ? 0 : ray!.dice, sides: ray!.sides, energy: ray!.energy }));
+    if (via.kind === "item" && facts.activation && !reasons.length) {
+      const item = via.item;
+      const { modifier, rolls } = facts.activation;
+      reasons.push(...facts.activation.reasons);
+      const n = lookup(id)?.levels[item.tradition];
+      function check(purpose: "decipher" | "activate" | "ability", dc: number) {
+        if (reasons.length || decisions.length) return;
+        const die = rolls?.[purpose];
+        const passed = die !== undefined && modifier !== undefined && die + modifier >= dc;
+        checks.push({ purpose, dc, ...(modifier !== undefined && { modifier }), ...(die !== undefined && { passed }) });
+        if (die === undefined) decisions.push("Roll Use Magic Device to " + purpose + " against DC " + dc);
+        else if (!Number.isInteger(die) || die < 1 || die > 20) reasons.push("Invalid d20 result");
+        else if (!passed) reasons.push("Use Magic Device failed: " + purpose);
+      }
+      if (item.kind === "scroll" && n !== undefined) {
+        if (!item.deciphered) {
+          check("decipher",25 + n);
+          if (checks[0]?.passed) decisions.push("Complete one minute of concentration before activation");
+        }
+        if (score === undefined || score < 10 + n) check("ability",25 + n);
+      }
+      check("activate",item.kind === "wand" ? 20 : 20 + casterLevel);
+    }
     const available = !reasons.length && !decisions.length;
     const pending: Pending | undefined = available && spell?.castingTicks && via.kind !== "roll"
       ? { ...(caster.actor && { actor: caster.actor }), instance, remaining: spell.castingTicks, costs, effects } : undefined;
     const dcAbility = via.kind === "item" && baseLevel !== undefined ? Math.floor(baseLevel / 2) : ability;
+    const decipher = checks[0]?.purpose === "decipher" ? { ticks:10, passed:checks[0].passed } : undefined;
     const lock = checks.some(check => check.purpose === "activate" && check.passed === false &&
       facts.activation?.rolls?.activate === 1);
-    return { available, reasons, decisions, checks, ...(lock && { retryHours: 24 }), source: caster.id, spell: id, occupied, casterLevel,
+    return { available, reasons, decisions, checks, ...(decipher && { decipher }), ...(lock && { retryHours: 24 }), source: caster.id, spell: id, occupied, casterLevel,
       ...(via.kind === "item" ? { resistanceCheck: casterLevel } :
         facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck + casterLevel - cl }),
       ...(concentration !== undefined && { concentration }),
@@ -385,7 +398,6 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     reasons: string[]; costs: Cost[]; bonus?: number; maximum?: number; remaining?: number;
   } {
     const power = powers?.domains[domain];
-    if (blocked("standard").length) return { reasons: blocked("standard"), costs: [] };
     if (wizard || !caster.domains?.includes(domain) || !power || level < power.requiredLevel)
       return { reasons: ["Domain power unavailable"], costs: [] };
     if (capacity === undefined || ability === undefined) return { reasons: ["Unresolved Wisdom"], costs: [] };
@@ -393,7 +405,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const spent = caster.domainSpent?.[domain] ?? 0;
     if (!Number.isSafeInteger(spent) || spent < 0) return { reasons: ["Invalid domain spending"], costs: [] };
     const remaining = maximum - spent;
-    const reasons = remaining > 0 ? [] : ["Domain uses exhausted"];
+    const reasons = [...blocked("standard"), ...remaining > 0 ? [] : ["Domain uses exhausted"]];
     const costs: Cost[] = reasons.length ? [] : [{ source: caster.id, kind: "domain", id: domain }];
     return { ...power, bonus: Math.floor(level / 2), maximum, remaining, reasons, costs };
   }
@@ -404,7 +416,17 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     ...(facts.initial !== undefined && { firstLevel: 3 + Math.max(0,modifier(facts.initial)) }), later: (level - 1) * 2,
     cantrips: Object.keys(list).filter(id => list[id]!.levels.Wizard === 0 && !opposition(list[id]!)).sort(),
   } : undefined;
-  return { source: caster.id, daily, slots, ...(concentration !== undefined && { concentration }), casterLevel: cl,
+  const preparationIssues = caster.preparations.flatMap(pick => {
+    const reasons = validate(pick,false);
+    if (caster.preparations.some(other => other !== pick &&
+      (other.id === pick.id || other.slots.some(slot => pick.slots.includes(slot))))) reasons.push("Conflicting preparations");
+    return reasons.length ? [{ preparation:pick.id,reasons }] : [];
+  });
+  const occupancy = slots.map(slot => {
+    const pick = caster.preparations.find(p => p.slots.includes(slot.id));
+    return { ...slot, state:!pick ? "open" : pick.spent ? "spent" : "prepared", preparation:pick?.id };
+  });
+  return { source: caster.id, daily, slots, occupancy, preparationIssues, ...(concentration !== undefined && { concentration }), casterLevel: cl,
     ...(facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck }), prepare, channel, copy, cast,
     ...(free && { free }), domainPower, ...(familiar && { familiar }) };
 }

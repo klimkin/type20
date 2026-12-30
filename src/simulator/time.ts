@@ -87,10 +87,11 @@ export function occupied(state: Timeline, actor: string) {
   const { pending } = state;
   return pending && (!pending.actor || pending.actor === actor) ? ["Completing " + pending.instance] : [];
 }
-export function guidance(state: Timeline, target: string, used: Turn = {}) {
+export function guidance(state: Timeline, target: string, used: Turn = {}, restricted = false) {
   const limits = state.effects.filter(e => e.targets.includes(target) && e.restriction === "staggered")
     .map(e => e.instance).sort();
   const busy = occupied(state,target);
+  if (restricted) limits.push("health");
   const actions = ["standard","move","fullAttack","fullRound","swift"] as const;
   return actions.map(action => {
     const reasons = [...busy];

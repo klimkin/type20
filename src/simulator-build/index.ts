@@ -81,10 +81,21 @@ export function buildCatalog(revision: string, ...inputs: Input[]) {
 
 // Attach the declarative character and casting tables to the compiled records.
 // A linked effect must name a definition in this same offline package.
-export function buildRulesPackage(tables: Pick<RulePackage, "revision" | "progression" | "spells" | "powers">,
+export function buildRulesPackage(tables: Pick<RulePackage, "revision" | "progression" | "spells" | "powers" | "pools">,
   ...inputs: Input[]): RulePackage {
   const rules = buildCatalog(tables.revision, ...inputs);
   const ids = new Set(rules.definitions.map(rule => rule.id));
+  for (const id of Object.values(tables.progression?.featureRules ?? {}))
+    if (!ids.has(id)) throw Error("Missing feature rule: " + id);
+  const pools = new Set<string>();
+  for (const pool of tables.pools ?? []) {
+    if (!pool.id || pools.has(pool.id) || !Number.isSafeInteger(pool.base ?? 0) ||
+      !Number.isSafeInteger(pool.perLevel ?? 0)) throw Error("Invalid or duplicate pool: " + pool.id);
+    pools.add(pool.id);
+    for (const control of pool.controls)
+      if (!ids.has(control.rule) || !Number.isSafeInteger(control.cost) || control.cost < 1)
+        throw Error("Invalid control for " + pool.id);
+  }
   for (const [id, spell] of Object.entries(tables.spells ?? {})) {
     if (spell.rule && !ids.has(spell.rule)) throw Error(id + " requires " + spell.rule);
     for (const value of [...Object.values(spell.levels), ...Object.values(spell.domains ?? {})])

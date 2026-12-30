@@ -49,11 +49,22 @@ export const coreProgression: Progression = {
       choices: { domain: [1,1] },
     },
   },
+  optionRequirements: {
+    rogueTalent:{
+      minorMagic:{ intelligence:10 }, majorMagic:{ intelligence:11,feature:"minorMagic" },
+      cripplingStrike:{ level:10 }, defensiveRoll:{ level:10 }, dispellingAttack:{ level:10,feature:"majorMagic" },
+      improvedEvasion:{ level:10 }, opportunist:{ level:10 }, skillMastery:{ level:10 },
+      slipperyMind:{ level:10 }, feat:{ level:10 },
+    },
+  },
   options: {
     weaponTraining: Object.fromEntries(["axes","bladesHeavy","bladesLight","bows","close","crossbows","double",
       "flails","hammers","monk","natural","polearms","spears","thrown"].map(group => [group,{}])),
-    weaponMastery: { wLongsword: {}, wDagger: {}, wLongbow: {} },
-    rogueTalent: { fastStealth: { fastStealth: [0] }, trapSpotter: { trapSpotter: [0] } },
+    weaponMastery: { wLongsword: {}, wDagger: {}, wLongbow: {}, wGreatsword: {} },
+    rogueTalent: Object.fromEntries(["bleedingAttack","combatTrick","fastStealth","finesseRogue","ledgeWalker",
+      "majorMagic","minorMagic","quickDisable","resiliency","rogueCrawl","slowReactions","standUp",
+      "surpriseAttack","trapSpotter","weaponTraining","cripplingStrike","defensiveRoll","dispellingAttack",
+      "improvedEvasion","opportunist","skillMastery","slipperyMind","feat"].map(id => [id,{ [id]:[0] }])),
     bond: { object: {}, familiar: {} },
     school: {
       foresight: { forewarned: [1], prescience: [1], foretell: [8] },
@@ -98,3 +109,10 @@ export const corePowers: import("./magic").Powers = {
   domains: { air: { id: "lightningArc", requiredLevel: 1, daily: 3, range: 30, dice: 1, sides: 6,
     energy: "electricity", attack: "rangedTouch" } },
 };
+
+// Advanced Player's Guide, Foresight. Power activation and the recipient
+// adjustments in rules/foretell.ts have independent owners.
+export const corePools: readonly import("./resources").PoolRule[] = [
+  { id:"prescience", class:"Wizard", feature:"prescience", base:3, ability:"aINT", recovery:"rest", controls:[] },
+  { id:"foretell", class:"Wizard", feature:"foretell", perLevel:1, recovery:"rest", controls:[] },
+];
