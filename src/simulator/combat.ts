@@ -22,7 +22,7 @@ type Context = {
   problems: string[];
   local: Record<string, { attack: number; damage: number }>;
   unresolved: string[];
-  enhancements: Change[];
+  enhancements: { attack: Change[]; damage: Change[] };
 };
 
 // Core Rulebook, Combat, Full Attack and Two-Weapon Fighting. A row is
@@ -71,11 +71,12 @@ export function strikes(context: Context, input: Strike) {
     // inherit() includes the general winner in the general term and
     // only the excess in the local term. Pull both out before applying
     // the winner of the combined competition with the physical item.
-    const sources = context.enhancements.filter(source => source.target === "Attack" ||
-      source.target === "Damage" || (local && source.target === key));
-    if (enhancement) sources.push({ id: item.id, instance: item.instance, name: item.id, timing: "Equipment",
-      target: key, field: "BonEnhance", amount: enhancement });
-    const enhancementSources = { attack: explain(sources,[key,"Attack"]), damage: explain(sources,[key,"Damage"]) };
+    const printed: Change[] = enhancement ? [{ id: item.id, instance: item.instance, name: item.id, timing: "Equipment",
+      target: key, field: "BonEnhance", amount: enhancement }] : [];
+    const enhancementSources = {
+      attack: explain([...context.enhancements.attack,...printed],[key,"Attack"]),
+      damage: explain([...context.enhancements.damage,...printed],[key,"Damage"]),
+    };
     function terms(stat: "attack" | "damage", group: "Attack" | "Damage") {
       const bonuses = enhancementSources[stat];
       const rules = bonuses.filter(source => source.timing !== "Equipment");

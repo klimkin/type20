@@ -122,7 +122,8 @@ export class Scope {
   private referenced = new Set<Local<number | string>>();
   // Classic reserves these words even in local declarations (docs/simulator.md).
   private names = new Set(reserved);
-  // Match names case-insensitively, but report the first spelling the author used.
+  // Reserve names case-insensitively, but Classic only shares exact spellings.
+  parameterSpellingError?: Error;
   readonly parameters = new Map<string,{ name: string; kind: string; owners: Map<string,string>; assignments: number }>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
@@ -154,7 +155,8 @@ export class Scope {
     return name;
   }
   bound(name: string,kind: string) {
-    if (this.parameters.get(name.toLowerCase())?.kind !== kind) throw Error("Unbound procedure parameter: "+name);
+    const binding = this.parameters.get(name.toLowerCase());
+    if (binding?.kind !== kind || binding.name !== name) throw Error("Unbound procedure parameter: "+name);
     return name;
   }
   allocate(v: Local<number | string>) {
@@ -194,6 +196,12 @@ export class Scope {
         (id.startsWith(nestedPrefix) && /^[0-9a-f]{4}[0-9a-z]{1,2}$/.test(id.slice(nestedPrefix.length))))
       throw Error("Reserved procedure parameter name: " + name);
     const previous = this.parameters.get(id);
+    if (previous && previous.name !== name) {
+      const error = new Error(`Use the same spelling for parameter ${previous.name} and ${name} in ${owner}.`);
+      if (!this.procedure) throw error;
+      // Keep more specific shared-input diagnostics for nested calls.
+      this.parameterSpellingError ??= error;
+    }
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);
     const binding = previous ?? { name, kind, owners: new Map<string,string>(), assignments: 0 };

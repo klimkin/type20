@@ -193,6 +193,9 @@ for attack and damage. The winning amount appears in the `enhancement`
 term. Each row's `enhancementSources` shows which bonuses were suppressed.
 Imported Attack and Damage values represent general modifiers before
 the weapon and item are applied.
+The simulator captures general and weapon contributions for damage at
+PostAttr 15000 and attack at PostAttr 21000. Later changes can still
+appear in raw fields. See the [seven live timing cases](simulator-calibration.md#weapon-timing-and-procedure-spelling).
 
 Read `gear` for load, defenses, penalties and conflicts. `defenses` lists
 rogue features separately. Above maximum carrying capacity, AC, touch,

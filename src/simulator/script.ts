@@ -1,5 +1,4 @@
 import { checkTag, type TagUse } from "./tags";
-import { procedureBody } from "./catalog";
 import { expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
 function pick(frame: Frame, owner: string): PickState {
@@ -260,7 +259,7 @@ function statement(line: string, use: TagUse): Statement {
   const declaration = /^var ([a-zA-Z]\w{0,19}) as (number|string)$/.exec(line);
   if (declaration && /^(count|activated)$/i.test(declaration[1]!))
     throw Error("Reserved variable name: " + declaration[1]);
-  if (declaration) return f => { f.locals[declaration[1]!.toLowerCase()] ??= declaration[2] === "number" ? 0 : ""; };
+  if (declaration) return f => { f.locals[declaration[1]!] ??= declaration[2] === "number" ? 0 : ""; };
   const set = /^(\S+) (=|\+=|-=|&=) (.+)$/.exec(line);
   if (set) {
     const [owner,key] = location(set[1]!), value = expression(set[3]!, use);
@@ -283,7 +282,7 @@ function statement(line: string, use: TagUse): Statement {
 // A procedure shares only locals declared by both it and the calling script.
 // Its other locals survive calls to that procedure in this evaluation.
 function procedure(id: string, source: string, body: Statement): Statement {
-  const parameters = [...source.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)].map(m => m[1]!.toLowerCase());
+  const parameters = [...source.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)].map(m => m[1]!);
   return frame => {
     const shared = parameters.filter(name => Object.hasOwn(frame.locals, name));
     const locals = frame.procedureLocals.get(id) ?? Object.create(null);
@@ -395,7 +394,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
         const [,key,start,end] = match, body = loop("range","next",editsAllowed);
         steps.push(f => {
           for (let i = Number(start); i <= Number(end); i++) {
-            f.locals[key!.toLowerCase()] = i;
+            f.locals[key!] = i;
             const result = body(f);
             if (result) return result;
           }
@@ -430,14 +429,13 @@ function compileScript(source: string, procedures: ReadonlyMap<string, string>, 
   const parsed = new Map<string, Statement | null>();
   const titles: Titles = { targets: [], focus: false, candidates: new Set() };
   function resolve(id: string): Statement {
-    const key = id.toLowerCase();
-    const cached = parsed.get(key);
+    const cached = parsed.get(id);
     if (cached === null) throw Error("Recursive procedure call " + id);
     if (cached) return cached;
-    const text = required(procedureBody(procedures,id), "call " + id);
-    parsed.set(key, null);
-    const run = procedure(key, text, parse(text, resolve, use, titles, id));
-    parsed.set(key, run);
+    const text = required(procedures.get(id), "call " + id);
+    parsed.set(id, null);
+    const run = procedure(id, text, parse(text, resolve, use, titles, id));
+    parsed.set(id, run);
     return run;
   }
   const run = parse(source, resolve, use, titles, undefined, trigger);

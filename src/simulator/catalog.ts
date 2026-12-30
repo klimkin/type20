@@ -1,15 +1,6 @@
 import type { Fields } from "./expressions";
 import type { Evaluation } from "./schedule";
 
-// Program identifiers are case insensitive. Preserve the declaration's
-// spelling in the package and in diagnostics.
-export function procedureBody(procedures: ReadonlyMap<string,string>, id: string) {
-  if (procedures.has(id)) return procedures.get(id);
-  const key = id.toLowerCase();
-  for (const [name, body] of procedures) if (name.toLowerCase() === key) return body;
-  return undefined;
-}
-
 // Build tools and the legacy test harness supply parsed records. They
 // share scheduling logic without making the runtime depend on a parser.
 export interface ScriptRecord {

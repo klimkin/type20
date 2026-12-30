@@ -139,14 +139,19 @@ function native(base: Character, changes: Change[]) {
     for (const group of groups) h.sheet[id]! += additive(group);
     totals[id] = initial + additive(id) + stacked(h.bonuses[id], ...groups.map(group => h.bonuses[group]));
   }
+  const inherited = { Attack: [] as Change[], Damage: [] as Change[] };
   function inherit(key: "attack" | "damage") {
     const global = key === "attack" ? "Attack" : "Damage";
+    // Capture contributions together with the value. Later writes can
+    // affect the sheet without reaching this roll on a specific weapon.
+    totals[global] = delta(global);
+    inherited[global] = changes.filter(c => c.target === global || Object.hasOwn(local,c.target));
     for (const { fields } of h.weapons) {
       const id = String(fields.id);
       const ability = weapons[id]![`${key}Ability`];
       const modifier = ability === null ? 0 : required(modifiers[ability], id + " " + key + " ability");
       local[id]![key] = Number(fields.Bonus) + stacked(h.bonuses[id], h.bonuses[global]) - stacked(h.bonuses[global]);
-      attacks[id]![key] += modifier + local[id]![key] + delta(global);
+      attacks[id]![key] += modifier + local[id]![key] + totals[global];
     }
   }
   let natural = 0;
@@ -179,8 +184,10 @@ function native(base: Character, changes: Change[]) {
         + delta("tACDodge") + changes.filter(c => c.target === "ArmorClass" && c.field === "Bonus"
           && c.instance !== "size" && c.amount < 0).reduce((sum,c) => sum + c.amount, 0);
     }
-    totals.Attack = delta("Attack");
-    totals.Damage = delta("Damage");
+    if (gear) {
+      totals.Attack! += gear.attackPenalty + gear.sizeBonus;
+      inherited.Attack.push(...changes.filter(c => c.target === "Attack" && c.timing === "Equipment"));
+    }
     totals.concentration = (base.concentration ?? 0) + delta("tConcCheck");
     options.checkTotal = (id, field) => {
       const checks = field === "svTotal" ? saves : skills;
@@ -215,7 +222,7 @@ function native(base: Character, changes: Change[]) {
     at("PostAttr", 21000, () => inherit("attack")),
     at("Render", -1, finish),
   ];
-  return { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear: () => gear };
+  return { h, options, components, scores, modifiers, totals, attacks, local, inherited, picks, events, checkTargets, gear: () => gear };
 }
 
 // Decode only the records under test. Reuse parsed scripts across trials,
@@ -232,7 +239,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
   return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
     const titles: { checks: Set<string>; reads: Set<Fields>; writes: Set<Fields> }[] = [];
-    const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } =
+    const { h, options, components, scores, modifiers, totals, attacks, local, inherited, picks, events, checkTargets, gear } =
       native(base, changes);
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
@@ -352,6 +359,6 @@ export function evaluator(catalog: RulePackage, explain = false) {
         }
       }
     }
-    return { gear: gear(), local, changes, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+    return { gear: gear(), local, inherited, changes, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
   };
 }

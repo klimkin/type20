@@ -21,6 +21,37 @@ and the +2 compete on both attack and damage, consistent with the
 Before the fix the simulator gave +14 and 1d8+7 on the first attack.
 The PC was discarded without saving and the temporary probe removed.
 
+## Weapon timing and procedure spelling
+
+On December 29, 2026, Classic 8.9h with Pathfinder 14.19 ran the
+[timing probe](../diagnostics/companion-timing.ts) on a fresh unsaved
+fighter with the same scores, levels and equipped Flame Tongue as above.
+The weapon effect gives +2 to each weapon. The general effect gives +4
+to Attack and Damage. Both are enhancement bonuses. The Armory showed
+these values before the separate fire die.
+
+| Counter | Weapon stage | General stage | Attacks | Damage |
+| ---: | --- | --- | --- | --- |
+| 0 | — | — | +12/+7 | 1d8+5 |
+| 1 | PostAttr 12000 | — | +13/+8 | 1d8+6 |
+| 2 | PostAttr 18000 | — | +13/+8 | 1d8+5 |
+| 3 | Final 10000 | — | +12/+7 | 1d8+5 |
+| 4 | — | Final 10000 | +12/+7 | 1d8+5 |
+| 5 | PostAttr 12000 | Final 10000 | +13/+8 | 1d8+6 |
+| 6 | PostAttr 12000 | PostAttr 18000 | +15/+10 | 1d8+6 |
+
+These results agree with the installed Pathfinder timing table for
+AttDamMods. Damage inherits at PostAttr 15000 and attack at 21000.
+
+The first version of the probe declared `T20Case` and called `T20CASE`
+in evaluation 4. Quick Reload stopped with a missing procedure error.
+Changing only the call to `T20Case` allowed the file to load. The first
+call passed 5 as `amount`, the same spelling as in the procedure. A
+separate evaluation passed 3 as `AMOUNT`. The adjustment displayed
+`Timing 5/0` at all seven settings. Classic did not share the differently
+spelled variable. The current probe uses matching names in both calls.
+The trial hero was discarded and the temporary data file removed.
+
 ## A3. Mage Armor, Slow and Foretell
 
 On December 29, 2026, Hero Lab Classic 8.9h (64-bit, build 958) with

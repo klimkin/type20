@@ -6,6 +6,7 @@ import { buildCatalog } from "type20/simulator/build";
 import { coreProgression } from "type20/simulator/core";
 import probes from "../diagnostics/companion-effects";
 import edge from "../diagnostics/companion-weapon";
+import timing from "../diagnostics/companion-timing";
 import harrowing from "../rules/harrowing";
 
 const engine = createSimulator(buildCatalog("combat", probes, harrowing));
@@ -65,6 +66,46 @@ test("the highest enhancement applies once to each attack and damage roll", () =
   const dual = api.attack({ character: base, equipment: { size: "medium", items: [magic(1),knife] },
     entries: [{ id: "pT20Edge" }] }, { weapon: "blade", mode: "twoWeapon", twoWeaponFighting: true, offHand: "knife" });
   expect(dual.rows.map(r => [r.attack,r.bonus])).toEqual([[11,6],[6,6],[12,5]]);
+});
+
+// docs/simulator-calibration.md, Weapon timing and procedure spelling.
+test("an enhancement competes only on rolls that inherited it", () => {
+  const api = createSimulator(buildCatalog("timing",timing));
+  const pick = { attack: 0, damage: 0, attackAbility: null, damageAbility: null };
+  const rows = [[12,5],[13,6],[13,5],[12,5],[12,5],[13,6],[15,6]] as const;
+  for (const [pAdjust,[attack,bonus]] of rows.entries()) {
+    const item = { ...sword, weapon: { ...sword.weapon!, enhancement: 1 } };
+    const input = { character: { ...character, weapons: { blade: pick } },
+      entries: [{ id: "pT20Late", fields: { pAdjust } }], equipment: { size: "medium", items: [item] } } as const;
+    const result = api.evaluate(input);
+    expect(result.entries.pT20Late!.livename).toBe("Timing 5/3");
+    const hits = api.attack(input,{ weapon: "blade", mode: "full" });
+    expect(hits.rows.map(r => [r.attack,r.bonus])).toEqual([[attack,bonus],[attack - 5,bonus]]);
+    const first = hits.rows[0]!;
+    expect(first.attackTerms).toMatchObject({ weapon: 0, enhancement: attack - 11 });
+    expect(first.damageTerms).toMatchObject({ weapon: 0, enhancement: bonus - 4 });
+    expect(first.enhancementSources.attack.find(s => s.applied)!.instance).toBe(attack === 12 ? "blade" : "pT20Late");
+    expect(first.enhancementSources.damage.find(s => s.applied)!.instance).toBe(bonus === 5 ? "blade" : "pT20Late");
+    expect(result.totals.Attack!.value).toBe(pAdjust === 6 ? 4 : 0);
+    expect(result.totals.Attack!.sources).toHaveLength(pAdjust === 6 ? 1 : 0);
+    expect(result.totals.Damage!.sources).toEqual([]);
+  }
+});
+
+// Core Rulebook, Stacking, and docs/simulator.md, imported totals.
+// Each imported +4 includes the +3 general enhancement and another +1.
+test("an imported enhancement competes once with the sword's own bonus", () => {
+  const api = createSimulator(buildCatalog("imported", adjustment({ id: "pMagic", name: "Magic",
+    effects: [add(checks.attack,enhancement(3)), add(damageBonus,enhancement(3))] })));
+  const saved = { value: 4, includes: ["pMagic"] };
+  for (const value of [1,3,5]) {
+    const item = { ...sword, weapon: { ...sword.weapon!, enhancement: value } };
+    const input = { ...request(item), entries: [{ id: "pMagic" }], imported: { Attack: saved, Damage: saved } };
+    const hit = { weapon: "blade", mode: "single" } as const;
+    expect(api.attack(input,hit).rows[0]).toMatchObject({ attack: value === 5 ? 17 : 15, bonus: value === 5 ? 10 : 8,
+      attackTerms: { general: 1 }, damageTerms: { general: 1 } });
+    expect(api.attack({ ...input, entries: [] },hit).available).toBe(false);
+  }
 });
 
 // Core Rulebook, Armor and Shields, Encumbrance Effects, CMB and CMD. Synthetic armor from C1.

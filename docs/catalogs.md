@@ -321,8 +321,11 @@ keeps locals private across [nested calls](simulator.md#nested-procedure-calls).
 Assign inputs on each call and write outputs on every return path. Choose
 fields and components supported by the target record in Hero Lab.
 
-The compiler and simulator match procedure and parameter names without
-regard to case. Parameter names start with a letter and may contain letters, digits and
+Copy procedure and parameter names exactly, including capitalization.
+[Classic rejects a different procedure name and silently keeps differently
+named variables separate](simulator-calibration.md#weapon-timing-and-procedure-spelling).
+Type20 checks the spelling against declarations in the same output.
+Parameter names start with a letter and may contain letters, digits and
 underscores, up to [20 characters](simulator.md#procedure-parameter-length).
 Avoid the compiler's `t20p` and `t20q` prefixes in parameter names.
 Type20 derives short private names from the IDs of procedures that call

@@ -194,7 +194,7 @@ export function createSimulator(catalog: RulePackage) {
     // the same dependencies even if no native total can be calculated.
     for (const field of new Set([...Object.keys(result.totals), ...Object.keys(imported ?? {})])) {
       const value = result.totals[field];
-      const relevant = field === "cmd"
+      const relevant = field === "Attack" || field === "Damage" ? result.inherited[field] : field === "cmd"
         ? changes.filter(c => c.target === "tACDodge" || (c.target === "ArmorClass" && c.instance !== "size" &&
           (c.amount < 0 || cmdBonusFields.includes(c.field))))
         : field === "touch"
@@ -322,7 +322,11 @@ export function createSimulator(catalog: RulePackage) {
       uncannyDodge: !!character.uncannyDodge,
       improvedUncannyDodge: rogue >= 8,
     };
-    return { enhancements: changes.filter(change => change.field === "BonEnhance"),
+    const enhancements = {
+      attack: result.inherited.Attack.filter(c => c.field === "BonEnhance"),
+      damage: result.inherited.Damage.filter(c => c.field === "BonEnhance"),
+    };
+    return { enhancements,
       ...(turn && { turn }), defenses, ...(gear && { gear }), local, unresolved: [...unknown.keys()].sort(), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
       fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, notes, diagnostics, actions };
   }

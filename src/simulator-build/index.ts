@@ -1,5 +1,5 @@
 import { compile, type Input } from "../herolab";
-import { procedureBody, type Definition, type RulePackage } from "../simulator/catalog";
+import type { Definition, RulePackage } from "../simulator/catalog";
 import { evaluations } from "../simulator/schedule";
 import { declaredTags } from "../simulator/tags";
 import { parseXml, type Element } from "./xml";
@@ -28,7 +28,7 @@ function destinations(events: string[], procedures: ReadonlyMap<string,string>) 
     }
     for (const [,id] of body.matchAll(/^\s*call (\w+)/gm)) if (id && !seen.has(id)) {
       seen.add(id);
-      scan(procedureBody(procedures,id) ?? "");
+      scan(procedures.get(id) ?? "");
     }
   }
   for (const body of events) scan(body);

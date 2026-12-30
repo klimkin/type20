@@ -431,9 +431,7 @@ test("sibling procedures can each supply their own amount", () => {
     })));
   }
   const first = addOne.invoke({ amount: 5 }), second = addDouble.invoke({ amount: 3 });
-  // The compiler compares both names case insensitively (docs/catalogs.md).
-  const alternate = p.callable("ADDONE", { AMOUNT: "number" }).invoke({ AMOUNT: 5 });
-  for (const doc of [build(first, second), build(second, first), build(alternate, second), build(second, alternate)]) {
+  for (const doc of [build(first, second), build(second, first)]) {
     const fields = { livename: "", abValue: 0 };
     script(doc.one("thing").one("eval").text, "Render", doc.procedures)(fields);
     expect(fields.livename).toBe("Sibling sum 11");
@@ -446,6 +444,34 @@ test("sibling procedures can each supply their own amount", () => {
   expect(() => build(first, p.callable("AddDouble", {}).invoke())).toThrow(/Both.*AddDouble.*amount/);
   const label = p.callable("Label", { amount: "string" });
   expect(() => build(first, label.invoke({ amount: "three" }))).toThrow(/conflicting.*amount/i);
+});
+
+// docs/simulator-calibration.md, Weapon timing and procedure spelling.
+test("Classic requires an exact procedure ID and shares only exact variable names", () => {
+  const proc = p.procedure("T20Case",{ amount: "number" },({ amount }) => [p.set(p.state.value(),amount)]);
+  const defs = catalog({ name: "Definitions", procedures: [proc.definition], records: [feat(fixture)] });
+  const lookup = parseXml(compile(defs)).procedures;
+  const mismatchedId = p.callable("T20CASE",{ amount: "number" }).invoke({ amount: 5 });
+  const mismatchedInput = p.callable("T20Case",{ AMOUNT: "number" }).invoke({ AMOUNT: 3 });
+  const exact = proc.invoke({ amount: 5 });
+  const caller = (...body: p.Effect[]) => adjustment({ id: "pCaller", name: "Caller",
+    programs: [p.on("display",body)] });
+  const external = (call: p.Effect) => {
+    const fields = { abValue: -1, pIsOn: 1 };
+    script(parseXml(compile(caller(call))).one("thing").one("eval").text,"Render",lookup)(fields);
+    return fields.abValue;
+  };
+  expect(external(exact)).toBe(5);
+  expect(() => external(mismatchedId)).toThrow(/call T20CASE/);
+  expect(external(mismatchedInput)).toBe(0);
+  for (const [call,error] of [[mismatchedId,/T20CASE.*T20Case/],[mismatchedInput,/amount.*AMOUNT/]] as const) {
+    expect(() => compile([caller(call),defs])).toThrow(error);
+    const nested = p.procedure("Outer",{},() => [call]);
+    expect(() => compile(catalog({ name: "Nested", procedures: [nested.definition,proc.definition],
+      records: [feat(fixture)] }))).toThrow(error);
+  }
+  expect(() => compile([defs,caller(exact)])).not.toThrow();
+  expect(() => compile(caller(exact,mismatchedInput))).toThrow(/amount.*AMOUNT/);
 });
 
 // docs/catalogs.md, nested calls and shared inputs. Diagnostics should
@@ -490,7 +516,7 @@ test("indirect procedure recursion fails across catalogs, shared leaves remain v
   expect(() => compile([start, part("Beta", "Alpha")])).toThrow(/Alpha -> Beta -> Alpha/);
   expect(() => compile([start, part("Beta", "Gamma"), part("Gamma", "ALPHA")]))
     .toThrow(/Alpha -> Beta -> Gamma -> Alpha/);
-  expect(() => compile([start, part("Beta", "Leaf"), part("Other", "Leaf"), part("Leaf")])).not.toThrow();
+  expect(() => compile([part("Alpha","Beta"), part("Beta", "Leaf"), part("Other", "Leaf"), part("Leaf")])).not.toThrow();
   expect(() => compile(start)).not.toThrow();
 });
 

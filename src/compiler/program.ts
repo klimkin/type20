@@ -161,6 +161,28 @@ export function checkProcedureCalls(entries: readonly DataEntry[]) {
     complete.add(entry);
   }
   for (const entry of definitions.values()) visit(entry);
+  // Classic resolves both the call and the shared variable by exact
+  // spelling. Check all script locations, including form controls.
+  function check(node: readonly unknown[]) {
+    for (const child of node.slice(2)) {
+      if (Array.isArray(child)) check(child);
+      if (typeof child !== "string") continue;
+      for (const call of procedureCalls(child)) {
+        const target = definitions.get(call.toLowerCase());
+        if (!target) continue;
+        const id = target[1].id;
+        if (id !== call) throw Error(`Procedure ${call} must be called as ${id}.`);
+        const parameters = procedureParameters.get(target);
+        if (!parameters?.size) continue;
+        for (const [,name] of child.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)) {
+          const param = parameters.get(name!.toLowerCase());
+          if (param?.owners.has(id.toLowerCase()) && param.name !== name)
+            throw Error(`Procedure ${id} expects parameter ${param.name}, received ${name}.`);
+        }
+      }
+    }
+  }
+  if (definitions.size) for (const entry of entries) check(entry);
 }
 
 export function compileProcedure(p: Procedure & { shared?: string }): ProcedureEntry {
@@ -186,6 +208,7 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
     if (assignments !== users.length)
       throw Error(`Procedure ${id} must supply ${name} on every call to ${[...new Set(users)].join(" and ")}.`);
   }
+  if (scope.parameterSpellingError) throw scope.parameterSpellingError;
   if (calls.length) {
     // Leaf procedures can reuse the same short names. A procedure
     // that calls another needs names disjoint from all its callees.

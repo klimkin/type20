@@ -264,12 +264,11 @@ export function location(token: string): [Slot, string] {
     return [f => f.hero.sheet, key];
   }
   if (/^[a-z]\w*$/i.test(token)) {
-    const key = token.toLowerCase();
     return [f => {
-      if (f.timing === "Position" && (key === "width" || key === "height")) return required(f.ui,token);
-      if (!Object.hasOwn(f.locals, key)) throw Error("Undeclared simulation variable: " + token);
+      if (f.timing === "Position" && (token === "width" || token === "height")) return required(f.ui,token);
+      if (!Object.hasOwn(f.locals, token)) throw Error("Undeclared simulation variable: " + token);
       return f.locals;
-    }, key];
+    }, token];
   }
   throw Error("Unknown target " + token);
 }
