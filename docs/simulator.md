@@ -56,6 +56,12 @@ calculated total. Each attack row also exposes `attackTerms` and
 `damageTerms` before critical multiplication. Attack and Damage are general
 modifiers. Supply the pre-effect concentration value for a single caster.
 
+Treat `fields` and `entries` as script data. Use `totals` for final values.
+When a rule reads a skill or save with `totalOf` and its native result
+is unresolved or differs from the imported value, the simulator withholds
+that entry's `livename` and reports a diagnostic. Other contributions
+from the rule remain in effect.
+
 For an imported AC that already includes an active ward, supply
 `imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs.
 When that ward ends, the total becomes unresolved and retains 18 as

@@ -147,6 +147,12 @@ test("a failed Strength rule prevents attacks and invalidates load and maneuver 
     equipment: { size: "medium", items: [sword] }, imported: { skStealth: saved, skPercep: saved } });
   expect(only.totals.skStealth).toMatchObject({ status: "unresolved", lastKnown: 4 });
   expect(only.totals.skPercep!.status).toBe("imported");
+  const uncertain = api.evaluate({ ...input, equipment: { size: "medium", items: [
+    { id: "pack", instance: "pack", location: "stowed", weight: 101 },
+  ] } });
+  expect(uncertain.gear!.load).toBe("unknown");
+  expect(uncertain.gear!.capacity).toBeUndefined();
+  expect(uncertain.gear!.problems).toEqual(["Unresolved Strength for load"]);
 });
 
 // Core Rulebook, Armor Check Penalty, Encumbrance Effects and Rogue Evasion.
@@ -200,8 +206,40 @@ test("maximum load is inclusive and overload cannot silently restore unencumbere
     for (const includes of [[],["load"]]) {
       const imported = Object.fromEntries(fields.map(id => [id,{ value: 0, includes }]));
       const restored = engine.evaluate({ ...input, imported });
+      // A missing heavy-load penalty also names "load" at 100 lb.
+      // Only the higher weights exceed capacity (simulator-calibration.md).
+      for (const field of fields) expect(restored.diagnostics.some(d =>
+        d.field === field && d.instance === "load" && d.message.includes("exceeds maximum load"))).toBe(weight > 100);
       for (const id of fields) expect(restored.totals[id]).toMatchObject(weight === 100 && includes.length
         ? { status: "imported", value: 0 } : { status: "unresolved", lastKnown: 0 });
+    }
+  }
+});
+
+// Import contract (docs/simulator.md). Each independent cause must remain
+// visible when a second problem prevents recalculation.
+test("overload retains armor sources, expired and new wards, and missing base facts", () => {
+  const api = createSimulator({ ...buildCatalog("overload",probes), progression: coreProgression });
+  for (const weight of [10,101]) {
+    const pack: Item = { id: "pack", instance: "pack", location: "stowed", weight };
+    const input = { character: { scores: { aSTR: 10 } }, entries: [], equipment: { size: "medium", items: [pack] } } as const;
+    const missing = api.evaluate(input);
+    for (const [field,id] of [["ac","aDEX"],["speed","speed"]]) {
+      expect(missing.diagnostics.some(d => d.field === field && d.id === id)).toBe(true);
+      expect(missing.diagnostics.some(d => d.field === field && d.instance === "load")).toBe(weight > 100);
+    }
+    const imported = { ac: { value: 18, includes: ["ward-1"] }, skStealth: { value: 4, includes: [] } };
+    const result = api.evaluate({ ...input, imported, entries: [{ id: "pT20Mage", instance: "ward-2" }] });
+    const causes = result.diagnostics.filter(d => d.field === "ac").map(d => d.instance).sort();
+    expect(causes).toEqual(weight > 100 ? ["load","ward-1","ward-2"] : ["ward-1","ward-2"]);
+    expect(result.totals.skStealth).toMatchObject(weight > 100
+      ? { status: "unresolved", lastKnown: 4 } : { status: "imported", value: 4 });
+    if (weight > 100) {
+      const armored = api.evaluate({ ...input, character: { scores: { aSTR: 10, aDEX: 18 } },
+        equipment: { size: "medium", items: [pack,armor] } });
+      expect(armored.gear!.maxDex).toBeUndefined();
+      expect(armored.gear!.lost).toBeUndefined();
+      expect(armored.totals.ac!.sources.some(s => s.instance === "mail" && s.field === "tACArmor")).toBe(true);
     }
   }
 });

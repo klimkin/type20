@@ -191,6 +191,7 @@ export function createSimulator(catalog: RulePackage) {
         unknown.set(item.instance, unknown.get(item.instance) ?? failure);
     }
     const unavailable = new Map<string,Entry>();
+    const overloaded = new Set<string>();
     type Gear = NonNullable<typeof result.gear>;
     const gear: Omit<Gear,"checkPenalty" | "lost"> & Partial<Pick<Gear,"checkPenalty" | "lost">> | undefined =
       result.gear && { ...result.gear };
@@ -250,10 +251,7 @@ export function createSimulator(catalog: RulePackage) {
       if (loadDependent && gear.load === "overloaded") {
         diagnostics.push({ instance: "load", id: "Encumbrance", field,
           message: "Carried weight exceeds maximum load. Resolve the loadout first." });
-        const saved = imported?.[field];
-        totals[field] = saved ? { status: "unresolved", sources: [], lastKnown: saved.value }
-          : { status: "unresolved", sources };
-        continue;
+        overloaded.add(field);
       }
       if (loadDependent) related.push("aSTR");
       const affected = related.find(id => unknown.has(id));
@@ -266,11 +264,11 @@ export function createSimulator(catalog: RulePackage) {
           message: "Unavailable contribution from " + key(source) } :
           { instance: "character", id: required, field, message: "Missing base fact: " + required });
         totals[field] = { status: "unresolved", sources };
-      } else if (!required && value !== undefined) totals[field] = { status: "calculated", value, base: baseTerms(character, field), sources };
+      } else if (!required && !overloaded.has(field) && value !== undefined)
+        totals[field] = { status: "calculated", value, base: baseTerms(character, field), sources };
       else totals[field] = { status: "unresolved", sources };
     }
     for (const [field, saved] of Object.entries(imported ?? {})) {
-      if (totals[field]?.lastKnown !== undefined) continue;
       const sources = totals[field]?.sources ?? [];
       const expired = saved.includes.filter(id => !sources.some(s => s.instance === id && s.timing === "Equipment") &&
         !equipment?.items.some(item => item.instance === id && equipped(item)) && !active.some(entry => {
@@ -282,7 +280,7 @@ export function createSimulator(catalog: RulePackage) {
       }));
       const added = sources.filter(source => !saved.includes.includes(source.instance));
       const uncertain = unavailable.get(field);
-      if (!expired.length && !added.length && !uncertain) {
+      if (!expired.length && !added.length && !uncertain && !overloaded.has(field)) {
         totals[field] = { status: "imported", value: saved.value, sources: [] };
         continue;
       }
@@ -292,6 +290,20 @@ export function createSimulator(catalog: RulePackage) {
       if (uncertain) causes.set(key(uncertain), uncertain.id);
       for (const [instance,id] of causes)
         diagnostics.push({ instance, id, field, message: "Effect changed. Recalculation requires the original breakdown." });
+    }
+    // Render scripts see native check totals before imports and unresolved
+    // dependencies are reconciled. Withhold stale titles without replaying
+    // the rule or dropping its other contributions.
+    for (const [entry, reads] of result.checkReads) {
+      const instance = key(entry);
+      const fields = result.entries[instance]!;
+      if (fields.livename === undefined) continue;
+      for (const field of reads) {
+        if (totals[field]?.value === result.totals[field]) continue;
+        delete fields.livename;
+        diagnostics.push({ instance, id: entry.id, field: "livename",
+          message: "Label withheld because the native total is unavailable or differs for " + field });
+      }
     }
     const pools = new Map<string, Resource>();
     const invalid = new Set<string>();

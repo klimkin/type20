@@ -66,3 +66,28 @@ settings. Will started at +0. Selecting AAA Parent and AAA Other showed
 two green copies of AAA Child and Will +4. Selecting AAA Child manually
 as well showed three copies and Will +6. Classic warned about overspending
 feat slots. The temporary PC was discarded without saving.
+
+## Maximum carrying capacity
+
+On December 29, 2026, a fresh unsaved PC in Classic 8.9h with Pathfinder
+14.19 had Strength 10, Dexterity 18 and the other scores at 10. With no
+race, armor or skill ranks, the Gear tab showed limits of 33/66/100 lb.
+One Custom Gear item supplied the entire load. The following readings
+were the same before and after selecting two levels of Core rogue.
+Classic flagged insufficient XP for level 2. The PC was discarded
+without saving and the previous portfolio reopened.
+
+| Pounds | Gear | AC / touch / flat-footed | Stealth | Speed |
+| ---: | --- | --- | ---: | --- |
+| 100 | Heavy Load | 11 / 11 / 10 | −2 | 30 / 20 |
+| 101 | Over Load | 11 / 11 / 10 | −2 | 30 / 0 |
+
+At 100 lb the load affects the checks without exceeding capacity. An
+import that omits the penalty therefore has an effect-change diagnostic
+for `load`. Only the 101 lb case also needs an overload diagnostic.
+Classic has no equivalent of the simulator's import source list.
+The simulator flags the invalid loadout above capacity and leaves
+dependent values unresolved pending the caller's decision about lifting,
+dragging or dropping gear. The [Core carrying rules](https://legacy.aonprd.com/coreRulebook/additionalRules.html)
+distinguish these actions. The Classic display above is recorded for
+comparison. The compatibility option currently covers feat multiplicity.

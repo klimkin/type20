@@ -1,12 +1,47 @@
 import { expect, test } from "bun:test";
 import { abilityModifier, abilityScore, activation, add, adjustment, armorClassBonus, catalog,
-  characterLevel, checks, enhancement, feat, naturalArmorBonus, pickOf, skillBonus, skills, wondrousItem } from "type20/pf1";
+  characterLevel, checks, choose, enhancement, feat, hero, naturalArmorBonus, pickOf, signed, skillBonus, skills,
+  title, totalOf, wondrousItem } from "type20/pf1";
 import { buildCatalog } from "type20/simulator/build";
 import { createSimulator, type Character } from "type20/simulator";
 import { grants } from "../diagnostics/companion-effects";
 
 const character: Character = { scores: { aWIS: 10, aDEX: 10 }, saves: { svWill: 0, svRef: 0 },
   skills: { skStealth: { base: 0, ability: "aDEX" } } };
+
+// The Render-phase totalOf contract in verify/sheet.test.ts applies to
+// both fixed and selected checks. A stale label cannot stand in for a total.
+test("withhold titles that read unresolved or superseded totals, keeping other effects", () => {
+  const choice = choose(hero.skills);
+  const api = createSimulator(buildCatalog("titles",[
+    adjustment({ id: "pFixed", name: "Fixed", effects: [
+      add(checks.will,2), title(signed(totalOf(skillBonus(pickOf(skills.stealth)))))] }),
+    adjustment({ id: "pChosen", name: "Chosen", inputs: [choice], effects: [title(signed(totalOf(skillBonus(choice))))] }),
+    adjustment({ id: "pSave", name: "Save", effects: [title(signed(totalOf(checks.will)))] }),
+  ]));
+  const input = { character: { ...character, scores: { aSTR: 10, aDEX: 18, aWIS: 10 } },
+    entries: [{ id: "pFixed" },{ id: "pChosen", menus: ["skStealth"] },{ id: "pSave" }] };
+  const heavy = { size: "medium", items: [{ id: "pack", instance: "pack", location: "stowed", weight: 101 }] } as const;
+  const check = (result: ReturnType<typeof api.evaluate>, visible: boolean) => {
+    for (const instance of ["pFixed","pChosen"]) {
+      expect(result.entries[instance]!.livename).toBe(visible ? "+4" : undefined);
+      expect(result.diagnostics.some(d => d.instance === instance && d.field === "livename")).toBe(!visible);
+    }
+    expect(result.entries.pSave!.livename).toBe("+2");
+    expect(result.totals.svWill!.value).toBe(2);
+  };
+  check(api.evaluate(input),true);
+  check(api.evaluate({ ...input, equipment: heavy }),false);
+  check(api.evaluate({ ...input, character: { ...character, scores: { aWIS: 10 } } }),false);
+  for (const value of [4,7])
+    check(api.evaluate({ ...input, imported: { skStealth: { value, includes: [] } } }),value === 4);
+  const noWisdom = api.evaluate({ ...input, character: { ...character, scores: { aDEX: 18 } } });
+  expect(noWisdom.entries.pSave!.livename).toBeUndefined();
+  expect(noWisdom.entries.pChosen!.livename).toBe("+4");
+  expect(noWisdom.entries.pFixed!.livename).toBe("+4");
+  check(api.evaluate(input),true);
+});
+
 const gift = catalog({ name: "Protection", records: [
   wondrousItem({ id: "ioRing", name: "Ring", cost: 2, slot: "neck", effects: [add(checks.will, 2)] }),
   feat({ id: "fGood", name: "Good", grants: ["fShare"] }),

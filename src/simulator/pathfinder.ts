@@ -66,7 +66,7 @@ export class RuleFailure extends Error {
   }
 }
 
-function native(base: Character, changes: Change[]) {
+function native(base: Character, changes: Change[], onCheck?: (id: string) => void) {
   let gear: ReturnType<typeof protection> | undefined;
   const h = hero();
   const skills = base.skills ?? {};
@@ -88,7 +88,10 @@ function native(base: Character, changes: Change[]) {
       id,
       get Bonus() { return h.sheet[id]!; },
       set Bonus(n: number) { h.sheet[id] = n; },
-      get skTotal() { return required(totals[id], id + " total"); },
+      get skTotal() {
+        onCheck?.(id);
+        return required(totals[id], id + " total");
+      },
     };
     components.set(fields, "Skill");
     const pick = { fields, tags: skills[id]!.knowledge ? ["Helper.SkCatKnow"] : [] };
@@ -160,6 +163,7 @@ function native(base: Character, changes: Change[]) {
     totals.Damage = delta("Damage");
     totals.concentration = (base.concentration ?? 0) + delta("tConcCheck");
     options.checkTotal = (id, field) => {
+      onCheck?.(id);
       const checks = field === "svTotal" ? saves : skills;
       return Object.hasOwn(checks, id) ? totals[id] : undefined;
     };
@@ -208,7 +212,15 @@ export function evaluator(catalog: RulePackage, explain = false) {
   const procedures = catalog.procedures.map(entries => new Map(entries));
   return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
-    const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } = native(base, changes);
+    const checkReads = new Map<Entry, Set<string>>();
+    let current: Entry | undefined;
+    const sheet = native(base, changes, explain ? id => {
+      if (!current) return;
+      const reads = checkReads.get(current) ?? new Set<string>();
+      reads.add(id);
+      checkReads.set(current, reads);
+    } : undefined);
+    const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } = sheet;
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
     const pick = (id: string) => required(picks.get(id), "pick " + id);
@@ -287,6 +299,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
           }
         };
         try {
+          current = entry;
           job.evaluate(fields, {
             ...options, ...tracker, tags, ...selections[key],
             ...(explain && { bonuses, onWrite, onAbility }),
@@ -298,6 +311,8 @@ export function evaluator(catalog: RulePackage, explain = false) {
           if (missing.size) throw Error("Missing ability: " + [...missing].join(", "));
         } catch (error) {
           throw new RuleFailure(entry, error, changes.slice(start).map(change => change.target));
+        } finally {
+          current = undefined;
         }
       } });
     }
@@ -306,6 +321,6 @@ export function evaluator(catalog: RulePackage, explain = false) {
       catch (error) { throw new RuleFailure(entry, error); }
     }
     for (const event of events.sort(chronological)) event.run();
-    return { gear: gear(), local, changes, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+    return { gear: gear(), local, changes, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
   };
 }
