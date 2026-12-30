@@ -136,7 +136,7 @@ export class Scope {
   // Classic reserves these words even in local declarations (docs/simulator.md).
   private names = new Set(reserved);
   // Reserve names case-insensitively, but Classic only shares exact spellings.
-  parameterSpellingError?: Error;
+  private readonly spellingErrors = new Map<string,Error>();
   readonly parameters = new Map<string,ParameterBinding>();
   private pending?: string[] | undefined;
   bindField(path: string, storage: string) {
@@ -171,9 +171,16 @@ export class Scope {
     if (assignment) this.pending.push(assignment);
     return name;
   }
+  checkParameterSpelling(name?: string) {
+    const error = name === undefined ? this.spellingErrors.values().next().value : this.spellingErrors.get(name);
+    if (error) throw error;
+  }
   bound(name: string,kind: string) {
     const binding = this.parameters.get(name.toLowerCase());
-    if (binding?.kind !== kind || binding.name !== name) throw Error("Unbound procedure parameter: "+name);
+    if (binding?.kind !== kind || binding.name !== name) {
+      this.checkParameterSpelling(name);
+      throw Error("Unbound procedure parameter: "+name);
+    }
     binding.referenced = true;
     return name;
   }
@@ -218,8 +225,9 @@ export class Scope {
       const owners = [...new Set([...previous.owners.values(),owner])].join(" and ");
       const error = new Error(`Parameters ${previous.name} and ${name} in ${owners} differ only in case. Rename one parameter or call the procedures in separate scripts.`);
       if (!this.procedure) throw error;
-      // Keep more specific shared-input diagnostics for nested calls.
-      this.parameterSpellingError ??= error;
+      // Defer to shared-input diagnostics unless the script references
+      // the conflicting spelling before we finish rendering it.
+      if (!this.spellingErrors.has(name)) this.spellingErrors.set(name,error);
     }
     if (this.names.has(id) && previous?.kind !== kind)
       throw Error("Conflicting procedure parameter: " + name);

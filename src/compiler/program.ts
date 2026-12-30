@@ -246,7 +246,7 @@ function renderProcedure(p: Procedure & { shared?: string }, caller: "script" | 
     if (assignments !== users.length)
       throw Error(`Procedure ${id} must supply ${name} on every call to ${[...new Set(users)].join(" and ")}.`);
   }
-  if (scope.parameterSpellingError) throw scope.parameterSpellingError;
+  scope.checkParameterSpelling();
   if (calls.length) {
     // Leaf procedures can reuse the same short names. A procedure
     // that calls another needs names disjoint from all its callees.

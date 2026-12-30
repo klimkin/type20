@@ -516,6 +516,29 @@ test("two procedures with different spellings can be called from separate script
   }
 });
 
+// docs/catalogs.md, parameter spelling. Classic distinguishes the two names
+// (docs/simulator-calibration.md, Weapon timing and procedure spelling).
+test("reading or writing a nested result preserves the parameter spelling diagnostic", () => {
+  const a = p.callable("ProcA",{ amount: "number" }), b = p.callable("ProcB",{ Amount: "number" });
+  const first = a.invoke({ amount: 5 }), second = b.invoke({ Amount: 3 });
+  function build(...body: p.Effect[]) {
+    const nested = p.procedure("Nested",{},() => body);
+    return compile(catalog({ name: "Spelling", procedures: [nested.definition], records: [feat(fixture)] }));
+  }
+  const read = p.set(p.state.value(),b.parameters.Amount);
+  const error = /amount and Amount in ProcA and ProcB differ only in case.*separate scripts/;
+  expect(() => build(first,second,read)).toThrow(error);
+  expect(() => build(first,second,p.set(b.parameters.Amount,4))).toThrow(error);
+  expect(() => build(second,first,p.set(p.state.value(),a.parameters.amount)))
+    .toThrow(/Amount and amount in ProcB and ProcA differ only in case/);
+  const c = p.callable("ProcC",{ cost: "number" }), d = p.callable("ProcD",{ Cost: "number" });
+  expect(() => build(first,second,c.invoke({ cost: 2 }),d.invoke({ Cost: 1 }),p.set(p.state.value(),d.parameters.Cost)))
+    .toThrow(/cost and Cost in ProcC and ProcD differ only in case/);
+  const unused = p.callable("Unused",{ AMOUNT: "number" });
+  expect(() => build(first,second,p.set(p.state.value(),unused.parameters.AMOUNT)))
+    .toThrow("Unbound procedure parameter: AMOUNT");
+});
+
 // docs/simulator-calibration.md, Weapon timing and procedure spelling.
 test("buttons and standalone data files obey the same call contract", () => {
   const calc = p.procedure("Calc",{ amount: "number" },({ amount }) => [p.set(p.state.value(),amount)]);
