@@ -40,7 +40,7 @@ export function program(events: Evaluation[], procedures: ReadonlyMap<string,str
       ...options, ...(component && { component }),
       knownTags: options.knownTags ? [...names, ...options.knownTags] : names,
     });
-    return { index, ...time, evaluate };
+    return { index, ...time, evaluate, ...(titles?.usesFocus && { usesFocus: true }) };
   });
 }
 

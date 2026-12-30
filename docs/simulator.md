@@ -69,10 +69,15 @@ procedure arguments, early exits and fields shared by one entry's scripts.
 Copies follow the actual pick through menu choices, focus changes and
 reads of `livename`. Separate procedure calls can label different picks.
 The trace includes recipients at each write and those identifiable
-when a check-dependent condition runs. It can withhold titles
-conservatively across branches and iterations. Custom programs should
-select their recipient before testing the check. A target chosen only
-inside a skipped branch may be unknown. Use the structured totals for
+when a check-dependent condition runs. If an accepted import changes a
+check and a script uses a focused title, an isolated replay traces which
+items receive the text with the imported value. Only diagnostics use
+this comparison. A replay that needs missing inputs reports the error
+and keeps the native evaluation. With unresolved checks the simulator
+can withhold titles conservatively across branches and iterations.
+Custom programs should select their recipient before testing the check.
+A target chosen only inside a skipped branch may be unknown when no
+replacement total is available. Use the structured totals for
 decisions even when a script supplies a display string.
 
 For an imported AC that already includes an active ward, supply

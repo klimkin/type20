@@ -14,7 +14,7 @@ type Input = { from: Input[]; control?: Input[]; check?: Line; guard?: Line };
 type Variables = Map<string, Input>;
 
 export function titlePlan<T extends { body: string }>(events: readonly T[], procedures: ReadonlyMap<string,string>) {
-  const plan = new Map<T, TitlePlan>();
+  const plan = Object.assign(new Map<T, TitlePlan>(), { usesFocus: false });
   const check = /\[(skTotal|svTotal|livename)\]|\.chosen\.livename\b/;
   if (!events.some(e => check.test(e.body)) && ![...procedures.values()].some(body => check.test(body))) return plan;
   const fields: Variables = new Map();
@@ -73,6 +73,7 @@ export function titlePlan<T extends { body: string }>(events: readonly T[], proc
     for (const [i, raw] of lines.entries()) {
       const at = sequence++;
       const line = raw.replace(/"[^"]*"/g, "");
+      if (line.includes("focus.field[livename]")) plan.usesFocus = true;
       if (/^(endif|loop|next|nexteach)$/.test(line)) {
         guards.pop();
         focus = enclosing.pop();

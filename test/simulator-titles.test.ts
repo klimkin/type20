@@ -238,6 +238,61 @@ test("copying a title preserves earlier checks through appends and conditional e
   }
 });
 
+// docs/simulator.md, focus changes and imported checks. A loop leaves
+// the last selected item in focus. Skipping the loop retains the old one.
+test("focus survives branch and loop boundaries without blaming unrelated gear", () => {
+  const item = (id: string) => wondrousItem({ id, name: id, slot: "neck", cost: 1, effects: [] });
+  const group = (id: string, ...body: p.Effect[]) => p.forEachPick("BaseEquip",body,p.tagged("thingid",id));
+  const ready = p.atLeast(total,5), worn = p.present(p.numberField("gIsEquip",p.each));
+  const select = p.concentrate(p.each), mark = p.append(p.textField("livename",p.focus),"Ready");
+  const previous = group("ioOther",select), last = group("ioPair",select);
+  const scenarios: [string, string[], p.Effect[]][] = [
+    ["pBoth",["left","right"],[p.when(ready,[group("ioPair",p.cases([[worn,[select]]],[select]),mark)])]],
+    ["pWorn",["left"],[p.when(ready,[group("ioPair",p.when(worn,[select]),mark)])]],
+    ["pNested",["right"],[group("ioOther",p.when(ready,[select,last,mark]))]],
+    ["pLast",["right"],[p.when(ready,[last,mark])]],
+    ["pPrior",["right"],[previous,p.when(ready,[last,mark])]],
+    ["pChange",["other","right"],[previous,p.when(ready,[last]),mark]],
+  ];
+  const climb = p.numberField("skTotal",p.child("skClimb"));
+  const api = createSimulator(buildCatalog("joins",catalog({ name: "Gear", records: [item("ioPair"),item("ioOther")] }),
+    scenarios.map(([id,,body]) => display(id,p.on("display",body))),
+    display("pClimb",p.on("display",[p.set(p.state.text(),p.format("",climb))]))));
+  for (const [id,affected] of scenarios) for (const value of [4,7,4]) {
+    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair","thingid.ioOther"],
+      skills: { ...character.skills, skClimb: { base: 2 } } },
+      entries: [{ id: "ioPair", instance: "left", fields: { gIsEquip: 1 } },{ id: "ioPair", instance: "right" },
+        { id: "ioOther", instance: "other", fields: { livename: "Fixed" } },{ id },{ id: "pClimb" }],
+      imported: { ...imported(value), skClimb: { value: 10, includes: [] } } });
+    expect(result.blocked).toEqual([]);
+    expect(result.entries.pClimb!.abText).toBe("2");
+    const warnings = result.diagnostics.filter(d => d.field === "livename");
+    for (const warning of warnings) expect(warning.message).toContain("skStealth");
+    expect(warnings.map(d => d.instance).sort()).toEqual(value === 4 ? [] : affected);
+    if (value === 7) for (const instance of affected) expect(result.entries[instance]!.livename).toBeUndefined();
+    if (id !== "pChange") expect(result.entries.other!.livename).toBe("Fixed");
+    else if (value === 4) expect(result.entries.other!.livename).toBe("FixedReady");
+  }
+});
+
+// docs/simulator.md, title diagnostics. Missing inputs on an alternate
+// path cannot revoke contributions that the original script supplied.
+test("a missing check on a newly reached path leaves native state intact", () => {
+  const missing = p.numberField("skTotal",p.child("skClimb"));
+  const api = createSimulator(buildCatalog("incomplete",display("pMissing",p.on("display",[
+    p.set(p.state.text(),"Original"),p.when(p.atLeast(total,5),[
+      p.set(p.state.text(),"Changed"),p.forEachPick("BaseWep",[
+        p.concentrate(p.each),p.append(p.textField("livename",p.focus),p.format("",missing)),
+      ]),
+    ]),
+  ]))));
+  const result = api.evaluate({ character, entries: [{ id: "pMissing" }], imported: imported(7) });
+  expect(result.blocked).toEqual([]);
+  expect(result.entries.pMissing!.abText).toBe("Original");
+  expect(result.totals.skStealth!.value).toBe(7);
+  expect(result.diagnostics.some(d => d.field === "livename" && d.message.includes("skClimb"))).toBe(true);
+});
+
 // docs/simulator.md, annotations belong to their recipients.
 // A check can change the text written to equipped gear, but cannot
 // override the independent equipment requirement on another instance.

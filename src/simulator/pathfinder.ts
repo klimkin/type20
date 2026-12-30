@@ -66,7 +66,7 @@ export class RuleFailure extends Error {
   }
 }
 
-function native(base: Character, changes: Change[]) {
+function native(base: Character, changes: Change[], replacements?: ReadonlyMap<string,number>) {
   let gear: ReturnType<typeof protection> | undefined;
   const h = hero();
   const skills = base.skills ?? {};
@@ -74,6 +74,12 @@ function native(base: Character, changes: Change[]) {
   const scores: Record<string, number> = {};
   const modifiers: Record<string, number> = {};
   const totals: Record<string, number> = {};
+  const observed = new Set<string>();
+  function check(id: string) {
+    if (!Object.hasOwn(totals,id)) return undefined;
+    observed.add(id);
+    return replacements?.get(id) ?? totals[id];
+  }
   const attacks: Record<string, { attack: number; damage: number }> = {};
   const local: Record<string, { attack: number; damage: number }> = Object.create(null);
   const picks = new Map<string, PickState>();
@@ -88,7 +94,7 @@ function native(base: Character, changes: Change[]) {
       id,
       get Bonus() { return h.sheet[id]!; },
       set Bonus(n: number) { h.sheet[id] = n; },
-      get skTotal() { return required(totals[id], id + " total"); },
+      get skTotal() { return required(check(id), id + " total"); },
     };
     components.set(fields, "Skill");
     const pick = { fields, tags: skills[id]!.knowledge ? ["Helper.SkCatKnow"] : [] };
@@ -161,7 +167,7 @@ function native(base: Character, changes: Change[]) {
     totals.concentration = (base.concentration ?? 0) + delta("tConcCheck");
     options.checkTotal = (id, field) => {
       const checks = field === "svTotal" ? saves : skills;
-      return Object.hasOwn(checks, id) ? totals[id] : undefined;
+      return Object.hasOwn(checks, id) ? check(id) : undefined;
     };
   }
   // These are observation boundaries, independent of the compiler's schedule.
@@ -192,7 +198,7 @@ function native(base: Character, changes: Change[]) {
     at("PostAttr", 21000, () => inherit("attack")),
     at("Render", -1, finish),
   ];
-  return { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear: () => gear };
+  return { h, options, components, scores, modifiers, totals, observed, attacks, local, picks, events, checkTargets, gear: () => gear };
 }
 
 // Decode only the records under test. Reuse parsed scripts across trials,
@@ -206,11 +212,12 @@ export function evaluator(catalog: RulePackage, explain = false) {
     records.set(rule.id, rule);
   }
   const procedures = catalog.procedures.map(entries => new Map(entries));
-  return (base: Character, ...entries: Entry[]) => {
+  function trial(base: Character, entries: readonly Entry[], checks?: ReadonlyMap<string, number>) {
     const changes: Change[] = [];
-    const checkReads = new Map<Fields, Set<string>>();
+    let usesFocus = false;
     const written = new Map<Fields, Set<TitleBinding>>();
-    const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } = native(base, changes);
+    const { h, options, components, scores, modifiers, totals, observed, attacks, local, picks, events, checkTargets, gear } =
+      native(base, changes, checks);
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
     const pick = (id: string) => required(picks.get(id), "pick " + id);
@@ -270,6 +277,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
       selections[key] = { menus, menuTags, ...(chosen && { chosen }) };
       const titleTrace = { bindings: new Map<object, TitleBinding>(), written };
       if (!programs.has(id)) programs.set(id, program(thing.events, procedures[thing.document]!, component, catalog.tags, 0, explain));
+      if (programs.get(id)![0]?.usesFocus) usesFocus = true;
       for (const job of programs.get(id)!) events.push({ ...job, run() {
         const source = { id, instance: key, name, timing: job.label };
         const bonuses: NonNullable<Options["bonuses"]> = [];
@@ -311,17 +319,18 @@ export function evaluator(catalog: RulePackage, explain = false) {
     for (const event of events.sort(chronological)) event.run();
     // Follow copies after all scripts have run. A loop can read back its
     // own title, so visit each binding at most once per recipient.
-    for (const [owner, writes] of written) {
-      const reads = new Set<string>(), seen = new Set<TitleBinding>(), pending = [...writes];
+    function checkReads(owner: Fields, tentative = true) {
+      const reads = new Set<string>(), seen = new Set<TitleBinding>(), pending = [...written.get(owner) ?? []];
       while (pending.length) {
         const row = pending.pop()!;
-        if (seen.has(row)) continue;
+        if (seen.has(row) || (row.tentative && !tentative)) continue;
         seen.add(row);
         for (const id of row.checks) reads.add(id);
         pending.push(...row.copies);
       }
-      if (reads.size) checkReads.set(owner, reads);
+      return reads;
     }
-    return { gear: gear(), local, changes, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
-  };
+    return { gear: gear(), local, changes, checkReads, observed, usesFocus, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+  }
+  return Object.assign((base: Character, ...entries: Entry[]) => trial(base,entries), { trial });
 }

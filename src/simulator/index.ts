@@ -291,13 +291,66 @@ export function createSimulator(catalog: RulePackage) {
       for (const [instance,id] of causes)
         diagnostics.push({ instance, id, field, message: "Effect changed. Recalculation requires the original breakdown." });
     }
-    // Render scripts see native check totals before imports and unresolved
-    // dependencies are reconciled. Withhold stale titles without replaying
-    // the rule or dropping its other contributions.
+    // A branch or a loop can change which pick stays in focus. For known
+    // replacements compare actual recipients on both paths. Never publish
+    // a contribution, cost or other state from the diagnostic trial.
+    const checks = new Map<string, number>();
+    if (result.usesFocus) for (const field of Object.keys(imported ?? {})) {
+      const total = totals[field];
+      if (total?.status === "imported" && total.value !== undefined && total.value !== result.totals[field] &&
+        (Object.hasOwn(character.skills ?? {},field) || ["svFort","svRef","svWill"].includes(field)))
+        checks.set(field,total.value);
+    }
+    let alternate;
+    if ([...result.observed].some(id => checks.has(id))) {
+      try { alternate = run.trial(character,active,checks); }
+      catch (error) {
+        if (!(error instanceof RuleFailure)) throw error;
+        // A newly reached path needs missing inputs. Keep the conservative
+        // trace and the successful native evaluation.
+        diagnostics.push({ instance: key(error.entry), id: error.entry.id, field: "livename", message: error.message });
+      }
+    }
+    // When multiple checks changed, isolate indirect changes of recipient
+    // from independent checks read by other scripts. Share trials across picks.
+    const indirect = new Map<string, Set<string>>();
+    const candidates = alternate ? [...checks.keys()].filter(id => result.observed.has(id) || alternate.observed.has(id)) : [];
+    function recipients(field: string) {
+      const cached = indirect.get(field);
+      if (cached) return cached;
+      const remaining = new Map(checks);
+      remaining.delete(field);
+      const changed = new Set<string>();
+      try {
+        const without = run.trial(character,active,remaining);
+        for (const [id,fields] of Object.entries(without.entries))
+          if (fields.livename !== alternate!.entries[id]!.livename) changed.add(id);
+      } catch (error) {
+        if (!(error instanceof RuleFailure)) throw error;
+      }
+      indirect.set(field,changed);
+      return changed;
+    }
     for (const entry of active) {
       const instance = key(entry);
       const fields = result.entries[instance]!;
-      for (const field of result.checkReads.get(fields) ?? []) {
+      const reads = result.checkReads(fields);
+      if (alternate) {
+        const other = alternate.entries[instance]!;
+        const actual = result.checkReads(fields,false);
+        for (const field of alternate.checkReads(other,false)) actual.add(field);
+        for (const field of checks.keys()) {
+          if (actual.has(field)) reads.add(field);
+          else reads.delete(field);
+        }
+        // A check can select a different focus even if the later write
+        // itself is unconditional and uses only fixed text.
+        if (fields.livename !== other.livename && ![...reads].some(id => checks.has(id))) {
+          const causes = candidates.length > 1 ? candidates.filter(id => recipients(id).has(instance)) : candidates;
+          for (const field of causes.length ? causes : candidates) reads.add(field);
+        }
+      }
+      for (const field of reads) {
         if (totals[field]?.value === result.totals[field]) continue;
         delete fields.livename;
         diagnostics.push({ instance, id: entry.id, field: "livename",

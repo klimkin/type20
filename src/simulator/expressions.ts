@@ -3,7 +3,7 @@ import type { TagUse } from "./tags";
 // Evaluate the emitted subset as typed operations, without executing source text.
 export type Value = number | string;
 export type Fields = Record<string, Value>;
-export type TitleBinding = { checks: Set<string>; copies: Set<TitleBinding> };
+export type TitleBinding = { checks: Set<string>; copies: Set<TitleBinding>; tentative?: boolean };
 export type PickState = { fields: Fields; tags: string[] };
 export type Hero = {
   tags: string[];

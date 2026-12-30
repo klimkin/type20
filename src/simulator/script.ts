@@ -321,11 +321,11 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
         if (!row) trace.bindings.set(dest, row = { checks: new Set(), copies: new Set() });
         return row;
       };
-      const record = (dest: object, fields: Fields) => {
+      const record = (dest: object, fields: Fields, tentative = false) => {
         const row = binding(dest);
         let writes = trace.written.get(fields);
         if (!writes) trace.written.set(fields, writes = new Set());
-        writes.add(row);
+        writes.add(tentative ? { checks: new Set(), copies: new Set([row]), tentative } : row);
       };
       // Capture the actual pick at the assignment. A check can precede the
       // loop, be reused by later iterations or be read before focus changes.
@@ -333,9 +333,10 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
         // An enclosing condition can skip a whole collection, whereas
         // an inner condition applies only to the pick being visited.
         try {
+          const tentative = dest.target.startsWith("focus.");
           if (items) {
-            for (const pick of items(f)) record(dest, pick.fields);
-          } else record(dest, current ? required(f.item, dest.target).fields : owner(f));
+            for (const pick of items(f)) record(dest, pick.fields, tentative);
+          } else record(dest, current ? required(f.item, dest.target).fields : owner(f), tentative);
         } catch { /* The guard may protect a missing pick. */ }
       }
       const result = !line.reads.size ? run(f) : run({ ...f, onTitleCheck(id) {
