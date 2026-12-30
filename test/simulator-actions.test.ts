@@ -2,7 +2,7 @@ import {expect,test} from "bun:test";
 import { createSimulator, deliver, dismiss, elapse, interrupt, type Cast, type Caster, type Request, type Level } from "type20/simulator";
 import { buildRulesPackage } from "type20/simulator/build";
 import { coreProgression, coreSpells } from "type20/simulator/core";
-import {any,catalog,feat,hasFeat,prerequisite,metamagicFeat} from "type20/pf1";
+import {abilityScore,above,add,all,any,atLeast,catalog,checks,feat,hasFeat,prerequisite,metamagicFeat,totalOf} from "type20/pf1";
 
 const old = feat({id:"fOld",name:"Old"});
 const spells = { ...coreSpells,
@@ -199,6 +199,8 @@ test("a readied counter spends only the spell and still respects incapacitation 
   const counter = {spell:"slow",level:3,inRange:true,readied:true,identified:true};
   const respond = (state:Request) => use("haste",3,state)({instance:"a",via,counter});
   expect(respond(request)).toMatchObject({available:true,action:"readied",costs:[{kind:"slot"}]});
+  expect(use("dispelMagic",3,request)({instance:"d",via,counter:{...counter,casterLevel:5,roll:7}}))
+    .toMatchObject({available:true,action:"readied",countered:true});
   const pending = {instance:"eye",actor:"pc",remaining:1,effects:[],costs:[]};
   expect(respond({...pc,timeline:{...timeline,pending}}).costs).toEqual([]);
   expect(respond({...request,health:{hp:-1,maximum:10,constitution:10}}).costs).toEqual([]);
@@ -246,6 +248,15 @@ test("a caster may briefly let go of a staff but needs a free hand between two w
   expect(cast([staff])(ward).available).toBe(true);
   expect(cast([staff])({...ward,components:{freeHand:false}}).available).toBe(false);
   expect(cast([sword,{...sword,instance:"off"}])(ward).available).toBe(false);
+  // Core Magic Items, Wands. A trigger needs no gesture but the user must hold the wand.
+  const item = {id:"wand",kind:"wand",spell:"obscuringMist",casterLevel:1,charges:1,tradition:"Wizard"} as const;
+  for (const items of [[sword],[sword,{...sword,instance:"off"}]]) {
+    const request = {entries:[],equipment:{size:"medium" as const,items},
+      character:{scores,classes:{Wizard:1},skills:{skUseMagic:{base:3,ranks:9,ability:"aCHA" as const}}}};
+    const wizard = api.spells(request,{id:"w",class:"Wizard",preparations:[]});
+    expect(wizard.cast({...ward,via:{kind:"item",item}}).available).toBe(items.length === 1);
+    expect(api.activate(request,item,{instance:"m",targets:["here"],rolls:{activate:20}}).available).toBe(items.length === 1);
+  }
 });
 
 // Core Fighter, Bonus Feats. Either was already satisfied by Other before Old was learned.
@@ -262,4 +273,30 @@ test("the retained alternative satisfies a disjunctive prerequisite after exchan
   const result = createSimulator(rules).evaluate({entries:[],build:{scores,speed:30,levels}}).advancement!;
   expect(result.issues).toEqual([]);
   expect(result.choices.combatFeat).toEqual(["fEither","fNew"]);
+});
+
+// Core Fighter, Bonus Feats. A prerequisite used when learning Both still
+// counts after a Strength loss. A separate Will check cannot create a dependency.
+test("exchange checks the original qualification and isolates unrelated missing totals", () => {
+  const strength = abilityScore("STR");
+  const will = above(totalOf(checks.will),3);
+  const rules = buildRulesPackage({revision:"history",progression:{...coreProgression,
+    featCategories:{combatFeat:["fOld","fNew","fBoth"]}}},catalog({name:"Training",records:[
+    old,feat({id:"fNew",name:"New"}),feat({id:"fDrain",name:"Drain",effects:[add(strength,-4)]}),
+    feat({id:"fBoth",name:"Both",requirements:[prerequisite("Both",all(hasFeat(old),atLeast(strength,13)))]}),
+    feat({id:"fOdd",name:"Odd",requirements:[prerequisite("Will",will)]}),
+    feat({id:"fLinked",name:"Linked",requirements:[prerequisite("Linked",all(will,hasFeat(old)))]}),
+  ]}));
+  const run = (id:string, second?:string) => {
+    const levels:Level[] = [{class:"Fighter",choices:{combatFeat:["fOld"]}},
+      {class:"Fighter",...(second && {choices:{combatFeat:[second]}})},{class:"Fighter"},
+      {class:"Fighter",replaceCombatFeat:{from:"fOld",to:"fNew"}}];
+    return createSimulator(rules).evaluate({entries:[{id,permanentFromLevel:3}],
+      build:{levels,scores:{...scores,aSTR:13},speed:30}}).advancement!;
+  };
+  expect(run("fOdd").choices.combatFeat).toEqual(["fNew"]);
+  expect(run("fLinked").choices.combatFeat).toEqual(["fOld"]);
+  const drained = run("fDrain","fBoth");
+  expect(drained.permanentScores.aSTR).toBe(9);
+  expect(drained.choices.combatFeat).toEqual(["fOld","fBoth"]);
 });

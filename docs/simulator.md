@@ -442,11 +442,14 @@ An explicit capacity override applies to learning only when the current
 character level is a wizard level. Without history, use lasting capacity.
 First-level selections use starting Intelligence. When an explicit Intelligence
 override applies to a later selection, the proposal stores it under that wizard
-level in `learningOverrides`. Keep it with its claim even after equipment
-changes. Ordinary level scores still follow the revised build. An automatic
+level in `learningOverrides`. Without build history every later claim
+records the Intelligence used. Keep these values with their claims even
+after equipment changes. A new capacity override applies only to unclaimed
+levels. Claims without a recorded override use the revised build scores.
+For older saves, restore any known historical override with the claim.
+An automatic
 starting cantrip cannot take a free pick later, even after losing the book.
-Learning records a
-level choice. Incapacitation and pending casts block preparation, copying,
+Learning records a level choice. Incapacitation and pending casts block preparation, copying,
 borrowing and replacement for the actor, while leaving level choices open.
 Supply enough spell definitions for the choices. The sample list alone
 does not cover every starting selection.
@@ -587,7 +590,9 @@ the effective spell level. A somatic arcane spell or scroll checks the
 armor and shield percentage against `failureRoll` (d100). Supply component
 metadata for custom spells in armor. Under the [activation rules](https://legacy.aonprd.com/coreRuleBook/magicItems.html),
 scrolls use the final words and gestures and wands require speech.
-Wands bypass the armor check. Neither requires new materials or foci.
+[Wands](https://legacy.aonprd.com/coreRuleBook/magicItems/wands.html)
+bypass the armor check and must fit in a hand. The hand holding the wand
+need not be free for gestures. Neither device requires new materials or foci.
 Inspect `checks` and `decisions` for the next roll. An unanswered check
 proposes no cost. **A failed casting can spend resources.** If `failed`
 is present, apply the proposed costs even though `available` is false.
@@ -622,7 +627,9 @@ uses such as suppressing an item.
 - [Fighter](https://legacy.aonprd.com/coreRulebook/classes/fighter.html)
   levels 4, 8, 12, 16 and 20 allow one `replaceCombatFeat: { from, to }`
   on that level. The engine checks the prior fighter slot, eligible
-  combat feats and feat prerequisites before committing either change.
+  combat feats and prerequisites at the time each retained feat was learned.
+  A supplied feat has no recorded acquisition step. If a requirement
+  names the traded feat and cannot be checked, the exchange is refused.
   Supply the ordinary level choices separately.
 - [Rogue](https://legacy.aonprd.com/coreRulebook/classes/rogue.html)
   level 20 unlocks `engine.masterStrike(request, input)`. Supply the

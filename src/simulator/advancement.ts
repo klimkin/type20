@@ -142,6 +142,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   // Replaying a revised build starts with a fresh history.
   const learned = new Set<string>();
   const fighterBonuses = new Set<string>();
+  const qualifying = new Map<string,Options>();
   const history: { level: number; class: string; classLevel: number; die: number; roll?: number;
     intelligence: number; ranks: number; budget: Record<string, number>; unlocks: string[] }[] = [];
   const specializations = new Map<string, Schedule[]>();
@@ -281,6 +282,15 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     const prerequisiteFacts = { level, classes, bab, scores:permanentScores, ranks:knownRanks,
       creatureTypes:build.creatureTypes ?? [], knownTags:build.knownTags ?? [], races:build.races ?? [],
       modifiers:Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,modifier(v)])) };
+    // Save the qualifying facts before adding the selected feat. Later
+    // increases, penalties and newly learned alternatives cannot change
+    // which prerequisites this character used at the time.
+    function remember(feat:string, available:Set<string>) {
+      if (!records.get(feat)?.requirements.length) return;
+      qualifying.set(feat,{...prerequisiteFacts,classes:{...classes},
+        ranks:new Proxy({...ranks},{get:(values,key:string) => values[key] ?? 0}),
+        hero:{...hero(),feats:new Set(available)}});
+    }
     // Core Fighter, Bonus Feats. Validate the exchange before consuming
     // the old choice. A Combat Trick never supplies a fighter bonus slot.
     if (pick.replaceCombatFeat) {
@@ -300,20 +310,28 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
           .filter(key => !retained.has(key)));
         const candidate = hero();
         for (const key of context.feats) if (!lost.has(key)) candidate.feats.add(key);
-        // Re-evaluate each retained prerequisite. An alternative that
-        // still holds makes the exchange legal.
-        const needed = [...candidate.feats].some(key => records.get(key)?.requirements.some(test => {
-          try {
-            return valid(test.script,{}, {...prerequisiteFacts,hero:context}) &&
-              !valid(test.script,{}, {...prerequisiteFacts,hero:candidate});
-          } catch {
-            return true;
-          }
-        }));
+        const needed = [...candidate.feats].some(key => {
+          const original = qualifying.get(key);
+          const available = original?.hero?.feats ?? context.feats;
+          const absent = [...lost].filter(feat => available.has(feat));
+          const facts = original ?? prerequisiteFacts;
+          const without = {...hero(),feats:new Set([...available].filter(feat => candidate.feats.has(feat)))};
+          return records.get(key)?.requirements.some(test => {
+            if (!absent.some(feat => test.script.includes("#hasfeat[" + feat + "]"))) return false;
+            try {
+              return !valid(test.script,{}, {...facts,hero:without});
+            } catch {
+              // A supplied feat may require a check unavailable during advancement.
+              return true;
+            }
+          });
+        });
         const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate});
         if (needed) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
         else {
+          qualifying.delete(from);
+          remember(to,candidate.feats);
           entries[entries.indexOf(old)] = {id:to};
           choices.combatFeat![choices.combatFeat!.indexOf(from)] = to;
           fighterBonuses.delete(from);
@@ -389,6 +407,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
             for (const message of reasons) unmet.push({ level, field, id: selectedId, message });
             continue;
           }
+          remember(selectedId,context.feats);
           entries.push({ id: selectedId });
           if (id === "Fighter" && field === "combatFeat") fighterBonuses.add(selectedId);
           refresh();

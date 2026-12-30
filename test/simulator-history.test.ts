@@ -95,6 +95,26 @@ test("only explicitly overridden learning scores persist with the claim", () => 
   }
 });
 
+// Core Wizard, Spells Gained at a New Level. Today's headband cannot
+// change a past choice or excuse an invalid choice in the replayed build.
+test("ordinary claims ignore later capacity overrides and supplied characters keep their learning score", () => {
+  const picks = {3:["scorchingRay","obscuringMist"]};
+  const normal = api.spells({entries:[],build:build(3)},wizard).learn("source",picks).proposed!;
+  expect(normal.learningOverrides).toBeUndefined();
+  for (const n of [3,4]) {
+    const pc = {entries:[],build:build(n)};
+    expect(api.spells(pc,{...normal,capacityScores:{aINT:11}}).learningIssues).toEqual([]);
+    const low = {...pc,build:{...pc.build,scores:{...scores,aINT:11}}};
+    expect(api.spells(low,{...normal,capacityScores:{aINT:14}}).learningIssues).toHaveLength(1);
+  }
+  const request = {entries:[],character:{scores,classes:{Wizard:3}}};
+  for (const caster of [wizard,{...wizard,capacityScores:{aINT:14}}]) {
+    const saved = api.spells(request,caster).learn("source",picks).proposed!;
+    expect(saved.learningOverrides).toEqual({3:caster.capacityScores?.aINT ?? scores.aINT});
+    expect(api.spells(request,{...saved,capacityScores:{aINT:11}}).learningIssues).toEqual([]);
+  }
+});
+
 // Core Wizard, Spellbooks. Starting cantrips exclude opposition schools.
 test("automatic cantrips cannot be claimed again even after book loss", () => {
   const picks = {2:["light","obscuringMist"]};

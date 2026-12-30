@@ -613,7 +613,8 @@ export function createSimulator(catalog: RulePackage) {
     return casting(catalog.spells, { ...source, casterLevel: cl }, { level, score, charisma,
       ...(source.bond === "familiar" && caster.class === "Wizard" &&
         { familiarStats:familiarStats(level,character,result.level,result.health?.maximum,caster.familiar?.base) }),
-      ...(result.gear && {failure:result.gear.failure,hands:castingHands(result.gear.hands,result.equipment)}),
+      ...(result.gear && {failure:result.gear.failure,hands:castingHands(result.gear.hands,result.equipment),
+        equipment:result.equipment}),
       metamagic:(id,tags) => modifierFor(result.entries,id,caster.class === "Wizard" ? "cHelpWiz" : "cHelpClr",tags),
       currentWizard:result.advancement?.history.at(-1)?.class === "Wizard",
       intelligence:result.advancement?.history.filter(step => step.class === "Wizard").map(step => step.intelligence) ?? [],
@@ -636,7 +637,7 @@ export function createSimulator(catalog: RulePackage) {
     return casting(catalog.spells,{ id: item.id, class: item.tradition, preparations: [],
       ...(request.timeline && { actor: request.timeline.target }) }, {
       level: 0, activation, limits, restricted:!!restricted,
-      ...(gear && {failure:gear.failure,hands:castingHands(gear.hands,equipment)}),
+      ...(gear && {failure:gear.failure,hands:castingHands(gear.hands,equipment),equipment}),
       score: scores[item.tradition === "Wizard" ? "aINT" : "aWIS"],
       ...(request.timeline && { timeline: request.timeline }), capacity: undefined, charisma: undefined,
       initial: undefined, channelScore: undefined, concentrationBonus: undefined,
