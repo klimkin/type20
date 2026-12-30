@@ -209,6 +209,7 @@ test("situational checks distinguish a trap search, available tools and safe ret
   const search = { take:20 as const,safe:true,repeatableWithoutPenalty:true };
   expect(api.check(rogue,"skPercep",search)).toMatchObject({ total:20,trap:0 });
   expect(api.check(rogue,"skPercep",{ ...search,locateTrap:true })).toMatchObject({ total:21,trap:1 });
+  expect(api.check(rogue,"skStealth",{ ...safe,locateTrap:true })).toMatchObject({ available:true,trap:0 });
   const novice = { character:{ skills:{ skKnowLoc:{base:2,ranks:0} } },entries:[] };
   expect(api.check(novice,"skKnowLoc",{ dc:11 }).available).toBe(false);
   expect(api.check(novice,"skKnowLoc",{ dc:10,die:8 }).passed).toBe(true);

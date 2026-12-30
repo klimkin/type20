@@ -210,6 +210,18 @@ test("a ranged attack cannot threaten or flank, even with ammunition ready", () 
   expect(engine.attack(request(sword),{ ...strike,mode:"full" }).available).toBe(false);
 });
 
+// Core Rogue, Sneak Attack. Concealment rules out precision damage even on a hit.
+test("a concealed target needs no precision decision before or after a hit", () => {
+  const rogue: Request = { character:{ ...character,sneakAttack:2 },entries:[],
+    equipment:{ size:"medium",items:[sword] } };
+  for (const concealment of ["partial","total"] as const) {
+    const strike = { weapon:"blade",mode:"single",concealment } as const;
+    for (const attack of [strike,{ ...strike,outcomes:[{ hit:true }] }])
+      expect(engine.attack(rogue,attack)).toMatchObject({
+        available:true,decisions:[],rows:[{ precisionDice:0 }] });
+  }
+});
+
 // Core Rogue, Sneak Attack, Trapfinding, Evasion and Uncanny Dodge.
 test("C3 precision dice are conditional and never multiplied by a critical", () => {
   const rogue = { ...request(sword), character: { ...character, classes: { Rogue: 3 } } } as Request;
