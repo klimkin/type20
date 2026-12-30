@@ -47,6 +47,8 @@ test("confirmations, misses and precision are per attack, including concealed ta
   const both = { ...strike, outcomes:[{ hit:true,precisionEligible:false },{ hit:true,precisionEligible:true }] };
   expect(api.attack(pc,both).hits.map(r => r.precisionDice)).toEqual([0,2]);
   expect(api.attack(pc,{ ...both, concealment:"partial" }).hits[1]).toMatchObject({ missChance:20, precisionDice:0 });
+  // Core Combat, Total Concealment. Attacking the occupied square has a 50% miss chance.
+  expect(api.attack(pc,{ ...both, concealment:"total" }).hits[1]).toMatchObject({ missChance:50, precisionDice:0 });
   expect(api.attack(pc,{ ...strike, outcomes:[{ hit:true }] }).available).toBe(false);
 });
 
@@ -80,6 +82,17 @@ test("noncasters need training and an actual successful roll for the chosen devi
   const use = { ...target, rolls:{ decipher:13, activate:8 } };
   expect(api.activate(trained,scroll,use)).toMatchObject({ decipher:{ ticks:10,passed:true }, costs:[], available:false });
   expect(api.activate(trained,{ ...scroll,deciphered:true },use).costs[0]?.kind).toBe("scroll");
+  // Core Use Magic Device, Use a Scroll. Activation uses 20 + caster level
+  // even for the same first-level spell. The trained character has +13.
+  for (const casterLevel of [1,5]) {
+    const item = { ...scroll,deciphered:true,casterLevel };
+    const dc = 20 + casterLevel;
+    const needed = dc - 13;
+    const attempt = (activate:number) => api.activate(trained,item,{ ...target,rolls:{ activate } });
+    expect(api.activate(trained,item,target).checks).toEqual([{ purpose:"activate",modifier:13,dc }]);
+    expect(attempt(needed - 1)).toMatchObject({ available:false,costs:[] });
+    expect(attempt(needed)).toMatchObject({ available:true,costs:[{kind:"scroll"}] });
+  }
   expect(api.activate(trained,{ ...scroll, charges:0 },use).costs).toEqual([]);
   expect(api.activate(trained,{ ...scroll, locked:true },use).costs).toEqual([]);
 });
@@ -114,11 +127,11 @@ test("spell resistance uses the individual caster level including explicit overr
 test("health and cover gate opportunities, ordinary actions and item checks", () => {
   const attack = { weapon:"blade",mode:"single" as const,precisionEligible:false };
   const timeline = { effects:[],target:"pc" };
-  for (const cover of ["normal","partial","improved"] as const) {
+  for (const [cover,bonus] of [["normal",4],["partial",2],["improved",8]] as const) {
     expect(api.attack(pc,{ ...attack, opportunity:true, cover }).available).toBe(false);
     const normal = api.attack(pc,{ ...attack,cover,flanking:true,touch:true });
     expect(normal.available).toBe(true);
-    expect(normal.rows[0]).toMatchObject({ attack:13, defense:"touch" });
+    expect(normal.rows[0]).toMatchObject({ attack:13, defense:"touch",cover:bonus });
   }
   const injured = (hp:number,nonlethal:number) => ({ ...pc, timeline,health:{ hp,maximum:38,constitution:10,nonlethal } });
   for (const request of [injured(-3,0),injured(-10,0),injured(4,5)]) {
@@ -193,7 +206,9 @@ test("situational checks distinguish a trap search, available tools and safe ret
   expect(api.check(rogue,"skDisable",{ ...safe,tools:"improvised" }).total).toBe(15);
   expect(api.check(rogue,"skUseMagic",safe).available).toBe(false);
   expect(api.check(rogue,"skPercep",{ take:20,safe:true }).available).toBe(false);
-  expect(api.check(rogue,"skPercep",{ locateTrap:true,take:20,safe:true,repeatableWithoutPenalty:true }).total).toBe(21);
+  const search = { take:20 as const,safe:true,repeatableWithoutPenalty:true };
+  expect(api.check(rogue,"skPercep",search)).toMatchObject({ total:20,trap:0 });
+  expect(api.check(rogue,"skPercep",{ ...search,locateTrap:true })).toMatchObject({ total:21,trap:1 });
   const novice = { character:{ skills:{ skKnowLoc:{base:2,ranks:0} } },entries:[] };
   expect(api.check(novice,"skKnowLoc",{ dc:11 }).available).toBe(false);
   expect(api.check(novice,"skKnowLoc",{ dc:10,die:8 }).passed).toBe(true);
