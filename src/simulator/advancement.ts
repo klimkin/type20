@@ -335,37 +335,47 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     }
     function sources(roots:Entry[], reserve?:string) {
       const projected = reserve ? [...roots,{id:reserve}] : roots;
-      const taken = new Map(projected.map(e => [instanceKey(e),e.id]));
+      const selected = expand(records,roots,[],classes,new Set(),classic).active;
+      const reserved = reserve ? expand(records,projected,[],classes,new Set(),classic).active : selected;
+      const taken = new Map(reserved.map(e => [instanceKey(e),e.id]));
       const available = (e:Entry) => {
         const key = instanceKey(e);
         if (collisions.has(key)) return false;
         const owner = taken.get(key);
         return !owner || owner === e.id;
       };
-      const candidates = present.filter(available);
       const share = (items:Entry[]) => classic || !worn.size ? items :
         shareWornFeats(records,[...items,...roots],worn).filter(e => !roots.includes(e));
-      // An existing copy can host the replacement's grant. Reserve the
-      // actual child instance without letting the new feat qualify itself.
+      // An external host changes only the placement of a grant. Keep
+      // learned history independent of the host's instance.
+      // Only use hosts that leave every sibling's instance available.
+      // Otherwise two distinct grants can collapse onto the same key.
       const instances = new Map<string,string>();
-      for (const item of share(candidates)) if (records.get(item.id)?.component === "Feat" && !instances.has(item.id))
-        instances.set(item.id,instanceKey(item));
-      const selected = expand(records,roots,[],classes,new Set(),classic,true,instances).active;
-      const reserved = reserve ? expand(records,projected,[],classes,new Set(),classic,true,instances).active : selected;
-      for (const item of reserved) taken.set(instanceKey(item),item.id);
-      const eligible = candidates.filter(available);
+      if (!classic && reserved.some(item => item.parent)) {
+        for (const item of share(present.filter(available))) {
+          if (records.get(item.id)?.component === "Feat" && !instances.has(item.id))
+            instances.set(item.id,instanceKey(item));
+        }
+        if (instances.size) {
+          taken.clear();
+          for (const item of expand(records,projected,[],classes,new Set(),false,true,instances).active)
+            taken.set(instanceKey(item),item.id);
+        }
+      }
+      const eligible = present.filter(available);
       // Check grants in a shared instance namespace. A worn parent can
       // conflict with a supplied child ID, or vice versa. Prefer an
       // independent feat to an item granting a duplicate of that feat.
       const shared = share(eligible);
       // Sharing can hide a switched-off entry on the sheet. Its owner
       // still learned the feat and remains subject to its prerequisites.
-      const permanent = eligible.filter(e => !worn.has(e));
+      const permanent = shared.filter(e => !worn.has(e));
       const group = expand(records,shared,[],classes,new Set(),classic,false);
-      const independent = eligible.some(e => worn.has(e)) && permanent.length ? expand(records,
+      const independent = shared.length > permanent.length && permanent.length ? expand(records,
         permanent.filter(e => !group.blocked.has(instanceKey(e))),[],classes,new Set(),classic,false) : group;
       const supplied = permanent.length ? independent.active
         .filter(e => records.get(e.id)?.component === "Feat").map(e => e.id) : [];
+      for (const item of eligible) if (!worn.has(item) && !shared.includes(item)) supplied.push(item.id);
       const owned = new Set([...suppliedHistory,...supplied]);
       for (const item of selected) if (records.get(item.id)?.component === "Feat") owned.add(item.id);
       const accessible = new Set(owned);

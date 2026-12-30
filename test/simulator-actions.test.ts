@@ -662,6 +662,63 @@ test("equipment grants and newly freed entries use the post-exchange instance ID
   }
 });
 
+// Simulator instance history (docs/simulator.md). A worn copy can host
+// a grant but cannot merge two feats awarded by the same choice.
+test("a ring cannot merge sibling grants or erase a supplied feat hidden by sharing", () => {
+  const extra = feat({id:"fExtra",name:"Extra"});
+  const step = {class:"Fighter",roll:5};
+  const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
+  const swap = {...step,replaceCombatFeat:{from:"fNew",to:"fKit"}};
+  for (const grants of [["fOld","fExtra"],["fExtra","fOld"]]) {
+    const records = [old,extra,feat({id:"fNew",name:"New"}),feat({id:"fKit",name:"Kit",grants}),
+      feat({id:"fPack",name:"Pack",grants:["fOld"]}),
+      feat({id:"fPick",name:"Pick",requirements:[prerequisite("Old",hasFeat(old))]}),
+      feat({id:"fPickX",name:"Pick X",requirements:[prerequisite("Extra",hasFeat(extra))]})];
+    const progression = {...coreProgression,featCategories:{
+      combatFeat:["fOld","fExtra","fNew","fKit","fPack","fPick","fPickX"]}};
+    const api = createSimulator(buildRulesPackage({revision:"siblings",progression},catalog({name:"Kit",records})));
+    const run = (levels:Level[],rule:string,instance:string,entries:Request["entries"]=[]) =>
+      api.evaluate({entries,build:{levels,scores,speed:30},equipment:{size:"medium",items:[
+        {id:"iRing",instance,location:"equipped",weight:0,rule,permanentFromLevel:1}]}}).advancement!;
+    for (const id of ["fPick","fPickX"]) {
+      expect(run([take("fKit"),take(id)],"fExtra","fOld").choices.combatFeat).toEqual(["fKit",id]);
+      expect(run([take("fNew"),step,step,swap,step,take(id)],"fExtra","fOld").choices.combatFeat).toEqual(["fKit",id]);
+    }
+    const off = {id:"fNew",instance:"fOld",fields:{pIsOn:0}};
+    for (const id of ["fPack","fOld","fNew"]) {
+      const result = run([take(id)],"fNew","ring",[{id:"fPack",instance:"p"},off]);
+      expect(result.issues).toMatchObject([{id,message:"Missing, automatic or duplicate feat"}]);
+    }
+  }
+});
+
+// Core Fighter, Bonus Feats. A later blocked ring implicates the exchange
+// of that particular prerequisite, and only for a feat already chosen.
+test("lost item access identifies the responsible fighter exchange", () => {
+  const extra = feat({id:"fExtra",name:"Extra"});
+  const requires = prerequisite("Old",hasFeat(old));
+  const both = feat({id:"fBoth",name:"Both",requirements:[requires,prerequisite("Extra",hasFeat(extra))]});
+  const records = [old,extra,both,feat({id:"fPick",name:"Pick",requirements:[requires]}),
+    ...["fNew","fOther","fA","fB"].map(id => feat({id,name:id}))];
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fExtra","fNew","fOther"]}};
+  const api = createSimulator(buildRulesPackage({revision:"rings",progression},catalog({name:"Rings",records})));
+  const step = {class:"Fighter",roll:5};
+  const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
+  const swap = (from:string,to:string) => ({...step,replaceCombatFeat:{from,to}});
+  const items = ["fOld","fExtra"].map((rule,i) => ({id:"i"+i,instance:"ring"+i,
+    location:"equipped" as const,weight:0,rule,permanentFromLevel:1}));
+  const run = (levels:Level[],slots:number[]) => api.evaluate({build:{levels,scores,speed:30},
+    equipment:{size:"medium",items},entries:slots.map(i => ({id:i ? "fB" : "fA",instance:"ring"+i,
+      permanentFromLevel:levels.length}))}).advancement!.issues.filter(i => i.field === "replaceCombatFeat").map(i => i.level);
+  const first = swap("fOld","fNew");
+  const two = [take("fOld"),take("fExtra"),{...step,choices:{feat:["fBoth"]}},first,step,step,step,swap("fExtra","fOther"),step];
+  expect(run(two,[])).toEqual([]);
+  expect(run(two,[0])).toEqual([4]);
+  expect(run(two,[1])).toEqual([8]);
+  expect(run(two,[0,1])).toEqual([4,8]);
+  expect(run([take("fOld"),step,step,first,{...step,choices:{feat:["fPick"]}},step],[0])).toEqual([]);
+});
+
 // Core Skills, Acquiring Skills. Intelligence 11 to 12 adds a rank per
 // Hit Die. A favored level can grant a rank in place of a hit point.
 test("open Intelligence and favored class choices can supply a missing rank", () => {

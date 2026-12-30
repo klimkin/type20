@@ -345,9 +345,11 @@ An equipped item's `rule` with `permanentFromLevel` can satisfy a
 prerequisite without preventing independent acquisition of that feat.
 If you exchange a Fighter bonus feat that a dated ring also grants,
 the ring can still satisfy prerequisites. You can learn the feat again.
-If another choice or dated entry displaces the ring and removes the last
-source of a required feat, replay flags the exchange that removed it.
-This also applies when the replacement itself needs that feat.
+For a choice made by the exchange level, including the replacement,
+replay flags the exchange if another choice or dated entry later
+displaces the last ring supplying its prerequisite. A feat first
+chosen after the exchange relies on the ring at its own level and
+cannot retroactively invalidate the earlier trade.
 An explicit feat remains learned even when a ring supplies its active copy.
 Replay the build without the ring to check which choices depend on it.
 This exemption applies only to equipment rules.
