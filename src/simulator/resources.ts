@@ -16,7 +16,8 @@ export type PoolRule = {
 };
 
 export function resourcesFor(request: Request, rules: readonly PoolRule[], character: Character,
-  lasting: Character["scores"], features: Record<string,number>, entries: readonly Entry[], usable: ReadonlySet<string>, diagnostics: Diagnostic[]) {
+  lasting: Character["scores"], features: Record<string,number>, entries: readonly Entry[], usable: ReadonlySet<string>,
+  diagnostics: Diagnostic[], incompleteProgression:boolean) {
   const active = new Set([...entries.map(key),...usable]);
   const resources: Resource[] = [...request.resources ?? []];
   const unresolvedPools: Omit<Resource,"maximum">[] = [];
@@ -28,7 +29,7 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
     const score = rule.ability && lasting?.[rule.ability];
     const id = rule.id;
     const state = {id,spent:request.spent?.[id] ?? 0,...(rule.recovery && {recovery:rule.recovery})};
-    if (rule.ability && score === undefined || rule.perLevel && !level) {
+    if (incompleteProgression || rule.ability && score === undefined || rule.perLevel && !level) {
       unresolvedPools.push(state);
       diagnostics.push({ id, instance:id, field:"pool", message:"Unresolved resource maximum" });
     } else {

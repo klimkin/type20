@@ -278,13 +278,25 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   }
   if (build.levels.length > 20) throw Error("Core advancement ends at 20");
   for (const [index, pick] of build.levels.entries()) {
+    const priorRanks = pick.ranks?.length ? {...ranks} : undefined;
+    function missingPermanent(rule:string) {
+      // Grants are discovered after this step's rank allocation. Only
+      // ranks earned before that step remain a proven minimum.
+      if (priorRanks) for (const skill of pick.ranks!) if (skillAbility(catalog,skill)) {
+        unresolvedRanks.add(skill);
+        ranks[skill] = priorRanks[skill] ?? 0;
+      }
+      missingDefinitions.add(rule);
+      missingPermanentDefinitions.add(rule);
+      permanentScores = {};
+      rankBudgetKnown = false;
+    }
     const level = index + 1;
     const issue = (field: string, id: string, message: string) => issues.push({ level, field, id, message });
     const id = pick.class;
     const spec = Object.hasOwn(catalog.classes, id) && catalog.classes[id];
     if (!spec) {
-      missingDefinitions.add(id);
-      missingPermanentDefinitions.add(id);
+      missingPermanent(id);
       issue("class", id, "Missing class definition");
       break;
     }
@@ -332,7 +344,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         issue("scores",id,"Cannot determine permanent scores: " + String(error));
       }
     }
-    const unresolvedScores = (Object.keys(scores) as Attribute[]).filter(key => permanentScores[key] === undefined);
+    if (missingPermanentDefinitions.size) permanentScores = {};
     const currentInt = permanentScores.aINT === undefined ? undefined : modifier(permanentScores.aINT);
     // An unknown award also leaves later retroactive adjustments and
     // outstanding allocations unknown. Keep choices on the input build.
@@ -392,8 +404,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         const rule = catalog.featureRules?.[name];
         if (rule && features[name] === 1) {
           if (!records.has(rule)) {
-            missingDefinitions.add(rule);
-            missingPermanentDefinitions.add(rule);
+            missingPermanent(rule);
             issue("feature",name,"Missing feature rule: " + rule);
           }
           else entries.push({ id: rule, instance: "feature/" + name });
@@ -412,7 +423,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     }
     function sources(roots:Entry[], reserve?:string) {
       const projected = reserve ? [...roots,{id:reserve}] : roots;
-      const selected = expand(records,roots,[],classes,new Set(),classic).active;
+      const graph = expand(records,roots,[],classes,new Set(),classic);
+      const selected = graph.active;
       const reserved = reserve ? expand(records,projected,[],classes,new Set(),classic).active : selected;
       const taken = new Map(projected.map(e => [instanceKey(e),e.id]));
       const available = (e:Entry) => {
@@ -469,10 +481,13 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       for (const item of selected) if (records.get(item.id)?.component === "Feat") owned.add(item.id);
       const accessible = new Set(owned);
       for (const item of group.active) if (records.get(item.id)?.component === "Feat") accessible.add(item.id);
-      return {owned,accessible,supplied};
+      return {owned,accessible,supplied,missing:graph.missing};
     }
     function refresh() {
       const current = sources(entries);
+      // Only committed choices establish missing grants. Hypothetical
+      // ownership checks during a trade must not invalidate the build.
+      for (const entry of current.missing.keys()) missingPermanent(entry.id);
       for (const feat of current.supplied) suppliedHistory.add(feat);
       for (const feat of current.owned) learned.add(feat);
       // All choices at this level share its starting access. A trade
@@ -487,14 +502,13 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       return new Proxy({...ranks}, { get: (values, key: string) =>
         missing.has(key) ? undefined : Math.min(level,(values[key] ?? 0)+open) });
     }
-    const knownRanks = rankFacts();
-    const prerequisiteFacts = { level, classes, bab, scores:permanentScores, ranks:knownRanks,
+    const prerequisiteFacts = () => ({ level, classes, bab, scores:permanentScores, ranks:rankFacts(),
       creatureTypes:build.creatureTypes ?? [], knownTags:build.knownTags ?? [], races:build.races ?? [],
-      modifiers:Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,modifier(v)])) };
+      modifiers:Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,modifier(v)])) });
     // For supplied feats only, also check the upper bounds attainable
     // with unspent ranks and increases. Never allocate those choices.
     const possible = (needed:(facts:Options) => boolean) => {
-      if (needed(prerequisiteFacts)) return true;
+      if (needed(prerequisiteFacts())) return true;
       const extra = outstanding.filter(c => c.field === "increase").length;
       const benefits = outstanding.filter(c => c.field === "benefit").length;
       // Unknown capacity cannot rule out a dependency. The per-skill
@@ -508,7 +522,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       }
       if (!extra && !open) return false;
       const scores = Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,v+extra]));
-      return needed({...prerequisiteFacts,scores,
+      return needed({...prerequisiteFacts(),scores,
         modifiers:Object.fromEntries(Object.entries(scores).map(([k,v]) => [k,modifier(v)])),
         ranks:rankFacts(open)});
     };
@@ -522,8 +536,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     // which prerequisites this character used at the time.
     function remember(feat:string, available:Set<string>) {
       if (!records.get(feat)?.requirements.length) return;
-      qualifying.set(feat,{...prerequisiteFacts,classes:{...classes},
-        ranks:knownRanks,
+      qualifying.set(feat,{...prerequisiteFacts(),classes:{...classes},
         hero:{...hero(),feats:new Set(available)}});
     }
     // Core Fighter, Bonus Feats. Validate the exchange before consuming
@@ -561,7 +574,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         });
         const needed = refused.has(level) || reliesOnOld(candidate.feats) ||
           explicit().some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
-        const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate},ranks);
+        const reasons = requirements(rule,{...prerequisiteFacts(),hero:candidate},ranks);
         if (retained.owned.has(to)) reject("Replacement must be an eligible new combat feat");
         else if (needed) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
@@ -599,8 +612,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         const specificWeapon = field === "weaponMastery" && Object.hasOwn(build.weapons ?? {},selectedId);
         const knownOption = specificWeapon || Object.hasOwn(options ?? {},selectedId);
         const needs = catalog.optionRequirements?.[field]?.[selectedId];
-        const missingGrant = needs?.requiresRule && !catalog.featureRules?.[selectedId];
-        if (isFeat ? records.get(selectedId)?.component !== "Feat" : !knownOption || missingGrant)
+        const grant = catalog.featureRules?.[selectedId];
+        const missingGrant = needs?.requiresRule && (!grant || !records.has(grant));
+        if (missingGrant || (isFeat && records.get(selectedId)?.component !== "Feat") ||
+          ((!isFeat || options) && !knownOption))
           missingDefinitions.add(selectedId);
         const allowed = budget[field] ?? 0;
         if (slot >= allowed) {
@@ -616,7 +631,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
             issue(field, selectedId, "Unknown or duplicate option");
             continue;
           }
-          if (missingGrant) {
+          if (missingGrant && !grant) {
             issue(field,selectedId,"Missing rule for granted feat");
             continue;
           }
@@ -649,7 +664,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
             issue(field, selectedId, "Feat is not eligible for this bonus slot");
             continue;
           }
-          const reasons = requirements(rule, { ...prerequisiteFacts, hero:context },ranks);
+          const reasons = requirements(rule, { ...prerequisiteFacts(), hero:context },ranks);
           if (reasons.length) {
             deferred.push(choice);
             for (const message of reasons) unmet.push({ level, field, id: selectedId, message });
@@ -696,8 +711,14 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           reserved.pop();
           return;
         }
-        // Re-evaluating the freed source invalidated the trade itself.
-        return level;
+        // A generated feature cannot be dropped. If the old instance
+        // was unused, retain the actual failed requirement from this pass.
+        const freed = conflict.released;
+        delete conflict.released;
+        if (pick.replaceCombatFeat && permanent.some(e => instanceKey(e) === freed)) {
+          rejected.add(pick.replaceCombatFeat.to);
+          return;
+        }
       }
       // A feat cannot qualify using the very instance it displaces.
       // Drop that choice and release its reservation before awarding
@@ -743,9 +764,16 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       const remaining = slots - (accepted[field] ?? 0);
       if (remaining > 0) outstanding.push({ level, field, remaining });
     }
+    if (missingPermanentDefinitions.size) {
+      scoreStatus = "unresolved";
+      allowance = undefined;
+    }
+    const unresolvedScores = (Object.keys(scores) as Attribute[]).filter(key => permanentScores[key] === undefined);
     history.push({ level, class: id, classLevel: n, die: spec.die, ...(roll !== undefined && { roll }),
       scoreStatus, unresolvedScores, intelligence: permanentScores.aINT, ranks: allowance, budget, unlocks });
   }
+  if (!rankBudgetKnown)
+    for (let i=outstanding.length-1;i>=0;i--) if (outstanding[i]!.field === "ranks") outstanding.splice(i,1);
   const skills = skillTable();
   const level = history.length;
   const con = permanentScores.aCON;
@@ -767,7 +795,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const character: Character = { ...facts, scores, level, bab, saves, skills, classes, speed: build.speed, weaponTraining,
     ...(choices.weaponMastery?.[0] && { weaponMastery: choices.weaponMastery[0] }),
     initiative:0, ...(bonus && { initiativeFeature:bonus }), races: build.races ?? [] };
-  const scoreStatus:ScoreStatus = history.some(h => h.scoreStatus === "unresolved") ? "unresolved" : "calculated";
+  const scoreStatus:ScoreStatus = missingPermanentDefinitions.size || history.some(h => h.scoreStatus === "unresolved")
+    ? "unresolved" : "calculated";
   return { character, entries, permanentScores, scoreStatus, missingDefinitions:[...missingDefinitions],
     missingPermanentDefinitions:[...missingPermanentDefinitions],
     unresolvedRanks:[...unresolvedRanks], history, classes, hitDice: level, bab, attacks: attacks(bab), saves,

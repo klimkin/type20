@@ -486,8 +486,9 @@ export function createSimulator(catalog: RulePackage) {
         }
       }
     }
+    const incompleteProgression = !!advancement?.missingPermanentDefinitions.length;
     const { actions,resources,unresolvedPools,recoverable } = resourcesFor(request,catalog.pools ?? [],character,
-      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,usable,diagnostics);
+      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,usable,diagnostics,incompleteProgression);
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
@@ -556,6 +557,7 @@ export function createSimulator(catalog: RulePackage) {
     if (context.health === "unknown" || context.health === "unresolved") context.missing.push("health");
     if (omittedRules.length) context.missing.push("rule definition");
     const limits = current && !health ? ["Unresolved health"] : incapacitated(health);
+    if (incompleteProgression) limits.push("Unresolved rule definition");
     if (context.requireComplete) for (const field of context.missing)
       if (!limits.includes("Unresolved " + field)) limits.push("Unresolved " + field);
     const restricted = health && ["staggered","disabled"].includes(condition(health));
@@ -574,7 +576,7 @@ export function createSimulator(catalog: RulePackage) {
       delete local[id];
     }
     if (totals.speed?.status !== "calculated") delete fields.tSpeed;
-    return { context, limits, abilities, equipment, restricted, enhancements, checks, resistanceChecks, maximumHP:maximum ?? health?.maximum,
+    return { context, limits, incompleteProgression, abilities, equipment, restricted, enhancements, checks, resistanceChecks, maximumHP:maximum ?? health?.maximum,
       ...(health && { health, condition: condition(health) }),
       ...(turn && { turn }), defenses, ...(gear && { gear }), local, unresolved: [...unknown.keys()].sort(), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
       fields, totals, scores, modifiers, weapons, entries: result.entries, conditions: result.conditions,
@@ -640,7 +642,9 @@ export function createSimulator(catalog: RulePackage) {
       const previous = (before.advancement?.classes ?? request.character?.classes)?.[caster.class];
       const old = previous && catalog.spells ? spells(request,caster) : undefined;
       const current = proposed.advancement!.classes[caster.class] && catalog.spells ? spells(next,caster) : undefined;
-      if (!current) {
+      if (proposed.incompleteProgression) {
+        conflicts.push({ id,field:"caster",message:"Unresolved casting progression" });
+      } else if (!current) {
         conflicts.push({ id,field:"caster",message:"Casting progression unavailable" });
         for (const level of Object.keys(caster.learned ?? {}))
           conflicts.push({id,field:"learned/"+level,message:"Wizard level no longer available"});
@@ -778,8 +782,10 @@ export function createSimulator(catalog: RulePackage) {
     if (bond === "familiar" || bond === "object") source.bond = bond;
     const resistance = result.resistanceChecks[caster.class];
     const cl = caster.casterLevel ?? character.casterLevels?.[caster.class] ?? level;
+    const { incompleteProgression } = result;
     const castingResult = casting(catalog.spells, { ...source, casterLevel: cl }, { context:result.context,level, score, charisma,
-      ...(source.bond === "familiar" && caster.class === "Wizard" &&
+      incompleteProgression,
+      ...(!incompleteProgression && source.bond === "familiar" && caster.class === "Wizard" &&
         { familiarStats:familiarStats(level,character,result.level,result.maximumHP,caster.familiar?.base) }),
       ...(result.gear && {failure:result.gear.failure,hands:castingHands(result.gear.hands,result.equipment),
         equipment:result.equipment}),
@@ -790,14 +796,14 @@ export function createSimulator(catalog: RulePackage) {
       limits:result.limits, restricted:!!result.restricted,
       ...(request.timeline && { timeline: request.timeline }),
       ...(resistance?.value !== undefined && { resistanceCheck: resistance.value + cl - (character.casterLevels?.[caster.class] ?? level) }),
-      capacity: caster.capacityScores?.[attribute] ?? result.abilities[attribute]?.lasting,
+      capacity: incompleteProgression ? undefined : caster.capacityScores?.[attribute] ?? result.abilities[attribute]?.lasting,
       initial: caster.startingIntelligence ?? (result.advancement
         ? result.advancement.history.find(step => step.class === "Wizard")?.intelligence : character.scores?.aINT),
-      channelScore: caster.capacityScores?.aCHA ?? result.abilities.aCHA?.lasting,
+      channelScore: incompleteProgression ? undefined : caster.capacityScores?.aCHA ?? result.abilities.aCHA?.lasting,
       concentrationBonus: result.unresolved.includes("tConcCheck") ? undefined : result.fields.tConcCheck,
     }, catalog.powers,caster);
     return { ...castingResult,
-      casterLevelSource:caster.casterLevel !== undefined ? "caster" :
+      casterLevelSource:incompleteProgression ? "unresolved" : caster.casterLevel !== undefined ? "caster" :
         character.casterLevels?.[caster.class] !== undefined ? "character" : "class",
       capacitySource:castingResult.capacityStatus === "unresolved" ? "unresolved" :
         caster.capacityScores?.[attribute] !== undefined ? "caster" : result.advancement ? "advancement" : "character",

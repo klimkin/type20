@@ -283,7 +283,8 @@ test("colliding choices are reconciled individually using the final owners at ea
     expect(result.scores.aINT).toBe(14);
   }
   const circular = run(swap("fAim"),"fAim").advancement!;
-  expect(circular.issues).toMatchObject([{level:4,field:"replaceCombatFeat",id:"fAim"}]);
+  expect(circular.issues).toMatchObject([{level:4,field:"replaceCombatFeat",id:"fAim",
+    message:"Choice would block a permanent source needed to qualify"}]);
   expect(circular.choices.combatFeat).toEqual(["fOld"]);
   expect(circular.ranks).toBe(16);
   // Retaking Old consumes the released instance, even on the last step.
@@ -300,6 +301,23 @@ test("colliding choices are reconciled individually using the final owners at ea
   const later = run(paired,"fOld",[{id:"pMight",instance:"fAim",permanentFromLevel:2}]).advancement!;
   expect(later.choices.combatFeat).toEqual(["fStrong"]);
   expect(later.issues.filter(i => i.level === 4)).toMatchObject([{field:"combatFeat",id:"fAim"}]);
+  // The replacement sorts after Aim but must reserve its own ID first.
+  // Strong cannot qualify using that ID. Aim still has its slot.
+  const self = run(paired,"separate",[{id:"pMight",instance:"fStrong",permanentFromLevel:2},
+    {id:"pDrill",instance:"fAim",permanentFromLevel:2}]).advancement!;
+  expect(self.choices.combatFeat).toEqual(["fOld","fAim"]);
+  expect(self.issues.find(i => i.field === "replaceCombatFeat")?.message).toContain("permanent source");
+  const fighterSpec = progression.classes.Fighter!;
+  const guarded = createSimulator(buildRulesPackage({revision:"guard",progression:{...progression,
+    classes:{...progression.classes,Fighter:{...fighterSpec,features:{...fighterSpec.features,guard:[4]}}},
+    featureRules:{guard:"pMind"}}},mind,might,catalog({name:"Guard",records:[strong,feat({id:"fOld",name:"Old"})]})));
+  const guard = guarded.evaluate({build:{levels:swap("fStrong"),scores,speed:30},
+    entries:[{id:"pMight",instance:"feature/guard",permanentFromLevel:2}]}).advancement!;
+  expect(guard.issues.find(i => i.field === "replaceCombatFeat")?.message).toContain("STR 13");
+  for (const levels of [swap("pMind"),swap("fMissing"),[{...fighter,choices:{feat:["pMind"]}}]]) {
+    const check = engine.evaluate({build:{levels,scores,speed:30},entries:[],requireComplete:true});
+    expect(check.context.missing).toContain("rule definition");
+  }
   // Exchange priority is independent of any unrelated source freed
   // by the exchange. Swap needs no Intelligence bonus to qualify.
   paired[3] = {...paired[3]!,choices:{combatFeat:["fSwap"]}};
@@ -316,6 +334,44 @@ test("colliding choices are reconciled individually using the final owners at ea
     const result = engine.evaluate({build:{levels,scores,speed:30},entries:[
       {id:"pMind",instance:"x",permanentFromLevel:3},{id:"pDrill",instance:"x"}]}).advancement!;
     expect(result.choices.combatFeat).toEqual([to === "fClimb" ? to : "fOld"]);
+  }
+});
+
+// Simulator completeness contract. Core Wizard, Foresight (Prescience).
+// An incomplete progression cannot establish a daily pool or spell slots.
+test("missing class, feature and learned grant definitions block even scoped pool and casting proposals", () => {
+  const host = feat({id:"fHost",name:"Host",grants:["pGhost"]});
+  const pkg = buildRulesPackage({revision:"missing",progression:coreProgression,pools:corePools,spells:coreSpells},
+    catalog({name:"Host",records:[host]}));
+  const step = {class:"Wizard",roll:4};
+  const first = {...step,choices:{school:["foresight"],bond:["object"]}};
+  const caster:Caster = {id:"w",class:"Wizard",preparations:[{id:"ward",spell:"protectionFromEvil",slots:["1:1"]}],
+    opposition:["evocation","illusion"]};
+  for (const [rule,levels] of [
+    [false,[first,{class:"Monk",roll:4},step,step,step]],
+    [true,[first,step]],
+    [false,[{...first,choices:{...first.choices,feat:["fHost"]}},step]],
+  ] as const) {
+    const sim = createSimulator({...pkg,progression:rule ? {...coreProgression,featureRules:{cantrips:"pGone"}} : coreProgression});
+    const input = {build:{levels,scores:{...scores,aINT:16},speed:30},entries:[]};
+    const sheet = sim.evaluate(input);
+    expect(sheet.advancement!.scoreStatus).toBe("unresolved");
+    expect(sheet.abilities.aINT!.lasting).toBeUndefined();
+    expect(sheet.advancement!.ranks).toBeUndefined();
+    expect(sheet.advancement!.hp).toBeUndefined();
+    expect(sheet.unresolvedPools.map(p => p.id)).toContain("prescience");
+    expect(sim.resolve(input,"feature/prescience").change).toBeUndefined();
+    const preview = sim.preview({...input,casters:[{...caster,learned:{3:["scorchingRay","obscuringMist"]}}]},input.build);
+    expect(preview.conflicts.some(c => c.message === "Unresolved casting progression")).toBe(true);
+    expect(preview.conflicts.some(c => c.field === "learned/3")).toBe(false);
+    for (const saved of [caster,{...caster,capacityScores:{aINT:18}}]) {
+      const book = sim.spells(input,saved);
+      expect(book).toMatchObject({capacityStatus:"unresolved",daily:[],slots:[],casterLevelSource:"unresolved"});
+      expect(book.casterLevel).toBeUndefined();
+      const cast = book.cast({instance:"ward",via:{kind:"prepared",id:"ward"},targets:["pc"]});
+      expect(cast).toMatchObject({available:false,costs:[]});
+      expect(cast.duration).toBeUndefined();
+    }
   }
 });
 

@@ -123,8 +123,12 @@ from independent rules when an undated definition is absent. Those
 totals list the missing instances in `omittedRules`. An unknown
 permanent definition prevents even that preview. This includes a missing
 class, an unlocked feature rule or a grant from a learned feat.
-`advancement.missingPermanentDefinitions` lists absent classes and unlocked
-rule definitions. Check `advancement.missingDefinitions` for the wider set
+`advancement.missingPermanentDefinitions` lists absent classes, unlocked
+rule definitions and missing grants of accepted choices. When
+`incompleteProgression` is true, the history describes only the steps
+the engine could replay. Even a scoped request withholds lasting scores,
+pool maxima, caster level and spell capacity. Resolve the missing rules
+before reconciling saved spells. Check `advancement.missingDefinitions` for the wider set
 of unavailable build rules. Complete play also blocks an unknown race,
 option or feat, even when advancement rejected the choice for lack of a
 slot. A duplicate or over-budget choice of a known rule remains a build

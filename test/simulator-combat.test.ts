@@ -107,6 +107,21 @@ test("missing build definitions cannot authorize a complete attack", () => {
   }
   const scoped = api.evaluate({build:{scores,speed:30,levels:[choose("fAbsent")]},equipment,entries:[]});
   expect(scoped.totals.svWill).toMatchObject({status:"calculated",omittedRules:["fAbsent"]});
+  // A custom bonus slot may require both a compiled feat and a
+  // progression option with a grant. Neither substitutes for the other.
+  const restricted = createSimulator({...rules,progression:{...coreProgression,
+    options:{...coreProgression.options,combatFeat:{fKnown:{}}},
+    optionRequirements:{combatFeat:{fKnown:{requiresRule:true}}},
+    featCategories:{combatFeat:["fKnown","fHost"]}}});
+  for (const pick of ["fKnown","fHost"]) for (const prefix of [[],[fighter,fighter]]) {
+    const levels = [...prefix,{...fighter,choices:{combatFeat:[pick]}}];
+    const input = {...strict,build:{scores,speed:30,levels}};
+    expect(restricted.evaluate(input).advancement!.missingDefinitions).toContain(pick);
+    expect(restricted.attack(input,{weapon:"blade",mode:"single"}).available).toBe(false);
+  }
+  const rogue = {class:"Rogue",choices:{rogueTalent:["finesseRogue"]}};
+  expect(plain.evaluate({...strict,build:{scores,speed:30,levels:[rogue]}}).advancement!.missingDefinitions)
+    .toContain("finesseRogue");
   for (const levels of [[fighter,fighter],[choose("fAbsent")],[choose("fHost")]]) {
     const input = {build:{scores,speed:30,levels},equipment,entries:[],requireComplete:true,healthUnrestricted:true as const};
     const result = api.evaluate(input);

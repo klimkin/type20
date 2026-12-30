@@ -94,6 +94,7 @@ type CastingFacts = {
   baseIntelligence?:number | undefined;
   equipment?:Equipment | undefined;
   currentWizard?:boolean;
+  incompleteProgression?:boolean;
   familiarStats?:ReturnType<typeof import("./class-actions").familiarStats>;
   failure?:number;
   hands?:number;
@@ -287,11 +288,12 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const remaining = maximum === undefined ? undefined : maximum - spent;
     if (remaining !== undefined && remaining <= 0) reasons.push("No channel uses remaining");
     const living = (polarity === "positive") === (kind === "heal");
-    const targets = area && recipients(area,living ? "living" : "undead",kind === "heal",Math.ceil(level / 2),
+    const dice = facts.incompleteProgression ? undefined : Math.ceil(level / 2);
+    const targets = area && dice !== undefined && recipients(area,living ? "living" : "undead",kind === "heal",dice,
       !!caster.selectiveChannel,facts.charisma,reasons);
     const costs: Cost[] = reasons.length ? [] : [{ source: caster.id, kind: "channel", id: "channel" }];
     return { reasons, costs, maximum, remaining, polarity, target: living ? "living" : "undead", ...(targets && {targets}),
-      dice: Math.ceil(level / 2), sides: 6, ...(kind === "damage" && facts.charisma !== undefined &&
+      dice, sides: 6, ...(kind === "damage" && facts.charisma !== undefined &&
         { save: "Will", dc: 10 + Math.floor(level / 2) + modifier(facts.charisma) }) };
   }
   function cast(input: Cast) {
@@ -424,6 +426,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const parts = raw && { ...raw, ...(transforms.has("still") && {somatic:false}),
       ...(transforms.has("silent") && {verbal:false}) };
     const device = via.kind === "item";
+    const unknownLevel = facts.incompleteProgression && !device && via.kind !== "roll";
     const wand = device && via.item.kind === "wand";
     // Spell completion uses the final words and gestures. Spell trigger
     // uses one spoken word. Check both before proposing an activation roll.
@@ -504,14 +507,16 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const lock = checks.some(check => check.purpose === "activate" && check.passed === false &&
       facts.activation?.rolls?.activate === 1);
     return { context:facts.context, unconfirmed, damagePreview:!!ray && !hits,
-      available, reasons, decisions, checks, ...(decipher && { decipher }), ...(lock && { retryHours: 24 }), source: caster.id, spell: id, occupied, casterLevel,
+      available, reasons, decisions, checks, ...(decipher && { decipher }), ...(lock && { retryHours: 24 }), source: caster.id, spell: id, occupied,
+      casterLevel:unknownLevel ? undefined : casterLevel,
       ...(via.kind === "item" ? { resistanceCheck: casterLevel } :
         facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck + casterLevel - cl }),
       ...(concentration !== undefined && { concentration }),
       ...(occupiedLevel !== undefined && { occupiedLevel }),
       ...(baseLevel !== undefined && { baseLevel, effectiveLevel: baseLevel + heighten, metamagic:applied,
         ...(dcAbility !== undefined && { dc: 10 + baseLevel + heighten + dcAbility }) }),
-      ...(checkDC && { checkDC }), duration, rays:available && !response ? rays : [], ...(pending && { pending }),
+      ...(checkDC && { checkDC }), duration:unknownLevel ? undefined : duration,
+      rays:available && !response ? rays : [], ...(pending && { pending }),
       ...(attempted && via.kind !== "roll" && !device && input.held && {releaseHeld:input.held.instance}),
       action, ...(failed && {failed}), ...(held && {held}), ...(!device && parts && {components:parts}),
       ...(available && input.counter && {countered:resolved}),
@@ -537,7 +542,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   const companion = wizard && caster.bond === "familiar" ? caster.familiar : undefined;
   const familiar = companion && { alertness: companion.inReach,
     ...(companion.withinMile && { benefit: powers?.familiars[companion.kind] }) };
-  const free = wizard ? {
+  const free = wizard && !facts.incompleteProgression ? {
     ...(facts.initial !== undefined && { firstLevel: 3 + Math.max(0,modifier(facts.initial)) }), later: (level - 1) * 2,
     cantrips: Object.keys(list).filter(id => list[id]!.levels.Wizard === 0 && !opposition(list[id]!)).sort(),
   } : undefined;
@@ -559,8 +564,12 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (reserved.has(id)) reasons.push("Preparation reserved for pending cast");
     return reasons;
   }
-  const volumes = library(saved,lookup,school,learning,overrides,free?.cantrips ?? [],schoolRequirements(),unavailable,reservedItem,
+  const volumes = library(saved,lookup,school,learning,overrides,free?.cantrips ?? [],
+    facts.incompleteProgression ? ["Unresolved casting progression"] : schoolRequirements(),unavailable,reservedItem,
     [...facts.limits,...(busy ? ["Resolve pending cast before spellbook work"] : [])]);
+  // A truncated history cannot establish that a saved claim was illegal.
+  if (facts.incompleteProgression) volumes.learningIssues = Object.keys(saved.learned ?? {})
+    .map(level => ({level,message:"Unresolved casting progression"}));
   const preparationIssues = caster.preparations.flatMap((pick,index) => {
     const reasons = validate(pick,false);
     if (caster.preparations.some((other,i) => i !== index &&
@@ -572,7 +581,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     return { ...slot, state:!pick ? "open" : pick.spent ? "spent" : "prepared", preparation:pick?.id };
   });
   return { context:facts.context, source: caster.id, capacityStatus: capacity === undefined ? "unresolved" as const : "calculated" as const,
-    daily, slots, occupancy, preparationIssues, ...(concentration !== undefined && { concentration }), casterLevel: cl,
+    daily, slots, occupancy, preparationIssues, ...(concentration !== undefined && { concentration }),
+    casterLevel:facts.incompleteProgression ? undefined : cl,
     ...(facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck }), prepare, channel, ...volumes, cast,
     ...(free && { free }), domainPower, ...(familiar && { familiar }),
     ...(facts.familiarStats && {familiarStats:facts.familiarStats}) };
