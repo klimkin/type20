@@ -208,7 +208,13 @@ export function evaluator(catalog: RulePackage, explain = false) {
   const procedures = catalog.procedures.map(entries => new Map(entries));
   return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
-    const checkReads = new Map<Entry, Set<string>>();
+    const checkReads = new Map<Fields, Set<string>>();
+    const onTitleCheck = (id: string, owner?: Fields) => {
+      if (!owner) return;
+      const reads = checkReads.get(owner) ?? new Set<string>();
+      reads.add(id);
+      checkReads.set(owner, reads);
+    };
     const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } = native(base, changes);
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
@@ -286,11 +292,6 @@ export function evaluator(catalog: RulePackage, explain = false) {
           } else if (field === "Bonus" && components.has(owner)) {
             changes.push({ ...source, field, target: String(owner.id), amount });
           }
-        };
-        const onTitleCheck = (id: string) => {
-          const reads = checkReads.get(entry) ?? new Set<string>();
-          reads.add(id);
-          checkReads.set(entry, reads);
         };
         try {
           job.evaluate(fields, {

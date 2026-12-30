@@ -61,8 +61,12 @@ When a title or its condition reads a skill or save with `totalOf` and
 the native result is unresolved or differs from the imported value, the
 simulator withholds `livename` and reports each affected check. This
 includes a condition that evaluated to false. A check used only to
-annotate another pick leaves the title intact. Other contributions from
-the rule remain in effect.
+annotate another pick leaves the writer's title intact. If the annotated
+pick is an active entry, the diagnostic belongs to that entry. Other
+contributions from the rule remain in effect. The simulator traces
+possible dependencies through local variables, procedure arguments,
+early exits and fields shared by one entry's scripts. It can withhold
+a title conservatively when multiple paths write the same field.
 
 For an imported AC that already includes an active ward, supply
 `imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs.

@@ -1,3 +1,4 @@
+import { scriptLines, type TitlePlan } from "./titles";
 import { checkTag, type TagUse } from "./tags";
 import { expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
@@ -15,46 +16,6 @@ function pick(frame: Frame, owner: string): PickState {
 }
 
 type Statement = (frame: Frame) => void | "done" | "valid";
-
-// A Render script can both title its own entry and annotate another pick.
-// Follow assignments and enclosing tests back from the self title, including
-// compiler-generated locals. A false guard still determines the title.
-function titleInputs(lines: string[]) {
-  const needed = new Set<number>();
-  if (!lines.some(line => /\[(skTotal|svTotal)\]/.test(line))) return needed;
-  const writers = new Map<string, number[]>();
-  const guards: number[] = [];
-  const parents = new Map<number, number[]>();
-  const pending: number[] = [];
-  for (const [i,line] of lines.entries()) {
-    if (/^(endif|loop|next|nexteach)$/.test(line)) guards.pop();
-    parents.set(i, [...guards]);
-    if (/^(if\b|while |for |foreach )/.test(line)) guards.push(i);
-    if (line.startsWith("elseif")) guards[guards.length - 1] = i;
-    const variable = /^(\w+) [+\-&]?= /.exec(line)?.[1];
-    if (variable) {
-      const list = writers.get(variable) ?? [];
-      list.push(i);
-      writers.set(variable, list);
-    }
-    if (/^field\[livename\]\.text |^doneif |^call /.test(line)) pending.push(i);
-  }
-  while (pending.length) {
-    const i = pending.pop()!;
-    if (needed.has(i)) continue;
-    needed.add(i);
-    pending.push(...parents.get(i)!);
-    for (const token of lines[i]!.replace(/"[^"]*"/g, "").match(/\b\w+\b/g) ?? [])
-      for (const writer of writers.get(token) ?? []) if (!needed.has(writer)) pending.push(writer);
-  }
-  return needed;
-}
-
-function withoutTitleReads(f: Frame): Frame {
-  if (!f.onTitleCheck) return f;
-  const { onTitleCheck: _unused, ...frame } = f;
-  return frame;
-}
 
 export function tagFilter(source: string, use: TagUse) {
   const tokens = source.match(/!?\w+\.\w+|[()&|]|\S/g) ?? [];
@@ -338,13 +299,31 @@ const protectedFields = new Set([
   "abilactive","abilact2","actuser","gisequip","trkuser","usrindex",
 ]);
 
-function parse(source: string, resolve: (id: string) => Statement, use: TagUse, procedureId?: string, trigger = false): Statement {
-  const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
-  const inputs = titleInputs(lines);
-  const separate = (i: number) => !inputs.has(i) && /\[(skTotal|svTotal)\]/.test(lines[i]!);
-  function predicate(source: string) {
-    const read = expression(source, use);
-    return separate(cursor - 1) ? (f: Frame) => read(withoutTitleReads(f)) : read;
+function parse(source: string, resolve: (id: string) => Statement, use: TagUse, plan: TitlePlan, procedureId?: string, trigger = false): Statement {
+  const lines = scriptLines(source);
+  const reads = plan.get(source);
+  function trace<T>(run: (f: Frame) => T) {
+    const targets = reads?.get(cursor - 1);
+    if (!targets) return run;
+    const owners = [...targets].map(({ target, loop }) => ({
+      owner: location(target)[0], items: loop && collection(loop, use),
+    }));
+    return (f: Frame) => {
+      const report = f.onTitleCheck;
+      if (!report) return run(f);
+      return run({ ...f, onTitleCheck(id) {
+        for (const { owner, items } of owners) {
+          // A skipped branch can refer to an absent pick. Probing the
+          // destination must not make that branch execute or fail.
+          try {
+            // A guard or intermediate value can precede the loop itself.
+            if (items && !f.item) {
+              for (const pick of items(f)) report(id, pick.fields);
+            } else report(id, owner(f));
+          } catch { continue; }
+        }
+      } });
+    };
   }
   let cursor = 0;
   const loops: string[] = [];
@@ -379,7 +358,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
         while (true) {
           const match = /^(?:else)?if\s*(\(.+\)) then$/.exec(condition);
           if (!match) throw Error("Unsupported condition: " + condition);
-          branches.push({ test: predicate(match[1]!), body: block(undefined,editsAllowed) });
+          branches.push({ test: trace(expression(match[1]!, use)), body: block(undefined,editsAllowed) });
           if (!lines[cursor]?.startsWith("elseif")) break;
           condition = lines[cursor++]!;
         }
@@ -391,7 +370,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
           return fallback?.(f);
         });
       } else if (line.startsWith("while ")) {
-        const test = predicate(line.slice(6)), body = loop("while","loop",editsAllowed);
+        const test = trace(expression(line.slice(6), use)), body = loop("while","loop",editsAllowed);
         steps.push(f => {
           for (let i = 0; test(f); i++) {
             if (i >= 10000) throw Error("Runaway loop: " + line);
@@ -429,10 +408,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
         });
       } else if (line.startsWith("call ")) {
         steps.push(resolve(line.slice(5)));
-      } else {
-        const step = statement(line, use);
-        steps.push(separate(cursor - 1) ? f => step(withoutTitleReads(f)) : step);
-      }
+      } else steps.push(trace(statement(line, use)));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
     return f => {
@@ -449,7 +425,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
 
 // Register references while parsing so skipped branches and empty loops
 // cannot hide a typo. Validate against each fixture before changing state.
-function compileScript(source: string, procedures: ReadonlyMap<string, string>, trigger = false): Statement {
+function compileScript(source: string, procedures: ReadonlyMap<string, string>, trigger = false, plan: TitlePlan = new Map()): Statement {
   const names = new Set<string>();
   const use: TagUse = name => { names.add(name); return name; };
   const parsed = new Map<string, Statement | null>();
@@ -459,19 +435,19 @@ function compileScript(source: string, procedures: ReadonlyMap<string, string>, 
     if (cached) return cached;
     const text = required(procedures.get(id), "call " + id);
     parsed.set(id, null);
-    const run = procedure(id, text, parse(text, resolve, use, id));
+    const run = procedure(id, text, parse(text, resolve, use, plan, id));
     parsed.set(id, run);
     return run;
   }
-  const run = parse(source, resolve, use, undefined, trigger);
+  const run = parse(source, resolve, use, plan, undefined, trigger);
   return frame => {
     for (const name of names) checkTag(name, frame.knownTags);
     return run(frame);
   };
 }
 
-export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map()) {
-  const run = compileScript(source, procedures, timing === "Trigger");
+export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map(), plan?: TitlePlan) {
+  const run = compileScript(source, procedures, timing === "Trigger", plan);
   return (self: Fields, options: Options = {}) => {
     run({ ...options, timing, self, locals: {}, procedureLocals: new Map(), tags: options.tags ?? [], hero: options.hero ?? hero() });
   };

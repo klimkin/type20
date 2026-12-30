@@ -294,10 +294,10 @@ export function createSimulator(catalog: RulePackage) {
     // Render scripts see native check totals before imports and unresolved
     // dependencies are reconciled. Withhold stale titles without replaying
     // the rule or dropping its other contributions.
-    for (const [entry, reads] of result.checkReads) {
+    for (const entry of active) {
       const instance = key(entry);
       const fields = result.entries[instance]!;
-      for (const field of reads) {
+      for (const field of result.checkReads.get(fields) ?? []) {
         if (totals[field]?.value === result.totals[field]) continue;
         delete fields.livename;
         diagnostics.push({ instance, id: entry.id, field: "livename",

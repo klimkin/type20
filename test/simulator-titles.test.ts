@@ -1,0 +1,100 @@
+import { expect, test } from "bun:test";
+import { program as p } from "type20/core";
+import { adjustment, annotate, catalog, choose, components, feat, hero, pickOf, record, signed,
+  skillBonus, skills, title, totalOf, wondrousItem } from "type20/pf1";
+import { buildCatalog } from "type20/simulator/build";
+import { createSimulator, type Character } from "type20/simulator";
+import { dataFile } from "../src/compiler/document";
+import { compileProcedure } from "../src/compiler/program";
+
+// docs/simulator.md, imported totals and display fields. The Core skill
+// table gives untrained Stealth +4 from Dexterity 18.
+const character: Character = { scores: { aDEX: 18 }, skills: { skStealth: { base: 0, ability: "aDEX" } },
+  weapons: { blade: { attack: 0, damage: 0, attackAbility: null, damageAbility: null } } };
+const total = p.numberField("skTotal",p.child("skStealth"));
+const live = p.textField("livename");
+const store = p.set(p.state.text(),p.format("",total));
+const show = p.set(live,p.state.text());
+const get = p.procedure("ptGet",{ outText: "string" },({ outText }) => [p.set(outText,p.format("",total))]);
+const load = p.set(get.parameters.outText,"");
+const display = (id: string, ...programs: p.Program[]) => adjustment({ id, name: id, effects: [], programs });
+const imported = (value: number) => ({ skStealth: { value, includes: [] } });
+
+test("title dependencies follow exits, procedure results and fields shared between evaluations", () => {
+  const api = createSimulator(buildCatalog("display",[
+    dataFile("Procedures",[compileProcedure(get.definition)]),
+    display("pExit",p.on("display",[p.when(p.atLeast(total,5),[p.stop]),p.set(live,"Low")])),
+    display("pOwn",p.on("display",[store,show])),
+    display("pLater",p.on("display",[store]),p.on("display",[show])),
+    display("pCall",p.on("display",[get.bind,load,get.invoke(),p.set(live,get.parameters.outText)])),
+  ]));
+  const ids = ["pExit","pOwn","pLater","pCall"];
+  const entries = ids.map(id => ({ id }));
+  for (const value of [4,7,4]) {
+    const result = api.evaluate({ character, entries, imported: imported(value) });
+    for (const id of ids) {
+      expect(result.entries[id]!.livename).toBe(value === 7 ? undefined : id === "pExit" ? "Low" : "4");
+      const warnings = result.diagnostics.filter(d => d.id === id && d.field === "livename");
+      expect(warnings).toHaveLength(value === 7 ? 1 : 0);
+      if (value === 7) expect(warnings[0]!.message).toContain("skStealth");
+    }
+  }
+});
+
+test("a later exit cannot hide an earlier title or warn about a nonexistent one", () => {
+  const exit = p.stopIf(p.lt(total,3));
+  const note = p.append(p.textField("livename",p.selection("pChosen").chosen),"!");
+  const weapon = (id: string, ...body: p.Effect[]) => adjustment({ id, name: id, effects: [],
+    inputs: [choose(hero.weapons)], programs: [p.on("display",body)] });
+  const api = createSimulator(buildCatalog("exit",[
+    weapon("pFirst",p.set(live,"Fixed"),exit,note),
+    weapon("pNote",exit,note),
+    display("pCustom",p.on("display",[exit,p.set(p.state.text(),"!")]))
+  ]));
+  const result = api.evaluate({ character, imported: imported(7), entries: [
+    { id: "pFirst", menus: ["blade"] }, { id: "pNote", menus: ["blade"] }, { id: "pCustom" },
+  ] });
+  expect(result.blocked).toEqual([]);
+  expect(result.entries.pFirst!.livename).toBe("Fixed");
+  expect(result.diagnostics.filter(d => d.field === "livename")).toEqual([]);
+});
+
+test("an annotation belongs to the active feat that displays it", () => {
+  const target = pickOf(record(components.feats,"fTarget"));
+  const api = createSimulator(buildCatalog("cross",catalog({ name: "Feats", records: [
+    feat({ id: "fTarget", name: "Target" }),
+  ] }),adjustment({ id: "pWriter", name: "Writer", effects: [
+    title("Plain"), annotate(target,signed(totalOf(skillBonus(pickOf(skills.stealth))))),
+  ] })));
+  const entries = [{ id: "fTarget", instance: "target" },{ id: "pWriter" }];
+  for (const value of [4,7]) {
+    const result = api.evaluate({ character, entries, imported: imported(value) });
+    expect(result.entries.pWriter!.livename).toBe("Plain");
+    expect(result.entries.target!.livename).toBe(value === 4 ? "+4" : undefined);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance))
+      .toEqual(value === 4 ? [] : ["target"]);
+  }
+});
+
+// A BaseEquip loop can visit several active instances of one definition.
+test("each equipment annotation reports its own instance", () => {
+  const item = wondrousItem({ id: "ioPair", name: "Pair", slot: "neck", cost: 1, effects: [] });
+  const annotateEach = p.forEachPick("BaseEquip",[
+    p.append(p.textField("livename",p.each),p.format("",total)),
+  ], p.tagged("thingid","ioPair"));
+  const conditional = p.when(p.atLeast(total,5),[p.forEachPick("BaseEquip",[
+    p.append(p.textField("livename",p.each),"Ready"),
+  ], p.tagged("thingid","ioPair"))]);
+  const api = createSimulator(buildCatalog("loop",catalog({ name: "Gear", records: [item] }),
+    display("pLoop",p.on("display",[p.set(live,"Fixed"),annotateEach])),
+    display("pGuard",p.on("display",[p.set(live,"Fixed"),conditional]))));
+  for (const id of ["pLoop","pGuard"]) for (const value of [4,7]) {
+    const entries = [{ id: "ioPair", instance: "left" },{ id: "ioPair", instance: "right" },{ id }];
+    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair"] }, entries, imported: imported(value) });
+    expect(result.entries[id]!.livename).toBe("Fixed");
+    for (const instance of ["left","right"])
+      expect(result.entries[instance]!.livename).toBe(value === 4 && id === "pLoop" ? "4" : undefined);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
+      .toEqual(value === 4 ? [] : ["left","right"]);
+  }
+});
