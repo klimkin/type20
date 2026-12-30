@@ -117,7 +117,7 @@ function reviseRanks(awards: RankAward[][], changes: number[], level: number, ou
 }
 
 type Lasting = (base: Character, effects: Entry[]) => Record<string,number>;
-type Exchange = {level:number; replacement:string; lost:Set<string>; added:Set<string>};
+type Exchange = {level:number; original:Entry; replacement:Entry};
 
 // Check the same compiled conditions on either side of the trade. A
 // supplied feat has no recorded qualification and must first be eligible.
@@ -141,21 +141,23 @@ function dependsOnExchange(rule:Definition, facts:Options, before:Set<string>, a
 // Undo trades newest first. Keep both alternatives for independent
 // exchanges, since two lost prerequisites can mask each other. Undoing
 // A -> B requires B to be present, so A and B never coexist by accident.
-function lostPrerequisite(exchanges:Exchange[], known:Set<string>, explicit:Definition[],
-  possible:(check:(facts:Options) => boolean) => boolean) {
+function lostPrerequisite(exchanges:Exchange[], entries:Entry[], known:Set<string>, explicit:Definition[],
+  possible:(check:(facts:Options) => boolean) => boolean, featsOf:(roots:Entry[]) => Set<string>) {
   if (!explicit.length) return;
-  const alternatives = [known];
+  const alternatives = [{roots:entries,feats:known}];
   for (let i=exchanges.length-1; i>=0; i--) {
     const exchange = exchanges[i]!;
     const count = alternatives.length;
     for (let j=0; j<count; j++) {
-      const after = alternatives[j]!;
-      if (!after.has(exchange.replacement)) continue;
-      const before = new Set([...after].filter(id => !exchange.added.has(id)));
-      for (const id of exchange.lost) before.add(id);
+      const {roots,feats:after} = alternatives[j]!;
+      if (!roots.includes(exchange.replacement)) continue;
+      // Re-expand the actual slot, retaining grants with another owner.
+      const prior = roots.map(root => root === exchange.replacement ? exchange.original : root);
+      const before = featsOf(prior);
       for (const rule of explicit)
-        if (possible(facts => dependsOnExchange(rule,facts,before,after))) return exchange.level;
-      alternatives.push(before);
+        if (possible(facts => dependsOnExchange(rule,facts,before,after) &&
+          (after === known || dependsOnExchange(rule,facts,before,known)))) return exchange.level;
+      alternatives.push({roots:prior,feats:before});
     }
   }
 }
@@ -361,6 +363,14 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       return !worn.has(entry) && rule?.component === "Feat" && rule.requirements.length &&
         context.feats.has(entry.id) && !qualifying.has(entry.id) ? [rule] : [];
     });
+    // Expand externally supplied feats independently. A learned copy
+    // can mask an explicit copy under the same instance ID until traded.
+    let external: Entry[] | undefined;
+    function featsOf(roots:Entry[]) {
+      const choices = expand(records,roots,[],classes).active;
+      external ??= expand(records,present.filter(e => !worn.has(e)),[],classes,new Set(),false,false).active;
+      return new Set([...choices,...external].filter(e => records.get(e.id)?.component === "Feat").map(e => e.id));
+    }
     // Save the qualifying facts before adding the selected feat. Later
     // increases, penalties and newly learned alternatives cannot change
     // which prerequisites this character used at the time.
@@ -384,9 +394,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       else {
         const old = entries.find(entry => entry.id === from && !entry.instance)!;
         const remaining = entries.filter(entry => entry !== old);
-        const retained = new Set(expand(records,remaining,[],classes).active.map(entry => entry.id));
-        const lost = new Set(expand(records,entries,[],classes).active.map(entry => entry.id)
-          .filter(key => !retained.has(key)));
+        const retained = featsOf(remaining);
+        const lost = new Set([...featsOf(entries)].filter(key => !retained.has(key)));
         const candidate = hero();
         for (const key of context.feats) if (!lost.has(key)) candidate.feats.add(key);
         const needed = refused.has(level) || [...candidate.feats].some(key => {
@@ -402,15 +411,15 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         else {
           qualifying.delete(from);
           remember(to,candidate.feats);
-          entries[entries.indexOf(old)] = {id:to};
+          const replacement = {id:to};
+          entries[entries.indexOf(old)] = replacement;
           choices.combatFeat![choices.combatFeat!.indexOf(from)] = to;
           fighterBonuses.delete(from);
           fighterBonuses.add(to);
           for (const key of lost) learned.delete(key);
           context.feats.clear();
           refresh();
-          const added = new Set([...context.feats].filter(key => !candidate.feats.has(key)));
-          exchanges.push({level,replacement:to,lost,added});
+          exchanges.push({level,original:old,replacement});
         }
       }
     }
@@ -493,7 +502,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       }
       pending = deferred;
     }
-    const invalid = lostPrerequisite(exchanges,context.feats,explicit,possible);
+    const invalid = lostPrerequisite(exchanges,entries,context.feats,explicit,possible,featsOf);
     if (invalid !== undefined) return invalid;
     for (const [field, slots] of Object.entries(budget)) {
       const remaining = slots - (accepted[field] ?? 0);

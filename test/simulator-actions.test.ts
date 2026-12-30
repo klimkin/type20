@@ -399,9 +399,11 @@ test("supplied prerequisites distinguish independent trades from a replacement c
     prerequisite("A",hasFeat(a)),prerequisite("B",hasFeat(b)),prerequisite("BAB",atLeast(baseAttack,n))]});
   const either = feat({id:"fEither",name:"Either",requirements:[
     prerequisite("A or C",any(hasFeat(a),hasFeat(c))),prerequisite("BAB",atLeast(baseAttack,10))]});
+  const alternative = feat({id:"fAlt",name:"Alternative",requirements:[
+    prerequisite("A or D",any(hasFeat(a),hasFeat(d))),prerequisite("BAB",atLeast(baseAttack,10))]});
   const progression = {...coreProgression,featCategories:{combatFeat:["fA","fB","fC","fD"]}};
   const engine = createSimulator(buildRulesPackage({revision:"series",progression},
-    catalog({name:"Series",records:[a,b,c,d,both(4),both(8),both(10),either]})));
+    catalog({name:"Series",records:[a,b,c,d,both(4),both(8),both(10),either,alternative]})));
   const step = {class:"Fighter",roll:5};
   const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
   const swap = (from:string,to:string) => ({...step,replaceCombatFeat:{from,to}});
@@ -416,11 +418,43 @@ test("supplied prerequisites distinguish independent trades from a replacement c
   const chain = run([...first,step,step,step,swap("fC","fD"),step,step],"fEither");
   expect(chain.choices.combatFeat).toEqual(["fC","fB"]);
   expect(chain.issues).toMatchObject([{level:8,field:"replaceCombatFeat"}]);
+  // D satisfies the alternative when BAB reaches 10. Trading back to A
+  // likewise restores the original requirement before it becomes relevant.
+  const later = run([...first,step,step,step,swap("fB","fD"),step,step],"fAlt");
+  expect(later.choices.combatFeat).toEqual(["fC","fD"]);
+  expect(later.issues).toEqual([]);
+  const restored = run([...first,step,step,step,swap("fC","fA"),step,step],"fBoth10");
+  expect(restored.choices.combatFeat).toEqual(["fA","fB"]);
+  expect(restored.issues).toEqual([]);
   const same = [take("fA"),step,step,{...swap("fA","fC"),...take("fB")}];
   for (const levels of [same,[...same,step]]) {
     expect(run(levels,"fBoth4",4).choices.combatFeat).toEqual(["fA","fB"]);
     expect(run(levels,"fBoth4",5).choices.combatFeat).toEqual([levels.length === 4 ? "fC" : "fA","fB"]);
   }
+});
+
+// Core Fighter, Bonus Feats, and the simulator's shared grant contract.
+// Trading a feat removes only the grants that lose their final source.
+test("an independent copy survives an exchange or the removal of its granting feat", () => {
+  const extra = feat({id:"fExtra",name:"Extra"});
+  const pack = feat({id:"fPack",name:"Pack",grants:["fExtra"]});
+  const needs = feat({id:"fNeeds",name:"Needs Old",requirements:[prerequisite("Old",hasFeat(old))]});
+  const both = feat({id:"fBoth",name:"Needs both",requirements:[
+    prerequisite("Old",hasFeat(old)),prerequisite("Extra",hasFeat(extra)),prerequisite("BAB",atLeast(baseAttack,10))]});
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fPack"]}};
+  const engine = createSimulator(buildRulesPackage({revision:"owners",progression},
+    catalog({name:"Owners",records:[old,extra,pack,needs,both]})));
+  const step = {class:"Fighter",roll:5};
+  const levels = [{...step,choices:{combatFeat:["fOld"]}},step,step,
+    {...step,replaceCombatFeat:{from:"fOld",to:"fPack"}},step,step,step,step,step,step];
+  const run = (entries:Request["entries"]) => engine.evaluate({entries,build:{levels,scores,speed:30}}).advancement!;
+  expect(run([{id:"fBoth"}]).choices.combatFeat).toEqual(["fPack"]);
+  const independent = run([{id:"fBoth"},{id:"fExtra",permanentFromLevel:5}]);
+  expect(independent.choices.combatFeat).toEqual(["fOld"]);
+  expect(independent.issues).toMatchObject([{level:4,field:"replaceCombatFeat"}]);
+  const retained = run([{id:"fNeeds"},{id:"fOld",permanentFromLevel:3}]);
+  expect(retained.choices.combatFeat).toEqual(["fPack"]);
+  expect(retained.issues).toEqual([]);
 });
 
 // Core Skills, Acquiring Skills. Intelligence 11 to 12 adds a rank per
