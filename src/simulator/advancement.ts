@@ -398,11 +398,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       // Replay hidden choices without their covering items. Other items
       // still occupy their slots and may host the choices' grants.
       const hidden = eligible.filter(e => !worn.has(e) && !shared.includes(e));
-      if (hidden.length) {
-        const covered = new Set(hidden.map(e => e.id));
-        const uncovered = share(eligible.filter(e => !worn.has(e) || !covered.has(e.id)));
+      for (const id of new Set(hidden.map(e => e.id))) {
+        const uncovered = share(eligible.filter(e => !worn.has(e) || e.id !== id));
         const history = expand(records,uncovered,[],classes,new Set(),classic,false);
-        supplied.push(...ownedFeats(records,history,hidden));
+        supplied.push(...ownedFeats(records,history,hidden.filter(e => e.id === id)));
       }
       const owned = new Set([...suppliedHistory,...supplied]);
       for (const item of selected) if (records.get(item.id)?.component === "Feat") owned.add(item.id);

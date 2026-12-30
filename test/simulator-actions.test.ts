@@ -747,6 +747,20 @@ test("covering a disabled parent leaves its other grant hosts in place", () => {
   const api = createSimulator(buildRulesPackage({revision:"hosts",progression},catalog({name:"Hosts",records})));
   const step = {class:"Fighter",roll:5};
   const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
+  // While checking Pack, the item covering Other must still occupy
+  // its own instance. Only that item can block the grant of Old here.
+  for (const id of ["fPack","fOld"]) for (const blocked of [false,true]) {
+    const disabled = {tags:["Helper.FtDisable"],permanentFromLevel:1};
+    const entries = [{...disabled,id:"fPack",instance:"p"},{...disabled,id:"fOther",instance:blocked ? "q" : "fOld"}];
+    const ring = {location:"equipped" as const,weight:0,permanentFromLevel:1};
+    const other = {...ring,id:"iOther",rule:"fOther",instance:blocked ? "fOld" : "q"};
+    const pack = {...ring,id:"iPack",rule:"fPack",instance:"r"};
+    for (const items of [[other],[other,pack],[pack,other]]) {
+      const result = api.evaluate({entries,build:{levels:[take(id)],scores,speed:30},equipment:{size:"medium",items}});
+      expect(result.advancement!.issues.filter(i => i.field === "combatFeat").map(i => i.message))
+        .toEqual(blocked ? [] : ["Missing, automatic or duplicate feat"]);
+    }
+  }
   for (const parent of ["fPack","fGuard"]) for (const rules of [["fOld"],["fOld",parent],[parent,"fOld"]]) {
     const items = rules.map(rule => ({id:"i"+rule,instance:"ring"+rule,location:"equipped" as const,
       weight:0,rule,permanentFromLevel:1}));
