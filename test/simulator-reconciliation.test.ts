@@ -375,6 +375,61 @@ test("missing class, feature and learned grant definitions block even scoped poo
   }
 });
 
+// Advancement contract. All choices at a level share their starting
+// scores and purchased ranks. A failed grant blocks the final result.
+test("a missing grant cannot change another choice by moving between same-level slots", () => {
+  const host = feat({id:"fHost",name:"Host",grants:["pGhost"]});
+  const climb = feat({id:"fClimb",name:"Climb",requirements:[prerequisite("Climb 1",atLeast(skillRanks(skills.climb),1))]});
+  const sim = createSimulator(buildRulesPackage({revision:"order",
+    progression:{...coreProgression,featCategories:{combatFeat:["fHost","fClimb","fAim"]}}},
+    catalog({name:"Choices",records:[aim,host,climb]})));
+  for (const id of ["fAim","fClimb"]) for (const order of [["fHost",id],[id,"fHost"]]) {
+    for (const choices of [{feat:order},{feat:order.slice(0,1),combatFeat:order.slice(1)}]) {
+      const levels = [{class:"Fighter",choices,ranks:["skClimb"]}];
+      const result = sim.evaluate({build:{scores:{...scores,aINT:16},speed:30,races:["rHuman"],levels},entries:[]});
+      const replay = result.advancement!;
+      expect(Object.values(replay.choices).flat().sort()).toEqual([id,"fHost"].sort());
+      expect(replay.issues).toEqual([]);
+      expect(replay.missingPermanentDefinitions).toEqual(["pGhost"]);
+      expect(replay.ranks).toBeUndefined();
+      expect(replay.unresolvedRanks).toContain("skClimb");
+      expect(replay.permanentScores).toEqual({});
+    }
+  }
+});
+
+// Simulator recovery contract and Core Wizard, Foresight. Foretell is
+// earned at Wizard 8. Both pools refresh daily even if capacity is unknown.
+test("a missing class preserves spending, recovery and uncertainty about later purchases", () => {
+  const wizardLevel = {class:"Wizard",roll:4};
+  const first = {...wizardLevel,choices:{school:["foresight"]}};
+  const levels = [first,...Array.from({length:7},() => wizardLevel)];
+  const whole = {build:{scores:{...scores,aINT:16},speed:30,levels},entries:[],spent:{prescience:1,foretell:1}};
+  for (const index of [0,1,8]) {
+    const steps = [...levels.slice(0,index),{class:"Monk",roll:4},...levels.slice(index)];
+    const input = {...whole,build:{...whole.build,levels:steps}};
+    const sheet = api.evaluate(input);
+    expect(sheet.unresolvedPools.map(p => p.id).sort()).toEqual(["foretell","prescience"]);
+    expect(sheet.diagnostics.some(d => d.message.includes("no longer available"))).toBe(false);
+    expect(api.preview(whole,input.build).conflicts.some(c => c.message.includes("would disappear"))).toBe(false);
+    for (const id of ["foretell","prescience"]) expect(api.resolve(input,"feature/"+id).change).toBeUndefined();
+    expect(api.rest(input,{newDay:true}).next!.spent).toEqual({prescience:0,foretell:0});
+    expect(api.spells(input,mage).capacityStatus).toBe("unresolved");
+  }
+  for (const purchases of [[0],[1],[2],[0,2]]) {
+    const steps = [first,{class:"Monk",roll:4},wizardLevel].map((s,i) =>
+      ({...s,ranks:purchases.includes(i) ? ["skSpellcr"] : []}));
+    const result = api.evaluate({...whole,build:{...whole.build,levels:steps}});
+    const known = purchases.every(i => i < 1);
+    expect(result.advancement!.unresolvedRanks.includes("skSpellcr")).toBe(!known);
+    expect(result.checks.skSpellcr!.ranks).toBe(known ? 1 : undefined);
+    expect(result.checks.skSpellcr!.reasons).not.toContain("Training required");
+  }
+  const dated = {...whole,entries:[{id:"pMissing",permanentFromLevel:2}]};
+  expect(api.resolve(dated,"feature/foretell").change).toBeUndefined();
+  expect(api.spells(dated,{...mage,capacityScores:{aINT:18}}).capacityStatus).toBe("unresolved");
+});
+
 // Core Wizard, Familiar Basics. The familiar uses the greater rank
 // count. Neither an unresolved comparison nor a missing dated rule
 // supplies an upper bound (simulator unknown-information contract).

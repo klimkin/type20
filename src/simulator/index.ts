@@ -282,13 +282,13 @@ export function createSimulator(catalog: RulePackage) {
       if (base.level === build.levels.length) for (const entry of currentOnly) occupied.add(key(entry));
       const blocked = new Set(roots.map(key).filter(id => occupied.has(id)));
       const {result,unknown,attempted} = resolveRules(base,roots,classic,issues,blocked);
-      const unbounded = [...attempted].some(e => !records.has(e.id));
+      const missing = [...attempted].filter(e => !records.has(e.id)).map(e => e.id);
       const scores = Object.fromEntries(Object.entries(result.scores).filter(([id,value]) =>
-        !unbounded && !unknown.has(id) && Number.isFinite(value) && Object.hasOwn(base.scores ?? {},id)));
+        !missing.length && !unknown.has(id) && Number.isFinite(value) && Object.hasOwn(base.scores ?? {},id)));
       const errors = new Set(issues.map(d => d.message));
       if (Object.keys(base.scores ?? {}).some(id => !Object.hasOwn(scores,id)))
         for (const id of blocked) errors.add("Duplicate instance ID: " + id);
-      return {scores,errors:[...errors]};
+      return {scores,errors:[...errors],missing};
     },worn,classic);
     const base = advancement?.character ?? request.character!;
     const loadout = request.equipment ?? base.equipment;
@@ -769,7 +769,11 @@ export function createSimulator(catalog: RulePackage) {
     }
     const result = evaluate(request);
     const character = result.advancement?.character ?? request.character!;
-    const level = character.classes?.[caster.class];
+    const truncated = !!request.build && result.level < request.build.levels.length;
+    // A class after the break is still a requested caster. Keep the
+    // unresolved API available without publishing a derived level.
+    const level = truncated ? request.build.levels.filter(step => step.class === caster.class).length :
+      character.classes?.[caster.class];
     const attribute = caster.class === "Wizard" ? "aINT" : "aWIS";
     const score = result.scores[attribute];
     if (!catalog.spells || !level) throw Error("Missing spell list or casting class level");
@@ -785,7 +789,7 @@ export function createSimulator(catalog: RulePackage) {
     const { incompleteProgression } = result;
     const castingResult = casting(catalog.spells, { ...source, casterLevel: cl }, { context:result.context,level, score, charisma,
       incompleteProgression,
-      ...(!incompleteProgression && source.bond === "familiar" && caster.class === "Wizard" &&
+      ...(!truncated && source.bond === "familiar" && caster.class === "Wizard" &&
         { familiarStats:familiarStats(level,character,result.level,result.maximumHP,caster.familiar?.base) }),
       ...(result.gear && {failure:result.gear.failure,hands:castingHands(result.gear.hands,result.equipment),
         equipment:result.equipment}),

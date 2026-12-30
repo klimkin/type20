@@ -135,7 +135,7 @@ function reviseRanks(awards: RankAward[][], changes: number[], level: number, ou
 }
 
 type Scores = Partial<Build["scores"]>;
-type Lasting = (base: Character, effects: Entry[], peers:Entry[]) => { scores:Scores; errors:string[] };
+type Lasting = (base: Character, effects: Entry[], peers:Entry[]) => { scores:Scores; errors:string[]; missing:string[] };
 type ScoreStatus = "calculated" | "unresolved";
 type ScoreConflict = {reserved:Entry[]; rejected:Set<string>; released?:string};
 type Exchange = {level:number; original:Entry; replacement:Entry; lost:Set<string>};
@@ -241,6 +241,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const issues: Issue[] = [];
   const missingDefinitions = new Set<string>();
   const missingPermanentDefinitions = new Set<string>();
+  function missingPermanent(rule:string) {
+    missingDefinitions.add(rule);
+    missingPermanentDefinitions.add(rule);
+  }
   for (const id of new Set(build.races)) if (!Object.hasOwn(races,id)) {
     missingDefinitions.add(id);
     issues.push({level:1,field:"race",id,message:"No race rules in this progression"});
@@ -279,15 +283,12 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   if (build.levels.length > 20) throw Error("Core advancement ends at 20");
   for (const [index, pick] of build.levels.entries()) {
     const priorRanks = pick.ranks?.length ? {...ranks} : undefined;
-    function missingPermanent(rule:string) {
-      // Grants are discovered after this step's rank allocation. Only
-      // ranks earned before that step remain a proven minimum.
+    function invalidateStep() {
+      // Only ranks earned before the incomplete step are a proven minimum.
       if (priorRanks) for (const skill of pick.ranks!) if (skillAbility(catalog,skill)) {
         unresolvedRanks.add(skill);
         ranks[skill] = priorRanks[skill] ?? 0;
       }
-      missingDefinitions.add(rule);
-      missingPermanentDefinitions.add(rule);
       permanentScores = {};
       rankBudgetKnown = false;
     }
@@ -297,6 +298,9 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     const spec = Object.hasOwn(catalog.classes, id) && catalog.classes[id];
     if (!spec) {
       missingPermanent(id);
+      invalidateStep();
+      for (const later of build.levels.slice(index+1))
+        for (const skill of later.ranks ?? []) if (skillAbility(catalog,skill)) unresolvedRanks.add(skill);
       issue("class", id, "Missing class definition");
       break;
     }
@@ -333,6 +337,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         ...entries.filter(e => instanceKey(e) !== conflict.released),...conflict.reserved];
       try {
         const adjusted = lasting({ ...build, scores, skills:skillTable(), saves, bab, classes, level }, permanent, peers);
+        for (const missing of adjusted.missing) missingPermanent(missing);
         permanentScores = adjusted.scores;
         if (adjusted.errors.length) {
           scoreStatus = "unresolved";
@@ -497,6 +502,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       return current;
     }
     const current = refresh();
+    // Every same-level choice uses the facts available after automatic
+    // features. Apply failures discovered in those choices together
+    // after the selection pass, independent of slot or array order.
+    if (missingPermanentDefinitions.size) invalidateStep();
     function rankFacts(open = 0) {
       const missing = new Set(unresolvedRanks);
       return new Proxy({...ranks}, { get: (values, key: string) =>
@@ -765,6 +774,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       if (remaining > 0) outstanding.push({ level, field, remaining });
     }
     if (missingPermanentDefinitions.size) {
+      invalidateStep();
       scoreStatus = "unresolved";
       allowance = undefined;
     }

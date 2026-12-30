@@ -123,8 +123,8 @@ from independent rules when an undated definition is absent. Those
 totals list the missing instances in `omittedRules`. An unknown
 permanent definition prevents even that preview. This includes a missing
 class, an unlocked feature rule or a grant from a learned feat.
-`advancement.missingPermanentDefinitions` lists absent classes, unlocked
-rule definitions and missing grants of accepted choices. When
+`advancement.missingPermanentDefinitions` lists absent classes, dated
+rules, unlocked rule definitions and missing grants of accepted choices. When
 `incompleteProgression` is true, the history describes only the steps
 the engine could replay. Even a scoped request withholds lasting scores,
 pool maxima, caster level and spell capacity. Resolve the missing rules
@@ -133,6 +133,14 @@ of unavailable build rules. Complete play also blocks an unknown race,
 option or feat, even when advancement rejected the choice for lack of a
 slot. A duplicate or over-budget choice of a known rule remains a build
 issue without marking that definition missing.
+
+Choices at the same level use the scores and ranks available when
+selection starts. A missing grant discovered during selection makes
+the resulting scores and rank budget unresolved in either choice order.
+If a missing class stops replay, purchases at that step and later stay
+unresolved. Saved spending on catalog pools keeps its recovery schedule
+even when replay stops before the unlock. This permits a daily reset
+without authorizing a new use.
 
 To propose a cost, include `resources: [{ id: "daily", maximum: 3, spent: 1 }]`
 and `controls: [{ instance: "gift-1", pool: "daily", cost: 1 }]` in the

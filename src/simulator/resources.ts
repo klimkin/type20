@@ -25,7 +25,10 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
   const total = character.level ?? Object.values(character.classes ?? {}).reduce((a,b) => a+b,0);
   for (const rule of rules) {
     const level = rule.class ? character.classes?.[rule.class] : total;
-    if ((rule.class && !level) || (rule.feature && !features[rule.feature])) continue;
+    const unlocked = (!rule.class || level) && (!rule.feature || features[rule.feature]);
+    // A truncated replay cannot prove that a saved pool was lost.
+    // Keep its spending and recovery schedule without creating a control.
+    if (!unlocked && !(incompleteProgression && Object.hasOwn(request.spent ?? {},rule.id))) continue;
     const score = rule.ability && lasting?.[rule.ability];
     const id = rule.id;
     const state = {id,spent:request.spent?.[id] ?? 0,...(rule.recovery && {recovery:rule.recovery})};
@@ -37,6 +40,7 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
         (score === undefined ? 0 : modifier(score)));
       resources.push({ ...state, maximum });
     }
+    if (!unlocked) continue;
     if (rule.feature && !rule.controls.length) {
       const instance = "feature/" + rule.feature;
       active.add(instance);
