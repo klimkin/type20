@@ -395,13 +395,14 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       const shared = share(eligible);
       const group = expand(records,shared,[],classes,new Set(),classic,false);
       const supplied = ownedFeats(records,group,shared.filter(e => !worn.has(e)));
-      // A disabled copy hidden by a ring retains only what it would
-      // have earned alongside the other permanent entries without gear.
-      const permanent = eligible.filter(e => !worn.has(e));
-      const hidden = permanent.filter(e => !shared.includes(e));
+      // Replay hidden choices without their covering items. Other items
+      // still occupy their slots and may host the choices' grants.
+      const hidden = eligible.filter(e => !worn.has(e) && !shared.includes(e));
       if (hidden.length) {
-        const unassisted = expand(records,permanent,[],classes,new Set(),classic,false);
-        supplied.push(...ownedFeats(records,unassisted,hidden));
+        const covered = new Set(hidden.map(e => e.id));
+        const uncovered = share(eligible.filter(e => !worn.has(e) || !covered.has(e.id)));
+        const history = expand(records,uncovered,[],classes,new Set(),classic,false);
+        supplied.push(...ownedFeats(records,history,hidden));
       }
       const owned = new Set([...suppliedHistory,...supplied]);
       for (const item of selected) if (records.get(item.id)?.component === "Feat") owned.add(item.id);

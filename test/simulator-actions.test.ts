@@ -735,6 +735,35 @@ test("a ring cannot merge sibling grants or erase a supplied feat hidden by shar
   }
 });
 
+// Simulator shared grants and Core Fighter, Bonus Feats. A second ring
+// can host Old for a hidden choice as well as for its equipped copy.
+test("covering a disabled parent leaves its other grant hosts in place", () => {
+  const original = feat({id:"fNew",name:"New"});
+  const records = [old,original,feat({id:"fOther",name:"Other"}),feat({id:"fExtra",name:"Extra"}),
+    feat({id:"fKit",name:"Kit",grants:["fOld","fExtra"]}),
+    feat({id:"fPack",name:"Pack",grants:["fOld"]}),
+    feat({id:"fGuard",name:"Guard",grants:["fOld"],requirements:[prerequisite("New",hasFeat(original))]})];
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew","fExtra","fKit","fPack"]}};
+  const api = createSimulator(buildRulesPackage({revision:"hosts",progression},catalog({name:"Hosts",records})));
+  const step = {class:"Fighter",roll:5};
+  const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
+  for (const parent of ["fPack","fGuard"]) for (const rules of [["fOld"],["fOld",parent],[parent,"fOld"]]) {
+    const items = rules.map(rule => ({id:"i"+rule,instance:"ring"+rule,location:"equipped" as const,
+      weight:0,rule,permanentFromLevel:1}));
+    const run = (levels:Level[],start=1) => api.evaluate({build:{levels,scores,speed:30},equipment:{size:"medium",items},
+      entries:[{id:parent,instance:"p",tags:["Helper.FtDisable"],permanentFromLevel:start},
+        {id:"fOther",instance:"fOld",permanentFromLevel:start}]}).advancement!;
+    if (parent === "fPack") {
+      for (const id of ["fPack","fOld"])
+        expect(run([take(id)]).issues).toMatchObject([{id,message:"Missing, automatic or duplicate feat"}]);
+      expect(run([take("fKit"),take("fPack")],2).choices.combatFeat).toEqual(["fKit"]);
+    } else {
+      const result = run([take("fNew"),step,step,{...step,replaceCombatFeat:{from:"fNew",to:"fExtra"}}]);
+      expect(result.issues).toMatchObject([{level:4,field:"replaceCombatFeat",message:"Cannot replace a prerequisite feat"}]);
+    }
+  }
+});
+
 // Core Fighter, Bonus Feats. A later blocked ring implicates the exchange
 // of that particular prerequisite, and only for a feat already chosen.
 test("lost item access identifies the responsible fighter exchange", () => {
