@@ -199,6 +199,29 @@ test("remove an item toggle entry when unequipping it", () => {
   }
 });
 
+// Pathfinder import contract in docs/simulator.md. The rings confer a
+// single Guard feat, whose active effect grants +2 Will.
+test("two rings use one toggle entry and reject a second switch", () => {
+  const engine = createSimulator(buildCatalog("rings",catalog({name:"Guard",records:[
+    feat({id:"fGuard",name:"Guard",toggle:true,effects:[add(checks.will,2)]}),
+  ]})));
+  const items = ["left","right"].map(instance =>
+    ({id:"ring",instance,location:"equipped" as const,weight:0,slot:"ring"}));
+  const request = {character,equipment:{size:"medium" as const,items}};
+  const pick = (instance:string,abilActive:number) => ({id:"fGuard",instance,fields:{gIsEquip:1,abilActive}});
+  const imported = {svWill:{value:2,includes:["guard"]}};
+  for (const [left,right,bonus] of [[0,0,0],[0,1,2],[1,0,2],[1,1,2]] as const) {
+    const entries = [pick("guard",left || right)];
+    const active = engine.evaluate({...request,entries});
+    expect(active.totals.svWill!.value).toBe(bonus);
+    expect(active.diagnostics.some(d => d.message === "Duplicate feat")).toBe(false);
+    expect(engine.evaluate({...request,entries,imported}).totals.svWill!.status).toBe(bonus ? "imported" : "unresolved");
+    const duplicate = engine.evaluate({...request,entries:[pick("first",left),pick("second",right)]});
+    expect(duplicate.totals.svWill!.value).toBe(left ? 2 : 0);
+    expect(duplicate.diagnostics.filter(d => d.message === "Duplicate feat").map(d => d.instance)).toEqual(["second"]);
+  }
+});
+
 // A missing menu choice belongs to the explicit pick. The charged item
 // needs only its own rule and grants. The independent class feat needs CHA.
 test("validating a charge ignores failures in unrelated class mechanics", () => {

@@ -271,12 +271,18 @@ and supply an entry with a distinct instance ID while equipped. Set
 A feat can ignore `gIsEquip`, so remove its entry when unequipped.
 
 In Pathfinder mode, supply **one entry per shared toggle feat**.
-Duplicate entries trigger a diagnostic and only the first switch counts.
-For example, if two rings confer the same toggle feat, keep one stable
-entry while either ring is worn. Set `abilActive` to 1 if either worn
-ring is active, otherwise 0. Remove the entry when neither is worn.
+For example, if two rings are the only sources of the feat, keep one
+stable entry while either ring is worn. Set `abilActive` to 1 if either
+worn ring is active, otherwise 0. Remove the entry when neither is worn.
 Use the shared entry's ID for its effects in imports. Include each
 physical item's ID for its own armor bonus or penalty.
+
+This example assumes a supplied character. Duplicate explicit feat
+entries trigger a diagnostic and only the first switch counts. In a
+level-by-level build, an undated explicit entry counts as a starting
+feat and can invalidate a later choice of that feat. Keep a learned
+feat in its level choice. A separate item switch for that same learned
+feat is unsupported.
 
 A dated item can satisfy a prerequisite without preventing the character
 from learning the same feat independently.
