@@ -40,6 +40,7 @@ export function library(caster: Caster, lookup: (id:string) => Spell | undefined
     const level = Number(key);
     const grant = grants[level - 1];
     if (!grant || String(level) !== key) return ["Wizard level unavailable: " + key];
+    if (grant.intelligence === undefined) return ["Unresolved Intelligence at wizard level " + key];
     const reasons:string[] = [];
     if (spells.length !== grant.count) reasons.push("Wrong spell count at wizard level " + key);
     for (const id of spells) {

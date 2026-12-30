@@ -7,7 +7,7 @@ import { chronological, point, program } from "./schedule";
 const attributes = ["aSTR", "aDEX", "aCON", "aINT", "aWIS", "aCHA"] as const;
 type Attribute = typeof attributes[number];
 const saves = { svFort: "aCON", svRef: "aDEX", svWill: "aWIS" } as const;
-type Skill = { base: number; ability?: Attribute; knowledge?: boolean; ranks?: number; trainedOnly?: boolean };
+type Skill = { base: number; ability?: Attribute; knowledge?: boolean; ranks?: number; ranksUnresolved?: boolean; trainedOnly?: boolean };
 type Weapon = {
   attack: number;
   damage: number;
@@ -230,7 +230,8 @@ function native(base: Character, changes: Change[]) {
     }),
     at("PostAttr", 5000, () => { natural = delta("mNatural"); }),
     at("PostAttr", 11000, () => {
-      options.ranks = Object.fromEntries(Object.entries(skills).map(([id, skill]) => [id, skill.ranks ?? 0]));
+      options.ranks = Object.fromEntries(Object.entries(skills).filter(([,skill]) => !skill.ranksUnresolved)
+        .map(([id, skill]) => [id, skill.ranks ?? 0]));
     }),
     at("PostAttr", 15000, () => inherit("damage")),
     at("PostAttr", 21000, () => inherit("attack")),
@@ -252,6 +253,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
   const procedures = catalog.procedures.map(entries => new Map(entries));
   return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
+    const abilityReads = new Map<Entry, Set<string>>();
     const conditions: (Source & Decision)[] = [];
     const titles: { checks: Set<string>; reads: Set<Fields>; writes: Set<Fields> }[] = [];
     const { h, options, components, scores, modifiers, totals, attacks, local, inherited, picks, events, checkTargets, gear } =
@@ -329,6 +331,9 @@ export function evaluator(catalog: RulePackage, explain = false) {
         const missing = new Set<string>();
         const start = changes.length;
         const onAbility = (attribute: string) => {
+          const reads = abilityReads.get(entry) ?? new Set<string>();
+          reads.add(attribute);
+          abilityReads.set(entry,reads);
           if (!Object.hasOwn(base.scores ?? {}, attribute)) missing.add(attribute);
         };
         const onWrite = (owner: Fields, field: string, amount: number) => {
@@ -386,6 +391,6 @@ export function evaluator(catalog: RulePackage, explain = false) {
         }
       }
     }
-    return { gear: gear(), local, inherited, changes, conditions, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+    return { gear: gear(), local, inherited, changes, conditions, checkReads, abilityReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
   };
 }

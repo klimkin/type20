@@ -1,5 +1,12 @@
 # Testing character results
 
+**Unknown information must remain unknown. Failed calculations must never silently become authoritative results.**
+
+Use a field only when its inputs are resolved. A saved value in
+`lastKnown` is historical evidence. Replaying a failed rule without its
+writes can recover independent facts. It cannot establish that the
+missing contribution was zero.
+
 The [Pathfinder simulator](../src/simulator/index.ts) runs supported rules on
 a supplied character. The public API and the [test adapter](../test/simulation/pathfinder.ts)
 share an evaluator. Neither requires a Hero Lab install.
@@ -332,14 +339,24 @@ The ordinary feat slots at a level share
 the same starting access and can supply prerequisites for each other.
 
 Before accepting a build, check both `advancement.issues` and sheet
-`diagnostics` (in a preview, `issues` and `conflicts`). A dated source
-can collide with a learned feat or an undated entry only on the sheet,
-leaving the advancement calculation without a `scores` issue.
-If dated sources conflict during permanent score evaluation,
-the affected level falls back to base scores, even for unrelated ability
-bonuses. Rules can depend on each other's results. Treat rank budgets,
-HP and score-dependent choices as provisional until you correct the
-conflict and replay the build.
+`diagnostics` (in a preview, `issues` and `conflicts`). A dated rule
+can collide with a previously learned feat or an undated entry.
+The permanent pass checks those occupied IDs without applying any
+temporary bonuses. A failed pass sets `advancement.scoreStatus` and the
+affected history steps to `unresolved`. Each step lists `unresolvedScores`.
+Independently verified scores remain usable. For example, a failed
+Will adjustment cannot cancel an unrelated Intelligence bonus.
+
+Missing scores are absent from `permanentScores` and the corresponding
+ability's `lasting` field. Dependent prerequisites cannot pass on base
+scores alone. Unknown Intelligence withholds rank awards, the cumulative
+budget and open rank choices. `unresolvedRanks` lists affected skill
+selections. The original build retains them for replay. Unknown
+Constitution withholds HP. A missing resource maximum cannot authorize
+spending. Check `capacityStatus` before interpreting empty spell slot
+lists. An unresolved Wizard step cannot use today's Intelligence to
+justify an earlier spell choice. Explicit capacity and historical
+overrides still describe only their designated scores and levels.
 
 An equipped item's `rule` with `permanentFromLevel` can satisfy a
 prerequisite without preventing independent acquisition of that feat.

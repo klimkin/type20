@@ -97,7 +97,7 @@ type CastingFacts = {
   failure?:number;
   hands?:number;
   limits: string[];
-  intelligence?: number[];
+  intelligence?: (number | undefined)[];
   metamagic?: (id:string,tags:readonly string[]) => { reasons:string[]; slotIncrease?:number; effect?:string };
   restricted: boolean;
   level: number;
@@ -215,7 +215,7 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (score === undefined || capacity === undefined) reasons.push("Unresolved casting score");
     const occupied = pick.slots.map(id => slots.find(slot => slot.id === id));
     const first = occupied[0];
-    if (!spell || !first) return ["Unknown spell or slot"];
+    if (!spell || !first) return [...reasons,"Unknown spell or slot"];
     if (occupied.length !== (opposition(spell) ? 2 : 1) || new Set(pick.slots).size !== pick.slots.length ||
       occupied.some(slot => slot?.level !== first.level)) reasons.push("Incorrect slot count or level");
     if (occupied.some(slot => slot?.type === "school" && spell.school !== school))
@@ -281,8 +281,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     if (!polarity || maximum === undefined || facts.charisma === undefined || wizard) reasons.push("Cleric, polarity and Charisma required");
     const spent = caster.channelSpent ?? 0;
     if (!Number.isSafeInteger(spent) || spent < 0) reasons.push("Invalid channel spending");
-    const remaining = (maximum ?? 0) - spent;
-    if (remaining <= 0) reasons.push("No channel uses remaining");
+    const remaining = maximum === undefined ? undefined : maximum - spent;
+    if (remaining !== undefined && remaining <= 0) reasons.push("No channel uses remaining");
     const living = (polarity === "positive") === (kind === "heal");
     const targets = area && recipients(area,living ? "living" : "undead",kind === "heal",Math.ceil(level / 2),
       !!caster.selectiveChannel,facts.charisma,reasons);
@@ -525,13 +525,14 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
   const learning = !free ? [] : Array.from({ length:level },(_,i) => {
     const step = i+1;
     const history = facts.intelligence?.[i];
-    const override = history === undefined ? facts.capacity :
+    const built = !!facts.intelligence?.length;
+    const override = !built ? facts.capacity :
       facts.currentWizard && step === level ? caster.capacityScores?.aINT : undefined;
     if (i && override !== undefined && !caster.learned?.[step])
       overrides.set(step,override);
     const recorded = caster.learned?.[step] && caster.learningOverrides?.[step];
     return { level:step, count:i ? 2 : free.firstLevel, highest:progression[i]!.length - 1,
-      intelligence:i ? recorded ?? overrides.get(step) ?? history ?? facts.baseIntelligence : facts.initial };
+      intelligence:i ? recorded ?? overrides.get(step) ?? (built ? history : facts.baseIntelligence) : facts.initial };
   });
   function unavailable(id:string) {
     const reasons = [...preparationIssues.find(issue => issue.preparation === id)?.reasons ?? []];
@@ -550,7 +551,8 @@ export function casting(list: SpellList, caster: Caster, facts: CastingFacts, po
     const pick = caster.preparations.find(p => p.slots.includes(slot.id));
     return { ...slot, state:!pick ? "open" : pick.spent ? "spent" : "prepared", preparation:pick?.id };
   });
-  return { source: caster.id, daily, slots, occupancy, preparationIssues, ...(concentration !== undefined && { concentration }), casterLevel: cl,
+  return { source: caster.id, capacityStatus: capacity === undefined ? "unresolved" as const : "calculated" as const,
+    daily, slots, occupancy, preparationIssues, ...(concentration !== undefined && { concentration }), casterLevel: cl,
     ...(facts.resistanceCheck !== undefined && { resistanceCheck: facts.resistanceCheck }), prepare, channel, ...volumes, cast,
     ...(free && { free }), domainPower, ...(familiar && { familiar }),
     ...(facts.familiarStats && {familiarStats:facts.familiarStats}) };

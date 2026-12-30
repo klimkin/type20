@@ -116,7 +116,9 @@ function reviseRanks(awards: RankAward[][], changes: number[], level: number, ou
   return delta;
 }
 
-type Lasting = (base: Character, effects: Entry[]) => Record<string,number>;
+type Scores = Partial<Build["scores"]>;
+type Lasting = (base: Character, effects: Entry[], peers:Entry[]) => { scores:Scores; errors:string[] };
+type ScoreStatus = "calculated" | "unresolved";
 type Exchange = {level:number; original:Entry; replacement:Entry; lost:Set<string>};
 
 // A ring can host a permanently owned grant. Follow the grant edges
@@ -201,7 +203,9 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
     throw Error("Invalid permanent start level: " + entry.id);
   const scores = { ...build.scores };
-  let permanentScores = { ...scores };
+  let permanentScores:Scores = { ...scores };
+  let rankBudgetKnown = true;
+  const unresolvedRanks = new Set<string>();
   const races = catalog.races ?? {};
   const traits = [...new Set(build.races)].flatMap(id => Object.hasOwn(races,id) ? [races[id]!] : []);
   const racialRanks = traits.reduce((sum, trait) => sum + trait.ranksPerLevel, 0);
@@ -224,7 +228,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const fighterBonuses = new Set<string>();
   const qualifying = new Map<string,Options & {level:number}>();
   const history: { level: number; class: string; classLevel: number; die: number; roll?: number;
-    intelligence: number; ranks: number; budget: Record<string, number>; unlocks: string[] }[] = [];
+    scoreStatus: ScoreStatus; unresolvedScores: Attribute[]; intelligence: number | undefined; ranks: number | undefined; budget: Record<string, number>; unlocks: string[] }[] = [];
   const specializations = new Map<string, Schedule[]>();
   const weaponTraining: Record<string,number> = {};
   const dice: number[] = [];
@@ -240,6 +244,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     for (const ability of abilities) for (const id of catalog.skills[ability]!) {
       if (!id.endsWith("*")) skills[id] ??= { base: 0, ranks: 0, ability, knowledge: id.startsWith("skKnow") };
     }
+    for (const id of unresolvedRanks) {
+      const ability = skillAbility(catalog,id);
+      if (ability) skills[id] = {base:0,ability,ranksUnresolved:true,knowledge:id.startsWith("skKnow")};
+    }
     return skills;
   }
   if (build.levels.length > 20) throw Error("Core advancement ends at 20");
@@ -253,7 +261,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       break;
     }
     const n = classes[id] = (classes[id] ?? 0) + 1;
-    const priorInt = modifier(permanentScores.aINT);
+    const priorInt = permanentScores.aINT === undefined ? undefined : modifier(permanentScores.aINT);
     if (level % 4 === 0) {
       if (pick.increase && Object.hasOwn(scores, pick.increase)) scores[pick.increase]++;
       else outstanding.push({ level, field: "increase", remaining: 1 });
@@ -276,43 +284,58 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     const present = supplied.filter(e => e.permanentFromLevel === undefined || e.permanentFromLevel <= level);
     const permanent = present.filter(e => e.permanentFromLevel !== undefined);
     permanentScores = { ...scores };
+    let scoreStatus:ScoreStatus = "calculated";
     if (lasting && permanent.length) {
-      const skills = skillTable();
+      const peers = [...present.filter(e => e.permanentFromLevel === undefined),...entries];
       try {
-        const adjusted = lasting({ ...build, scores, skills, saves, bab, classes, level }, permanent);
-        for (const key of Object.keys(scores) as Attribute[]) permanentScores[key] = adjusted[key]!;
+        const adjusted = lasting({ ...build, scores, skills:skillTable(), saves, bab, classes, level }, permanent, peers);
+        permanentScores = adjusted.scores;
+        if (adjusted.errors.length) {
+          scoreStatus = "unresolved";
+          issue("scores",id,"Permanent calculation incomplete: " + adjusted.errors.join(". "));
+        }
       } catch (error) {
+        permanentScores = {};
+        scoreStatus = "unresolved";
         issue("scores",id,"Cannot determine permanent scores: " + String(error));
       }
     }
-    // Apply the class minimum separately to each Hit Die. A decrease
-    // reduces the cumulative budget, never the player's chosen skills.
-    const currentInt = modifier(permanentScores.aINT);
-    const adjustment = (base:number) => Math.max(1,base + currentInt) - Math.max(1,base + priorInt);
-    const retroactive = currentInt === priorInt ? 0 : reviseRanks(awards,
-      history.map(step => adjustment(catalog.classes[step.class]!.ranks)),level,outstanding);
-    const count = Math.max(1,spec.ranks + currentInt);
-    awards.push([{level,count}]);
-    const award = count + racialRanks + Number(favored && pick.benefit === "rank");
-    totalRanks += award + retroactive;
-    const available = totalRanks - spentRanks;
-    const allowance = Math.min(award + Math.max(0,retroactive), Math.max(0,available));
-    const requested = pick.ranks ?? [];
-    if (available < 0 || requested.length > allowance) issue("ranks", id, "Skill rank budget exceeded");
-    let spent = 0;
-    for (const skill of requested) {
-      if (!skillAbility(catalog, skill)) {
-        issue("ranks", skill, "Unknown skill ability");
-        continue;
+    const unresolvedScores = (Object.keys(scores) as Attribute[]).filter(key => permanentScores[key] === undefined);
+    const currentInt = permanentScores.aINT === undefined ? undefined : modifier(permanentScores.aINT);
+    // An unknown award also leaves later retroactive adjustments and
+    // outstanding allocations unknown. Keep choices on the input build.
+    let allowance:number | undefined;
+    if (rankBudgetKnown && currentInt !== undefined && priorInt !== undefined) {
+      const adjustment = (base:number) => Math.max(1,base + currentInt) - Math.max(1,base + priorInt);
+      const retroactive = currentInt === priorInt ? 0 : reviseRanks(awards,
+        history.map(step => adjustment(catalog.classes[step.class]!.ranks)),level,outstanding);
+      const count = Math.max(1,spec.ranks + currentInt);
+      awards.push([{level,count}]);
+      const award = count + racialRanks + Number(favored && pick.benefit === "rank");
+      totalRanks += award + retroactive;
+      const available = totalRanks - spentRanks;
+      allowance = Math.min(award + Math.max(0,retroactive), Math.max(0,available));
+      const requested = pick.ranks ?? [];
+      if (available < 0 || requested.length > allowance) issue("ranks", id, "Skill rank budget exceeded");
+      let spent = 0;
+      for (const skill of requested) {
+        if (!skillAbility(catalog, skill)) {
+          issue("ranks", skill, "Unknown skill ability");
+          continue;
+        }
+        if ((ranks[skill] ?? 0) >= level) issue("ranks", skill, "A skill cannot have more ranks than Hit Dice");
+        else if (spent < allowance) {
+          ranks[skill] = (ranks[skill] ?? 0) + 1;
+          spent++;
+        }
       }
-      if ((ranks[skill] ?? 0) >= level) issue("ranks", skill, "A skill cannot have more ranks than Hit Dice");
-      else if (spent < allowance) {
-        ranks[skill] = (ranks[skill] ?? 0) + 1;
-        spent++;
-      }
+      spentRanks += spent;
+      if (spent < allowance) outstanding.push({ level, field: "ranks", remaining: allowance - spent });
+    } else {
+      rankBudgetKnown = false;
+      for (const skill of pick.ranks ?? []) unresolvedRanks.add(skill);
+      for (let i=outstanding.length-1;i>=0;i--) if (outstanding[i]!.field === "ranks") outstanding.splice(i,1);
     }
-    spentRanks += spent;
-    if (spent < allowance) outstanding.push({ level, field: "ranks", remaining: allowance - spent });
 
     const budget: Record<string, number> = Object.create(null);
     const feats = level % 2 + traits.filter(trait => trait.bonusFeats.includes(level)).length;
@@ -420,7 +443,12 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       return current;
     }
     const current = refresh();
-    const knownRanks = new Proxy(ranks, { get: (values, key: string) => values[key] ?? 0 });
+    function rankFacts(open = 0) {
+      const missing = new Set(unresolvedRanks);
+      return new Proxy({...ranks}, { get: (values, key: string) =>
+        missing.has(key) ? undefined : Math.min(level,(values[key] ?? 0)+open) });
+    }
+    const knownRanks = rankFacts();
     const prerequisiteFacts = { level, classes, bab, scores:permanentScores, ranks:knownRanks,
       creatureTypes:build.creatureTypes ?? [], knownTags:build.knownTags ?? [], races:build.races ?? [],
       modifiers:Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,modifier(v)])) };
@@ -430,6 +458,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       if (needed(prerequisiteFacts)) return true;
       const extra = outstanding.filter(c => c.field === "increase").length;
       const benefits = outstanding.filter(c => c.field === "benefit").length;
+      if (!rankBudgetKnown || currentInt === undefined || permanentScores.aINT === undefined) return false;
       const highestInt = modifier(permanentScores.aINT+extra);
       const gain = (base:number) => Math.max(1,base+highestInt) - Math.max(1,base+currentInt);
       const bonus = history.reduce((sum,h) => sum + gain(catalog.classes[h.class]!.ranks),gain(spec.ranks));
@@ -438,7 +467,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       const scores = Object.fromEntries(Object.entries(permanentScores).map(([k,v]) => [k,v+extra]));
       return needed({...prerequisiteFacts,scores,
         modifiers:Object.fromEntries(Object.entries(scores).map(([k,v]) => [k,modifier(v)])),
-        ranks:new Proxy(ranks,{get:(values,key:string) => Math.min(level,(values[key] ?? 0)+open)})});
+        ranks:rankFacts(open)});
     };
     const explicit = () => present.flatMap(entry => {
       const rule = records.get(entry.id);
@@ -451,7 +480,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     function remember(feat:string, available:Set<string>) {
       if (!records.get(feat)?.requirements.length) return;
       qualifying.set(feat,{...prerequisiteFacts,classes:{...classes},
-        ranks:new Proxy({...ranks},{get:(values,key:string) => values[key] ?? 0}),
+        ranks:knownRanks,
         hero:{...hero(),feats:new Set(available)}});
     }
     // Core Fighter, Bonus Feats. Validate the exchange before consuming
@@ -541,7 +570,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
             continue;
           }
           if (needs && ((needs.level ?? 1) > n || (needs.feature && !features[needs.feature]) ||
-            permanentScores.aINT < (needs.intelligence ?? 0))) {
+            (needs.intelligence !== undefined && (permanentScores.aINT === undefined || permanentScores.aINT < needs.intelligence)))) {
             issue(field,selectedId,"Option prerequisites not met");
             continue;
           }
@@ -610,12 +639,13 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       if (remaining > 0) outstanding.push({ level, field, remaining });
     }
     history.push({ level, class: id, classLevel: n, die: spec.die, ...(roll !== undefined && { roll }),
-      intelligence: permanentScores.aINT, ranks: allowance, budget, unlocks });
+      scoreStatus, unresolvedScores, intelligence: permanentScores.aINT, ranks: allowance, budget, unlocks });
   }
   const skills = skillTable();
   const level = history.length;
-  const hp = dice.length === build.levels.length
-    ? dice.reduce((sum, roll) => sum + Math.max(1, roll + modifier(permanentScores.aCON)), favoredHP) : undefined;
+  const con = permanentScores.aCON;
+  const hp = con !== undefined && dice.length === build.levels.length
+    ? dice.reduce((sum, roll) => sum + Math.max(1, roll + modifier(con)), favoredHP) : undefined;
   const { levels: _levels, favored: _favored, featSwitches, ...facts } = build;
   // Switches are current play state. Keep them out of prerequisite
   // replay and attach them only to accepted level choices.
@@ -632,6 +662,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const character: Character = { ...facts, scores, level, bab, saves, skills, classes, speed: build.speed, weaponTraining,
     ...(choices.weaponMastery?.[0] && { weaponMastery: choices.weaponMastery[0] }),
     initiative:0, ...(bonus && { initiativeFeature:bonus }), races: build.races ?? [] };
-  return { character, entries, permanentScores, history, classes, hitDice: level, bab, attacks: attacks(bab), saves,
-    ...(hp !== undefined && { hp }), favoredHP, ranks: totalRanks, features, choices, outstanding, issues };
+  const scoreStatus:ScoreStatus = history.some(h => h.scoreStatus === "unresolved") ? "unresolved" : "calculated";
+  return { character, entries, permanentScores, scoreStatus, unresolvedRanks:[...unresolvedRanks], history, classes, hitDice: level, bab, attacks: attacks(bab), saves,
+    ...(hp !== undefined && { hp }), favoredHP, ranks: rankBudgetKnown ? totalRanks : undefined, features, choices, outstanding, issues };
 }

@@ -45,7 +45,11 @@ test("invalid permanent sources flag affected levels until corrected and replaye
   const invalid = run("one");
   expect(invalid.issues.map(i => [i.level,i.field])).toEqual([[2,"scores"],[3,"scores"]]);
   expect(invalid.issues.every(i => i.message.includes("Duplicate instance ID"))).toBe(true);
-  expect(invalid.history.map(h => h.intelligence)).toEqual([14,10,10]);
+  // Neither blocked record writes Intelligence. The independent +4
+  // remains verified even though the overall replay is incomplete.
+  expect(invalid.scoreStatus).toBe("unresolved");
+  expect(invalid.history.map(h => h.intelligence)).toEqual([14,14,14]);
+  expect(invalid.ranks).toBe(12);
   const fixed = run("two");
   expect(fixed.issues).toEqual([]);
   expect(fixed.history.map(h => h.intelligence)).toEqual([14,14,14]);
@@ -65,6 +69,7 @@ test("lost Intelligence reduces open rank choices without deleting prior selecti
     const result = engine.evaluate({build:{scores:{...scores,aINT:14},speed:30,levels},entries}).advancement!;
     const spent = count * (level - 1);
     expect(result.ranks).toBe(2 * level);
+    if (result.ranks === undefined) throw Error("Expected a known rank budget");
     expect(result.issues.filter(i => i.field === "ranks")).toHaveLength(spent > result.ranks ? 1 : 0);
     expect(result.history.at(-1)!.ranks).toBe(Math.max(0,Math.min(2,result.ranks - spent)));
     for (const id of picks.slice(0,count)) expect(result.character.skills![id]!.ranks).toBe(level-1);
@@ -117,26 +122,67 @@ test("rank losses follow each Hit Die back to the level that awarded the ranks",
 
 // Simulator contract. Only dated sources affect lasting scores, while
 // all active instances must have unique IDs on the sheet.
-test("preview distinguishes a failed score calculation from a sheet-only collision", () => {
+test("preview preserves independent bonuses and detects blocked lasting scores", () => {
   for (const level of [3,5]) {
     const levels = Array.from({length:level},() => ({class:"Warrior",roll:4}));
     const entries = [{id:"pMind",permanentFromLevel:1},{id:"pDrill",instance:"one",permanentFromLevel:level},
       {id:"fAim",instance:"one",permanentFromLevel:level}];
     const result = api.evaluate({build:{scores,speed:30,levels},entries}).advancement!;
     expect(result.issues.map(i => [i.level,i.field])).toEqual([[level,"scores"]]);
-    expect(result.history.at(-1)!.ranks).toBe(2);
-    expect(result.ranks).toBe(2 * level);
+    expect(result.history.at(-1)!.ranks).toBe(4);
+    expect(result.ranks).toBe(4 * level);
   }
   for (const learned of [true,false]) {
     const levels = [{class:"Warrior",...(learned && {choices:{feat:["fAim"]}})},{class:"Warrior",roll:4}];
     const build = {scores:{...scores,aINT:14},speed:30,levels};
     const entries = [{id:"pMind",permanentFromLevel:2,instance:"fAim"},...learned ? [] : [{id:"fAim"}]];
     const preview = api.preview({build,entries},build);
-    expect(preview.issues).toEqual([]);
-    expect(preview.proposed.advancement!.permanentScores.aINT).toBe(18);
+    expect(preview.issues).toMatchObject([{level:2,field:"scores"}]);
+    expect(preview.proposed.advancement!.permanentScores.aINT).toBeUndefined();
+    expect(preview.proposed.advancement!.ranks).toBeUndefined();
     expect(preview.proposed.scores.aINT).toBeUndefined();
     expect(preview.conflicts.some(c => c.id === "fAim" && c.message === "Duplicate instance ID")).toBe(true);
   }
+});
+
+// The simulator's unknown-information contract. Aim needs INT 13 and
+// Read uses the same threshold. Neither may use the base 14 after a
+// failed lasting Intelligence adjustment. Core Wizard 3 has 6+4+4 HP.
+test("unknown lasting Intelligence reaches choices, pools, spell history and indirect sheet writes", () => {
+  const reader = adjustment({id:"pRead",name:"Read",effects:[
+    when(atLeast(abilityScore("INT"),13),add(checks.reflex,3))]});
+  const engine = createSimulator(buildRulesPackage({revision:"unknown",progression:coreProgression,spells:coreSpells,
+    pools:[{id:"mind",base:2,ability:"aINT",controls:[]}]},mind,reader,drill,catalog({name:"Training",records:[aim]})));
+  const levels = [{class:"Wizard"},{class:"Wizard",roll:4},{class:"Wizard",roll:4,ranks:["skStealth"],choices:{feat:["fAim"]}}];
+  const build = {scores:{...scores,aINT:14},levels,speed:30};
+  const caster:Caster = {id:"wizard",class:"Wizard",school:"universalist",preparations:[],
+    learned:{3:["scorchingRay","obscuringMist"]}};
+  const entries = [{id:"pMind",instance:"x",permanentFromLevel:2},{id:"pDrill",instance:"x",permanentFromLevel:2},{id:"pRead"}];
+  const request = {build,entries,casters:[caster],imported:{svRef:{value:4,includes:[]}}};
+  const result = engine.evaluate(request);
+  const advance = result.advancement!;
+  expect(advance.scoreStatus).toBe("unresolved");
+  expect(advance.history.map(h => h.unresolvedScores)).toEqual([[],["aINT"],["aINT"]]);
+  expect(advance.history.map(h => h.intelligence)).toEqual([14,undefined,undefined]);
+  expect(advance.hp).toBe(14);
+  expect(advance.choices.feat).toBeUndefined();
+  expect(advance.ranks).toBeUndefined();
+  expect(advance.outstanding.some(c => c.field === "ranks")).toBe(false);
+  expect(advance.unresolvedRanks).toEqual(["skStealth"]);
+  expect(result.totals.skStealth!.status).toBe("unresolved");
+  expect(result.abilities.aINT!.lasting).toBeUndefined();
+  expect(result.totals.svRef).toMatchObject({status:"unresolved",lastKnown:4});
+  expect(result.resources).toEqual([]);
+  const magic = engine.spells(request,caster);
+  expect(magic.capacityStatus).toBe("unresolved");
+  expect(magic.learning[2]!.intelligence).toBeUndefined();
+  const conflicts = engine.preview(request,build).conflicts.map(c => c.field);
+  for (const field of ["pool","slots","learned/3"]) expect(conflicts).toContain(field);
+  const fixed = engine.evaluate({...request,entries:[{...entries[0]!,instance:"mind"},...entries.slice(1)]});
+  expect(fixed.advancement!.scoreStatus).toBe("calculated");
+  expect(fixed.advancement!.ranks).toBe(18);
+  expect(fixed.advancement!.choices.feat).toEqual(["fAim"]);
+  expect(fixed.resources[0]!.maximum).toBe(6);
 });
 
 // Drill's text above. Only the first write depends on Strength.

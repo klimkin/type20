@@ -126,6 +126,68 @@ export function createSimulator(catalog: RulePackage) {
   const run = evaluator(catalog, true);
   const vocabulary = spellVocabulary(catalog.spellTags);
   const records = new Map(catalog.definitions.map(rule => [rule.id, rule]));
+  function resolveRules(character:Character, entries:Entry[], classic:boolean, diagnostics:Diagnostic[],
+    failed = new Set<string>()) {
+    const equipment = character.equipment;
+    const unknown = new Map<string, Entry>();
+    const attempted = new Set<Entry>();
+    let graph, result;
+    for (;;) {
+      const errors: Diagnostic[] = [];
+      graph = expand(records, entries, errors, character.classes, failed, classic);
+      for (const entry of graph.attempted) attempted.add(entry);
+      try {
+        result = run(character, ...graph.active);
+      } catch (error) {
+        if (!(error instanceof RuleFailure)) throw error;
+        const { entry } = error;
+        diagnostics.push({ id: entry.id, instance: key(entry), field: "evaluation", message: error.message });
+        for (const target of error.targets) unknown.set(target, entry);
+        failed.add(key(entry));
+        continue;
+      }
+      const { active } = graph;
+      for (const entry of attempted) {
+        const rule = records.get(entry.id);
+        if (!rule) continue;
+        const single = rule.component === "Feat" && !classic;
+        const survivor = active.find(e => e.id === entry.id && (single || key(e) === key(entry)));
+        if (survivor) {
+          entry.menus?.forEach((target, slot) => {
+            if (survivor.menus?.[slot] !== target) unknown.set(target, entry);
+          });
+          continue;
+        }
+        for (const filter of rule.weaponFilters ?? []) {
+          let matches;
+          try { matches = filter ? tagFilter(filter, name => name) : undefined; }
+          catch { /* An unsupported filter can affect any weapon. */ }
+          const picks = character.weapons ?? {};
+          for (const [id, pick] of Object.entries(picks)) {
+            if (!matches || matches({ fields: { id }, tags: pick.tags ?? [] })) unknown.set(id, entry);
+          }
+          for (const item of equipment?.items ?? []) {
+            if (item.weapon && !Object.hasOwn(picks,item.id) && !Object.hasOwn(picks,item.instance))
+              unknown.set(item.instance, entry);
+          }
+        }
+        for (const target of [...rule.targets, ...entry.menus ?? []]) unknown.set(target, entry);
+      }
+      // A later rule can read a failed ability even on the replay that
+      // dropped its writer. Discard those writes and follow further reads.
+      let retry = false;
+      for (const [entry,reads] of result.abilityReads) {
+        const dependency = [...reads].find(id => unknown.has(id));
+        if (!dependency || failed.has(key(entry))) continue;
+        diagnostics.push({id:entry.id,instance:key(entry),field:"evaluation",message:"Unresolved ability: " + dependency});
+        failed.add(key(entry));
+        retry = true;
+      }
+      if (retry) continue;
+      diagnostics.push(...errors);
+      return { graph, result, unknown, attempted };
+    }
+  }
   function evaluate(request: Request) {
     const { imported, build } = request;
     if (build && !catalog.progression) throw Error("Package has no advancement rules");
@@ -136,12 +198,21 @@ export function createSimulator(catalog: RulePackage) {
     const worn = new Set(supplied.slice(request.entries.length));
     const classic = request.compatibility === "heroLab";
     const history = supplied.filter((e,i) => i < request.entries.length || e.permanentFromLevel !== undefined);
-    const advancement = build && advance(build, catalog.progression!, records, history, (base,permanent) => {
+    const advancement = build && advance(build, catalog.progression!, records, history, (base,permanent,peers) => {
       const issues: Diagnostic[] = [];
       const roots = classic ? permanent : shareWornFeats(records,permanent,worn);
-      const graph = expand(records,roots,issues,base.classes,new Set(),classic);
-      if (issues.length) throw Error(issues[0]!.message);
-      return run(base,...graph.active).scores;
+      // Undated effects and prior picks can occupy an instance, but
+      // their current bonuses must never enter the lasting calculation.
+      const occupied = new Set(peers.map(key));
+      const blocked = new Set(roots.map(key).filter(id => occupied.has(id)));
+      const {result,unknown,attempted} = resolveRules(base,roots,classic,issues,blocked);
+      const unbounded = [...attempted].some(e => !records.has(e.id));
+      const scores = Object.fromEntries(Object.entries(result.scores).filter(([id,value]) =>
+        !unbounded && !unknown.has(id) && Number.isFinite(value) && Object.hasOwn(base.scores ?? {},id)));
+      const errors = new Set(issues.map(d => d.message));
+      if (Object.keys(base.scores ?? {}).some(id => !Object.hasOwn(scores,id)))
+        for (const id of blocked) errors.add("Duplicate instance ID: " + id);
+      return {scores,errors:[...errors]};
     },worn,classic);
     const base = advancement?.character ?? request.character!;
     const loadout = request.equipment ?? base.equipment;
@@ -162,54 +233,11 @@ export function createSimulator(catalog: RulePackage) {
     const aliases = new Map<string,string>();
     const controls = new Map<string,string>();
     const entries = classic ? roots : shareWornFeats(records,roots,worn,{ controls,imports:aliases,diagnostics });
-    const failed = new Set<string>();
-    const unknown = new Map<string, Entry>();
-    const attempted = new Set<Entry>();
-    let graph, result;
-    for (;;) {
-      const errors: Diagnostic[] = [];
-      graph = expand(records, entries, errors, character.classes, failed, request.compatibility === "heroLab");
-      for (const entry of graph.attempted) attempted.add(entry);
-      try {
-        result = run(character, ...graph.active);
-        diagnostics.push(...errors);
-        break;
-      } catch (error) {
-        if (!(error instanceof RuleFailure)) throw error;
-        const { entry } = error;
-        diagnostics.push({ id: entry.id, instance: key(entry), field: "evaluation", message: error.message });
-        for (const target of error.targets) unknown.set(target, entry);
-        failed.add(key(entry));
-      }
-    }
+    const { graph,result,unknown } = resolveRules(character,entries,classic,diagnostics);
+    for (const [id,skill] of Object.entries(character.skills ?? {})) if (skill.ranksUnresolved)
+      unknown.set(id,{id:"ranks",instance:"advancement"});
     const { active } = graph;
     grantAliases(records,active,roots,aliases);
-    for (const entry of attempted) {
-      const rule = records.get(entry.id);
-      if (!rule) continue;
-      const single = rule.component === "Feat" && request.compatibility !== "heroLab";
-      const survivor = active.find(e => e.id === entry.id && (single || key(e) === key(entry)));
-      if (survivor) {
-        entry.menus?.forEach((target, slot) => {
-          if (survivor.menus?.[slot] !== target) unknown.set(target, entry);
-        });
-        continue;
-      }
-      for (const filter of rule.weaponFilters ?? []) {
-        let matches;
-        try { matches = filter ? tagFilter(filter, name => name) : undefined; }
-        catch { /* An unsupported filter can affect any weapon. */ }
-        const picks = character.weapons ?? {};
-        for (const [id, pick] of Object.entries(picks)) {
-          if (!matches || matches({ fields: { id }, tags: pick.tags ?? [] })) unknown.set(id, entry);
-        }
-        for (const item of equipment?.items ?? []) {
-          if (item.weapon && !Object.hasOwn(picks,item.id) && !Object.hasOwn(picks,item.instance))
-            unknown.set(item.instance, entry);
-        }
-      }
-      for (const target of [...rule.targets, ...entry.menus ?? []]) unknown.set(target, entry);
-    }
     const { hero, changes, notes, scores, modifiers, weapons, local } = result;
     // A missing definition-keyed pick can refer to a weapon supplied
     // under its instance instead. Two actual picks are independent.
@@ -350,8 +378,9 @@ export function createSimulator(catalog: RulePackage) {
         const trial = expand(records,[item],[],character.classes,new Set(),false,false);
         if (trial.blocked.has(key(item))) continue;
         try {
-          run(character,...trial.active);
-          usable.add(key(item));
+          const checked = run(character,...trial.active);
+          if (![...checked.abilityReads.values()].some(reads => [...reads].some(id => unknown.has(id))))
+            usable.add(key(item));
         } catch (error) {
           if (!(error instanceof RuleFailure)) throw error;
         }
@@ -425,7 +454,7 @@ export function createSimulator(catalog: RulePackage) {
       action.available = false;
     }
     const abilities = Object.fromEntries(Object.entries(character.scores ?? {}).map(([id,base]) => {
-      const lasting = advancement?.permanentScores[id as Attribute] ?? base;
+      const lasting = advancement ? advancement.permanentScores[id as Attribute] : base;
       return [id,{ base, lasting, score:scores[id], modifier:modifiers[id], sources:explain(changes,[id]) }];
     }));
     return { limits, abilities, equipment, restricted, enhancements, checks, resistanceChecks, ...(health && { health, condition: condition(health) }),
@@ -499,11 +528,16 @@ export function createSimulator(catalog: RulePackage) {
           conflicts.push({id,field:"learned/"+level,message});
         for (const { preparation,reasons } of current.preparationIssues)
           for (const message of reasons) conflicts.push({ id,field:preparation,message });
-        if ((caster.channelSpent ?? 0) > (current.channel("heal").maximum ?? 0))
-          conflicts.push({ id,field:"channel",message:"Channel expenditure exceeds capacity" });
+        if (current.capacityStatus === "unresolved")
+          conflicts.push({id,field:"slots",message:"Unresolved spell capacity"});
+        function checkSpent(field:string, spent:number, maximum:number | undefined, name:string) {
+          if (spent && (maximum === undefined || spent > maximum))
+            conflicts.push({id,field,message:maximum === undefined ? "Unresolved " + name.toLowerCase() + " capacity" :
+              name + " expenditure exceeds capacity"});
+        }
+        checkSpent("channel",caster.channelSpent ?? 0,current.channel("heal").maximum,"Channel");
         for (const [domain,spent] of Object.entries(caster.domainSpent ?? {}))
-          if (spent > (current.domainPower(domain).maximum ?? 0))
-            conflicts.push({ id,field:domain,message:"Domain expenditure exceeds capacity" });
+          checkSpent(domain,spent,current.domainPower(domain).maximum,"Domain");
       }
       return { id, before:old?.slots ?? [], after:current?.slots ?? [], preparations:caster.preparations };
     });
@@ -622,10 +656,10 @@ export function createSimulator(catalog: RulePackage) {
       limits:result.limits, restricted:!!result.restricted,
       ...(request.timeline && { timeline: request.timeline }),
       ...(resistance?.value !== undefined && { resistanceCheck: resistance.value + cl - (character.casterLevels?.[caster.class] ?? level) }),
-      capacity: caster.capacityScores?.[attribute] ?? result.advancement?.permanentScores[attribute] ?? character.scores?.[attribute],
-      initial: caster.startingIntelligence ?? result.advancement?.history.find(step => step.class === "Wizard")?.intelligence
-        ?? character.scores?.aINT,
-      channelScore: caster.capacityScores?.aCHA ?? result.advancement?.permanentScores.aCHA ?? character.scores?.aCHA,
+      capacity: caster.capacityScores?.[attribute] ?? result.abilities[attribute]?.lasting,
+      initial: caster.startingIntelligence ?? (result.advancement
+        ? result.advancement.history.find(step => step.class === "Wizard")?.intelligence : character.scores?.aINT),
+      channelScore: caster.capacityScores?.aCHA ?? result.abilities.aCHA?.lasting,
       concentrationBonus: result.unresolved.includes("tConcCheck") ? undefined : result.fields.tConcCheck,
     }, catalog.powers,caster);
   }

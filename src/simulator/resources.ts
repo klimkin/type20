@@ -65,13 +65,13 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
   const actions = controls.map(control => {
     const { instance, pool, cost } = control;
     const resource = pools.get(pool);
-    const remaining = resource ? resource.maximum - resource.spent : 0;
+    const remaining = resource && !invalid.has(pool) ? resource.maximum - resource.spent : undefined;
     const reasons: string[] = [];
     if (!active.has(instance)) reasons.push("Unavailable source");
     if (!resource || invalid.has(pool)) reasons.push("Missing or invalid pool");
     if (!Number.isSafeInteger(cost) || cost < 1) reasons.push("Invalid cost");
     if (controls.filter(other => other.instance === instance).length > 1) reasons.push("Ambiguous control");
-    if (!reasons.length && remaining < cost) reasons.push("Insufficient uses");
+    if (!reasons.length && remaining !== undefined && remaining < cost) reasons.push("Insufficient uses");
     return { ...control, remaining, reasons, available: !reasons.length };
   });
   return { resources,actions };
