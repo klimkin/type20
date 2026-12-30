@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { createSimulator, damage, recover, type Character, type Item, type Request } from "type20/simulator";
 import { buildCatalog } from "type20/simulator/build";
 import { coreProgression } from "type20/simulator/core";
+import { catalog, feat } from "type20/pf1";
 import probes from "../diagnostics/companion-effects";
 import edge from "../diagnostics/companion-weapon";
 import timing from "../diagnostics/companion-timing";
@@ -52,12 +53,42 @@ test("unknown rules and invalid item numbers cannot authorize attacks", () => {
     const result = api.evaluate(input);
     for (const id of ["Attack","Damage","speed","resistance:Wizard"]) expect(result.totals[id]!.status).toBe("unresolved");
     expect(result.totals.Damage!.lastKnown).toBe(3);
+    expect(result.fields.tConcCheck).toBeUndefined();
     expect(api.attack(input,{mode:"single",weapon:"blade"}).available).toBe(false);
   }
   for (const value of [JSON.parse("null"),NaN,Infinity]) {
     for (const field of ["bonus","checkPenalty","failure","maxDex"])
       expect(() => engine.evaluate(request({...armor,defense:{...armor.defense!,[field]:value}}))).toThrow("Invalid numeric fact");
-    expect(() => engine.evaluate(request({...sword,weapon:{...sword.weapon!,enhancement:value}}))).toThrow("Invalid numeric fact");
+    for (const field of ["dice","sides","critical","enhancement"])
+      expect(() => engine.evaluate(request({...sword,weapon:{...sword.weapon!,[field]:value}}))).toThrow("Invalid numeric fact");
+    for (const item of [{...sword,quantity:value},{...sword,weight:value}])
+      expect(() => engine.evaluate(request(item))).toThrow("Invalid numeric fact");
+    for (const override of [{armorTraining:value},{slots:{ring:value}}])
+      expect(() => api.evaluate({build,entries:[],equipment:{...equipment,...override}})).toThrow("Invalid numeric fact");
+  }
+});
+
+// Simulator completeness contract. The loadout is valid. Only the
+// class rule, feat selection or grant lacks a definition.
+test("missing build definitions cannot authorize a complete attack", () => {
+  const host = feat({id:"fHost",name:"Host",grants:["pGhost"]});
+  const api = createSimulator({...buildCatalog("missing",catalog({name:"Host",records:[host]})),
+    progression:{...coreProgression,featureRules:{bravery:"pMissing"}}});
+  const scores = {aSTR:18,aDEX:16,aCON:10,aWIS:10,aINT:10,aCHA:10};
+  const equipment = {size:"medium" as const,items:[sword]};
+  const fighter = {class:"Fighter",roll:5};
+  const choose = (id:string) => ({...fighter,choices:{feat:[id]}});
+  for (const levels of [[fighter,fighter],[choose("fAbsent")],[choose("fHost")]]) {
+    const input = {build:{scores,speed:30,levels},equipment,entries:[],requireComplete:true,healthUnrestricted:true as const};
+    const result = api.evaluate(input);
+    expect(result.context.missing).toContain("rule definition");
+    expect(result.totals.Attack!.status).toBe("unresolved");
+    expect(api.attack(input,{weapon:"blade",mode:"single"}).available).toBe(false);
+  }
+  for (const explicit of [true,false]) {
+    const build = {scores,speed:30,levels:[explicit ? fighter : choose("fHost")]};
+    const entries = explicit ? [{id:"fHost",permanentFromLevel:1}] : [];
+    expect(api.evaluate({build,entries,equipment}).totals.svWill!.status).toBe("unresolved");
   }
 });
 

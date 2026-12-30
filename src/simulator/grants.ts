@@ -26,6 +26,7 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
   // Preserve every path before validation, including siblings of a bad
   // reference and distinct definitions that collide on the same key.
   const attempted = new Set<Entry>();
+  const missing = new Map<Entry,Entry>();
   const supplied = new Map<string, Entry>();
   const mechanics = classes && includeMechanics ? [...records.values()].filter(rule => rule.component === "Mechanics")
     .map(({ id }) => ({ id })) : [];
@@ -65,7 +66,10 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
         diagnostics.push({ id, instance, field, message });
         blocked.add(instance);
       }
-      if (!rule) return invalid("Missing definition: " + [...path, id].join(" → "));
+      if (!rule) {
+        missing.set(entry,root);
+        return invalid("Missing definition: " + [...path, id].join(" → "));
+      }
       if (path.includes(id)) return invalid("Cyclic grant: " + [...path, id].join(" → "));
       const owner = key(entry);
       if (blocked.has(owner) && path.length) return invalid("Unavailable grant: " + owner);
@@ -108,7 +112,7 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
       sources.set(id, all);
     }
   }
-  return { active: [...active.values()], attempted, blocked,
+  return { active: [...active.values()], attempted, blocked, missing,
     grants: Object.fromEntries([...sources].map(([id, parents]) => [id, [...parents].sort()])) };
 }
 

@@ -249,9 +249,11 @@ test("colliding choices are reconciled individually using the final owners at ea
   const climb = feat({id:"fClimb",name:"Climb",requirements:[prerequisite("Climb",atLeast(skillRanks(skills.climb),1))]});
   const strong = feat({id:"fStrong",name:"Strong",requirements:[prerequisite("STR 13",atLeast(abilityScore("STR"),13))]});
   const might = adjustment({id:"pMight",name:"Might",effects:[add(abilityScore("STR"),4)]});
-  const progression = {...coreProgression,featCategories:{wizardFeat:["fOther","fAim","fStrong"],combatFeat:["fAim","fOld","fSwap"]}};
+  const expert = feat({id:"fExpert",name:"Expert",requirements:[prerequisite("Climb 3",atLeast(skillRanks(skills.climb),3))]});
+  const progression = {...coreProgression,featCategories:{wizardFeat:["fOther","fAim","fStrong"],
+    combatFeat:["fAim","fOld","fSwap","fStrong","fClimb","fExpert"]}};
   const engine = createSimulator(buildRulesPackage({revision:"choices",progression},mind,drill,might,
-    catalog({name:"Training",records:[aim,other,climb,strong,feat({id:"fOld",name:"Old"}),feat({id:"fSwap",name:"Swap"})]})));
+    catalog({name:"Training",records:[aim,other,climb,strong,expert,feat({id:"fOld",name:"Old"}),feat({id:"fSwap",name:"Swap"})]})));
   const step = {class:"Wizard",roll:4};
   const run = (levels:Build["levels"],instance:string,extra:Request["entries"]=[]) =>
     engine.evaluate({build:{levels,scores,speed:30},entries:[{id:"pMind",instance,permanentFromLevel:2},...extra]});
@@ -284,6 +286,28 @@ test("colliding choices are reconciled individually using the final owners at ea
   expect(circular.issues).toMatchObject([{level:4,field:"replaceCombatFeat",id:"fAim"}]);
   expect(circular.choices.combatFeat).toEqual(["fOld"]);
   expect(circular.ranks).toBe(16);
+  // Retaking Old consumes the released instance, even on the last step.
+  const retake = swap("fSwap");
+  retake[3] = {...retake[3]!,choices:{combatFeat:["fOld"]}};
+  for (const levels of [retake,[...retake,fighter]]) {
+    const result = run(levels,"fOld").advancement!;
+    expect(result.choices.combatFeat).toEqual(["fSwap","fOld"]);
+    expect(result.history[3]!.unresolvedScores).toEqual(["aINT"]);
+  }
+  // A choice enabled by an exchange may not undo that exchange.
+  const paired = swap("fStrong");
+  paired[3] = {...paired[3]!,choices:{combatFeat:["fAim"]}};
+  const later = run(paired,"fOld",[{id:"pMight",instance:"fAim",permanentFromLevel:2}]).advancement!;
+  expect(later.choices.combatFeat).toEqual(["fStrong"]);
+  expect(later.issues.filter(i => i.level === 4)).toMatchObject([{field:"combatFeat",id:"fAim"}]);
+  // Only two ranks are certain. The two further awards cannot be used
+  // as evidence of a third rank, even for an exchange.
+  for (const to of ["fClimb","fExpert"]) {
+    const levels = swap(to).map(p => ({...p,ranks:["skClimb"]}));
+    const result = engine.evaluate({build:{levels,scores,speed:30},entries:[
+      {id:"pMind",instance:"x",permanentFromLevel:3},{id:"pDrill",instance:"x"}]}).advancement!;
+    expect(result.choices.combatFeat).toEqual([to === "fClimb" ? to : "fOld"]);
+  }
 });
 
 // Core Wizard, Familiar Basics. The familiar uses the greater rank
@@ -326,7 +350,7 @@ test("invalid numeric inputs cannot become script defaults, imports or capacitie
       {familiar:{kind:"cat",inReach:true,withinMile:true,base:{dice:1,naturalArmor:0,sizeAttack:1,
         constitution:value,dexterity:14,strength:5,wisdom:12}}}])
       expect(() => api.spells({build:wizard,entries},{...mage,...facts})).toThrow("Invalid numeric fact");
-    for (const character of [{saves:{svRef:value}},{classes:{Wizard:value}},{speed:value},{concentration:value},
+    for (const character of [{saves:{svRef:value}},{classes:{Wizard:value}},{speed:value},{concentration:value},{weaponTraining:{axes:value}},
       {skills:{skClimb:{base:0,ranks:value}}},{weapons:{blade:{attack:value,damage:0,attackAbility:null,damageAbility:null}}}])
       expect(() => api.evaluate({character,entries})).toThrow("Invalid numeric fact");
   }

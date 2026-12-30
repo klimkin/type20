@@ -188,17 +188,22 @@ export function createSimulator(catalog: RulePackage) {
   const vocabulary = spellVocabulary(catalog.spellTags);
   const records = new Map(catalog.definitions.map(rule => [rule.id, rule]));
   function resolveRules(character:Character, entries:Entry[], classic:boolean, diagnostics:Diagnostic[],
-    failed = new Set<string>(), unresolvedScores:readonly Attribute[] = [], strict = false) {
+    failed = new Set<string>(), advancement?:ReturnType<typeof advance>, strict = false) {
     const equipment = character.equipment;
     const unknown = new Map<string, Entry>();
-    for (const id of unresolvedScores) unknown.set(id,{id,instance:"advancement"});
+    for (const id of advancement?.history.at(-1)?.unresolvedScores ?? []) unknown.set(id,{id,instance:"advancement"});
     const attempted = new Set<Entry>();
-    let missingRule:Entry | undefined;
+    const missingId = strict && advancement?.missingDefinitions[0];
+    let missingRule:Entry | undefined = missingId ? {id:missingId,instance:"advancement"} : undefined;
     let graph, result;
     for (;;) {
       const errors: Diagnostic[] = [];
       graph = expand(records, entries, errors, character.classes, failed, classic);
       for (const entry of graph.attempted) attempted.add(entry);
+      for (const [entry,root] of graph.missing)
+        if (strict || root.permanentFromLevel !== undefined || advancement?.entries.includes(root))
+          missingRule ??= entry;
+      if (missingRule) for (const id of attributes) unknown.set(id,missingRule);
       try {
         result = run(character, ...graph.active);
       } catch (error) {
@@ -212,13 +217,7 @@ export function createSimulator(catalog: RulePackage) {
       const { active } = graph;
       for (const entry of attempted) {
         const rule = records.get(entry.id);
-        if (!rule) {
-          if (strict || entry.permanentFromLevel !== undefined || unresolvedScores.length === attributes.length) {
-            missingRule ??= entry;
-            for (const id of attributes) unknown.set(id,entry);
-          }
-          continue;
-        }
+        if (!rule) continue;
         const single = rule.component === "Feat" && !classic;
         const survivor = active.find(e => e.id === entry.id && (single || key(e) === key(entry)));
         if (survivor) {
@@ -318,8 +317,9 @@ export function createSimulator(catalog: RulePackage) {
     const controls = new Map<string,string>();
     const entries = classic ? roots : shareWornFeats(records,roots,worn,{ controls,imports:aliases,diagnostics });
     const { graph,result,unknown,missingRule,attempted } = resolveRules(character,entries,classic,diagnostics,
-      new Set(),advancement?.history.at(-1)?.unresolvedScores,request.requireComplete);
-    const omittedRules = [...new Set([...attempted].filter(entry => !records.has(entry.id)).map(key))].sort();
+      new Set(),advancement,request.requireComplete);
+    const omittedRules = [...new Set([...advancement?.missingDefinitions ?? [],
+      ...[...attempted].filter(entry => !records.has(entry.id)).map(key)])].sort();
     if (missingRule) for (const id of [...Object.keys(result.totals),...Object.keys(imported ?? {}),"tConcCheck"])
       unknown.set(id,missingRule);
     for (const [id,skill] of Object.entries(character.skills ?? {})) if (skill.ranksUnresolved)

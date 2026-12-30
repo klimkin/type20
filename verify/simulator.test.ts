@@ -117,6 +117,8 @@ test("A4 blocks only bad sources and preserves independent calculations", () => 
   expect(result.diagnostics.find(d => d.field === "definition")?.id).toBe("missing");
   expect(result.totals.ac!.value).toBe(14);
   expect(result.totals.ac!.omittedRules).toEqual(["missing"]);
+  const imported = {ac:{value:14,includes:["pT20Mage"]}};
+  expect(evaluate({...request,imported}).totals.ac).toMatchObject({status:"imported",omittedRules:["missing"]});
   expect(result.context.missing).toContain("rule definition");
   for (const id of ["missing", "fLoopA"]) expect(resolve(request, id).change).toBeUndefined();
   expect(resolve(request, "pT20Mage").change?.after).toBe(1);

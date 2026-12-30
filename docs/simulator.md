@@ -121,7 +121,10 @@ play withholds all totals, including imports, and lists the missing
 definition in the diagnostics. A scoped preview can still show results
 from independent rules when an undated definition is absent. Those
 totals list the missing instances in `omittedRules`. An unknown
-permanent definition prevents even that preview.
+permanent definition prevents even that preview, including a missing
+grant from a learned feat. Check `advancement.missingDefinitions` for
+unavailable build rules. Complete play also blocks a request with an
+unknown feat choice, even when advancement rejected that choice.
 
 To propose a cost, include `resources: [{ id: "daily", maximum: 3, spent: 1 }]`
 and `controls: [{ instance: "gift-1", pool: "daily", cost: 1 }]` in the
@@ -387,7 +390,9 @@ reservation before calculating ranks. Give the bonus a separate ID.
 The simulator checks conflicting choices individually. For two mutually
 exclusive reservations, the earlier feat ID in lexical order takes
 priority. A successful exchange releases the original instance at the
-exchange level. It cannot repair uncertainty at earlier levels.
+exchange level. Retaking the feat uses that instance again. A later
+choice cannot displace a prerequisite of the exchange that enabled it.
+An exchange cannot repair uncertainty at earlier levels.
 For a prerequisite involving one uncertain skill, the simulator accepts
 it only if the compiled condition holds for every possible rank count
 from the previously earned minimum through the Hit Dice limit.
