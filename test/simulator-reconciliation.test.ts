@@ -97,14 +97,14 @@ test("lasting score replay has the same unranked skills and menu picks as the sh
 });
 
 // Core Rulebook, Warrior 3 has Will +1. Guard grants +2 while active.
-// Explicit entries count toward feat history (docs/simulator.md).
+// Simulator contract for explicit entries and feat history (docs/simulator.md).
 test("a learned toggle starts off and explicit entries count from their start level", () => {
   const engine = createSimulator(buildRulesPackage({revision:"guard",progression:coreProgression},
     catalog({name:"Training",records:[feat({id:"fGuard",name:"Guard",toggle:true,effects:[add(checks.will,2)]})]})));
   const entry = {id:"fGuard",instance:"guard",fields:{gIsEquip:1,abilActive:1}};
-  function sheet(level:number,entries:Request["entries"]) {
+  function sheet(level:number,entries:Request["entries"],compatibility:Request["compatibility"] = "pathfinder") {
     const levels = [1,2,3].map(n => ({class:"Warrior",roll:4,...(level === n && {choices:{feat:["fGuard"]}})}));
-    return engine.evaluate({build:{scores,speed:30,levels},entries});
+    return engine.evaluate({build:{scores,speed:30,levels},entries,compatibility});
   }
   const learned = sheet(1,[]);
   expect(learned.advancement!.issues).toEqual([]);
@@ -117,9 +117,25 @@ test("a learned toggle starts off and explicit entries count from their start le
     const result = sheet(3,[pick]);
     expect(result.advancement!.issues).toContainEqual({level:3,field:"feat",id:"fGuard",message:"Missing, automatic or duplicate feat"});
   }
-  const later = sheet(1,[{...entry,permanentFromLevel:2}]);
-  expect(later.advancement!.issues).toEqual([]);
-  expect(later.diagnostics.some(d => d.id === "fGuard" && d.message === "Duplicate feat")).toBe(true);
+  for (const mode of ["pathfinder","heroLab"] as const) {
+    const future = sheet(1,[{...entry,permanentFromLevel:4}],mode);
+    expect(future.totals.svWill!.value).toBe(1);
+    expect(future.entries.guard).toBeUndefined();
+    expect(future.diagnostics.some(d => d.message === "Duplicate feat")).toBe(false);
+    for (const permanentFromLevel of [2,3]) for (const abilActive of [0,1]) {
+      const fields = {...entry.fields,abilActive};
+      const later = sheet(1,[{...entry,fields,permanentFromLevel}],mode);
+      expect(later.advancement!.issues).toEqual([]);
+      expect(later.diagnostics.some(d => d.id === "fGuard" && d.message === "Duplicate feat")).toBe(mode === "pathfinder");
+      expect(later.entries.guard!.abilActive).toBe(abilActive);
+      expect(later.entries.fGuard !== undefined).toBe(mode === "heroLab");
+      expect(later.totals.svWill!.value).toBe(abilActive ? 3 : 1);
+    }
+    const collision = sheet(1,[{id:entry.id,fields:entry.fields,permanentFromLevel:2}],mode);
+    expect(collision.diagnostics.some(d => d.message === "Duplicate instance ID")).toBe(true);
+    expect(collision.entries.fGuard).toBeUndefined();
+    expect(collision.totals.svWill!.status).toBe("unresolved");
+  }
 });
 
 // Core Rogue, Combat Trick and Advanced Talents (Feat). Next requires Base.

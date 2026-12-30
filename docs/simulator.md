@@ -284,9 +284,18 @@ In a level-by-level build, a toggle feat learned through a level choice
 defaults to off. The build API has no switch input for that choice.
 Adding a second entry for the feat is unsupported. An explicit entry
 counts as learned from `permanentFromLevel` (from the start if undated)
-and blocks a choice of the same feat at or after that level. If the
-entry starts later, the earlier choice stands but the active sheet
-reports a duplicate.
+and blocks a choice of the same feat at or after that level.
+
+An entry dated after the choice leaves the earlier advancement decision
+intact. It has no effect until the build reaches its start level. At
+that point, check the sheet diagnostics before using a result.
+
+* With distinct instance IDs, Pathfinder mode reports `Duplicate feat`.
+  The explicit entry supplies the switch and the learned copy is skipped.
+  In `heroLab` compatibility mode both copies stay on the sheet.
+* Reusing the learned feat's ID as the instance ID (including by omitting
+  `instance`) causes `Duplicate instance ID` in both modes. Both entries
+  are blocked and affected totals can become unresolved.
 
 An equipped item's `rule` with `permanentFromLevel` can satisfy a
 prerequisite without preventing independent acquisition of that feat.
