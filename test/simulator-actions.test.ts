@@ -582,30 +582,50 @@ test("a fighter exchange checks each available source after removing the old pic
 test("equipment grants and newly freed entries use the post-exchange instance IDs", () => {
   const records = [old,feat({id:"fNew",name:"New"}),feat({id:"fOther",name:"Other"}),
     feat({id:"fPack",name:"Pack",grants:["fOld"]}),
+    feat({id:"fKit",name:"Kit",grants:["fExtra"]}),feat({id:"fExtra",name:"Extra"}),
     feat({id:"fPick",name:"Pick",requirements:[prerequisite("Old",hasFeat(old))]})];
-  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew","fOther","fPick"]}};
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew","fOther","fPick","fKit"]}};
   const api = createSimulator(buildRulesPackage({revision:"grants",progression},catalog({name:"Sources",records})));
   const step = {class:"Fighter",roll:5};
   const take = (id:string) => ({...step,choices:{combatFeat:[id]}});
   const ring = (rule:string,instance:string) => ({size:"medium",items:[
     {id:"iRing",instance,location:"equipped",weight:0,rule,permanentFromLevel:1}]}) as const;
-  const run = (levels:Level[],entries:Request["entries"],equipment?:ReturnType<typeof ring>) =>
-    api.evaluate({entries,build:{levels,scores,speed:30},...(equipment && {equipment})}).advancement!;
+  const run = (levels:Level[],entries:Request["entries"],equipment?:ReturnType<typeof ring>,
+    compatibility:"pathfinder" | "heroLab" = "pathfinder") =>
+    api.evaluate({entries,build:{levels,scores,speed:30},compatibility,...(equipment && {equipment})}).advancement!;
   const pick = [take("fPick")];
   const occupied = [{id:"fOther",instance:"fOld"}];
   const pack = ring("fPack","ring");
   expect(run(pick,[],pack).choices.combatFeat).toEqual(["fPick"]);
   expect(run(pick,occupied,pack).issues).toMatchObject([{message:"Old"}]);
   expect(run(pick,[{id:"fPack"}],ring("fOther","fOld")).issues).toMatchObject([{message:"Old"}]);
+  // Classic keeps the grant under its parent. Pathfinder shares active
+  // copies of a feat, as in docs/simulator-calibration.md and simulator.md.
+  expect(run(pick,occupied,pack,"heroLab").choices.combatFeat).toEqual(["fPick"]);
+  expect(run(pick,[{id:"fPack"}],ring("fOther","fOld"),"heroLab").choices.combatFeat).toEqual(["fPick"]);
+  expect(run(pick,[{id:"fPack",instance:"off",fields:{pIsOn:0}}],pack).choices.combatFeat).toEqual(["fPick"]);
+  expect(run(pick,[{id:"fPack"},{id:"fOther"}],ring("fOther","fOld")).choices.combatFeat).toEqual(["fPick"]);
   const swap = {...step,replaceCombatFeat:{from:"fOld",to:"fNew"}};
   const withPick = [take("fOld"),take("fPick"),step,swap];
   expect(run(withPick,occupied,pack).choices.combatFeat).toEqual(["fOld","fPick"]);
   expect(run(withPick,[],ring("fOld","fNew")).choices.combatFeat).toEqual(["fOld","fPick"]);
+  const kit = [...withPick.slice(0,3),{...step,replaceCombatFeat:{from:"fOld",to:"fKit"}}];
+  expect(run(kit,[],ring("fOld","fExtra")).choices.combatFeat).toEqual(["fOld","fPick"]);
+  expect(run(kit,[],ring("fOld","other")).choices.combatFeat).toEqual(["fKit","fPick"]);
+  expect(run(kit,[],ring("fOld","fExtra"),"heroLab").choices.combatFeat).toEqual(["fKit","fPick"]);
   for (const [general,bonus] of [["fPick","fOther"],["fOther","fPick"]] as const) {
     const choices = {feat:[general],combatFeat:[bonus]};
     expect(run([{...step,choices}],[],ring("fOld","fOther")).choices).toEqual(choices);
   }
   const four = [take("fOld"),step,step,swap];
+  const displaced = [take("fOld"),step,step,{...swap,...take("fOther")}];
+  const priorPick = [take("fOld"),take("fPick"),step,{...swap,...take("fOther")}];
+  expect(run(priorPick,[],ring("fOld","fOther")).choices.combatFeat).toEqual(["fOld","fPick","fOther"]);
+  for (const levels of [displaced,[...displaced,step]]) {
+    const result = run(levels,[{id:"fPick"}],ring("fOld","fOther"));
+    expect(result.choices.combatFeat).toEqual(["fOld","fOther"]);
+    expect(result.issues).toMatchObject([{field:"replaceCombatFeat",level:4}]);
+  }
   for (const levels of [four,[...four,step]]) for (const id of ["fPick","fNew"]) {
     const result = run(levels,[{id,instance:"fOld",permanentFromLevel:3}]);
     expect(result.choices.combatFeat).toEqual(["fOld"]);

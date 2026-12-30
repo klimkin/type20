@@ -142,7 +142,7 @@ export function createSimulator(catalog: RulePackage) {
       const graph = expand(records,roots,issues,base.classes,new Set(),classic);
       if (issues.length) throw Error(issues[0]!.message);
       return run(base,...graph.active).scores;
-    },worn);
+    },worn,classic);
     const base = advancement?.character ?? request.character!;
     const loadout = request.equipment ?? base.equipment;
     const training = Object.entries(base.classes ?? {}).flatMap(([id,n]) =>

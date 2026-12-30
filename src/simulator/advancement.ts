@@ -1,6 +1,6 @@
 import type { Definition } from "./catalog";
 import type { Character, Entry } from "./pathfinder";
-import { expand, key as instanceKey } from "./grants";
+import { expand, key as instanceKey, shareWornFeats } from "./grants";
 import { hero, type Options } from "./expressions";
 import { valid } from "./script";
 
@@ -167,20 +167,20 @@ function lostPrerequisite(exchanges:Exchange[], entries:Entry[], known:Set<strin
 }
 
 export function advance(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[] = [],
-  lasting?: Lasting, worn = new Set<Entry>()) {
+  lasting?: Lasting, worn = new Set<Entry>(), classic = false) {
   // A later level can reveal a dependency of a supplied feat. Replay
   // with that exchange refused so subsequent choices see the old feat.
   // Each retry settles one of at most five fighter exchanges.
   const refused = new Set<number>();
   for (;;) {
-    const result = replay(build,catalog,records,supplied,lasting,worn,refused);
+    const result = replay(build,catalog,records,supplied,lasting,worn,refused,classic);
     if (typeof result !== "number") return result;
     refused.add(result);
   }
 }
 
 function replay(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[],
-  lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>) {
+  lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>, classic:boolean) {
   const exchanges: Exchange[] = [];
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
@@ -334,9 +334,12 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       ids.add(key);
     }
     function sources(roots:Entry[], reserve?:string) {
-      const selected = expand(records,roots,[],classes).active;
+      const selected = expand(records,roots,[],classes,new Set(),classic).active;
       const taken = new Map(selected.map(e => [instanceKey(e),e.id]));
-      if (reserve) taken.set(reserve,reserve);
+      if (reserve) {
+        const replacement = expand(records,[{id:reserve}],[],classes,new Set(),classic,false);
+        for (const item of replacement.active) taken.set(instanceKey(item),item.id);
+      }
       const eligible = present.filter(e => {
         const key = instanceKey(e);
         if (collisions.has(key)) return false;
@@ -346,11 +349,11 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       // Check grants in a shared instance namespace. A worn parent can
       // conflict with a supplied child ID, or vice versa. Prefer an
       // independent feat to an item granting a duplicate of that feat.
-      const permanent = eligible.filter(e => !worn.has(e));
-      const items = eligible.filter(e => worn.has(e));
-      const group = expand(records,[...permanent,...items],[],classes,new Set(),false,false);
-      const independent = items.length && permanent.length ? expand(records,
-        permanent.filter(e => !group.blocked.has(instanceKey(e))),[],classes,new Set(),false,false) : group;
+      const shared = classic || !worn.size ? eligible : shareWornFeats(records,eligible,worn);
+      const permanent = shared.filter(e => !worn.has(e));
+      const group = expand(records,shared,[],classes,new Set(),classic,false);
+      const independent = shared.length > permanent.length && permanent.length ? expand(records,
+        permanent.filter(e => !group.blocked.has(instanceKey(e))),[],classes,new Set(),classic,false) : group;
       const supplied = permanent.length ? independent.active
         .filter(e => records.get(e.id)?.component === "Feat").map(e => e.id) : [];
       const owned = new Set([...suppliedHistory,...supplied]);
@@ -406,6 +409,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     }
     // Core Fighter, Bonus Feats. Validate the exchange before consuming
     // the old choice. A Combat Trick never supplies a fighter bonus slot.
+    let recheckSelected: ((known:Set<string>) => boolean) | undefined;
     if (pick.replaceCombatFeat) {
       const {from,to} = pick.replaceCombatFeat;
       const reject = (reason:string) => issue("replaceCombatFeat",to,reason);
@@ -425,18 +429,27 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         const candidate = hero();
         for (const key of retained.accessible) candidate.feats.add(key);
         for (const key of learned) if (!lost.has(key)) candidate.feats.add(key);
-        const needed = refused.has(level) || [...candidate.feats].some(key => {
-          const original = qualifying.get(key);
-          if (!original?.hero) return false;
-          const before = new Set([...original.hero.feats].filter(feat => context.feats.has(feat)));
-          const after = new Set([...before].filter(feat => candidate.feats.has(feat)));
-          return dependsOnExchange(records.get(key)!,original,before,after,true);
-        }) || explicit().some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
+        const selected = [...candidate.feats].flatMap(key => {
+          const facts = qualifying.get(key);
+          if (!facts?.hero) return [];
+          const before = new Set([...facts.hero.feats].filter(feat => context.feats.has(feat)));
+          return [{rule:records.get(key)!,facts,before}];
+        });
+        const reliesOnOld = (known:Set<string>) => selected.some(({rule,facts,before}) => {
+          const after = new Set([...before].filter(feat => known.has(feat)));
+          return dependsOnExchange(rule,facts,before,after,true);
+        });
+        const needed = refused.has(level) || reliesOnOld(candidate.feats) ||
+          explicit().some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
         const reasons = requirements(rule,{...prerequisiteFacts,hero:candidate});
         if (retained.owned.has(to)) reject("Replacement must be an eligible new combat feat");
         else if (needed) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
         else {
+          // A later pick can displace the item that preserved an old
+          // prerequisite. Attribute only losses caused by this trade.
+          recheckSelected = known => reliesOnOld(new Set([...candidate.feats]
+            .filter(key => !lost.has(key) || known.has(key))));
           qualifying.delete(from);
           remember(to,candidate.feats);
           const replacement = {id:to};
@@ -531,7 +544,11 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       pending = deferred;
     }
     if (exchanges.length && present.length) {
-      const invalid = lostPrerequisite(exchanges,entries,context.feats,explicit(),possible,roots => sources(roots).accessible);
+      // Choices share starting access, but a trade must still preserve
+      // prerequisites after all picks have claimed their instances.
+      const known = new Set([...learned,...sources(entries).accessible]);
+      if (recheckSelected?.(known)) return level;
+      const invalid = lostPrerequisite(exchanges,entries,known,explicit(),possible,roots => sources(roots).accessible);
       if (invalid !== undefined) return invalid;
     }
     for (const [field, slots] of Object.entries(budget)) {
