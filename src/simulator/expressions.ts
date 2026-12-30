@@ -70,6 +70,7 @@ export type Options = Menus & {
   trace?: string[];
   bonuses?: { field: string; target: string; amount: number }[];
   onAbility?: (id: string) => void;
+  onTitleCheck?: (id: string) => void;
   onWrite?: (owner: Fields, field: string, delta: number) => void;
   notes?: { target: string; text: string; source: string }[];
   extraDamage?: { target: string; text: string; type: string }[];
@@ -308,7 +309,10 @@ function reference(token: string, use: TagUse): Expression {
   const ranks = /^#skillranks\[(\w+)\]$/.exec(token);
   if (ranks) return f => required(f.ranks?.[ranks[1]!], token);
   const total = /^hero\.child\[(\w+)\]\.field\[(skTotal|svTotal)\]\.value$/.exec(token);
-  if (total) return f => required(f.checkTotal?.(total[1]!, total[2]!), token);
+  if (total) return f => {
+    f.onTitleCheck?.(total[1]!);
+    return required(f.checkTotal?.(total[1]!, total[2]!), token);
+  };
   if (token === "isroot") return f => Number(f.parent !== undefined && f.parent !== f.self);
   if (token === "state.isload") return f => Number(!!f.loading);
   if (token === "state.timing") return f => f.timing;
@@ -374,6 +378,11 @@ function reference(token: string, use: TagUse): Expression {
     };
   }
   const [owner,key] = location(token);
+  if (key === "skTotal" || key === "svTotal") return f => {
+    const fields = owner(f);
+    if (typeof fields.id === "string") f.onTitleCheck?.(fields.id);
+    return required(fields[key],token);
+  };
   return f => required(owner(f)[key],token);
 }
 

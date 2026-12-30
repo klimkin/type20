@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { abilityModifier, abilityScore, activation, add, adjustment, armorClassBonus, catalog,
-  characterLevel, checks, choose, enhancement, feat, hero, naturalArmorBonus, pickOf, signed, skillBonus, skills,
-  title, totalOf, wondrousItem } from "type20/pf1";
+  annotate, atLeast, characterLevel, checks, choose, enhancement, feat, hero, join, naturalArmorBonus, pickOf,
+  plus, signed, skillBonus, skills, title, totalOf, when, wondrousItem } from "type20/pf1";
 import { buildCatalog } from "type20/simulator/build";
 import { createSimulator, type Character } from "type20/simulator";
 import { grants } from "../diagnostics/companion-effects";
@@ -40,6 +40,55 @@ test("withhold titles that read unresolved or superseded totals, keeping other e
   expect(noWisdom.entries.pChosen!.livename).toBe("+4");
   expect(noWisdom.entries.pFixed!.livename).toBe("+4");
   check(api.evaluate(input),true);
+});
+
+// docs/simulator.md, title diagnostics. Stealth is +4 from Dexterity 18.
+// A stale guard cannot establish either the presence or absence of a title.
+test("trace conditional titles independently of weapon annotations and other picks", () => {
+  const weapon = choose(hero.weapons);
+  const stealth = skillBonus(pickOf(skills.stealth));
+  const hide = totalOf(stealth);
+  const will = totalOf(checks.will);
+  const api = createSimulator(buildCatalog("display",[
+    adjustment({ id: "pPlain", name: "Plain", inputs: [weapon], effects: [
+      title("Plain"), annotate(weapon,signed(hide)),
+      when(atLeast(hide,3),annotate(weapon,signed(plus(hide,1)))),
+    ] }),
+    adjustment({ id: "pMixed", name: "Mixed", inputs: [weapon], effects: [
+      title(signed(plus(will,1))), annotate(weapon,signed(hide)),
+    ] }),
+    adjustment({ id: "pBoth", name: "Both", effects: [title(join(signed(hide),"/",signed(will)))] }),
+    adjustment({ id: "pLow", name: "Low", effects: [when(atLeast(hide,3),title("Low"))] }),
+    adjustment({ id: "pHigh", name: "High", effects: [when(atLeast(hide,5),title("High"))] }),
+    adjustment({ id: "pFail", name: "Fail", effects: [add(stealth,characterLevel)] }),
+  ]));
+  const base = { ...character, scores: { aDEX: 18, aWIS: 10 },
+    weapons: { blade: { attack: 0, damage: 0, attackAbility: null, damageAbility: null } } };
+  const entries = [{ id: "pPlain", menus: ["blade"] },{ id: "pMixed", menus: ["blade"] },
+    { id: "pBoth" },{ id: "pLow" },{ id: "pHigh" }];
+  const input = { character: base, entries };
+  const normal = api.evaluate(input);
+  expect(normal.entries.pLow!.livename).toBe("Low");
+  expect(normal.entries.pHigh!.livename).toBeUndefined();
+  expect(normal.diagnostics.some(d => d.field === "livename")).toBe(false);
+  const imported = { skStealth: { value: 7, includes: [] } };
+  for (const result of [api.evaluate({ ...input, imported }),
+    api.evaluate({ ...input, entries: [...entries,{ id: "pFail" }] }),
+    api.evaluate({ ...input, character: { ...base, scores: { aWIS: 10 } } })]) {
+    expect(result.entries.pPlain!.livename).toBe("Plain");
+    expect(result.entries.pMixed!.livename).toBe("+1");
+    expect(result.entries.pBoth!.livename).toBeUndefined();
+    expect(result.entries.pLow!.livename).toBeUndefined();
+    expect(result.entries.pHigh!.livename).toBeUndefined();
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.id).sort())
+      .toEqual(["pBoth","pHigh","pLow"]);
+  }
+  const both = api.evaluate({ ...input, imported: { ...imported, svWill: { value: 6, includes: [] } } });
+  expect(both.entries.pPlain!.livename).toBe("Plain");
+  expect(both.entries.pMixed!.livename).toBeUndefined();
+  const causes = both.diagnostics.filter(d => d.field === "livename" && d.id === "pBoth");
+  expect(causes).toHaveLength(2);
+  for (const id of ["skStealth","svWill"]) expect(causes.some(d => d.message.includes(id))).toBe(true);
 });
 
 const gift = catalog({ name: "Protection", records: [

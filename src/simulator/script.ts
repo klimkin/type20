@@ -16,6 +16,46 @@ function pick(frame: Frame, owner: string): PickState {
 
 type Statement = (frame: Frame) => void | "done" | "valid";
 
+// A Render script can both title its own entry and annotate another pick.
+// Follow assignments and enclosing tests back from the self title, including
+// compiler-generated locals. A false guard still determines the title.
+function titleInputs(lines: string[]) {
+  const needed = new Set<number>();
+  if (!lines.some(line => /\[(skTotal|svTotal)\]/.test(line))) return needed;
+  const writers = new Map<string, number[]>();
+  const guards: number[] = [];
+  const parents = new Map<number, number[]>();
+  const pending: number[] = [];
+  for (const [i,line] of lines.entries()) {
+    if (/^(endif|loop|next|nexteach)$/.test(line)) guards.pop();
+    parents.set(i, [...guards]);
+    if (/^(if\b|while |for |foreach )/.test(line)) guards.push(i);
+    if (line.startsWith("elseif")) guards[guards.length - 1] = i;
+    const variable = /^(\w+) [+\-&]?= /.exec(line)?.[1];
+    if (variable) {
+      const list = writers.get(variable) ?? [];
+      list.push(i);
+      writers.set(variable, list);
+    }
+    if (/^field\[livename\]\.text |^doneif |^call /.test(line)) pending.push(i);
+  }
+  while (pending.length) {
+    const i = pending.pop()!;
+    if (needed.has(i)) continue;
+    needed.add(i);
+    pending.push(...parents.get(i)!);
+    for (const token of lines[i]!.replace(/"[^"]*"/g, "").match(/\b\w+\b/g) ?? [])
+      for (const writer of writers.get(token) ?? []) if (!needed.has(writer)) pending.push(writer);
+  }
+  return needed;
+}
+
+function withoutTitleReads(f: Frame): Frame {
+  if (!f.onTitleCheck) return f;
+  const { onTitleCheck: _unused, ...frame } = f;
+  return frame;
+}
+
 export function tagFilter(source: string, use: TagUse) {
   const tokens = source.match(/!?\w+\.\w+|[()&|]|\S/g) ?? [];
   let index = 0;
@@ -300,6 +340,12 @@ const protectedFields = new Set([
 
 function parse(source: string, resolve: (id: string) => Statement, use: TagUse, procedureId?: string, trigger = false): Statement {
   const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
+  const inputs = titleInputs(lines);
+  const separate = (i: number) => !inputs.has(i) && /\[(skTotal|svTotal)\]/.test(lines[i]!);
+  function predicate(source: string) {
+    const read = expression(source, use);
+    return separate(cursor - 1) ? (f: Frame) => read(withoutTitleReads(f)) : read;
+  }
   let cursor = 0;
   const loops: string[] = [];
   function loop(kind: string, end: string, edits: boolean) {
@@ -333,7 +379,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
         while (true) {
           const match = /^(?:else)?if\s*(\(.+\)) then$/.exec(condition);
           if (!match) throw Error("Unsupported condition: " + condition);
-          branches.push({ test: expression(match[1]!, use), body: block(undefined,editsAllowed) });
+          branches.push({ test: predicate(match[1]!), body: block(undefined,editsAllowed) });
           if (!lines[cursor]?.startsWith("elseif")) break;
           condition = lines[cursor++]!;
         }
@@ -345,7 +391,7 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
           return fallback?.(f);
         });
       } else if (line.startsWith("while ")) {
-        const test = expression(line.slice(6), use), body = loop("while","loop",editsAllowed);
+        const test = predicate(line.slice(6)), body = loop("while","loop",editsAllowed);
         steps.push(f => {
           for (let i = 0; test(f); i++) {
             if (i >= 10000) throw Error("Runaway loop: " + line);
@@ -383,7 +429,10 @@ function parse(source: string, resolve: (id: string) => Statement, use: TagUse, 
         });
       } else if (line.startsWith("call ")) {
         steps.push(resolve(line.slice(5)));
-      } else steps.push(statement(line, use));
+      } else {
+        const step = statement(line, use);
+        steps.push(separate(cursor - 1) ? f => step(withoutTitleReads(f)) : step);
+      }
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
     return f => {

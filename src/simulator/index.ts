@@ -297,12 +297,11 @@ export function createSimulator(catalog: RulePackage) {
     for (const [entry, reads] of result.checkReads) {
       const instance = key(entry);
       const fields = result.entries[instance]!;
-      if (fields.livename === undefined) continue;
       for (const field of reads) {
         if (totals[field]?.value === result.totals[field]) continue;
         delete fields.livename;
         diagnostics.push({ instance, id: entry.id, field: "livename",
-          message: "Label withheld because the native total is unavailable or differs for " + field });
+          message: "Cannot determine the title because the native total is unavailable or differs for " + field });
       }
     }
     const pools = new Map<string, Resource>();
