@@ -18,6 +18,37 @@ const scores = { aSTR: 10, aDEX: 10, aCON: 14, aINT: 10, aWIS: 10, aCHA: 10 };
 const build: Build = { scores, favored: "Fighter", levels: [fighter], speed: 30 };
 const run = (...levels: Level[]) => engine.evaluate({ build: { ...build, levels }, entries: [] });
 
+// Core Rulebook, Humans (Bonus Feat, Skilled) and Warrior class table.
+test("a human gets an extra feat at first level and one rank at every level", () => {
+  const ranks = ["skClimb","skSwim","skRide"];
+  const levels = [{ class: "Warrior", ranks, choices: { feat: ["fFirst","fSecond"] } },
+    { class: "Warrior", ranks, roll: 4 }, { class: "Fighter", roll: 5 }];
+  const train = (races: string[]) => engine.evaluate({ build: { scores, speed: 30, levels, races }, entries: [] }).advancement!;
+  for (const races of [["rHuman"],["rHuman","rHuman"]]) {
+    const human = train(races);
+    expect(human.issues).toEqual([]);
+    expect(human.choices.feat).toEqual(["fFirst","fSecond"]);
+    expect(human.history.map(row => [row.ranks,row.budget])).toEqual([
+      [3,{ feat: 2 }],[3,{}],[3,{ feat: 1, combatFeat: 1 }],
+    ]);
+  }
+  const other = train([]);
+  expect(other.history[0]).toMatchObject({ ranks: 2, budget: { feat: 1 } });
+  expect(other.issues.map(issue => issue.field)).toEqual(["ranks","feat","ranks"]);
+});
+
+// Core Rulebook, Acquiring Skills and Permanent Bonuses to Intelligence.
+// Warrior gets max(1, 2 + Int modifier) before the human rank.
+test("raising Intelligence from 7 to 8 leaves the minimum unchanged for earlier levels", () => {
+  const level = { class: "Warrior", roll: 4 };
+  const levels: Level[] = [level, level, level, { ...level, increase: "aINT" }];
+  for (const races of [[],["rHuman"]]) {
+    const result = engine.evaluate({ build: { scores: { ...scores, aINT: 7 }, speed: 30, levels, races }, entries: [] });
+    expect(result.advancement!.ranks).toBe(races.length ? 8 : 4);
+    expect(result.advancement!.history[3]).toMatchObject({ ranks: races.length ? 2 : 1, intelligence: 8 });
+  }
+});
+
 // Core Rulebook, Character Advancement, Favored Class, Fighter and Acquiring Skills.
 test("B1 first Hit Die, favored class alternative and per-skill cap", () => {
   const result = run(fighter).advancement!;

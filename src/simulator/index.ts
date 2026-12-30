@@ -11,7 +11,7 @@ import { advance, modifier, requirements, skillAbility, type Build, type Attribu
 export type { Build, Level, Progression, Attribute } from "./advancement";
 import { expand, key } from "./grants";
 import type { RulePackage } from "./catalog";
-import { combine, evaluator, RuleFailure, type Change, type Character, type Entry } from "./pathfinder";
+import { cmdBonusFields, explain, evaluator, RuleFailure, type Contribution, type Character, type Entry } from "./pathfinder";
 
 export type { RulePackage, Character, Entry };
 export type Diagnostic = { instance: string; id: string; field: string; message: string };
@@ -27,7 +27,7 @@ export type Request = ({ character: Character; build?: never } | { build: Build;
   resources?: readonly Resource[];
   controls?: readonly Control[];
 };
-export type Contribution = Change & { applied: number; suppressedBy?: string; reason?: string };
+export type { Contribution };
 export type Total = {
   status: "calculated" | "imported" | "unresolved";
   value?: number;
@@ -49,27 +49,6 @@ function targets(character: Character, field: string): string[] {
   if (skill || field.startsWith("sk")) return [field, "AllSkills",
     ...(skill?.knowledge ?? field.startsWith("skKnow")) ? ["AllKnow"] : []];
   return [field];
-}
-
-function explain(changes: Change[], fields: string[]): Contribution[] {
-  const bucket = (source: Change) =>
-    (["mNatural","tACDodge"].includes(source.target) ? source.target : "") + ":" + source.field;
-  const competing = new Map<string, Change>();
-  const sources = changes.filter(change => fields.includes(change.target));
-  for (const source of sources) {
-    const { field, amount } = source;
-    if (["Bonus", "Penalty", "ModCirc"].includes(field)) continue;
-    const previous = competing.get(bucket(source));
-    if (combine(field, previous?.amount ?? 0, amount) === amount &&
-        (!previous || amount !== previous.amount || source.instance < previous.instance))
-      competing.set(bucket(source), source);
-  }
-  return sources.map(source => {
-    const winner = competing.get(bucket(source));
-    if (!winner || winner === source) return { ...source, applied: source.amount };
-    return { ...source, applied: 0, suppressedBy: winner.instance,
-      reason: `${source.field} does not stack. ${winner.name} supplies ${winner.amount}.` };
-  }).sort((a, b) => a.instance < b.instance ? -1 : a.instance > b.instance ? 1 : 0);
 }
 
 // The test adapter retains its historical defaults. Public results only
@@ -217,7 +196,7 @@ export function createSimulator(catalog: RulePackage) {
       const value = result.totals[field];
       const relevant = field === "cmd"
         ? changes.filter(c => c.target === "tACDodge" || (c.target === "ArmorClass" && c.instance !== "size" &&
-          (c.amount < 0 || ["ModCirc","tACDeflect","BonInsight","BonLuck","BonMorale","BonProfane","BonSacred"].includes(c.field))))
+          (c.amount < 0 || cmdBonusFields.includes(c.field))))
         : field === "touch"
         ? changes.filter(c => c.field !== "tACArmor" && c.field !== "tACShield") : changes;
       const catalogSkill = catalog.progression && Object.hasOwn(imported ?? {}, field)
@@ -291,48 +270,10 @@ export function createSimulator(catalog: RulePackage) {
       for (const [instance,id] of causes)
         diagnostics.push({ instance, id, field, message: "Effect changed. Recalculation requires the original breakdown." });
     }
-    // A branch or a loop can change which pick stays in focus. For known
-    // replacements compare actual recipients on both paths. Never publish
-    // a contribution, cost or other state from the diagnostic trial.
-    const checks = new Map<string, number>();
-    if (result.usesFocus) for (const field of Object.keys(imported ?? {})) {
-      const total = totals[field];
-      if (total?.status === "imported" && total.value !== undefined && total.value !== result.totals[field] &&
-        (Object.hasOwn(character.skills ?? {},field) || ["svFort","svRef","svWill"].includes(field)))
-        checks.set(field,total.value);
-    }
-    let alternate;
-    if ([...result.observed].some(id => checks.has(id))) {
-      try { alternate = run.trial(character,active,checks); }
-      catch (error) {
-        if (!(error instanceof RuleFailure)) throw error;
-        // A newly reached path needs missing inputs. Keep the conservative
-        // trace and the successful native evaluation.
-        diagnostics.push({ instance: key(error.entry), id: error.entry.id, field: "livename", message: error.message });
-      }
-    }
-    // The dependency trace covers both the choice of recipient and the
-    // text. If an opaque script changes a title without a traced cause,
-    // report the change without blaming unrelated imported checks.
     for (const entry of active) {
       const instance = key(entry);
       const fields = result.entries[instance]!;
-      const reads = result.checkReads(fields);
-      if (alternate) {
-        const other = alternate.entries[instance]!;
-        const actual = result.checkReads(fields,false);
-        for (const field of alternate.checkReads(other,false)) actual.add(field);
-        for (const field of checks.keys()) {
-          if (actual.has(field)) reads.add(field);
-          else reads.delete(field);
-        }
-        if (fields.livename !== other.livename && ![...reads].some(id => checks.has(id))) {
-          delete fields.livename;
-          diagnostics.push({ instance, id: entry.id, field: "livename",
-            message: "The title changes when imported checks are applied. Its exact dependencies are unknown." });
-        }
-      }
-      for (const field of reads) {
+      for (const field of result.checkReads.get(fields) ?? []) {
         if (totals[field]?.value === result.totals[field]) continue;
         delete fields.livename;
         diagnostics.push({ instance, id: entry.id, field: "livename",
@@ -381,7 +322,8 @@ export function createSimulator(catalog: RulePackage) {
       uncannyDodge: !!character.uncannyDodge,
       improvedUncannyDodge: rogue >= 8,
     };
-    return { ...(turn && { turn }), defenses, ...(gear && { gear }), local, unresolved: [...unknown.keys()].sort(), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
+    return { enhancements: changes.filter(change => change.field === "BonEnhance"),
+      ...(turn && { turn }), defenses, ...(gear && { gear }), local, unresolved: [...unknown.keys()].sort(), ...(advancement && { advancement }), grants: graph.grants, blocked: [...graph.blocked], revision: catalog.revision,
       fields: { ...hero.sheet }, totals, scores, modifiers, weapons, entries: result.entries, notes, diagnostics, actions };
   }
   function resolve(request: Request, instance: string, operation: "spend" | "restore" = "spend") {
@@ -411,10 +353,10 @@ export function createSimulator(catalog: RulePackage) {
     return { reasons, slotIncrease: Number(power.defaults.mmLevel) };
   }
   function attack(request: Request, input: Strike) {
-    const { advancement, totals, modifiers, gear, turn, local, unresolved } = evaluate(request);
+    const { advancement, totals, modifiers, gear, turn, local, enhancements, unresolved } = evaluate(request);
     const character = advancement?.character ?? request.character!;
     const equipment = request.equipment ?? character.equipment;
-    return strikes({ local, unresolved, ...(equipment && { equipment }), totals, modifiers,
+    return strikes({ local, enhancements, unresolved, ...(equipment && { equipment }), totals, modifiers,
       ...(character.bab !== undefined && { bab: character.bab }),
       sneakAttack: advancement?.features.sneakAttack ?? character.sneakAttack ?? Math.ceil((character.classes?.Rogue ?? 0) / 2),
       problems: [...gear?.problems ?? [], ...turn?.find(row =>

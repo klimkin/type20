@@ -3,7 +3,6 @@ import type { TagUse } from "./tags";
 // Evaluate the emitted subset as typed operations, without executing source text.
 export type Value = number | string;
 export type Fields = Record<string, Value>;
-export type TitleBinding = { checks: Set<string>; copies: Set<TitleBinding>; tentative?: boolean };
 export type PickState = { fields: Fields; tags: string[] };
 export type Hero = {
   tags: string[];
@@ -73,7 +72,7 @@ export type Options = Menus & {
   onAbility?: (id: string) => void;
   onTitleCheck?: (id: string) => void;
   onTitleCopy?: (owner: Fields) => void;
-  titleTrace?: { bindings: Map<object, TitleBinding>; written: Map<Fields, Set<TitleBinding>> };
+  onTitleTarget?: (owner: Fields) => void;
   onWrite?: (owner: Fields, field: string, delta: number) => void;
   notes?: { target: string; text: string; source: string }[];
   extraDamage?: { target: string; text: string; type: string }[];
@@ -264,11 +263,14 @@ export function location(token: string): [Slot, string] {
     if (match[1] && !heroFields.has(key)) throw Error("Unknown simulation target: " + token);
     return [f => f.hero.sheet, key];
   }
-  if (/^[a-z]\w*$/i.test(token)) return [f => {
-    if (f.timing === "Position" && (token === "width" || token === "height")) return required(f.ui,token);
-    if (!Object.hasOwn(f.locals, token)) throw Error("Undeclared simulation variable: " + token);
-    return f.locals;
-  }, token];
+  if (/^[a-z]\w*$/i.test(token)) {
+    const key = token.toLowerCase();
+    return [f => {
+      if (f.timing === "Position" && (key === "width" || key === "height")) return required(f.ui,token);
+      if (!Object.hasOwn(f.locals, key)) throw Error("Undeclared simulation variable: " + token);
+      return f.locals;
+    }, key];
+  }
   throw Error("Unknown target " + token);
 }
 

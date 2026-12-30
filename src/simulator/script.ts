@@ -1,5 +1,5 @@
-import { scriptLines, type TitlePlan } from "./titles";
 import { checkTag, type TagUse } from "./tags";
+import { procedureBody } from "./catalog";
 import { expression, hero, location, modifierTarget, selected, required, type Fields, type Frame, type Options, type PickState } from "./expressions";
 
 function pick(frame: Frame, owner: string): PickState {
@@ -260,12 +260,13 @@ function statement(line: string, use: TagUse): Statement {
   const declaration = /^var ([a-zA-Z]\w{0,19}) as (number|string)$/.exec(line);
   if (declaration && /^(count|activated)$/i.test(declaration[1]!))
     throw Error("Reserved variable name: " + declaration[1]);
-  if (declaration) return f => { f.locals[declaration[1]!] ??= declaration[2] === "number" ? 0 : ""; };
+  if (declaration) return f => { f.locals[declaration[1]!.toLowerCase()] ??= declaration[2] === "number" ? 0 : ""; };
   const set = /^(\S+) (=|\+=|-=|&=) (.+)$/.exec(line);
   if (set) {
     const [owner,key] = location(set[1]!), value = expression(set[3]!, use);
     return f => {
       const fields = owner(f), rhs = value(f);
+      if (key === "livename") f.onTitleTarget?.(fields);
       const before = f.onWrite ? Number(fields[key] ?? 0) : 0;
       switch (set[2]) {
         case "=": fields[key] = set[1]!.endsWith(".text") ? String(rhs) : rhs; break;
@@ -282,10 +283,10 @@ function statement(line: string, use: TagUse): Statement {
 // A procedure shares only locals declared by both it and the calling script.
 // Its other locals survive calls to that procedure in this evaluation.
 function procedure(id: string, source: string, body: Statement): Statement {
-  const parameters = [...source.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)].map(m => m[1]!);
+  const parameters = [...source.matchAll(/^\s*var (\w+) as (?:number|string)\s*$/gm)].map(m => m[1]!.toLowerCase());
   return frame => {
     const shared = parameters.filter(name => Object.hasOwn(frame.locals, name));
-    const locals = frame.procedureLocals.get(id) ?? {};
+    const locals = frame.procedureLocals.get(id) ?? Object.create(null);
     frame.procedureLocals.set(id, locals);
     for (const name of shared) locals[name] = frame.locals[name]!;
     body({ ...frame, locals });
@@ -299,68 +300,13 @@ const protectedFields = new Set([
   "abilactive","abilact2","actuser","gisequip","trkuser","usrindex",
 ]);
 
-function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statement, use: TagUse, plan: TitlePlan, procedureId?: string, trigger = false): Statement {
-  const lines = scriptLines(source);
-  function trace<T>(run: (f: Frame) => T) {
-    const line = plan.get(cursor - 1);
-    if (!line) return run;
-    const outputs = [...line.writes].map(dest => ({ dest, owner: location(dest.target)[0],
-      candidates: [...dest.candidates].map(loop => collection(loop.source,use)) }));
-    const guards = [...line.guards].map(dest => {
-      // If the skipped code would set focus, its source loop supplies the
-      // recipient. Otherwise use the focus already in the running frame.
-      const future = dest.focus && dest.focus.at > line.at ? dest.focus.loop : undefined;
-      const loop = future ?? dest.loop;
-      return { dest, owner: location(dest.target)[0], current: future && future === line.loop,
-        items: loop && loop !== line.loop && collection(loop.source, use) };
-    });
-    return (f: Frame) => {
-      const trace = f.titleTrace;
-      if (!trace) return run(f);
-      const binding = (dest: object) => {
-        let row = trace.bindings.get(dest);
-        if (!row) trace.bindings.set(dest, row = { checks: new Set(), copies: new Set() });
-        return row;
-      };
-      const record = (dest: object, fields: Fields, tentative = false) => {
-        const row = binding(dest);
-        let writes = trace.written.get(fields);
-        if (!writes) trace.written.set(fields, writes = new Set());
-        writes.add(tentative ? { checks: new Set(), copies: new Set([row]), tentative } : row);
-      };
-      // Capture the actual pick at the assignment. A check can precede the
-      // loop, be reused by later iterations or be read before focus changes.
-      for (const { dest, owner, current, items } of guards) {
-        // An enclosing condition can skip a whole collection, whereas
-        // an inner condition applies only to the pick being visited.
-        try {
-          const tentative = dest.target.startsWith("focus.");
-          if (items) {
-            for (const pick of items(f)) record(dest, pick.fields, tentative);
-          } else record(dest, current ? required(f.item, dest.target).fields : owner(f), tentative);
-        } catch { /* The guard may protect a missing pick. */ }
-      }
-      const result = !line.reads.size ? run(f) : run({ ...f, onTitleCheck(id) {
-        for (const dest of line.reads) binding(dest).checks.add(id);
-      }, onTitleCopy(fields) {
-        for (const prior of trace.written.get(fields) ?? [])
-          for (const dest of line.reads) binding(dest).copies.add(prior);
-      } });
-      for (const { dest, owner, candidates } of outputs) {
-        const fields = owner(f);
-        if (dest.replace) trace.written.delete(fields);
-        record(dest, fields);
-        for (const items of candidates) {
-          try {
-            for (const pick of items(f)) if (pick.fields !== fields) record(dest,pick.fields,true);
-          } catch { /* The skipped collection may not be available. */ }
-        }
-      }
-      return result;
-    };
-  }
+type Titles = { targets: ((f: Frame) => void)[]; focus: boolean; candidates: Set<ReturnType<typeof collection>> };
+
+function parse(source: string, resolve: (id: string) => Statement, use: TagUse, titles: Titles, procedureId?: string, trigger = false): Statement {
+  const lines = source.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("~"));
   let cursor = 0;
   const loops: string[] = [];
+  let current: ReturnType<typeof collection> | undefined;
   function loop(kind: string, end: string, edits: boolean) {
     loops.push(kind);
     const result = block(end, edits);
@@ -373,6 +319,22 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
       const line = lines[cursor]!;
       if (/^(else|elseif|endif|next|nexteach|loop)\b/.test(line)) break;
       cursor++;
+      // Register destinations even in skipped branches. No attempt to
+      // decide which statements depend on which expressions.
+      if (line === "perform eachpick.setfocus" && current) titles.candidates.add(current);
+      const title = /^(\S*field\[livename\]\.text) (?:=|[+&-]=) /.exec(line);
+      if (title) {
+        const dest = title[1]!;
+        const items = current;
+        if (dest.startsWith("focus.")) titles.focus = true;
+        else if (dest.startsWith("eachpick.") && items) titles.targets.push(f => {
+          for (const item of items(f)) f.onTitleTarget?.(item.fields);
+        });
+        else {
+          const [owner] = location(dest);
+          titles.targets.push(f => f.onTitleTarget?.(owner(f)));
+        }
+      }
       // Check scope even on paths the fixture never enters.
       for (const match of line.replace(/"[^"]*"/g, "").matchAll(/\beach(pick|thing)\b/g))
         if (!loops.includes(match[1]!)) throw Error(match[0] + " outside matching loop");
@@ -392,7 +354,7 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
         while (true) {
           const match = /^(?:else)?if\s*(\(.+\)) then$/.exec(condition);
           if (!match) throw Error("Unsupported condition: " + condition);
-          branches.push({ test: trace(expression(match[1]!, use)), body: block(undefined,editsAllowed) });
+          branches.push({ test: expression(match[1]!, use), body: block(undefined,editsAllowed) });
           if (!lines[cursor]?.startsWith("elseif")) break;
           condition = lines[cursor++]!;
         }
@@ -404,7 +366,7 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
           return fallback?.(f);
         });
       } else if (line.startsWith("while ")) {
-        const test = trace(expression(line.slice(6), use)), body = loop("while","loop",editsAllowed);
+        const test = expression(line.slice(6), use), body = loop("while","loop",editsAllowed);
         steps.push(f => {
           for (let i = 0; test(f); i++) {
             if (i >= 10000) throw Error("Runaway loop: " + line);
@@ -413,7 +375,10 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
           }
         });
       } else if (line.startsWith("foreach ")) {
-        const items = trace(collection(line, use)), body = loop(line.startsWith("foreach pick ") ? "pick" : "thing","nexteach",editsAllowed);
+        const outer = current;
+        const items = current = collection(line, use);
+        const body = loop(line.startsWith("foreach pick ") ? "pick" : "thing","nexteach",editsAllowed);
+        current = outer;
         steps.push(f => {
           for (const item of items(f)) {
             f.onVisit?.();
@@ -430,7 +395,7 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
         const [,key,start,end] = match, body = loop("range","next",editsAllowed);
         steps.push(f => {
           for (let i = Number(start); i <= Number(end); i++) {
-            f.locals[key!] = i;
+            f.locals[key!.toLowerCase()] = i;
             const result = body(f);
             if (result) return result;
           }
@@ -441,8 +406,8 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
           else f.focus = "$class";
         });
       } else if (line.startsWith("call ")) {
-        steps.push(resolve(line.slice(5), plan.get(cursor - 1)?.call));
-      } else steps.push(trace(statement(line, use)));
+        steps.push(resolve(line.slice(5)));
+      } else steps.push(statement(line, use));
     }
     if (end && lines[cursor++] !== end) throw Error("Expected " + end);
     return f => {
@@ -459,36 +424,45 @@ function parse(source: string, resolve: (id: string, site?: TitlePlan) => Statem
 
 // Register references while parsing so skipped branches and empty loops
 // cannot hide a typo. Validate against each fixture before changing state.
-function compileScript(source: string, procedures: ReadonlyMap<string, string>, trigger = false, plan: TitlePlan = new Map()): Statement {
+function compileScript(source: string, procedures: ReadonlyMap<string, string>, trigger = false): Statement {
   const names = new Set<string>();
   const use: TagUse = name => { names.add(name); return name; };
   const parsed = new Map<string, Statement | null>();
-  function resolve(id: string, site?: TitlePlan): Statement {
-    const cached = parsed.get(id);
+  const titles: Titles = { targets: [], focus: false, candidates: new Set() };
+  function resolve(id: string): Statement {
+    const key = id.toLowerCase();
+    const cached = parsed.get(key);
     if (cached === null) throw Error("Recursive procedure call " + id);
-    if (cached && !site) return cached;
-    const text = required(procedures.get(id), "call " + id);
-    parsed.set(id, null);
-    const run = procedure(id, text, parse(text, resolve, use, site ?? new Map(), id));
-    parsed.set(id, run);
+    if (cached) return cached;
+    const text = required(procedureBody(procedures,id), "call " + id);
+    parsed.set(key, null);
+    const run = procedure(key, text, parse(text, resolve, use, titles, id));
+    parsed.set(key, run);
     return run;
   }
-  const run = parse(source, resolve, use, plan, undefined, trigger);
+  const run = parse(source, resolve, use, titles, undefined, trigger);
+  if (titles.focus) for (const items of titles.candidates) titles.targets.push(f => {
+    for (const item of items(f)) f.onTitleTarget?.(item.fields);
+  });
   return frame => {
     for (const name of names) checkTag(name, frame.knownTags);
+    if (frame.onTitleTarget) for (const target of titles.targets) {
+      try { target(frame); }
+      catch { /* An optional selection may be absent on a skipped path. */ }
+    }
     return run(frame);
   };
 }
 
-export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map(), plan?: TitlePlan) {
-  const run = compileScript(source, procedures, timing === "Trigger", plan);
+export function script(source: string, timing = "", procedures: ReadonlyMap<string, string> = new Map()) {
+  const run = compileScript(source, procedures, timing === "Trigger");
   return (self: Fields, options: Options = {}) => {
-    run({ ...options, timing, self, locals: {}, procedureLocals: new Map(), tags: options.tags ?? [], hero: options.hero ?? hero() });
+    run({ ...options, timing, self, locals: Object.create(null), procedureLocals: new Map(), tags: options.tags ?? [], hero: options.hero ?? hero() });
   };
 }
 
 // Hero Lab accepts an evaluation rule at the first successful validif.
 export function valid(source: string,self: Fields,options: Options = {}) {
-  const frame = { ...options,self,locals:{},procedureLocals:new Map<string, Fields>(),timing:"Validation",tags:options.tags ?? [],hero:options.hero ?? hero() };
+  const frame = { ...options,self,locals:Object.create(null),procedureLocals:new Map<string, Fields>(),timing:"Validation",tags:options.tags ?? [],hero:options.hero ?? hero() };
   return compileScript(source, new Map())(frame) === "valid";
 }

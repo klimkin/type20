@@ -2,7 +2,6 @@ import type { ScriptRecord as Element } from "./catalog";
 import { declaredTags } from "./tags";
 import type { Fields, Options } from "./expressions";
 import { script } from "./script";
-import { titlePlan } from "./titles";
 
 // Keep the oracle independent of the compiler's stage table.
 const phases = ["First", "PreLevel", "Level", "PostLevel", "PreAttr", "Attr", "PostAttr", "Final", "Validation", "Render"];
@@ -31,16 +30,14 @@ export function evaluations(thing: Element): Evaluation[] {
 }
 
 export function program(events: Evaluation[], procedures: ReadonlyMap<string,string>,
-  component: string | undefined, names: string[], index = 0, explain = false) {
-  const titles = explain ? titlePlan([...events].sort(chronological), procedures) : undefined;
-  return events.map(event => {
-    const { body, ...time } = event;
-    const run = script(body, time.label, procedures, titles?.get(event));
+  component: string | undefined, names: string[], index = 0) {
+  return events.map(({ body, ...time }) => {
+    const run = script(body, time.label, procedures);
     const evaluate = (fields: Fields, options: Options = {}) => run(fields, {
       ...options, ...(component && { component }),
       knownTags: options.knownTags ? [...names, ...options.knownTags] : names,
     });
-    return { index, ...time, evaluate, ...(titles?.usesFocus && { usesFocus: true }) };
+    return { index, ...time, evaluate };
   });
 }
 

@@ -1,6 +1,6 @@
 import { protection, type Equipment } from "./equipment";
 import type { Definition, RulePackage } from "./catalog";
-import { hero, required, type Fields, type TitleBinding, type Options, type Menus, type PickState } from "./expressions";
+import { hero, required, type Fields, type Options, type Menus, type PickState } from "./expressions";
 import { chronological, point, program } from "./schedule";
 
 // Base numbers exclude the modifiers calculated here.
@@ -60,13 +60,37 @@ export function stacked(...sources: (Record<string, number> | undefined)[]) {
 export type Source = { id: string; instance: string; name: string; timing: string };
 export type Change = Source & { field: string; target: string; amount: number };
 
+export type Contribution = Change & { applied: number; suppressedBy?: string; reason?: string };
+export const cmdBonusFields = ["ModCirc","tACDeflect","BonInsight","BonLuck","BonMorale","BonProfane","BonSacred"];
+
+export function explain(changes: Change[], fields: string[]): Contribution[] {
+  const bucket = (source: Change) =>
+    (["mNatural","tACDodge"].includes(source.target) ? source.target : "") + ":" + source.field;
+  const competing = new Map<string, Change>();
+  const sources = changes.filter(change => fields.includes(change.target));
+  for (const source of sources) {
+    const { field, amount } = source;
+    if (["Bonus", "Penalty", "ModCirc"].includes(field)) continue;
+    const previous = competing.get(bucket(source));
+    if (combine(field, previous?.amount ?? 0, amount) === amount &&
+        (!previous || amount !== previous.amount || source.instance < previous.instance))
+      competing.set(bucket(source), source);
+  }
+  return sources.map(source => {
+    const winner = competing.get(bucket(source));
+    if (!winner || winner === source) return { ...source, applied: source.amount };
+    return { ...source, applied: 0, suppressedBy: winner.instance,
+      reason: `${source.field} does not stack. ${winner.name} supplies ${winner.amount}.` };
+  }).sort((a, b) => a.instance < b.instance ? -1 : a.instance > b.instance ? 1 : 0);
+}
+
 export class RuleFailure extends Error {
   constructor(readonly entry: Entry, cause: unknown, readonly targets: string[] = []) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
   }
 }
 
-function native(base: Character, changes: Change[], replacements?: ReadonlyMap<string,number>) {
+function native(base: Character, changes: Change[]) {
   let gear: ReturnType<typeof protection> | undefined;
   const h = hero();
   const skills = base.skills ?? {};
@@ -74,12 +98,6 @@ function native(base: Character, changes: Change[], replacements?: ReadonlyMap<s
   const scores: Record<string, number> = {};
   const modifiers: Record<string, number> = {};
   const totals: Record<string, number> = {};
-  const observed = new Set<string>();
-  function check(id: string) {
-    if (!Object.hasOwn(totals,id)) return undefined;
-    observed.add(id);
-    return replacements?.get(id) ?? totals[id];
-  }
   const attacks: Record<string, { attack: number; damage: number }> = {};
   const local: Record<string, { attack: number; damage: number }> = Object.create(null);
   const picks = new Map<string, PickState>();
@@ -94,7 +112,7 @@ function native(base: Character, changes: Change[], replacements?: ReadonlyMap<s
       id,
       get Bonus() { return h.sheet[id]!; },
       set Bonus(n: number) { h.sheet[id] = n; },
-      get skTotal() { return required(check(id), id + " total"); },
+      get skTotal() { return required(totals[id], id + " total"); },
     };
     components.set(fields, "Skill");
     const pick = { fields, tags: skills[id]!.knowledge ? ["Helper.SkCatKnow"] : [] };
@@ -155,9 +173,8 @@ function native(base: Character, changes: Change[], replacements?: ReadonlyMap<s
     totals.Initiative = (base.initiative ?? 0) + modifiers.aDEX! + delta("Initiative") + (gear?.attackPenalty ?? 0);
     if (gear && base.bab !== undefined && base.scores?.aSTR !== undefined) {
       totals.cmb = base.bab + modifiers.aSTR! - gear.sizeBonus + delta("Attack") - gear.sizeBonus;
-      const acTypes = ["ModCirc","tACDeflect","BonInsight","BonLuck","BonMorale","BonProfane","BonSacred"];
       const defenses = Object.entries(armor ?? {}).reduce((sum,[type,n]) =>
-        acTypes.includes(type) || n < 0 ? sum + n : sum, 0);
+        cmdBonusFields.includes(type) || n < 0 ? sum + n : sum, 0);
       totals.cmd = 10 + base.bab + modifiers.aSTR! + modifiers.aDEX! - gear.sizeBonus + defenses
         + delta("tACDodge") + changes.filter(c => c.target === "ArmorClass" && c.field === "Bonus"
           && c.instance !== "size" && c.amount < 0).reduce((sum,c) => sum + c.amount, 0);
@@ -167,7 +184,7 @@ function native(base: Character, changes: Change[], replacements?: ReadonlyMap<s
     totals.concentration = (base.concentration ?? 0) + delta("tConcCheck");
     options.checkTotal = (id, field) => {
       const checks = field === "svTotal" ? saves : skills;
-      return Object.hasOwn(checks, id) ? check(id) : undefined;
+      return Object.hasOwn(checks, id) ? totals[id] : undefined;
     };
   }
   // These are observation boundaries, independent of the compiler's schedule.
@@ -198,7 +215,7 @@ function native(base: Character, changes: Change[], replacements?: ReadonlyMap<s
     at("PostAttr", 21000, () => inherit("attack")),
     at("Render", -1, finish),
   ];
-  return { h, options, components, scores, modifiers, totals, observed, attacks, local, picks, events, checkTargets, gear: () => gear };
+  return { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear: () => gear };
 }
 
 // Decode only the records under test. Reuse parsed scripts across trials,
@@ -212,12 +229,11 @@ export function evaluator(catalog: RulePackage, explain = false) {
     records.set(rule.id, rule);
   }
   const procedures = catalog.procedures.map(entries => new Map(entries));
-  function trial(base: Character, entries: readonly Entry[], checks?: ReadonlyMap<string, number>) {
+  return (base: Character, ...entries: Entry[]) => {
     const changes: Change[] = [];
-    let usesFocus = false;
-    const written = new Map<Fields, Set<TitleBinding>>();
-    const { h, options, components, scores, modifiers, totals, observed, attacks, local, picks, events, checkTargets, gear } =
-      native(base, changes, checks);
+    const titles: { checks: Set<string>; reads: Set<Fields>; writes: Set<Fields> }[] = [];
+    const { h, options, components, scores, modifiers, totals, attacks, local, picks, events, checkTargets, gear } =
+      native(base, changes);
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
     const pick = (id: string) => required(picks.get(id), "pick " + id);
@@ -275,9 +291,9 @@ export function evaluator(catalog: RulePackage, explain = false) {
       if (!adjustment && first) bind("usrChosen1", first);
       if (second) bind(adjustment ? "pChosen2" : "usrChosen2", second);
       selections[key] = { menus, menuTags, ...(chosen && { chosen }) };
-      const titleTrace = { bindings: new Map<object, TitleBinding>(), written };
-      if (!programs.has(id)) programs.set(id, program(thing.events, procedures[thing.document]!, component, catalog.tags, 0, explain));
-      if (programs.get(id)![0]?.usesFocus) usesFocus = true;
+      const checks = new Set<string>(), reads = new Set<Fields>(), writes = new Set<Fields>();
+      if (explain) titles.push({ checks, reads, writes });
+      if (!programs.has(id)) programs.set(id, program(thing.events, procedures[thing.document]!, component, catalog.tags));
       for (const job of programs.get(id)!) events.push({ ...job, run() {
         const source = { id, instance: key, name, timing: job.label };
         const bonuses: NonNullable<Options["bonuses"]> = [];
@@ -300,7 +316,8 @@ export function evaluator(catalog: RulePackage, explain = false) {
         try {
           job.evaluate(fields, {
             ...options, ...tracker, tags, ...selections[key],
-            ...(explain && { bonuses, onWrite, onAbility, titleTrace }),
+            ...(explain && { bonuses, onWrite, onAbility,
+              onTitleCheck: id => checks.add(id), onTitleCopy: owner => reads.add(owner), onTitleTarget: owner => writes.add(owner) }),
             ...(entry.parent && { parent: required(instances[entry.parent], entry.parent),
               parentComponent: components.get(instances[entry.parent]!)!, parentMenus: required(selections[entry.parent], entry.parent) }),
           });
@@ -317,20 +334,24 @@ export function evaluator(catalog: RulePackage, explain = false) {
       catch (error) { throw new RuleFailure(entry, error); }
     }
     for (const event of events.sort(chronological)) event.run();
-    // Follow copies after all scripts have run. A loop can read back its
-    // own title, so visit each binding at most once per recipient.
-    function checkReads(owner: Fields, tentative = true) {
-      const reads = new Set<string>(), seen = new Set<TitleBinding>(), pending = [...written.get(owner) ?? []];
-      while (pending.length) {
-        const row = pending.pop()!;
-        if (seen.has(row) || (row.tentative && !tentative)) continue;
-        seen.add(row);
-        for (const id of row.checks) reads.add(id);
-        pending.push(...row.copies);
+    // One policy per rule instance, across all its scripts. A copied
+    // title inherits the source's checks, including across cyclic copies.
+    const checkReads = new Map<Fields, Set<string>>();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const { checks, reads, writes } of titles) {
+        for (const owner of reads) for (const id of checkReads.get(owner) ?? []) checks.add(id);
+        for (const owner of writes) {
+          const ids = checkReads.get(owner) ?? new Set<string>();
+          for (const id of checks) if (!ids.has(id)) {
+            ids.add(id);
+            changed = true;
+          }
+          checkReads.set(owner, ids);
+        }
       }
-      return reads;
     }
-    return { gear: gear(), local, changes, checkReads, observed, usesFocus, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
-  }
-  return Object.assign((base: Character, ...entries: Entry[]) => trial(base,entries), { trial });
+    return { gear: gear(), local, changes, checkReads, hero: h, scores, modifiers, totals, weapons: attacks, entries: instances, notes: options.notes! };
+  };
 }

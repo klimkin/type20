@@ -44,7 +44,7 @@ test("withhold titles that read unresolved or superseded totals, keeping other e
 
 // docs/simulator.md, title diagnostics. Stealth is +4 from Dexterity 18.
 // A stale guard cannot establish either the presence or absence of a title.
-test("trace conditional titles independently of weapon annotations and other picks", () => {
+test("guard every title of a rule that reads an unavailable check", () => {
   const weapon = choose(hero.weapons);
   const stealth = skillBonus(pickOf(skills.stealth));
   const hide = totalOf(stealth);
@@ -75,16 +75,16 @@ test("trace conditional titles independently of weapon annotations and other pic
   for (const result of [api.evaluate({ ...input, imported }),
     api.evaluate({ ...input, entries: [...entries,{ id: "pFail" }] }),
     api.evaluate({ ...input, character: { ...base, scores: { aWIS: 10 } } })]) {
-    expect(result.entries.pPlain!.livename).toBe("Plain");
-    expect(result.entries.pMixed!.livename).toBe("+1");
+    expect(result.entries.pPlain!.livename).toBeUndefined();
+    expect(result.entries.pMixed!.livename).toBeUndefined();
     expect(result.entries.pBoth!.livename).toBeUndefined();
     expect(result.entries.pLow!.livename).toBeUndefined();
     expect(result.entries.pHigh!.livename).toBeUndefined();
     expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.id).sort())
-      .toEqual(["pBoth","pHigh","pLow"]);
+      .toEqual(["pBoth","pHigh","pLow","pMixed","pPlain"]);
   }
   const both = api.evaluate({ ...input, imported: { ...imported, svWill: { value: 6, includes: [] } } });
-  expect(both.entries.pPlain!.livename).toBe("Plain");
+  expect(both.entries.pPlain!.livename).toBeUndefined();
   expect(both.entries.pMixed!.livename).toBeUndefined();
   const causes = both.diagnostics.filter(d => d.field === "livename" && d.id === "pBoth");
   expect(causes).toHaveLength(2);
@@ -172,5 +172,16 @@ test("failed grants disable their parents and leave shared grants in either orde
     const result = evaluate({ character, entries: ids.map(id => ({ id })) });
     expect(result.totals.svRef!.value).toBe(2);
     expect(result.grants.fShare).toEqual(["fGood"]);
+  }
+});
+
+// docs/simulator-calibration.md, Generated armor, shield, speed and grants.
+// The parent grants the +2 Will feat only while its switch is on.
+test("a disabled entry grants nothing and re-enabling it restores the grant", () => {
+  for (const pIsOn of [1,0,1]) {
+    const result = evaluate({ character, entries: [{ id: "fT20Parent", fields: { pIsOn } }] });
+    expect(result.grants.fT20Child).toEqual(pIsOn ? ["fT20Parent"] : undefined);
+    expect(result.entries.fT20Child !== undefined).toBe(!!pIsOn);
+    expect(result.totals.svWill!.value).toBe(pIsOn ? 2 : 0);
   }
 });

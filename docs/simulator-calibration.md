@@ -1,5 +1,26 @@
 # Companion simulator calibration
 
+## Enhancement on a magic weapon
+
+On December 29, 2026, Hero Lab Classic 8.9h with Pathfinder 14.19
+loaded the [Type20 weapon probe](../diagnostics/companion-weapon.ts).
+The new unsaved PC had seven fighter levels, Strength 18, other scores
+10, no race, no feats and no chosen weapon training group. Classic
+flagged missing choices and insufficient XP. The equipped weapon was
+Flame Tongue, a +1 flaming burst longsword, wielded in one hand.
+
+| AAA Weapon Enhancement | Attacks | Weapon damage | Separate fire damage |
+| --- | --- | --- | --- |
+| Off | +12/+7 | 1d8+5 | 1d6 |
+| On (+2) | +13/+8 | 1d8+6 | 1d6 |
+| Off again | +12/+7 | 1d8+5 | 1d6 |
+
+The probe emits `#applybonus[BonEnhance,eachpick,2]`. The built-in +1
+and the +2 compete on both attack and damage, consistent with the
+[Core stacking rule](https://legacy.aonprd.com/coreRulebook/gettingStarted.html).
+Before the fix the simulator gave +14 and 1d8+7 on the first attack.
+The PC was discarded without saving and the temporary probe removed.
+
 ## A3. Mage Armor, Slow and Foretell
 
 On December 29, 2026, Hero Lab Classic 8.9h (64-bit, build 958) with
@@ -107,5 +128,6 @@ Both loops call the same procedure on the focused item. Only the first
 uses the Stealth total and runs at +5 or higher. The second passes
 `Fixed` independently. Classic displays the item name plus the suffix.
 The simulator test starts with an empty display field and checks the
-suffix alone. An imported total that crosses the threshold creates
-uncertainty only for ioPair. The PC was discarded without saving.
+suffix alone. The simulator conservatively withholds both titles if
+the rule reads a superseded Stealth total, even though the second suffix
+is fixed. The PC was discarded without saving.

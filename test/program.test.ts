@@ -431,7 +431,9 @@ test("sibling procedures can each supply their own amount", () => {
     })));
   }
   const first = addOne.invoke({ amount: 5 }), second = addDouble.invoke({ amount: 3 });
-  for (const doc of [build(first, second), build(second, first)]) {
+  // The compiler compares both names case insensitively (docs/catalogs.md).
+  const alternate = p.callable("ADDONE", { AMOUNT: "number" }).invoke({ AMOUNT: 5 });
+  for (const doc of [build(first, second), build(second, first), build(alternate, second), build(second, alternate)]) {
     const fields = { livename: "", abValue: 0 };
     script(doc.one("thing").one("eval").text, "Render", doc.procedures)(fields);
     expect(fields.livename).toBe("Sibling sum 11");

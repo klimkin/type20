@@ -8,6 +8,7 @@ export type Attribute = keyof NonNullable<Character["scores"]>;
 type Save = keyof NonNullable<Character["saves"]>;
 type Schedule = Readonly<Record<string, readonly number[]>>;
 export type Progression = {
+  races?: Readonly<Record<string, { ranksPerLevel: number; bonusFeats: readonly number[] }>>;
   classes: Readonly<Record<string, {
     die: number;
     attack: 2 | 3 | 4;
@@ -69,6 +70,9 @@ export function requirements(rule: Definition, options: Options) {
 
 export function advance(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[] = []) {
   const scores = { ...build.scores };
+  const races = catalog.races ?? {};
+  const traits = [...new Set(build.races)].flatMap(id => Object.hasOwn(races,id) ? [races[id]!] : []);
+  const racialRanks = traits.reduce((sum, trait) => sum + trait.ranksPerLevel, 0);
   const saves = { svFort: 0, svRef: 0, svWill: 0 };
   const classes: Record<string, number> = Object.create(null);
   const ranks: Record<string, number> = Object.create(null);
@@ -122,7 +126,7 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
       const base = catalog.classes[step.class]!.ranks;
       return sum + Math.max(1, base + currentInt) - Math.max(1, base + priorInt);
     }, 0);
-    const allowance = Math.max(1, spec.ranks + currentInt) + retroactive + Number(favored && pick.benefit === "rank");
+    const allowance = Math.max(1, spec.ranks + currentInt) + racialRanks + retroactive + Number(favored && pick.benefit === "rank");
     totalRanks += allowance;
     const requested = pick.ranks ?? [];
     if (requested.length > allowance) issue("ranks", id, "Skill rank budget exceeded");
@@ -141,10 +145,11 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
     if (spent < allowance) outstanding.push({ level, field: "ranks", remaining: allowance - spent });
 
     const budget: Record<string, number> = Object.create(null);
-    if (level % 2) budget.feat = 1;
+    const feats = level % 2 + traits.filter(trait => trait.bonusFeats.includes(level)).length;
+    if (feats) budget.feat = feats;
     for (const [field, at] of Object.entries(spec.choices)) {
       const available = at.filter(x => x === n).length;
-      if (available) budget[field] = available;
+      if (available) budget[field] = (budget[field] ?? 0) + available;
     }
     const schools = specializations.get(id) ?? [];
     specializations.set(id, schools);

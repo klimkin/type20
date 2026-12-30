@@ -20,6 +20,33 @@ const load = p.set(get.parameters.outText,"");
 const display = (id: string, ...programs: p.Program[]) => adjustment({ id, name: id, effects: [], programs });
 const imported = (value: number) => ({ skStealth: { value, includes: [] } });
 
+// docs/simulator.md, imported totals. Only one instance reads the
+// unreliable check. A different rule copies its annotation.
+test("withholding stays local to a rule instance and follows copied text", () => {
+  const choice = p.selection("pChosen").chosen;
+  const input = [choose(hero.weapons)];
+  const api = createSimulator(buildCatalog("instances",[
+    adjustment({ id: "pWrite", name: "Writer", inputs: input, effects: [], programs: [
+      p.on("display",[p.set(live,"Fixed"),p.when(p.atLeast(p.numberField("pAdjust"),1),[
+        p.append(p.textField("livename",choice),p.format("",total)),
+      ])]),
+    ] }),
+    adjustment({ id: "pRead", name: "Reader", inputs: input, effects: [], programs: [
+      p.on("display",[p.set(live,p.displayName(choice))]),
+    ] }),
+  ]));
+  const result = api.evaluate({ character, imported: imported(7), entries: [
+    { id: "pWrite", instance: "writer", menus: ["blade"], fields: { pAdjust: 1 } },
+    { id: "pWrite", instance: "plain", menus: ["blade"], fields: { pAdjust: 0 } },
+    { id: "pRead", menus: ["blade"] },
+  ] });
+  expect(result.blocked).toEqual([]);
+  expect(result.entries.writer!.livename).toBeUndefined();
+  expect(result.entries.plain!.livename).toBe("Fixed");
+  expect(result.entries.pRead!.livename).toBeUndefined();
+  expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort()).toEqual(["pRead","writer"]);
+});
+
 test("title dependencies follow exits, procedure results and fields shared between evaluations", () => {
   const api = createSimulator(buildCatalog("display",[
     dataFile("Procedures",[compileProcedure(get.definition)]),
@@ -41,7 +68,7 @@ test("title dependencies follow exits, procedure results and fields shared betwe
   }
 });
 
-test("a later exit cannot hide an earlier title or warn about a nonexistent one", () => {
+test("a later check hides every title the rule can write, with no warning for nonwriters", () => {
   const exit = p.stopIf(p.lt(total,3));
   const note = p.append(p.textField("livename",p.selection("pChosen").chosen),"!");
   const weapon = (id: string, ...body: p.Effect[]) => adjustment({ id, name: id, effects: [],
@@ -55,8 +82,8 @@ test("a later exit cannot hide an earlier title or warn about a nonexistent one"
     { id: "pFirst", menus: ["blade"] }, { id: "pNote", menus: ["blade"] }, { id: "pCustom" },
   ] });
   expect(result.blocked).toEqual([]);
-  expect(result.entries.pFirst!.livename).toBe("Fixed");
-  expect(result.diagnostics.filter(d => d.field === "livename")).toEqual([]);
+  expect(result.entries.pFirst!.livename).toBeUndefined();
+  expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.id)).toEqual(["pFirst"]);
 });
 
 test("an annotation belongs to the active feat that displays it", () => {
@@ -69,10 +96,10 @@ test("an annotation belongs to the active feat that displays it", () => {
   const entries = [{ id: "fTarget", instance: "target" },{ id: "pWriter" }];
   for (const value of [4,7]) {
     const result = api.evaluate({ character, entries, imported: imported(value) });
-    expect(result.entries.pWriter!.livename).toBe("Plain");
+    expect(result.entries.pWriter!.livename).toBe(value === 4 ? "Plain" : undefined);
     expect(result.entries.target!.livename).toBe(value === 4 ? "+4" : undefined);
-    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance))
-      .toEqual(value === 4 ? [] : ["target"]);
+    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
+      .toEqual(value === 4 ? [] : ["pWriter","target"]);
   }
 });
 
@@ -91,211 +118,17 @@ test("each equipment annotation reports its own instance", () => {
   for (const id of ["pLoop","pGuard"]) for (const value of [4,7]) {
     const entries = [{ id: "ioPair", instance: "left" },{ id: "ioPair", instance: "right" },{ id }];
     const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair"] }, entries, imported: imported(value) });
-    expect(result.entries[id]!.livename).toBe("Fixed");
+    expect(result.entries[id]!.livename).toBe(value === 4 ? "Fixed" : undefined);
     for (const instance of ["left","right"])
       expect(result.entries[instance]!.livename).toBe(value === 4 && id === "pLoop" ? "4" : undefined);
     expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
-      .toEqual(value === 4 ? [] : ["left","right"]);
+      .toEqual(value === 4 ? [] : ["left",id,"right"]);
   }
 });
 
-// A previous iteration can supply text or decide whether another pass
-// occurs. A skipped assignment cannot replace a value from an earlier step.
-test("loop-carried reads and skipped assignments preserve title dependencies", () => {
-  const i = p.local("i"), n = p.local("n"), label = p.local("label","string");
-  const value = p.format("",total), enabled = p.present(p.numberField("pIsOn"));
-  const fixed = p.procedure("ptFix",{ outText: "string" },({ outText }) => [p.set(outText,"Fixed")]);
-  const early = p.procedure("ptEarly",{ outText: "string" },({ outText }) => [
-    p.set(outText,value),p.stopIf(enabled),p.set(outText,"Fixed"),
-  ]);
-  const on = (...effects: p.Effect[]) => p.on("display",effects);
-  const api = createSimulator(buildCatalog("loops",[
-    dataFile("Procedures",[compileProcedure(fixed.definition),compileProcedure(early.definition)]),
-    display("pStop",on(p.declare(i),p.range(i,1,3,[p.append(live,"*"),p.stopIf(p.lt(total,5))]))),
-    display("pLocal",on(p.declare(i),p.declare(label),p.range(i,1,2,[p.append(live,label),p.set(label,value)]))),
-    display("pFlag",on(p.declare(n),p.set(n,0),p.repeatWhile(p.lt(n,3),[
-      p.append(live,"*"),p.increase(n,1),p.when(p.lt(total,5),[p.exitLoop]),
-    ]))),
-    display("pSkip",on(fixed.bind,p.set(fixed.parameters.outText,value),
-      p.when(p.absent(p.numberField("pIsOn")),[fixed.invoke()]),p.set(live,fixed.parameters.outText))),
-    display("pEarly",on(early.bind,p.set(early.parameters.outText,""),early.invoke(),p.set(live,early.parameters.outText))),
-    display("pAcross",on(store),on(p.stopIf(enabled),p.set(p.state.text(),"Fixed")),on(show)),
-  ]));
-  const expected = { pStop: "*", pLocal: "4", pFlag: "*", pSkip: "4", pEarly: "4", pAcross: "4" };
-  const ids = Object.keys(expected).sort();
-  for (const number of [4,7]) {
-    const result = api.evaluate({ character, entries: ids.map(id => ({ id })), imported: imported(number) });
-    expect(result.blocked).toEqual([]);
-    for (const [id, text] of Object.entries(expected))
-      expect(result.entries[id]!.livename).toBe(number === 4 ? text : undefined);
-    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
-      .toEqual(number === 4 ? [] : ids);
-  }
-});
-
-// docs/simulator.md, annotations belong to their recipients. The current
-// pick at the read can differ from either recipient at the writes.
-test("a shared check reaches both recipients after changing loops or focus", () => {
-  const item = wondrousItem({ id: "ioPair", name: "Pair", slot: "neck", cost: 1, effects: [] });
-  const pair = p.tagged("thingid","ioPair"), each = p.textField("livename",p.each);
-  const n = p.local("n"), s = p.local("s","string");
-  const api = createSimulator(buildCatalog("targets",catalog({ name: "Gear", records: [item] }),[
-    display("pSum",p.on("display",[p.declare(n),p.set(n,0),
-      p.forEachPick("BaseSkill",[p.increase(n,p.numberField("skTotal",p.each))],p.tagged("Helper","SkCatKnow")),
-      p.forEachPick("BaseEquip",[p.append(each,p.format("",n))],pair)])),
-    display("pOnce",p.on("display",[p.declare(s),p.declare(n),p.set(n,0),
-      p.forEachPick("BaseEquip",[p.when(p.eq(n,0),[p.set(s,p.format("",total))]),p.increase(n,1),p.append(each,s)],pair)])),
-    display("pFocus",p.on("display",[p.declare(s),p.set(s,p.format("",total)),
-      p.forEachPick("BaseEquip",[p.concentrate(p.each),p.append(p.textField("livename",p.focus),s)],pair)])),
-  ]));
-  const supplied = { ...character, knownTags: ["thingid.ioPair"],
-    skills: { ...character.skills, skKnowArca: { base: 4, knowledge: true } } };
-  for (const id of ["pSum","pOnce","pFocus"]) for (const value of [4,7]) {
-    const entries = [{ id: "ioPair", instance: "left" },{ id: "ioPair", instance: "right" },{ id }];
-    const result = api.evaluate({ character: supplied, entries,
-      imported: { ...imported(value), skKnowArca: { value, includes: [] } } });
-    expect(result.blocked).toEqual([]);
-    for (const instance of ["left","right"])
-      expect(result.entries[instance]!.livename).toBe(value === 4 ? "4" : undefined);
-    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
-      .toEqual(value === 4 ? [] : ["left","right"]);
-  }
-});
-
-// docs/simulator.md, a false guard can suppress a title. Observe it on
-// the affected iteration even if another instance received a write.
-test("conditional annotations keep earlier, outer and excluded picks distinct", () => {
-  const item = (id: string) => wondrousItem({ id, name: id, slot: "neck", cost: 1, effects: [] });
-  const pair = p.tagged("thingid","ioPair"), other = p.tagged("thingid","ioOther");
-  const each = p.textField("livename",p.each), focus = p.textField("livename",p.focus);
-  const n = p.local("n"), k = p.local("k");
-  const ready = p.atLeast(total,5);
-  const on = (...effects: p.Effect[]) => p.on("display",effects);
-  const rules = {
-    pPartial: on(p.declare(n),p.declare(k),p.set(n,0),p.forEachPick("BaseEquip",[
-      p.increase(n,1),p.set(k,0),p.when(p.eq(n,1),[p.set(k,1)]),p.when(ready,[p.set(k,1)]),
-      p.when(p.eq(k,1),[p.append(each,"*")]),
-    ],pair)),
-    pExit: on(p.forEachPick("BaseEquip",[p.append(each,"*"),p.stopIf(p.lt(total,5))],pair)),
-    pEquip: on(p.forEachPick("BaseEquip",[p.when(p.present(p.numberField("gIsEquip",p.each)),[
-      p.when(ready,[p.append(each,"Ready")]),
-    ])],pair)),
-    pTwo: on(p.forEachPick("BaseEquip",[p.append(each,p.format("",total))],pair),
-      p.forEachPick("BaseEquip",[p.append(each,"Fixed")],other)),
-    pInner: on(p.forEachPick("BaseEquip",[p.concentrate(p.each),p.forEachPick("BaseSkill",[
-      p.when(p.atLeast(p.numberField("skTotal",p.each),5),[p.append(focus,"Ready")]),
-    ],p.tagged("Helper","SkCatKnow"))],pair)),
-    pNested: on(p.when(ready,[p.forEachPick("BaseEquip",[p.concentrate(p.each),p.forEachPick("BaseSkill",[
-      p.append(focus,"Ready"),
-    ],p.tagged("Helper","SkCatKnow"))],pair)])),
-    pCurrent: on(p.forEachPick("BaseEquip",[p.concentrate(p.each)],other),
-      p.forEachPick("BaseEquip",[p.when(ready,[p.concentrate(p.each),p.append(focus,"Ready")])],pair)),
-    pLate: on(p.declare(n),p.set(n,total),p.forEachPick("BaseEquip",[p.concentrate(p.each)],pair),
-      p.when(p.atLeast(n,5),[p.append(focus,"Ready")])),
-  };
-  const api = createSimulator(buildCatalog("guards",catalog({ name: "Gear", records: [item("ioPair"),item("ioOther")] }),
-    Object.entries(rules).map(([id,program]) => display(id,program))));
-  const supplied = { ...character, knownTags: ["thingid.ioPair","thingid.ioOther"],
-    skills: { ...character.skills, skKnowArca: { base: 4, knowledge: true } } };
-  for (const id of Object.keys(rules)) for (const value of [4,7]) {
-    const result = api.evaluate({ character: supplied, entries: [
-      { id: "ioPair", instance: "left", fields: { gIsEquip: 1 } },
-      { id: "ioPair", instance: "right", fields: { livename: "Named" } },
-      { id: "ioOther", instance: "other" },{ id },
-    ], imported: { ...imported(value), skKnowArca: { value, includes: [] } } });
-    expect(result.blocked).toEqual([]);
-    const affected = id === "pEquip" ? ["left"] : id === "pLate" ? ["right"] : ["left","right"];
-    const warnings = result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort();
-    expect(warnings).toEqual(value === 4 ? [] : affected);
-    if (value === 7) for (const instance of affected) expect(result.entries[instance]!.livename).toBeUndefined();
-    if (id === "pEquip") expect(result.entries.right!.livename).toBe("Named");
-    if (id === "pTwo") expect(result.entries.other!.livename).toBe("Fixed");
-  }
-});
-
-// docs/simulator.md, imported totals and display fields.
-// A title read back after an append or optional replacement can still
-// contain the original check. Only the actual readers inherit that value.
-test("copying a title preserves earlier checks through appends and conditional edits", () => {
-  const pair = p.tagged("thingid","ioPair");
-  const item = wondrousItem({ id: "ioPair", name: "Pair", slot: "neck", cost: 1, effects: [] });
-  const copy = p.forEachPick("BaseEquip",[p.append(p.textField("livename",p.each),live)],pair);
-  const rule = (id: string, edit: p.Effect) =>
-    display(id,p.on("display",[p.set(live,p.format("",total)),edit,copy]));
-  const api = createSimulator(buildCatalog("copies",catalog({ name: "Gear", records: [item] }),[
-    rule("pAppend",p.append(live,"!")),
-    rule("pEdit",p.when(p.absent(p.numberField("pIsOn")),[p.set(live,"Fixed")])),
-  ]));
-  for (const id of ["pAppend","pEdit"]) for (const value of [4,7]) {
-    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair"] },
-      imported: imported(value), entries: [{ id: "ioPair", instance: "left" },
-        { id: "ioPair", instance: "right", fields: { livename: "Named" } },{ id, instance: "writer" }] });
-    const text = id === "pAppend" ? "4!" : "4";
-    expect(result.entries.left!.livename).toBe(value === 4 ? text : undefined);
-    expect(result.entries.right!.livename).toBe(value === 4 ? "Named" + text : undefined);
-    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
-      .toEqual(value === 4 ? [] : ["left","right","writer"]);
-  }
-});
-
-// docs/simulator.md, focus changes and imported checks. A loop leaves
-// the last selected item in focus. Skipping the loop retains the old one.
-test("focus survives branch and loop boundaries without blaming unrelated gear", () => {
-  const item = (id: string) => wondrousItem({ id, name: id, slot: "neck", cost: 1, effects: [] });
-  const group = (id: string, ...body: p.Effect[]) => p.forEachPick("BaseEquip",body,p.tagged("thingid",id));
-  const ready = p.atLeast(total,5), worn = p.present(p.numberField("gIsEquip",p.each));
-  const select = p.concentrate(p.each), mark = p.append(p.textField("livename",p.focus),"Ready");
-  const previous = group("ioOther",select), last = group("ioPair",select);
-  const scenarios: [string, string[], p.Effect[]][] = [
-    ["pBoth",["left","right"],[p.when(ready,[group("ioPair",p.cases([[worn,[select]]],[select]),mark)])]],
-    ["pWorn",["left"],[p.when(ready,[group("ioPair",p.when(worn,[select]),mark)])]],
-    ["pNested",["right"],[group("ioOther",p.when(ready,[select,last,mark]))]],
-    ["pLast",["right"],[p.when(ready,[last,mark])]],
-    ["pPrior",["right"],[previous,p.when(ready,[last,mark])]],
-    ["pChange",["other","right"],[previous,p.when(ready,[last]),mark]],
-  ];
-  const climb = p.numberField("skTotal",p.child("skClimb"));
-  const api = createSimulator(buildCatalog("joins",catalog({ name: "Gear", records: [item("ioPair"),item("ioOther")] }),
-    scenarios.map(([id,,body]) => display(id,p.on("display",body))),
-    display("pClimb",p.on("display",[p.set(p.state.text(),p.format("",climb))]))));
-  for (const [id,affected] of scenarios) for (const value of [4,7,4]) {
-    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair","thingid.ioOther"],
-      skills: { ...character.skills, skClimb: { base: 2 } } },
-      entries: [{ id: "ioPair", instance: "left", fields: { gIsEquip: 1 } },{ id: "ioPair", instance: "right" },
-        { id: "ioOther", instance: "other", fields: { livename: "Fixed" } },{ id },{ id: "pClimb" }],
-      imported: { ...imported(value), skClimb: { value: 10, includes: [] } } });
-    expect(result.blocked).toEqual([]);
-    expect(result.entries.pClimb!.abText).toBe("2");
-    const warnings = result.diagnostics.filter(d => d.field === "livename");
-    for (const warning of warnings) expect(warning.message).toContain("skStealth");
-    expect(warnings.map(d => d.instance).sort()).toEqual(value === 4 ? [] : affected);
-    if (value === 7) for (const instance of affected) expect(result.entries[instance]!.livename).toBeUndefined();
-    if (id !== "pChange") expect(result.entries.other!.livename).toBe("Fixed");
-    else if (value === 4) expect(result.entries.other!.livename).toBe("FixedReady");
-  }
-});
-
-// docs/simulator.md, title diagnostics. Missing inputs on an alternate
-// path cannot revoke contributions that the original script supplied.
-test("a missing check on a newly reached path leaves native state intact", () => {
-  const missing = p.numberField("skTotal",p.child("skClimb"));
-  const api = createSimulator(buildCatalog("incomplete",display("pMissing",p.on("display",[
-    p.set(p.state.text(),"Original"),p.when(p.atLeast(total,5),[
-      p.set(p.state.text(),"Changed"),p.forEachPick("BaseWep",[
-        p.concentrate(p.each),p.append(p.textField("livename",p.focus),p.format("",missing)),
-      ]),
-    ]),
-  ]))));
-  const result = api.evaluate({ character, entries: [{ id: "pMissing" }], imported: imported(7) });
-  expect(result.blocked).toEqual([]);
-  expect(result.entries.pMissing!.abText).toBe("Original");
-  expect(result.totals.skStealth!.value).toBe(7);
-  expect(result.diagnostics.some(d => d.field === "livename" && d.message.includes("skClimb"))).toBe(true);
-});
-
-// docs/simulator.md, isolated replay. The only assignment to Mark is
+// docs/simulator.md, isolated evaluations. The only assignment to Mark is
 // inside the high-Stealth branch and must be local to that evaluation.
-test("neither native nor diagnostic writes change the package's child tags", () => {
+test("evaluating a rule never changes the package's child tags", () => {
   const slots = gizmo("Slots",record(components.adjustments,"pChild"));
   const pack = buildCatalog("isolation",[
     display("pChild",p.on("display",[p.set(p.state.text(),"child")])),
@@ -323,7 +156,7 @@ test("neither native nor diagnostic writes change the package's child tags", () 
 
 // docs/simulator.md, focused titles. Both the choice of recipient and
 // the text depend on checks. A separate Swim read supplies neither.
-test("trace selection through unresolved checks, failed trials, saves and copies", () => {
+test("withhold every possible focus target and report only checks read by that rule", () => {
   const item = (id: string) => wondrousItem({ id, name: id, slot: "neck", cost: 1, effects: [] });
   const select = (id: string) => p.forEachPick("BaseEquip",[p.concentrate(p.each)],p.tagged("thingid",id));
   const other = select("ioOther"), pair = select("ioPair"), ready = p.atLeast(total,5);
@@ -366,40 +199,6 @@ test("trace selection through unresolved checks, failed trials, saves and copies
   }
 });
 
-// docs/simulator.md, annotations belong to their recipients.
-// A check can change the text written to equipped gear, but cannot
-// override the independent equipment requirement on another instance.
-test("value guards and repeated calls respect the destination's own equipment guard", () => {
-  const item = wondrousItem({ id: "ioPair", name: "Pair", slot: "neck", cost: 1, effects: [] });
-  const on = (...effects: p.Effect[]) => p.on("display",effects);
-  const n = p.local("n"), ready = p.atLeast(total,5), name = p.textField("livename",p.each);
-  const worn = (action: p.Effect) => p.forEachPick("BaseEquip",[
-    p.when(p.present(p.numberField("gIsEquip",p.each)),[action]),
-  ], p.tagged("thingid","ioPair"));
-  const mark = worn(p.when(ready,[p.append(name,"Ready")]));
-  const proc = p.procedure("ptMark",{},() => [mark]);
-  const api = createSimulator(buildCatalog("values",[
-    dataFile("Procs",[compileProcedure(proc.definition)]),
-    catalog({ name: "Gear", records: [item] }),
-    display("pVar",on(p.declare(n),p.set(n,0),p.when(ready,[p.set(n,1)]),worn(p.append(name,p.format("",n))))),
-    display("pState",on(p.when(ready,[p.set(p.state.text(),"Ready")])),on(worn(p.append(name,p.state.text())))),
-    display("pOnce",on(proc.invoke())),display("pAgain",on(proc.invoke(),proc.invoke())),
-    display("pEvents",on(mark),on(mark)),
-  ]));
-  for (const id of ["pVar","pState","pOnce","pAgain","pEvents"]) for (const base of [0,3]) {
-    const result = api.evaluate({ character: { ...character, knownTags: ["thingid.ioPair"],
-      skills: { skStealth: { base, ability: "aDEX" } } }, imported: imported(9), entries: [
-      { id: "ioPair", instance: "left", fields: { gIsEquip: 1 } },
-      { id: "ioPair", instance: "right", fields: { livename: "Named" } },
-      { id, fields: { abText: "" } },
-    ] });
-    expect(result.blocked).toEqual([]);
-    expect(result.entries.left!.livename).toBeUndefined();
-    expect(result.entries.right!.livename).toBe("Named");
-    expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance)).toEqual(["left"]);
-  }
-});
-
 // docs/simulator.md, imported totals and display fields. Reading a title
 // through a different reference to the same pick still copies its check.
 test("menu display names and focused picks carry checks back to the reader", () => {
@@ -429,7 +228,7 @@ test("menu display names and focused picks carry checks back to the reader", () 
 // docs/simulator.md, annotations belong to their recipients. Neither a
 // loop variable nor a procedure name identifies a particular piece of gear.
 // See docs/simulator-calibration.md, Repeated procedure calls on different items.
-test("disjoint loops and procedure arguments keep fixed titles independent", () => {
+test("the rule covers disjoint loops and repeated procedure calls, even for fixed text", () => {
   const item = (id: string) => wondrousItem({ id, name: id, slot: "neck", cost: 1, effects: [] });
   const pair = p.tagged("thingid","ioPair"), other = p.tagged("thingid","ioOther");
   const each = p.textField("livename",p.each), s = p.local("s","string");
@@ -458,9 +257,9 @@ test("disjoint loops and procedure arguments keep fixed titles independent", () 
       imported: imported(value), entries: [{ id: "ioPair", instance: "left" },{ id: "ioPair", instance: "right" },
         { id: "ioOther", instance: "other" },{ id }] });
     expect(result.blocked).toEqual([]);
-    expect(result.entries.other!.livename).toBe(label);
+    expect(result.entries.other!.livename).toBe(value === 4 ? label : undefined);
     expect(result.diagnostics.filter(d => d.field === "livename").map(d => d.instance).sort())
-      .toEqual(value === 4 ? [] : ["left","right"]);
+      .toEqual(value === 4 ? [] : ["left","other","right"]);
   }
 });
 

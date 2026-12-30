@@ -1,5 +1,6 @@
 import effects from "../diagnostics/companion-effects";
-import { catalog, feat } from "type20/pf1";
+import { add, adjustment, catalog, checks, damageBonus, enhancement, feat } from "type20/pf1";
+import edge from "../diagnostics/companion-weapon";
 import * as fc from "fast-check";
 import { property } from "./property";
 import foretell from "../rules/foretell";
@@ -9,6 +10,28 @@ import { buildCatalog } from "type20/simulator/build";
 import { createSimulator } from "type20/simulator";
 import trials from "../diagnostics/bonus-totals";
 import { pathfinder } from "../test/simulation/pathfinder";
+
+// Core Rulebook, Stacking. Compare the three enhancement sources from
+// docs/simulator-calibration.md and an independent untyped bonus.
+const blades = createSimulator(buildCatalog("weapon-stacking", edge, Array.from({ length: 5 }, (_,index) =>
+  adjustment({ id: "pAim" + index, name: "Aim " + index, effects: [
+    add(checks.attack,enhancement(index + 1)), add(damageBonus,enhancement(5 - index)), add(checks.attack,1),
+  ] }))));
+property("C2 a weapon uses the strongest enhancement for each roll in either rule order",
+  fc.record({ item: fc.integer({ min: 0, max: 5 }), index: fc.integer({ min: 0, max: 4 }), active: fc.boolean() }),
+  ({ item, index, active }) => {
+    const character = { bab: 7, scores: { aSTR: 18, aDEX: 10 },
+      weapons: { wSword: { attack: 0, damage: 0, attackAbility: null, damageAbility: null } } };
+    const equipment = { size: "medium", items: [{ id: "wSword", instance: "blade", location: "equipped", weight: 4,
+      weapon: { dice: 1, sides: 8, critical: 2, grip: "one", proficient: true, enhancement: item } }] } as const;
+    const entries = [{ id: "pT20Edge", fields: { pIsOn: Number(active) } }, { id: "pAim" + index }];
+    const hit = { weapon: "blade", mode: "single" } as const;
+    const result = blades.attack({ character, equipment, entries }, hit);
+    expect(result.available).toBe(true);
+    expect(result.rows[0]).toMatchObject({ attack: 12 + Math.max(item, active ? 2 : 0, index + 1),
+      bonus: 4 + Math.max(item, active ? 2 : 0, 5 - index) });
+    expect(blades.attack({ character, equipment, entries: [...entries].reverse() }, hit)).toEqual(result);
+  });
 
 // rules/foretell.ts keeps the wizard's daily budget separate from each recipient.
 test("A3 spending a round does not create an aura on the recipient", () => {

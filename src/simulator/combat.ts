@@ -1,5 +1,6 @@
 import { attacks } from "./advancement";
 import { equipped, type Equipment, type Item } from "./equipment";
+import { explain, type Change, type Contribution } from "./pathfinder";
 import type { Total } from "./index";
 
 export type Strike = {
@@ -21,6 +22,7 @@ type Context = {
   problems: string[];
   local: Record<string, { attack: number; damage: number }>;
   unresolved: string[];
+  enhancements: Change[];
 };
 
 // Core Rulebook, Combat, Full Attack and Two-Weapon Fighting. A row is
@@ -30,6 +32,7 @@ export function strikes(context: Context, input: Strike) {
   const reasons = [...context.problems];
   const decisions: string[] = [];
   const rows: { instance: string; attack: number; dice: number; sides: number; bonus: number;
+    enhancementSources: { attack: Contribution[]; damage: Contribution[] };
     precisionDice: number; precisionSides: number; multiplier: number; attackTerms: Record<string,number>; damageTerms: Record<string,number> }[] = [];
   const costs: { instance: string; before: number; after: number }[] = [];
   const items = equipment?.items ?? [];
@@ -65,16 +68,32 @@ export function strikes(context: Context, input: Strike) {
     }
     const penalty = dual ? (off ? -10 : -6) + (secondary?.weapon?.grip === "light" ? 2 : 0)
       + (input.twoWeaponFighting ? off ? 6 : 2 : 0) : 0;
-    const attackTerms = { weapon: local?.attack ?? 0, ability, enhancement, general: totals.Attack!.value!,
+    // inherit() includes the general winner in the general term and
+    // only the excess in the local term. Pull both out before applying
+    // the winner of the combined competition with the physical item.
+    const sources = context.enhancements.filter(source => source.target === "Attack" ||
+      source.target === "Damage" || (local && source.target === key));
+    if (enhancement) sources.push({ id: item.id, instance: item.instance, name: item.id, timing: "Equipment",
+      target: key, field: "BonEnhance", amount: enhancement });
+    const enhancementSources = { attack: explain(sources,[key,"Attack"]), damage: explain(sources,[key,"Damage"]) };
+    function terms(stat: "attack" | "damage", group: "Attack" | "Damage") {
+      const bonuses = enhancementSources[stat];
+      const rules = bonuses.filter(source => source.timing !== "Equipment");
+      const general = Math.max(0, ...rules.filter(source => source.target === group).map(source => source.amount));
+      const excess = Math.max(general, ...rules.map(source => source.amount)) - general;
+      return { weapon: (local?.[stat] ?? 0) - excess, general: totals[group]!.value! - general,
+        enhancement: bonuses.reduce((sum, source) => sum + source.applied, 0) };
+    }
+    const attackTerms = { ...terms("attack","Attack"), ability,
       twoWeapon: penalty, proficiency: weapon.proficient ? 0 : -4 };
     const scale = off ? 0.5 : twoHands && grip !== "light" ? 1.5 : 1;
     const damage = strength === "none" ? 0 : str! < 0 ? str! : strength === "penalty" ? 0 : Math.floor(str! * scale);
-    const damageTerms = { strength: damage, weapon: local?.damage ?? 0, enhancement, general: totals.Damage!.value! };
+    const damageTerms = { strength: damage, ...terms("damage","Damage") };
     const sum = (terms: Record<string,number>) => Object.values(terms).reduce((total,n) => total + n,0);
     const multiplier = input.critical ? weapon.critical : 1;
     const series = off || input.mode === "single" ? [bab!] : attacks(bab!);
     for (const base of series) rows.push({ instance: item.instance, attack: base + sum(attackTerms),
-      attackTerms: { bab: base, ...attackTerms }, damageTerms,
+      attackTerms: { bab: base, ...attackTerms }, damageTerms, enhancementSources,
       dice: multiplier * weapon.dice, sides: weapon.sides, multiplier,
       bonus: multiplier * sum(damageTerms),
       precisionDice: input.precisionEligible ? sneakAttack : 0, precisionSides: 6 });

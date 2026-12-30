@@ -321,7 +321,8 @@ keeps locals private across [nested calls](simulator.md#nested-procedure-calls).
 Assign inputs on each call and write outputs on every return path. Choose
 fields and components supported by the target record in Hero Lab.
 
-Parameter names start with a letter and may contain letters, digits and
+The compiler and simulator match procedure and parameter names without
+regard to case. Parameter names start with a letter and may contain letters, digits and
 underscores, up to [20 characters](simulator.md#procedure-parameter-length).
 Avoid the compiler's `t20p` and `t20q` prefixes in parameter names.
 Type20 derives short private names from the IDs of procedures that call
@@ -334,7 +335,8 @@ argument. Pass the outer value explicitly under the inner parameter's
 name. Two procedures called by the same outer procedure can share an
 input name such as `amount` if its type matches and every call supplies
 a value. Both calls use one variable, so copy any result you need
-before the next call. Repeated calls to the same procedure can reuse
+before the next call, including calls through another procedure.
+Repeated calls to the same procedure can reuse
 its parameters.
 Direct and indirect recursion are refused. The compiler checks call
 cycles across catalogs in one output file. It cannot inspect procedures

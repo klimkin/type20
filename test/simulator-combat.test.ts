@@ -1,9 +1,11 @@
-import { atLeast, forEach, hero, when, where, add, adjustment, abilityModifier, abilityScore, checks, pickOf, weaponBonus, weapons } from "type20/pf1";
+import { atLeast, forEach, hero, when, where, add, adjustment, abilityModifier, abilityScore, checks, damageBonus,
+  enhancement, pickOf, weaponBonus, weapons } from "type20/pf1";
 import { expect, test } from "bun:test";
 import { createSimulator, damage, recover, type Character, type Item, type Request } from "type20/simulator";
 import { buildCatalog } from "type20/simulator/build";
 import { coreProgression } from "type20/simulator/core";
 import probes from "../diagnostics/companion-effects";
+import edge from "../diagnostics/companion-weapon";
 import harrowing from "../rules/harrowing";
 
 const engine = createSimulator(buildCatalog("combat", probes, harrowing));
@@ -17,6 +19,53 @@ const shield: Item = { id: "shield", instance: "guard", weight: 10, location: "e
 const sword: Item = { id: "longsword", instance: "blade", weight: 4, location: "equipped",
   weapon: { grip: "one", critical: 2, dice: 1, sides: 8, proficient: true } };
 const request = (...items: Item[]): Request => ({ character, entries: [], equipment: { size: "medium", items } });
+
+// Core Rulebook, Armor and Shields (Speed) and Fighter (Armor Training).
+test("armor slows a 20-foot speed to 15 and fighter training lifts each limit separately", () => {
+  const api = createSimulator({ ...buildCatalog("training",probes), progression: coreProgression });
+  for (const kind of ["medium","heavy"] as const) {
+    const equipment = { size: "medium", items: [{ ...armor, defense: { ...armor.defense!, kind } }] } as const;
+    expect(api.evaluate({ character: { ...character, speed: 20 }, entries: [], equipment }).totals.speed!.value).toBe(15);
+    for (const level of [2,3,4,5,6,7]) {
+      const build = { scores: { aSTR: 18, aDEX: 16, aCON: 10, aINT: 10, aWIS: 10, aCHA: 10 }, speed: 30,
+        levels: Array.from({ length: level }, () => ({ class: "Fighter", roll: 5 })) };
+      expect(api.evaluate({ build, equipment, entries: [] }).totals.speed!.value)
+        .toBe(level >= (kind === "medium" ? 3 : 7) ? 30 : 20);
+    }
+  }
+});
+
+// docs/simulator-calibration.md, Enhancement on a magic weapon. Core Rulebook, Stacking.
+test("the highest enhancement applies once to each attack and damage roll", () => {
+  const api = createSimulator(buildCatalog("edge",edge,adjustment({ id: "pGeneral", name: "General",
+    effects: [add(checks.attack,enhancement(4)), add(damageBonus,enhancement(1)), add(damageBonus,1)] })));
+  const magic = (enhancement: number): Item => ({ ...sword, weapon: { ...sword.weapon!, enhancement } });
+  const pick = { attack: 0, damage: 0, attackAbility: null, damageAbility: null };
+  const base = { ...character, weapons: { blade: pick, knife: pick } };
+  const hit = { weapon: "blade", mode: "full" } as const;
+  const run = (value: number, ...ids: string[]) => api.attack({ character: base,
+    equipment: { size: "medium", items: [magic(value)] }, entries: ids.map(id => ({ id })) }, hit);
+  expect(run(1).rows.map(r => [r.attack,r.bonus])).toEqual([[12,5],[7,5]]);
+  for (const value of [0,1,2,3]) {
+    const result = run(value,"pT20Edge");
+    expect(result.available).toBe(true);
+    expect(result.rows.map(r => [r.attack,r.bonus])).toEqual(value === 3 ? [[14,7],[9,7]] : [[13,6],[8,6]]);
+    const row = result.rows[0]!;
+    for (const sources of Object.values(row.enhancementSources)) {
+      expect(sources.filter(s => s.applied)).toHaveLength(1);
+      expect(sources.find(s => s.applied)!.amount).toBe(Math.max(2,value));
+      if (value) expect(sources.find(s => !s.applied)!.suppressedBy).toBe(value === 1 ? "pT20Edge" : "blade");
+    }
+  }
+  expect(run(3,"pGeneral","pT20Edge").rows[0]).toMatchObject({ attack: 15, bonus: 8,
+    attackTerms: { general: 0, weapon: 0, enhancement: 4 }, damageTerms: { general: 1, weapon: 0, enhancement: 3 } });
+  expect(api.attack({ character, equipment: { size: "medium", items: [magic(2)] },
+    entries: [{ id: "pGeneral" }] }, hit).rows[0]).toMatchObject({ attack: 15, bonus: 7 });
+  const knife: Item = { ...sword, instance: "knife", weapon: { ...sword.weapon!, enhancement: 3, grip: "light" } };
+  const dual = api.attack({ character: base, equipment: { size: "medium", items: [magic(1),knife] },
+    entries: [{ id: "pT20Edge" }] }, { weapon: "blade", mode: "twoWeapon", twoWeaponFighting: true, offHand: "knife" });
+  expect(dual.rows.map(r => [r.attack,r.bonus])).toEqual([[11,6],[6,6],[12,5]]);
+});
 
 // Core Rulebook, Armor and Shields, Encumbrance Effects, CMB and CMD. Synthetic armor from C1.
 test("C1 worn defenses, stowing, penalties, Dexterity cap, load and movement", () => {
@@ -75,6 +124,8 @@ test("C3 precision dice are conditional and never multiplied by a critical", () 
 // Core Rulebook, Protection from Energy, Damage Reduction, Injury and Death.
 test("C4 absorb, expire and propose the wound without touching unrelated effects", () => {
   const health = { hp: 40, maximum: 40, constitution: 12 };
+  expect(damage(health,[],{ amount: 51 }).condition).toBe("dying");
+  expect(damage(health,[],{ amount: 52 }).condition).toBe("dead");
   const cold = { instance: "cold", kind: "resistance", energy: "cold", amount: 5 } as const;
   const ward = { instance: "fire", kind: "protection", energy: "fire", remaining: 12 } as const;
   const hit = damage(health, [ward,cold], { amount: 17, energy: "fire" });

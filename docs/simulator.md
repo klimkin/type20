@@ -57,30 +57,14 @@ calculated total. Each attack row also exposes `attackTerms` and
 modifiers. Supply the pre-effect concentration value for a single caster.
 
 Treat `fields` and `entries` as script data. Use `totals` for final values.
-When a title or its condition reads a skill or save with `totalOf` and
-the native result is unresolved or differs from the imported value, the
-simulator withholds `livename` and reports each affected check. This
-includes a condition that evaluated to false. A check used only to
-annotate another pick leaves the writer's title intact. If the annotated
-pick is an active entry, the diagnostic belongs to that entry. Other
-contributions from the rule remain in effect. The simulator traces
-possible dependencies through local variables, successive loop iterations,
-procedure arguments, early exits and fields shared by one entry's scripts.
-Copies follow the actual pick through menu choices, focus changes and
-reads of `livename`. Separate procedure calls can label different picks.
-The trace includes recipients at each write and those identifiable
-when a check-dependent condition runs. If an accepted import changes a
-check and a script uses a focused title, an isolated replay traces which
-items receive the text with the imported value. Only diagnostics use
-this comparison. A replay that needs missing inputs reports the error
-and keeps the native evaluation. When a replay fails or a check is
-unresolved, the simulator traces checks used to select a recipient as
-well as the ones used in its text. It can withhold titles for several
-possible recipients across branches and iterations.
-Custom programs should select their recipient before testing the check.
-A target chosen only inside a skipped branch may be unknown when no
-replacement total is available. Use the structured totals for
-decisions even when a script supplies a display string.
+If a rule reads a skill or save total that is unresolved or differs
+from the accepted import, the simulator withholds every title that
+instance can write. This includes fixed text, skipped branches and
+annotations on other entries. For example, an adjustment that displays
+“Ready” and annotates a feat with Stealth loses both titles if the
+Stealth total changes. A rule that copies an affected title inherits
+the same uncertainty. Each affected entry gets a `livename` diagnostic
+for each unreliable check. Other contributions remain in effect.
 
 For an imported AC that already includes an active ward, supply
 `imported: { ac: { value: 18, includes: ["ward-1"] } }`. Use instance IDs.
@@ -99,7 +83,8 @@ request. Call `simulator.resolve(request, "gift-1")` to get a proposed change
 from one spent use to two. Recheck the current character revision before
 applying it once. Repeating the call consumes nothing.
 
-Run `bun run verify:browser` for the isolated package replay. See the
+Run `bun run verify:browser` for the isolated package replay. The Windows
+CI job runs it after `test:all`. See the
 [live druid trial](simulator-calibration.md) for the spell combinations.
 
 ## Create and revise a character
@@ -144,6 +129,14 @@ with allowed choices and power schedules, and `featCategories` with the
 feat IDs allowed in each bonus slot. Unlisted talent and weapon groups
 are caller decisions. Only a feat with a compiled definition can fill a
 feat slot. Its prerequisites run at the chosen level.
+
+For a [Core human](https://legacy.aonprd.com/coreRulebook/races.html),
+set `build.races` to `["rHuman"]` and include the chosen racial ability
+increase in the starting scores. Spend both first-level feats in
+`choices.feat`. Skilled adds one rank per character level after the
+class minimum. The package's optional `progression.races` table controls
+these benefits. Replace its human row for alternate traits. A supplied
+`character` already includes its racial benefits.
 
 Class grants use class membership. Query `engine.metamagic(request,
 "mmEcho", "cHelpDrd", spellTags)` for a compiled modifier's cost and
@@ -193,6 +186,13 @@ the engine flags the stale total. IDs alone carry no historical amounts.
 Weapon-specific script bonuses bind to `character.weapons` by item
 instance first, then definition ID. The attack proposal uses only the
 local adjustment from that pick, adding general modifiers once.
+Supply a magic weapon's printed bonus as `weapon.enhancement`. The
+[highest enhancement](simulator-calibration.md#enhancement-on-a-magic-weapon)
+among the item, the weapon pick and the general rules wins separately
+for attack and damage. The winning amount appears in the `enhancement`
+term. Each row's `enhancementSources` shows which bonuses were suppressed.
+Imported Attack and Damage values represent general modifiers before
+the weapon and item are applied.
 
 Read `gear` for load, defenses, penalties and conflicts. `defenses` lists
 rogue features separately. Above maximum carrying capacity, AC, touch,

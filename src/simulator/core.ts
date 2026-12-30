@@ -9,6 +9,8 @@ const odd = [1,3,5,7,9,11,13,15,17,19];
 const even = [2,4,6,8,10,12,14,16,18,20];
 
 export const coreProgression: Progression = {
+  // Core Rulebook, Humans, Bonus Feat and Skilled.
+  races: { rHuman: { ranksPerLevel: 1, bonusFeats: [1] } },
   classes: {
     Warrior: { ...martial, skills: warrior, features: {}, choices: {} },
     Fighter: {
