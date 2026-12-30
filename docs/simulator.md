@@ -29,19 +29,21 @@ evaluations. It never evaluates JavaScript from a catalog.
 
 ```ts
 import { createSimulator, type RulePackage } from "type20/simulator";
-import rules from "./rules.json";
 
-const simulator = createSimulator(rules as RulePackage);
-const request = {
-  character: {
-    scores: { aCON: 10, aDEX: 10, aWIS: 14 }, saves: { svFort: 0, svRef: 0, svWill: 3 },
-    speed: 30, initiative: 0, concentration: 0,
-  },
-  entries: [{ id: "pGift", instance: "gift-1" }],
-};
-const result = simulator.evaluate(request);
-// Will is +7 from base +3, Wisdom +2 and the +2 luck bonus.
-console.log(result.totals.svWill, result.diagnostics);
+// Pass the bundled rules.json text into this function.
+function example(json: string) {
+  const simulator = createSimulator(JSON.parse(json) as RulePackage);
+  const request = {
+    character: {
+      scores: { aCON: 10, aDEX: 10, aWIS: 14 }, saves: { svFort: 0, svRef: 0, svWill: 3 },
+      speed: 30, initiative: 0, concentration: 0,
+    },
+    entries: [{ id: "pGift", instance: "gift-1" }],
+  };
+  const result = simulator.evaluate(request);
+  // Will is +7 from base +3, Wisdom +2 and the +2 luck bonus.
+  console.log(result.totals.svWill, result.diagnostics);
+}
 ```
 
 Keep definition IDs stable. Use distinct instance IDs for repeated copies.
@@ -67,6 +69,56 @@ applying it once. Repeating the call consumes nothing.
 
 Run `bun run verify:browser` for the isolated package replay. See the
 [live druid trial](simulator-calibration.md) for the spell combinations.
+
+## Create and revise a character
+
+Include a progression in the versioned rules package. Supply either a
+character with base facts or a build with the final starting scores after
+racial adjustments. A build records choices in level order. Supply later
+Hit Die results yourself. Missing choices stay open.
+
+```ts
+import { createSimulator, type Build, type RulePackage } from "type20/simulator";
+import { coreProgression } from "type20/simulator/core";
+
+function createFighter(rules: RulePackage) {
+  const engine = createSimulator({ ...rules, progression: coreProgression });
+  const build: Build = {
+    scores: { aSTR: 16, aDEX: 10, aCON: 14, aINT: 10, aWIS: 10, aCHA: 10 },
+    speed: 30, favored: "Fighter", levels: [{ class: "Fighter", benefit: "hp" }],
+  };
+  const request = { build, entries: [] };
+  const original = engine.evaluate(request).advancement!;
+  const alternative = engine.preview(request, {
+    ...build, levels: [{ class: "Fighter", benefit: "rank" }],
+  });
+  return [original.hp, alternative.proposed.advancement!.hp]; // 13, 12
+}
+```
+
+Inspect `history` for each level's budget and unlocks, `outstanding` for
+unspent choices, and `issues` for choices the engine rejected. Resolve
+issues before confirming. Preview uses the proposed level order and keeps
+the supplied entries and pool usage. Discard the result to cancel.
+
+The sample progression follows the [Core advancement table](https://legacy.aonprd.com/coreRulebook/classes.html)
+and the [fighter](https://legacy.aonprd.com/coreRulebook/classes/fighter.html),
+[rogue](https://legacy.aonprd.com/coreRulebook/classes/rogue.html),
+[wizard](https://legacy.aonprd.com/coreRulebook/classes/wizard.html),
+[cleric](https://legacy.aonprd.com/coreRulebook/classes/cleric.html) and
+[warrior](https://legacy.aonprd.com/coreRulebook/nPCClasses.html) tables.
+The package lists example schools, domains and bonds. Extend `options`
+with allowed choices and power schedules, and `featCategories` with the
+feat IDs allowed in each bonus slot. Unlisted talent and weapon groups
+are caller decisions. Only a feat with a compiled definition can fill a
+feat slot. Its prerequisites run at the chosen level.
+
+Class grants use class membership. Query `engine.metamagic(request,
+"mmEcho", "cHelpDrd", spellTags)` for a compiled modifier's cost and
+restrictions. The casting class comes from the preparation. A selected
+and granted copy of the same feat count once by default. The optional
+request setting `compatibility: "heroLab"` reproduces the two picks in
+the [nonunique feat trial](simulator-calibration.md#generated-armor-shield-speed-and-grants).
 
 ## Legacy verification adapter
 

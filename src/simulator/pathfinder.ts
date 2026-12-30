@@ -14,7 +14,7 @@ type Weapon = {
   damageAbility: Attribute | null;
   tags?: string[];
 };
-export type Character = Pick<Options, "races" | "creatureTypes"> & {
+export type Character = Pick<Options, "races" | "creatureTypes" | "classes"> & {
   knownTags?: readonly string[];
   scores?: Partial<Record<Attribute, number>>;
   saves?: Partial<Record<keyof typeof saves, number>>;
@@ -57,7 +57,7 @@ export type Source = { id: string; instance: string; name: string; timing: strin
 export type Change = Source & { field: string; target: string; amount: number };
 
 export class RuleFailure extends Error {
-  constructor(readonly entry: Entry, cause: unknown) {
+  constructor(readonly entry: Entry, cause: unknown, readonly targets: string[] = []) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
   }
 }
@@ -118,9 +118,12 @@ function native(base: Character) {
     }
   }
   let natural = 0;
-  function finish() {
+  function checkTargets() {
     for (const key of [...Object.keys(h.sheet), ...Object.keys(h.penalties), ...Object.keys(h.bonuses)])
       if (!supported.has(key)) throw Error("Unsupported Pathfinder target: " + key);
+  }
+  function finish() {
+    checkTargets();
     for (const [key, attribute] of Object.entries(saves))
       distribute(key, (base.saves?.[key as keyof typeof saves] ?? 0) + modifiers[attribute]!, "svAll");
     for (const [key, skill] of Object.entries(skills)) {
@@ -154,6 +157,7 @@ function native(base: Character) {
     }),
     at("PostLevel", 7500, () => {
       if (base.level !== undefined) options.level = base.level;
+      if (base.classes) options.classes = base.classes;
       if (base.bab !== undefined) options.bab = base.bab;
     }),
     at("Attr", 100002, () => {
@@ -170,7 +174,7 @@ function native(base: Character) {
     at("PostAttr", 21000, () => inherit("attack")),
     at("Render", -1, finish),
   ];
-  return { h, options, components, scores, modifiers, totals, attacks, picks, events };
+  return { h, options, components, scores, modifiers, totals, attacks, picks, events, checkTargets };
 }
 
 // Decode only the records under test. Reuse parsed scripts across trials,
@@ -185,7 +189,7 @@ export function evaluator(catalog: RulePackage, explain = false) {
   }
   const procedures = catalog.procedures.map(entries => new Map(entries));
   return (base: Character, ...entries: Entry[]) => {
-    const { h, options, components, scores, modifiers, totals, attacks, picks, events } = native(base);
+    const { h, options, components, scores, modifiers, totals, attacks, picks, events, checkTargets } = native(base);
     const changes: Change[] = [];
     const instances: Record<string, Fields> = Object.create(null);
     const selections: Record<string, Menus> = Object.create(null);
@@ -234,8 +238,13 @@ export function evaluator(catalog: RulePackage, explain = false) {
       for (const job of programs.get(id)!) events.push({ ...job, run() {
         const source = { id, instance: key, name, timing: job.label };
         const bonuses: NonNullable<Options["bonuses"]> = [];
+        const missing = new Set<string>();
+        const start = changes.length;
+        const onAbility = (attribute: string) => {
+          if (!Object.hasOwn(base.scores ?? {}, attribute)) missing.add(attribute);
+        };
         const onWrite = (owner: Fields, field: string, amount: number) => {
-          if (!amount) return;
+          if (!amount && !missing.size) return;
           if (owner === h.sheet || owner === h.penalties) {
             changes.push({ ...source, field: owner === h.sheet ? "Bonus" : "Penalty", target: field, amount });
           } else if (field === "ModCirc") {
@@ -248,13 +257,15 @@ export function evaluator(catalog: RulePackage, explain = false) {
         try {
           job.evaluate(fields, {
             ...options, tags, ...selections[key],
-            ...(explain && { bonuses, onWrite }),
+            ...(explain && { bonuses, onWrite, onAbility }),
             ...(entry.parent && { parent: required(instances[entry.parent], entry.parent),
               parentMenus: required(selections[entry.parent], entry.parent) }),
           });
+          if (explain) checkTargets();
           for (const bonus of bonuses) changes.push({ ...source, ...bonus });
+          if (missing.size) throw Error("Missing ability: " + [...missing].join(", "));
         } catch (error) {
-          throw new RuleFailure(entry, error);
+          throw new RuleFailure(entry, error, changes.slice(start).map(change => change.target));
         }
       } });
     }

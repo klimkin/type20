@@ -40,6 +40,7 @@ export type Options = Menus & {
   checkTotal?: (id: string, field: string) => number | undefined;
   level?: number;
   classLevel?: number;
+  classes?: Readonly<Record<string, number>>;
   races?: readonly string[];
   creatureTypes?: readonly string[];
   bab?: number;
@@ -68,6 +69,7 @@ export type Options = Menus & {
   loading?: boolean;
   trace?: string[];
   bonuses?: { field: string; target: string; amount: number }[];
+  onAbility?: (id: string) => void;
   onWrite?: (owner: Fields, field: string, delta: number) => void;
   notes?: { target: string; text: string; source: string }[];
   extraDamage?: { target: string; text: string; type: string }[];
@@ -280,6 +282,7 @@ function reference(token: string, use: TagUse): Expression {
   }
   const score = /^#(attrvalue|attrmod|attrbonus1)\[(a[A-Z]{3})\]$/.exec(token);
   if (score) return f => {
+    f.onAbility?.(score[2]!);
     const values = score[1] === "attrvalue" ? f.scores : f.modifiers;
     const value = required(values?.[score[2]!], token);
     return score[1] === "attrbonus1" ? Math.max(1, value) : value;
@@ -299,6 +302,8 @@ function reference(token: string, use: TagUse): Expression {
     return tag ? Number(tag.slice(group.length)) : 0;
   };
   if (token === "#totallevelcount[]") return f => required(f.level, token);
+  const levels = /^#levelcount\[(\w+)\]$/.exec(token);
+  if (levels) return f => required(f.classes, token)[levels[1]!] ?? 0;
   if (token === "#BAB[]") return f => required(f.bab, token);
   const ranks = /^#skillranks\[(\w+)\]$/.exec(token);
   if (ranks) return f => required(f.ranks?.[ranks[1]!], token);

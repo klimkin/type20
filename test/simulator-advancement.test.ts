@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test";
+import { catalog, classes, classFeat, feat, hasFeat, metamagicFeat, prerequisite } from "type20/pf1";
+import { createSimulator, type Build, type Level } from "type20/simulator";
+import { coreProgression } from "type20/simulator/core";
+import { buildCatalog } from "type20/simulator/build";
+
+const first = feat({ id: "fFirst", name: "First" });
+const second = feat({ id: "fSecond", name: "Second", requirements: [prerequisite("Requires First", hasFeat(first))] });
+const echo = metamagicFeat({ id: "fEcho", name: "Echo",
+  modifier: { id: "mmEcho", label: "Echo", slotIncrease: 2, castingClass: classes.druid } });
+const rules = buildCatalog("training", catalog({ name: "Training", records: [
+  first, second, ...classFeat({ id: "mEcho", classes: [classes.rogue, classes.cleric], feat: echo }),
+] }));
+const engine = createSimulator({ ...rules, progression: { ...coreProgression, featCategories: { combatFeat: ["fSecond"] } } });
+const fighter: Level = { class: "Fighter", benefit: "hp", ranks: ["skClimb", "skSwim"],
+  choices: { feat: ["fFirst"], combatFeat: ["fSecond"] } };
+const scores = { aSTR: 10, aDEX: 10, aCON: 14, aINT: 10, aWIS: 10, aCHA: 10 };
+const build: Build = { scores, favored: "Fighter", levels: [fighter], speed: 30 };
+const run = (...levels: Level[]) => engine.evaluate({ build: { ...build, levels }, entries: [] });
+
+// Core Rulebook, Character Advancement, Favored Class, Fighter and Acquiring Skills.
+test("B1 first Hit Die, favored class alternative and per-skill cap", () => {
+  const result = run(fighter).advancement!;
+  expect(result).toMatchObject({ hitDice: 1, hp: 13, ranks: 2, issues: [], outstanding: [] });
+  expect(result.history[0]!.budget).toEqual({ feat: 1, combatFeat: 1 });
+  const other = run({ ...fighter, benefit: "rank", ranks: ["skClimb","skClimb","skSwim"] }).advancement!;
+  expect(other).toMatchObject({ hp: 12, ranks: 3, issues: [{ level: 1, id: "skClimb" }] });
+  expect(other.outstanding).toEqual([{ level: 1, field: "ranks", remaining: 1 }]);
+});
+
+// Core Fighter table row 5 and Rogue row 3, multiclass saves add independently.
+test("B2 class skills overlap once, while increases use total level", () => {
+  const result = run(fighter, ...Array<Level>(4).fill({ class: "Fighter", roll: 4 }),
+    ...Array<Level>(3).fill({ class: "Rogue", roll: 3 }));
+  expect(result.advancement).toMatchObject({ hitDice: 8, bab: 7, attacks: [7,2],
+    saves: { svFort: 5, svRef: 4, svWill: 2 }, features: { sneakAttack: 2 } });
+  expect(result.totals.skClimb!.value).toBe(4);
+  expect(result.advancement!.outstanding.filter(x => x.field === "increase").map(x => x.level)).toEqual([4,8]);
+});
+
+// The second feat's own prerequisite is checked when the choice is made.
+test("B3 preview identifies the dependent level without rerolling, spending or changing gear", () => {
+  const levels: Level[] = [{ ...fighter, choices: { feat: ["fFirst"] } },
+    { class: "Fighter", roll: 6, benefit: "hp", choices: { combatFeat: ["fSecond"] } }];
+  const request = { build: { ...build, levels }, entries: [], resources: [{ id: "item", maximum: 2, spent: 1 }] };
+  const snapshot = JSON.stringify(request);
+  const bad = engine.preview(request, { ...build, levels: [{ class: "Fighter" }, levels[1]!] });
+  expect(bad.issues).toContainEqual({ level: 2, field: "combatFeat", id: "fSecond", message: "Requires First" });
+  expect(bad.proposed.entries.fSecond).toBeUndefined();
+  const good = engine.preview(request, request.build);
+  expect(good.issues).toEqual([]);
+  expect(good.proposed.advancement!.history[1]!.roll).toBe(6);
+  expect(good.proposed).toEqual(engine.evaluate(request));
+  expect(JSON.stringify(request)).toBe(snapshot);
+});
+
+// docs/metamagic.md. Eligibility follows the spell carrier independently of class membership.
+test("B4 two sources grant one feat without consuming a slot", () => {
+  for (const ids of [["Rogue","Cleric"], ["Cleric"], ["Rogue"], ["Fighter"]]) {
+    const levels = ids.map(id => ({ class: id, roll: 3 }));
+    const request = { build: { ...build, levels }, entries: [] };
+    const result = engine.evaluate(request);
+    expect(result.advancement!.outstanding.some(x => x.field === "feat")).toBe(true);
+    const owns = ids[0] !== "Fighter";
+    expect(Object.values(result.entries).filter(pick => pick.id === "fEcho")).toHaveLength(Number(owns));
+    expect(engine.metamagic(request, "mmEcho", classes.druid.id).reasons.length).toBe(owns ? 0 : 1);
+    expect(engine.metamagic(request, "mmEcho", classes.cleric.id).reasons).toContain("Prepare this spell as a druid.");
+  }
+});

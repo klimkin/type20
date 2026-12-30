@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { parseXml } from "../../tools/xml";
 import { hero, type Fields, type Options } from "./expressions";
-import { declaredTags, checkTag } from "./tags";
+import { granted } from "../../src/simulator/grants";
+import { declaredTags } from "./tags";
 import { script } from "./script";
 import { chronological, schedule, timing } from "./schedule";
 
@@ -76,15 +77,7 @@ export function checkStacking(xml: string) {
   check(1,["pUnluck",-2],["pUnluck",-2],["pLuckB",3]);
 }
 
-export function granted(requirement: string, tags: readonly string[], known?: readonly string[]) {
-  const options = requirement.split("|").map(term => {
-    const tag = /^hero#((?:Custom|Classes)\.\w+)$/.exec(term.trim());
-    if (!tag) throw Error("Unsupported grant condition: " + requirement);
-    checkTag(tag[1]!, known);
-    return tag[1]!;
-  });
-  return options.some(tag => tags.includes(tag));
-}
+export { granted };
 
 export function checkForms(xml: string) {
   const doc = parseXml(xml);

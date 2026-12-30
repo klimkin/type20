@@ -1,15 +1,38 @@
 import type { Definition } from "./catalog";
 import type { Diagnostic, Entry } from "./index";
+import { checkTag } from "./tags";
+
+export function granted(requirement: string, tags: readonly string[], known?: readonly string[]) {
+  const options = requirement.split("|").map(term => {
+    const tag = /^hero#((?:Custom|Classes)\.\w+)$/.exec(term.trim());
+    if (!tag) throw Error("Unsupported grant condition: " + requirement);
+    checkTag(tag[1]!, known);
+    return tag[1]!;
+  });
+  return options.some(tag => tags.includes(tag));
+}
 
 export const key = (entry: Entry) => entry.instance ?? entry.id;
 
-export function expand(records: Map<string, Definition>, roots: readonly Entry[], diagnostics: Diagnostic[]) {
+export function expand(records: Map<string, Definition>, roots: readonly Entry[], diagnostics: Diagnostic[],
+  classes?: Readonly<Record<string, number>>, excluded = new Set<string>(), classic = false) {
+  const tags = Object.entries(classes ?? {}).filter(([, count]) => count > 0).map(([id]) => "Classes." + id);
   const active = new Map<string, Entry>();
   const sources = new Map<string, Set<string>>();
-  const blocked = new Set<string>();
+  const blocked = new Set(excluded);
+  const feats = new Map<string, string>();
   const supplied = new Map<string, Entry>();
-  for (const root of roots) {
+  const mechanics = classes ? [...records.values()].filter(rule => rule.component === "Mechanics")
+    .map(({ id }) => ({ id })) : [];
+  for (const root of [...roots, ...mechanics]) {
     const instance = key(root);
+    if (records.get(root.id)?.component === "Feat") {
+      const previous = feats.get(root.id);
+      if (!classic && previous !== undefined && previous !== instance) {
+        blocked.add(instance);
+        diagnostics.push({ id: root.id, instance, field: "instance", message: "Duplicate feat" });
+      } else feats.set(root.id, instance);
+    }
     if (supplied.has(instance)) {
       blocked.add(instance);
       diagnostics.push({ id: root.id, instance, field: "instance", message: "Duplicate instance ID" });
@@ -32,16 +55,24 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
       if (!rule) return invalid("Missing definition: " + [...path, id].join(" → "));
       if (path.includes(id)) return invalid("Cyclic grant: " + [...path, id].join(" → "));
       const owner = key(entry);
+      if (blocked.has(owner)) return invalid("Unavailable grant: " + owner);
+      if (supplied.has(owner) && supplied.get(owner)!.id !== id) return invalid("Conflicting instance: " + owner);
       if (pending.has(owner)) return;
       pending.set(owner, entry);
       if (entry.fields?.pIsOn === 0) return;
       for (const grant of rule.grants) {
-        if (grant.conditional) {
-          invalid("Unsupported conditional grant: " + grant.id);
-          continue;
+        if (grant.condition !== undefined) {
+          try {
+            if (!granted(grant.condition, tags)) continue;
+          } catch (error) {
+            invalid(String(error));
+            continue;
+          }
         }
         const unique = records.get(grant.id)?.component === "Feat";
-        const child = unique ? grant.id : owner + "/" + grant.id;
+        const selected = feats.get(grant.id);
+        const child = unique && !(classic && selected !== undefined)
+          ? selected ?? grant.id : owner + "/" + grant.id;
         const grants = parents.get(child) ?? new Set<string>();
         grants.add(owner);
         parents.set(child, grants);
@@ -50,7 +81,10 @@ export function expand(records: Map<string, Definition>, roots: readonly Entry[]
     }
     visit(root, []);
     if (blocked.has(instance)) continue;
-    for (const [id, entry] of pending) active.set(id, supplied.get(id) ?? entry);
+    for (const [id, entry] of pending) {
+      const previous = active.get(id);
+      if (!previous || (entry.parent ?? "") < (previous.parent ?? "")) active.set(id, supplied.get(id) ?? entry);
+    }
     for (const [id, owners] of parents) {
       const all = sources.get(id) ?? new Set<string>();
       for (const owner of owners) all.add(owner);

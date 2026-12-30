@@ -1,0 +1,217 @@
+import type { Definition } from "./catalog";
+import type { Character, Entry } from "./pathfinder";
+import { expand } from "./grants";
+import { hero, type Options } from "./expressions";
+import { valid } from "./script";
+
+export type Attribute = keyof NonNullable<Character["scores"]>;
+type Save = keyof NonNullable<Character["saves"]>;
+type Schedule = Readonly<Record<string, readonly number[]>>;
+export type Progression = {
+  classes: Readonly<Record<string, {
+    die: number;
+    attack: 2 | 3 | 4;
+    good: readonly Save[];
+    ranks: number;
+    skills: readonly string[];
+    features: Schedule;
+    choices: Schedule;
+  }>>;
+  options: Readonly<Record<string, Readonly<Record<string, Schedule>>>>;
+  skills: Readonly<Partial<Record<Attribute, readonly string[]>>>;
+  featCategories?: Readonly<Record<string, readonly string[]>>;
+};
+
+export type Level = {
+  class: string;
+  roll?: number;
+  benefit?: "hp" | "rank";
+  increase?: Attribute;
+  ranks?: readonly string[];
+  choices?: Readonly<Record<string, readonly string[]>>;
+};
+export type Build = {
+  scores: Record<Attribute, number>;
+  levels: readonly Level[];
+  favored?: string;
+  speed: number;
+  races?: readonly string[];
+};
+type Issue = { level: number; field: string; id: string; message: string };
+type Choice = { level: number; field: string; remaining: number };
+
+export const modifier = (score: number) => Math.floor((score - 10) / 2);
+export function attacks(bab: number) {
+  const series = [bab];
+  for (let next = bab - 5; next > 0 && series.length < 4; next -= 5) series.push(next);
+  return series;
+}
+
+function matches(list: readonly string[], id: string) {
+  return list.some(pattern => pattern === id || (pattern.endsWith("*") && id.startsWith(pattern.slice(0,-1))));
+}
+
+export function requirements(rule: Definition, options: Options) {
+  const reasons: string[] = [];
+  for (const test of rule.requirements) {
+    try {
+      if (!valid(test.script, {}, options)) reasons.push(test.message);
+    } catch (error) {
+      reasons.push(test.message + " (" + String(error) + ")");
+    }
+  }
+  return reasons;
+}
+
+export function advance(build: Build, catalog: Progression, records: Map<string, Definition>) {
+  const scores = { ...build.scores };
+  const saves = { svFort: 0, svRef: 0, svWill: 0 };
+  const classes: Record<string, number> = Object.create(null);
+  const ranks: Record<string, number> = Object.create(null);
+  const features: Record<string, number> = Object.create(null);
+  const choices: Record<string, string[]> = Object.create(null);
+  const classSkills = new Set<string>();
+  const outstanding: Choice[] = [];
+  const issues: Issue[] = [];
+  const entries: Entry[] = [];
+  const history: { level: number; class: string; classLevel: number; die: number; roll?: number;
+    ranks: number; budget: Record<string, number>; unlocks: string[] }[] = [];
+  const specializations = new Map<string, Schedule[]>();
+  const dice: number[] = [];
+  let bab = 0, favoredHP = 0, totalRanks = 0;
+  const abilities = Object.keys(catalog.skills) as Attribute[];
+  const trained = (id: string) => matches([...classSkills], id);
+  if (build.levels.length > 20) throw Error("Core advancement ends at 20");
+  for (const [index, pick] of build.levels.entries()) {
+    const level = index + 1;
+    const issue = (field: string, id: string, message: string) => issues.push({ level, field, id, message });
+    const id = pick.class;
+    const spec = Object.hasOwn(catalog.classes, id) && catalog.classes[id];
+    if (!spec) {
+      issue("class", id, "Missing class definition");
+      break;
+    }
+    const n = classes[id] = (classes[id] ?? 0) + 1;
+    const priorInt = modifier(scores.aINT);
+    if (level % 4 === 0) {
+      if (pick.increase && Object.hasOwn(scores, pick.increase)) scores[pick.increase]++;
+      else outstanding.push({ level, field: "increase", remaining: 1 });
+    } else if (pick.increase) issue("increase", pick.increase, "No ability increase at this level");
+    bab += Math.floor(n * spec.attack / 4) - Math.floor((n - 1) * spec.attack / 4);
+    for (const save of Object.keys(saves) as Save[]) {
+      const good = spec.good.includes(save);
+      if (good && n === 1) saves[save] += 2;
+      if (n % (good ? 2 : 3) === 0) saves[save]++;
+    }
+    const roll = index === 0 ? spec.die : pick.roll;
+    if (roll === undefined) outstanding.push({ level, field: "roll", remaining: 1 });
+    else if (!Number.isInteger(roll) || roll < 1 || roll > spec.die) issue("roll", id, "Invalid hit die roll");
+    else dice.push(roll);
+    const favored = build.favored === id;
+    if (favored && !pick.benefit) outstanding.push({ level, field: "benefit", remaining: 1 });
+    if (!favored && pick.benefit) issue("benefit", id, "Not the favored class");
+    if (favored && pick.benefit === "hp") favoredHP++;
+    for (const skill of spec.skills) classSkills.add(skill);
+    // Permanent Intelligence increases also award ranks for previous Hit Dice.
+    const currentInt = modifier(scores.aINT);
+    const retroactive = currentInt === priorInt ? 0 : history.reduce((sum, step) => {
+      const base = catalog.classes[step.class]!.ranks;
+      return sum + Math.max(1, base + currentInt) - Math.max(1, base + priorInt);
+    }, 0);
+    const allowance = Math.max(1, spec.ranks + currentInt) + retroactive + Number(favored && pick.benefit === "rank");
+    totalRanks += allowance;
+    const requested = pick.ranks ?? [];
+    if (requested.length > allowance) issue("ranks", id, "Skill rank budget exceeded");
+    let spent = 0;
+    for (const skill of requested) {
+      if (!abilities.some(key => matches(catalog.skills[key]!, skill))) {
+        issue("ranks", skill, "Unknown skill ability");
+        continue;
+      }
+      if ((ranks[skill] ?? 0) >= level) issue("ranks", skill, "A skill cannot have more ranks than Hit Dice");
+      else if (spent < allowance) {
+        ranks[skill] = (ranks[skill] ?? 0) + 1;
+        spent++;
+      }
+    }
+    if (spent < allowance) outstanding.push({ level, field: "ranks", remaining: allowance - spent });
+
+    const budget: Record<string, number> = Object.create(null);
+    if (level % 2) budget.feat = 1;
+    for (const [field, at] of Object.entries(spec.choices)) {
+      const available = at.filter(x => x === n).length;
+      if (available) budget[field] = available;
+    }
+    const schools = specializations.get(id) ?? [];
+    specializations.set(id, schools);
+    const context = hero();
+    const graph = expand(records, entries, [], classes);
+    for (const item of graph.active) if (records.get(item.id)?.component === "Feat") context.feats.add(item.id);
+    const accepted: Record<string, number> = Object.create(null);
+    for (const [field, selected] of Object.entries(pick.choices ?? {})) {
+      const allowed = budget[field] ?? 0;
+      for (const [slot, selectedId] of selected.entries()) {
+        if (slot >= allowed) {
+          issue(field, selectedId, "No choice available at this level");
+          continue;
+        }
+        const options = catalog.options[field];
+        if (options) {
+          if (!Object.hasOwn(options, selectedId) || choices[field]?.includes(selectedId)) {
+            issue(field, selectedId, "Unknown or duplicate option");
+            continue;
+          }
+          schools.push(options[selectedId]!);
+        }
+        if (field === "feat" || field.endsWith("Feat")) {
+          const rule = records.get(selectedId);
+          if (!rule || rule.component !== "Feat" || rule.tags.includes("Helper.Helper") || context.feats.has(selectedId)) {
+            issue(field, selectedId, "Missing, automatic or duplicate feat");
+            continue;
+          }
+          if (field !== "feat" && !catalog.featCategories?.[field]?.includes(selectedId)) {
+            issue(field, selectedId, "Feat is not eligible for this bonus slot");
+            continue;
+          }
+          const reasons = requirements(rule, { hero: context, level, classes, bab, scores, ranks,
+            races: build.races ?? [], modifiers: Object.fromEntries(Object.entries(scores).map(([k,v]) => [k,modifier(v)])) });
+          if (reasons.length) {
+            for (const reason of reasons) issue(field, selectedId, reason);
+            continue;
+          }
+          entries.push({ id: selectedId });
+          context.feats.add(selectedId);
+        }
+        accepted[field] = (accepted[field] ?? 0) + 1;
+        (choices[field] ??= []).push(selectedId);
+      }
+    }
+    for (const [field, slots] of Object.entries(budget)) {
+      const remaining = slots - (accepted[field] ?? 0);
+      if (remaining > 0) outstanding.push({ level, field, remaining });
+    }
+    const unlocks: string[] = [];
+    for (const schedule of [spec.features, ...schools]) for (const [name, at] of Object.entries(schedule)) {
+      if (!at.includes(n)) continue;
+      features[name] = (features[name] ?? 0) + 1;
+      unlocks.push(name);
+    }
+    history.push({ level, class: id, classLevel: n, die: spec.die, ...(roll !== undefined && { roll }),
+      ranks: allowance, budget, unlocks });
+  }
+  const skills: NonNullable<Character["skills"]> = {};
+  for (const [id, count] of Object.entries(ranks)) {
+    const ability = abilities.find(key => matches(catalog.skills[key]!, id));
+    skills[id] = { base: trained(id) ? 3 : 0, ranks: count, ...(ability && { ability }), knowledge: id.startsWith("skKnow") };
+  }
+  for (const ability of abilities) for (const id of catalog.skills[ability]!) {
+    if (!id.endsWith("*")) skills[id] ??= { base: 0, ranks: 0, ability, knowledge: id.startsWith("skKnow") };
+  }
+  const level = history.length;
+  const hp = dice.length === build.levels.length
+    ? dice.reduce((sum, roll) => sum + Math.max(1, roll + modifier(scores.aCON)), favoredHP) : undefined;
+  const character: Character = { scores, level, bab, saves, skills, classes, speed: build.speed,
+    initiative: 0, races: build.races ?? [] };
+  return { character, entries, history, classes, hitDice: level, bab, attacks: attacks(bab), saves,
+    ...(hp !== undefined && { hp }), ranks: totalRanks, features, choices, outstanding, issues };
+}

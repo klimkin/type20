@@ -370,7 +370,7 @@ adjustment({ id: "pBlessing", name: "Blessing", effects })
 maneuver. `weaponProficiency(fighterGroup("crossbows"))` makes the hero proficient with
 every matching weapon. Supply at least one filter to limit the grant.
 
-Resistance applies only to saving throws and deflection only to `armorClassBonus`.
+Resistance applies only to saving throws. Armor, shield and deflection apply only to `armorClassBonus`.
 Use `add(dodgeBonus, 2)` for dodge. It takes an amount without another bonus type.
 Use `abilityScore("STR")` to read Strength in a calculation or change the score.
 `checks.ability("STR")` gives a situational note for Strength checks in

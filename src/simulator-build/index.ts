@@ -22,12 +22,18 @@ export function prepare(revision: string, ...xml: string[]): RulePackage {
     const id = thing.attr("id");
     const rule: Definition = {
       id, document, name: thing.attributes.name ?? id, component: thing.attributes.compset ?? "",
-      defaults: { id: thing.attributes.replaces ?? id }, events: [], grants: [],
+      defaults: { id: thing.attributes.replaces ?? id }, events: [], grants: [], tags: [], requirements: [],
     };
     try {
       Object.assign(rule.defaults, fields(thing.all("fieldval")));
+      rule.tags = thing.all("tag").map(tag => tag.attr("group") + "." + tag.attr("tag"));
+      rule.requirements = [...thing.all("prereq"), ...thing.all("exprreq")].map(req => ({
+        message: req.attr("message"),
+        script: req.tag === "prereq" ? req.one("validate").text : "validif (" + req.text + ")",
+      }));
       rule.grants = thing.all("bootstrap").map(grant => ({
-        id: grant.attr("thing"), conditional: grant.all("containerreq").length > 0,
+        id: grant.attr("thing"),
+        ...(grant.all("containerreq").length && { condition: grant.one("containerreq").text }),
         tags: grant.all("autotag").map(tag => tag.attr("group") + "." + tag.attr("tag")),
         fields: fields(grant.all("assignval")),
       }));

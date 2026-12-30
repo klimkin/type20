@@ -1,0 +1,60 @@
+import type { Progression } from "./advancement";
+
+// Core Rulebook, Classes and NPC Classes. Level keys in these schedules
+// are class levels. The package containing this data owns its revision.
+const warrior = ["skClimb", "skCraft", "skHandleAn", "skIntim", "skProf", "skRide", "skSwim"];
+const trained = ["skAppraise", "skCraft", "skLing", "skProf", "skSpellcr"];
+const martial = { die: 10, attack: 4, good: ["svFort"], ranks: 2 } as const;
+const odd = [1,3,5,7,9,11,13,15,17,19];
+const even = [2,4,6,8,10,12,14,16,18,20];
+
+export const coreProgression: Progression = {
+  classes: {
+    Warrior: { ...martial, skills: warrior, features: {}, choices: {} },
+    Fighter: {
+      ...martial, skills: [...warrior, "skKnowDung", "skKnowEng", "skSurvival"],
+      features: { bravery: [2,6,10,14,18], armorTraining: [3,7,11,15], armorMastery: [19] },
+      choices: { combatFeat: [1, ...even], weaponTraining: [5,9,13,17], weaponMastery: [20] },
+    },
+    Rogue: {
+      die: 8, attack: 3, good: ["svRef"], ranks: 8,
+      skills: ["skAcrobat", "skAppraise", "skBluff", "skClimb", "skCraft", "skDiplomacy", "skDisable",
+        "skDisguise", "skEscape", "skIntim", "skKnowDung", "skKnowLoc", "skLing", "skPercep", "skPerform",
+        "skProf", "skSenseMot", "skSleight", "skStealth", "skSwim", "skUseMagic"],
+      features: { sneakAttack: odd, trapfinding: [1], evasion: [2], trapSense: [3,6,9,12,15,18],
+        uncannyDodge: [4], improvedUncannyDodge: [8], advancedTalents: [10], masterStrike: [20] },
+      choices: { rogueTalent: even },
+    },
+    Wizard: {
+      die: 6, attack: 2, good: ["svWill"], ranks: 2,
+      skills: [...trained, "skFly", "skKnow*"],
+      features: { cantrips: [1], scribeScroll: [1] },
+      choices: { bond: [1], school: [1], wizardFeat: [5,10,15,20] },
+    },
+    Cleric: {
+      die: 8, attack: 3, good: ["svFort", "svWill"], ranks: 2,
+      skills: [...trained, "skDiplomacy", "skHeal", "skKnowArc", "skKnowHist", "skKnowNob",
+        "skKnowPlan", "skKnowRel", "skSenseMot"],
+      features: { aura: [1], channelEnergy: odd, orisons: [1], spontaneousConversion: [1] },
+      choices: { domain: [1,1] },
+    },
+  },
+  options: {
+    bond: { object: {}, familiar: {} },
+    school: {
+      universalist: { handOfTheApprentice: [1], metamagicMastery: [8] },
+      evocation: { intenseSpells: [1], forceMissile: [1], elementalWall: [8] },
+    },
+    domain: {
+      air: { lightningArc: [1], electricityResistance: [6,12], electricityImmunity: [20] },
+      knowledge: { loreKeeper: [1], remoteViewing: [6] },
+    },
+  },
+  skills: {
+    aSTR: ["skClimb", "skSwim"],
+    aDEX: ["skAcrobat", "skDisable", "skEscape", "skFly", "skRide", "skSleight", "skStealth"],
+    aINT: ["skAppraise", "skCraft", "skLing", "skSpellcr", "skKnow*"],
+    aWIS: ["skHeal", "skPercep", "skProf", "skSenseMot", "skSurvival"],
+    aCHA: ["skBluff", "skDiplomacy", "skDisguise", "skHandleAn", "skIntim", "skPerform", "skUseMagic"],
+  },
+};

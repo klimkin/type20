@@ -29,3 +29,32 @@ Switching off all three recovered the starting values. The Druid tab
 showed +3 against spell resistance with Foretell and +1 without it.
 This trial checked the recipient only. The wizard’s daily round budget
 is separate. The hero was closed without saving.
+
+## Generated armor, shield, speed and grants
+
+On December 29, 2026, the same versions compiled the generated
+[companion probe](../diagnostics/companion-effects.ts) on Quick Reload.
+A new unsaved PC with no levels and all scores at 10 started unarmored.
+The rows below are cumulative. The first three adjustments use the
+generated armor and shield macros and the PreLevel 10000 base speed write.
+
+| Change | AC | Touch | Flat | Speed |
+| --- | ---: | ---: | ---: | ---: |
+| Start | 10 | 10 | 10 | 30 |
+| Enable pT20Mage | 14 | 10 | 14 | 30 |
+| Enable pT20Shld | 16 | 10 | 16 | 30 |
+| Enable pT20Slow | 15 | 9 | 15 | 15 |
+| Disable pT20Slow | 16 | 10 | 16 | 30 |
+| Equip leather armor | 16 | 10 | 16 | 30 |
+| Disable pT20Mage | 14 | 10 | 14 | 30 |
+
+Slow also reduced unarmed and touch attacks and Reflex from +0 to −1.
+The native adjustment displays both speeds. The probe changes base speed.
+
+Selecting fT20Parent granted a green fT20Child and raised Will from +0 to
++2. Selecting fT20Child manually as well displayed two copies and Will +4.
+Classic warned about excess feat selections on this level-zero character.
+This probe has no uniqueness restriction. The default follows the Core
+Rulebook feat stacking rule. Use Hero Lab compatibility to reproduce the
+two distinct picks. The PC was discarded, the probe removed and the
+original game data reloaded successfully.

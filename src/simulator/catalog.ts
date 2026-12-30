@@ -16,7 +16,9 @@ export type Definition = {
   name: string;
   component: string;
   defaults: Fields;
-  grants: { id: string; tags: string[]; fields: Fields; conditional: boolean }[];
+  tags: string[];
+  requirements: { message: string; script: string }[];
+  grants: { id: string; tags: string[]; fields: Fields; condition?: string }[];
   events: Evaluation[];
   document: number;
   error?: string;
@@ -25,6 +27,7 @@ export type Definition = {
 export type RulePackage = {
   version: 1;
   revision: string;
+  progression?: import("./advancement").Progression;
   definitions: Definition[];
   procedures: [string, string][][];
   tags: string[];

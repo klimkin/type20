@@ -4,7 +4,7 @@ import { parseXml } from "../tools/xml";
 import { hero as simulatedHero } from "./simulation/expressions";
 import { script } from "./simulation/script";
 import {
-  abilityDC, abilities, add, against, capAt, dodgeBonus, keen, set, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, skills,
+  armor, shield, abilityDC, abilities, add, against, capAt, dodgeBonus, keen, set, sacred, profane, trait, circumstance, morale, resistance, deflection, luck, adjustment, armorClassBonus, checks, choose, damageBonus, hero, pickOf, skills,
   skillBonus, weaponBonus, wondrousItem, catalog, counter, insight, enhancement, type Action, type BonusType,
 } from "type20/pf1";
 
@@ -54,6 +54,8 @@ test("non-stacking typed bonuses go through the native stacking macro", () => {
     ["trait", add(checks.initiative, trait(2)), "#applybonus[BonTrait,hero.child[Initiative],2]"],
     ["morale", add(damageBonus, morale(1)), "#applybonus[BonMorale,hero.child[Damage],1]"],
     ["resistance", add(checks.will, resistance(3)), "#applybonus[svResist,hero.child[svWill],3]"],
+    ["armor", add(armorClassBonus, armor(4)), "#applybonus[tACArmor,hero.child[ArmorClass],4]"],
+    ["shield", add(armorClassBonus, shield(2)), "#applybonus[tACShield,hero.child[ArmorClass],2]"],
     ["deflection", add(armorClassBonus, deflection(1)), "#applybonus[tACDeflect,hero.child[ArmorClass],1]"],
   ];
   for (const [, action, macro] of cases) expect(generate(action)).toContain(macro);

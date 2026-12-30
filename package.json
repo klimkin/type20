@@ -10,7 +10,7 @@
     "probe": "bun src/cli.ts diagnostics/probe.ts && bun test/simulation/probe.ts",
     "test": "bun test",
     "verify:browser": "bun tools/offline-simulator.ts",
-    "verify:sim": "bun test ./verify/simulator.test.ts ./verify/sheet.test.ts ./verify/pathfinder.test.ts ./verify/composition.test.ts ./verify/substitution.test.ts ./verify/resolution.test.ts ./verify/adjustments.test.ts ./verify/calibration.test.ts ./verify/gear.test.ts",
+    "verify:sim": "bun test ./verify/advancement.test.ts ./verify/simulator.test.ts ./verify/sheet.test.ts ./verify/pathfinder.test.ts ./verify/composition.test.ts ./verify/substitution.test.ts ./verify/resolution.test.ts ./verify/adjustments.test.ts ./verify/calibration.test.ts ./verify/gear.test.ts",
     "compare:output": "bun tools/compare-output.ts",
     "verify": "bun test ./verify/",
     "verify:extended": "FC_ROTATE=1 bun test ./verify/",
@@ -36,6 +36,7 @@
   },
   "exports": {
     "./simulator": "./src/simulator/index.ts",
+    "./simulator/core": "./src/simulator/core.ts",
     "./simulator/build": "./src/simulator-build/index.ts",
     "./core": "./src/core.ts",
     "./pf1": "./src/pf1/index.ts",
