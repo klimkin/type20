@@ -189,6 +189,13 @@ test("a pending bond follows its wizard and a pending charge follows the item", 
   expect(slots([mine])).toHaveLength(1);
   expect(slots([mine,{...theirs,preparations:[]}],"ally")).toHaveLength(1);
   expect(slots([mine,theirs],"ally")).toEqual([]);
+  // Preview contract (docs/simulator.md). Only preparations and bonds
+  // need a caster record. Spell completion and trigger charges belong to the device.
+  for (const kind of ["slot","bond","scroll","wand"] as const) {
+    const pending = {...legacy,costs:[{kind,source:theirs.id,id:"use"}]};
+    const preview = api.preview({...user,casters:[],timeline:{target:"pc",effects:[],pending}},build("object"));
+    expect(preview.conflicts.some(c => c.id === theirs.id)).toBe(kind === "slot" || kind === "bond");
+  }
   for (const kind of ["scroll","wand"] as const) {
     const item = {id:"device",kind,spell:"arcaneEye",tradition:"Wizard" as const,casterLevel:7,charges:1,deciphered:true};
     const use = {...target,via:{kind:"item" as const,item}};
