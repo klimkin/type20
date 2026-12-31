@@ -395,9 +395,14 @@ test("exchange validation uses the completed step and automatic features precede
     const step = {...fighter,increase:"aINT" as const,replaceCombatFeat:{from:"fOld",to},
       ...(to === "fSwap" && {choices:{combatFeat:["fHost"]}})};
     const levels = [start,fighter,fighter,step,...tail];
-    const result = sim.evaluate({build:{levels,scores,speed:30},entries:[{id:"fKept"}]}).advancement!;
+    const sheet = sim.evaluate({build:{levels,scores,speed:30},entries:[{id:"fKept"}]});
+    const result = sheet.advancement!;
     expect(result.choices.combatFeat![0]).toBe("fOld");
-    expect(result.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:to,message:"Cannot replace a prerequisite feat"});
+    expect(result.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:to,message:to === "fHost"
+      ? "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat"});
+    expect(result.missingPermanentDefinitions).toEqual(["pGhost"]);
+    expect(sheet.incompleteProgression).toBe(true);
+    expect(sheet.limits).toContain("Unresolved rule definition");
   }
   const missing = createSimulator({...pkg,progression:{...progression,featureRules:{bravery:"pGone"}}});
   const levels = [fighter,{...fighter,ranks:["skClimb"],choices:{combatFeat:["fClimb"]}}];
@@ -479,6 +484,51 @@ test("a missing class preserves spending, recovery and uncertainty about later p
       expect(problems.some(c => c.id === id && c.message === "Spent pool would disappear")).toBe(true);
       expect(api.rest(input,{newDay:true}).next!.spent![id]).toBe(1);
     }
+  }
+});
+
+// Core Rogue, Minor Magic requires INT 10. The package sets the pool
+// amount and daily recovery. An unknown qualification cannot authorize use.
+test("an uncertain option preserves daily spending even if replay finishes", () => {
+  const pools = [{id:"minor",class:"Rogue",feature:"minorMagic",base:3,recovery:"daily" as const,controls:[]}];
+  const pkg = buildRulesPackage({revision:"talent",progression:coreProgression,pools},mind);
+  const sim = createSimulator(pkg);
+  const absent = createSimulator({...pkg,progression:{...coreProgression,featureRules:{sneakAttack:"pGone"}}});
+  const rogue = {class:"Rogue",roll:4};
+  const levels = [rogue,{...rogue,choices:{rogueTalent:["minorMagic"]}}];
+  const input = {build:{scores,speed:30,levels},entries:[],spent:{minor:1}};
+  expect(sim.evaluate(input).resources).toContainEqual({id:"minor",spent:1,maximum:3,recovery:"daily"});
+  for (const engine of [sim,absent]) for (const tail of [[],[{class:"Monk",roll:4}]]) {
+    const request = {...input,build:{...input.build,levels:[...levels,...tail]},
+      entries:engine === sim ? [{id:"pGone",permanentFromLevel:1}] : []};
+    const sheet = engine.evaluate(request);
+    expect(sheet.advancement!.unresolvedFeatures).toContain("minorMagic");
+    expect(sheet.unresolvedPools).toContainEqual({id:"minor",spent:1,recovery:"daily"});
+    expect(engine.resolve(request,"feature/minorMagic").change).toBeUndefined();
+    expect(engine.rest(request,{newDay:true}).next!.spent).toEqual({minor:0});
+  }
+  const low = {...input,build:{...input.build,scores:{...scores,aINT:9}}};
+  expect(sim.evaluate(low).diagnostics.some(d => d.message === "Spent resource no longer available")).toBe(true);
+  expect(sim.rest(low,{newDay:true}).next!.spent).toEqual({minor:1});
+});
+
+// PoolRule requires both a class level and a feature. Core Rogue 1
+// grants trapfinding independently of the Wizard level used for scaling.
+test("interrupted replay checks each pool requirement across classes and ignores inherited keys", () => {
+  const pools = [{id:"cross",class:"Wizard",feature:"trapfinding",base:3,controls:[]}];
+  const sim = createSimulator(buildRulesPackage({revision:"cross",progression:coreProgression,pools},mind));
+  const w = {class:"Wizard",roll:4}, m = {class:"Monk",roll:4}, r = {class:"Rogue",roll:4};
+  const sheet = (levels:Build["levels"]) => sim.evaluate({build:{scores,speed:30,levels},entries:[],spent:{cross:1}});
+  expect(sheet([w,r]).resources[0]?.maximum).toBe(3);
+  for (const steps of [[w,m,r],[r,m,w],[m,r,w]])
+    expect(sheet(steps).unresolvedPools).toEqual([{id:"cross",spent:1}]);
+  for (const steps of [[m,r],[w,m]]) expect(sheet(steps).unresolvedPools).toEqual([]);
+  for (const field of ["constructor","toString"]) for (const before of [true,false]) {
+    const first = {...w,choices:{[field]:["x"],school:["foresight"]}};
+    const levels = [...(before ? [first,m] : [m,first]),...wizard.levels.slice(1)];
+    const result = api.evaluate({build:{...wizard,levels},entries:[],spent:{foretell:1}});
+    expect(result.unresolvedPools.map(p => p.id)).toContain("foretell");
+    if (before) expect(result.advancement!.issues.some(i => i.field === field)).toBe(true);
   }
 });
 

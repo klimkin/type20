@@ -1,4 +1,4 @@
-import { modifier, type Attribute, type Build, type Progression } from "./advancement";
+import { modifier, type Attribute, type Progression } from "./advancement";
 import type { Request, Resource, Control, Diagnostic, Entry, Character } from "./index";
 import { key } from "./grants";
 
@@ -15,36 +15,9 @@ export type PoolRule = {
   controls: readonly { rule: string; cost: number }[];
 };
 
-// Bound possible unlocks using the remaining class levels and selections.
-// A possible unlock can preserve saved spending, never authorize a use.
-function pendingPool(rule:PoolRule, build:Build, replayed:number, catalog:Progression) {
-  const steps = build.levels;
-  if (replayed >= steps.length || (rule.class && !steps.some(s => s.class === rule.class))) return false;
-  if (!rule.feature) return true;
-  for (const id of new Set(steps.slice(replayed).map(s => s.class))) {
-    if (rule.class && id !== rule.class) continue;
-    if (!Object.hasOwn(catalog.classes,id)) return true;
-    const spec = catalog.classes[id]!;
-    const levels = steps.filter(s => s.class === id);
-    const completed = steps.slice(0,replayed).filter(s => s.class === id).length;
-    const reachable = (n:number) => n > completed && n <= levels.length;
-    if (spec.features[rule.feature]?.some(reachable)) return true;
-    for (const [i,step] of levels.entries()) {
-      for (const [field,choices] of Object.entries(step.choices ?? {})) {
-        const slots = spec.choices[field]?.filter(n => n === i+1).length ?? 0;
-        for (const choice of choices.slice(0,slots)) {
-          const schedule = catalog.options[field]?.[choice]?.[rule.feature];
-          if (schedule?.some(n => reachable(n || i+1))) return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
 export function resourcesFor(request: Request, rules: readonly PoolRule[], character: Character,
   lasting: Character["scores"], features: Record<string,number>, entries: readonly Entry[], usable: ReadonlySet<string>,
-  diagnostics: Diagnostic[], incompleteProgression:boolean, progression:Progression | undefined) {
+  diagnostics: Diagnostic[], incompleteProgression:boolean, progression:Progression | undefined, unresolvedFeatures:string[] = []) {
   const active = new Set([...entries.map(key),...usable]);
   const resources: Resource[] = [...request.resources ?? []];
   const unresolvedPools: Omit<Resource,"maximum">[] = [];
@@ -53,14 +26,19 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
   for (const rule of rules) {
     const level = rule.class ? character.classes?.[rule.class] : total;
     const unlocked = (!rule.class || level) && (!rule.feature || features[rule.feature]);
-    // A truncated replay cannot prove that a saved pool was lost.
-    // Keep its spending and recovery schedule without creating a control.
-    if (!unlocked && !(incompleteProgression && request.build && progression &&
-      Object.hasOwn(request.spent ?? {},rule.id) && pendingPool(rule,request.build,total,progression))) continue;
+    // The scaling class and the class granting the feature may differ.
+    // A possible unlock preserves spending but never creates a control.
+    if (!unlocked) {
+      if (!request.build || !progression || !Object.hasOwn(request.spent ?? {},rule.id)) continue;
+      const levels = request.build.levels;
+      if (rule.class && !levels.some(s => s.class === rule.class)) continue;
+      if (rule.feature && !features[rule.feature] && !unresolvedFeatures.includes(rule.feature) &&
+        !levels.some(s => (!rule.class || s.class === rule.class) && !Object.hasOwn(progression.classes,s.class))) continue;
+    }
     const score = rule.ability && lasting?.[rule.ability];
     const id = rule.id;
     const state = {id,spent:request.spent?.[id] ?? 0,...(rule.recovery && {recovery:rule.recovery})};
-    if (incompleteProgression || rule.ability && score === undefined || rule.perLevel && !level) {
+    if (!unlocked || incompleteProgression || rule.ability && score === undefined || rule.perLevel && !level) {
       unresolvedPools.push(state);
       diagnostics.push({ id, instance:id, field:"pool", message:"Unresolved resource maximum" });
     } else {

@@ -489,7 +489,7 @@ export function createSimulator(catalog: RulePackage) {
     const incompleteProgression = !!advancement?.missingPermanentDefinitions.length;
     const { actions,resources,unresolvedPools,recoverable } = resourcesFor(request,catalog.pools ?? [],character,
       advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,usable,diagnostics,
-      incompleteProgression,catalog.progression);
+      incompleteProgression,catalog.progression,advancement?.unresolvedFeatures);
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));

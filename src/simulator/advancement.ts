@@ -138,7 +138,7 @@ type Scores = Partial<Build["scores"]>;
 type Lasting = (base: Character, effects: Entry[], peers:Entry[]) => { scores:Scores; errors:string[]; missing:string[] };
 type ScoreStatus = "calculated" | "unresolved";
 type ScoreConflict = {reserved:Entry[]; rejected:Set<string>; released?:string};
-type Exchange = {level:number; original:Entry; replacement:Entry; lost:Set<string>};
+type Exchange = {level:number; original:Entry; replacement:Entry; lost:Set<string>; missing:Set<string>};
 
 // A ring can host a permanently owned grant. Follow the grant edges
 // from the given roots, keeping only the feats that survived expansion.
@@ -207,20 +207,23 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   // A later level can reveal a dependency of a supplied feat. Replay
   // with that exchange refused so subsequent choices see the old feat.
   // Each retry settles a same-level ID or one of at most five exchanges.
-  const refused = new Set<number>();
+  const refused = new Map<number,Set<string>>();
   const scoreConflicts = new Map<number,ScoreConflict>();
   for (;;) {
     const result = replay(build,catalog,records,supplied,lasting,worn,refused,classic,scoreConflicts);
     if (result === undefined) continue;
-    if (typeof result !== "number") return result;
-    refused.add(result);
+    if (!("retry" in result)) return result;
+    refused.set(result.retry,result.missing);
     scoreConflicts.clear();
   }
 }
 
 function replay(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[],
-  lasting: Lasting | undefined, worn: Set<Entry>, refused: Set<number>, classic:boolean, scoreConflicts:Map<number,ScoreConflict>) {
+  lasting: Lasting | undefined, worn: Set<Entry>, refused: Map<number,Set<string>>, classic:boolean, scoreConflicts:Map<number,ScoreConflict>) {
   const exchanges: Exchange[] = [];
+  function retry(level:number) {
+    return {retry:level,missing:exchanges.find(e => e.level === level)!.missing};
+  }
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
     throw Error("Invalid permanent start level: " + entry.id);
@@ -260,6 +263,15 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const history: { level: number; class: string; classLevel: number; die: number; roll?: number;
     scoreStatus: ScoreStatus; unresolvedScores: Attribute[]; intelligence: number | undefined; ranks: number | undefined; budget: Record<string, number>; unlocks: string[] }[] = [];
   const specializations = new Map<string, Schedule[]>();
+  const uncertain = new Map<string, Schedule[]>();
+  const unresolvedFeatures = new Set<string>();
+  function possibleUnlocks(schedule:Schedule, n:number) {
+    for (const [name,at] of Object.entries(schedule)) if (at.includes(n)) unresolvedFeatures.add(name);
+  }
+  function selection(schedule:Schedule, n:number):Schedule {
+    return Object.fromEntries(Object.entries(schedule).map(([name,at]) =>
+      [name,at.map(atLevel => atLevel || n)]));
+  }
   const weaponTraining: Record<string,number> = {};
   const dice: number[] = [];
   let bab = 0, favoredHP = 0, totalRanks = 0, spentRanks = 0;
@@ -417,6 +429,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       }
     };
     for (const schedule of [spec.features,...schools]) unlock(schedule);
+    for (const schedule of uncertain.get(id) ?? []) possibleUnlocks(schedule,n);
     const context = hero();
     // Filter colliding instances before expanding grants. Otherwise a
     // rejected root can claim a feat's ID and suppress a valid source.
@@ -492,7 +505,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       const current = sources(entries);
       // Only committed choices establish missing grants. Hypothetical
       // ownership checks during a trade must not invalidate the build.
-      for (const entry of current.missing.keys()) missingPermanent(entry.id);
+      for (const [entry,root] of current.missing) {
+        missingPermanent(entry.id);
+        exchanges.find(e => e.replacement === root)?.missing.add(entry.id);
+      }
       for (const feat of current.supplied) suppliedHistory.add(feat);
       for (const feat of current.owned) learned.add(feat);
       // All choices at this level share its starting access. A trade
@@ -553,6 +569,12 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     if (pick.replaceCombatFeat) {
       const {from,to} = pick.replaceCombatFeat;
       const reject = (reason:string) => issue("replaceCombatFeat",to,reason);
+      // Refusing an exchange must not erase the missing grant that
+      // prevented us from proving it safe in the first place.
+      for (const grant of refused.get(level) ?? []) {
+        missingPermanent(grant);
+        issue("grants",to,"Missing definition: " + grant);
+      }
       const rule = records.get(to);
       if (rule?.component !== "Feat") missingDefinitions.add(to);
       if (conflict.rejected.has(to)) reject(circular);
@@ -585,6 +607,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           explicit().some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
         const reasons = requirements(rule,{...prerequisiteFacts(),hero:candidate},ranks);
         if (retained.owned.has(to)) reject("Replacement must be an eligible new combat feat");
+        else if (refused.get(level)?.size) reject("Cannot verify exchange with missing grants");
         else if (needed) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
         else {
@@ -597,8 +620,8 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           fighterBonuses.add(to);
           for (const key of lost) learned.delete(key);
           context.feats.clear();
+          exchanges.push({level,original:old,replacement,lost,missing:new Set()});
           refresh();
-          exchanges.push({level,original:old,replacement,lost});
         }
       }
     }
@@ -617,7 +640,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         const { field, selectedId, slot } = choice;
         // A slot error does not establish whether the definition exists.
         const isFeat = field === "feat" || field.endsWith("Feat");
-        const options = catalog.options[field];
+        const options = Object.hasOwn(catalog.options,field) ? catalog.options[field] : undefined;
         const specificWeapon = field === "weaponMastery" && Object.hasOwn(build.weapons ?? {},selectedId);
         const knownOption = specificWeapon || Object.hasOwn(options ?? {},selectedId);
         const needs = catalog.optionRequirements?.[field]?.[selectedId];
@@ -640,21 +663,24 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
             issue(field, selectedId, "Unknown or duplicate option");
             continue;
           }
-          if (missingGrant && !grant) {
-            issue(field,selectedId,"Missing rule for granted feat");
-            continue;
-          }
-          if (needs && ((needs.level ?? 1) > n || (needs.feature && !features[needs.feature]) ||
-            (needs.intelligence !== undefined && (permanentScores.aINT === undefined || permanentScores.aINT < needs.intelligence)))) {
-            issue(field,selectedId,"Option prerequisites not met");
+          const selected = selection(options[selectedId] ?? {},n);
+          const required = needs?.intelligence;
+          const prerequisite = needs?.feature;
+          const absent = prerequisite && !features[prerequisite];
+          const ineligible = (needs?.level ?? 1) > n || (absent && !unresolvedFeatures.has(prerequisite)) ||
+            (required !== undefined && permanentScores.aINT !== undefined && permanentScores.aINT < required);
+          if (ineligible || absent || (required !== undefined && permanentScores.aINT === undefined) || (missingGrant && !grant)) {
+            if (!ineligible) {
+              uncertain.set(id,[...uncertain.get(id) ?? [],selected]);
+              possibleUnlocks(selected,n);
+            }
+            issue(field,selectedId,missingGrant && !grant ? "Missing rule for granted feat" :
+              ineligible ? "Option prerequisites not met" : "Unresolved option prerequisites");
             continue;
           }
           if (field === "weaponTraining") weaponTraining[selectedId] = 1;
           const extra = catalog.optionSlots?.[field]?.[selectedId];
           if (extra) budget[extra] = (budget[extra] ?? 0) + 1;
-          const schedule = options[selectedId] ?? {};
-          const selected = Object.fromEntries(Object.entries(schedule).map(([name,at]) =>
-            [name,at.map(atLevel => atLevel || n)]));
           schools.push(selected);
           unlock(selected);
           refresh();
@@ -770,11 +796,11 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           const exchange = exchanges[i]!;
           if (exchange.level < facts.level) break;
           for (const feat of exchange.lost) if (facts.hero.feats.has(feat)) before.add(feat);
-          if (dependsOnExchange(records.get(key)!,facts,before,after,true)) return exchange.level;
+          if (dependsOnExchange(records.get(key)!,facts,before,after,true)) return retry(exchange.level);
         }
       }
       const invalid = lostPrerequisite(exchanges,entries,known,explicit(),possible,roots => sources(roots).accessible);
-      if (invalid !== undefined) return invalid;
+      if (invalid !== undefined) return retry(invalid);
     }
     for (const [field, slots] of Object.entries(budget)) {
       const remaining = slots - (accepted[field] ?? 0);
@@ -788,6 +814,29 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     for (let i=outstanding.length-1;i>=0;i--) if (outstanding[i]!.field === "ranks") outstanding.splice(i,1);
   const skills = skillTable();
   const level = history.length;
+  // After a missing class, bound possible unlocks from the remaining
+  // class levels and their actual selections. Never grant these features.
+  const counts = new Map(Object.entries(classes));
+  for (const step of build.levels.slice(level)) {
+    const id = step.class;
+    if (!Object.hasOwn(catalog.classes,id)) continue;
+    const spec = catalog.classes[id]!;
+    const n = (counts.get(id) ?? 0) + 1;
+    counts.set(id,n);
+    const schedules = uncertain.get(id) ?? [];
+    for (const [field,at] of Object.entries(spec.choices)) {
+      const options = Object.hasOwn(catalog.options,field) && catalog.options[field];
+      if (!options || !Object.hasOwn(step.choices ?? {},field)) continue;
+      for (const choice of step.choices![field]!.slice(0,at.filter(v => v === n).length)) {
+        if (!Object.hasOwn(options,choice)) continue;
+        const needs = catalog.optionRequirements?.[field]?.[choice];
+        if ((needs?.level ?? 1) <= n) schedules.push(selection(options[choice]!,n));
+      }
+    }
+    uncertain.set(id,schedules);
+    for (const schedule of [spec.features,...specializations.get(id) ?? [],...schedules]) possibleUnlocks(schedule,n);
+  }
+  for (const name of Object.keys(features)) unresolvedFeatures.delete(name);
   const con = permanentScores.aCON;
   const hp = con !== undefined && dice.length === build.levels.length
     ? dice.reduce((sum, roll) => sum + Math.max(1, roll + modifier(con)), favoredHP) : undefined;
@@ -814,7 +863,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const scoreStatus:ScoreStatus = missingPermanentDefinitions.size || history.some(h => h.scoreStatus === "unresolved")
     ? "unresolved" : "calculated";
   return { character, entries, permanentScores, scoreStatus, missingDefinitions:[...missingDefinitions],
-    missingPermanentDefinitions:[...missingPermanentDefinitions],
+    missingPermanentDefinitions:[...missingPermanentDefinitions], unresolvedFeatures:[...unresolvedFeatures],
     unresolvedRanks:[...unresolvedRanks], history, classes, hitDice: level, bab, attacks: attacks(bab), saves,
     ...(hp !== undefined && { hp }), favoredHP, ranks: rankBudgetKnown ? totalRanks : undefined, features, choices, outstanding, issues };
 }
