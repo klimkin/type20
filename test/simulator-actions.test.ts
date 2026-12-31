@@ -430,6 +430,43 @@ test("missing grants cannot prove that an exchange loses the last prerequisite",
   }
 });
 
+// Core Fighter, Bonus Feats and simulator grant contract. Check the new
+// feat on its own merits, then verify access for the retained feat.
+test("exchange diagnostics retain the facts at the level a dependency was checked", () => {
+  const f = {class:"Fighter",roll:5};
+  const first = {...f,choices:{combatFeat:["fOld"]}};
+  const kept = {...f,choices:{combatFeat:["fKept"]}};
+  const trade = {...f,increase:"aINT" as const,replaceCombatFeat:{from:"fOld",to:"fNew"}};
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fKept","fNew"]}};
+  for (const kind of ["dated","item","direct","nested","ineligible"]) for (const defined of [false,true]) {
+    const supplied = kind === "dated" || kind === "item";
+    const records = [old,feat({id:"fKept",name:"Kept",requirements:[prerequisite("Old",hasFeat(old))]}),
+      feat({id:"fPack",name:"Pack",grants:["fGhost"]}),
+      feat({id:"fNew",name:"New",grants:supplied ? [] : [kind === "direct" ? "fOld" : "fGhost"],
+        requirements:kind === "ineligible" ? [prerequisite("Need Old",hasFeat(old))] : []}),
+      ...(defined ? [feat({id:"fGhost",name:"Ghost",grants:["fOld"]})] : [])];
+    const sim = createSimulator(buildRulesPackage({revision:"dated",progression},catalog({name:"Trade",records})));
+    const levels = [first,supplied ? f : kept,f,trade,f];
+    const entries = supplied ? [{id:"fKept",permanentFromLevel:5}] : [];
+    if (kind === "dated") entries.push({id:"fPack",permanentFromLevel:5});
+    const sheet = sim.evaluate({entries,build:{levels,scores,speed:30},...(kind === "item" && {equipment:{size:"medium",items:[
+      {id:"iRing",instance:"ring",location:"equipped",weight:0,rule:"fPack",permanentFromLevel:5}]}})});
+    const result = sheet.advancement!;
+    if (kind === "ineligible") {
+      expect(result.issues).toEqual([{level:4,field:"replaceCombatFeat",id:"fNew",message:"Need Old"}]);
+      expect(result.missingPermanentDefinitions).toEqual([]);
+    } else if (defined || kind === "direct") {
+      expect(result.choices.combatFeat![0]).toBe("fNew");
+      expect(result.issues).toEqual([]);
+    } else {
+      expect(result.missingPermanentDefinitions).toEqual(["fGhost"]);
+      expect(result.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:"fNew",
+        message:"Cannot verify exchange with missing grants"});
+      if (!supplied) expect(result.issues).toContainEqual({level:4,field:"grants",id:"fNew",message:"Missing definition: fGhost"});
+    }
+  }
+});
+
 // Core Fighter, Bonus Feats. An explicit feat has no recorded qualifying
 // level. Losing its prerequisite must not become legal by moving the
 // exchange ahead of the BAB, ability increase or skill ranks it needs.

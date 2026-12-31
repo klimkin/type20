@@ -140,6 +140,7 @@ type ScoreStatus = "calculated" | "unresolved";
 type ScoreConflict = {reserved:Entry[]; rejected:Set<string>; released?:string};
 type Exchange = {level:number; original:Entry; replacement:Entry; lost:Set<string>};
 type MissingGrant = {level:number; owner:string; id:string};
+type Refusal = {reason:string; missing:MissingGrant[]};
 
 // A ring can host a permanently owned grant. Follow the grant edges
 // from the given roots, keeping only the feats that survived expansion.
@@ -208,26 +209,21 @@ export function advance(build: Build, catalog: Progression, records: Map<string,
   // A later level can reveal a dependency of a supplied feat. Replay
   // with that exchange refused so subsequent choices see the old feat.
   // Each retry settles a same-level ID or one of at most five exchanges.
-  const refused = new Map<number,MissingGrant[]>();
+  const refused = new Map<number,Refusal>();
   const scoreConflicts = new Map<number,ScoreConflict>();
   for (;;) {
     const result = replay(build,catalog,records,supplied,lasting,worn,refused,classic,scoreConflicts);
     if (result === undefined) continue;
     if (!("retry" in result)) return result;
-    refused.set(result.retry,result.missing);
+    refused.set(result.retry,result);
     scoreConflicts.clear();
   }
 }
 
 function replay(build: Build, catalog: Progression, records: Map<string, Definition>, supplied: readonly Entry[],
-  lasting: Lasting | undefined, worn: Set<Entry>, refused: Map<number,MissingGrant[]>, classic:boolean, scoreConflicts:Map<number,ScoreConflict>) {
+  lasting: Lasting | undefined, worn: Set<Entry>, refused: Map<number,Refusal>, classic:boolean, scoreConflicts:Map<number,ScoreConflict>) {
   const exchanges: Exchange[] = [];
   const missingGrants = new Map<string,MissingGrant>();
-  function retry(level:number) {
-    // A missing definition may transitively grant the very feat that
-    // appears lost. Neither a chosen nor a supplied dependency proves loss.
-    return {retry:level,missing:[...missingGrants.values()]};
-  }
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
     throw Error("Invalid permanent start level: " + entry.id);
@@ -248,6 +244,13 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const issues: Issue[] = [];
   const missingDefinitions = new Set<string>();
   const missingPermanentDefinitions = new Set<string>();
+  const refusalReason = () => missingPermanentDefinitions.size ?
+    "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat";
+  function retry(level:number) {
+    // Dated sources replay independently. Capture the reason while
+    // their missing definitions are visible, before returning to the trade.
+    return {retry:level,reason:refusalReason(),missing:[...missingGrants.values()]};
+  }
   function missingPermanent(rule:string) {
     missingDefinitions.add(rule);
     missingPermanentDefinitions.add(rule);
@@ -618,11 +621,9 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           return true;
         }
         if (retained.owned.has(to)) reject("Replacement must be an eligible new combat feat");
-        else if (refused.get(level)?.length) reject("Cannot verify exchange with missing grants");
-        else if (refused.has(level)) reject("Cannot replace a prerequisite feat");
+        else if (refused.has(level)) reject(refused.get(level)!.reason);
         else if (reasons.length) reasons.forEach(reject);
-        else if (breaksPrerequisite()) reject(missingPermanentDefinitions.size ?
-          "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat");
+        else if (breaksPrerequisite()) reject(refusalReason());
         else {
           qualifying.delete(from);
           remember(to,candidate.feats);
@@ -789,7 +790,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
     }
     // Refusing a trade can remove a later choice that exposed a missing
     // grant. Preserve that evidence from its original level onward.
-    for (const grants of refused.values()) for (const grant of grants) {
+    for (const {missing} of refused.values()) for (const grant of missing) {
       if (grant.level !== level || missingPermanentDefinitions.has(grant.id)) continue;
       missingPermanent(grant.id);
       issue("grants",grant.owner,"Missing definition: " + grant.id);
