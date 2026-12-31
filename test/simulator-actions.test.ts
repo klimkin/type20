@@ -471,23 +471,30 @@ test("exchange diagnostics retain the facts at the level a dependency was checke
 // scores. They can still supply a retained feat's alternative requirement.
 test("undated grants can leave an exchange uncertain without invalidating progression", () => {
   const f = {class:"Fighter",roll:5};
-  const levels = [{...f,choices:{combatFeat:["fOld"]}},f,f,
-    {...f,increase:"aINT" as const,replaceCombatFeat:{from:"fOld",to:"fNew"}},f];
+  const steps = [{...f,choices:{combatFeat:["fOld"]}},f,f,
+    {...f,increase:"aINT" as const,replaceCombatFeat:{from:"fOld",to:"fNew"}},f,f];
   const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew"]}};
   const alt = feat({id:"fAlt",name:"Alt"});
-  for (const defined of [true,false]) {
-    const records = [old,alt,feat({id:"fNew",name:"New"}),feat({id:"fPack",name:"Pack",grants:["fGhost"]}),
+  for (const source of ["defined","missing","absent"]) {
+    const defined = source === "defined";
+    const records = [old,alt,feat({id:"fNew",name:"New"}),feat({id:"fX",name:"X"}),feat({id:"fPack",name:"Pack",grants:["fGhost"]}),
       feat({id:"fKept",name:"Kept",requirements:[prerequisite("Either",any(hasFeat(old),hasFeat(alt)))]}),
       ...(defined ? [feat({id:"fGhost",name:"Ghost",grants:["fAlt"]})] : [])];
     const sim = createSimulator(buildRulesPackage({revision:"scoped",progression},catalog({name:"Trade",records})));
-    for (const permanentFromLevel of [4,5]) for (const requireComplete of [true,false]) {
-      const sheet = sim.evaluate({build:{levels,scores,speed:30},requireComplete,
-        entries:[{id:"fPack"},{id:"fKept",permanentFromLevel}]});
-      expect(sheet.advancement!.choices.combatFeat).toEqual([defined ? "fNew" : "fOld"]);
-      expect(sheet.advancement!.issues).toEqual(defined ? [] : [{level:4,field:"replaceCombatFeat",id:"fNew",
-        message:"Cannot verify exchange with missing grants"}]);
-      expect(sheet.advancement!.missingPermanentDefinitions).toEqual([]);
-      expect(sheet.incompleteProgression).toBe(false);
+    // A previously visible source can lose its instance to the trade
+    // itself or to a general feat chosen before or after the trade.
+    for (const [instance,pick] of [["pack",0],["fNew",0],["fX",3],["fX",5]] as const) {
+      const levels = steps.map((step,i) => i+1 === pick ? {...f,choices:{feat:["fX"]}} : step);
+      const pack = source === "absent" ? [] : [{id:"fPack",instance}];
+      for (const permanentFromLevel of [4,5,6]) for (const requireComplete of [true,false]) {
+        const sheet = sim.evaluate({build:{levels,scores,speed:30},requireComplete,
+          entries:[...pack,{id:"fKept",permanentFromLevel}]});
+        expect(sheet.advancement!.choices.combatFeat).toEqual([defined ? "fNew" : "fOld"]);
+        expect(sheet.advancement!.issues).toEqual(defined ? [] : [{level:4,field:"replaceCombatFeat",id:"fNew",
+          message:source === "missing" ? "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat"}]);
+        expect(sheet.advancement!.missingPermanentDefinitions).toEqual([]);
+        expect(sheet.incompleteProgression).toBe(false);
+      }
     }
   }
 });
