@@ -1,5 +1,20 @@
 # Companion simulator calibration
 
+## Foresight resource eligibility
+
+On December 30, 2026, a new unsaved Pathfinder hero in Hero Lab Classic
+had Intelligence 16, the Foresight school and five Wizard levels. The
+In-Play tab listed Prescience with six uses per day and no Foretell.
+After spending one use and adding three Wizard levels, Prescience still
+showed 1/6. Foretell appeared with eight rounds per day. Spending one
+round changed it to 1/8. XP, race and other choices were incomplete.
+The test hero was closed without saving and Test.por reopened.
+
+This checks which pools exist at each level. The offline preview
+diagnostic is a simulator contract. A missing package rule can make
+the old maximum unknown while the saved expenditure remains known.
+When a revised build excludes the pool, that expenditure needs review.
+
 ## Enhancement on a magic weapon
 
 On December 29, 2026, Hero Lab Classic 8.9h with Pathfinder 14.19

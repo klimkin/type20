@@ -138,9 +138,16 @@ Choices at the same level use the scores and ranks available when
 selection starts. A missing grant discovered during selection makes
 the resulting scores and rank budget unresolved in either choice order.
 If a missing class stops replay, purchases at that step and later stay
-unresolved. Saved spending on catalog pools keeps its recovery schedule
-even when replay stops before the unlock. This permits a daily reset
-without authorizing a new use.
+unresolved. The simulator leaves switches for later choices in the
+saved build without applying them. The final check of a fighter exchange
+uses the resulting scores, including any uncertainty discovered during selection.
+
+Saved spending keeps its recovery schedule when the requested levels
+and selections could still unlock the pool after replay stopped. A
+pool excluded by the new build keeps its spending for reconciliation.
+An allowed rest with `newDay` resets eligible daily pools without
+authorizing a new use. If supplied health cannot be reconciled or
+complete play lacks required facts, the entire rest is blocked.
 
 To propose a cost, include `resources: [{ id: "daily", maximum: 3, spent: 1 }]`
 and `controls: [{ instance: "gift-1", pool: "daily", cost: 1 }]` in the

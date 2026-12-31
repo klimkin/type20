@@ -488,7 +488,8 @@ export function createSimulator(catalog: RulePackage) {
     }
     const incompleteProgression = !!advancement?.missingPermanentDefinitions.length;
     const { actions,resources,unresolvedPools,recoverable } = resourcesFor(request,catalog.pools ?? [],character,
-      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,usable,diagnostics,incompleteProgression);
+      advancement?.permanentScores ?? character.scores, advancement?.features ?? {},active,usable,diagnostics,
+      incompleteProgression,catalog.progression);
     for (const [id, weapon] of Object.entries(character.weapons ?? {})) {
       const required = [weapon.attackAbility, weapon.damageAbility].find(ability =>
         ability && (unknown.has(ability) || character.scores?.[ability] === undefined));
@@ -629,10 +630,14 @@ export function createSimulator(catalog: RulePackage) {
       const a = before.totals[id], b = proposed.totals[id];
       return a?.status === b?.status && a?.value === b?.value ? [] : [{ id, before:a, after:b }];
     });
+    // A known expenditure survives an unknown maximum. Compare pool
+    // presence independently of the rows with calculated capacities.
+    const retained = new Set([...proposed.resources,...proposed.unresolvedPools].map(p => p.id));
+    const spent = new Set([...before.resources,...before.unresolvedPools].filter(p => p.spent).map(p => p.id));
+    for (const id of spent) if (!retained.has(id))
+      conflicts.push({ id, field:"pool", message:"Spent pool would disappear" });
     const resources = [...new Set([...before.resources,...proposed.resources].map(pool => pool.id))].sort().map(id => {
       const a = before.resources.find(pool => pool.id === id), b = proposed.resources.find(pool => pool.id === id);
-      if (a?.spent && !b && !proposed.unresolvedPools.some(p => p.id === id))
-        conflicts.push({ id, field:"pool", message:"Spent pool would disappear" });
       return { id, before:a, after:b };
     });
     const target = request.timeline?.target;

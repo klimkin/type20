@@ -749,6 +749,13 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         return;
       }
     }
+    // Final validation uses the resulting facts, including failures
+    // discovered during selection. No later level is needed to see them.
+    if (missingPermanentDefinitions.size) {
+      invalidateStep();
+      scoreStatus = "unresolved";
+      allowance = undefined;
+    }
     if (exchanges.length && present.length) {
       // Choices share starting access, but a trade must still preserve
       // prerequisites after all picks have claimed their instances.
@@ -773,11 +780,6 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       const remaining = slots - (accepted[field] ?? 0);
       if (remaining > 0) outstanding.push({ level, field, remaining });
     }
-    if (missingPermanentDefinitions.size) {
-      invalidateStep();
-      scoreStatus = "unresolved";
-      allowance = undefined;
-    }
     const unresolvedScores = (Object.keys(scores) as Attribute[]).filter(key => permanentScores[key] === undefined);
     history.push({ level, class: id, classLevel: n, die: spec.die, ...(roll !== undefined && { roll }),
       scoreStatus, unresolvedScores, intelligence: permanentScores.aINT, ranks: allowance, budget, unlocks });
@@ -794,7 +796,11 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   // replay and attach them only to accepted level choices.
   for (const [id,on] of Object.entries(featSwitches ?? {})) {
     const entry = entries.find(e => e.instance === undefined && e.id === id);
-    if (!entry || !records.get(id)?.tags.includes("User.Activation") || typeof on !== "boolean")
+    const toggle = records.get(id)?.tags.includes("User.Activation") && typeof on === "boolean";
+    if (!entry && toggle && build.levels.slice(level).some(step => step.replaceCombatFeat?.to === id ||
+      Object.entries(step.choices ?? {}).some(([field,ids]) => (field === "feat" || field.endsWith("Feat")) && ids.includes(id))))
+      continue;
+    if (!entry || !toggle)
       issues.push({level,field:"featSwitches",id,message:"Expected a learned toggle feat and a Boolean switch"});
     else if (on) entry.fields = {abilActive:1};
   }

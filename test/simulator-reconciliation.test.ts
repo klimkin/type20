@@ -344,7 +344,7 @@ test("missing class, feature and learned grant definitions block even scoped poo
   const pkg = buildRulesPackage({revision:"missing",progression:coreProgression,pools:corePools,spells:coreSpells},
     catalog({name:"Host",records:[host]}));
   const step = {class:"Wizard",roll:4};
-  const first = {...step,choices:{school:["foresight"],bond:["object"]}};
+  const first = {...step,choices:{school:["foresight"],bond:["familiar"]}};
   const caster:Caster = {id:"w",class:"Wizard",preparations:[{id:"ward",spell:"protectionFromEvil",slots:["1:1"]}],
     opposition:["evocation","illusion"]};
   for (const [rule,levels] of [
@@ -367,12 +367,43 @@ test("missing class, feature and learned grant definitions block even scoped poo
     for (const saved of [caster,{...caster,capacityScores:{aINT:18}}]) {
       const book = sim.spells(input,saved);
       expect(book).toMatchObject({capacityStatus:"unresolved",daily:[],slots:[],casterLevelSource:"unresolved"});
+      // Core Familiar Basics. The class level is known only if replay finished.
+      expect(!!book.familiarStats).toBe(levels.length === 2);
       expect(book.casterLevel).toBeUndefined();
       const cast = book.cast({instance:"ward",via:{kind:"prepared",id:"ward"},targets:["pc"]});
       expect(cast).toMatchObject({available:false,costs:[]});
       expect(cast.duration).toBeUndefined();
     }
   }
+});
+
+// Core Fighter, Bonus Feats. The closing prerequisite check must see
+// missing grants on the exchange level, even on the final step.
+test("exchange validation uses the completed step and automatic features precede selection", () => {
+  const old = feat({id:"fOld",name:"Old"});
+  const host = feat({id:"fHost",name:"Host",grants:["pGhost"]});
+  const kept = feat({id:"fKept",name:"Kept",requirements:[prerequisite("Requires Old",hasFeat(old)),
+    prerequisite("STR 13",atLeast(abilityScore("STR"),13))]});
+  const climb = feat({id:"fClimb",name:"Climb",requirements:[prerequisite("Climb 1",atLeast(skillRanks(skills.climb),1))]});
+  const progression = {...coreProgression,featCategories:{combatFeat:["fHost","fClimb","fOld","fSwap"]}};
+  const pkg = buildRulesPackage({revision:"final",progression},
+    catalog({name:"Final",records:[old,host,kept,climb,feat({id:"fSwap",name:"Swap"})]}));
+  const sim = createSimulator(pkg);
+  const fighter = {class:"Fighter",roll:5};
+  const start = {...fighter,choices:{combatFeat:["fOld"]}};
+  for (const tail of [[],[fighter]]) for (const to of ["fSwap","fHost"]) {
+    const step = {...fighter,increase:"aINT" as const,replaceCombatFeat:{from:"fOld",to},
+      ...(to === "fSwap" && {choices:{combatFeat:["fHost"]}})};
+    const levels = [start,fighter,fighter,step,...tail];
+    const result = sim.evaluate({build:{levels,scores,speed:30},entries:[{id:"fKept"}]}).advancement!;
+    expect(result.choices.combatFeat![0]).toBe("fOld");
+    expect(result.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:to,message:"Cannot replace a prerequisite feat"});
+  }
+  const missing = createSimulator({...pkg,progression:{...progression,featureRules:{bravery:"pGone"}}});
+  const levels = [fighter,{...fighter,ranks:["skClimb"],choices:{combatFeat:["fClimb"]}}];
+  const request = {build:{levels,scores,speed:30},entries:[]};
+  expect(sim.evaluate(request).advancement!.choices.combatFeat).toEqual(["fClimb"]);
+  expect(missing.evaluate(request).advancement!.choices.combatFeat).toBeUndefined();
 });
 
 // Advancement contract. All choices at a level share their starting
@@ -398,7 +429,7 @@ test("a missing grant cannot change another choice by moving between same-level 
   }
 });
 
-// Simulator recovery contract and Core Wizard, Foresight. Foretell is
+// Simulator recovery contract and docs/simulator-calibration.md, Foresight resource eligibility. Foretell is
 // earned at Wizard 8. Both pools refresh daily even if capacity is unknown.
 test("a missing class preserves spending, recovery and uncertainty about later purchases", () => {
   const wizardLevel = {class:"Wizard",roll:4};
@@ -414,6 +445,14 @@ test("a missing class preserves spending, recovery and uncertainty about later p
     expect(api.preview(whole,input.build).conflicts.some(c => c.message.includes("would disappear"))).toBe(false);
     for (const id of ["foretell","prescience"]) expect(api.resolve(input,"feature/"+id).change).toBeUndefined();
     expect(api.rest(input,{newDay:true}).next!.spent).toEqual({prescience:0,foretell:0});
+    const sick = api.rest({...input,health:{hp:10,maximum:14,constitution:10}},{newDay:true});
+    expect(sick.reasons).toContain("Missing health or level");
+    expect(sick.changes).toEqual([]);
+    if (index < 8) {
+      const unspent = api.evaluate({...input,spent:{prescience:1}});
+      expect(unspent.unresolvedPools.map(p => p.id)).toEqual(["prescience"]);
+      expect(unspent.diagnostics.some(d => d.id === "foretell")).toBe(false);
+    }
     expect(api.spells(input,mage).capacityStatus).toBe("unresolved");
   }
   for (const purchases of [[0],[1],[2],[0,2]]) {
@@ -428,6 +467,19 @@ test("a missing class preserves spending, recovery and uncertainty about later p
   const dated = {...whole,entries:[{id:"pMissing",permanentFromLevel:2}]};
   expect(api.resolve(dated,"feature/foretell").change).toBeUndefined();
   expect(api.spells(dated,{...mage,capacityScores:{aINT:18}}).capacityStatus).toBe("unresolved");
+  const fighter = {class:"Fighter",roll:5};
+  const monk = {class:"Monk",roll:4};
+  for (const steps of [levels.slice(0,5),[fighter,fighter],[fighter,monk],[first,monk,wizardLevel]]) {
+    const entries = steps.includes(monk) ? [] : dated.entries;
+    const build = {...whole.build,levels:steps};
+    const input = {...whole,entries,build};
+    const lost = steps.includes(fighter) ? ["prescience","foretell"] : ["foretell"];
+    const problems = api.preview({...whole,entries},build).conflicts;
+    for (const id of lost) {
+      expect(problems.some(c => c.id === id && c.message === "Spent pool would disappear")).toBe(true);
+      expect(api.rest(input,{newDay:true}).next!.spent![id]).toBe(1);
+    }
+  }
 });
 
 // Core Wizard, Familiar Basics. The familiar uses the greater rank
@@ -599,6 +651,10 @@ test("a learned toggle starts off and explicit entries count from their start le
     return engine.evaluate({build:{scores,speed:30,levels},entries,compatibility});
   }
   const learned = sheet(1,[]);
+  const pending = engine.evaluate({build:{scores,speed:30,featSwitches:{fGuard:true},
+    levels:[{class:"Warrior"},{class:"Monk",roll:4},{class:"Warrior",roll:4,choices:{feat:["fGuard"]}}]},entries:[]});
+  expect(pending.advancement!.issues.map(i => i.field)).toEqual(["class"]);
+  expect(pending.entries.fGuard).toBeUndefined();
   expect(learned.advancement!.issues).toEqual([]);
   expect(learned.entries.fGuard!.abilActive).toBe(0);
   expect(learned.totals.svWill!.value).toBe(1);
