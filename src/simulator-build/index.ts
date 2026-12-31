@@ -92,6 +92,8 @@ export function buildRulesPackage(tables: Pick<RulePackage, "revision" | "progre
     if (!ids.has(id)) throw Error("Missing feature rule: " + id);
   const pools = new Set<string>();
   for (const pool of tables.pools ?? []) {
+    if (pool.minimumClassLevel !== undefined && (!pool.class || !Number.isSafeInteger(pool.minimumClassLevel) ||
+      pool.minimumClassLevel < 1)) throw Error("Invalid minimum class level for pool: " + pool.id);
     if (!pool.id || pools.has(pool.id) || !Number.isSafeInteger(pool.base ?? 0) ||
       !Number.isSafeInteger(pool.perLevel ?? 0)) throw Error("Invalid or duplicate pool: " + pool.id);
     pools.add(pool.id);

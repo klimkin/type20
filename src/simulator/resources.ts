@@ -7,6 +7,7 @@ import { key } from "./grants";
 export type PoolRule = {
   id: string;
   class?: string;
+  minimumClassLevel?: number;
   feature?: string;
   base?: number;
   perLevel?: number;
@@ -25,15 +26,16 @@ export function resourcesFor(request: Request, rules: readonly PoolRule[], chara
   const total = character.level ?? Object.values(character.classes ?? {}).reduce((a,b) => a+b,0);
   for (const rule of rules) {
     const level = rule.class ? character.classes?.[rule.class] : total;
-    const unlocked = (!rule.class || level) && (!rule.feature || features[rule.feature]);
+    const minimum = rule.minimumClassLevel ?? 1;
+    const unlocked = (!rule.class || level !== undefined && level >= minimum) && (!rule.feature || features[rule.feature]);
     // The scaling class and the class granting the feature may differ.
     // A possible unlock preserves spending but never creates a control.
     if (!unlocked) {
       if (!request.build || !progression || !Object.hasOwn(request.spent ?? {},rule.id)) continue;
       const levels = request.build.levels;
-      if (rule.class && !levels.some(s => s.class === rule.class)) continue;
+      if (rule.class && levels.filter(s => s.class === rule.class).length < minimum) continue;
       if (rule.feature && !features[rule.feature] && !unresolvedFeatures.includes(rule.feature) &&
-        !levels.some(s => (!rule.class || s.class === rule.class) && !Object.hasOwn(progression.classes,s.class))) continue;
+        !levels.some(s => !Object.hasOwn(progression.classes,s.class))) continue;
     }
     const score = rule.ability && lasting?.[rule.ability];
     const id = rule.id;

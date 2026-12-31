@@ -141,17 +141,21 @@ If a missing class stops replay, purchases at that step and later stay
 unresolved. The simulator leaves switches for later choices in the
 saved build without applying them. The final check of a fighter exchange
 uses the resulting scores, including any uncertainty discovered during selection.
-If a missing grant on the replacement prevents verification, the
-original feat stays in place. The grant stays in
-`missingPermanentDefinitions` until the request or the package changes.
+If a missing grant prevents verification, the original feat stays in
+place. The simulator keeps the grant in `missingPermanentDefinitions`
+from the level that exposed it, even if a later choice or exchange
+disappears on replay. A dependency proven independently of the missing
+grant rejects the exchange without retaining the rejected feat's grants.
 
 Saved spending keeps its recovery schedule when the requested levels
 and selections could still unlock the pool after replay stopped.
 `advancement.unresolvedFeatures` also includes options whose prerequisites
 could not be checked, even if replay reached the final level. These
 features cannot authorize spending. A pool can require a level in one
-class and a feature granted by another. A
-pool excluded by the new build keeps its spending for reconciliation.
+class and a feature granted by another. A missing class can supply an
+unknown feature. Set `minimumClassLevel` alongside a pool's `class`
+to specify a known minimum, such as Wizard 8 for Foretell. A pool
+excluded by the new build keeps its spending for reconciliation.
 An allowed rest with `newDay` resets eligible daily pools without
 authorizing a new use. If supplied health cannot be reconciled or
 complete play lacks required facts, the entire rest is blocked.

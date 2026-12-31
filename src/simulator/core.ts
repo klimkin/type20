@@ -7,6 +7,7 @@ const trained = ["skAppraise", "skCraf*", "skLinguist", "skProf*", "skSpellcr"];
 const martial = { die: 10, attack: 4, good: ["svFort"], ranks: 2 } as const;
 const odd = [1,3,5,7,9,11,13,15,17,19];
 const even = [2,4,6,8,10,12,14,16,18,20];
+const foretellLevel = 8;
 
 export const coreProgression: Progression = {
   proficiencies: {
@@ -70,7 +71,7 @@ export const coreProgression: Progression = {
       "improvedEvasion","opportunist","skillMastery","slipperyMind","feat"].map(id => [id,{ [id]:[0] }])),
     bond: { object: {}, familiar: {} },
     school: {
-      foresight: { forewarned: [1], prescience: [1], foretell: [8] },
+      foresight: { forewarned: [1], prescience: [1], foretell: [foretellLevel] },
       universalist: { handOfTheApprentice: [1], metamagicMastery: [8] },
       evocation: { intenseSpells: [1], forceMissile: [1], elementalWall: [8] },
     },
@@ -142,5 +143,5 @@ export const corePowers: import("./magic").Powers = {
 // adjustments in rules/foretell.ts have independent owners.
 export const corePools: readonly import("./resources").PoolRule[] = [
   { id:"prescience", class:"Wizard", feature:"prescience", base:3, ability:"aINT", recovery:"daily", controls:[] },
-  { id:"foretell", class:"Wizard", feature:"foretell", perLevel:1, recovery:"daily", controls:[] },
+  { id:"foretell", class:"Wizard", minimumClassLevel:foretellLevel, feature:"foretell", perLevel:1, recovery:"daily", controls:[] },
 ];

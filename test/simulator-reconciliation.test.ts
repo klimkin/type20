@@ -398,8 +398,7 @@ test("exchange validation uses the completed step and automatic features precede
     const sheet = sim.evaluate({build:{levels,scores,speed:30},entries:[{id:"fKept"}]});
     const result = sheet.advancement!;
     expect(result.choices.combatFeat![0]).toBe("fOld");
-    expect(result.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:to,message:to === "fHost"
-      ? "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat"});
+    expect(result.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:to,message:"Cannot verify exchange with missing grants"});
     expect(result.missingPermanentDefinitions).toEqual(["pGhost"]);
     expect(sheet.incompleteProgression).toBe(true);
     expect(sheet.limits).toContain("Unresolved rule definition");
@@ -409,6 +408,42 @@ test("exchange validation uses the completed step and automatic features precede
   const request = {build:{levels,scores,speed:30},entries:[]};
   expect(sim.evaluate(request).advancement!.choices.combatFeat).toEqual(["fClimb"]);
   expect(missing.evaluate(request).advancement!.choices.combatFeat).toBeUndefined();
+});
+
+// Core Fighter, Bonus Feats and the simulator's incomplete progression
+// contract. A dependency proven by feat ownership needs no ability score.
+test("exchange retries retain later missing grants only for an uncertain dependency", () => {
+  const old = feat({id:"fOld",name:"Old"}), swap = feat({id:"fSwap",name:"Swap"});
+  const host = feat({id:"fHost",name:"Host",grants:["pGhost"]});
+  const dep = feat({id:"fDep",name:"Dep",grants:["pGhost"],requirements:[prerequisite("Swap",hasFeat(swap))]});
+  const need = prerequisite("Old",hasFeat(old));
+  const kept = feat({id:"fKept",name:"Kept",requirements:[need,prerequisite("STR 13",atLeast(abilityScore("STR"),13))]});
+  const certain = feat({id:"fNeed",name:"Need",requirements:[need]});
+  const pools = [{id:"brave",class:"Fighter",feature:"bravery",base:3,controls:[]}];
+  const progression = {...coreProgression,featCategories:{combatFeat:["fHost","fOld","fSwap"]}};
+  const sim = createSimulator(buildRulesPackage({revision:"retry",progression,pools},
+    catalog({name:"Retry",records:[old,swap,host,dep,kept,certain]})));
+  const f = {class:"Fighter",roll:5};
+  const start = [{...f,choices:{combatFeat:["fOld"]}},f,f];
+  const trade = (from:string,to:string) => ({...f,increase:"aINT" as const,replaceCombatFeat:{from,to}});
+  for (const tail of [[{...f,choices:{feat:["fDep"]}}],[f,f,f,trade("fSwap","fHost")]]) {
+    const levels = [...start,trade("fOld","fSwap"),...tail];
+    const input = {build:{levels,scores,speed:30},entries:[{id:"fKept"}],spent:{brave:1}};
+    const sheet = sim.evaluate(input);
+    expect(sheet.advancement!.missingPermanentDefinitions).toEqual(["pGhost"]);
+    expect(sheet.advancement!.history.filter(h => h.scoreStatus === "unresolved").map(h => h.level)).toEqual([levels.length]);
+    expect(sheet.incompleteProgression).toBe(true);
+    expect(sim.resolve(input,"feature/bravery").change).toBeUndefined();
+  }
+  for (const permanentFromLevel of [4,5]) {
+    const levels = [...start,trade("fOld","fHost"),f];
+    const input = {build:{levels,scores,speed:30},entries:[{id:"fNeed",permanentFromLevel}],spent:{brave:1}};
+    const sheet = sim.evaluate(input);
+    expect(sheet.advancement!.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:"fHost",
+      message:"Cannot replace a prerequisite feat"});
+    expect(sheet.incompleteProgression).toBe(false);
+    expect(sim.resolve(input,"feature/bravery").change).toBeDefined();
+  }
 });
 
 // Advancement contract. All choices at a level share their starting
@@ -515,14 +550,26 @@ test("an uncertain option preserves daily spending even if replay finishes", () 
 // PoolRule requires both a class level and a feature. Core Rogue 1
 // grants trapfinding independently of the Wizard level used for scaling.
 test("interrupted replay checks each pool requirement across classes and ignores inherited keys", () => {
-  const pools = [{id:"cross",class:"Wizard",feature:"trapfinding",base:3,controls:[]}];
+  const pools = [{id:"cross",class:"Wizard",feature:"trapfinding",base:3,recovery:"daily" as const,controls:[]}];
   const sim = createSimulator(buildRulesPackage({revision:"cross",progression:coreProgression,pools},mind));
   const w = {class:"Wizard",roll:4}, m = {class:"Monk",roll:4}, r = {class:"Rogue",roll:4};
   const sheet = (levels:Build["levels"]) => sim.evaluate({build:{scores,speed:30,levels},entries:[],spent:{cross:1}});
   expect(sheet([w,r]).resources[0]?.maximum).toBe(3);
-  for (const steps of [[w,m,r],[r,m,w],[m,r,w]])
-    expect(sheet(steps).unresolvedPools).toEqual([{id:"cross",spent:1}]);
-  for (const steps of [[m,r],[w,m]]) expect(sheet(steps).unresolvedPools).toEqual([]);
+  const pending = [{id:"cross",spent:1,recovery:"daily" as const}];
+  for (const steps of [[w,m,r],[r,m,w],[m,r,w],[w,m]]) expect(sheet(steps).unresolvedPools).toEqual(pending);
+  expect(sheet([m,r]).unresolvedPools).toEqual([]);
+  const {Rogue:_rogue,...classes} = coreProgression.classes;
+  const partial = createSimulator(buildRulesPackage({revision:"partial",progression:{...coreProgression,classes},pools},mind));
+  const input = {build:{scores,speed:30,levels:[w,r]},entries:[],spent:{cross:1}};
+  expect(partial.evaluate(input).unresolvedPools).toEqual(pending);
+  expect(partial.rest(input,{newDay:true}).next!.spent).toEqual({cross:0});
+  // A package can independently require two levels in its scaling class.
+  const gated = (minimumClassLevel:number) => createSimulator(buildRulesPackage({revision:"gate",progression:coreProgression,
+    pools:[{...pools[0]!,minimumClassLevel}]},mind));
+  expect(() => gated(0)).toThrow("Invalid minimum class level");
+  expect(() => gated(1.5)).toThrow("Invalid minimum class level");
+  expect(gated(2).evaluate(input).resources).toEqual([]);
+  expect(gated(2).evaluate({...input,build:{...input.build,levels:[w,w,r]}}).resources[0]?.maximum).toBe(3);
   for (const field of ["constructor","toString"]) for (const before of [true,false]) {
     const first = {...w,choices:{[field]:["x"],school:["foresight"]}};
     const levels = [...(before ? [first,m] : [m,first]),...wizard.levels.slice(1)];
