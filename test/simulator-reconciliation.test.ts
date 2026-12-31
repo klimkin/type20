@@ -411,8 +411,8 @@ test("exchange validation uses the completed step and automatic features precede
 });
 
 // Core Fighter, Bonus Feats and the simulator's incomplete progression
-// contract. A dependency proven by feat ownership needs no ability score.
-test("exchange retries retain later missing grants only for an uncertain dependency", () => {
+// contract. An absent child can supply a prerequisite through its own grants.
+test("exchange retries retain missing grants from dependent choices", () => {
   const old = feat({id:"fOld",name:"Old"}), swap = feat({id:"fSwap",name:"Swap"});
   const host = feat({id:"fHost",name:"Host",grants:["pGhost"]});
   const dep = feat({id:"fDep",name:"Dep",grants:["pGhost"],requirements:[prerequisite("Swap",hasFeat(swap))]});
@@ -435,14 +435,15 @@ test("exchange retries retain later missing grants only for an uncertain depende
     expect(sheet.incompleteProgression).toBe(true);
     expect(sim.resolve(input,"feature/bravery").change).toBeUndefined();
   }
-  for (const permanentFromLevel of [4,5]) {
-    const levels = [...start,trade("fOld","fHost"),f];
+  for (const permanentFromLevel of [4,5]) for (const to of ["fHost","fSwap"]) {
+    const levels = [...start,trade("fOld",to),f];
     const input = {build:{levels,scores,speed:30},entries:[{id:"fNeed",permanentFromLevel}],spent:{brave:1}};
     const sheet = sim.evaluate(input);
-    expect(sheet.advancement!.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:"fHost",
-      message:"Cannot replace a prerequisite feat"});
-    expect(sheet.incompleteProgression).toBe(false);
-    expect(sim.resolve(input,"feature/bravery").change).toBeDefined();
+    const missing = to === "fHost";
+    expect(sheet.advancement!.issues).toContainEqual({level:4,field:"replaceCombatFeat",id:to,
+      message:missing ? "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat"});
+    expect(sheet.incompleteProgression).toBe(missing);
+    expect(!!sim.resolve(input,"feature/bravery").change).toBe(!missing);
   }
 });
 
@@ -566,10 +567,22 @@ test("interrupted replay checks each pool requirement across classes and ignores
   // A package can independently require two levels in its scaling class.
   const gated = (minimumClassLevel:number) => createSimulator(buildRulesPackage({revision:"gate",progression:coreProgression,
     pools:[{...pools[0]!,minimumClassLevel}]},mind));
+  expect(() => buildRulesPackage({revision:"gate",pools:[{id:"noClass",minimumClassLevel:2,controls:[]}]},mind))
+    .toThrow("Invalid minimum class level");
   expect(() => gated(0)).toThrow("Invalid minimum class level");
   expect(() => gated(1.5)).toThrow("Invalid minimum class level");
   expect(gated(2).evaluate(input).resources).toEqual([]);
   expect(gated(2).evaluate({...input,build:{...input.build,levels:[w,w,r]}}).resources[0]?.maximum).toBe(3);
+  // Package contract. A missing class may grant a feature independently
+  // of the chosen school. The pool's class minimum still applies.
+  for (const school of ["universalist","evocation"]) {
+    const levels = [{...w,choices:{school:[school]}},...wizard.levels.slice(1),m];
+    const spent = {foretell:1,prescience:1};
+    const request = {build:{...wizard,levels},entries:[],spent};
+    expect(api.evaluate(request).unresolvedPools.map(p => p.id).sort()).toEqual(["foretell","prescience"]);
+    expect(api.rest(request,{newDay:true}).next!.spent).toEqual({foretell:0,prescience:0});
+    expect(api.evaluate({...request,build:{...request.build,levels:levels.slice(0,-1)}}).unresolvedPools).toEqual([]);
+  }
   for (const field of ["constructor","toString"]) for (const before of [true,false]) {
     const first = {...w,choices:{[field]:["x"],school:["foresight"]}};
     const levels = [...(before ? [first,m] : [m,first]),...wizard.levels.slice(1)];

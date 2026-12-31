@@ -158,17 +158,15 @@ function ownedFeats(records:Map<string,Definition>, graph:ReturnType<typeof expa
 
 // Check the same compiled conditions on either side of the trade. A
 // supplied feat has no recorded qualification and must first be eligible.
-function dependsOnExchange(rule:Definition, facts:Options, before:Set<string>, after:Set<string>,
-  mode:"selected"|"possible"|"proven" = "possible") {
+function dependsOnExchange(rule:Definition, facts:Options, before:Set<string>, after:Set<string>, selected=false) {
   const prior = {...hero(),feats:before}, retained = {...hero(),feats:after};
   let required = false;
   for (const test of rule.requirements) {
     try {
       if (!valid(test.script,{}, {...facts,hero:prior})) {
-        if (mode !== "selected") return false;
+        if (!selected) return false;
       } else if (!valid(test.script,{}, {...facts,hero:retained})) required = true;
     } catch {
-      if (mode === "proven") return false;
       // An unrelated unsupported condition cannot create a dependency.
       for (const feat of before) if (!after.has(feat) && (test.script.includes("#hasfeat[" + feat + "]") ||
         test.script.includes("hero.childlives[" + feat + "]"))) required = true;
@@ -181,7 +179,7 @@ function dependsOnExchange(rule:Definition, facts:Options, before:Set<string>, a
 // exchanges, since two lost prerequisites can mask each other. Undoing
 // A -> B requires B to be present, so A and B never coexist by accident.
 function lostPrerequisite(exchanges:Exchange[], entries:Entry[], known:Set<string>, explicit:Definition[],
-  possible:(check:(facts:Options) => boolean) => boolean, featsOf:(roots:Entry[]) => Set<string>, mode:"possible"|"proven" = "possible") {
+  possible:(check:(facts:Options) => boolean) => boolean, featsOf:(roots:Entry[]) => Set<string>) {
   if (!explicit.length) return;
   // Preserve earned feats no longer visible in an active graph.
   const owned = featsOf(entries);
@@ -198,8 +196,8 @@ function lostPrerequisite(exchanges:Exchange[], entries:Entry[], known:Set<strin
       const before = featsOf(prior);
       for (const feat of independent) before.add(feat);
       for (const rule of explicit)
-        if (possible(facts => dependsOnExchange(rule,facts,before,after,mode) &&
-          (after === known || dependsOnExchange(rule,facts,before,known,mode)))) return exchange.level;
+        if (possible(facts => dependsOnExchange(rule,facts,before,after) &&
+          (after === known || dependsOnExchange(rule,facts,before,known)))) return exchange.level;
       alternatives.push({roots:prior,feats:before});
     }
   }
@@ -225,8 +223,10 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   lasting: Lasting | undefined, worn: Set<Entry>, refused: Map<number,MissingGrant[]>, classic:boolean, scoreConflicts:Map<number,ScoreConflict>) {
   const exchanges: Exchange[] = [];
   const missingGrants = new Map<string,MissingGrant>();
-  function retry(level:number,missing:MissingGrant[] = []) {
-    return {retry:level,missing};
+  function retry(level:number) {
+    // A missing definition may transitively grant the very feat that
+    // appears lost. Neither a chosen nor a supplied dependency proves loss.
+    return {retry:level,missing:[...missingGrants.values()]};
   }
   for (const entry of supplied) if (entry.permanentFromLevel !== undefined &&
     (!Number.isSafeInteger(entry.permanentFromLevel) || entry.permanentFromLevel < 1))
@@ -599,19 +599,33 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         });
         const reliesOnOld = (known:Set<string>) => selected.some(({rule,facts,before}) => {
           const after = new Set([...before].filter(feat => known.has(feat)));
-          return dependsOnExchange(rule,facts,before,after,"selected");
+          return dependsOnExchange(rule,facts,before,after,true);
         });
-        const needed = refused.has(level) || reliesOnOld(candidate.feats) ||
-          explicit().some(rule => possible(facts => dependsOnExchange(rule,facts,context.feats,candidate.feats)));
         const reasons = requirements(rule,{...prerequisiteFacts(),hero:candidate},ranks);
+        // The replacement cannot qualify itself. For other feats check
+        // what remains after its grants, just as at later levels.
+        const replacement = {id:to};
+        function breaksPrerequisite() {
+          const projected = sources([...remaining,replacement]);
+          const after = new Set(projected.accessible);
+          for (const key of learned) if (!lost.has(key)) after.add(key);
+          if (!reliesOnOld(after) && !explicit().some(rule =>
+            possible(facts => dependsOnExchange(rule,facts,context.feats,after)))) return false;
+          for (const [entry,root] of projected.missing) if (root === replacement) {
+            missingPermanent(entry.id);
+            issue("grants",to,"Missing definition: " + entry.id);
+          }
+          return true;
+        }
         if (retained.owned.has(to)) reject("Replacement must be an eligible new combat feat");
         else if (refused.get(level)?.length) reject("Cannot verify exchange with missing grants");
-        else if (needed) reject("Cannot replace a prerequisite feat");
+        else if (refused.has(level)) reject("Cannot replace a prerequisite feat");
         else if (reasons.length) reasons.forEach(reject);
+        else if (breaksPrerequisite()) reject(missingPermanentDefinitions.size ?
+          "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat");
         else {
           qualifying.delete(from);
           remember(to,candidate.feats);
-          const replacement = {id:to};
           entries[entries.indexOf(old)] = replacement;
           choices.combatFeat![choices.combatFeat!.indexOf(from)] = to;
           fighterBonuses.delete(from);
@@ -801,20 +815,11 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
           const exchange = exchanges[i]!;
           if (exchange.level < facts.level) break;
           for (const feat of exchange.lost) if (facts.hero.feats.has(feat)) before.add(feat);
-          if (dependsOnExchange(records.get(key)!,facts,before,after,"selected")) return retry(exchange.level);
+          if (dependsOnExchange(records.get(key)!,facts,before,after,true)) return retry(exchange.level);
         }
       }
-      const suppliedRules = explicit();
-      const access = (roots:Entry[]) => sources(roots).accessible;
-      // A proven dependency rejects the trade independently of any
-      // missing grants. Only a provisional refusal needs those grants.
-      if (missingGrants.size) {
-        const certain = lostPrerequisite(exchanges,entries,known,suppliedRules,
-          check => check(prerequisiteFacts()),access,"proven");
-        if (certain !== undefined) return retry(certain);
-      }
-      const invalid = lostPrerequisite(exchanges,entries,known,suppliedRules,possible,access);
-      if (invalid !== undefined) return retry(invalid,[...missingGrants.values()]);
+      const invalid = lostPrerequisite(exchanges,entries,known,explicit(),possible,roots => sources(roots).accessible);
+      if (invalid !== undefined) return retry(invalid);
     }
     for (const [field, slots] of Object.entries(budget)) {
       const remaining = slots - (accepted[field] ?? 0);

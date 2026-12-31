@@ -396,6 +396,40 @@ test("both feat predicates, class and skill thresholds and automatic grants repl
   expect(chain.issues).toMatchObject([{level:8,field:"replaceCombatFeat"}]);
 });
 
+// Core Fighter, Bonus Feats and the package's grant graph. An unknown
+// grant can hide the replacement, a sibling or a transitive prerequisite.
+test("missing grants cannot prove that an exchange loses the last prerequisite", () => {
+  const f = {class:"Fighter",roll:5};
+  const first = {...f,choices:{combatFeat:["fOld"]}};
+  const trade = {...f,increase:"aINT" as const,replaceCombatFeat:{from:"fOld",to:"fHost"}};
+  const progression = {...coreProgression,featCategories:{combatFeat:["fHost","fOld"]}};
+  const pools = [{id:"brave",class:"Fighter",feature:"bravery",base:3,controls:[]}];
+  for (const defined of [true,false]) for (const source of ["fHost","fGhost","fSibling","direct","nested","ring"]) {
+    const alternate = source.startsWith("f") ? any(hasFeat(old),hasFeat(source)) : hasFeat(old);
+    const grants = source === "fSibling" ? ["fSibling"] : source === "direct" || source === "ring" ? ["fOld"] : [];
+    const ghost = feat({id:"fGhost",name:"Ghost",grants:source === "nested" ? ["fOld"] : []});
+    const records = [old,feat({id:"fHost",name:"Host",grants:[...grants,"fGhost"]}),
+      feat({id:"fSibling",name:"Sibling"}),feat({id:"fX",name:"X"}),
+      feat({id:"fPack",name:"Pack",grants:["fOld"]}),
+      feat({id:"fKept",name:"Kept",requirements:[prerequisite("Need",alternate)]}),...(defined ? [ghost] : [])];
+    const sim = createSimulator(buildRulesPackage({revision:"graph",progression,pools},catalog({name:"Graph",records})));
+    const ring = source === "ring";
+    for (const permanentFromLevel of ring ? [1] : [4,5]) {
+      const levels = ring ? [first,f,{...f,choices:{feat:["fKept"]}},trade,{...f,choices:{feat:["fX"]}}]
+        : [first,f,f,trade,f];
+      const request:Request = {build:{levels,scores,speed:30},spent:{brave:1},
+        entries:ring ? [] : [{id:"fKept",permanentFromLevel}],
+        ...(ring && {equipment:{size:"medium",items:[
+          {id:"ring",instance:"fX",rule:"fPack",weight:0,location:"equipped",permanentFromLevel}]}})};
+      const sheet = sim.evaluate(request);
+      expect(sheet.advancement!.choices.combatFeat).toEqual([defined ? "fHost" : "fOld"]);
+      expect(sheet.advancement!.missingPermanentDefinitions).toEqual(defined ? [] : ["fGhost"]);
+      expect(sheet.incompleteProgression).toBe(!defined);
+      expect(!!sim.resolve(request,"feature/bravery").change).toBe(defined);
+    }
+  }
+});
+
 // Core Fighter, Bonus Feats. An explicit feat has no recorded qualifying
 // level. Losing its prerequisite must not become legal by moving the
 // exchange ahead of the BAB, ability increase or skill ranks it needs.
