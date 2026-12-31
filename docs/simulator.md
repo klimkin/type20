@@ -142,7 +142,9 @@ unresolved. The simulator leaves switches for later choices in the
 saved build without applying them. The final check of a fighter exchange
 uses the resulting scores, including any uncertainty discovered during selection.
 If a missing grant prevents verification, the original feat stays in
-place. The simulator keeps the grant in `missingPermanentDefinitions`
+place. An undated source can leave the exchange uncertain while
+lasting scores remain available. For a permanent source the simulator
+keeps the grant in `missingPermanentDefinitions`
 from the level that exposed it, even if a later choice or exchange
 disappears on replay. An unknown child could itself grant the old feat.
 Check a replacement's own prerequisites before adding it. For retained

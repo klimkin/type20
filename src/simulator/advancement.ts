@@ -244,13 +244,6 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
   const issues: Issue[] = [];
   const missingDefinitions = new Set<string>();
   const missingPermanentDefinitions = new Set<string>();
-  const refusalReason = () => missingPermanentDefinitions.size ?
-    "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat";
-  function retry(level:number) {
-    // Dated sources replay independently. Capture the reason while
-    // their missing definitions are visible, before returning to the trade.
-    return {retry:level,reason:refusalReason(),missing:[...missingGrants.values()]};
-  }
   function missingPermanent(rule:string) {
     missingDefinitions.add(rule);
     missingPermanentDefinitions.add(rule);
@@ -493,6 +486,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       // independent feat to an item granting a duplicate of that feat.
       const shared = share(eligible);
       const group = expand(records,shared,[],classes,new Set(),classic,false);
+      let missingAccess = group.missing.size > 0;
       const supplied = ownedFeats(records,group,shared.filter(e => !worn.has(e)));
       // Replay hidden choices without their covering items. Other items
       // still occupy their slots and may host the choices' grants.
@@ -500,16 +494,26 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
       for (const id of new Set(hidden.map(e => e.id))) {
         const uncovered = share(eligible.filter(e => !worn.has(e) || e.id !== id));
         const history = expand(records,uncovered,[],classes,new Set(),classic,false);
+        if (history.missing.size) missingAccess = true;
         supplied.push(...ownedFeats(records,history,hidden.filter(e => e.id === id)));
       }
       const owned = new Set([...suppliedHistory,...supplied]);
       for (const item of selected) if (records.get(item.id)?.component === "Feat") owned.add(item.id);
       const accessible = new Set(owned);
       for (const item of group.active) if (records.get(item.id)?.component === "Feat") accessible.add(item.id);
-      return {owned,accessible,supplied,missing:graph.missing};
+      return {owned,accessible,supplied,missing:graph.missing,missingAccess};
+    }
+    // An undated source can affect access without invalidating lasting
+    // scores. Capture uncertainty at the level that exposed the problem.
+    let missingAccess = false;
+    const refusalReason = () => missingAccess || missingPermanentDefinitions.size ?
+      "Cannot verify exchange with missing grants" : "Cannot replace a prerequisite feat";
+    function retry(level:number) {
+      return {retry:level,reason:refusalReason(),missing:[...missingGrants.values()]};
     }
     function refresh() {
       const current = sources(entries);
+      if (current.missingAccess) missingAccess = true;
       // Only committed choices establish missing grants. Hypothetical
       // ownership checks during a trade must not invalidate the build.
       for (const [entry,root] of current.missing) {
@@ -610,6 +614,7 @@ function replay(build: Build, catalog: Progression, records: Map<string, Definit
         const replacement = {id:to};
         function breaksPrerequisite() {
           const projected = sources([...remaining,replacement]);
+          if (projected.missingAccess) missingAccess = true;
           const after = new Set(projected.accessible);
           for (const key of learned) if (!lost.has(key)) after.add(key);
           if (!reliesOnOld(after) && !explicit().some(rule =>

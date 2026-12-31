@@ -467,6 +467,31 @@ test("exchange diagnostics retain the facts at the level a dependency was checke
   }
 });
 
+// The scoped preview contract keeps undated grants out of permanent
+// scores. They can still supply a retained feat's alternative requirement.
+test("undated grants can leave an exchange uncertain without invalidating progression", () => {
+  const f = {class:"Fighter",roll:5};
+  const levels = [{...f,choices:{combatFeat:["fOld"]}},f,f,
+    {...f,increase:"aINT" as const,replaceCombatFeat:{from:"fOld",to:"fNew"}},f];
+  const progression = {...coreProgression,featCategories:{combatFeat:["fOld","fNew"]}};
+  const alt = feat({id:"fAlt",name:"Alt"});
+  for (const defined of [true,false]) {
+    const records = [old,alt,feat({id:"fNew",name:"New"}),feat({id:"fPack",name:"Pack",grants:["fGhost"]}),
+      feat({id:"fKept",name:"Kept",requirements:[prerequisite("Either",any(hasFeat(old),hasFeat(alt)))]}),
+      ...(defined ? [feat({id:"fGhost",name:"Ghost",grants:["fAlt"]})] : [])];
+    const sim = createSimulator(buildRulesPackage({revision:"scoped",progression},catalog({name:"Trade",records})));
+    for (const permanentFromLevel of [4,5]) for (const requireComplete of [true,false]) {
+      const sheet = sim.evaluate({build:{levels,scores,speed:30},requireComplete,
+        entries:[{id:"fPack"},{id:"fKept",permanentFromLevel}]});
+      expect(sheet.advancement!.choices.combatFeat).toEqual([defined ? "fNew" : "fOld"]);
+      expect(sheet.advancement!.issues).toEqual(defined ? [] : [{level:4,field:"replaceCombatFeat",id:"fNew",
+        message:"Cannot verify exchange with missing grants"}]);
+      expect(sheet.advancement!.missingPermanentDefinitions).toEqual([]);
+      expect(sheet.incompleteProgression).toBe(false);
+    }
+  }
+});
+
 // Core Fighter, Bonus Feats. An explicit feat has no recorded qualifying
 // level. Losing its prerequisite must not become legal by moving the
 // exchange ahead of the BAB, ability increase or skill ranks it needs.
