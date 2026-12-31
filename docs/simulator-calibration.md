@@ -8,7 +8,7 @@ In-Play tab listed Prescience with six uses per day and no Foretell.
 After spending one use and adding three Wizard levels, Prescience still
 showed 1/6. Foretell appeared with eight rounds per day. Spending one
 round changed it to 1/8. XP, race and other choices were incomplete.
-The test hero was closed without saving and Test.por reopened.
+The test hero was closed without saving.
 
 This checks which pools exist at each level. The offline preview
 diagnostic is a simulator contract. A missing package rule can make
